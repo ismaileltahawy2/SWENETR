@@ -378,7 +378,55 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
       const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
-      if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (order.status === "fulfilled") {
+        // A lost response may cause the client to retry after the original atomic
+        // fulfillment batch committed. Verify the persisted financial and audit
+        // facts; never recreate or mutate any ledger entry on this replay path.
+        const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
+        const expected = calculateFixedCommissionComponents(expectedCommissionMinor);
+        const expectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+        const replay = await db.prepare(`
+          SELECT o.id
+          FROM orders o
+          JOIN commission_allocations a ON a.order_id=o.id
+          JOIN order_events e ON e.order_id=o.id AND e.event_type='commission_allocated'
+          WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled'
+            AND (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1
+            AND a.idempotency_key='commission:' || o.id
+            AND a.currency=o.currency
+            AND a.gross_minor=o.commission_basis_minor
+            AND a.commission_minor=?
+            AND a.project_share_minor=?
+            AND a.referral_tree_share_minor=?
+            AND a.transaction_referral_share_minor=?
+            AND a.association_pool_minor=?
+            AND a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor
+            AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=?)
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=?)
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=?)
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=?)
+            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor
+            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)
+              + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
+              OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe JOIN stockout_route_order_intents i ON i.id=fe.route_intent_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND i.order_id=o.id))
+        `).bind(
+          order.id, user.id, expectedCommissionMinor, expected.projectShareMinor,
+          expected.referralTreeShareMinor, expected.transactionReferralShareMinor,
+          expected.associationPoolMinor, expectedTahawy.projectTahawy.toString(),
+          expectedTahawy.referralTreeTahawy.toString(), expectedTahawy.transactionReferralTahawy.toString(),
+          expectedTahawy.associationTahawy.toString(),
+        ).first<{id:string}>();
+        if (replay?.id === order.id) {
+          return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق. لم تُنشأ قيود جديدة." };
+        }
+        return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
+      }
+      if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
       // Calculate the gross fee independently; the four-way split is versioned separately.
       const commissionMinor = calculateCommissionMinor(order.commission_basis_minor);
