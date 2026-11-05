@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   resolveReferralChannelMinorShares,
   resolveReferralChannelTahawyShares,
@@ -46,4 +50,35 @@ describe("referral channel allocation", () => {
       treeAvailable: true, transactionAvailable: false, evidenceVerified: true,
     })).toThrow(RangeError);
   });
+});
+
+
+test("migration 0137 preserves legacy fixed-channel version for existing allocations", () => {
+  const db = new Database(":memory:");
+  try {
+    const migrationDir = fileURLToPath(new URL("../migrations/", import.meta.url));
+    const migrations = readdirSync(migrationDir)
+      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+      .sort();
+    for (const migration of migrations) {
+      db.exec(readFileSync(join(migrationDir,migration),"utf8"));
+    }
+    const column = (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{
+      name:string;notnull:number;dflt_value:string|null;
+    }>).find((item)=>item.name==="referral_channel_rule_version");
+    expect(column).toEqual({
+      cid: expect.any(Number),
+      name: "referral_channel_rule_version",
+      type: "TEXT",
+      notnull: 1,
+      dflt_value: "'referral-channel-v1-fixed-10-10'",
+      pk: 0,
+    });
+    const schema = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_allocations'",
+    ).get() as {sql:string};
+    expect(schema.sql).toContain("referral-channel-v2-full-share-to-sole-verified-path");
+  } finally {
+    db.close();
+  }
 });
