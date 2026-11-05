@@ -121,7 +121,10 @@ describe("ordered D1 commerce migrations", () => {
     for (const column of [
       "commission_snapshot_required",
       "commission_policy_version",
+      "commission_transaction_kind",
+      "commission_rate_rule_version",
       "commission_rate_basis_points",
+      "commission_payer_rule_version",
       "commission_payer",
       "commission_split_rule_version",
       "commission_total_minor",
