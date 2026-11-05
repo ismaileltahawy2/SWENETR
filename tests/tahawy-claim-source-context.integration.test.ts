@@ -424,6 +424,60 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     ).toThrow(/exact held source beneficiary/);
   });
 
+  test("a claimed referral source cannot transition to eligible, payable, or paid", () => {
+    insertClaim();
+
+    for (const status of ["eligible", "payable", "paid"]) {
+      expect(() =>
+        db.query("UPDATE referral_tree_rewards SET status = ? WHERE id = 'referral-held'").run(status),
+      ).toThrow(/reserved in TAHAWY aggregation book/);
+    }
+
+    expect(
+      db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-held'").get(),
+    ).toEqual({ status: "held" });
+  });
+
+  test("a claimed Association source cannot transition to eligible, payable, or paid", () => {
+    insertClaim({
+      id: "claim-association-reserved",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-held",
+      amountTahawy: "2500",
+      account: "association-beneficiary",
+      sourceAmountMinor: "200",
+    });
+
+    for (const status of ["eligible", "payable", "paid"]) {
+      expect(() =>
+        db.query("UPDATE association_reward_tahawy SET status = ? WHERE id = 'association-held'").run(status),
+      ).toThrow(/Association reward is reserved in TAHAWY aggregation book/);
+    }
+
+    expect(
+      db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-held'").get(),
+    ).toEqual({ status: "held" });
+  });
+
+  test("a claimed Association source cannot transition to reversed without its exact compensation", () => {
+    insertClaim({
+      id: "claim-association-terminal",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-held",
+      amountTahawy: "2500",
+      account: "association-beneficiary",
+      sourceAmountMinor: "200",
+    });
+
+    expect(() =>
+      db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-held'").run(),
+    ).toThrow(/compensating reversal/);
+
+    expect(
+      db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-held'").get(),
+    ).toEqual({ status: "held" });
+  });
+
   test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
     insertClaim();
 
