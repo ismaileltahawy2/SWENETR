@@ -1501,6 +1501,76 @@ test("referral reserve reclassification schema stays held until destinations rec
 });
 
 
+test("0122 rejects mismatched referral destination contracts and unsafe amounts", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-reclass-contract','receiver-product','merchant-b','Test Customer','0123456789',
+         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
+         'canonical-1','order-reclass-contract-key',NULL)`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+         referral_tree_share_minor,transaction_referral_share_minor)
+       VALUES ('allocation-reclass-contract','order-reclass-contract','allocation-reclass-contract-key',
+         'EGP',10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)`,
+    ).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reclass-contract'").run();
+    db.query(
+      `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
+       VALUES ('reserve-reclass-contract','allocation-reclass-contract','referral',40,'held_for_review')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+       VALUES ('settlement-reclass-contract','allocation-reclass-contract','order-reclass-contract',
+         'reserve-reclass-contract','settlement-reclass-contract-key','EGP','{"source":"verified-test-fixture"}')`,
+    ).run();
+
+    const insert = (id: string, component: string, destinationKind: string, amount: number, currency = "EGP", key = id) =>
+      db.query(
+        `INSERT INTO commission_reserve_reclassifications
+          (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+           destination_id,amount_minor,currency,idempotency_key)
+         VALUES (?, 'settlement-reclass-contract','allocation-reclass-contract',
+           'reserve-reclass-contract',?,?,?, ?,?,?)`,
+      ).run(id, component, destinationKind, `destination-${id}`, amount, currency, key);
+
+    expect(() => insert("wrong-kind", "referral_tree", "transaction_referral_reward", 1))
+      .toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
+    expect(() => insert("wrong-currency", "referral_tree", "referral_tree_reward", 1, "USD"))
+      .toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
+    expect(() => insert("fractional", "referral_tree", "referral_tree_reward", 1.5))
+      .toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
+    expect(() => insert("unsafe", "referral_tree", "referral_tree_reward", 9007199254740992))
+      .toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
+    expect(() => insert("zero", "referral_tree", "referral_tree_reward", 0))
+      .toThrow(/CHECK constraint failed|referral reserve reclassification source/);
+    expect(() => insert("negative", "referral_tree", "referral_tree_reward", -1))
+      .toThrow(/CHECK constraint failed|referral reserve reclassification source/);
+
+    insert("valid-budget-row", "referral_tree", "budget_surplus", 1, "EGP", "shared-reclass-key");
+    expect(() => insert("duplicate-key", "transaction_referral", "budget_surplus", 1, "EGP", "shared-reclass-key"))
+      .toThrow(/UNIQUE constraint failed/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-contract'",
+    ).get()).toEqual({ count: 1 });
+    expect(db.query(
+      "SELECT status FROM commission_referral_settlements WHERE id='settlement-reclass-contract'",
+    ).get()).toEqual({ status: "preparing" });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("full referral reserve can be atomically reclassified to exact held reward destinations", () => {
   const db = createDatabase();
 
