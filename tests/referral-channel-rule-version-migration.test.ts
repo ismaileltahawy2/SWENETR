@@ -1,0 +1,121 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+const migrationNames = [
+  "0155_referral_channel_rule_version.sql",
+  "0156_commission_referral_channel_rule_version_immutable.sql",
+  "0157_new_allocations_require_current_referral_channel_rule.sql",
+] as const;
+
+const SNAPSHOT = {
+  commission_snapshot_required: 1,
+  commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+  commission_transaction_kind: "ordinary_sale",
+  commission_rate_rule_version: "commission-rate-v2-250bp",
+  commission_rate_basis_points: 250,
+  commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
+  commission_payer: "buyer",
+  commission_split_rule_version: "commission-split-v2-50-20-20-10",
+  commission_total_minor: 200,
+  buyer_commission_minor: 200,
+  seller_commission_minor: 0,
+  buyer_payable_total_minor: 8_200,
+  seller_net_minor: 8_000,
+};
+
+function createDatabaseBeforeChannelMigrations() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && !migrationNames.includes(name as typeof migrationNames[number]))
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+  }
+  return db;
+}
+
+function insertOrder(db: Database, id: string) {
+  const fields = Object.keys(SNAPSHOT);
+  const values = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
+  const columns = [
+    "id", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "delivery_address", "quantity", "unit_price_minor", "total_minor",
+    "commission_basis_minor", "currency", "status", ...fields,
+  ];
+  db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
+    id, "channel-product", "channel-merchant", "Referral Channel Buyer",
+    "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP", "accepted", ...values,
+  );
+}
+
+function insertAllocation(db: Database, orderId: string, id: string, channelRuleVersion?: string) {
+  const columns = [
+    "id", "order_id", "idempotency_key", "currency", "gross_minor", "commission_minor",
+    "commission_rate_rule_version", "project_share_minor", "referral_share_minor",
+    "association_pool_minor", "referral_tree_share_minor", "transaction_referral_share_minor",
+    "commission_tahawy", "project_share_tahawy", "referral_tree_share_tahawy",
+    "transaction_referral_share_tahawy", "association_share_tahawy", "tahawy_rule_version",
+    "rule_version",
+  ];
+  const values: unknown[] = [
+    id, orderId, "commission:" + orderId, "EGP", 8_000, 200,
+    "commission-rate-v2-250bp", 100, 80, 20, 40, 40,
+    "20000000000", "10000000000", "4000000000", "4000000000", "2000000000",
+    "commission-tahawy-v1-50-20-20-10", "commission-split-v2-50-20-20-10",
+  ];
+  if (channelRuleVersion !== undefined) {
+    columns.push("referral_channel_rule_version");
+    values.push(channelRuleVersion);
+  }
+  db.query(`INSERT INTO commission_allocations (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`)
+    .run(...values);
+}
+
+test("0155-0157 preserve historical V1, require V2 for new allocations, and freeze the stored version", () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+      .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
+    insertOrder(db, "channel-historical-order");
+    insertAllocation(db, "channel-historical-order", "channel-historical-allocation");
+
+    for (const name of migrationNames) {
+      db.exec(readFileSync(join(migrationDir, name), "utf8"));
+    }
+
+    expect(db.query(
+      "SELECT referral_channel_rule_version FROM commission_allocations WHERE id='channel-historical-allocation'",
+    ).get()).toEqual({ referral_channel_rule_version: "referral-channel-v1-fixed-10-10" });
+
+    insertOrder(db, "channel-new-v1-order");
+    expect(() => insertAllocation(
+      db, "channel-new-v1-order", "channel-new-v1-allocation", "referral-channel-v1-fixed-10-10",
+    )).toThrow(/new commission allocations must use the current referral channel rule/);
+
+    insertOrder(db, "channel-new-v2-order");
+    insertAllocation(
+      db, "channel-new-v2-order", "channel-new-v2-allocation",
+      "referral-channel-v2-full-share-to-sole-verified-path",
+    );
+    expect(db.query(
+      "SELECT referral_channel_rule_version FROM commission_allocations WHERE id='channel-new-v2-allocation'",
+    ).get()).toEqual({ referral_channel_rule_version: "referral-channel-v2-full-share-to-sole-verified-path" });
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET referral_channel_rule_version='referral-channel-v1-fixed-10-10' WHERE id='channel-new-v2-allocation'",
+    ).run()).toThrow(/commission referral channel rule version is immutable/);
+    expect(() => db.query(
+      "UPDATE commission_allocations SET referral_channel_rule_version='referral-channel-v2-full-share-to-sole-verified-path' WHERE id='channel-historical-allocation'",
+    ).run()).toThrow(/commission referral channel rule version is immutable/);
+
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
