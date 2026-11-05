@@ -171,3 +171,16 @@ Added three further regression cases to the focused harness:
 - A claimed Association source cannot transition to `reversed` without its exact compensating reversal; the row remains `held`.
 
 These cases exercise the existing 0116 no-release triggers together with 0079 terminal-state protection after the new 0152 claim guard. They are regression assertions only; no compensating entry or financial transition is performed. The focused harness now contains 21 test cases. Exact-head CI must be rechecked after this test-only commit.
+
+
+## Follow-up — partial-compensation claim/source context guard in test harness
+
+The test-only bridge harness was strengthened to require the exact claim to match its authoritative source fixture before accepting a partial-compensation row:
+
+- Referral: claim account equals source beneficiary; claim TAHAWY amount, source minor amount, currency, and minor digits equal the referral source fixture; source status is exactly `held`.
+- Association: the same comparisons bind the claim account to the source merchant and compare the source financial fields.
+- Added negative cases for beneficiary/merchant mismatch, TAHAWY amount mismatch, source minor amount mismatch, currency mismatch, and minor-digit mismatch.
+
+The fixture now carries these fields solely to exercise the guard contract. This is **test-only** and is not evidence that deployed source schemas currently persist an immutable currency-definition release ID. FX snapshot fields and choice-policy version remain immutable claim facts rather than duplicated partial-row inputs; the partial row stores only the exact claim FK and its compensation amount.
+
+The focused harness still executes real migrations 0072 and 0079, then installs test-only bridge DDL. It does not apply 0116/0117/0119 or prove Worker/D1 concurrency, transaction serialization, or authoritative primary readback. No production migration, writer, source state, claim, compensation record, payout, reserve release, or money movement was changed.
