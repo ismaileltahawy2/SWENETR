@@ -2587,3 +2587,14 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 
 - [x] Added tests to the existing referral-channel migration test file for four-subpath principal/order binding, rejection of cross-order and cross-principal evidence, proof requirements for verified absence, rejection of falsely complete unverified evidence, and duplicate evidence IDs.
 - [ ] The tests are committed but not yet confirmed successful in CI. The validator remains a pure input contract, not an authoritative database loader or financial writer integration.
+
+
+## V3 pure four-subpath settlement planner checkpoint — 2026-11-06
+
+- [x] Added `src/lib/commerce/referral-v3-settlement-plan.ts`, a pure planner that accepts four separately supplied recipient lists and a validated order-bound evidence snapshot. It does not query the database or infer missing attribution.
+- [x] Vertical merchant and vertical customer beneficiary chains use root-to-leaf weights `1:2:4:8…`; horizontal merchant and horizontal customer participants use equal apportionment in their persisted source order.
+- [x] Within each mechanism only, one verified-present subpath receives the full mechanism pool when the other is authoritatively absent; two absent subpaths route that mechanism pool to Budget Surplus; any unverified subpath holds the entire mechanism pool. No vertical/horizontal cross-transfer is possible in this planner.
+- [x] Added minor-unit and TAHAWY bigint planning paths with conservation checks. Integer minor-unit apportionment uses largest remainder, with ties preserving the source order; TAHAWY remains exact bigint arithmetic.
+- [x] Added tests for four-present paths, root-to-leaf weights, equal horizontal apportionment, uncertain-mechanism hold, verified-absence surplus, and TAHAWY conservation.
+- [ ] These are committed source/tests only. Execution is not yet confirmed by CI. The planner is not wired into trusted database loaders, fulfillment writer, V3 allocation snapshot persistence, reserve/reclassification ledgers, settlement replay, or payouts.
+- [ ] No V3 migration has been applied. V1/V2 constraints and historical rows remain untouched; no production financial action has been performed.
