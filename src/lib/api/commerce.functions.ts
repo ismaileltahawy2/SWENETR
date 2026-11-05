@@ -928,7 +928,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   }
   const db = requireDb();
   const source = await db.prepare(`
-    SELECT o.id AS order_id,o.product_id AS order_product_id,o.status AS order_status,o.customer_user_id,
+    SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.currency AS allocation_currency,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
@@ -938,7 +938,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     LEFT JOIN commission_allocations a ON a.order_id=o.id
     WHERE o.id=?
   `).bind(data.orderId).first<{
-    order_id:string;order_product_id:string;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
+    order_id:string;order_product_id:string;order_canonical_product_id:string|null;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
     order_currency:string;allocation_id:string|null;allocation_order_id:string|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
@@ -961,22 +961,22 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       FROM commission_reserves WHERE allocation_id=? AND bucket_key='referral'`).bind(source.allocation_id).all<{
         id:string;allocation_id:string;bucket_key:string;reason:string;status:string;amount_minor:number;
       }>(),
-    db.prepare(`SELECT i.order_id,i.journey_id,i.terminal_hop_id AS intent_terminal_hop_id,
+    db.prepare(`SELECT i.id AS intent_id,i.route_id AS intent_route_id,i.order_id,i.journey_id,i.terminal_hop_id AS intent_terminal_hop_id,
         i.path_snapshot_sha256 AS intent_snapshot_sha256,
         s.status AS session_status,s.id AS session_id,s.starting_route_id,
         s.resolution_policy_version,s.order_id AS session_order_id,
         s.terminal_hop_id AS session_terminal_hop_id,s.path_snapshot_json,s.path_snapshot_sha256,
-        fe.allocation_id AS evidence_allocation_id,fe.journey_id AS evidence_journey_id,
+        fe.route_id AS evidence_route_id,fe.route_intent_id AS evidence_route_intent_id,fe.allocation_id AS evidence_allocation_id,fe.journey_id AS evidence_journey_id,
         fe.terminal_hop_id AS evidence_terminal_hop_id,
         fe.path_snapshot_sha256 AS evidence_snapshot_sha256
       FROM stockout_route_order_intents i
       LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
-      LEFT JOIN stockout_route_fulfilled_evidence fe ON fe.order_id=i.order_id
+      LEFT JOIN stockout_route_fulfilled_evidence fe ON fe.order_id=i.order_id AND fe.route_intent_id=i.id
       WHERE i.order_id=?`).bind(data.orderId).all<{
-        order_id:string;journey_id:string|null;intent_terminal_hop_id:string|null;intent_snapshot_sha256:string|null;
+        intent_id:string;intent_route_id:string;order_id:string;journey_id:string|null;intent_terminal_hop_id:string|null;intent_snapshot_sha256:string|null;
         session_status:string|null;session_id:string|null;starting_route_id:string|null;resolution_policy_version:string|null;
         session_order_id:string|null;session_terminal_hop_id:string|null;path_snapshot_json:string|null;
-        path_snapshot_sha256:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
+        path_snapshot_sha256:string|null;evidence_route_id:string|null;evidence_route_intent_id:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
         evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
       }>(),
     source.customer_user_id
@@ -1003,6 +1003,8 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       || !j.session_order_id || j.session_order_id !== data.orderId
       || j.session_status !== "fulfilled" || !j.session_terminal_hop_id
       || j.intent_terminal_hop_id !== j.session_terminal_hop_id
+      || j.evidence_route_intent_id !== j.intent_id
+      || j.evidence_route_id !== j.intent_route_id
       || j.intent_snapshot_sha256 !== j.path_snapshot_sha256
       || j.evidence_allocation_id !== source.allocation_id
       || j.evidence_journey_id !== j.session_id
@@ -1023,7 +1025,9 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     const rows = hopRows.results ?? [];
     if (rows.length < 1 || rows.length > 4 || rows[0]?.route_id !== j.starting_route_id
       || rows[rows.length-1]?.id !== j.session_terminal_hop_id
+      || rows[rows.length-1]?.route_id !== j.intent_route_id
       || rows[rows.length-1]?.receiving_product_id !== source.order_product_id
+      || rows[rows.length-1]?.canonical_product_id !== source.order_canonical_product_id
       || rows[rows.length-1]?.receiving_merchant_id !== source.executing_merchant_id
       || rows.some((h,i) => h.hop_index !== i+1 || h.journey_id !== j.session_id
         || (i===0 ? h.predecessor_hop_id !== null : h.predecessor_hop_id !== rows[i-1]?.id
