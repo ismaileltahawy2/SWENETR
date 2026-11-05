@@ -1461,14 +1461,16 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
 
 
-/** Start an isolated customer traversal over one reusable, already-notified route edge. */
+/** Resolve and persist a customer traversal from the selected first edge to its selected final edge. */
 export const startStockoutRouteJourney = createServerFn({ method: "POST" })
   .validator(z.object({
     routeId: z.string().trim().min(1).max(120),
+    terminalRouteId: z.string().trim().min(1).max(120).optional(),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
     const db = requireDb();
+    const terminalRouteId = data.terminalRouteId ?? data.routeId;
     const ip = requestIp();
     if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
     const rateKey = await digestKey("stockout-journey-start:" + ip);
@@ -1476,57 +1478,138 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تم تجاوز عدد محاولات بدء المسار مؤقتًا. حاول لاحقًا." };
     }
 
+    const journeyKey = "stockout-journey-start:" + data.idempotencyKey;
     const existing = await db.prepare(
-      "SELECT id,starting_route_id,status,(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id) AS hop_count,(SELECT COUNT(*) FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AS resolved_events FROM stockout_route_chain_sessions s WHERE idempotency_key=? LIMIT 1",
-    ).bind("stockout-journey-start:" + data.idempotencyKey).first<{
-      id:string; starting_route_id:string; status:string; hop_count:number; resolved_events:number;
+      "SELECT s.id,s.starting_route_id,s.status,(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id) AS hop_count,(SELECT h.route_id FROM stockout_route_chain_hops h WHERE h.journey_id=s.id ORDER BY h.hop_index DESC LIMIT 1) AS terminal_route_id,(SELECT COUNT(*) FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AS resolved_events FROM stockout_route_chain_sessions s WHERE s.idempotency_key=? LIMIT 1",
+    ).bind(journeyKey).first<{
+      id:string;starting_route_id:string;status:string;hop_count:number;
+      terminal_route_id:string|null;resolved_events:number;
     }>();
     if (existing) {
-      if (existing.starting_route_id !== data.routeId || existing.hop_count !== 1
-        || existing.resolved_events !== 1 || !["resolved","order_pending","fulfilled","cancelled"].includes(existing.status)) {
+      if (existing.starting_route_id !== data.routeId || existing.terminal_route_id !== terminalRouteId
+        || existing.hop_count < 1 || existing.hop_count > 4 || existing.resolved_events !== 1
+        || !["resolved","order_pending","fulfilled","cancelled"].includes(existing.status)) {
         return { ok: false as const, message: "مفتاح بدء الرحلة مرتبط بمسار مختلف أو بسجل غير مكتمل." };
       }
       return { ok: true as const, journeyId: existing.id, repeated: true as const };
     }
 
-    const route = await db.prepare(
-      `SELECT r.id,r.route_status
-       FROM stockout_referral_routes r
-       JOIN products receiving ON receiving.id=r.receiving_product_id
-         AND receiving.owner_id=r.receiving_merchant_id
-         AND receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.stock>0
-       JOIN canonical_product_identities c ON c.id=r.canonical_product_id
-         AND c.verification_status='verified'
-       JOIN products origin ON origin.id=r.original_product_id
-       WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
-         AND ((origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
-           OR r.route_status='listing_hidden')
-       LIMIT 1`,
-    ).bind(data.routeId).first<{id:string;route_status:string}>();
-    if (!route) return { ok: false as const, message: "المسار غير متاح أو لم يعد مستوفيًا لشروط الإحالة." };
+    const pathResult = await db.prepare(
+      `WITH RECURSIVE paths AS (
+         SELECT r.id AS terminal_route_id,r.receiving_product_id,r.receiving_merchant_id,
+                r.canonical_product_id,r.manufacturing_year,1 AS hop_count,
+                json_array(r.id) AS route_ids_json
+         FROM stockout_referral_routes r
+         JOIN canonical_product_identities c ON c.id=r.canonical_product_id
+           AND c.verification_status='verified'
+         WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
+         UNION ALL
+         SELECT next.id,next.receiving_product_id,next.receiving_merchant_id,
+                next.canonical_product_id,next.manufacturing_year,p.hop_count+1,
+                json_insert(p.route_ids_json,'$[#]',next.id)
+         FROM paths p
+         JOIN stockout_referral_routes next
+           ON next.original_product_id=p.receiving_product_id
+          AND next.original_merchant_id=p.receiving_merchant_id
+          AND next.canonical_product_id=p.canonical_product_id
+          AND next.manufacturing_year=p.manufacturing_year
+          AND next.route_status IN ('restock_notified','listing_hidden')
+         JOIN products source
+           ON source.id=next.original_product_id
+          AND source.owner_id=next.original_merchant_id
+          AND source.stock=0 AND source.status='active' AND source.deleted_at IS NULL
+          AND source.canonical_product_id=next.canonical_product_id
+         JOIN canonical_product_identities identity
+           ON identity.id=source.canonical_product_id
+          AND identity.verification_status='verified'
+         JOIN products receiving
+           ON receiving.id=next.receiving_product_id
+          AND receiving.owner_id=next.receiving_merchant_id
+          AND receiving.stock>0 AND receiving.status='active'
+          AND receiving.deleted_at IS NULL
+          AND receiving.canonical_product_id=next.canonical_product_id
+         WHERE p.hop_count<4
+           AND (SELECT COUNT(*) FROM orders eligible
+                WHERE eligible.merchant_id=source.owner_id
+                  AND eligible.status='fulfilled'
+                  AND eligible.canonical_product_id=source.canonical_product_id)>=3
+           AND NOT EXISTS (
+             SELECT 1 FROM json_each(p.route_ids_json) visited_id
+             JOIN stockout_referral_routes visited ON visited.id=visited_id.value
+             WHERE visited.original_product_id=next.receiving_product_id
+                OR visited.receiving_product_id=next.receiving_product_id
+                OR visited.original_merchant_id=next.receiving_merchant_id
+                OR visited.receiving_merchant_id=next.receiving_merchant_id
+           )
+       )
+       SELECT route_ids_json,hop_count
+       FROM paths
+       WHERE terminal_route_id=?
+       LIMIT 2`,
+    ).bind(data.routeId,terminalRouteId).all<{route_ids_json:string;hop_count:number}>();
+    const matches = pathResult.results ?? [];
+    if (matches.length !== 1 || matches[0].hop_count < 1 || matches[0].hop_count > 4) {
+      return { ok: false as const, message: "لم يُعثر على مسار متصل وفريد بين مرحلة البداية والمنتج النهائي؛ لم تُنشأ رحلة." };
+    }
+    let routeIds: string[];
+    try { routeIds = JSON.parse(matches[0].route_ids_json) as string[]; }
+    catch { return { ok: false as const, message: "تعذر التحقق من تسلسل المسار؛ لم تُنشأ رحلة." }; }
+    if (routeIds.length !== matches[0].hop_count || routeIds[0] !== data.routeId
+      || routeIds[routeIds.length - 1] !== terminalRouteId) {
+      return { ok: false as const, message: "تسلسل المسار غير مكتمل؛ لم تُنشأ رحلة." };
+    }
 
-    const journeyId = uuid();
-    const hopId = uuid();
-    const journeyKey = "stockout-journey-start:" + data.idempotencyKey;
+    const journeyRoutes: Array<{
+      id:string;original_product_id:string;original_merchant_id:string;
+      receiving_product_id:string;receiving_merchant_id:string;
+      canonical_product_id:string;manufacturing_year:string;route_status:string;
+    }> = [];
+    for (const routeId of routeIds) {
+      const route = await db.prepare(
+        "SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=? AND route_status IN ('restock_notified','listing_hidden') LIMIT 1",
+      ).bind(routeId).first<typeof journeyRoutes[number]>();
+      if (!route) return { ok: false as const, message: "تغيرت إحدى حواف المسار أثناء التحقق؛ أعد المحاولة." };
+      journeyRoutes.push(route);
+    }
+    for (let index=1;index<journeyRoutes.length;index++) {
+      const prior=journeyRoutes[index-1], next=journeyRoutes[index];
+      if (prior.receiving_product_id!==next.original_product_id
+        || prior.receiving_merchant_id!==next.original_merchant_id
+        || prior.canonical_product_id!==next.canonical_product_id
+        || prior.manufacturing_year!==next.manufacturing_year) {
+        return { ok: false as const, message: "فشل التحقق من اتصال إحدى مراحل المسار؛ لم تُنشأ رحلة." };
+      }
+    }
+
+    const journeyId=uuid();
+    const hopIds=journeyRoutes.map(()=>uuid());
+    const statements = [
+      db.prepare(
+        "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM stockout_referral_routes r JOIN canonical_product_identities c ON c.id=r.canonical_product_id AND c.verification_status='verified' WHERE r.id=? AND r.route_status=?)",
+      ).bind(journeyId,data.routeId,journeyKey,"stockout-route-resolution-v1",data.routeId,journeyRoutes[0].route_status),
+    ];
+    for (let index=0;index<journeyRoutes.length;index++) {
+      const route=journeyRoutes[index];
+      const priorHopId=index===0?null:hopIds[index-1];
+      const appendKey=index===0?null:journeyKey+":hop:"+String(index+1);
+      statements.push(db.prepare(
+        "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,?,?,?,?,?,?,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' WHERE r.id=? AND r.route_status=?",
+      ).bind(hopIds[index],journeyId,index+1,priorHopId,route.original_product_id,route.original_merchant_id,route.receiving_product_id,route.receiving_merchant_id,route.canonical_product_id,route.manufacturing_year,appendKey,journeyId,route.id,route.route_status));
+    }
+    statements.push(
+      db.prepare(
+        "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT ?,?,'resolved',?,'Server resolved the complete verified stockout route path' WHERE (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=?)=? AND EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE journey_id=? AND id=? AND route_id=?)",
+      ).bind(uuid(),journeyId,journeyKey+":resolved",journeyId,journeyRoutes.length,journeyId,hopIds[hopIds.length-1],terminalRouteId),
+      db.prepare(
+        "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey start fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id JOIN stockout_route_chain_events e ON e.journey_id=s.id AND e.to_status='resolved' WHERE s.id=? AND s.starting_route_id=? AND h.id=? AND h.route_id=? AND (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=s.id)=?)",
+      ).bind(journeyId,journeyKey+":guard",journeyId,data.routeId,hopIds[hopIds.length-1],terminalRouteId,journeyRoutes.length),
+    );
     try {
-      await db.batch([
-        db.prepare(
-          "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM stockout_referral_routes r JOIN canonical_product_identities c ON c.id=r.canonical_product_id AND c.verification_status='verified' WHERE r.id=? AND r.route_status=?)",
-        ).bind(journeyId,data.routeId,journeyKey,"stockout-route-resolution-v1",data.routeId,route.route_status),
-        db.prepare(
-          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot) SELECT ?,?,1,r.id,NULL,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' WHERE r.id=? AND r.route_status=?",
-        ).bind(hopId,journeyId,journeyId,data.routeId,route.route_status),
-        db.prepare(
-          "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT ?,?,'resolved',?,'Customer traversal started from a verified reusable route edge' WHERE EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=?)",
-        ).bind(uuid(),journeyId,journeyKey + ":resolved",hopId,journeyId),
-        db.prepare(
-          "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey start fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id JOIN stockout_route_chain_events e ON e.journey_id=s.id AND e.to_status='resolved' WHERE s.id=? AND s.starting_route_id=? AND h.id=? AND h.hop_index=1)",
-        ).bind(journeyId,journeyKey + ":guard",journeyId,data.routeId,hopId),
-      ]);
+      await db.batch(statements);
     } catch {
       const committed = await db.prepare(
-        "SELECT id FROM stockout_route_chain_sessions WHERE id=? AND starting_route_id=? AND status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=stockout_route_chain_sessions.id AND h.id=?) AND EXISTS (SELECT 1 FROM stockout_route_chain_events e WHERE e.journey_id=stockout_route_chain_sessions.id AND e.to_status='resolved')",
-      ).bind(journeyId,data.routeId,hopId).first<{id:string}>();
+        "SELECT s.id FROM stockout_route_chain_sessions s WHERE s.id=? AND s.starting_route_id=? AND s.status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=s.id AND h.id=? AND h.route_id=?) AND EXISTS (SELECT 1 FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AND (SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id=s.id)=?",
+      ).bind(journeyId,data.routeId,hopIds[hopIds.length-1],terminalRouteId,journeyRoutes.length).first<{id:string}>();
       if (!committed) return { ok: false as const, message: "لم يكتمل إنشاء جلسة المسار؛ لم يتم اعتماد جلسة جزئية." };
     }
     return { ok: true as const, journeyId, repeated: false as const };
