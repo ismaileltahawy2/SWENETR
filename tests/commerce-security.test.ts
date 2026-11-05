@@ -555,23 +555,30 @@ test("stockout route database guard independently requires three persisted sales
   expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
 });
 
-test("fulfilled-order FX reporting reuses immutable history before current precision lookup", () => {
-  const start = api.indexOf("Persist an authenticated merchant's fulfilled-order conversion");
-  const handlerStart = api.indexOf("export const ", start);
+test("fulfilled-order FX API delegates to the runtime-tested reporting service after merchant/order authorization", () => {
+  const handlerStart = api.indexOf("export const createOrderReportingConversion");
   const handlerEnd = api.indexOf("export const ", handlerStart + 1);
-  const handler = api.slice(handlerStart, handlerEnd < 0 ? undefined : handlerEnd);
-  const retryLookup = handler.indexOf("findExistingCurrencyConversionForRetry(");
-  const sourcePrecision = handler.indexOf("getCurrencyMinorDigits(order.currency)");
-  const targetPrecision = handler.indexOf("getCurrencyMinorDigits(snapshot.target_currency)");
+  const handler = api.slice(handlerStart, handlerEnd);
+  expect(handler).toContain('user.role !== "merchant"');
+  expect(handler).toContain("merchant_id=? AND status='fulfilled'");
+  expect(handler).toContain("resolveFulfilledOrderReportingConversion(");
+  expect(handler).toContain("order.total_minor");
+  expect(handler).toContain("data.rateSnapshotId");
+  expect(handler).not.toContain("getCurrencyMinorDigits(");
+});
 
+test("fulfilled-order reporting service retries before resolving runtime precision and uses immutable order identity", () => {
+  const service = readFileSync(new URL("../src/lib/commerce/fulfilled-order-reporting-conversion.ts", import.meta.url), "utf8");
+  const retryLookup = service.indexOf("findExistingCurrencyConversionForRetry(");
+  const sourcePrecision = service.indexOf("getCurrencyMinorDigits(order.currency)");
+  const targetPrecision = service.indexOf("getCurrencyMinorDigits(snapshot.target_currency)");
   expect(retryLookup).toBeGreaterThanOrEqual(0);
   expect(sourcePrecision).toBeGreaterThan(retryLookup);
   expect(targetPrecision).toBeGreaterThan(retryLookup);
-  expect(handler).toContain('purpose: "reporting"');
-  expect(handler).toContain("sourceAmountMinor,");
-  expect(handler).toContain("sourceCurrency: order.currency");
-  expect(handler).toContain("targetCurrency: snapshot.target_currency");
-  expect(handler).toContain('outcome: "reused" as const');
-  expect(handler).toContain("existing.targetAmountMinor.toString()");
-  expect(handler).toContain("يلزم فحصه دون إعادة احتساب");
+  expect(service).toContain('purpose: "reporting"');
+  expect(service).toContain('referenceType: "order"');
+  expect(service).toContain("referenceId: order.id");
+  expect(service).toContain("sourceAmountMinor: order.totalMinor");
+  expect(service).toContain("sourceCurrency: order.currency");
+  expect(service).toContain("targetCurrency: snapshot.target_currency");
 });
