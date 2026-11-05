@@ -89,6 +89,28 @@ test("0134 reconciliation view keeps aggregate referral source separate from tar
   }
 });
 
+test("0134 leaves an incomplete preview explicitly non-balanced", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    insertPreview(db);
+    expect(db.query("SELECT component_count,reconciliation_state FROM commission_rate_restatement_preview_reconciliation").get())
+      .toEqual({ component_count: 0, reconciliation_state: "incomplete_or_unbalanced" });
+  } finally {
+    db.close();
+  }
+});
+
+test("0134 refuses to claim verified precision without a currency registry", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    expect(() => db.query("INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor,precision_provenance) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("precision-claim-preview", "restatement-source", "restatement-order", "precision-claim-key", "commission-rate-v1-100bp", "commission-rate-v2-250bp", "commission-split-v1-50-40-10", "commission-split-v2-50-20-20-10", "EGP", 100_000, 1_000, 2_500, 1_500, "verified"))
+      .toThrow();
+  } finally {
+    db.close();
+  }
+});
+
 test("0134 rejects a preview not backed by an immutable historical v1 allocation", () => {
   const db = createDatabaseWithHistoricalAllocation();
   try {
