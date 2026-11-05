@@ -2032,3 +2032,16 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Cancellation and fulfillment handlers do not yet transition journey sessions.
 - [ ] Worker/D1 failure-injection, cross-customer runtime isolation, concurrency, and rollback tests remain outstanding.
 - [ ] No production/preview migration or financial settlement was run.
+
+## One-edge journey runtime implementation evidence — 2026-11-05
+
+- [x] Route-aware `placeOrder` creates one order-scoped session and one immutable hop in the same D1 batch as stock reservation, order creation, and route intent.
+- [x] Checkout stores a canonical JSON path snapshot and SHA-256 hash; session state advances to `order_pending` with append-only state event and a fail-closed sentinel.
+- [x] Pre-allocation cancellation terminalizes only the bound session after exact stock restoration and cancellation event; reusable route edge remains unchanged.
+- [x] Fulfillment evidence includes journey/session/hop/snapshot hash; the fulfillment batch terminalizes the session and appends its event; the final guard requires these facts.
+- [x] Fulfillment replay verifies terminal journey evidence for journey-bound orders.
+- [x] Worker/D1 RPC test covers two customers sharing one edge, cancellation isolation, stock restoration, and the other session's successful fulfillment.
+- [x] CircleCI verify passed for commit 17902a5d8d141dd9f802d9ea921a905c505c0ff5.
+- [ ] Multi-hop path resolver and downstream append authorization not implemented.
+- [ ] Multi-hop full-path snapshot, cycle/fork/concurrency tests and failure injection at journey writes remain outstanding.
+- [ ] No referral reward settlement, payout, or production migration performed.
