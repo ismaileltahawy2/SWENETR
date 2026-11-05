@@ -46,16 +46,6 @@ const ownerModules = [
   },
 ];
 
-function formatMinor(amountMinor: number, currency: string) {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  return new Intl.NumberFormat("ar-EG", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amountMinor / 10 ** digits);
-}
-
 function DeveloperBudgetSurplusPage() {
   const [result, setResult] = useState<PageLedgerResult | null>(null);
   const [loading, setLoading] = useState(true);
@@ -286,16 +276,16 @@ function DeveloperBudgetSurplusPage() {
 
       {!loading && result?.ok ? (
         <section className="sw-dashboard-state" aria-label="Budget Surplus ledger">
-          <h2>الإجماليات حسب العملة والمصدر</h2>
+          <h2>عدد القيود حسب العملة والمصدر</h2>
+          <p>لا تُجمع المبالغ هنا؛ دقة الوحدات الصغرى التاريخية وإصدار تعريف العملة غير موثقين لكل قيد. تُعرض المبالغ التفصيلية كقيم خام فقط.</p>
           {result.totals.length === 0 ? <p>لا توجد قيود فائض مسجلة حتى الآن.</p> : (
             <div className="sw-table-wrap">
               <table>
-                <thead><tr><th>العملة</th><th>المصدر</th><th>عدد القيود</th><th>الإجمالي</th></tr></thead>
+                <thead><tr><th>العملة</th><th>المصدر</th><th>عدد القيود</th></tr></thead>
                 <tbody>
                   {result.totals.map((total) => (
                     <tr key={total.currency + ":" + total.bucket_key}>
                       <td>{total.currency}</td><td>{total.bucket_key}</td><td>{total.entries}</td>
-                      <td>{formatMinor(total.amount_minor, total.currency)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -329,7 +319,7 @@ function DeveloperBudgetSurplusPage() {
                   {result.entries.map((entry) => (
                     <tr key={entry.id}>
                       <td>{entry.created_at}</td><td>{entry.bucket_key}</td>
-                      <td>{formatMinor(entry.amount_minor, entry.currency)}</td><td>{entry.reason}</td>
+                      <td><code>{entry.amount_minor.toLocaleString("ar-EG")} {entry.currency} (وحدة صغرى)</code></td><td>{entry.reason}</td>
                       <td><code>{entry.allocation_id}</code></td>
                     </tr>
                   ))}
