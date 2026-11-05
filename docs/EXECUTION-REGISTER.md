@@ -2273,3 +2273,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - It reports order status counts and minimal order/gross/allocation metadata; excludes customer phone/address and never recalculates or writes financial data. Pending/accepted orders are flagged for manual review.
 - Added security/adaptation coverage for owner gate, pagination, privacy minimization, no-write/no-collection/no-settlement boundary.
 - Exact head `4100b99ef1770c2a8a3bd6fb69c274afd28d5c9b`: CircleCI `ci/circleci: verify = success`.
+
+
+## 2026-11-05 — Legacy snapshot-gap preview passed actual Worker/D1 RPC test
+
+- Added the legacy gap GET endpoint to `scripts/test-http-rpc-security.mjs`: non-owner denied, configured owner allowed.
+- The RPC test snapshots order count and commission allocation/reserve/reward/surplus counts before and after the preview and requires exact equality.
+- Added an adaptation guard so this owner-only/no-write integration test remains in the Worker harness.
+- Exact head `8c4379c3823a8874839fee4092890770f02b4b47`: CircleCI `ci/circleci: verify = success`.
