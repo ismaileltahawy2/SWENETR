@@ -867,7 +867,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
 
     const db = requireDb();
     const existing = await db.prepare(
-      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
+      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries b WHERE b.idempotency_key=? AND b.entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=b.id) LIMIT 1"
     ).bind(data.idempotencyKey).first<{
       id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
       source_entitlement_id:string; amount_tahawy:string; source_currency:string;
@@ -932,7 +932,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     } catch {
       // A concurrent request may have won either the idempotency key or source claim.
       const retry = await db.prepare(
-        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
+        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries b WHERE b.idempotency_key=? AND b.entry_kind='claim' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=b.id) LIMIT 1"
       ).bind(data.idempotencyKey).first<{
         id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
         source_entitlement_id:string; amount_tahawy:string; source_currency:string;
