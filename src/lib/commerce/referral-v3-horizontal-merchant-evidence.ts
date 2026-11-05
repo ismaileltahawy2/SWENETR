@@ -84,6 +84,9 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
     };
   }
   if (input.state === "verified_absent") {
+    if (input.routeIntentCount !== 0 || input.journeyCount !== 0) {
+      throw new TypeError("verified horizontal merchant absence requires zero route intents and zero journeys");
+    }
     if (!input.queryEvidenceId || input.queryEvidenceId.trim() !== input.queryEvidenceId) {
       throw new TypeError("verified horizontal merchant absence requires an authoritative query evidence ID");
     }
