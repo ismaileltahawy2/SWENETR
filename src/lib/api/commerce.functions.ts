@@ -1407,13 +1407,20 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
       return { ok: false as const, message: "إضافة مرحلة للمسار متاحة للتاجر الوسيط الموثق فقط." };
     }
     const db = requireDb();
+    const ip = requestIp();
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+    const rateKey = await digestKey("stockout-journey-hop:" + actor.id + ":" + ip);
+    if (await incrementRateLimit(db, rateKey) > 30) {
+      return { ok: false as const, message: "تم تجاوز عدد محاولات إضافة مراحل المسار مؤقتًا. حاول لاحقًا." };
+    }
     const appendKey = "stockout-journey-hop:" + data.idempotencyKey;
     const replay = await db.prepare(
-      "SELECT id,journey_id,route_id,predecessor_hop_id,hop_index FROM stockout_route_chain_hops WHERE append_idempotency_key=? LIMIT 1",
-    ).bind(appendKey).first<{id:string;journey_id:string;route_id:string;predecessor_hop_id:string|null;hop_index:number}>();
+      "SELECT h.id,h.journey_id,h.route_id,h.predecessor_hop_id,h.hop_index,h.original_merchant_id FROM stockout_route_chain_hops h WHERE h.append_idempotency_key=? LIMIT 1",
+    ).bind(appendKey).first<{id:string;journey_id:string;route_id:string;predecessor_hop_id:string|null;hop_index:number;original_merchant_id:string}>();
     if (replay) {
       if (replay.journey_id !== data.journeyId || replay.route_id !== data.routeId
-        || replay.predecessor_hop_id !== data.predecessorHopId) {
+        || replay.predecessor_hop_id !== data.predecessorHopId
+        || replay.original_merchant_id !== actor.id) {
         return { ok: false as const, message: "مفتاح إضافة المرحلة مرتبط برحلة أو مسار مختلف." };
       }
       return { ok: true as const, hopId: replay.id, hopIndex: replay.hop_index, repeated: true as const };
@@ -1486,8 +1493,8 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
     try {
       await db.batch([
         db.prepare(
-          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' AND s.order_id IS NULL JOIN stockout_route_chain_hops prior ON prior.id=? AND prior.journey_id=s.id WHERE r.id=? AND r.route_status=? AND prior.hop_index=? AND prior.receiving_product_id=r.original_product_id AND prior.receiving_merchant_id=r.original_merchant_id AND r.original_merchant_id=?",
-        ).bind(hopId,data.journeyId,last.hop_index + 1,data.predecessorHopId,appendKey,data.journeyId,data.predecessorHopId,data.routeId,route.route_status,last.hop_index,actor.id),
+          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' AND s.order_id IS NULL JOIN stockout_route_chain_hops prior ON prior.id=? AND prior.journey_id=s.id JOIN products source ON source.id=prior.receiving_product_id AND source.owner_id=? AND source.stock=0 AND source.status='active' AND source.deleted_at IS NULL AND source.canonical_product_id=prior.canonical_product_id JOIN canonical_product_identities identity ON identity.id=source.canonical_product_id AND identity.verification_status='verified' JOIN products receiving ON receiving.id=r.receiving_product_id AND receiving.owner_id=r.receiving_merchant_id AND receiving.stock>0 AND receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.canonical_product_id=r.canonical_product_id WHERE r.id=? AND r.route_status=? AND prior.hop_index=? AND prior.receiving_product_id=r.original_product_id AND prior.receiving_merchant_id=r.original_merchant_id AND r.original_merchant_id=? AND r.canonical_product_id=prior.canonical_product_id AND r.manufacturing_year=prior.manufacturing_year AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=source.owner_id AND eligible.status='fulfilled' AND eligible.canonical_product_id=source.canonical_product_id)>=3",
+        ).bind(hopId,data.journeyId,last.hop_index + 1,data.predecessorHopId,appendKey,data.journeyId,data.predecessorHopId,actor.id,data.routeId,route.route_status,last.hop_index,actor.id),
         db.prepare(
           "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey hop append fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?)",
         ).bind(data.journeyId,appendKey + ":guard",hopId,data.journeyId,data.routeId,data.predecessorHopId,appendKey),
