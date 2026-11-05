@@ -354,6 +354,21 @@ test("commission allocation schema inventory captures rebuild dependencies and a
     );
     expect(indexes.has("idx_commission_allocations_status_created")).toBe(true);
 
+    const externalTriggers = new Set(
+      db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name<>'commission_allocations' AND sql LIKE '%commission_allocations%'")
+        .all().map((row) => (row as { name: string }).name),
+    );
+    for (const name of [
+      "trg_allocated_order_financial_basis_immutable",
+      "trg_commission_referral_settlement_source_guard",
+      "trg_commission_reserve_reclassification_valid_insert",
+      "trg_commission_referral_settlement_commit_guard",
+      "trg_commission_rate_restatement_preview_source_matches",
+      "trg_stockout_route_chain_session_update_guard",
+      "trg_stockout_route_fulfilled_evidence_journey_insert_guard",
+      "trg_fulfilled_order_requires_matching_buyer_paid_snapshot",
+    ]) expect(externalTriggers.has(name)).toBe(true);
+
     const dependentTables = new Set(
       db.query("SELECT name FROM sqlite_master WHERE type='table' AND sql LIKE '%REFERENCES commission_allocations%'")
         .all().map((row) => (row as { name: string }).name),
