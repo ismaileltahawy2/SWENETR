@@ -131,3 +131,11 @@ No historical write may run until all gates pass:
 Migration `0133_versioned_commission_rate_rebuild.sql` now allows new 250bp allocations and preserves historical 100bp source snapshots. The active fulfillment writer explicitly records the v2 rate identity. Exact-head CircleCI passed for commit `262e9acc3dd63fb044803c3fc5d1457c63f5e2a1`.
 
 The retroactive restatement ledgers and writer described above are **not implemented**. No production database is connected or changed, no buyer receivable has been posted, and no cash or beneficiary balance has been moved.
+
+## Schema-only preview implementation — 2026-11-05
+
+Migration `0134_commission_rate_restatement_preview.sql` now implements only the append-only preview layer: a header linked to the immutable historical allocation/order, a component snapshot table, and a reconciliation view. The header accepts only a proven v1 100bp / 50-40-10 source and a v2 250bp / 50-20-20-10 target; integer arithmetic checks source, target, and delta totals. The source-match trigger rejects a preview that does not match the immutable historical allocation. Component rows are checked against the exact largest-remainder source and target splits; the view distinguishes the historical aggregate referral pool from the two target referral details.
+
+Precision provenance is deliberately fixed to `legacy_unknown` in this first schema slice because the project-owned currency registry has not been implemented. The preview layer does not create a buyer receivable, collection event, beneficiary payable, cash movement, TAHAWY accrual, or settlement. An incomplete component set remains visibly `incomplete_or_unbalanced` in the reconciliation view and is not an operational entitlement.
+
+Added `tests/commission-rate-restatement-preview.test.ts` for source preservation, exact delta preview, aggregate-versus-detail referral reconciliation, mismatched source rejection, component mismatch rejection, idempotency, and immutability. The local D1 smoke script now checks the preview tables, reconciliation view, and integrity triggers. This migration remains subject to exact-head CI; no production database was connected or changed.
