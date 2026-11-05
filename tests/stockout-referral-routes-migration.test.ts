@@ -17,7 +17,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
 
     if (migration.replace(/--.*$/gm, "").trim()) {
-      db.exec(migration);
+      db.transaction(() => db.exec(migration))();
     }
   }
 
