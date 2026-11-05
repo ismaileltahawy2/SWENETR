@@ -434,3 +434,53 @@ Reviewed the changed-file surfaces of PRs #60, #64, #65, #66, #67, #68, #69, #70
 | Extended D1 bridge and migration history | #72 | partial reversal D1 fixtures, migration historical backfill, TAHAWY source guard (0152) | Green status is inherited from a large dependent stack; it does not resolve #70 failure or current-branch schema divergence |
 
 **Safe next sequence:** (1) freeze the chosen route snapshot/participant evidence contract; (2) port and validate the required additive schema on the current 0136 journey model with a populated SQLite fixture; (3) independently review attribution and reserve conservation; (4) implement an owner-only writer that creates only held beneficiary/reclassification rows and an immutable settlement audit, using one first-primary D1 batch; (5) verify full readback and duplicate replay; (6) inject a failure at every batch phase and prove rollback; (7) keep release/payout disabled. No writer or payout is activated by this review.
+
+## Refreshed referral-stack and branch inventory — 2026-11-05
+
+**Comparison baseline:** working branch `fix/commission-reserve-terminal-states`, exact commit `1ae9e4bd7a198d598c295b6e5c811c519b509360`. Its CircleCI `ci/circleci: verify` status is **success**. At this snapshot GitHub reports **53 open PRs** and **72 branches**. The working branch is diverged from `main` (2,987 commits unique to the working branch, 28 unique to main; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`). This is inventory evidence, not merge approval.
+
+### Exact PR head checks for the referral/settlement stack
+
+| PR | Head SHA | CircleCI | Current disposition |
+|---:|---|---|---|
+| #60 | `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` | Failure, run 3146 | Keep Draft; failure cause not established from available logs |
+| #64 | `1d5341f5a75e3d834a83e5e55b9caaf6103cd12a` | Failure, run 3204 | Keep Draft; competing route-chain schema; failure cause not established |
+| #65 | `a6167c6f032988dda9c39e14edc5653313dcbc3c` | Success | Keep Draft; depends on #64's route snapshot schema and collides on migration 0150 |
+| #66 | `3c4d2b491289daf44e07a1491852879a254777b3` | Failure, run 3316 | Keep Draft; alternate 0150 participant/role schema; failure cause not established |
+| #67 | `7d3b9f6cf4d3c01f3159a784596dd3657799cc92` | Success | Earlier writer branch; not the current #68→#69→#70 integration path |
+| #68 | `c0f68b7ed7eadbee149722175c2108fac602b5bf` | Success | Atomic batch boundary, but depends on #66's schema stack |
+| #69 | `ce2d3611926b707bb619c73e85e5b028a1e272ac` | Success | Writer integration; inherits #68/#66 dependency chain |
+| #70 | `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` | Failure, run 3574 | Automatic fulfillment settlement; keep Draft and do not adopt until failure is reproduced and fixed |
+| #71 | `125adcaf1aa0aa2d1661528e1adc57c580fda05e` | Success | Explicitly superseded by #72; historical review evidence only |
+| #72 | `d6d14eb049faaf9068eaf09242df43729dd9f522` | Success | Current successor review vehicle; currency/reversal work remains design-only and unactivated |
+
+A green check on a dependent PR does not override a failing parent/base, schema conflict, or working-branch divergence.
+
+### Updated branch divergence against the working branch
+
+| PR | Branch | PR-only commits | Working-branch-only commits |
+|---:|---|---:|---:|
+| #60 | `feat/referral-settlement-audit-ledger-20261031` | 293 | 621 |
+| #64 | `feat/stockout-route-chain-snapshots-prstack-20261101` | 350 | 621 |
+| #65 | `feat/referral-tree-path-contributions-prstack-20261102` | 446 | 621 |
+| #66 | `feat/transaction-referral-target-next-hop-20261103` | 436 | 621 |
+| #67 | `feat/referral-settlement-writer-20261103` | 453 | 621 |
+| #68 | `feat/referral-settlement-atomic-writer-20261103` | 504 | 621 |
+| #69 | `feat/commission-250bp-referral-writer-integration-20261103` | 475 | 621 |
+| #70 | `feat/automatic-referral-settlement-after-fulfillment-20261103` | 535 | 621 |
+| #71 | `feat/immutable-partial-ledger-reversals-20261103` | 566 | 621 |
+| #72 | `feat/partial-reversal-on-referral-settlement-stack-20261104` | 905 | 621 |
+
+All ten comparisons are `diverged`; none is a fast-forward or clean continuation of the active working branch.
+
+### Migration and route-model decision gate
+
+- The active working branch has the 0136 journey-session/hop model. It does not currently contain the PR-stack migrations 0143–0152.
+- PR #64 introduces migrations 0146/0147 and a second route-chain/order-snapshot model. Its schema and table contracts must not be layered onto 0136 without a deliberate compatibility design.
+- PR #65 adds `0150_transaction_referral_target_and_participant_evidence.sql` and `0151_referral_settlement_explicit_route_hop_identity_guard.sql`.
+- PR #66 adds a different `0150_transaction_referral_target_and_route_roles.sql`, with incompatible columns and evidence/trigger contracts. PR #70's stack inherits this #66 variant.
+- PR #68/#70 add `0151_commission_rate_250bp_versioned.sql`, which conflicts by migration number with PR #65's route-hop identity guard. The two 0151 migrations are not interchangeable.
+- Therefore migration prefixes 0150 and 0151 are competing branch-local proposals, not a sequential pair. Do not merge both stacks, rename an already-applied migration, or cherry-pick the full route/writer stack. The active branch's 0136 model remains the working integration target until a reviewed port defines one unique additive migration sequence.
+- #60's actor audit migrations 0143–0145, #65's path-contribution schema, #66's route-role evidence, and #68–#70's writer/readback modules may be reviewed as source material, but must be adapted to the active schema and independently tested. No writer, automatic invocation, reserve release, or payout is authorized by this inventory.
+
+**No action taken on GitHub workflow state:** no PR was merged, closed, retargeted, rebased, force-pushed, or deleted; no branch was renamed or deleted; no migration was renamed or applied remotely. Refresh this matrix after any subsequent branch or PR update.
