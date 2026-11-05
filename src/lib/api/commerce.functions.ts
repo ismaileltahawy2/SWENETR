@@ -1198,8 +1198,6 @@ async function loadReferralSettlementPreviewEvidence(
     || source.gross_minor !== source.commission_basis_minor
     || source.commission_minor !== expectedCommission.commissionMinor
     || source.project_share_minor !== expectedCommission.projectShareMinor
-    || source.referral_tree_share_minor !== expectedCommission.referralTreeShareMinor
-    || source.transaction_referral_share_minor !== expectedCommission.transactionReferralShareMinor
     || source.referral_share_minor !== expectedCommission.referralTreeShareMinor + expectedCommission.transactionReferralShareMinor
     || source.association_pool_minor !== expectedCommission.associationPoolMinor
   ) return { ok: false as const, reason: "allocation_mismatch" as const };
@@ -1341,6 +1339,27 @@ async function loadReferralSettlementPreviewEvidence(
   }
 
   const ancestry = loadedAncestry;
+  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
+    return { ok:false as const,reason:ancestry.reason };
+  }
+  const channelAvailability = {
+    treeAvailable:ancestry.ok && ancestry.rootToLeafUserIds.length>0,
+    transactionAvailable:fulfilledJourneyHops.length>0,
+    evidenceVerified:true,
+  };
+  const expectedReferralChannels = resolveReferralChannelMinorShares(
+    expectedCommission.referralTreeShareMinor,expectedCommission.transactionReferralShareMinor,channelAvailability,
+  );
+  const expectedTahawyBase = splitCommissionTahawy(calculateCommissionTahawy(BigInt(source.commission_basis_minor)));
+  const expectedReferralTahawyChannels = resolveReferralChannelTahawyShares(
+    expectedTahawyBase.referralTreeTahawy,expectedTahawyBase.transactionReferralTahawy,channelAvailability,
+  );
+  if (source.referral_tree_share_minor !== expectedReferralChannels.referralTreeShareMinor
+    || source.transaction_referral_share_minor !== expectedReferralChannels.transactionReferralShareMinor
+    || source.referral_tree_share_tahawy !== expectedReferralTahawyChannels.referralTreeShareTahawy.toString()
+    || source.transaction_referral_share_tahawy !== expectedReferralTahawyChannels.transactionReferralShareTahawy.toString()) {
+    return { ok:false as const,reason:"allocation_mismatch" as const };
+  }
   const attribution = {
     allocationReferralShareMinor:source.referral_share_minor ?? -1,
     referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
