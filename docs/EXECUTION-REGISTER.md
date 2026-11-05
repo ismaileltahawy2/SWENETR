@@ -3783,3 +3783,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Added these concrete findings and coordinated remediation gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Latest exact PR #72 head after this documentation update: `11ce2ff00b6572148739cc20941b1d055a1c52bd`. CircleCI `ci/circleci: verify` is Pending on this exact SHA; no GitHub Actions runs were returned. PR remains open Draft and unmerged; base unchanged. Mergeability metadata is not treated as a CI result.
 - No test command was run. No application code, migration, schema, fixture, currency registry, FX snapshot, claim, reward, reserve, payout, deployment, or money movement changed. This checkpoint consists of static source review and documentation only.
+
+
+## 2026-11-05 01:12Z — financial descendant guard checkpoint
+
+- Re-read exact branch migrations for Budget Surplus (`0063`, `0081`, `0104`), referral path contributions (`0148`), transaction-referral destination/roles (`0150`), and versioned commission rate (`0151`). Added their concrete guard findings to `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`.
+- Confirmed existing controls: Budget Surplus currency-code equality, positive exact safe-integer amounts, append-only ledger and per-allocation bucket caps; path contribution ancestry/settlement/aggregate consistency; transaction referral currency/order/allocation/component caps and payout block; immutable 100bp legacy vs 250bp current commission-rate snapshot.
+- Confirmed remaining gap: these amount-bearing rows compare currency code but do not persist/compare immutable minor digits + definition release. SQLite `SUM` appears in multiple financial conservation guards; the coordinated design must retain conservation while addressing integer overflow safely. Commission-rate version is distinct from currency-definition release.
+- Exact current PR #72 head: `2e6521d681a6070992bd2ff0f28d2295a5e6f4e3`; CircleCI `ci/circleci: verify` Pending on this exact SHA. No GitHub Actions runs returned. PR #72 remains open, Draft, unmerged, with the original base branch. `mergeable=false` is GitHub mergeability metadata and is not treated as a test result.
+- No test command was run. No application code, schema, migration, fixture, database, registry, conversion, claim, reward, reserve, payout, deployment, or financial movement changed. Documentation/static source inspection only.
