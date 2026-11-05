@@ -71,6 +71,59 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("reuses a historical row before consulting current runtime precision", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      // The stored source precision intentionally differs from current Intl
+      // metadata. A retry must preserve the historical row, not recalculate it.
+      sqlite.query(`INSERT INTO currency_conversions
+        (id, rate_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency,
+         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "historical-fx-row", request.rateSnapshotId, request.purpose,
+          request.referenceType, request.referenceId, "1000", "USD", "5000", "EGP",
+          3, 2, "half_up", "fx-minor-units-v1",
+        );
+
+      const historicalRequest = {
+        ...request,
+        targetAmountMinor: 5000n,
+        sourceMinorDigits: 3,
+      };
+      const retry = await persistCurrencyConversion(db, historicalRequest);
+      expect(retry.outcome).toBe("reused");
+      expect(retry.record.id).toBe("historical-fx-row");
+      expect(retry.record.sourceMinorDigits).toBe(3);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects a historical retry when the trusted source amount changes", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO currency_conversions
+        (id, rate_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency,
+         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "historical-fx-conflict", request.rateSnapshotId, request.purpose,
+          request.referenceType, request.referenceId, "1000", "USD", "50000", "EGP",
+          2, 2, "half_up", "fx-minor-units-v1",
+        );
+      await expect(persistCurrencyConversion(db, {
+        ...request, sourceAmountMinor: 1001n, targetAmountMinor: 50050n,
+      })).rejects.toThrow(/conflicts with the authorized business snapshot/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("concurrent exact retries converge on one immutable row", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
