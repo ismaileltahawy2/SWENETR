@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -118,4 +119,83 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
   } finally {
     db.close();
   }
+});
+
+
+function v3Evidence(
+  state: "verified_present" | "verified_absent" | "unverified",
+  subjectId: string,
+): ReferralV3Evidence {
+  return {
+    state,
+    orderId: "v3-order",
+    subjectId,
+    source: "authoritative-order-bound-query",
+    evidenceIds: state === "unverified" ? [] : [`evidence-${subjectId}-${state}`],
+    snapshotDigest: state === "unverified" ? null : `snapshot-${subjectId}-${state}`,
+    authoritativeComplete: state !== "unverified",
+  };
+}
+
+function validV3OrderEvidence() {
+  return {
+    orderId: "v3-order",
+    merchantId: "v3-merchant",
+    customerId: "v3-customer",
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalCustomer: v3Evidence("unverified", "v3-customer"),
+  };
+}
+
+test("V3 evidence contract binds all four subpaths to the order and the correct principal", () => {
+  const snapshot = validateReferralV3OrderEvidence(validV3OrderEvidence());
+  expect(snapshot.ruleVersion).toBe("referral-channel-v3-independent-mechanisms");
+  expect(snapshot.evidence.verticalMerchant.state).toBe("verified_present");
+  expect(snapshot.evidence.verticalCustomer.state).toBe("verified_absent");
+  expect(snapshot.evidence.horizontalCustomer.state).toBe("unverified");
+  expect(snapshot.snapshotCanonicalMaterial).toContain("horizontal_customer");
+});
+
+test("V3 evidence contract rejects cross-order and cross-principal evidence", () => {
+  const wrongOrder = validV3OrderEvidence();
+  wrongOrder.horizontalMerchant = { ...wrongOrder.horizontalMerchant, orderId: "another-order" };
+  expect(() => validateReferralV3OrderEvidence(wrongOrder)).toThrow(/not bound/);
+
+  const wrongPrincipal = validV3OrderEvidence();
+  wrongPrincipal.horizontalCustomer = v3Evidence("verified_present", "different-customer");
+  expect(() => validateReferralV3OrderEvidence(wrongPrincipal)).toThrow(/not bound/);
+});
+
+test("V3 verified absence requires authoritative completeness, evidence IDs, and digest", () => {
+  const noEvidenceId = validV3OrderEvidence();
+  noEvidenceId.verticalCustomer = {
+    ...v3Evidence("verified_absent", "v3-customer"),
+    evidenceIds: [],
+  };
+  expect(() => validateReferralV3OrderEvidence(noEvidenceId)).toThrow(/authoritative completeness/);
+
+  const noDigest = validV3OrderEvidence();
+  noDigest.verticalCustomer = {
+    ...v3Evidence("verified_absent", "v3-customer"),
+    snapshotDigest: "",
+  };
+  expect(() => validateReferralV3OrderEvidence(noDigest)).toThrow(/authoritative completeness/);
+});
+
+test("V3 unverified evidence cannot claim completeness and duplicate evidence IDs are rejected", () => {
+  const falselyComplete = validV3OrderEvidence();
+  falselyComplete.horizontalCustomer = {
+    ...v3Evidence("unverified", "v3-customer"),
+    authoritativeComplete: true,
+  } as ReferralV3Evidence;
+  expect(() => validateReferralV3OrderEvidence(falselyComplete)).toThrow(/cannot claim completeness/);
+
+  const duplicateIds = validV3OrderEvidence();
+  duplicateIds.verticalMerchant = {
+    ...v3Evidence("verified_present", "v3-merchant"),
+    evidenceIds: ["same", "same"],
+  };
+  expect(() => validateReferralV3OrderEvidence(duplicateIds)).toThrow(/unique/);
 });
