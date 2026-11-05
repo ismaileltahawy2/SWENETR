@@ -122,6 +122,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
   try {
     insertOrder(db, "buyer-fee-fulfillment-valid");
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-valid'").run();
+    insertCurrentCommissionAllocation(db, "buyer-fee-fulfillment-valid", "buyer-fee-fulfillment-valid-allocation");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-valid'").run();
     expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-valid'").get())
       .toEqual({ status: "fulfilled" });
@@ -135,6 +136,7 @@ test("database fulfillment guard independently validates the complete buyer-paid
 
     insertOrder(db, "buyer-fee-fulfillment-corrupt");
     db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-corrupt'").run();
+    insertCurrentCommissionAllocation(db, "buyer-fee-fulfillment-corrupt", "buyer-fee-fulfillment-corrupt-allocation");
     db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
     db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
