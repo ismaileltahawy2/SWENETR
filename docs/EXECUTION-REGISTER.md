@@ -2223,3 +2223,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - #50/#51/#52 form a superseded commission snapshot chain: PR #50 computes a 50/50 buyer/seller fee split, contradicting the approved buyer-pays-full-fee decision. PR #51 adds a competing snapshot migration; PR #52 integrates that incompatible policy into runtime.
 - #29 is a standalone uplift calculator; #30 implements the obsolete 1% project price uplift and must not be merged into the separate-fee model. #35 is an older broad baseline and requires isolated requirement-level porting only.
 - Recorded the compatibility matrix in `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md`. No PR was merged/closed and no branch was deleted.
+
+
+## 2026-11-05 — Buyer-paid snapshot added to actual Worker/D1 checkout harness
+
+- Extended `scripts/test-http-rpc-security.mjs` to inspect the exact order row created through the built Worker `placeOrder` RPC. For a 1,000-minor-unit EGP fixture it requires merchant gross 1,000, fee 25, buyer payer, seller fee zero, buyer payable total 1,025, and seller net 1,000 under policy v4 / rate 250bp / split v2.
+- Extended `scripts/test-d1-local.sh` to verify every 0153 snapshot column and both insert/immutability triggers after its apply-twice migration run.
+- Added an adaptation contract so the Worker/D1 snapshot assertion cannot silently disappear.
+- Exact-head CircleCI pending after these changes; no execution claim is made until the current SHA passes. Production D1 concurrency/payment collection remain unverified/disabled.
