@@ -35,6 +35,8 @@ This supersedes the earlier candidate that placed one `route_chain_id` and `pare
 | `createStockoutReferral` in `src/lib/api/commerce.functions.ts` | Authenticates origin merchant; derives `attempt_no`; writes edge + notifications + status | Remains edge creator; it must not infer customer journey ancestry. |
 | `listStockoutReferralCandidates` | Returns eligible receiver products for one origin | Keep trusted candidate filtering; client does not own path resolution. |
 | `listPublicStockoutRouteOptions` | Lists individual edges whose receiver currently has stock | Extend with journey-aware resolution; current stock-positive filter hides intermediate edges after their receiver stocks out. |
+| `src/routes/index.tsx` storefront | Shows an optional single-edge route dropdown when the selected product is the receiver product | Replace/extend the one-edge dropdown with a server-resolved route journey; show the actual terminal product/merchant and preserve the journey token across checkout retry. |
+| `tests/stockout-route-storefront-contract.test.ts` | Static contract asserts one-edge `stockoutRouteId` selector and route filtering | Replace assertions with journey-aware storefront contract after API/UI design is approved; do not loosen the test before the new behavior exists. |
 | `placeOrder` | Accepts one `stockoutRouteId`; validates one edge and writes one intent | Resolve the selected path server-side; bind order to immutable path prefix and reject unavailable intermediate products. |
 | `updateOrderStatus` fulfillment | Writes one edge-level fulfilled-evidence row and checks it in final sentinel | Bind fulfillment evidence to journey, terminal hop and unchanged path snapshot. |
 | `scripts/test-http-rpc-security.mjs` | Real local Worker RPC covers one-edge route → checkout → fulfillment and replay | Add multi-hop, shared-edge reuse, substitution, intermediate stockout and rollback tests. |
@@ -90,7 +92,7 @@ Extend `stockout_route_fulfilled_evidence` with the same journey identity and sn
 
 - No new reroute count; retain the approved three-reroute policy and existing per-origin attempt guards.
 - No new customer authority to select merchants where the current rule assigns selection to the origin merchant or system.
-- The UI for multiple route choices is not decided here; server-side trusted selection must be designed first.
+- The current storefront exposes only an optional single-edge route dropdown. A multi-hop UI must not be built by simply allowing the browser to submit an array of trusted route IDs; server-side journey resolution and selection policy must be designed first.
 - Exact terminal-session lifecycle states and retention require review with cancellation/return/dispute lifecycle.
 - No rewards, reserve reclassification, payouts, historical restatement or deployment.
 
