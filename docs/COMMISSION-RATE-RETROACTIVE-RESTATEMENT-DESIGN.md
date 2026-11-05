@@ -163,3 +163,17 @@ Added `getOwnerCommissionRateRestatementBatchPreview` as a GET-only, owner-autho
 - Added a static security regression test for owner authorization, pagination, fulfilled-order filtering, terminal quarantine, and no-write boundary; the adaptation check enforces the same contract.
 
 The endpoint's aggregates are **page-scoped**, not a full-project total. Continue through `nextOffset` and reconcile all pages before using any total in an operational decision. A complete historical write remains gated by verified currency precision, beneficiary/Association evidence, cash-versus-receivable reconciliation, backup/restore rehearsal, idempotent writer/reversal design, exact-head CI, D1 tests, and explicit operational authorization.
+
+
+## Owner-only persistence of a single balanced preview — 2026-11-05
+
+Added `createOwnerCommissionRateRestatementPreview` as a POST endpoint that can write only to the existing immutable preview header/component tables from migration 0134. It requires owner authorization, a fulfilled source order, a non-terminal source allocation, and an exact v1 100bp / 50-40-10 source accepted by the pure calculator.
+
+- Uses a deterministic source-allocation + target-rate idempotency key and the schema's unique source/target constraint.
+- Writes the preview header and all five expected component snapshots in one D1 batch. Database triggers verify the source allocation and each source/target component amount; the reconciliation view must report exactly five components and `balanced` before success is returned.
+- Concurrent duplicate requests reconcile to the existing header. An existing incomplete preview is not overwritten or silently repaired; it is returned as a manual-review blocker.
+- The endpoint's only INSERT targets are `commission_rate_restatement_previews` and `commission_rate_restatement_preview_components`. It performs no UPDATE/DELETE and creates no receivable, collection, commission allocation, reserve, reward, beneficiary payable, TAHAWY accrual, payout, or cash movement.
+- Response explicitly distinguishes preview-ledger writes from financial writes; buyer receivable and beneficiary payable created by the preview are zero, cash collection is `null`/unverified, and posting/collection/settlement flags are false.
+- Added a static security test and adaptation check for owner authorization, source eligibility, deterministic idempotency, atomic preview-only writes, and the no-financial-posting boundary.
+
+This is a persisted **calculation record**, not execution of the historical 1% → 2.5% restatement. The actual append-only receivable/distribution/reversal ledgers remain unimplemented and gated.
