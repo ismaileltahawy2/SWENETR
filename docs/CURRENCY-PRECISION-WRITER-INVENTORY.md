@@ -395,3 +395,12 @@ A line-by-line review of `persistCurrencyConversion` confirms the retry compatib
 - Correct future order: validate request identity and load any existing conversion first; for an existing identity, validate the immutable request/snapshot against the stored row and its recorded precision-release provenance. Only when no row exists should the writer resolve the currently approved precision release and validate a new-write payload. The eventual insert must bind that release identity atomically with the conversion snapshot.
 
 This is a static code-path finding. No code, schema, conversion record, or financial data was changed. It does not establish that production currently runs a mismatched ICU dataset; it identifies a deterministic replay hazard if runtime metadata changes.
+
+
+## FX API caller replay boundary — 2026-11-05
+
+The order FX server function in `src/lib/api/commerce.functions.ts` independently resolves both source and target precision and calculates the target amount before it calls `persistCurrencyConversion`. Therefore, changing only the lower-level writer to load an existing row before runtime resolution would be insufficient: the API caller can still reject or recalculate an exact retry under current runtime metadata before the writer sees it.
+
+The registry-aware refactor must move the replay decision to the server boundary (or expose a single writer operation that owns it end-to-end): authenticate and authorize the order, locate the immutable conversion identity, and return an exact matching stored record without recomputing precision or target amount. Only a genuinely new conversion may resolve precision from the active approved release, calculate the amount, and atomically persist the release identity. Historical order source precision must come from the order's immutable snapshot when that provenance exists; a missing historical release remains `legacy_unknown` and must not be filled from today's runtime.
+
+This is a static caller/writer interaction finding. No code, schema, conversion row, or financial data was changed. The current EGP-only order creation path remains unchanged.
