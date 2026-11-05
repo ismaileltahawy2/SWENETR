@@ -2692,3 +2692,13 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] V3 recipient validation now rejects any beneficiary whose identity equals the order's merchant/customer principal for that subpath, in addition to duplicate beneficiary IDs and invalid chain depth.
 - [x] Added a regression test for order-principal self-referral.
 - [ ] Exact-head CI for this newest guard is pending; no V3 writer or financial settlement is active.
+
+
+### V3 evidence-bound beneficiaries and combined snapshot digest — 2026-11-06
+
+- [x] Added ordered `beneficiaryIds` to all V3 evidence states. Verified-present requires a non-empty unique list; verified-absent and unverified require an empty list.
+- [x] Verified source digests must be lowercase SHA-256 hex; unverified evidence cannot carry a trusted digest.
+- [x] The role ancestry loader and horizontal merchant adapter now include the beneficiary identities derived from their respective canonical edge/hop snapshots.
+- [x] The minor-unit and TAHAWY planners require supplied recipients to match evidence-bound beneficiary IDs exactly and in source order, and reject self-referral to the order principal.
+- [x] Added `digestReferralV3OrderEvidenceSnapshot` and tests proving deterministic combined digest and digest change when beneficiary identity changes.
+- [ ] The combined digest is not yet persisted by a financial writer; source loaders, writer, reserve/reclassification, settlement, and replay integration remain incomplete.
