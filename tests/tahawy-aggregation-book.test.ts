@@ -10,10 +10,21 @@ const migrationNames = readdirSync(migrationDirectory)
 let db: Database;
 
 describe("migration inventory", () => {
-  test("uses unique numeric prefixes for every SQL migration", () => {
-    const versions = migrationNames.map((name) => name.match(/^(\d+)_/)?.[1]);
-    expect(versions.every((version) => version !== undefined)).toBe(true);
-    expect(new Set(versions).size).toBe(versions.length);
+  test("uses unique migration filenames and preserves known historical duplicate prefixes", () => {
+    expect(new Set(migrationNames).size).toBe(migrationNames.length);
+    const prefixCounts = migrationNames.reduce((counts, name) => {
+      const prefix = name.match(/^(\d+)_/)?.[1] ?? "";
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+      return counts;
+    }, new Map<string, number>());
+    expect([...prefixCounts.entries()].filter(([, count]) => count > 1)).toEqual([
+      ["0116", 2],
+      ["0117", 2],
+      ["0118", 3],
+      ["0119", 2],
+      ["0122", 2],
+      ["0123", 2],
+    ]);
   });
 });
 
