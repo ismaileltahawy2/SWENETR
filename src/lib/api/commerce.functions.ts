@@ -1662,8 +1662,8 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     currency: string; reason: string; idempotency_key: string; created_at: string;
   }>();
   const totals = await db.prepare(
-    "SELECT currency,bucket_key,SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
-  ).all<{currency:string;bucket_key:string;amount_minor:number;entries:number}>();
+    "SELECT currency,bucket_key,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
+  ).all<{currency:string;bucket_key:string;entries:number}>();
   // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
   // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
   const tahawyEntries = await db.prepare(
