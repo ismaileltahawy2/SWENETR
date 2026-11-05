@@ -124,6 +124,28 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects a historical retry when the requested FX target currency differs", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO currency_conversions
+        (id, rate_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency,
+         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "historical-fx-target-conflict", request.rateSnapshotId, request.purpose,
+          request.referenceType, request.referenceId, "1000", "USD", "50000", "EGP",
+          2, 2, "half_up", "fx-minor-units-v1",
+        );
+      await expect(persistCurrencyConversion(db, {
+        ...request, targetCurrency: "EUR",
+      })).rejects.toThrow(/conflicts with the authorized business snapshot/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("concurrent exact retries converge on one immutable row", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
