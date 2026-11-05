@@ -28,6 +28,10 @@ async function digestKey(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return base64(new Uint8Array(digest));
 }
+async function digestHex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 function requestIp(): string | null {
   // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
   const ip = getRequestHeader("cf-connecting-ip");
@@ -284,16 +288,56 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   const orderId = uuid();
   const creationEventId = uuid();
+  const journeySessionId = routeIntent ? uuid() : null;
+  const journeyHopId = routeIntent ? uuid() : null;
+  const journeyPolicyVersion = "stockout-route-resolution-v1";
+  const journeySnapshotJson = routeIntent ? JSON.stringify({
+    policyVersion: journeyPolicyVersion,
+    hops: [{
+      hopIndex: 1,
+      routeId: routeIntent.id,
+      originalProductId: routeIntent.original_product_id,
+      originalMerchantId: routeIntent.original_merchant_id,
+      receivingProductId: routeIntent.receiving_product_id,
+      receivingMerchantId: routeIntent.receiving_merchant_id,
+      canonicalProductId: routeIntent.canonical_product_id,
+      manufacturingYear: routeIntent.manufacturing_year,
+      routeStatus: routeIntent.route_status,
+    }],
+  }) : null;
+  const journeySnapshotHash = journeySnapshotJson ? await digestHex(journeySnapshotJson) : null;
+  const journeyIdempotencyKey = routeIntent ? "stockout-journey:" + data.idempotencyKey : null;
   try {
-    await db.batch([
-    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
-    ...(routeIntent ? [db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id)] : []),
-    // Conditional INSERT ... SELECT statements can affect zero rows without failing a D1 batch.
-    // This NOT NULL sentinel forces the entire stock/order/event batch to roll back unless all three exist.
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))").bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null)
-    ]);
+    const statements = [
+      db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
+      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
+      db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
+    ];
+    if (routeIntent && journeySessionId && journeyHopId && journeySnapshotHash && journeyIdempotencyKey && journeySnapshotJson) {
+      statements.push(
+        db.prepare("INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending') AND EXISTS (SELECT 1 FROM stockout_referral_routes WHERE id=? AND route_status IN ('restock_notified','listing_hidden'))")
+          .bind(journeySessionId,routeIntent.id,journeyIdempotencyKey,journeyPolicyVersion,orderId,routeIntent.id),
+        db.prepare("INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot) SELECT ?,?,1,r.id,NULL,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')")
+          .bind(journeyHopId,journeySessionId,journeySessionId,routeIntent.id),
+        db.prepare("INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT ?,?,'resolved',?,'Server resolved the initial stockout route edge' WHERE EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=?)")
+          .bind(uuid(),journeySessionId,journeyIdempotencyKey + ":resolved",journeyHopId,journeySessionId),
+        db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,journey_id,terminal_hop_id,path_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)")
+          .bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,journeySessionId,journeyHopId,journeySnapshotHash,orderId,product.id,product.owner_id,product.canonical_product_id),
+        db.prepare("UPDATE stockout_route_chain_sessions SET status='order_pending',order_id=?,terminal_hop_id=?,path_snapshot_json=?,path_snapshot_sha256=? WHERE id=? AND status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=? AND i.journey_id=? AND i.terminal_hop_id=? AND i.path_snapshot_sha256=?)")
+          .bind(orderId,journeyHopId,journeySnapshotJson,journeySnapshotHash,journeySessionId,orderId,journeySessionId,journeyHopId,journeySnapshotHash),
+        db.prepare("INSERT INTO stockout_route_chain_events (id,journey_id,order_id,from_status,to_status,idempotency_key,note) SELECT ?,?,?,'resolved','order_pending',?,'Journey bound to the pending order and immutable path snapshot' WHERE EXISTS (SELECT 1 FROM stockout_route_chain_sessions WHERE id=? AND status='order_pending' AND order_id=?)")
+          .bind(uuid(),journeySessionId,orderId,journeyIdempotencyKey + ":order_pending",journeySessionId,orderId),
+      );
+    } else if (routeIntent) {
+      throw new Error("journey snapshot preparation failed");
+    }
+    // Conditional statements may affect zero rows without aborting D1 batch.
+    // The NOT NULL sentinel verifies the order, route intent, session, hop and audit facts.
+    statements.push(
+      db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id JOIN stockout_route_chain_sessions s ON s.id=i.journey_id JOIN stockout_route_chain_hops h ON h.id=i.terminal_hop_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id AND s.status='order_pending' AND s.order_id=o.id AND s.path_snapshot_sha256=i.path_snapshot_sha256 AND h.journey_id=s.id AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='resolved') AND EXISTS (SELECT 1 FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='order_pending'))))")
+        .bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null),
+    );
+    await db.batch(statements);
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
   }
