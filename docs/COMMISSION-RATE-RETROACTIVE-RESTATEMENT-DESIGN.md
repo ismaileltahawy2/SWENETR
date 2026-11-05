@@ -156,7 +156,7 @@ CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dc
 Added `getOwnerCommissionRateRestatementBatchPreview` as a GET-only, owner-authorized, read-only endpoint. It pages historical v1-rate allocations in stable `created_at,id` order (maximum 250 rows per page), joins the source order, and passes each source snapshot through the pure 100bp → 250bp calculator.
 
 - Only fulfilled orders with non-cancelled/non-reversed source allocations are preview-eligible. Non-fulfilled orders, terminal allocations, and source/version/amount mismatches are returned as quarantined rows with reason codes.
-- The page summary uses BigInt aggregation and returns exact decimal strings for gross, source/target commission, total delta, and project/referral/Association component deltas. It distinguishes already-previewed source allocations without creating another preview record.
+- The page summary reports eligible counts grouped by currency and distinguishes already-previewed source allocations without creating another preview record. It does not add historical minor-unit amounts: their precision exponent/release is `legacy_unknown`, so cross-currency sums and normalized valuation totals are withheld. Each row retains its own source/target/delta values.
 - Each row retains `legacy_unknown` precision provenance. This is an integer minor-unit planning view only; it does not assert a verified currency exponent.
 - The financial boundary explicitly reports zero receivable/payable writes performed by this preview, `cashCollectedMinor: null` because historical cash evidence is not queried/verified, and all posting/collection/settlement flags false.
 - No SQL INSERT/UPDATE/DELETE occurs. No receivable, cash, beneficiary entitlement, TAHAWY accrual, payout, or settlement is created.
@@ -197,3 +197,17 @@ The isolated Worker/D1 harness now seeds one synthetic, already-fulfilled legacy
 - Exact head `dcfb13936833e0537bb86787df33d59a33aec6de`: CircleCI `ci/circleci: verify = success`, including complete tests and the actual local Worker/D1 RPC harness.
 
 This proves the preview path on one synthetic EGP minor-unit fixture only. It does not establish the total project-wide historical delta, verify historical cash collected, resolve beneficiary eligibility for every legacy sale, or authorize any financial posting.
+
+
+## Legacy batch currency-context correction — 2026-11-05
+
+A review found that the first paginated batch preview summed `gross_minor`, source/target commission, and component deltas across all eligible currencies on a page. Those values are raw minor-unit integers, and the historical source precision is explicitly `legacy_unknown`; adding EGP minor units to USD minor units (or assuming every historical record of one currency shares one immutable exponent) is not a valid monetary total.
+
+Correction:
+- Extracted `summarizeCommissionRestatementRowsByCurrency`, which reports eligible row counts per currency only and marks `minorUnitTotalsAvailable: false`.
+- Removed all cross-currency and unverified precision monetary accumulators from the owner batch endpoint. Per-allocation previews remain intact and carry their own currency, source/target amounts, component details, and `legacy_unknown` provenance.
+- Added unit tests proving currencies are separated and malformed/unexpected precision provenance fails closed.
+- Extended the local Worker RPC security fixture with both EGP and USD historical 1% allocations. The owner preview must return both currency groups and explicitly report monetary totals unavailable.
+- Added an adaptation guard that rejects reintroduction of cross-currency minor-unit accumulation.
+
+CircleCI `ci/circleci: verify` passed for exact commit `00464a278ff5678838d061a5c4dce262650bf6a8` ([workflow/job](https://app.circleci.com/workflow/8f0bdc08-8477-48ba-ae4a-b3bb98c09986/job/1bf29cab-3fe3-4e67-8d06-2be1c921f6de)). This verifies the local test and security pipeline only; no historical financial rows, receivables, beneficiary entitlements, or balances were modified.
