@@ -332,8 +332,25 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
   let routeIntent: { id: string; original_product_id: string; original_merchant_id: string; receiving_product_id: string; receiving_merchant_id: string; canonical_product_id: string; manufacturing_year: string; route_status: string } | null = null;
+  if (data.journeyId && !data.stockoutRouteId) {
+    return { ok: false as const, message: "يجب تحديد المسار الأول للرحلة." };
+  }
   if (data.stockoutRouteId) {
-    routeIntent = await db.prepare("SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=?").bind(data.stockoutRouteId).first<{id:string;original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;route_status:string}>();
+    let routeLookupId = data.stockoutRouteId;
+    if (data.journeyId) {
+      const journeyStart = await db.prepare(
+        "SELECT starting_route_id,status,order_id FROM stockout_route_chain_sessions WHERE id=? LIMIT 1",
+      ).bind(data.journeyId).first<{starting_route_id:string;status:string;order_id:string|null}>();
+      const terminal = await db.prepare(
+        "SELECT route_id FROM stockout_route_chain_hops WHERE journey_id=? ORDER BY hop_index DESC LIMIT 1",
+      ).bind(data.journeyId).first<{route_id:string}>();
+      if (!journeyStart || journeyStart.starting_route_id !== data.stockoutRouteId
+        || journeyStart.status !== "resolved" || journeyStart.order_id !== null || !terminal) {
+        return { ok: false as const, message: "جلسة الرحلة لا تطابق المسار الأول أو لم تعد مفتوحة؛ لم يتم حجز المخزون." };
+      }
+      routeLookupId = terminal.route_id;
+    }
+    routeIntent = await db.prepare("SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=?").bind(routeLookupId).first<{id:string;original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;route_status:string}>();
     if (!routeIntent || !["restock_notified","listing_hidden"].includes(routeIntent.route_status)
       || routeIntent.receiving_product_id !== product.id
       || routeIntent.receiving_merchant_id !== product.owner_id
