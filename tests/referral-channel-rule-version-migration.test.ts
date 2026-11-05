@@ -662,7 +662,7 @@ test("V3 horizontal merchant database reader proves route absence only from a co
   const row = {
     orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
     orderProductId: "db-product", orderCanonicalProductId: "db-canonical",
-    allocationId: "db-allocation", routeIntentCount: 0, journeyCount: 0, fulfilledEventCount: 0,
+    allocationId: "db-allocation", routeIntentCount: 0, journeyCount: 0, fulfilledEventCount: 0, fulfilledEventId: null,
     journeyId: null, resolutionPolicyVersion: null, pathSnapshotSha256: null, sessionPathSnapshotJson: null,
     sessionOrderId: null, sessionStatus: null, sessionStartingRouteId: null, sessionTerminalHopId: null,
     intentId: null, intentRouteId: null, intentJourneyId: null, intentTerminalHopId: null, intentSnapshotSha256: null,
