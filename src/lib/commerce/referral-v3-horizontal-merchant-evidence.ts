@@ -77,7 +77,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
       evidence: {
         state: "unverified", orderId: input.orderId, subjectId: input.executingMerchantId,
         source, evidenceIds: input.queryEvidenceId ? [input.queryEvidenceId] : [],
-        snapshotDigest: null, authoritativeComplete: false,
+        beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false,
       },
       recipientIdsInJourneyOrder: [],
       journeyId: null,
@@ -97,7 +97,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
       evidence: {
         state: "verified_absent", orderId: input.orderId, subjectId: input.executingMerchantId,
         source, evidenceIds: [input.queryEvidenceId],
-        snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
+        beneficiaryIds: [], snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
       },
       recipientIdsInJourneyOrder: [],
       journeyId: null,
@@ -171,7 +171,8 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
   return {
     evidence: {
       state: "verified_present", orderId: input.orderId, subjectId: input.executingMerchantId,
-      source, evidenceIds, snapshotDigest: input.pathSnapshotSha256,
+      source, evidenceIds, beneficiaryIds: referrers.map((item) => item.merchantId),
+      snapshotDigest: input.pathSnapshotSha256,
       authoritativeComplete: true,
     },
     recipientIdsInJourneyOrder: referrers.map((item) => item.merchantId),
