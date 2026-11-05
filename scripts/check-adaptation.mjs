@@ -176,6 +176,24 @@ if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_ins
   failures.push("Buyer-paid commission order snapshots must be validated and immutable at the database boundary with migration regression coverage");
 }
 
+const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
+const batchRestatementEnd = commerceApi.indexOf("/** Owner-only view of Budget Surplus", batchRestatementStart + 1);
+const batchRestatementHandler = batchRestatementStart >= 0
+  ? commerceApi.slice(batchRestatementStart, batchRestatementEnd > batchRestatementStart ? batchRestatementEnd : undefined)
+  : "";
+const commerceSecurityTests = read("tests/commerce-security.test.ts");
+if (!batchRestatementHandler.includes('createServerFn({ method: "GET" })') ||
+    !batchRestatementHandler.includes("canReadBudgetSurplus(actor.id, ownerId)") ||
+    !batchRestatementHandler.includes("LIMIT ? OFFSET ?") ||
+    !batchRestatementHandler.includes("row.order_status !== \"fulfilled\"") ||
+    !batchRestatementHandler.includes("cashCollectedMinor: null") ||
+    !batchRestatementHandler.includes("writesPerformed: false as const") ||
+    !batchRestatementHandler.includes("settlementEnabled: false as const") ||
+    /INSERT INTO|UPDATE\\s+commission_|DELETE FROM/.test(batchRestatementHandler) ||
+    !commerceSecurityTests.includes("historical batch restatement preview is owner-only, paginated, and never posts financial entries")) {
+  failures.push("Historical commission restatement batch preview must be owner-only, paginated, read-only, and explicit that cash/receivables/settlement are not posted");
+}
+
 const idempotencyMigration = read("migrations/0060_order_request_idempotency.sql");
 const identityComparisons = [
   "stored.product_id === request.productId",
