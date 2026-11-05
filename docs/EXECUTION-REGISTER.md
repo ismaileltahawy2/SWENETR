@@ -1875,3 +1875,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 1. Add or run an isolated D1 concurrency test with two simultaneous fulfillment requests against the same accepted order; assert one allocation, one audit event, four component accruals, one fulfilled transition, and no duplicate reserve/reward/surplus rows.
 2. Exercise an ambiguous client response after commit and confirm the retry takes the read-only replay path.
 3. Preserve the no-settlement gate: no payout, reserve release, referral reclassification, historical restatement, or production mutation in this workstream.
+
+
+## Fulfillment response-loss replay — 2026-11-05
+
+- [x] Added a local Worker/D1 HTTP response-drop scenario for fulfillment: the proxy waits for the upstream response to finish, destroys the client connection, and the harness retries the identical fulfillment RPC.
+- [x] Added a before/after persisted-state comparison covering order status, event count, stock, allocation facts, currency, referral/Association reserves, Association Budget Surplus, and commission component accrual count. The fixture checks the current 2.5% / 50-20-20-10 policy.
+- [x] Code commit `2e04ee5ed4ddaad8c13c0c69baf733990e625f37` passed CircleCI `ci/circleci: verify` ([workflow/job](https://app.circleci.com/workflow/08d49cc4-c5dd-4c92-830a-8db0b5614fe3/job/f014c50c-8e3b-4d22-8fc7-60578351a4ed)).
+- [x] Added the corresponding scope and evidence note to `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md`.
+- [ ] Documentation-only execution-register update is on the current branch; verify its resulting head CI before treating that exact head as green.
+- **Boundary:** local disposable D1 only. Remote D1 concurrency, production behavior, payout, and financial settlement remain unverified/unauthorized.
