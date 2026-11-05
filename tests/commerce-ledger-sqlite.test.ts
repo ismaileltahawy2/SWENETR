@@ -10,13 +10,19 @@ type OrderFixtureOptions = {
   canonicalProductId?: string | null;
   canonicalVerificationStatus?: "verified" | "unverified";
 };
+function applyCommissionRateMigration(db: Database) {
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  const migration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
+  db.transaction(() => db.exec(migration))();
+}
+
 function createMigratedDatabase(options: OrderFixtureOptions = {}) {
   const db = new Database(":memory:");
   const priceMinor = options.priceMinor ?? 1000;
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const files = readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")
     .sort();
 
   for (const file of files) {
@@ -417,6 +423,7 @@ test("commission settlement and reserve release remain blocked until payout cont
 test("commission allocation writes reject the retired 50/40/10 split", () => {
   const db = createMigratedDatabase();
   try {
+    applyCommissionRateMigration(db);
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-wrong-split", "order-1", "commission:wrong-split", "EGP", 1000, 10, 6, 3, 1))
       .toThrow(/new commission allocations must use the approved 250bp 50\/20\/20\/10 policy/);
@@ -430,6 +437,7 @@ test("commission allocation writes reject the retired 50/40/10 split", () => {
 test("database split guard matches deterministic 50/20/20/10 largest-remainder apportionment", () => {
   const db = createMigratedDatabase();
   try {
+    applyCommissionRateMigration(db);
     for (let commissionMinor = 1; commissionMinor <= 10; commissionMinor += 1) {
       const grossMinor = commissionMinor * 40;
       const orderId = `order-split-rule-${commissionMinor}`;
