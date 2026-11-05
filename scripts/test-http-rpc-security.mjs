@@ -1086,6 +1086,18 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] owning merchant accepted the order through actual RPC.");
 
+  // Snapshotless legacy accepted orders must not receive a new 2.5% allocation.
+  const legacyFulfillmentAttempt = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (legacyFulfillmentAttempt.response.status >= 500 || legacyFulfillmentAttempt.okValue?.s !== 3) {
+    throw new Error("Snapshotless legacy order was not failed closed before fulfillment: HTTP " + legacyFulfillmentAttempt.response.status + " " + legacyFulfillmentAttempt.body.slice(0, 900));
+  }
+  const legacyFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT status||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
+  if (!legacyFulfillmentState.includes("accepted|0|0|4")) {
+    throw new Error("Snapshotless legacy fulfillment attempt changed order, allocation, event or stock: " + legacyFulfillmentState);
+  }
+  console.log("[http-rpc-security] snapshotless legacy accepted order was quarantined from fulfillment without any financial or stock writes.");
+
   const logoutId = findRpcId("logoutAccount");
   const logout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
   if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
