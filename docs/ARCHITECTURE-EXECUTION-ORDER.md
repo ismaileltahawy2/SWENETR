@@ -590,3 +590,10 @@ The owner confirmed two separate 20% mechanisms: vertical referral (10% merchant
 Preserve vertical descending entitlement weights: each lower level receives half the immediately higher level (1:1/2:1/4… from root to leaf). The current splitter uses the opposite direction and requires correction. Preserve equal horizontal merchant distribution among prior eligible merchants, excluding the final executing merchant. Customer-horizontal and merchant-vertical attribution must each have independent trusted evidence.
 
 Current-code audit: only customer registration ancestry and horizontal merchant-route attribution are present; merchant-vertical and customer-horizontal paths are not yet represented. The branch's V2 helper violates the clarified rule by transferring between vertical and horizontal pools; migration 0157 also requires that superseded V2. Preserve historical V1/V2 snapshots. Implement a new append-only rule version, four-path evidence model, corrected allocation/replay/audit logic and full tests before enabling new production writes. No production migration, settlement, payout or restatement is authorized.
+
+
+### Owner clarification — vertical direction and horizontal attribution — 2026-11-05
+
+The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
+
+Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
