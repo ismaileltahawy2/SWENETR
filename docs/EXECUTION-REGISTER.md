@@ -1780,3 +1780,12 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Added migration-level regression coverage for historical row preservation, dependent reserve linkage, foreign-key integrity, new 2.5% allocation insertion, rejection of a v1 rate on the active v2 split, and rate snapshot immutability.
 - Updated migration test helpers to wrap each migration in a transaction, matching D1 semantics for deferred foreign-key checks. Updated local D1 smoke assertions for the new rate column and guard.
 - **Verification state:** exact-head CircleCI `ci/circleci: verify` succeeded on `262e9acc3dd63fb044803c3fc5d1457c63f5e2a1`, including the configured full tests, local D1 migration smoke test, Worker build checks, and production build. This verifies the branch at that SHA only. No production database was connected or modified; no historical financial restatement has been executed. Treat the migration as CI-verified in branch source, but do not call the historical restatement complete or production balances adjusted.
+
+
+## Retroactive 2.5% commission restatement — design recorded, implementation gated
+
+- Design document: `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md`.
+- The restatement calculates a 2.5% target against immutable historical gross minor-unit basis and records only the delta in a separate ledger. Source allocations remain immutable 1% evidence.
+- The design keeps historical 40% referral as one aggregate source pool. It does not fabricate a split into new referral-tree and transaction-referral beneficiaries.
+- Buyer receivables are not cash collected. Association eligibility, paid/held states, TAHAWY precision and currency-registry provenance remain explicit review gates.
+- **Status:** design only. The restatement schema/writer, receivable posting, cash collection, beneficiary distribution, and production reconciliation are not implemented. No historical financial rows or production balances were changed.
