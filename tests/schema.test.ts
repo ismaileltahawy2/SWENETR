@@ -15,7 +15,7 @@ let db: Database;
 
 beforeEach(() => {
   db = new Database(":memory:");
-  for (const migration of migrations) db.exec(migration);
+  for (const migration of migrations) db.transaction(() => db.exec(migration))();
 });
 
 afterEach(() => {
