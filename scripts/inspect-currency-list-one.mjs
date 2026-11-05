@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const CODE = /^[A-Z]{3}$/;
 const NUMERIC = /^\d{3}$/;
@@ -39,7 +41,11 @@ export function inspectCurrencyListOneXml(xml, bytes = Buffer.byteLength(xml, "u
   for (const row of rows) {
     if (!row.code) continue;
     const previous = byCode.get(row.code);
-    if (previous && (previous.numeric !== row.numeric || previous.minor !== row.minor)) {
+    if (previous && (
+      previous.numeric !== row.numeric
+      || previous.minor !== row.minor
+      || previous.isFund !== row.isFund
+    )) {
       throw new Error(`Conflicting duplicate currency code ${row.code}`);
     }
     if (!previous) byCode.set(row.code, row);
@@ -102,7 +108,7 @@ export function inspectCurrencyListOneXml(xml, bytes = Buffer.byteLength(xml, "u
   };
 }
 
-if (process.argv[1] && import.meta.url === new URL(process.argv[1], "file:").href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const path = process.argv[2];
   if (!path) {
     process.stderr.write("Usage: bun scripts/inspect-currency-list-one.mjs <path-to-list-one.xml>\n");
