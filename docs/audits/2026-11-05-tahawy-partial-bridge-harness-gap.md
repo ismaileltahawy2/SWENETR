@@ -343,3 +343,10 @@ Inspection of migration `0072_tahawy_aggregation_book.sql` adds two constraints 
 - The original claim-book schema permits exactly one legacy `reversal` per claim through `uq_tahawy_aggregation_single_reversal`, and its reversal trigger requires the reversal amount and all source/FX snapshots to equal the entire original claim. Partial rows therefore must remain a distinct append-only evidence family; they cannot be represented as multiple legacy reversal entries without a deliberate schema redesign.
 
 The existing claim row contains exact `amount_tahawy`, `source_amount_minor`, `source_currency`, `source_minor_digits`, account/source identity, route choice, and FX snapshot context. The production writer must bind every field it relies on to the claim and source rows, and must not fabricate a source precision release/version absent from the actual source schema. The bridge's fixture-only `minor_digits` source columns are not proof that production entitlement tables carry those columns.
+
+
+## Exact-head CI recheck — 2026-11-05 00:22Z
+
+Rechecked PR #72 after the latest documentation commits. The exact current head `cad5c0dabcd3266f583bea1d9aff36d608fe3af3` reports `ci/circleci: verify = success`. The branch name is explicitly included in `.circleci/config.yml`'s Cloudflare/ledger allow-list, whose verify job runs the Cloudflare Worker build and `bun run test:http-rpc-security` in addition to the normal checks. This is configured pipeline evidence for the exact head; the CircleCI job detail page was not readable through the available inspection route, so no per-step log excerpt is claimed.
+
+The success still does not prove partial-compensation behavior: the current HTTP/RPC harness has no partial-compensation table, writer, RPC, direct-SQL cap test, or same-claim competing-key test. The TAHAWY exact-decimal database-enforcement blocker in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` remains active. No code, migration, financial state, merge, or deployment changed in this recheck.
