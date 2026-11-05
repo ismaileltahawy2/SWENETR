@@ -32,6 +32,7 @@ export type ReferralV3PersistedMerchantJourney =
       fulfilledEvidenceJourneyId: string;
       fulfilledEvidenceSnapshotSha256: string;
       fulfilledEventCount: number;
+      fulfilledEventId: string;
       hops: readonly (StockoutJourneyHopAttributionInput & {
         hopId: string;
         journeyId: string;
@@ -164,7 +165,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
     throw new TypeError("V3 horizontal merchant journey does not terminate at the executing merchant or includes self-referral");
   }
   const evidenceIds = [
-    input.queryEvidenceId, input.journeyId, input.fulfilledEvidenceId, input.intentId,
+    input.queryEvidenceId, input.journeyId, input.fulfilledEvidenceId, input.fulfilledEventId, input.intentId,
     ...input.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
   ];
   if (evidenceIds.some((value) => typeof value !== "string" || value.length === 0 || value.trim() !== value)
@@ -194,6 +195,7 @@ type ReferralV3HorizontalMerchantDbRow = {
   routeIntentCount: number;
   journeyCount: number;
   fulfilledEventCount: number;
+  fulfilledEventId: string | null;
   journeyId: string | null;
   resolutionPolicyVersion: string | null;
   pathSnapshotSha256: string | null;
@@ -282,6 +284,8 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         (SELECT COUNT(*) FROM stockout_route_chain_sessions sx WHERE sx.order_id=o.id) AS journeyCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.order_id=o.id AND ex.journey_id=s.id AND ex.to_status='fulfilled') AS fulfilledEventCount,
+        (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
+          WHERE ex.order_id=o.id AND ex.journey_id=s.id AND ex.to_status='fulfilled') AS fulfilledEventId,
         s.id AS journeyId,
         s.resolution_policy_version AS resolutionPolicyVersion,
         s.path_snapshot_sha256 AS pathSnapshotSha256,
@@ -339,7 +343,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
     }
 
     if (first.routeIntentCount === 0 && first.journeyCount === 0) {
-      if (rows.length !== 1 || first.fulfilledEventCount !== 0
+      if (rows.length !== 1 || first.fulfilledEventCount !== 0 || first.fulfilledEventId !== null
         || first.journeyId !== null || first.intentId !== null || first.fulfilledEvidenceId !== null
         || first.hopId !== null) return unverifiedResult();
       return buildReferralV3HorizontalMerchantEvidence({
@@ -358,7 +362,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       || !first.sessionPathSnapshotJson || !first.sessionOrderId || !first.sessionStatus || !first.sessionStartingRouteId
       || !first.sessionTerminalHopId || !first.intentId || !first.intentRouteId
       || !first.intentJourneyId || !first.intentTerminalHopId
-      || !first.intentSnapshotSha256 || !first.fulfilledEvidenceId
+      || !first.intentSnapshotSha256 || !first.fulfilledEvidenceId || !first.fulfilledEventId
       || !first.fulfilledEvidenceOrderId || !first.fulfilledEvidenceAllocationId
       || !first.fulfilledEvidenceJourneyId || !first.fulfilledEvidenceRouteId
       || !first.fulfilledEvidenceRouteIntentId || !first.fulfilledEvidenceTerminalHopId
@@ -437,6 +441,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       fulfilledEvidenceJourneyId: first.fulfilledEvidenceJourneyId,
       fulfilledEvidenceSnapshotSha256: first.fulfilledEvidenceSnapshotSha256,
       fulfilledEventCount: 1,
+      fulfilledEventId: first.fulfilledEventId,
       hops,
     });
   } catch {
