@@ -1,6 +1,6 @@
 # Buyer-Paid 2.50% Commission — Order Snapshot Contract
 
-**Status:** Approved-policy implementation contract; not yet integrated into order persistence or checkout.  
+**Status:** Partially implemented on the working branch: migration 0153, order API snapshot, checkout preview, and regression tests are present. Exact-head CI passed at the checkpoint recorded in the execution register; production/D1 acceptance remains unverified.  
 **Scope:** Ordinary completed sales only. Auction policy remains separately gated.
 
 ## 1. Governing policy
@@ -21,7 +21,7 @@ Current migration \`0009_order_snapshot_integrity.sql\` requires:
 
 Current order creation also stores \`commission_basis_minor\` as the same merchant gross basis. Do not repurpose \`total_minor\` to mean buyer payable total; doing so would violate the established order arithmetic and historical snapshot contract.
 
-The future schema must retain:
+The schema retains:
 - \`unit_price_minor\`: merchant-listed unit price;
 - \`total_minor\`: merchant gross subtotal, unchanged;
 - \`commission_basis_minor\`: eligible gross commission basis;
@@ -84,3 +84,14 @@ The migration must:
 - No historical buyer charge is created. The approved historical 1.00% → 2.50% adjustment remains a separate append-only restatement/reconciliation path that preserves original ledger rows.
 - No real-money collection, payout, reserve release, FX, TAHAWY conversion, or production migration is authorized.
 - Do not integrate the separate PR #50/#51/#52 equal buyer/seller split unchanged; it conflicts with the buyer-pays decision.
+
+
+## Implementation checkpoint — 2026-11-05
+
+- Added `migrations/0153_buyer_paid_commission_order_snapshot.sql`: legacy rows retain NULL snapshots; new order writes opt into a validated immutable snapshot through `commission_snapshot_required=1`; database guards enforce buyer payer, 250 bps, 50/20/20/10 split version, full buyer fee, zero seller fee, gross preservation, and buyer payable arithmetic.
+- Updated `placeOrder` to compute the buyer fee from the complete gross order basis and persist the snapshot in the same stock/order/event batch. Idempotent and concurrent retry paths return the stored snapshot instead of recalculating it.
+- Updated storefront checkout to show merchant gross, the separate 2.50% buyer commission, and buyer payable total. The merchant-listed unit price and `orders.total_minor` remain unchanged.
+- Unsupported non-EGP order currencies fail closed until the currency precision registry is approved and propagated.
+- Added database migration regression coverage for valid, partial, invalid-payer, invalid-rate, incorrect-fee, incorrect-total, immutable, legacy-null, and unsupported-currency cases.
+- Exact working-branch head `241b1c3713a0b174442da1abda6a1f8e6949a89f` reports CircleCI `ci/circleci: verify = success`.
+- **Still not done:** real payment collection, payment-provider integration, production D1 migration, live concurrency acceptance, seller payout, historical financial restatement execution, auction fee implementation, or FX/currency-registry activation.
