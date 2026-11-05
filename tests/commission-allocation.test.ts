@@ -82,8 +82,8 @@ describe("SWENETR 2.5% commission allocation", () => {
       ruleVersion: "commission-split-v1-50-40-10",
     });
     // A 3-piastre commission distributes remainder units without losing any value.
-    expect(calculateCommissionAllocation(250)).toEqual({
-      grossMinor: 250,
+    expect(calculateCommissionAllocation(100)).toEqual({
+      grossMinor: 100,
       commissionMinor: 3,
       projectShareMinor: 2,
       referralShareMinor: 1,
