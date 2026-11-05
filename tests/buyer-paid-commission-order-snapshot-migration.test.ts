@@ -117,6 +117,35 @@ test("database rejects partial or policy-invalid buyer commission snapshots", ()
   }
 });
 
+test("database fulfillment guard independently validates the complete buyer-paid snapshot", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "buyer-fee-fulfillment-valid");
+    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-valid'").run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-valid'").run();
+    expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-valid'").get())
+      .toEqual({ status: "fulfilled" });
+
+    insertOrder(db, "buyer-fee-fulfillment-legacy", { commission_snapshot_required: 0 });
+    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-legacy'").run();
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-legacy'").run())
+      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot/);
+    expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-legacy'").get())
+      .toEqual({ status: "accepted" });
+
+    insertOrder(db, "buyer-fee-fulfillment-corrupt");
+    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-fulfillment-corrupt'").run();
+    db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
+    db.query("UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-fulfillment-corrupt'").run();
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-fulfillment-corrupt'").run())
+      .toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot/);
+    expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-fulfillment-corrupt'").get())
+      .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
+
 test("legacy accepted orders without a payer snapshot cannot be fulfilled directly", () => {
   const db = createDatabase();
   try {
