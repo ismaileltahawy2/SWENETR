@@ -208,7 +208,7 @@ if (!singleRestatementHandler.includes('createServerFn({ method: "GET" })') ||
     !singleRestatementHandler.includes("canReadBudgetSurplus(actor.id, ownerId)") ||
     !singleRestatementHandler.includes('source.order_status !== "fulfilled"') ||
     !singleRestatementHandler.includes('["eligible", "held", "payable", "paid"].includes(source.allocation_status)') ||
-    /INSERT INTO|UPDATE\\s+commission_|DELETE FROM/.test(singleRestatementHandler)) {
+    /INSERT INTO|DELETE FROM/.test(singleRestatementHandler) || singleRestatementHandler.includes("UPDATE ")) {
   failures.push("Single-allocation historical restatement preview must be owner-only, fulfilled-order-only, finalized-allocation-only, and read-only");
 }
 
