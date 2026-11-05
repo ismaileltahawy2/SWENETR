@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
+import { loadVerifiedReferralV3RoleAncestry, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -374,4 +375,80 @@ test("commission allocation schema inventory captures rebuild dependencies and a
   } finally {
     db.close();
   }
+});
+
+
+function fakeV3AncestryDb(
+  roles: Record<string, string>,
+  edges: Array<{
+    id: string; parent_user_id: string | null; child_user_id: string;
+    status: "held" | "verified" | "rejected" | "reversed"; rule_version: string;
+  }>,
+  fail = false,
+): ReferralV3AncestryReader {
+  return {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async all<T>() {
+              if (fail) throw new Error("simulated database read failure");
+              if (sql.includes("FROM users WHERE id=?")) {
+                const id = String(values[0]);
+                return { results: roles[id] ? [{ id, role: roles[id] } as T] : [] };
+              }
+              const childId = String(values[0]);
+              return {
+                results: edges.filter((edge) => edge.child_user_id === childId).map((edge) => ({
+                  ...edge,
+                  parent_role: edge.parent_user_id ? roles[edge.parent_user_id] ?? null : null,
+                  child_role: roles[edge.child_user_id] ?? null,
+                } as T)),
+              };
+            },
+          };
+        },
+      };
+    },
+  } as unknown as ReferralV3AncestryReader;
+}
+
+test("V3 role ancestry loader returns root-to-leaf merchant beneficiaries with role-bound evidence", async () => {
+  const db = fakeV3AncestryDb(
+    { "merchant-root": "merchant", "merchant-middle": "merchant", "merchant-leaf": "merchant" },
+    [
+      { id: "edge-root-middle", parent_user_id: "merchant-root", child_user_id: "merchant-middle", status: "verified", rule_version: "tree-v1" },
+      { id: "edge-middle-leaf", parent_user_id: "merchant-middle", child_user_id: "merchant-leaf", status: "verified", rule_version: "tree-v1" },
+    ],
+  );
+  const result = await loadVerifiedReferralV3RoleAncestry(db, "order-merchant", "merchant-leaf", "merchant");
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.beneficiaryIdsRootToLeaf).toEqual(["merchant-root", "merchant-middle"]);
+  expect(result.edgeIdsRootToLeaf).toEqual(["edge-root-middle", "edge-middle-leaf"]);
+  expect(result.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
+});
+
+test("V3 role ancestry loader treats a completed empty customer chain as verified absence", async () => {
+  const db = fakeV3AncestryDb({ "customer-leaf": "customer" }, []);
+  const result = await loadVerifiedReferralV3RoleAncestry(db, "order-customer", "customer-leaf", "customer");
+  expect(result.evidence.state).toBe("verified_absent");
+  expect(result.evidence.authoritativeComplete).toBe(true);
+  expect(result.evidence.evidenceIds).toEqual(["query:referral_tree_edges:child=customer-leaf"]);
+  expect(result.beneficiaryIdsRootToLeaf).toEqual([]);
+});
+
+test("V3 role ancestry loader rejects cross-role ancestry and never converts read failure to absence", async () => {
+  const wrongRoleDb = fakeV3AncestryDb(
+    { "merchant-leaf": "merchant", "customer-parent": "customer" },
+    [{ id: "wrong-role-edge", parent_user_id: "customer-parent", child_user_id: "merchant-leaf", status: "verified", rule_version: "tree-v1" }],
+  );
+  const wrongRole = await loadVerifiedReferralV3RoleAncestry(wrongRoleDb, "order-merchant", "merchant-leaf", "merchant");
+  expect(wrongRole.evidence.state).toBe("unverified");
+  expect(wrongRole.evidence.authoritativeComplete).toBe(false);
+
+  const failedRead = await loadVerifiedReferralV3RoleAncestry(
+    fakeV3AncestryDb({ "customer-leaf": "customer" }, [], true),
+    "order-customer", "customer-leaf", "customer",
+  );
+  expect(failedRead.evidence.state).toBe("unverified");
 });
