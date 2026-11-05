@@ -68,3 +68,27 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 ## 8. Decision still required
 
 The implementation must not silently choose between ISO accounting minor units and CLDR formatting digits, and must not bundle the SIX dataset before its reuse terms are resolved. If the business wants broad currency coverage before licensing is resolved, the safe alternative is a small explicitly supported registry with reviewed per-currency evidence and fail-closed behavior for all others.
+
+
+## 9. Supplied ISO_4217 XML candidate — structural audit (2026-11-05)
+
+A user-supplied file named `list-one.xml` was parsed locally as an input candidate. The root element is `ISO_4217` with `Pblshd="2026-09-17"`; it contains 280 `CcyNtry` records. This confirms the document's declared format/date, not its publisher, authenticity, update channel, or redistribution rights.
+
+### Parsed results
+
+- 280 country/area or special-purpose records.
+- 178 distinct non-empty three-letter currency/instrument codes.
+- 165 distinct codes have a numeric minor-unit value: 139 with 2 digits, 17 with 0 digits, 7 with 3 digits, and 2 with 4 digits.
+- 13 distinct codes have `CcyMnrUnts="N.A."`; these are not equivalent to zero digits and must not be enabled as ordinary transaction currencies by this field alone.
+- 3 records have no currency code and describe areas with no universal currency.
+- Repeated codes across country/area records were grouped; no conflicting currency-name / numeric-code / minor-unit tuples were found among repeated codes in this file.
+- The dataset includes non-ordinary entries such as funds/accounting units, precious metals, testing codes, and the no-currency code. A valid ISO-shaped code is therefore not sufficient evidence that a code is eligible for commerce, pricing, FX, or settlement.
+
+### Provenance and safety boundary
+
+- Local input SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- The file is evidence for analysis only. It has **not** been copied into the repository, seeded into a database, or treated as an approved production registry.
+- The XML itself does not establish publisher identity, licensing/redistribution permission, effective-date semantics, correction policy, or an authoritative update process. These remain approval gates.
+- Do not infer that all 178 codes are fiat/transaction currencies. A reviewed classification and per-use allowlist are still required.
+- Existing product creation remains EGP-only. This audit does not enable additional product currencies, reporting conversions, wallet movement, TAHAWY settlement, SWENETR issuance, or any financial operation.
+- The next safe step is to reconcile this candidate against the exact currently used currency set and the current runtime helper, while separately resolving provenance/licensing and approving the initial supported-currency scope. Only then may a registry seed/schema proposal be prepared.
