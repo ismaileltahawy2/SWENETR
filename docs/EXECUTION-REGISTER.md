@@ -2598,3 +2598,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added tests for four-present paths, root-to-leaf weights, equal horizontal apportionment, uncertain-mechanism hold, verified-absence surplus, and TAHAWY conservation.
 - [ ] These are committed source/tests only. Execution is not yet confirmed by CI. The planner is not wired into trusted database loaders, fulfillment writer, V3 allocation snapshot persistence, reserve/reclassification ledgers, settlement replay, or payouts.
 - [ ] No V3 migration has been applied. V1/V2 constraints and historical rows remain untouched; no production financial action has been performed.
+
+
+### Mechanism-level hold/surplus representation correction — 2026-11-06
+
+- [x] Corrected V3 plan output so a held or Budget Surplus amount is represented as a mechanism-level line (`mechanism=vertical|horizontal`, `subpath=null`) rather than being misleadingly attributed to one of the four beneficiary subpaths.
+- [x] Added corresponding assertions to the V3 tests. Beneficiary reward lines retain their exact subpath and recipient identity.
+- [ ] Exact-head CI has not yet confirmed test/typecheck success. The plan remains pure and is not connected to persistence or financial writes.
