@@ -74,3 +74,17 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 - Replace runtime ICU/Intl as precision authority only after the registry contract and complete writer/reader impact review. Runtime metadata may remain diagnostic only; it must never infer legacy historical precision.
 - Legacy rows without verifiable provenance remain readable as legacy_unknown; precision-dependent FX/TAHAWY/settlement paths must fail closed until authoritative evidence or audited correction exists.
 - No migration, seed, backfill, currency activation, FX settlement, TAHAWY claim, payout, or money movement is authorized by this plan update.
+
+
+## SIX XML access checkpoint — 2026-11-05
+
+A byte-preserving download attempt from the execution environment failed. A separate official-origin content-extraction request did successfully return the XML documents as decoded text, which is useful for a structural reconnaissance pass but is **not** the original artifact and must not be treated as byte-level evidence.
+
+| Official source | Extracted XML observations | Evidence limitation |
+|---|---|---|
+| [SIX List One XML](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml) | XML declaration present; root `iso_4217` closed; `ccytbl` / `ccyntry` structure; 280 `ccyntry` opening tags in extracted text; EGP appears as Egyptian Pound, numeric code 818, `ccymnrunts=2`. | Extracted text length was 40,065 characters. This is not a verified byte length. No original-byte SHA-256, response headers, or publication timestamp was captured. |
+| [SIX List Three XML](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-three.xml) | XML declaration present; root `iso_4217` closed; `hstrcccytbl` / `hstrcccyntry` structure; 169 `hstrcccyntry` opening tags in extracted text; records include withdrawal-date fields. | Extracted text length was 26,192 characters. This is not a verified byte length. No original-byte SHA-256, response headers, or publication timestamp was captured. |
+
+The counts above are counts of row-opening tags in the returned text extraction, not a signed or independently validated SIX row count. The extraction endpoint did not provide a raw-byte artifact handle. Therefore this checkpoint closes only the **official URL reachability and preliminary structure reconnaissance** subtask; it does not close artifact acquisition, checksum, byte-length, full XML parser validation, licensing/reuse review, EGP release proposal, or owner activation review.
+
+**Next required artifact step:** obtain both files through a byte-preserving download path (for example, direct browser download to a user-accessible file, then upload the original files without opening/resaving them). Compute SHA-256 and byte length locally from those exact bytes, parse the original XML with a real XML parser, record retrieval timestamp and available HTTP metadata, and compare parsed row counts against the extracted-text reconnaissance. Do not seed, vendor, activate, or change EGP/2/egp-v1 based on this text extraction.
