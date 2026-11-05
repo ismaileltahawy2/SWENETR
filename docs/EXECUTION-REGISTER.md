@@ -2386,3 +2386,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Verified the v1 allocation cannot create a v2 referral settlement header under migrations 0122/0123. Legacy reserve and surplus facts remain preserved but are not silently reinterpreted as current-policy beneficiary settlement.
 - [x] CircleCI `ci/circleci: verify` passed for exact commit `f0fedbf8f01160267ba23381615bfffa026f26fd` ([workflow/job](https://app.circleci.com/workflow/70a2fba7-d9b7-428b-8128-6433e7f78ed3/job/ca2f978d-e3f1-4984-b97b-c65b3c799651)).
 - [ ] Scope remains populated SQLite migration compatibility only; no live historical 1%→2.5% restatement, production D1 migration, reserve reclassification, payout, or balance movement was performed.
+
+## Pinned Bun and local Workerd currency precision diagnostic — 2026-11-05
+
+- [x] Replaced floating Bun installation in CircleCI with exact Bun `1.4.4`, installed using the official version-tag form and checked with an exact `bun --version` assertion. Official release evidence: https://github.com/oven-sh/bun/releases/tag/bun-v1.4.4.
+- [x] Added an 18-code List One regression vector and a local Workerd probe using `wrangler.cloudflare.jsonc` (compatibility date `2026-10-12`, `nodejs_compat`) and pinned Wrangler `4.151.1`. The probe compares Bun Intl with `wrangler dev --local` Workerd and reports supported-code counts, source-vs-runtime mismatches, cross-runtime differences, and runtime versions where exposed.
+- [x] The diagnostic report is persisted to `test-results/currency-precision-runtime.json` and stored as a CircleCI artifact. Exact artifact-producing head `d957bd562aedb08fcd6ee130a8ff31091533d920`: CircleCI `ci/circleci: verify = success` ([workflow/job](https://app.circleci.com/workflow/853f7235-7b42-4ba9-a782-dc93f4325e7f/job/809aa131-3987-488d-8095-b20c32643b2f)). Documentation heads `6cb7c59` and `43dbeba` also passed CircleCI.
+- [ ] Runtime report values have not yet been independently inspected because the artifact body is not exposed through the available read path. No claim is made that Bun and Workerd match or mismatch the SIX values.
+- [ ] This is local Workerd simulation, not a production Cloudflare runtime measurement. CircleCI's base image remains `cimg/node:22.14`, not digest-pinned.
+
+No currency registry, seed, activation, resolver replacement, historical precision backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, production deployment, or financial mutation was performed.
