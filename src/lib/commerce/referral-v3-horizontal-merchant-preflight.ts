@@ -100,7 +100,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         (SELECT COUNT(*) FROM stockout_route_chain_sessions sx WHERE sx.order_id=o.id) AS journeyCount,
         (SELECT COUNT(*) FROM stockout_route_fulfilled_evidence fx WHERE fx.order_id=o.id) AS fulfilledEvidenceCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
-          WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.to_status='resolved') AS resolvedEventCount,
+          WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
         s.id AS journeyId, s.order_id AS sessionOrderId, s.status AS sessionStatus,
