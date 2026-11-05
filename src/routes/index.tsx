@@ -131,6 +131,9 @@ export const Route = createFileRoute("/")({
 });
 
 function money(minor: number, currency = "EGP", locale = "ar-EG") {
+  if (currency !== "EGP") {
+    return `${currency} ${minor.toLocaleString(locale)} (وحدة صغرى؛ دقة غير موثقة)`;
+  }
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
