@@ -958,8 +958,11 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     || source.existing_referral_settlement_count > 0 || source.existing_referral_reclassification_count > 0) {
     return { ok: false as const, reason: "settlement_already_materialized" as const };
   }
-  if (source.route_intent_count > 1
-    || (source.route_intent_count === 0 && (source.route_session_count > 0 || source.route_fulfilled_evidence_count > 0))) {
+  if (
+    source.route_intent_count > 1
+    || (source.route_intent_count === 0 && (source.route_session_count > 0 || source.route_fulfilled_evidence_count > 0))
+    || (source.route_intent_count === 1 && (source.route_session_count !== 1 || source.route_fulfilled_evidence_count !== 1))
+  ) {
     return { ok: false as const, reason: "journey_mismatch" as const };
   }
   if (!Number.isSafeInteger(source.commission_basis_minor) || source.commission_basis_minor < 0) {
