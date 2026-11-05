@@ -1,3 +1,6 @@
+export const REFERRAL_CHANNEL_RULE_VERSION_V1 = "referral-channel-v1-fixed-10-10";
+export const REFERRAL_CHANNEL_RULE_VERSION_V2 = "referral-channel-v2-full-share-to-sole-verified-path";
+
 export type ReferralChannelAvailability = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
