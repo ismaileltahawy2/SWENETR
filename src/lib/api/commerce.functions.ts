@@ -936,11 +936,15 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
-    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;
+    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (source.allocation_count !== 1 || !source.allocation_id) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
+  }
+  if (source.route_intent_count > 1
+    || (source.route_intent_count === 0 && (source.route_session_count > 0 || source.route_fulfilled_evidence_count > 0))) {
+    return { ok: false as const, reason: "journey_mismatch" as const };
   }
   if (!Number.isSafeInteger(source.commission_basis_minor) || source.commission_basis_minor < 0) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
@@ -997,7 +1001,10 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   const reserves = reserveResult.results ?? [];
   if (reserves.length > 1 || (source.referral_share_minor === 0 ? reserves.length !== 0 : reserves.length !== 1)) return { ok: false as const, reason: "reserve_mismatch" as const };
   const journeys = journeyResult.results ?? [];
-  if (journeys.length > 1) return { ok: false as const, reason: "journey_mismatch" as const };
+  if (journeys.length > 1 || (source.route_intent_count === 1 && journeys.length !== 1)
+    || (source.route_intent_count === 0 && journeys.length !== 0)) {
+    return { ok: false as const, reason: "journey_mismatch" as const };
+  }
   let journey: {
     orderId:string;sessionId:string;status:string;terminalHopId:string;snapshotSha256:string;
     fulfilledEvidenceAllocationId:string;fulfilledEvidenceTerminalHopId:string;fulfilledEvidenceSnapshotSha256:string;
