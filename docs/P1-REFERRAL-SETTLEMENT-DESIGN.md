@@ -628,3 +628,25 @@ Implementation boundary and migration strategy:
 - The pure V3 arithmetic helpers are present in `referral-channel-allocation.ts`; they are not connected to trusted evidence loading, the fulfillment writer, reserve construction, settlement replay, or persisted V3 destinations. Their existence is not evidence of financial activation.
 
 Required proof before V3 activation: populated disposable D1 migration test; four independent evidence loaders; order/customer/merchant identity binding; four-way held-reserve and surplus conservation in minor units and TAHAWY; immutable snapshots; idempotent retry and concurrent fulfillment tests; replay tests across V1/V2/V3; rollback tests; and CI success on the exact final commit. No production migration, reserve release, settlement, payout, restatement, or deployment is authorized by this design clarification.
+
+
+### V3 pure planner implementation checkpoint — 2026-11-06
+
+The following pure planning layer has now been added, without enabling financial writes:
+
+- `src/lib/commerce/referral-v3-order-evidence.ts` validates that all four evidence results bind to the same order and the correct merchant/customer principal. Verified absence requires an authoritative-complete source, unique evidence/query IDs, and a source snapshot digest. Its canonical material is not itself a cryptographic digest; the persistence adapter must hash and retain it.
+- `src/lib/commerce/referral-v3-settlement-plan.ts` accepts four separately loaded recipient lists and creates a conserved plan in minor units or exact TAHAWY bigint units. Vertical chains use root-to-leaf weights 1:2:4:8…; horizontal participants are apportioned equally. Integer minor-unit remainders use largest-remainder apportionment with ties preserving source order.
+- An unverified subpath holds its entire vertical or horizontal mechanism pool. Two verified-absent subpaths send only their own mechanism pool to Budget Surplus. A sole verified-present subpath receives the complete pool for that mechanism. No value crosses between vertical and horizontal mechanisms.
+- Tests were added to `tests/referral-channel-rule-version-migration.test.ts` for evidence binding, verified-absence proof, unverified holds, duplicate evidence IDs, weighted/equal apportionment, mechanism isolation, Budget Surplus, and TAHAWY conservation. They are not marked passed until CI confirms the exact commit.
+
+### V3 persistence contract — design gate, not yet migrated
+
+V3 must use a new settlement header and a new append-only line ledger; do not widen or reinterpret the V2-only `commission_referral_settlements` and `commission_reserve_reclassifications` tables in place. The proposed V3 ledger contract must include:
+
+- One settlement header per allocation/order/reserve with a unique idempotency key, immutable V3 rule version, currency, evidence snapshot canonical material, cryptographic digest, and preparing/committed state.
+- Immutable lines with mechanism key (`vertical` or `horizontal`), subpath key (one of the four named paths for beneficiary lines), disposition (`reward`, `budget_surplus`, or `held`), beneficiary user identity where applicable, beneficiary role, amount in minor units and TAHAWY, currency, ancestry depth or journey ordinal, evidence IDs/digest, and unique idempotency identity.
+- Mechanism-level held/surplus lines must be distinguishable from beneficiary lines and must retain the exact mechanism pool. A committed settlement must prove each mechanism independently: beneficiary rewards + that mechanism's surplus + that mechanism's held balance = that mechanism's original pool.
+- A V3 line must be tied to the exact allocation, order, reserve, and immutable evidence snapshot. The same beneficiary cannot receive duplicate lines for the same subpath/allocation; a customer identity cannot be used as a merchant beneficiary (or vice versa) without role-verified source evidence.
+- V2 settlement tables and all V1/V2 allocation rows remain unchanged and replayable.
+
+Migration 0155 places a V1/V2-only CHECK on `commission_allocations.referral_channel_rule_version`; migration 0157 has a V2-only insert trigger; migration 0156 freezes the stored version. The safe route still requires a later append-only migration that preserves 0156 immutability while rebuilding/replacing the CHECK and V2-only guard. Before authoring it, inventory the complete `commission_allocations` table definition, every dependent index, trigger, foreign key, and migration-time side effect, then prove the rebuild on a populated disposable D1/SQLite database. No V3 version is currently inserted, and no production migration is authorized.
