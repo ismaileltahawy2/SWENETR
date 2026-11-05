@@ -2179,3 +2179,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Commits: implementation `177163b39b6a001e25738b983ab7258d376f5c6e`; tests `94aa8d54aa176a7ba6450d160ff962afd2bc9118`.
 - **Status: authored; exact-head CI pending at this checkpoint.** No local Bun execution is claimed.
 - **Not integrated:** no order API/UI changes, order snapshot migration, payment collection, fulfillment change, ledger write, historical restatement, payout, or deployment. The existing merchant-listed order path remains unchanged until the immutable snapshot schema and all dependent guards/tests can be updated together.
+
+- Added `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` (commit `8b5c35630d800a3b92f6a448e282dfeefaef27c8`) to define the coordinated database/runtime/UI contract. It preserves `orders.total_minor = unit_price_minor * quantity`, stores buyer fee/payable total separately, leaves legacy snapshots unknown, and blocks unsupported currency precision. This is a design contract, not a migration or runtime implementation.
+- Latest exact branch head at register update: `8b5c35630d800a3b92f6a448e282dfeefaef27c8`; CircleCI `ci/circleci: verify` was **pending** at last check.
