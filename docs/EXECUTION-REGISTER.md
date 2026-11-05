@@ -2010,3 +2010,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Resolve product/accounting policy for customer cancellation, merchant rejection, journey expiry, and returns/refunds. Do not invent rejected/returned transitions.
 - [ ] Design separately authorized compensating ledger and append-only audit workflow before any post-fulfillment return/refund implementation.
 - [ ] Add Worker/D1 lifecycle tests for cancellation atomicity, stock restoration once, route reuse by another journey, fulfilled journey terminal replay, and fail-closed unsupported transitions.
+
+## Journey lifecycle refinement — 2026-11-05
+
+- [x] Defined a proposed order-scoped session state model: resolved → order_pending → fulfilled/cancelled.
+- [x] Specified atomic checkout binding and cancellation/fulfillment terminalization, including immutable path snapshot and append-only journey audit.
+- [x] Preserved reusable route-edge semantics; one customer's cancellation must not disable another customer's journey.
+- [x] Explicitly excluded unsupported rejected/returned/refunded/expired states and kept unresolved policy gates visible.
+- [ ] No migration, journey resolver, session writer, cancellation/fulfillment runtime change, or new lifecycle test implemented in this refinement.
+- [ ] Next implementation gate: design migration constraints and Worker/D1 injected-failure test harness for session/order binding and terminalization before changing runtime code.
