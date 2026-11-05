@@ -80,6 +80,7 @@ test("new ordinary order persists a complete buyer-paid 250bp snapshot without c
 
 test("database rejects partial or policy-invalid buyer commission snapshots", () => {
   const invalid: Array<[string, Record<string, unknown>, string?]> = [
+    ["partial-snapshot", { commission_snapshot_required: 1, commission_payer: "buyer" }],
     ["wrong-payer", { ...SNAPSHOT, commission_payer: "seller" }],
     ["wrong-rate", { ...SNAPSHOT, commission_rate_basis_points: 100 }],
     ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 199, buyer_payable_total_minor: 8_199 }],
