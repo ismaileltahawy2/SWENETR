@@ -143,9 +143,9 @@ const bridgePrototype = `
     WHERE claim.id = NEW.claim_entry_id
       AND claim.entry_kind = 'claim'
       AND claim.account_user_id = source.beneficiary_user_id
+      AND claim.amount_tahawy = source.amount_tahawy
       AND claim.source_amount_minor = CAST(source.amount_minor AS TEXT)
       AND claim.source_currency = source.currency
-      AND claim.source_minor_digits = source.minor_digits
       AND source.status = 'held'
   )
   AND NOT EXISTS (
@@ -154,14 +154,19 @@ const bridgePrototype = `
     JOIN association_reward_tahawy source
       ON claim.source_entitlement_type = 'association_reward_tahawy'
      AND source.id = claim.source_entitlement_id
+    JOIN association_pool_rewards pool_source
+      ON pool_source.order_id = source.order_id
+     AND pool_source.allocation_id = source.allocation_id
+     AND pool_source.merchant_id = source.merchant_id
+     AND pool_source.currency = source.currency
     WHERE claim.id = NEW.claim_entry_id
       AND claim.entry_kind = 'claim'
       AND claim.account_user_id = source.merchant_id
       AND claim.amount_tahawy = source.amount_tahawy
-      AND claim.source_amount_minor = CAST(source.amount_minor AS TEXT)
+      AND claim.source_amount_minor = CAST(pool_source.amount_minor AS TEXT)
       AND claim.source_currency = source.currency
-      AND claim.source_minor_digits = source.minor_digits
       AND source.status = 'held'
+      AND pool_source.status = 'held'
   )
   BEGIN
     SELECT RAISE(ABORT, 'partial compensation requires exact held source beneficiary and financial context');
@@ -280,6 +285,7 @@ function insertClaim({
   amount = "1000",
   account = "beneficiary-1",
   sourceAmountMinor = "100",
+  sourceTahawyAmount = "1000",
   sourceCurrency = "EGP",
   sourceMinorDigits = 2,
 }: {
@@ -289,9 +295,13 @@ function insertClaim({
   amount?: string;
   account?: string;
   sourceAmountMinor?: string;
+  sourceTahawyAmount?: string;
   sourceCurrency?: string;
   sourceMinorDigits?: number;
 } = {}) {
+  if (sourceType === "referral_tree_reward" && sourceTahawyAmount !== "1000") {
+    db.query("UPDATE referral_tree_rewards SET amount_tahawy = ? WHERE id = ?").run(sourceTahawyAmount, sourceId);
+  }
   db.query(`
     INSERT INTO tahawy_aggregation_book_entries (
       id, account_user_id, entry_kind, route_choice, source_entitlement_type,
@@ -351,28 +361,38 @@ beforeEach(() => {
     CREATE TABLE exchange_rate_snapshots (id TEXT PRIMARY KEY);
     CREATE TABLE referral_tree_rewards (
       id TEXT PRIMARY KEY, beneficiary_user_id TEXT NOT NULL,
-      amount_minor INTEGER NOT NULL,
-      currency TEXT NOT NULL, minor_digits INTEGER NOT NULL, status TEXT NOT NULL
+      amount_minor INTEGER NOT NULL, amount_tahawy TEXT NOT NULL,
+      currency TEXT NOT NULL, status TEXT NOT NULL
+    );
+    CREATE TABLE association_pool_rewards (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+      merchant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL, status TEXT NOT NULL
     );
     CREATE TABLE association_reward_tahawy (
-      id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL,
-      amount_tahawy TEXT NOT NULL, amount_minor INTEGER NOT NULL,
-      currency TEXT NOT NULL, minor_digits INTEGER NOT NULL, status TEXT NOT NULL
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+      merchant_id TEXT NOT NULL, amount_tahawy TEXT NOT NULL,
+      currency TEXT NOT NULL, status TEXT NOT NULL
     );
     INSERT INTO users (id) VALUES ('beneficiary-1'), ('beneficiary-other'), ('association-beneficiary');
     INSERT INTO referral_tree_rewards
-      (id, beneficiary_user_id, amount_minor, currency, minor_digits, status)
+      (id, beneficiary_user_id, amount_minor, amount_tahawy, currency, status)
     VALUES
-      ('reward-1', 'beneficiary-1', 100, 'EGP', 2, 'held'),
-      ('reward-2', 'beneficiary-1', 100, 'EGP', 2, 'held'),
-      ('reward-pending', 'beneficiary-1', 100, 'EGP', 2, 'pending');
+      ('reward-1', 'beneficiary-1', 100, '1000', 'EGP', 'held'),
+      ('reward-2', 'beneficiary-1', 100, '1000', 'EGP', 'held'),
+      ('reward-pending', 'beneficiary-1', 100, '1000', 'EGP', 'pending');
+    INSERT INTO association_pool_rewards
+      (id, allocation_id, order_id, merchant_id, amount_minor, currency, status)
+    VALUES
+      ('association-pool-1', 'allocation-1', 'order-1', 'association-beneficiary', 100, 'EGP', 'held'),
+      ('association-pool-wrong-minor', 'allocation-2', 'order-2', 'association-beneficiary', 100, 'EGP', 'held'),
+      ('association-pool-wrong-currency', 'allocation-3', 'order-3', 'association-beneficiary', 100, 'EGP', 'held');
     INSERT INTO association_reward_tahawy
-      (id, merchant_id, amount_tahawy, amount_minor, currency, minor_digits, status)
+      (id, allocation_id, order_id, merchant_id, amount_tahawy, currency, status)
     VALUES
-      ('association-reward-1', 'association-beneficiary', '25', 100, 'EGP', 2, 'held'),
-      ('association-wrong-minor', 'association-beneficiary', '25', 100, 'EGP', 2, 'held'),
-      ('association-wrong-currency', 'association-beneficiary', '25', 100, 'EGP', 2, 'held'),
-      ('association-wrong-digits', 'association-beneficiary', '25', 100, 'EGP', 2, 'held');
+      ('association-reward-1', 'allocation-1', 'order-1', 'association-beneficiary', '25', 'EGP', 'held'),
+      ('association-wrong-minor', 'allocation-2', 'order-2', 'association-beneficiary', '25', 'EGP', 'held'),
+      ('association-wrong-currency', 'allocation-3', 'order-3', 'association-beneficiary', '25', 'EGP', 'held');
   `);
   db.exec(migration0072);
   db.exec(migration0079);
@@ -482,7 +502,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
   });
 
   test("partial compensation arithmetic remains exact beyond JavaScript safe integer", () => {
-    insertClaim({ amount: "900719925474099312345" });
+    insertClaim({ amount: "900719925474099312345", sourceTahawyAmount: "900719925474099312345" });
     insertPartial("large-a", "claim-1", "900719925474099312344");
     expect(() => insertPartial("large-b", "claim-1", "2"))
       .toThrow(/exceeds original claim amount/);
