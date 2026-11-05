@@ -111,7 +111,11 @@ test("accepts an ordinary fulfilled sale with zero referral pool and no reserve 
       referralTreeShareTahawy: "0",
       transactionReferralShareTahawy: "0",
     },
-    componentAccruals: base.componentAccruals.map((item) => ({ ...item, amountTahawy: "0" })),
+    componentAccruals: base.componentAccruals.map((item) =>
+      item.componentKey === "referral_tree" || item.componentKey === "transaction_referral"
+        ? { ...item, amountTahawy: "0" }
+        : item
+    ),
     referralReserve: null,
     journey: null,
     attribution: {
