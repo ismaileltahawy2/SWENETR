@@ -2531,3 +2531,10 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Bound the terminal stockout-route hop to the exact executing order product and canonical product before treating the horizontal merchant channel as verified.
 
 - [x] Added a populated in-memory SQLite migration regression test proving pre-existing allocations acquire V1, new V1 inserts are rejected, V2 inserts succeed, and both V1/V2 policy snapshots cannot be rewritten.
+
+
+### Owner clarification — vertical direction and horizontal attribution — 2026-11-05
+
+The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
+
+Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
