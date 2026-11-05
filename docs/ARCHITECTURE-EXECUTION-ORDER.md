@@ -256,3 +256,14 @@ GitHub API inventory returned 26 open pull requests, all drafts. Base/head branc
 - Added regression coverage for split-independent gross commission calculation, including half-up boundary examples and negative-input rejection.
 - CircleCI `ci/circleci: verify` reports **success** for code/test commit `6699ff8fd8128b4ea4dcb3a3092f07392226e189`: https://app.circleci.com/workflow/86343854-ff3b-4609-a93b-04801f442a66/job/e8cd9b35-ee44-48b4-aca6-22f2f476a026. This is CI evidence for that exact SHA; no local test run was performed.
 - The separate gross-rate provenance column and historical restatement ledger remain unimplemented. No production database rows or balances were changed.
+
+
+## Critical database blocker — legacy 1% CHECK remains active (2026-11-05)
+
+- Direct inspection of `migrations/0005_merchant_association_pool.sql` confirms the original `commission_allocations` table has a table-level CHECK: `commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER)`. This enforces the old rounded 1% commission amount.
+- The reviewed later migrations add guards and columns, but none removes or replaces this table-level CHECK. In particular, migrations `0064`, `0065`, and `0083` do not alter that original CHECK. The production fulfillment writer now calculates 2.5%, so an allocation with a nonzero gross amount will generally violate the old CHECK even though the TypeScript arithmetic and split are correct.
+- This is a **release-blocking schema defect**. A green CI status on the recent helper refactor does not prove that the complete current migration chain accepts 2.5% allocations; existing SQLite fixtures still contain legacy 1% allocation examples.
+- Do not attempt to solve this by changing historical allocation rows, dropping integrity guards, using `PRAGMA writable_schema`, or adding a bypass flag. The old rows must remain immutable.
+- Before any further commission writer or retroactive restatement work, design a verified SQLite/D1-compatible table rebuild or versioned replacement that removes the 1% CHECK for new allocations while preserving all existing rows, primary/unique identities, indexes, triggers, foreign-key relationships, and dependent ledgers. Inventory every FK referencing `commission_allocations`, every trigger attached to it, and every writer/query before selecting the migration strategy.
+- Add a migration-level regression that applies the full ordered migration set, inserts an accepted order with gross 100,000 minor units and commission 2,500 minor units using the 50/20/20/10 split, and confirms success; also verify that a legacy 1% row remains readable and unchanged. Include foreign-key checks and dependent-ledger insert/read tests after the migration.
+- Until this migration and its full CI suite pass on the exact branch head, the 2.5% production fulfillment path must be treated as **not database-compatible / not release-ready**. No live database was changed.
