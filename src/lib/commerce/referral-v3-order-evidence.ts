@@ -73,6 +73,13 @@ export function validateReferralV3OrderEvidence(
     verticalCustomer: input.customerId,
     horizontalMerchant: input.merchantId,
   } as const;
+  const allowedInputKeys = new Set([
+    "orderId", "merchantId", "customerId",
+    "verticalMerchant", "verticalCustomer", "horizontalMerchant",
+  ]);
+  if (Object.keys(input).some((key) => !allowedInputKeys.has(key))) {
+    throw new TypeError("V3 order evidence contains an unsupported referral path or field");
+  }
   const keys = Object.keys(expected) as ReferralV3Subpath[];
   const evidence = {} as Record<ReferralV3Subpath, ReferralV3Evidence>;
 
