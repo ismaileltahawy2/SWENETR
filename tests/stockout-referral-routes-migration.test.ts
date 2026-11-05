@@ -1858,14 +1858,13 @@ test("journey hop insertion requires a contiguous exact predecessor handoff", ()
   try {
     insertRoute(db);
     markRouteNotified(db, "route-1");
-    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
     insertRoute(db, {
       id: "route-wrong-handoff",
-      originalProductId: "receiver-product-c",
-      originalMerchantId: "merchant-c",
-      receivingProductId: "receiver-product-d",
-      receivingMerchantId: "merchant-d",
-      attemptNo: 1,
+      originalProductId: "origin-product",
+      originalMerchantId: "merchant-a",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
       idempotencyKey: "route-wrong-handoff-key",
     });
     markRouteNotified(db, "route-wrong-handoff");
@@ -1893,7 +1892,7 @@ test("journey hop insertion requires a contiguous exact predecessor handoff", ()
            route_status_snapshot)
          VALUES ('journey-handoff-hop-2','journey-handoff',2,
            'route-wrong-handoff','journey-handoff-hop-1',
-           'receiver-product-c','merchant-c','receiver-product-d','merchant-d',
+           'origin-product','merchant-a','receiver-product-c','merchant-c',
            'canonical-1','2025','restock_notified')`,
       ).run(),
     ).toThrow(/exact same-session predecessor and route snapshot/);
