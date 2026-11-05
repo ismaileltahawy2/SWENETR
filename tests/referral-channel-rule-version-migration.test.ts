@@ -481,6 +481,8 @@ async function sha256ForTest(value: string): Promise<string> {
 test("V3 horizontal merchant evidence binds the verified persisted route and excludes the executor", async () => {
   const hops = [{
     hopId: "hop-1",
+    journeyId: "journey-1",
+    predecessorHopId: null,
     routeId: "route-1",
     hopIndex: 1,
     originalProductId: "product-1",
@@ -502,6 +504,12 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
     resolutionPolicyVersion: "route-policy-v1",
     pathSnapshotSha256: digest,
     queryEvidenceId: "query-1",
+    sessionOrderId: "route-order", sessionStatus: "fulfilled",
+    sessionStartingRouteId: "route-1", sessionTerminalHopId: "hop-1",
+    intentId: "intent-1", intentRouteId: "route-1", intentSnapshotSha256: digest,
+    fulfilledEvidenceRouteId: "route-1", fulfilledEvidenceRouteIntentId: "intent-1",
+    fulfilledEvidenceTerminalHopId: "hop-1", orderProductId: "product-2",
+    orderCanonicalProductId: "canonical-1",
     routeIntentCount: 1,
     journeyCount: 1,
     fulfilledEvidenceId: "fulfilled-evidence-1",
@@ -535,7 +543,7 @@ test("V3 horizontal merchant verified absence requires zero route intents and ze
 
 test("V3 horizontal merchant evidence rejects a route snapshot digest mismatch", async () => {
   const hops = [{
-    hopId: "hop-x", routeId: "route-x", hopIndex: 1,
+    hopId: "hop-x", journeyId: "journey-x", predecessorHopId: null, routeId: "route-x", hopIndex: 1,
     originalProductId: "product-x1", originalMerchantId: "merchant-x1",
     receivingProductId: "product-x2", receivingMerchantId: "merchant-x2",
     canonicalProductId: "canonical-x", manufacturingYear: "2024",
@@ -546,6 +554,11 @@ test("V3 horizontal merchant evidence rejects a route snapshot digest mismatch",
     orderId: "order-x", allocationId: "allocation-x", executingMerchantId: "merchant-x2",
     journeyId: "journey-x", resolutionPolicyVersion: "route-policy-v1",
     routeIntentCount: 1, journeyCount: 1,
+    sessionOrderId: "order-x", sessionStatus: "fulfilled",
+    sessionStartingRouteId: "route-x", sessionTerminalHopId: "hop-x",
+    intentId: "intent-x", intentRouteId: "route-x", intentSnapshotSha256: "0".repeat(64),
+    fulfilledEvidenceRouteId: "route-x", fulfilledEvidenceRouteIntentId: "intent-x",
+    fulfilledEvidenceTerminalHopId: "hop-x", orderProductId: "product-x2", orderCanonicalProductId: "canonical-x",
     pathSnapshotSha256: "0".repeat(64), queryEvidenceId: "query-x",
     fulfilledEvidenceId: "fulfilled-x", fulfilledEvidenceOrderId: "order-x",
     fulfilledEvidenceAllocationId: "allocation-x", fulfilledEvidenceJourneyId: "journey-x",
