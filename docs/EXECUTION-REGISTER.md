@@ -2239,3 +2239,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Successful job includes check:ui, check:adapted, lint, typecheck, full `bun run test`, local D1 migrations apply twice, Cloudflare Worker build, server transport verification, and actual Worker/D1 RPC security harness.
 - The Worker/D1 harness now proves the 1,000-minor-unit fixture persists merchant gross 1,000, 250bp buyer fee 25, seller fee zero, buyer payable 1,025, and seller net 1,000 under policy v4 / split v2.
 - Evidence is limited to CircleCI's isolated local D1/Worker environment. No production migration, collection, payout, reserve release, or historical financial restatement occurred.
+
+
+## 2026-11-05 — Fulfillment now validates immutable buyer-paid order snapshots
+
+- Added `hasValidBuyerPaidCommissionOrderSnapshot` pure validator and regression tests for missing, legacy, partial, wrong payer/rate/split, fee mismatch, seller fee, buyer total, seller net, and gross-basis mismatch.
+- `updateOrderStatus` now reads the complete order snapshot and fails closed before new fulfillment allocation or fulfilled-order replay unless all stored values match the v4 buyer-pays-full-fee 250bp policy and merchant gross.
+- Updated isolated Worker/D1 fulfillment fixtures to carry explicit immutable snapshots; the existing Worker/D1 harness continues to test stockout and Association paths using these snapshots.
+- Exact head `8f9a3182a992ece7c7bc6a904317b7df9a449ac9`: CircleCI `ci/circleci: verify = success` (full Bun suite, lint/typecheck/adaptation, D1 migration smoke, Worker build and RPC harness).
+- Remaining: database-level allocation-to-order snapshot trigger, production-like D1 concurrency, and legacy accepted-order reconciliation. No payout/payment collection enabled.
