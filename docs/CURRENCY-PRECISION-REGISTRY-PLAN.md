@@ -656,3 +656,15 @@ The current conversion writer resolves runtime precision before reading an exist
 TAHAWY aggregation already checks for an existing idempotency key before resolving digits for a new claim. Preserve that ordering when adding provenance: replay must return the original stored release context, while only a new claim resolves the active release. Its read-side currency grouping must expand from currency+digits to currency+digits+release identity, with a separate `legacy_unknown` context for pre-registry rows.
 
 This requirement is additive design only. Do not alter the writer, schema, or historical rows until the approved release model, migration strategy, exact runtime behavior, and deterministic replay tests are ready.
+
+
+## Cloudflare runtime configuration cross-check — 2026-11-05
+
+The branch contains two distinct Wrangler configurations:
+
+- `wrangler.jsonc` (local/build placeholder) declares compatibility date `2025-05-01`.
+- `wrangler.cloudflare.jsonc` (the config passed to the Cloudflare Vite plugin for the Worker build) declares compatibility date `2026-10-12`, with `nodejs_compat` enabled.
+
+CircleCI's Cloudflare build step is enabled on `fix/commission-reserve-terminal-states`, but it does not currently emit a currency-precision/ICU metadata report. A Workers compatibility date is a runtime compatibility setting; it is not, by itself, proof that the Workerd/ICU/CLDR currency data is pinned to a particular List One release. Therefore the runtime gate must record which Wrangler config was actually used, its compatibility date, Bun version, Worker runtime build/metadata evidence where exposed, and the observed digits for the regression currency set. Do not assume the local placeholder config describes the actual Worker bundle, and do not treat the compatibility date as a currency dataset version.
+
+This cross-check is documentation-only. No Wrangler config, CI toolchain, Worker deployment, or runtime behavior was changed.
