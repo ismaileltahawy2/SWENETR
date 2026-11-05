@@ -1795,3 +1795,11 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Migration 0133 now rejects every new allocation that does not use the approved 50/20/20/10 split. Its independent rate guard requires 250bp for that split. The former 1%/50-40-10 policy remains only as immutable historical source data.
 - Historical 1% invariant fixtures were isolated to the pre-0133 schema. The dedicated migration tests now cover the upgrade boundary, preservation of source facts and dependent reserve references, acceptance of 2.5% current allocations, and rejection of new legacy-policy inserts.
 - CI for the latest branch head is pending. Production balances and historical financial rows remain untouched.
+## 2.5% retroactive restatement preview schema — 2026-11-05
+
+- Added migration `0134_commission_rate_restatement_preview.sql`: append-only header and component tables linked to immutable historical v1 allocations, plus a reconciliation view.
+- Header checks enforce the 100bp source amount, 250bp target amount, non-negative delta, and separate v1/v2 split identities. Source-lineage trigger requires exact source allocation/order/currency/gross/commission/rule-version agreement.
+- Component validation uses largest-remainder apportionment for both source 50/40/10 and target 50/20/20/10. Historical aggregate referral is reconciled separately from the target tree and transaction detail; it is not fabricated into historical beneficiaries.
+- Precision provenance is fixed to `legacy_unknown`; the project-owned currency registry is still pending. The schema does not create receivables, collections, payouts, beneficiary balances, TAHAWY accruals, or cash movements.
+- Added migration-level tests and local D1 smoke assertions for preview tables, reconciliation view, triggers, exact arithmetic, source preservation, mismatch rejection, idempotency, and immutability.
+- **Verification:** pending exact-head CircleCI for this migration and test slice. No production data has been written.
