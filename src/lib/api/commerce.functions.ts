@@ -910,7 +910,7 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
  * All facts are loaded from D1 by order ID; no client-supplied beneficiary IDs
  * are accepted. This endpoint never inserts rewards or changes reserve state.
  */
-export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "GET" }).validator(z.object({
+export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
   const actor = await currentUser();
