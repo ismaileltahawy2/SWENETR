@@ -1517,9 +1517,18 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                 r.canonical_product_id,r.manufacturing_year,1 AS hop_count,
                 json_array(r.id) AS route_ids_json
          FROM stockout_referral_routes r
+         JOIN products origin ON origin.id=r.original_product_id
+         JOIN products initial_receiving ON initial_receiving.id=r.receiving_product_id
+           AND initial_receiving.owner_id=r.receiving_merchant_id
+           AND initial_receiving.status='active' AND initial_receiving.deleted_at IS NULL
+         JOIN users initial_owner ON initial_owner.id=r.original_merchant_id
+           AND initial_owner.role='merchant'
          JOIN canonical_product_identities c ON c.id=r.canonical_product_id
            AND c.verification_status='verified'
          WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
+           AND (r.route_status='listing_hidden'
+             OR (origin.owner_id=r.original_merchant_id AND origin.status='active'
+               AND origin.deleted_at IS NULL AND origin.stock=0))
          UNION ALL
          SELECT next.id,next.receiving_product_id,next.receiving_merchant_id,
                 next.canonical_product_id,next.manufacturing_year,p.hop_count+1,
@@ -1559,9 +1568,13 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
                 OR visited.receiving_merchant_id=next.receiving_merchant_id
            )
        )
-       SELECT route_ids_json,hop_count
+       SELECT paths.route_ids_json,paths.hop_count
        FROM paths
-       WHERE terminal_route_id=?
+       JOIN products final_product ON final_product.id=paths.receiving_product_id
+         AND final_product.owner_id=paths.receiving_merchant_id
+         AND final_product.status='active' AND final_product.deleted_at IS NULL
+         AND final_product.stock>0
+       WHERE paths.terminal_route_id=?
        LIMIT 2`,
     ).bind(data.routeId,terminalRouteId).all<{route_ids_json:string;hop_count:number}>();
     const matches = pathResult.results ?? [];
