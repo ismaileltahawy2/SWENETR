@@ -643,3 +643,16 @@ test("V3 settlement planner rejects a beneficiary equal to the order principal",
     horizontalCustomerRecipients: [{ id: "horizontal-customer" }],
   })).toThrow(/order principal itself/);
 });
+
+
+test("V3 settlement planner rejects recipient lists that differ from evidence-bound beneficiaries", () => {
+  expect(() => buildReferralV3SettlementPlan({
+    orderEvidence: allPresentV3Evidence(),
+    verticalPoolMinor: 10,
+    horizontalPoolMinor: 0,
+    verticalMerchantRecipients: [{ id: "forged-beneficiary", depthFromRoot: 0 }],
+    verticalCustomerRecipients: [{ id: "vc-root", depthFromRoot: 0 }, { id: "vc-leaf", depthFromRoot: 1 }],
+    horizontalMerchantRecipients: [{ id: "hm-first" }, { id: "hm-second" }],
+    horizontalCustomerRecipients: [{ id: "hc-first" }, { id: "hc-second" }],
+  })).toThrow(/do not match the identities in the verified evidence snapshot/);
+});
