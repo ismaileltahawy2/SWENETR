@@ -394,6 +394,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled'
             AND (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1
             AND a.idempotency_key='commission:' || o.id
+            AND (SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1
             AND a.currency=o.currency
             AND a.gross_minor=o.commission_basis_minor
             AND a.commission_minor=?
