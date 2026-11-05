@@ -402,3 +402,15 @@ Reviewed exact changed-file lists and the relevant policy/runtime sources for PR
 **Important:** Current branch implementation is versioned as ordinary-sale policy v4 / rate v2 250bp / payer v1 buyer-full-fee / split v2 50-20-20-10. It leaves `orders.total_minor` as merchant gross, stores the fee separately, and returns a distinct buyer payable total. This is not evidence that auction commission is implemented; auction remains a separate subsystem and needs its own approved transaction/payer/snapshot lifecycle.
 
 No PR was merged, closed, force-pushed, or deleted as part of this review. All six remain open Drafts until a deliberate owner-directed cleanup or integration decision.
+
+
+## Referral PR stack — exact migration 0150 collision review (2026-11-05)
+
+The PR #65 and PR #66 branches each contain a different migration numbered `0150`, not merely duplicate filenames with identical contents:
+
+- PR #65: `0150_transaction_referral_target_and_participant_evidence.sql`. It archives legacy scalar targets, makes the target nullable, validates first outgoing receiver/NULL terminal semantics, and creates append-only route-participant role evidence keyed to the immutable order snapshot/hop.
+- PR #66: `0150_transaction_referral_target_and_route_roles.sql`. It also makes the target a deterministic projection and adds route-role evidence, but uses a different schema: `fulfillment_evidence_id` and `evidence_snapshot_json` instead of PR #65's `evidence_id` and `participant_snapshot_json`, and a different identity/idempotency shape.
+- PR #65 then adds `0151_referral_settlement_explicit_route_hop_identity_guard.sql`, which validates explicit chain, order snapshot, hop, and sequence identity in schema-v2 settlement evidence.
+- PR #66's 0150 cannot be layered after PR #65's 0150 unchanged: both alter the same transaction-referral target column and create `transaction_referral_reward_route_participants` with incompatible column sets and trigger contracts.
+
+**Disposition:** treat the two 0150 migrations as competing implementations, not sequential migrations. Select one canonical participant-evidence contract only after reconciling the target branch's route snapshot schema (current branch 0136 session/hop model vs PR #64 chain/snapshot model). Port required invariants into one migration sequence with a unique new prefix; do not install both tables/triggers or renumber an already deployed migration. Add a populated DB migration fixture proving legacy target archival, NULL terminal target, first outgoing receiver, all source/receiver role rows, complete-set commit guard, idempotency, and immutability.
