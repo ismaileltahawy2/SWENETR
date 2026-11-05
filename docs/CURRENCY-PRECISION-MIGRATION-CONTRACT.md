@@ -179,3 +179,25 @@ The following remain **not approved for implementation**:
 - read-model/UI formatter changes.
 
 The next work is to close Stage 0 evidence and writer inventory, then present a single migration plan with exact file list and dependency order for owner review. A green CI status on a documentation commit is not evidence that this design or any future financial migration is implemented or tested.
+
+
+## Stage 0 evidence checkpoint — SIX XML reconnaissance (2026-11-05)
+
+The official SIX List One and List Three URLs were reachable through an official-origin text extraction. The returned decoded text had an XML declaration and a closed `iso_4217` root for both documents. List One exposed the `ccytbl` / `ccyntry` hierarchy and 280 row-opening tags; its EGP entry was Egyptian Pound / numeric code 818 / `ccymnrunts=2`. List Three exposed the `hstrcccytbl` / `hstrcccyntry` hierarchy, 169 row-opening tags, and historical withdrawal-date fields.
+
+This is reconnaissance evidence only. The extraction did not expose original response bytes or a byte-preserving artifact handle. Character counts from extracted text are not byte lengths; row-opening-tag counts are not yet parser-validated record counts. No SHA-256, response headers, authoritative retrieval timestamp, published-version date, or full schema validation was captured. Therefore **Stage 0 remains open** and no artifact is eligible for vendoring, release creation, seed, or activation.
+
+### Required byte-preserving acquisition acceptance
+
+For each official XML URL independently, retain:
+
+1. Original downloaded bytes without opening and re-saving the file; exact source URL and final URL.
+2. UTC retrieval timestamp and available HTTP metadata (`Content-Type`, `Content-Length`, `ETag`, `Last-Modified`, and status); missing headers must be recorded as missing, not inferred.
+3. Exact byte length and SHA-256 computed from the retained original bytes.
+4. XML parser name/version; successful well-formedness parse; root and expected table/row element names; parser-derived row count; duplicate/empty code checks where applicable; and a report of rows lacking minor-unit digits or classified as funds/precious metals/other.
+5. EGP evidence captured from the parsed List One row, cross-checked against the extracted-text reconnaissance only as a sanity check.
+6. A separate licensing/reuse assessment before committing or redistributing source data.
+
+The List One and List Three artifacts must be independently identified and hashed; one file's checksum or retrieval metadata must never be reused for the other. A text extraction, browser-rendered preview, or copied XML snippet does not satisfy this gate.
+
+**No implementation authorization follows from this checkpoint.** Registry DDL, source tuple columns, product/order/allocation changes, descendant writers, historical backfill, FX/TAHAWY behavior, currency enablement, merge, deployment, and financial movement remain separately gated as stated above.
