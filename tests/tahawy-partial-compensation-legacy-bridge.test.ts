@@ -143,7 +143,6 @@ const bridgePrototype = `
     WHERE claim.id = NEW.claim_entry_id
       AND claim.entry_kind = 'claim'
       AND claim.account_user_id = source.beneficiary_user_id
-      AND claim.amount_tahawy = source.amount_tahawy
       AND claim.source_amount_minor = CAST(source.amount_minor AS TEXT)
       AND claim.source_currency = source.currency
       AND claim.source_minor_digits = source.minor_digits
@@ -352,7 +351,7 @@ beforeEach(() => {
     CREATE TABLE exchange_rate_snapshots (id TEXT PRIMARY KEY);
     CREATE TABLE referral_tree_rewards (
       id TEXT PRIMARY KEY, beneficiary_user_id TEXT NOT NULL,
-      amount_tahawy TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+      amount_minor INTEGER NOT NULL,
       currency TEXT NOT NULL, minor_digits INTEGER NOT NULL, status TEXT NOT NULL
     );
     CREATE TABLE association_reward_tahawy (
@@ -362,11 +361,11 @@ beforeEach(() => {
     );
     INSERT INTO users (id) VALUES ('beneficiary-1'), ('beneficiary-other'), ('association-beneficiary');
     INSERT INTO referral_tree_rewards
-      (id, beneficiary_user_id, amount_tahawy, amount_minor, currency, minor_digits, status)
+      (id, beneficiary_user_id, amount_minor, currency, minor_digits, status)
     VALUES
-      ('reward-1', 'beneficiary-1', '1000', 100, 'EGP', 2, 'held'),
-      ('reward-2', 'beneficiary-1', '1000', 100, 'EGP', 2, 'held'),
-      ('reward-pending', 'beneficiary-1', '1000', 100, 'EGP', 2, 'pending');
+      ('reward-1', 'beneficiary-1', 100, 'EGP', 2, 'held'),
+      ('reward-2', 'beneficiary-1', 100, 'EGP', 2, 'held'),
+      ('reward-pending', 'beneficiary-1', 100, 'EGP', 2, 'pending');
     INSERT INTO association_reward_tahawy
       (id, merchant_id, amount_tahawy, amount_minor, currency, minor_digits, status)
     VALUES ('association-reward-1', 'association-beneficiary', '25', 100, 'EGP', 2, 'held');
@@ -542,10 +541,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
-  test("partial compensation rejects mismatched source TAHAWY and minor amounts", () => {
-    insertClaim({ id: "wrong-tahawy-claim", amount: "999" });
-    expect(() => insertPartial("wrong-tahawy-partial", "wrong-tahawy-claim", "1"))
-      .toThrow(/exact held source beneficiary and financial context/);
+  test("partial compensation rejects a referral claim with a mismatched source minor amount", () => {
     insertClaim({ id: "wrong-minor-claim", sourceId: "reward-2", sourceAmountMinor: "101" });
     expect(() => insertPartial("wrong-minor-partial", "wrong-minor-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
@@ -557,6 +553,18 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exact held source beneficiary and financial context/);
     insertClaim({ id: "wrong-digits-claim", sourceId: "reward-2", sourceMinorDigits: 3 });
     expect(() => insertPartial("wrong-digits-partial", "wrong-digits-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+  });
+
+  test("Association partial compensation rejects a mismatched TAHAWY source amount", () => {
+    insertClaim({
+      id: "association-wrong-tahawy-claim",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-reward-1",
+      account: "association-beneficiary",
+      amount: "24",
+    });
+    expect(() => insertPartial("association-wrong-tahawy-partial", "association-wrong-tahawy-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
