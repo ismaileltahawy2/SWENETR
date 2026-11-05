@@ -577,7 +577,7 @@ type ReferralChannelAvailabilityEvidence = {
 
 async function loadOrderReferralChannelAvailability(
   db: ReturnType<typeof requireDb>,
-  order: { id:string; customer_user_id:string|null },
+  order: { id:string; product_id:string; canonical_product_id:string|null; customer_user_id:string|null },
   executingMerchantId: string,
   expectedJourneyStatus: "order_pending"|"fulfilled",
   allocationId?: string,
@@ -670,6 +670,8 @@ async function loadOrderReferralChannelAvailability(
     || rows[rows.length-1]?.id !== intent.session_terminal_hop_id
     || rows[rows.length-1]?.route_id !== intent.intent_route_id
     || rows[rows.length-1]?.receiving_product_id !== intent.intent_receiving_product_id
+    || rows[rows.length-1]?.receiving_product_id !== order.product_id
+    || rows[rows.length-1]?.canonical_product_id !== order.canonical_product_id
     || rows[rows.length-1]?.receiving_merchant_id !== intent.intent_receiving_merchant_id
     || rows[rows.length-1]?.canonical_product_id !== intent.intent_canonical_product_id
     || rows[rows.length-1]?.receiving_merchant_id !== executingMerchantId
@@ -732,8 +734,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
-        id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
+      const order = await db.prepare("SELECT id,product_id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+        id:string;product_id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
         referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
         commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
         commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
