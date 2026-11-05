@@ -116,6 +116,20 @@ if (home.includes("calculateIncludedPrice") ||
   failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
 }
 
+const merchantDashboardStart = commerceApi.indexOf("export const getMerchantDashboard");
+const merchantDashboardEnd = commerceApi.indexOf("export const updateOrderStatus", merchantDashboardStart + 1);
+const merchantDashboardHandler = merchantDashboardStart >= 0
+  ? commerceApi.slice(merchantDashboardStart, merchantDashboardEnd > merchantDashboardStart ? merchantDashboardEnd : undefined)
+  : "";
+if (!merchantDashboardHandler.includes("fulfilledOrders") ||
+    merchantDashboardHandler.includes("salesMinor") ||
+    merchantDashboardHandler.includes("SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor") ||
+    !dashboard.includes("data.stats.fulfilledOrders") ||
+    !dashboard.includes("commission_snapshot_required === 1 && o.currency === \"EGP\"") ||
+    !dashboard.includes("دقة تاريخية غير موثقة")) {
+  failures.push("Merchant dashboard must not sum unlike currency minor units or format legacy orders without verified source-time precision");
+}
+
 if (!orderHandler.includes("await db.batch([") ||
     !orderHandler.includes("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=?") ||
     !orderHandler.includes("WHERE changes()=1") ||
