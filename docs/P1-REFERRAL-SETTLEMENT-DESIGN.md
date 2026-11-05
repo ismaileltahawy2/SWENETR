@@ -396,3 +396,10 @@ The composition rejects held/reversed/invalid registration ancestry instead of m
 Tests cover A→B→C attribution (A and B only), verified vertical ancestry, truly absent ancestry, invalid/unverified ancestry fail-closed behavior, malformed horizontal handoff rejection, and aggregate conservation.
 
 **Boundary:** this is still a pure planning layer. Its caller must obtain ancestry and journey facts from trusted server-side readers and bind them to the same fulfilled order/allocation. It does not itself prove order-to-journey binding, create reward rows, write attribution snapshots, reclassify the held reserve, or release funds. Those require one atomic, idempotent Worker/D1 writer and failure-injection coverage. No financial rows or balances were changed.
+
+
+### Order-bound settlement evidence contract — 2026-11-05
+
+Added a pure validator for a server-loaded evidence bundle. It requires the same fulfilled order and allocation, matching currency, both held referral component accruals with exact component amounts/rule version, and the full referral reserve row in `reserved` state with `held_for_review` reason and exact allocation amount. When a stockout journey is present, its fulfilled session, terminal hop, snapshot hash and fulfillment evidence must all bind to that same order/allocation. A journey cannot be silently omitted when horizontal hop facts are supplied.
+
+This validator returns only a validated identity tuple; it performs no database reads or writes. The production caller/loader is still outstanding and must load these facts from trusted D1 queries, including all journey hops and referral-tree edge statuses, then pass the result into the pure attribution planner. The evidence contract is covered by tests for cross-order binding, incorrect reserve amount, non-held accruals, mismatched journey evidence, unfulfilled order and component-total mismatch. No settlement or reserve reclassification is executed.
