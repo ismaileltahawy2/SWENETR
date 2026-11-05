@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import {
+  validateReferralSettlementEvidence,
+  type ReferralSettlementEvidenceBundle,
+} from "../src/lib/commerce/referral-settlement-evidence";
+
+const base: ReferralSettlementEvidenceBundle = {
+  order: { id: "order-1", status: "fulfilled", customerUserId: "customer-1", executingMerchantId: "merchant-c", currency: "EGP" },
+  allocation: {
+    id: "allocation-1", orderId: "order-1", currency: "EGP",
+    referralShareMinor: 40, referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10",
+  },
+  componentAccruals: [
+    { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10" },
+    { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10" },
+  ],
+  referralReserve: { id: "reserve-1", allocationId: "allocation-1", bucketKey: "referral", reason: "held_for_review", status: "reserved", amountMinor: 40, currency: "EGP" },
+  journey: {
+    orderId: "order-1", sessionId: "journey-1", status: "fulfilled",
+    terminalHopId: "hop-2", snapshotSha256: "a".repeat(64),
+    fulfilledEvidenceAllocationId: "allocation-1",
+    fulfilledEvidenceTerminalHopId: "hop-2",
+    fulfilledEvidenceSnapshotSha256: "a".repeat(64),
+  },
+  attribution: {
+    allocationReferralShareMinor: 40, referralTreeShareMinor: 20, transactionReferralShareMinor: 20,
+    ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+    fulfilledJourneyHops: [
+      { hopIndex: 1, originalProductId: "p1", originalMerchantId: "m1", receivingProductId: "p2", receivingMerchantId: "m2", canonicalProductId: "c1", manufacturingYear: "2024", routeStatus: "restock_notified" },
+      { hopIndex: 2, originalProductId: "p2", originalMerchantId: "m2", receivingProductId: "p3", receivingMerchantId: "m3", canonicalProductId: "c1", manufacturingYear: "2024", routeStatus: "listing_hidden" },
+    ],
+  },
+};
+
+test("accepts one fulfilled order bound to its held allocation, component accruals, reserve and journey evidence", () => {
+  expect(validateReferralSettlementEvidence(base)).toEqual({
+    ok: true, orderId: "order-1", allocationId: "allocation-1",
+    reserveId: "reserve-1", journeySessionId: "journey-1",
+    ruleVersion: "commission-split-v2-50-20-20-10",
+  });
+});
+
+test("rejects order/allocation/reserve cross-binding and non-held component accruals", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base, allocation: { ...base.allocation, orderId: "other-order" },
+  })).toEqual({ ok: false, reason: "allocation_mismatch" });
+  expect(validateReferralSettlementEvidence({
+    ...base, referralReserve: { ...base.referralReserve, amountMinor: 39 },
+  })).toEqual({ ok: false, reason: "reserve_mismatch" });
+  expect(validateReferralSettlementEvidence({
+    ...base, componentAccruals: base.componentAccruals.map((x) => ({ ...x, status: "paid" })),
+  })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
+});
+
+test("rejects a journey whose fulfilled evidence does not match the same allocation and snapshot", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base, journey: { ...base.journey!, fulfilledEvidenceAllocationId: "other-allocation" },
+  })).toEqual({ ok: false, reason: "journey_mismatch" });
+});
+
+test("rejects unfulfilled orders and mismatched referral component totals", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base, order: { ...base.order, status: "pending" },
+  })).toEqual({ ok: false, reason: "order_not_fulfilled" });
+  expect(validateReferralSettlementEvidence({
+    ...base, allocation: { ...base.allocation, referralTreeShareMinor: 19 },
+  })).toEqual({ ok: false, reason: "referral_pool_mismatch" });
+});
