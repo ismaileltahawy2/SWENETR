@@ -62,7 +62,8 @@ The old referral amount is a single aggregate pool. It must not be fabricated in
 
 The buyer bears the commission, but a retrospective delta is not proof that the buyer paid it.
 
-- Record the additional buyer amount as a **receivable** linked to the original order and source allocation.
+- Treat the additional buyer amount as a **candidate receivable**, not an automatically enforceable debt. Post it only when the original buyer's acceptance of the applicable commission terms or another documented lawful basis for the retrospective charge is evidenced for that order.
+- Owner approval of the new platform rate, by itself, does not prove the historical buyer agreed to a later increase. If buyer consent/terms evidence is missing, keep the delta in preview/quarantine; create no receivable and perform no collection.
 - Initial collected cash is zero unless a separately verified collection event exists.
 - A receivable must never be included in cash balances, Budget Surplus, or beneficiary payable totals.
 - Any future collection event must be append-only, idempotent, currency-matched, evidence-backed, and capped by the outstanding receivable.
@@ -93,7 +94,7 @@ The eventual migration should add separate ledgers rather than mutate `commissio
 
 1. **Restatement header** — one row per source allocation and target rate version; source order/allocation IDs, idempotency key, source/target rate versions, source gross/currency snapshot, source and target commission totals, total delta, precision-provenance state, attribution state, evidence snapshot, and preview/committed/reversed lifecycle.
 2. **Restatement component snapshots** — project, aggregate referral, referral-tree target, transaction-referral target, and Association source/target/delta amounts with separate evidence/eligibility states. The aggregate referral delta must not be duplicated as two channel deltas.
-3. **Buyer receivable ledger** — additional amount due, currency and source order/allocation, idempotency key, outstanding/waived state, with no assumption of cash receipt.
+3. **Buyer receivable ledger** — additional amount due only after order-specific buyer-consent/terms evidence or another documented lawful basis is verified; retain the evidence identity/hash, currency and source order/allocation, idempotency key, outstanding/waived state, with no assumption of cash receipt.
 4. **Collection events** — append-only verified cash collection events linked to a receivable, with payment evidence, idempotency, and an outstanding-balance cap.
 5. **Beneficiary distribution/reclassification ledger** — only after referral/Association evidence is complete; exact destination IDs, component caps, beneficiary identity, reserve source, and compensating reversal linkage.
 6. **Reversal/compensation events** — append-only, linked to the exact original restatement/event, with exact currency and amount matching.
@@ -110,7 +111,8 @@ No historical write may run until all gates pass:
 4. Reconciliation proving the total delta equals the sum of component deltas and the aggregate referral delta is not double-counted.
 5. Idempotency, duplicate replay, concurrency, rollback, partial collection, waiver, reversal, and missing-attribution tests.
 6. Exact-head CI success and full local D1 migration rehearsal.
-7. Explicit operational authorization before any production write or cash/beneficiary movement.
+7. Order-specific proof that the retrospective buyer charge was accepted or is otherwise legally due; absent that proof, no buyer receivable or collection may be created.
+8. Explicit operational authorization before any production write or cash/beneficiary movement.
 
 ## 9. Required acceptance tests
 
@@ -211,3 +213,8 @@ Correction:
 - Added an adaptation guard that rejects reintroduction of cross-currency minor-unit accumulation.
 
 CircleCI `ci/circleci: verify` passed for exact commit `00464a278ff5678838d061a5c4dce262650bf6a8` ([workflow/job](https://app.circleci.com/workflow/8f0bdc08-8477-48ba-ae4a-b3bb98c09986/job/1bf29cab-3fe3-4e67-8d06-2be1c921f6de)). This verifies the local test and security pipeline only; no historical financial rows, receivables, beneficiary entitlements, or balances were modified.
+
+
+## Retrospective buyer-liability gate — 2026-11-05
+
+The policy that the buyer bears the commission applies to the current transaction contract; it does not by itself establish that a buyer on a previously completed order accepted a later increase from 1% to 2.5%. A future restatement writer must therefore require order-specific acceptance evidence for the applicable fee terms, or a separately documented legal basis authorizing the retrospective charge. Missing evidence means preview/quarantine only: no receivable, no collection, and no beneficiary payable. This gate is independent of the arithmetic and currency-precision gates.
