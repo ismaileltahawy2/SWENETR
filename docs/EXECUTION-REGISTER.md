@@ -2182,3 +2182,8 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 
 - Added `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` (commit `8b5c35630d800a3b92f6a448e282dfeefaef27c8`) to define the coordinated database/runtime/UI contract. It preserves `orders.total_minor = unit_price_minor * quantity`, stores buyer fee/payable total separately, leaves legacy snapshots unknown, and blocks unsupported currency precision. This is a design contract, not a migration or runtime implementation.
 - Latest exact branch head at register update: `8b5c35630d800a3b92f6a448e282dfeefaef27c8`; CircleCI `ci/circleci: verify` was **pending** at last check.
+
+## 2026-11-05 — Buyer-paid arithmetic helper verification update
+
+- Exact working-branch head `d57f27c618b1d7207e5e8fe3a5d0a0ca08003322` reports CircleCI `ci/circleci: verify = success`.
+- This verifies the pure buyer-paid 2.50% arithmetic helper, its regression tests, and the accompanying documentation/comment clarification at that exact SHA. It does **not** verify order persistence, checkout UI, payment collection, D1 schema integration, fulfillment binding, historical restatement, or production behavior.
