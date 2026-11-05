@@ -2075,3 +2075,15 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Remote/production D1 concurrency and rollback semantics remain unverified.
 - [ ] Failure injection across all remaining cancellation, fulfillment and reconciliation write boundaries remains incomplete.
 - [ ] Full-path horizontal referral participant attribution, reward calculation, reserve reclassification and payouts remain unimplemented; no financial writes were made.
+
+
+## Horizontal journey referral attribution projection — 2026-11-05
+
+- [x] Added pure `deriveHorizontalRouteReferrers` helper for ordered persisted journey hops.
+- [x] Validates contiguous positions, exact product/merchant handoff, canonical identity/year continuity, supported route state, duplicate/cycle rejection and maximum four hops.
+- [x] Emits each route origin merchant as a horizontal referrer and excludes the final receiving/executing merchant.
+- [x] Added tests for A→B→C participant roles, one-edge paths, broken handoffs, canonical/year drift, cycles, skipped indexes and overlong paths.
+- [x] CircleCI verify passed for `b686198a7d5a1968fc55bf75e92953a246b56c4c`.
+- [ ] Integrate verified participant projection into fulfillment's held-referral settlement writer.
+- [ ] Add authenticated DB ancestry snapshot validation, role-aware participant records, reserve reclassification and rollback/idempotency tests before any reward rows are written.
+- [ ] No reward settlement, reserve release, payout or financial restatement performed.
