@@ -2265,3 +2265,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Returns status totals and privacy-minimized order/gross/allocation metadata; no customer phone/address. Pending/accepted rows are flagged for manual review.
 - Endpoint is read-only: no commission recalculation, no financial writes, no fulfillment, collection or settlement. Cash evidence remains null/unverified.
 - Added static security and adaptation checks for owner authorization, pagination, privacy minimization and no-write behavior. Exact-head CI pending at the time of this register entry.
+
+
+## 2026-11-05 — Legacy snapshot-gap reader passed CI
+
+- Added owner-only, paginated `getOwnerLegacyOrderCommissionSnapshotGapPreview` for orders with snapshot flag 0.
+- It reports order status counts and minimal order/gross/allocation metadata; excludes customer phone/address and never recalculates or writes financial data. Pending/accepted orders are flagged for manual review.
+- Added security/adaptation coverage for owner gate, pagination, privacy minimization, no-write/no-collection/no-settlement boundary.
+- Exact head `4100b99ef1770c2a8a3bd6fb69c274afd28d5c9b`: CircleCI `ci/circleci: verify = success`.
