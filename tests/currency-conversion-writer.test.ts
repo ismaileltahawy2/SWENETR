@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../src/lib/commerce/currency-conversion-writer";
+import { resolveFulfilledOrderReportingConversion } from "../src/lib/commerce/fulfilled-order-reporting-conversion";
 
 function createMigratedDatabase() {
   const sqlite = new Database(":memory:");
@@ -139,6 +140,55 @@ describe("persistCurrencyConversion", () => {
       await expect(persistCurrencyConversion(db, {
         ...request, targetCurrency: "EUR",
       })).rejects.toThrow(/conflicts with the authorized business snapshot/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("reporting service reuses historical conversion before runtime precision and performs no write", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO currency_conversions
+        (id, rate_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency,
+         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "service-historical-row", request.rateSnapshotId, "reporting",
+          "order", "fulfilled-order-service-1", "1000", "USD", "5000", "EGP",
+          3, 2, "half_up", "fx-minor-units-v1",
+        );
+
+      const result = await resolveFulfilledOrderReportingConversion(
+        db,
+        { id: "fulfilled-order-service-1", totalMinor: 1000n, currency: "USD" },
+        request.rateSnapshotId,
+      );
+      expect(result).toEqual({
+        outcome: "reused",
+        conversionId: "service-historical-row",
+        targetAmountMinor: "5000",
+        targetCurrency: "EGP",
+      });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("reporting service creates a conversion from verified order and snapshot values", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const result = await resolveFulfilledOrderReportingConversion(
+        db,
+        { id: "fulfilled-order-service-new", totalMinor: 1000n, currency: "USD" },
+        request.rateSnapshotId,
+      );
+      expect(result.outcome).toBe("created");
+      expect(result.targetAmountMinor).toBe("50000");
+      expect(result.targetCurrency).toBe("EGP");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 1 });
     } finally {
