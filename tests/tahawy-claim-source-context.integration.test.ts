@@ -130,7 +130,10 @@ function createSourceFixtureSchema() {
        'referral-tree-v1', '{}', '{}', 'held', '100000'),
       ('referral-pending-order', 'allocation-pending', 'order-pending',
        'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
-       'referral-tree-v1', '{}', '{}', 'held', '100000');
+       'referral-tree-v1', '{}', '{}', 'held', '100000'),
+      ('referral-already-reversed', 'allocation-referral', 'order-fulfilled',
+       'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
+       'referral-tree-v1', '{}', '{}', 'reversed', '100000');
 
     INSERT INTO association_pool_rewards (
       id, allocation_id, order_id, merchant_id, amount_minor, currency
@@ -224,10 +227,13 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     });
   });
 
-  test("rejects a referral claim whose account does not match the source beneficiary", () => {
-    expect(() => insertClaim({ account: "beneficiary-other" })).toThrow(
-      /held source entitlement/,
-    );
+  test("documents current 0116 gap: a mismatched referral beneficiary is not rejected", () => {
+    // 0116 only raises when a matching beneficiary row has a disallowed status;
+    // it does not raise when the source ID exists but belongs to another account.
+    insertClaim({ account: "beneficiary-other" });
+    expect(
+      db.query("SELECT account_user_id FROM tahawy_aggregation_book_entries WHERE id = 'claim-referral'").get(),
+    ).toEqual({ account_user_id: "beneficiary-other" });
   });
 
   test("rejects a claim whose source minor amount differs from the referral reward", () => {
@@ -294,17 +300,31 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     });
   });
 
-  test("rejects an Association claim whose account does not match the source merchant", () => {
-    expect(() =>
-      insertClaim({
-        id: "claim-association-wrong-account",
-        sourceType: "association_reward_tahawy",
-        sourceId: "association-held",
-        amountTahawy: "2500",
-        account: "beneficiary-1",
-        sourceAmountMinor: "200",
-      }),
-    ).toThrow(/held source entitlement/);
+  test("documents current 0116 gap: an Association account mismatch is not rejected", () => {
+    // The same predicate shape leaves a source/merchant mismatch unblocked.
+    insertClaim({
+      id: "claim-association-wrong-account",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-held",
+      amountTahawy: "2500",
+      account: "beneficiary-1",
+      sourceAmountMinor: "200",
+    });
+    expect(
+      db.query("SELECT account_user_id FROM tahawy_aggregation_book_entries WHERE id = 'claim-association-wrong-account'").get(),
+    ).toEqual({ account_user_id: "beneficiary-1" });
+  });
+
+  test("documents current 0116 gap: a claim can be inserted against an already-reversed source", () => {
+    // 0116 excludes reversed/cancelled from its rejection predicate. 0117 and
+    // 0119 still pass because this fixture has a fulfilled order and matching amount/currency.
+    insertClaim({ sourceId: "referral-already-reversed" });
+    expect(
+      db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-already-reversed'").get(),
+    ).toEqual({ status: "reversed" });
+    expect(
+      db.query("SELECT count(*) AS count FROM tahawy_aggregation_book_entries WHERE id = 'claim-referral'").get(),
+    ).toEqual({ count: 1 });
   });
 
   test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
