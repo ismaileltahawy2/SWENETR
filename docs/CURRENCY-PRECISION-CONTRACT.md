@@ -52,3 +52,15 @@
 A local comparison of the supplied `ISO_4217` XML (declared publication date 2026-09-17) with Node.js 22.16.0 `Intl` metadata found 13 numeric precision mismatches among 156 overlapping codes. Examples include AFN (XML 2, runtime 0), ALL (2, 0), IQD (3, 0), LBP (2, 0), SYP (2, 0), and YER (2, 0). The runtime list had 162 codes; the XML had 178 distinct non-empty codes. This is a Node diagnostic only; Bun and CI runtime behavior still require direct verification. The XML is not yet approved as an authoritative or redistributable project dependency.
 
 The active code uses runtime precision in the reporting-conversion action, the conversion writer, and TAHAWY aggregation source-claim creation. Product creation is currently EGP-only and hardcodes two digits. Do not infer that all paths are currently exposed to the mismatches; trace the currency values actually reachable in each path. Until the registry source/scope and migration are approved, keep runtime behavior unchanged rather than making an unreviewed partial replacement. Existing financial rows must remain immutable.
+
+## Confirmed writer/read-path additions — 2026-11-05
+
+Verified implementation details:
+
+- Product creation remains EGP-only and converts with `majorToMinorUnits(price, 2)`; no multi-currency product support is implied.
+- TAHAWY aggregation claim creation derives source facts from the authenticated user's held reward and fulfilled order, resolves digits through runtime `Intl`, and stores digits without a registry version.
+- Aggregation reporting groups only by currency and digits. A future registry version must become part of the context key, while old rows remain `legacy_unknown`.
+- The conversion writer resolves source/target digits from runtime metadata at persistence time; retry identity has no registry release field.
+- Pure FX/TAHAWY arithmetic accepts explicit digit counts and cannot independently establish their provenance.
+
+These findings do not complete the writer inventory and do not authorize a registry seed or migration.
