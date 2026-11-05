@@ -2671,3 +2671,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Confirmed migration 0123's `commission_referral_reserve_balances` view and replacement aggregate-cap triggers account for V2 reclassification rows plus only the two V2 destination ledgers.
 - [x] Identified that a new V3 line ledger alone would not be reflected in existing reserve consumption, Budget Surplus caps, or reward/reserve aggregate guards. V3 requires a V3-aware balance view and version-aware replacement guards, preserving V2 replay semantics.
 - [ ] No reserve/reward/surplus triggers were modified. V3 persistence and writer activation remain blocked until the full replacement trigger set is designed and tested against populated V1/V2 data.
+
+
+### CircleCI failure investigation record — 2026-11-06
+
+- [x] Commit `6e6c08c7294d719febc17fe7b7210edf80f41b3e` reported `ci/circleci: verify = failure`.
+- [x] Its GitHub commit diff contains only this execution-register documentation update; the preceding code/test commit `774bd3df356ff512fd9bd71303c30b09df35f796` had a successful CircleCI status.
+- [ ] CircleCI job detail/logs were not accessible through the available public fetch route; no root cause is claimed. Treat that specific failed run as unresolved/possibly infrastructure or nondeterministic until a successful later exact-head run supersedes it.
