@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   BUYER_PAYS_COMMISSION_RULE_VERSION,
   calculateBuyerPaidCommissionOrderPrice,
+  hasValidBuyerPaidCommissionOrderSnapshot,
 } from "../src/lib/commerce/buyer-paid-commission-pricing";
 
 test("buyer pays the full 2.50% fee separately while merchant-listed gross remains unchanged", () => {
@@ -57,7 +58,6 @@ test("rejects invalid prices, quantities, and unsafe gross or buyer-payable tota
 
 
 test("accepts only a complete persisted buyer-paid order snapshot matching merchant gross", async () => {
-  const { hasValidBuyerPaidCommissionOrderSnapshot } = await import("../src/lib/commerce/buyer-paid-commission-pricing");
   const valid = {
     unitPriceMinor: 4_000,
     quantity: 2,
