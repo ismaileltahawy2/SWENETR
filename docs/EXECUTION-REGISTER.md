@@ -2142,3 +2142,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Replaced the prior direct reward-row fixture with a schema-valid `preparing` settlement fixture. The test snapshots settlement/reclassification ledgers before and after preview to prove the reader does not mutate them.
 
 - [x] Missing `orders.customer_user_id` is now treated as invalid attribution evidence, not as proof that no registration referrer exists. This prevents incomplete legacy/customer identity data from being silently redirected into referral surplus.
+
+- [x] Added a pure resolver boundary for order-customer ancestry and unit coverage distinguishing `customer_user_id = NULL` (invalid evidence) from a known customer with no referral edge (`no_referral_attribution`).
