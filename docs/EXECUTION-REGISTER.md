@@ -2355,3 +2355,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - The harness still runs migrations twice on the local-only database and checks the Wrangler migration ledger; no remote D1 target or production mutation is introduced.
 - Exact commit `9e21f6e8a57ddb54f00f81bd81a3ce2defe40dda`: CircleCI `ci/circleci: verify = success`.
 - This confirms configured CI for the exact head. It does not replace populated-database migration fixtures, direct-SQL adversarial settlement tests, concurrent writer tests, or production verification.
+
+## Shared referral evidence validator hardening — 2026-11-05
+
+- [x] Extended `validateReferralSettlementEvidence` to require exactly one held accrual for each of the four immutable allocation components: `project`, `referral_tree`, `transaction_referral`, and `association`. Each accrual is bound to allocation/order/currency/rule version/deterministic idempotency key and exact TAHAWY amount versus its corresponding minor-unit snapshot.
+- [x] Updated the owner-only read-only preview to pass the complete four-row accrual set into the shared validator instead of filtering it down to the two referral rows. The pure entitlement planner still consumes only the two separately allocated referral components; no component is transferred or reweighted.
+- [x] Added regression coverage for missing/duplicate component rows and tampered project/Association accrual amounts, while preserving the zero-referral-pool case with valid project and Association accruals.
+- [x] CircleCI `ci/circleci: verify` passed for exact head `691855bbc694a777432a48b66665c117ebfb408c` ([workflow/job](https://app.circleci.com/workflow/8b612599-6dae-4f5b-9cdd-797d47132dc3/job/2e155882-5cc3-42c1-b601-7a90d339bc77)).
+- [ ] Acceptance remains open: this hardens the read-only evidence contract; it does not add a settlement writer, historical restatement writer, reserve release, payout, remote D1 verification, or production activation.
