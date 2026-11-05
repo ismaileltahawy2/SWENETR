@@ -3856,3 +3856,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - No product price/currency update handler was found in the inspected API file; its product update path only pauses/deletes listings. The dashboard currently creates/deletes products. The owner's future-order-only effect for later price/currency edits remains a required contract for a future listing-edit workflow, not an implemented endpoint in this source.
 - Recorded the required future edit tuple atomicity and existing-order snapshot preservation, plus the need for product/order APIs and all display consumers to receive stored precision context before enabling currencies beyond the current EGP-only path.
 - Documentation commit: cd5dd402a96b188ffc178456ba57580dd3c1c825. No runtime code, migration, UI, product, order, financial state, or currency registry changed; no tests were run.
+
+
+## 2026-11-05 — amount-bearing descendant DDL and bounded aggregate review
+
+- Inspected migrations 0064, 0067, 0068, 0069, 0071, 0081, 0084, 0103, 0104, 0122, and 0148. Confirmed the amount-bearing referral rewards, transaction rewards, component accruals, Association TAHAWY rewards, TAHAWY Budget Surplus, referral settlement headers/reclassifications, and tree-path contribution rows currently carry currency code or allocation FK but no explicit minor-digit exponent/currency-definition release.
+- Confirmed existing database caps constrain per-allocation referral rewards, reserves, Budget Surplus, reclassifications and path totals to the immutable allocation component/source. Allocation amount rows are safe integers under 0083. Therefore bounded per-allocation SQLite SUM and JS Number comparisons are not inherently overflow-prone when all guards are enforced: their maximum is the safe-integer allocation cap, below signed 64-bit SUM range and within exact JS integer range.
+- Corrected the currency migration contract: per-allocation SUM/Number may remain only with complete enforced caps, direct-SQL and concurrency tests, exact row-set readback, and one-tuple scope. Unbounded lifetime/dashboard aggregates still require exact bounded aggregation and must not be cast to Number.
+- The correction supersedes the earlier blanket prohibition in the 2026-11-05 v2 blueprint; BigInt remains an optional stronger implementation, not a mandatory replacement for proven bounded aggregates.
+- Documentation commit for arithmetic qualification: c76b0b03e19fdc97e75a6f0250aeed021747eb03. No tests or runtime/schema/financial changes were made.
