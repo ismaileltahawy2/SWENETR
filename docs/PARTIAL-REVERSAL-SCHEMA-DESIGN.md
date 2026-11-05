@@ -523,3 +523,36 @@ Before any production writer is proposed, create a separate source-family contra
 Implementation sequence remains: (i) settle currency precision provenance for newly written source facts and mark legacy unknowns honestly; (ii) add source-specific append-only schema with immutable facts and database guards; (iii) implement one source-family writer at a time with serialized read/validate/append and idempotency; (iv) prove D1/Worker concurrency, retries, commit-then-lost-ack, and authoritative readback; (v) independent finance/legal approval before any state transition or activation.
 
 **Verification disposition:** source-tree inspection and static reading only. The exact-head `ci/circleci: verify` status is `success` for this SHA, but that does not add production reversal persistence or D1 concurrency proof. No tests were executed locally in this review. No production migration, runtime writer, database, ledger, payout, reversal, reserve, or balance was changed. PR #72 remains Draft and unmerged.
+
+
+## Source-family ledger and legacy TAHAWY reversal cross-check — 2026-11-05 19:16Z
+
+A targeted static read of the current fulfillment writer and migrations 0005, 0031, 0064, 0068, 0069, 0072, and 0122 establishes the following source-family boundaries. This is a schema/source-text review, not a database replay.
+
+| Source family | Production source facts / linkage | Existing reversal boundary | Partial-reversal readiness |
+|---|---|---|---|
+| Commission allocation | Unique per order; gross, commission, currency, split components, rate version and split version; linked to order | Status includes `reversed`; financial facts immutable and deletion blocked | No append-only partial-reversal child evidence or source-specific writer identified |
+| Commission reserve | Allocation FK, bucket, amount, reason, status; unique by allocation/bucket/reason | Status includes `reversed`; immutable facts and deletion blocked | No partial amount / cumulative compensation evidence |
+| Referral tree reward | Allocation + order + beneficiary + child + depth + amount + currency + ancestry evidence | Status includes `reversed`; immutable facts and deletion blocked | No partial-reversal child evidence |
+| Transaction referral reward | Allocation + order + beneficiary merchant + referred-to merchant + amount + currency + eligibility evidence | Status includes `reversed`; immutable facts and deletion blocked | No partial-reversal child evidence |
+| Association minor-unit reward | Allocation + order + merchant + matched product + amount + currency + eligibility snapshot | Status includes `reversed`; immutable facts and deletion blocked | No partial-reversal child evidence |
+| Commission component TAHAWY accrual | Allocation + order + component key + canonical integer-string TAHAWY + currency + split rule version | Status includes `reversed`; immutable facts and deletion blocked | No partial-reversal child evidence; arbitrary precision stored as text |
+| Association TAHAWY reward | Allocation + order + merchant + matched product + TAHAWY amount + currency + split version | Status includes `reversed`; immutable facts and deletion blocked | No partial-reversal child evidence |
+| TAHAWY Budget Surplus | Allocation + component + TAHAWY amount + currency + reason + idempotency | Append-only, no delete; no generic reversal child in the inspected migration | Separate reviewed compensation semantics required |
+| Minor-unit Budget Surplus | Allocation + bucket + amount + currency + reason + idempotency (writer evidence) | Existing ledger is separate from TAHAWY surplus | Must be treated as its own source family; do not infer TAHAWY equivalence |
+| Referral reserve reclassification / settlement | Settlement → allocation/order/reserve; destination rows point to held reward or surplus records; commit guard reconciles exact reserve consumption | Committed settlement facts immutable; reclassification rows immutable/no-delete | Partial compensation must preserve original committed settlement and append source-specific compensating evidence |
+| TAHAWY aggregation claim | Source entitlement type + source entitlement ID + account + route + amount + source amount/currency/minor digits + optional FX snapshot | Migration 0072 allows exactly one reversal per claim; reversal must match the entire original claim snapshot and amount exactly | **Full reversal only.** The unique one-reversal index and exact-amount trigger cannot express multiple partial reversals |
+
+### Confirmed implementation consequences
+
+- Existing `reversed` status values are terminal-state vocabulary, not proof of a partial-reversal ledger. The inspected source tables protect their financial facts and generally prohibit deletion; changing a status alone would erase the amount-level compensation history required for audit.
+- Migration 0072's aggregation-book reversal is explicitly a full exact compensation. A partial TAHAWY claim compensation cannot be introduced by relaxing its equality trigger or dropping the single-reversal uniqueness rule in isolation; that would alter legacy behavior and require a separately versioned, source-compatible design.
+- The fulfillment path in `src/lib/api/commerce.functions.ts` currently calls `calculateCurrentCommissionFee` (250bp), `calculateFixedCommissionComponents` (50/20/20/10), and `calculateCurrentCommissionTahawy` (2.5% in exact TAHAWY), then persists the rate/split snapshots and four component accruals in the fulfillment batch.
+- The old `calculateCommissionAllocation` (1%, 50/40/10) and `calculateCommissionTahawy` (1%) helpers remain in source and are exercised by their historical unit tests. This pass did not complete a repository-wide symbol-reference proof for every old-helper import, so it does not claim those helpers are safe to delete. They must remain clearly historical/deprecated until a full reference scan proves removal is safe.
+- The current aggregation book stores `source_minor_digits` at claim time, while the source reward rows do not persist a source-time currency-definition release and exponent. That is still a hard blocker for precision-safe partial compensation, including on otherwise eligible held rewards.
+
+### Required source-family contract fields
+
+Before a production writer is implemented for any row above, its contract must identify: exact table and primary key; parent FK chain; authenticated beneficiary/account; amount representation and scale; source currency and immutable precision-release tuple; eligible source state; prior compensation query; cumulative cap; idempotency scope; terminal-state transition; and every downstream projection/claim/FX effect. Each family must have its own enforceable source FK and DB guard. A generic polymorphic source identifier is not sufficient.
+
+**Disposition:** static source and migration review only. No runtime helper, migration, source status, TAHAWY claim, financial amount, payout, merge, or deployment changed. No tests were run in this pass.
