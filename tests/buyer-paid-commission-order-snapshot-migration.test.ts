@@ -117,6 +117,22 @@ test("database rejects partial or policy-invalid buyer commission snapshots", ()
   }
 });
 
+test("legacy accepted orders without a payer snapshot cannot be fulfilled directly", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "legacy-snapshotless-order", { commission_snapshot_required: 0 });
+    db.query("UPDATE orders SET status='accepted' WHERE id='legacy-snapshotless-order'").run();
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-snapshotless-order'").run())
+      .toThrow(/legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+    expect(db.query("SELECT status,commission_snapshot_required FROM orders WHERE id='legacy-snapshotless-order'").get())
+      .toEqual({ status: "accepted", commission_snapshot_required: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='legacy-snapshotless-order'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("commission allocation must match the immutable buyer-paid order snapshot", () => {
   const db = createDatabase();
   try {
