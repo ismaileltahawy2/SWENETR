@@ -928,7 +928,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   }
   const db = requireDb();
   const source = await db.prepare(`
-    SELECT o.id AS order_id,o.status AS order_status,o.customer_user_id,
+    SELECT o.id AS order_id,o.product_id AS order_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.currency AS allocation_currency,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
@@ -938,7 +938,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     LEFT JOIN commission_allocations a ON a.order_id=o.id
     WHERE o.id=?
   `).bind(data.orderId).first<{
-    order_id:string;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
+    order_id:string;order_product_id:string;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
     order_currency:string;allocation_id:string|null;allocation_order_id:string|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
@@ -980,8 +980,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
         evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
       }>(),
     source.customer_user_id
-      ? db.prepare("SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges WHERE child_user_id=?")
-          .bind(source.customer_user_id).all<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}>()
+      ? db.prepare("SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges").all<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}>()
       : Promise.resolve({ results: [] as Array<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}> }),
   ]);
 
@@ -1022,7 +1021,10 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
         route_status_snapshot:"restock_notified"|"listing_hidden";
       }>();
     const rows = hopRows.results ?? [];
-    if (rows.length < 1 || rows.length > 4 || rows[rows.length-1]?.id !== j.session_terminal_hop_id
+    if (rows.length < 1 || rows.length > 4 || rows[0]?.route_id !== j.starting_route_id
+      || rows[rows.length-1]?.id !== j.session_terminal_hop_id
+      || rows[rows.length-1]?.receiving_product_id !== source.order_product_id
+      || rows[rows.length-1]?.receiving_merchant_id !== source.executing_merchant_id
       || rows.some((h,i) => h.hop_index !== i+1 || h.journey_id !== j.session_id
         || (i===0 ? h.predecessor_hop_id !== null : h.predecessor_hop_id !== rows[i-1]?.id
           || rows[i-1]?.receiving_product_id !== h.original_product_id
