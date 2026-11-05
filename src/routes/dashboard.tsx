@@ -19,6 +19,9 @@ function listedPriceMinor(priceMinor: number): number {
   return priceMinor;
 }
 function money(minor: number, currency = "EGP") {
+  if (currency !== "EGP") {
+    return `${currency} ${minor.toLocaleString("ar-EG")} (وحدة صغرى؛ دقة غير موثقة)`;
+  }
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
     currency,
