@@ -2231,3 +2231,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Extended `scripts/test-d1-local.sh` to verify every 0153 snapshot column and both insert/immutability triggers after its apply-twice migration run.
 - Added an adaptation contract so the Worker/D1 snapshot assertion cannot silently disappear.
 - Exact-head CircleCI pending after these changes; no execution claim is made until the current SHA passes. Production D1 concurrency/payment collection remain unverified/disabled.
+
+
+## 2026-11-05 — Worker/D1 buyer-paid snapshot test passed
+
+- Exact working-branch head `8788e428aece8fbfc65bda7f4d599cbc61469b74`: CircleCI `ci/circleci: verify = success`.
+- Successful job includes check:ui, check:adapted, lint, typecheck, full `bun run test`, local D1 migrations apply twice, Cloudflare Worker build, server transport verification, and actual Worker/D1 RPC security harness.
+- The Worker/D1 harness now proves the 1,000-minor-unit fixture persists merchant gross 1,000, 250bp buyer fee 25, seller fee zero, buyer payable 1,025, and seller net 1,000 under policy v4 / split v2.
+- Evidence is limited to CircleCI's isolated local D1/Worker environment. No production migration, collection, payout, reserve release, or historical financial restatement occurred.
