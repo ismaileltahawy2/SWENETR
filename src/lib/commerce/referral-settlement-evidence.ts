@@ -12,15 +12,19 @@ export type ReferralSettlementEvidenceBundle = {
     id: string;
     orderId: string;
     currency: string;
+    projectShareMinor: number;
     referralShareMinor: number;
     referralTreeShareMinor: number;
     transactionReferralShareMinor: number;
+    associationShareMinor: number;
+    projectShareTahawy: string;
     referralTreeShareTahawy: string;
     transactionReferralShareTahawy: string;
+    associationShareTahawy: string;
     ruleVersion: string;
   };
   componentAccruals: Array<{
-    componentKey: "referral_tree" | "transaction_referral";
+    componentKey: "project" | "referral_tree" | "transaction_referral" | "association";
     allocationId: string;
     orderId: string;
     currency: string;
@@ -71,22 +75,29 @@ export function validateReferralSettlementEvidence(
   if (allocation.currency !== order.currency) return fail("currency_mismatch");
 
   const expectedComponents = new Map([
-    ["referral_tree", allocation.referralTreeShareMinor],
-    ["transaction_referral", allocation.transactionReferralShareMinor],
+    ["project", { minor: allocation.projectShareMinor, tahawy: allocation.projectShareTahawy }],
+    ["referral_tree", { minor: allocation.referralTreeShareMinor, tahawy: allocation.referralTreeShareTahawy }],
+    ["transaction_referral", { minor: allocation.transactionReferralShareMinor, tahawy: allocation.transactionReferralShareTahawy }],
+    ["association", { minor: allocation.associationShareMinor, tahawy: allocation.associationShareTahawy }],
   ]);
   if (
-    componentAccruals.length !== 2
-    || componentAccruals.some((item) =>
-      item.allocationId !== allocation.id
-      || item.orderId !== order.id
-      || item.currency !== allocation.currency
-      || item.status !== "held"
-      || item.idempotencyKey !== "commission:" + allocation.id + ":" + item.componentKey
-      || item.ruleVersion !== allocation.ruleVersion
-      || !expectedComponents.has(item.componentKey)
-      || item.amountTahawy !== (item.componentKey === "referral_tree" ? allocation.referralTreeShareTahawy : allocation.transactionReferralShareTahawy)
-    )
-    || new Set(componentAccruals.map((item) => item.componentKey)).size !== 2
+    componentAccruals.length !== 4
+    || componentAccruals.some((item) => {
+      const expected = expectedComponents.get(item.componentKey);
+      return item.allocationId !== allocation.id
+        || item.orderId !== order.id
+        || item.currency !== allocation.currency
+        || item.status !== "held"
+        || item.idempotencyKey !== "commission:" + allocation.id + ":" + item.componentKey
+        || item.ruleVersion !== allocation.ruleVersion
+        || !expected
+        || !Number.isSafeInteger(expected.minor)
+        || expected.minor < 0
+        || !/^(0|[1-9][0-9]*)$/.test(expected.tahawy)
+        || item.amountTahawy !== expected.tahawy
+        || BigInt(item.amountTahawy) !== BigInt(expected.minor) * 100_000_000n;
+    })
+    || new Set(componentAccruals.map((item) => item.componentKey)).size !== 4
   ) return fail("component_accrual_mismatch");
 
   if (
