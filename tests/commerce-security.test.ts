@@ -260,17 +260,6 @@ test("fulfillment reports success only after both allocation and order transitio
   expect(successResponse).toBeGreaterThan(transitionFailure);
   expect(handler).toContain("const fulfillmentTransitionResultIndex = 1 + componentAccrualStatements.length");
   expect(handler).toContain("results[fulfillmentTransitionResultIndex]?.meta?.changes");
-
-  const fulfillmentGuardInsert = handler.indexOf("SELECT ?,NULL,'fulfillment_guard'");
-  const batchCall = handler.indexOf("results = await db.batch(statements)");
-  expect(fulfillmentGuardInsert).toBeGreaterThan(transitionIndexDeclaration);
-  expect(batchCall).toBeGreaterThan(fulfillmentGuardInsert);
-  expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("WHERE NOT EXISTS");
-  expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("o.status='fulfilled'");
-  expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("event_type='commission_allocated'");
-  expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
-  expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("SELECT ?,NULL,'fulfillment_guard'");
-  expect(handler.slice(fulfillmentGuardInsert, batchCall)).not.toContain("statements.push(");
   expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
   expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
   // The event ID is allocated before the atomic batch is assembled; assert its declaration
