@@ -2469,3 +2469,12 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Added synthetic parser unit tests for duplicate rows, no-code rows, fund rows, invalid shape, and conflicting duplicates. Exact test commit `f39a216ecb8592e494aab88bbb702b20388b2ca0` passed CircleCI.
 - [x] Parser hardening commit `fe5de6a9772a31e78c17aae0335a0b60f0d7b49c` passed CircleCI.
 - [ ] The local full-file run used Node 22.16.0; the CI Bun/Workerd probe still tests the bounded 18-code vector, not all 178 codes. The retained XML is not bundled or redistributed, not byte-matched to a fresh origin download, and not approved as a production registry.
+
+
+## Populated referral-ledger upgrade fixture — 2026-11-05
+
+- [x] Added `tests/referral-settlement-populated-upgrade.test.ts`: seed a populated migration-0120 database with a held referral reserve and existing referral Budget Surplus fact, then apply migrations 0121–0123.
+- [x] Verify old reserve/surplus facts are preserved, distinct reason-scoped surplus rows can account for the final minor unit, duplicate reason and aggregate over-cap inserts fail, the full referral share remains conserved, and no settlement/reclassification rows are fabricated by migration.
+- [x] Exact test commit `a604c3287c54136ac4fbf01afeb8bda47cc076f3` passed CircleCI `ci/circleci: verify`.
+- [ ] Scope remains disposable populated SQLite migration evidence only. Remote D1 upgrade/concurrency, the trusted runtime settlement writer, rollback/replay race proof, payout, reserve release, and historical restatement remain open/disabled.
+- **Next:** implement the deterministic held-beneficiary writer by reusing the owner-only evidence loader and current 0136 journey-session contract; test one-batch rollback, exact replay, and competing same-allocation requests before changing any settlement state.
