@@ -490,3 +490,26 @@ Do not mark the reserve `released` or `reversed`. Its financial facts remain imm
 ### Explicitly excluded from this slice
 
 No historical 1%→2.5% restatement is performed here; that remains a separate append-only preview/reconciliation/reversal workflow. No cancellation, return, refund, post-fulfillment clawback, beneficiary cash payout, reserve release, live-currency settlement, SWENETR issuance, or production deployment is added. Those require separate approved contracts and tests.
+
+
+### Database-trigger contract review — 2026-11-05
+
+The current migrations `0122_referral_reserve_reclassification_ledger.sql` and `0123_referral_reserve_net_pool_conservation.sql` were read directly at the working-branch head. Their useful guarantees are:
+
+- Settlement source insert binds one allocation/order/reserve, fulfilled order state, v2 50/20/20/10 rule, currency, and the complete held referral reserve.
+- Reclassification insert binds the preparing settlement, allocation and reserve; limits component keys to the two persisted referral components; rejects non-positive/non-integer/unsafe amounts; prevents per-component and aggregate over-allocation; and rejects destination-ID collisions.
+- Commit transition requires exact component totals, exact aggregate reserve conservation, matching held reward/surplus destination rows, no unreferenced referral destination rows, and total reward plus referral-surplus conservation.
+- Reclassification facts are append-only; settlement header can transition only from preparing to committed; the net-pool view accounts for pending reclassifications without releasing the underlying reserve.
+
+**Application-only invariants that the SQL triggers do not independently prove:** the full server-derived registration ancestry and its status/weighting; the ordered horizontal route attribution and executing-merchant exclusion; canonical evidence digest correctness; the exact 2.5% calculation and all four commission accrual rows; and deterministic replay equivalence. These must be validated by the shared server-side evidence loader/planner and covered by Worker/D1 adversarial tests. The database guard is a conservation and destination-completeness backstop, not an authorization engine for beneficiary identity.
+
+**Writer acceptance additions before implementation:**
+
+1. Attempt a settlement insert with a valid-looking reserve but malformed/empty/non-canonical attribution snapshot; prove the API rejects it before the batch. The database only enforces non-empty snapshot text.
+2. Attempt reclassification with wrong settlement/allocation/reserve combinations, wrong currency, wrong component/destination-kind pairing, duplicate idempotency, unsafe integer, fractional amount, negative amount and over-cap amounts; require each to fail without changing any financial row.
+3. Attempt commit with missing destination, wrong destination order/allocation/currency, non-held reward, wrong surplus bucket/reason, duplicate or extra destination, and a destination that is not present in the canonical attribution plan.
+4. Verify one aggregated Budget Surplus destination can be represented by the planner's per-component reclassification rows without losing component-level reason and amount provenance; if not, use one destination row per component/reason and deterministic IDs.
+5. Verify direct SQL cannot create an extra referral reward or referral surplus after a committed settlement, cannot reopen or delete a settlement, and cannot change any reclassification fact.
+6. Prove the exact migration behavior on both a clean D1 database and a populated pre-0122 fixture, with apply-twice checks and a complete before/after financial snapshot.
+
+**Implementation decision:** no writer source was added in this pass. The current branch's 0136 journey-session model differs from the route-chain/snapshot schema used by the open referral-settlement PR stack. Porting that stack wholesale would create competing route models and conflicting migration 0150 contracts. Continue with a narrow port against the existing 0136 model only after the current SQL contract and populated migration fixture pass. Keep all rewards held and all payout/release operations disabled.
