@@ -753,3 +753,24 @@ A fresh check of the current official pages confirms that the technical authorit
 These statements are not a sufficiently clear, dataset-specific permission ruling for SWENETR's intended use of the SIX List One source or a derived currency-precision registry in a commercial digital platform. In particular, "free of charge" access/use must not be interpreted as a blanket redistribution, database integration, or public-platform licence. It is also not safe to assume the ISO End Customer Licence Agreement governs the SIX-hosted List One download identically without written clarification.
 
 **Decision:** keep SIX List One as the technically authoritative candidate, but keep the project adoption/licensing gate OPEN. Before copying, transforming, seeding, bundling, or serving the complete list or a derived collection, obtain written confirmation from SIX/ISO or qualified counsel covering internal storage, derived precision rows, public runtime use, redistribution, update access, and any required licence/fees. Do not put the supplied XML or a derived full dataset into the repository or public product.
+
+
+## Alternative precision-data candidate — Unicode CLDR 49 — 2026-11-06
+
+The ISO/SIX licensing gate remains open. A lower-risk, versioned alternative candidate has been identified for evaluation: **Unicode CLDR 49**.
+
+- Unicode's release page lists CLDR 49 dated 2026-10-22 and states that each published release is stable and immutable. Pin the exact release tag/version; never consume the moving `main` branch as production metadata.
+- The CLDR supplemental currency data model explicitly defines per-currency `iso4217`, `digits`, `rounding`, optional `cashDigits`, and `cashRounding` fields, plus a `DEFAULT` fraction rule. Its validity data distinguishes regular, deprecated, and unknown currency identifiers.
+- The CLDR repository license separates the LDML specification text from the data files. The specification text has separate copyright/use restrictions; the data files are released under Unicode License V3 / SPDX `Unicode-3.0`, which grants commercial use, modification and redistribution subject to carrying the copyright and permission notice with copies or associated documentation. Do not copy the specification text into the product. Keep the complete license notice with any adopted data.
+- CLDR is not the ISO 4217 Maintenance Agency. Its currency fraction data is an internationalization/formatting data set, not by itself proof of jurisdiction-specific accounting, cash, payment-provider, or settlement precision. Treat it as a strong, openly licensed **candidate baseline** for the precision registry, not as automatic legal/accounting authority.
+- Before adoption, compare CLDR 49 currency codes and fraction rules against the legally usable SIX/ISO source or an independently authoritative approved list, document divergences and exceptions, test EGP/JPY/KWD/CLF and cash-vs-accounting precision, and pin a cryptographic digest of the exact release file.
+- The precision registry should retain the distinction between standard `digits` and cash-specific `cashDigits`; do not silently use cash rounding for online digital commerce or vice versa.
+
+**Disposition:** add CLDR 49 to the evaluation shortlist, but do not seed the registry, alter runtime `Intl` behavior, or change the existing EGP-only / non-EGP reporting guard until the comparison, policy selection, license-notice handling, source approval and tests are complete. No dataset has been copied into the repository and no runtime behavior has changed.
+
+References:
+- CLDR release/download index: https://cldr.unicode.org/index/downloads
+- CLDR 49 supplemental currency data: https://github.com/unicode-org/cldr/blob/release-49/common/supplemental/supplementalData.xml
+- CLDR 49 currency validity data: https://github.com/unicode-org/cldr/blob/release-49/common/validity/currency.xml
+- CLDR license: https://github.com/unicode-org/cldr/blob/release-49/LICENSE
+- UTS #35 currency precision data model: https://www.unicode.org/reports/tr35/tr35-numbers.html

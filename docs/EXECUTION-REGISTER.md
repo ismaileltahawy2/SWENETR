@@ -3105,7 +3105,7 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Extended the real Worker/D1 RPC harness with an authenticated customer-role attempt to append a stockout journey hop.
 - [x] The test requires a safe application rejection and verifies the D1 journey remains exactly one hop with zero successor hops after the customer attempt.
 - [x] The test runs before the existing two-merchant concurrent-append race, so it also proves the denied customer request does not poison or consume the valid merchant append path.
-- [ ] Exact-head CircleCI verification is pending for this test-only change. No local Bun/Wrangler run is claimed.
+- [x] CircleCI `ci/circleci: verify` passed for exact test commit `0d1ead48108e7ccc3211b8291c5bf17973fcca8e`: https://app.circleci.com/workflow/f8c74a38-22d3-4d7f-9b1d-86caff2d9a8b/job/b54e1bea-e781-471c-b6e9-bb32604a3cdc. No local Bun/Wrangler run is claimed.
 - [x] No production handler, database migration, referral arithmetic, customer entitlement, or financial ledger was changed. Horizontal referral remains merchant-only; customer participation is limited to purchase.
 
 
@@ -3114,5 +3114,21 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Added a real Worker RPC attempt using an authenticated customer session against an otherwise fully eligible stockout origin/receiver pair.
 - [x] The test requires the customer role to be rejected and the shared before/after route plus notification ledger assertion to remain `0|0`.
 - [x] Combined with the customer append-hop regression, this covers both the first horizontal route-creation action and downstream journey participation; only merchants may create/extend horizontal stockout routes.
-- [ ] Exact-head CircleCI verification is pending for this test-only change. No local Bun/Wrangler run is claimed.
+- [x] CircleCI `ci/circleci: verify` passed for exact test commit `97846c41a533e226ac82688931292e3d81c6178a`: https://app.circleci.com/workflow/24dbf9c9-be46-4c6f-831f-91bc67240505/job/5ca546f4-bcd9-4cc3-ab3e-3c41124682de. No local Bun/Wrangler run is claimed.
 - [x] No runtime behavior, referral allocation, customer purchase capability, database schema, or financial ledger changed.
+
+
+### P0 stockout journey-start idempotency exact-head verification — 2026-11-06
+
+- [x] Added same-payload journey-start replay and mismatched-terminal-route idempotency-key reuse tests to the real Worker/D1 harness.
+- [x] The harness requires the same replay to return the original journey ID; a changed terminal route under the same key must be rejected; durable state remains one session, two hops and one resolved event.
+- [x] CircleCI `ci/circleci: verify` passed for exact test commit `70ccb825f368e3bff5d25d4331eae302def84e67`: https://app.circleci.com/workflow/ce36b3c1-505b-46fa-a9e0-5a356731affd/job/2ed2aa67-f1f5-4f82-ac00-728f0491b256.
+- [ ] No local Bun/Wrangler run is claimed. No production handler, schema, financial writer, settlement or deployment changed.
+
+### P0 currency precision source shortlist — CLDR 49 — 2026-11-06
+
+- [x] Identified CLDR 49 as a stable, immutable release dated 2026-10-22 with a versioned supplemental currency fraction data model (`digits`, `rounding`, `cashDigits`, `cashRounding`) and separate currency validity statuses.
+- [x] Reviewed the CLDR repository licence distinction: LDML specification text is separately restricted; data files use Unicode License V3 / SPDX Unicode-3.0, allowing commercial use and redistribution subject to carrying the copyright/permission notice.
+- [x] Added CLDR 49 as an alternative precision-data evaluation candidate in `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md`; it is not treated as the ISO 4217 Maintenance Agency or as automatic accounting/settlement authority.
+- [ ] Compare CLDR 49 against the legally usable authoritative code/precision source, document divergences, and test cash vs accounting digits before any seed or runtime use.
+- [ ] No currency registry was seeded, no `Intl` behavior was changed, and all existing reporting/settlement restrictions remain active.

@@ -858,3 +858,8 @@ The Worker/D1 security harness now explicitly attempts a horizontal journey-hop 
 ## 2026-11-06 — Customer cannot create a horizontal stockout referral
 
 The Worker/D1 security harness now tests a logged-in customer attempting to create an otherwise eligible stockout route. The call must be rejected and the route/notification ledgers must remain empty. Together with the customer append-hop rejection, the harness verifies that horizontal route creation and journey extension are merchant-only; customers retain purchase-only participation. This is test-only coverage.
+
+
+## 2026-11-06 — Currency precision registry alternative
+
+CLDR 49 (released 2026-10-22) is now an evaluation candidate alongside SIX/ISO. Its versioned supplemental data distinguishes currency `digits`, `rounding`, `cashDigits` and `cashRounding`; its data files use Unicode License V3 with notice requirements, while the LDML specification text has separate restrictions. CLDR is not the ISO 4217 Maintenance Agency and is not automatically an accounting or settlement authority. No data was copied or seeded; compare it with legally usable authoritative sources before adoption.
