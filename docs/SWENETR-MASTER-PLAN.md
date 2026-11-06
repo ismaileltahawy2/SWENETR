@@ -917,3 +917,25 @@ Next ordered gates: approve/licence the versioned currency precision registry; e
 ### Additional P0 database gate — migration 0153 is EGP-only
 
 Migration `0153_buyer_paid_commission_order_snapshot.sql` enforces EGP in both the order insert and fulfillment guards. Removing the application-level EGP rejection alone would not enable foreign-currency deals. A future additive migration must replace the EGP-only predicates with approved currency registry/version/precision checks while retaining the immutable 2.5% buyer-paid commission snapshot, exact amount arithmetic, and order/allocation currency equality. Migration 0153 must remain immutable; no trigger bypass is permitted. Clean and populated migration tests are required.
+
+
+## 2026-11-07 — P0-A FX implementation and policy reconciliation
+
+This entry supersedes older master-plan statements that describe reporting/comparison FX as a permitted purpose, or that imply raw foreign-currency minor units are currently suitable for storefront display.
+
+### Current implemented controls
+
+- New `reporting` and `comparison` writes to the legacy `currency_conversions` path are blocked by both the application writer and migration 0158. Historical rows remain immutable/read-only.
+- The public storefront and merchant workspace share a fail-closed price formatter: EGP remains formatted under the current two-digit convention; non-EGP amounts without approved precision are not exposed as raw minor-unit integers.
+- Invalid currency-code shapes and unsafe/non-positive values fail closed.
+- The existing EGP-only product creation and order placement gates remain active. Migration 0153's EGP-only order/fulfillment guards remain intact.
+
+### Controlling FX policy
+
+FX is permitted only for a future indicative, secondary product-price display in the customer's explicitly selected display currency. It is not used for commissions, financial reports, reserves, wallets, settlement or payout. Financial reports remain partitioned by currency. Product/deal currency remains canonical; the display equivalent cannot affect checkout or financial records.
+
+### Still blocked / not implemented
+
+No production FX provider, ingestion, quote cache/read model, customer display-currency preference, or converted price display is active. Frankfurter is an evaluation candidate only; CBE and underlying-provider reuse rights remain unresolved. No authoritative precision release has been licensed/imported/activated. Non-EGP product creation and order placement remain disabled.
+
+No deployment, merge, provider connection, financial data mutation, or historical backfill was performed by this checkpoint. Exact-head CircleCI verification is pending for the current documentation head and must be recorded only after the pipeline reports success.
