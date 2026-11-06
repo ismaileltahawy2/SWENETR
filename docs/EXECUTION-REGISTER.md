@@ -2985,3 +2985,16 @@ Sources: SIX standards page; ISO 4217 overview; ISO End Customer Licence Agreeme
 - [ ] Continue from this dependency: establish exchange-rate snapshot source/approval provenance and settle licensing/authority for currency precision before adding schema or enabling more currencies.
 
 No production financial writer, migration, historical record, payout, or deployment was changed.
+
+
+### P0-A task 2 — FX snapshot schema/source lineage — 2026-11-06
+
+- [x] Inspected migrations 0018, 0019, 0021–0023, 0073 and 0074.
+- [x] Confirmed exchange_rate_snapshots stores pair/rate/source/reference/timestamps but no minor digits or registry version.
+- [x] Confirmed gold_reference_price_snapshots stores minor_digits but no precision-registry version or provider approval proof.
+- [x] Confirmed currency_conversions persists observed digits and arithmetic version but not the metadata release that produced those digits; new writes resolve through runtime Intl.
+- [x] Confirmed migration 0074 enforces TAHAWY FX snapshot linkage only; it does not authenticate the provider or precision source.
+- [ ] Identify the trusted insertion/approval path for FX and gold snapshots, including provider authentication, source evidence, precision source and owner approval. No production application writer was identified in the inspected API.
+- [ ] Keep all FX settlement, gold fallback settlement, TAHAWY settlement and SWENETR issuance disabled pending the existing independent gates.
+
+No snapshot, rate, financial record, or production data was inserted or modified.
