@@ -56,3 +56,10 @@ Additional source findings:
 **Architecture dependency:** the product/deal currency remains the legally applicable local currency of the place where the deal is concluded under the pre-existing policy. The customer's home/display currency can differ and must never be silently substituted as the deal currency. If the owner intends foreign-listed currency itself to become the transaction basis, that changes the earlier policy and requires a separate explicit decision.
 
 No product/order currency guard, schema, FX source, rate ingestion, display UI, financial record, or historical snapshot was changed by this audit. The architecture document is design-only; provider licensing and the authoritative currency registry remain open gates.
+
+
+## Database-level EGP-only commission guard — 2026-11-06
+
+A deeper schema review confirmed that the non-EGP restriction is not only in the API. Migration `0153_buyer_paid_commission_order_snapshot.sql` requires EGP in both the new-order buyer-paid commission snapshot insert guard and the fulfillment guard. Migration `0154_commission_allocation_order_snapshot_guard.sql` separately enforces currency equality between order and allocation.
+
+Any future non-EGP enablement therefore needs a new forward-only migration replacing the EGP-only predicate with approved currency-registry/precision validation, while retaining all current 2.5% buyer-paid commission checks, immutable snapshots and order/allocation currency equality. Do not modify 0153 in place, disable triggers, or bypass the database guard. This migration is not implemented or authorized for activation yet.
