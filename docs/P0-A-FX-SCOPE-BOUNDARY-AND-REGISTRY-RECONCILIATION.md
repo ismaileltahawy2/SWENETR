@@ -670,3 +670,27 @@ None of these inspected populated-upgrade fixtures carries an authenticated prec
 When legal and owner gates are met, add a single end-to-end populated-upgrade suite that seeds all relevant ledger families before the precision migrations and snapshots their original rows. After migration, prove historical business facts remain unchanged and are explicitly legacy-unknown for precision provenance. Then create a separately owner-activated test release and prove the exact tuple flows through product → order → allocation → component accruals/reserves/rewards → settlement/reclassification/Surplus → TAHAWY source and reversal. Add negative direct-SQL tests for every parent-child tuple dimension and assert failed order validation happens before inventory reservation. Keep existing 250bp, referral-channel V2, V3 evidence, reserve conservation, settlement idempotency, and historical restatement assertions in the same CI acceptance gate.
 
 **Status:** existing test coverage and missing precision evidence mapped; documentation-only. No test, runtime code, migration, source registry, or activation changed.
+
+
+## 26. SQL-level ledger provenance audit — targeted schema verification — 2026-11-07
+
+Re-read the actual table and trigger definitions in migrations 0064, 0068, 0069, 0071, 0072, 0122 and 0123 to verify what the current database enforces, rather than relying only on the earlier conceptual ledger map.
+
+| Ledger family | Existing SQL evidence | Precision-release gap |
+|---|---|---|
+| `referral_tree_rewards` / `transaction_referral_rewards` | Currency must equal the source allocation; financial facts are immutable; no-delete guards exist. | No minor-digit or release-ID columns/equality checks. |
+| `commission_component_accruals` | Order, allocation, currency, split rule, component key and exact TAHAWY amount are checked against the allocation snapshot; facts are immutable. | No precision tuple on accrual rows or allocation source. |
+| `budget_surplus_tahawy_entries` | Currency must match allocation; entries are immutable and append-only. | No minor-digit/release identity. |
+| `association_reward_tahawy` | Allocation/order/currency/rule and verified same-product eligibility are checked; facts immutable; payout remains fail-closed. | No minor-digit/release identity. |
+| `referral_tree_rewards.amount_tahawy` | Added as an immutable exact TAHAWY amount. | No currency precision release attached to this exact entitlement. |
+| `tahawy_aggregation_book_entries` | Stores source currency and `source_minor_digits`; reversal must exactly match claim, including those fields and any legacy FX snapshot metadata. | It does not store a precision release ID; current digits alone cannot authenticate the historical source. |
+| `commission_referral_settlements` / `commission_reserve_reclassifications` | Settlement/reclassification validates source allocation, reserve, currency, destination, exact component caps and full-pool conservation; immutable/append-only controls exist. | Currency equality is present, but minor digits/release ID are absent from the chain. |
+
+### Additional safeguards for the future design
+
+- A precision release ID must be propagated from the immutable source allocation into every child record; it must never be reconstructed from the current registry during settlement or TAHAWY claim/reversal.
+- For TAHAWY rows, preserve the exact source amount/currency/digits and add the source release identity in a forward-only design. The reversal must compare the release identity as well as the existing amount, currency and digits.
+- Keep historical FX snapshot columns in old records as immutable historical evidence only. Their existence is not permission to use FX for reports, commission math, settlement, or new TAHAWY aggregation. New product-display quotes remain a separate read-only path.
+- Preserve the current currency equality and amount-conservation triggers. New tuple checks are additive and must not weaken existing source, status, eligibility, immutability, or payout gates.
+
+**Status:** targeted migration SQL inspected; current constraints and missing precision provenance recorded. Documentation-only; no schema or financial behavior changed.
