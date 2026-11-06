@@ -177,8 +177,8 @@ Treat older references to reporting/comparison conversion as historical implemen
 This section supersedes earlier references in this contract to `getCurrencyMinorDigits`, runtime-derived TAHAWY precision, and new reporting/comparison FX writes.
 
 - The runtime helper export is now `getRuntimeCurrencyFractionDigits`. It reports only executing-runtime Intl formatting metadata; it is not an ISO/accounting precision authority and has no approved commerce use.
-- `recordMyTahawyAggregationChoice` no longer calls a runtime precision resolver. It rejects non-EGP source currency and snapshots the current EGP two-digit policy only. The SQL migration 0159 additionally rejects any FX evidence on new TAHAWY aggregation claims.
-- The reporting and comparison conversion writer paths are retired for new writes. Application code rejects both purposes before DB access, and migrations 0158/0159-related guards preserve the no-new-financial-FX policy. Historical conversion/aggregation records remain immutable.
+- `recordMyTahawyAggregationChoice` no longer calls a runtime precision resolver. It rejects non-EGP source currency and snapshots the current EGP two-digit policy only. The SQL migrations 0159 and 0160 reject FX evidence and non-EGP/non-two-digit precision on new TAHAWY aggregation claims, respectively; historical rows and exact reversals remain preserved.
+- The reporting and comparison conversion writer paths are retired for new writes. Application code rejects both purposes before DB access, and migrations 0158/0159/0160 preserve the no-new-financial-FX and EGP-only TAHAWY claim policies. Historical conversion/aggregation records remain immutable.
 - The only permitted future FX purpose is a separately approved indicative customer-facing product-price equivalent, isolated from all financial/TAHAWY ledgers. No quote model/provider/ingestion is implemented or approved.
 - Current product creation and ordinary order/commission transaction currency remains EGP-only. No registry release or foreign-currency activation exists.
 
