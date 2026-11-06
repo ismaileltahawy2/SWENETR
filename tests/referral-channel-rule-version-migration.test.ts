@@ -1200,9 +1200,9 @@ test("V3 fulfillment preflight fails closed when the accepted order has no custo
   try {
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-      .run("preflight-guest-merchant", "Guest Merchant", "preflight-guest-merchant@example.invalid", "hash", "salt", "merchant");
+      .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
-      .run("channel-product", "preflight-guest-merchant", "Guest Product", 4_000, "EGP", 20);
+      .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "preflight-guest-order");
     const adapter = {
       prepare(sql: string) {
