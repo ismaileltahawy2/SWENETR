@@ -2910,3 +2910,13 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [ ] This is a test-only assertion change; no production handler, migration, financial policy, or runtime behavior changed.
 - [ ] Exact-head CircleCI verification is pending for commit `ddbebbcf062d2f37ae412c507a974e6a5651e78c`. No local Bun/Wrangler execution is available in this environment.
 - [ ] This does not add a deterministic dual-pre-read barrier. The two HTTP RPC requests remain overlapping requests; the narrow race where both handlers read `accepted` before either batch commits remains unproven.
+
+### P0 fulfillment response-loss replay ledger coverage — 2026-11-06
+
+- [x] Extended the real Worker/D1 fulfillment response-drop replay snapshot to include the exact `commission_allocated` event count and all relevant referral, Association, Budget Surplus, settlement, reserve-reclassification, stockout-evidence, and journey-ledger counts.
+- [x] Added exact per-component accrual counts and row-integrity checks (held status, allocation currency/rule version, allocation-scoped idempotency key, matching TAHAWY amount, and allowed component key).
+- [x] Added a zero-count assertion for fulfillment guard sentinels after the dropped-response replay.
+- [x] Retained before/after full-state equality, so valid multi-beneficiary ledger counts are permitted but any replay mutation is rejected.
+- [ ] This change is test-only. No production handler, migration, financial rule, or deployment behavior changed.
+- [ ] Exact-head CircleCI verification is pending for the latest test commit; no local Bun/Wrangler run is claimed.
+- [ ] Deterministic dual-pre-read synchronization remains open; this response-loss test is a separate replay scenario and does not prove the narrow concurrent pre-read race.
