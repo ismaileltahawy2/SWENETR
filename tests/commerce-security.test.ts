@@ -741,20 +741,15 @@ test("disabled reporting FX endpoint performs no order lookup or financial conve
   expect(handler).not.toContain("resolveFulfilledOrderReportingConversion(");
 });
 
-test("fulfilled-order reporting service retries before resolving runtime precision and uses immutable order identity", () => {
+test("retired fulfilled-order reporting service rejects before database or runtime precision access", () => {
   const service = readFileSync(new URL("../src/lib/commerce/fulfilled-order-reporting-conversion.ts", import.meta.url), "utf8");
-  const retryLookup = service.indexOf("findExistingCurrencyConversionForRetry(");
-  const sourcePrecision = service.indexOf("getCurrencyMinorDigits(order.currency)");
-  const targetPrecision = service.indexOf("getCurrencyMinorDigits(snapshot.target_currency)");
-  expect(retryLookup).toBeGreaterThanOrEqual(0);
-  expect(sourcePrecision).toBeGreaterThan(retryLookup);
-  expect(targetPrecision).toBeGreaterThan(retryLookup);
-  expect(service).toContain('purpose: "reporting"');
-  expect(service).toContain('referenceType: "order"');
-  expect(service).toContain("referenceId: order.id");
-  expect(service).toContain("sourceAmountMinor: order.totalMinor");
-  expect(service).toContain("sourceCurrency: order.currency");
-  expect(service).toContain("targetCurrency: snapshot.target_currency");
+  expect(service).toContain("Financial reporting FX conversions are disabled");
+  expect(service).not.toContain("findExistingCurrencyConversionForRetry");
+  expect(service).not.toContain("getCurrencyMinorDigits");
+  expect(service).not.toContain("getRuntimeCurrencyFractionDigits");
+  expect(service).not.toContain("db.prepare");
+  expect(service).not.toContain("currency_conversions");
+  expect(service).not.toContain("exchange_rate_snapshots");
 });
 
 
