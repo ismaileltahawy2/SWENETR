@@ -70,3 +70,10 @@ Any future non-EGP enablement therefore needs a new forward-only migration repla
 Positive findings: the buyer-paid commission helper and gross-rate calculator operate on integer minor units without FX; fulfillment propagates `order.currency` into the commission allocation and child ledgers; inspected schema guards enforce currency equality across allocation, referral/Association rewards and TAHAWY component accruals. This supports the required “same deal currency end to end” design.
 
 Limitations: currency-generic arithmetic is not equivalent to approved multi-currency support. The API still blocks non-EGP, migration 0153 still requires EGP in both insert and fulfillment guards, and source records lack approved precision-registry release provenance. Do not remove those guards until the registry and forward-only migration are ready and covered by populated-database tests.
+
+
+### Merchant form and customer preference UI gaps
+
+- The merchant dashboard product form contains a price input but no currency selector; the API hardcodes EGP.
+- The storefront language/locale setting is not a currency preference. No customer display-currency preference field or selector was found in the inspected user schema/API.
+- Both controls/data contracts are required before full foreign-currency product listing and customer-local indicative display can be delivered.
