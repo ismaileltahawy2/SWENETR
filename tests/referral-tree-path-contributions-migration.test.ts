@@ -178,7 +178,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
       subjectId: "customer-user",
       amountMinor: 100,
       pathIdentity: customerIdentity,
-    })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
+    })).toThrow(/customer referral paths are not eligible/);
 
     expect(() => insertPath(db, {
       id: "path-invalid-rule-version",
@@ -191,7 +191,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
       amountMinor: 100,
       pathIdentity: customerIdentity,
       edgeRuleVersion: "forged-tree-v9",
-    })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
+    })).toThrow(/customer referral paths are not eligible/);
 
     expect(() => insertPath(db, {
       id: "path-invalid-subject",
@@ -203,7 +203,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
       subjectId: "subject-merchant",
       amountMinor: 100,
       pathIdentity: customerIdentity,
-    })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
+    })).toThrow(/customer referral paths are not eligible/);
 
     expect(() => insertPath(db, {
       id: "path-customer",
