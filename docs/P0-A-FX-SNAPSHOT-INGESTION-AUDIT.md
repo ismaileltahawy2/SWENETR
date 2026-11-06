@@ -33,3 +33,14 @@ The actual process that creates or imports exchange-rate and gold-reference rows
 Do not infer trust from `rate_source` text or `source_reference` presence. Do not create seed snapshots, retrofit historical provenance, or add a guessed registry. Keep the temporary non-EGP reporting target restriction in force. EGP-target reporting remains enabled under the approved guard. Settlement, payout, wallet issuance, and TAHAWY/SWENETR activation remain independently disabled.
 
 This is a bounded inspection of the named code, API, scripts, and migrations; it is not a claim that every external operational process or all repository paths have been inspected.
+
+
+## Current scope correction — 2026-11-07
+
+This audit was originally framed around operational provenance for financial FX conversions. The owner has since limited FX to future indicative customer-facing product-price display, and the legacy financial conversion writer is retired.
+
+- The absence of a production snapshot ingestion path remains a valid finding: no trusted display quote provider, fetcher, approval workflow or display quote store was identified.
+- Existing `exchange_rate_snapshots` and `gold_reference_price_snapshots` are legacy financial evidence structures. They are not approved storage for new product-display quotes and must not be reused as a shortcut.
+- The requirements in this document concerning financial conversion/settlement trust remain historical control requirements for legacy records and any separately authorized financial use; they do not authorize new reporting/comparison FX.
+- New product-display quotes require a separate provider-specific source approval, legal reuse clearance, authenticated server-side retrieval, provenance, freshness and fail-closed display read model. They must not write to `currency_conversions`, orders, commissions, reserves, wallets, TAHAWY, financial reports, settlement or payout.
+- No ingestion, schema, provider integration or production display has been enabled by this clarification.
