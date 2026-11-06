@@ -3413,3 +3413,10 @@ CLDR is a candidate only for customer-facing formatting metadata; it does not au
 - [ ] Master-plan clarification commit `cd7b91086a974a91c3c0a483878a2b2bf007b198` — CircleCI pending at register time: https://app.circleci.com/workflow/77fb502f-148d-497e-a00d-7ea09da7f7bc/job/7a421419-e6b8-4d7b-83b6-c0c1b4dad78f. Do not mark verified until its exact-head check succeeds.
 
 Documentation-only reconciliation. No code, schema, preference field, provider, quote cache, currency activation, product/order/commission behavior, financial record, or deployment changed. No local Bun test is claimed.
+
+### Exact-head CI closure — FX display gate reconciliation (2026-11-07)
+
+- [x] Master-plan clarification commit `cd7b91086a974a91c3c0a483878a2b2bf007b198` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/f386a234-879b-4d21-9317-410ec544fa68/job/e2f8aca1-7680-4541-853d-9c12bbe0c725.
+- [x] Execution-register reconciliation commit `6d34d1e8201ca3062e8e278be3fe65913e22bb8e` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/8a7f0804-e623-4788-9dcc-51f8bd2b4601/job/264d7765-5001-439d-a98c-bafea1e31d4e.
+
+The initial status response for the register commit was transiently pending/failure; a subsequent exact-SHA status read reported success. This correction records the final observed state. The present correction commit must be checked separately before it is marked verified.
