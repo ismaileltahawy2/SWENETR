@@ -1098,3 +1098,18 @@ The earlier source-ledger audit found that the aggregation-book schema still per
 The runtime `Intl` helper had no production caller in the inspected commerce API, but its exported name `getCurrencyMinorDigits` could be mistaken for an approved accounting-precision service. The export is now named `getRuntimeCurrencyFractionDigits`, and its test suite describes the output as runtime formatting metadata rather than ISO/accounting authority. The helper's fail-closed behavior is unchanged.
 
 This is a naming/scope clarification only. It does not create a registry, enable any currency, or change product/order/commission calculations. Repository source inspection identified the test as the only consumer in the active-branch files reviewed; the CI result for the final rename/test commit is tracked separately.
+
+
+## 44. Migration 0159 historical-row preservation regression — 2026-11-07
+
+Added a migration-focused regression in `tests/schema.test.ts` using a minimal SQLite fixture with a pre-existing FX-bearing TAHAWY claim.
+
+The test applies migration 0159 after inserting that historical row, then asserts:
+- the historical claim remains byte-for-byte equivalent at the selected column/value level;
+- a new claim with any FX evidence is rejected;
+- a new claim with all FX fields NULL remains permitted;
+- a reversal carrying legacy FX context is not blocked by the new-claim-only trigger.
+
+This complements the full `tests/tahawy-aggregation-book.test.ts` suite, which applies the complete ordered migration set and tests complete and partial FX evidence rejection. It specifically covers the forward-only migration's historical preservation boundary.
+
+**Evidence status:** regression source committed in `tests/schema.test.ts`; CircleCI result for commit `ed1c6d7cf9aa9a4e2f1ad5033719bb38c75226ea` must be checked before calling it passing. No local Bun test execution is claimed.
