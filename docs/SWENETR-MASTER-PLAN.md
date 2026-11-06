@@ -810,3 +810,16 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 The technical source recommendation is recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`: Xe Currency Data API is the preferred candidate for a no-cost, bounded reference-rate evaluation; CBE's official exchange-rate series is the Egyptian reference candidate; LBMA Gold Price is licence-gated; Open Exchange Rates is a comparison candidate whose free plan is not assumed eligible for business software. This is a candidate architecture, not a production source approval and not proof of relative accuracy.
 
 No provider account, API key, licence, paid plan, snapshot-ingestion writer, registry seed, or financial integration has been created. The existing non-EGP reporting target restriction remains active. Reference FX is not settlement FX. The historic deal-local → gold → cross-rate fallback decision is preserved and not silently changed; its implementation safety requires a separate explicit review.
+
+
+## Owner correction — referral attribution paths — 2026-11-06
+
+This is the controlling correction to the earlier 2026-11-05 four-subpath wording retained above for historical context. The current referral model has exactly three paths:
+
+1. Vertical merchant registration ancestry.
+2. Vertical customer registration ancestry.
+3. Horizontal merchant stockout-rescue order journey.
+
+There is **no horizontal customer referral or customer sharing commission**. Customers do not earn transaction-referral commission for sharing links, recommending products, or suggesting purchases. The horizontal 20% mechanism belongs only to eligible prior participating merchants on the persisted order-bound route; the final executing merchant is excluded. A verified absent merchant route sends only that horizontal mechanism to its own Budget Surplus destination; unverified evidence holds it. Vertical merchant/customer paths remain independent of the horizontal merchant path, and no value transfers between the two 20% mechanisms.
+
+The V3 pure evidence contract, planner, and regression tests now reject a `horizontalCustomer` field and conserve exactly these three paths. This does not activate V3 financial writes, reserve reclassification, payout, settlement, or deployment. Historical V1/V2 records remain immutable and retain their original rule interpretation.
