@@ -30,3 +30,12 @@
 ## Verification boundary
 
 No schema, financial data, historical conversion, order, commission, reserve, settlement, payout, provider credential, rate ingestion or deployment was changed. No customer-facing FX display feature or product-price conversion has been implemented. No local Bun run is claimed; verification is the exact-head CircleCI result above.
+
+
+## Multi-currency commerce dependency discovered — 2026-11-06
+
+- The current `createProduct` API hardcodes newly created product currency to EGP and converts the entered price using two decimal digits.
+- The current `placeOrder` API rejects a product when its currency is not EGP.
+- Therefore, the repository does not yet support end-to-end foreign-currency product listing and ordering in the inspected core API. A display-only FX quote by itself cannot make foreign-currency products sellable.
+- Before implementing foreign-currency product display end to end, the multi-currency commerce contract must explicitly settle product price currency, transaction/deal currency, customer checkout amount, immutable order currency snapshot, commission basis and payout currency, and the authoritative precision source. Do not silently reinterpret the existing EGP-only guards or the earlier local-place-of-sale currency policy.
+- This is an identified architecture dependency, not an implementation authorization. No product/order currency guards or schemas were changed.
