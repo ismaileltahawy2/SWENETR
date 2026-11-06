@@ -123,6 +123,11 @@ describe("persistCurrencyConversion", () => {
 
       await expect(persistCurrencyConversion(db, {
         ...request,
+        targetMinorDigits: 3,
+      })).rejects.toThrow(/Conflicting currency conversion retry/);
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
         roundingRule: "down",
       })).rejects.toThrow(/Conflicting currency conversion retry/);
 
