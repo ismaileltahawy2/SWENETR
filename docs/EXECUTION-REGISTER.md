@@ -2929,3 +2929,12 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] Updated the local-only Wrangler test config and harness guard to require the test wrapper entrypoint.
 - [ ] CircleCI verification is pending for barrier implementation commit `b94c2ec3174ca177592e50dcda95cee95b0e57ee`; no local Bun/Wrangler run is claimed.
 - [ ] After CI completes, inspect the test result and confirm the expected single-winner/one-allocation/four-accrual final state under the now-deterministic pre-read race.
+
+### P0 populated legacy commission migration regression — 2026-11-06
+
+- [x] Added a dedicated schema regression that builds the database through the migration immediately before 0133, inserts a real accepted order and a legacy 100bp / 50-40-10 commission allocation, and then applies 0133 and 0134 in order.
+- [x] The regression compares the historical allocation identity, order link, idempotency key, currency, gross/commission amounts, split amounts, rule version, status, and timestamp before/after the 0133 table rebuild; it also requires the explicit commission-rate-v1-100bp snapshot.
+- [x] The test snapshots pre-rebuild commission-allocation trigger and explicit-index names and asserts they survive, checks required financial guards, and runs PRAGMA foreign_key_check.
+- [x] The test creates a 1% to 2.5% restatement preview and its five expected components, then requires balanced reconciliation (100 source / 250 target / 150 delta) while proving the immutable historical allocation remains 100bp / V1. Preview update/delete attempts must fail.
+- [ ] Test commit 9891093de966285003dc23355953f8124554b94e is awaiting exact-SHA CircleCI status. No local Bun test was run in this environment; do not mark this regression tested until CI passes.
+- [ ] Scope is migration compatibility and preview-only reconciliation. No collection, payout, reserve release, live balance movement, production migration, or deployment is authorized or performed.
