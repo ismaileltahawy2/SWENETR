@@ -3383,3 +3383,19 @@ No code/schema/data/provider/financial/deployment changes were made by this docu
 - [ ] Exact-head CircleCI for candidate-evaluation documentation commit ce29379c40f6ba6411ff416fe201193de6406c86 is pending.
 
 CLDR is a candidate only for customer-facing formatting metadata; it does not authorize foreign-currency orders, accounting precision, commissions, settlement, payout, or FX quotes. No dataset was copied or activated, and no code/schema/financial/deployment behavior changed.
+
+
+### 2026-11-07 — FX rights-first correction and display-only contract
+
+- [x] Exact-head CircleCI success confirmed for the CLDR candidate evaluation commit `ce29379c40f6ba6411ff416fe201193de6406c86`: https://app.circleci.com/workflow/c205e91e-f478-47a2-b5d1-62e4e76d83a4.
+- [x] Exact-head CircleCI success confirmed for the CLDR candidate tracker commit `3487a7663a4a6d284ce0c216bbe2ad38ebad9893`: https://app.circleci.com/workflow/6fb65bae-a427-4acb-b153-c8e4ac86d44e/job/545c75da-9204-4c66-ba36-6f9f07db186a.
+- [x] Exact-head CircleCI success confirmed for CLDR release provenance commit `8139dbed91b1f661c87491bbc33f57550c7e7392`: https://app.circleci.com/workflow/c3d49409-b944-44c9-9356-599cbb319c73/job/828afdeb-6c71-4eec-9f71-fc7d62a049b7.
+- [x] Exact-head CircleCI success confirmed for provider assessment commit `658cdbcbd0419f9aa7ee8f14dbdd325508c1f9ec`: https://app.circleci.com/workflow/9894eddf-bd16-4905-abf0-5d500803fabf/job/f66436a1-63db-4773-812c-fa336822bec4.
+- [x] Exact-head CircleCI success confirmed for provider/CLDR tracker commit `0d7c18cc16596a5409df192f7d5fbfa577da59fa`: https://app.circleci.com/workflow/4e6a00d8-3662-4f62-b018-4e28339dcabb/job/502d1415-19ee-4554-8440-3179f1553050.
+- [x] Exact-head CircleCI success confirmed for rights-first provider correction commit `7308c714175e5f30e67014593d1dd814e146bec1`: https://app.circleci.com/workflow/b2f1e4db-434e-4e15-8121-ebb11e67b633/job/25c7b92a-fc71-41b4-b690-7c1cc346a128.
+- [x] Exact-head CircleCI success confirmed for direct-pair tracker commit `18b8ecf8c005aaf35f7863d03bc8a6f0213d44c6`: https://app.circleci.com/workflow/d8b68ef6-a9ef-40d4-8167-62aaaf93d1d1/job/0cf6c4b6-cc87-48b0-97ce-5b1a33c500cb.
+- [x] Exact-head CircleCI success confirmed for master-plan rights-first correction commit `7de7e39176a057574c59b30939321959f5b049c7`: https://app.circleci.com/workflow/f015b04b-ed26-49a4-b7ba-ad05cda244eb/job/aa18f952-1f8e-416f-b1cd-960b35a76ca8.
+- [x] Added a design-only display quote contract covering inputs, provenance, failure behavior, isolation, and acceptance criteria. This is not a schema, implementation, or activation.
+- [ ] Exact-head CircleCI for display quote contract commit `29ae5d9b8d92a87819ad3501528c9d7c5cb43593` is pending: https://app.circleci.com/workflow/f90ab46b-6ca3-42eb-89b0-4eeaf840b2a3/job/ceeab58e-8356-415e-bbb2-74da955f57a7.
+
+**Current gate:** legal rights for exact providers/pairs and explicit owner approval remain open. No provider, quote ingestion/cache, customer preference, converted price, schema, commerce behavior, financial path, or deployment was activated. Bun/local tests were not run in this session; only the reported CircleCI statuses are evidence.
