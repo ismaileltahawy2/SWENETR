@@ -7,7 +7,7 @@
 
 1. A customer account participates in commerce as a buyer only. Customer participation, customer referral codes, customer registration ancestry, and customer-side horizontal activity create **no commission entitlement**.
 2. Horizontal transaction referrals are merchant-only. A merchant may route a sale to another trusted merchant when its stock is exhausted, or the system may select an eligible trusted merchant to rescue the sale. The route must be recorded as an order-specific, ordered merchant path.
-3. The horizontal transaction-referral pool is attributable only to distinct eligible merchants actually evidenced as participants in that order's route. It is not attributable to the buyer and must not be inferred from buyer identity or customer referral ancestry.
+3. The horizontal transaction-referral pool is attributable only to distinct source/referring merchants that routed the sale onward. The final receiving/executing merchant is excluded from the horizontal reward cohort. In A→B→C, A and B share equally; C executes and receives no horizontal referral commission. The full route, including C and the terminal hop, remains immutable evidence. This 2026-11-05 owner decision supersedes the earlier interpretation that included every distinct original and receiving merchant.
 4. The vertical registration-referral pool must not pay customer accounts. Only independently verified eligible merchant-side registration ancestry may receive that component. The existing fallback principle applies: if only the merchant side has eligible attribution, it receives the full vertical component; if no eligible merchant ancestry exists, the amount remains held and is classified to the appropriate owner-only Budget Surplus reason after the settlement's accounting guards pass.
 5. The customer may not receive a referral commission merely for placing an order, sharing a code, participating in a route, or being the source of buyer attribution. Customer referral ancestry must be excluded from reward planning, snapshots, settlement writes, reversals, and customer-facing earnings views.
 6. These rules do not change the approved 2.5% eligible gross-sale commission rate, the 50/20/20/10 component split, the buyer-pays-commission rule, or the Association component. They change only referral beneficiary eligibility and attribution.
@@ -17,7 +17,7 @@
 
 - Remove customer ancestry as a commission-bearing input from the referral attribution resolver and immutable settlement snapshot; retain buyer identity only for order/customer operations.
 - Restrict vertical referral beneficiary resolution to eligible merchant-side registration chains. Validate account role at the resolver and database boundary; do not rely only on planner input.
-- Preserve complete ordered merchant route hops and equal horizontal distribution among distinct merchants that actually participated in that order's route.
+- Preserve complete ordered merchant route hops and equal horizontal distribution among distinct source/referring merchants only; exclude the final executing merchant from the horizontal reward cohort.
 - Update planner, settlement writer, path-contribution ledger, migration guards, reversal/compensation logic, and role-scoped read models so customer accounts cannot receive referral rewards through direct or indirect paths.
 - Replace customer-tree reward fixtures with merchant-only and no-merchant-attribution fixtures. Add negative tests for customer actors/ancestors and ensure the full referral pool remains conserved between held merchant rewards and correctly classified surplus.
 - Audit historical rows without rewriting immutable allocations or inventing new beneficiaries. Existing settled/held facts require a separately evidenced migration/reconciliation plan; do not retroactively pay or claw back funds automatically.
@@ -37,3 +37,8 @@
 - Added direct SQLite regression coverage: an otherwise valid v2 route snapshot is rejected if a caller injects customer ancestry; customer path contribution inserts are rejected; and a customer-role aggregate referral beneficiary is rejected at the database boundary.
 - Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`. This verifies the configured branch checks, not production D1 behavior.
 - No historical rows were rewritten or reallocated. The branch remains Draft and unmerged; no payouts, clawbacks, reserve releases, production migrations, or deployments were performed.
+
+
+## Horizontal beneficiary clarification — owner decision 2026-11-05
+
+The final executing merchant is not a horizontal referral beneficiary. For a route A→B→C where C executes the sale, A and B divide the horizontal component equally; C receives no horizontal referral commission. The terminal merchant and final hop remain in the immutable route evidence and continue to participate in merchant ancestry evidence for the separate vertical component. This correction supersedes any earlier document or test that included every original and receiving merchant in the horizontal cohort.

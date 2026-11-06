@@ -1,7 +1,7 @@
 # P1 Transaction Referral Target Semantics — Evidence Gate
 
-**Status:** Owner decision approved on 2026-11-03; schema/evidence implementation is under review. The authenticated settlement writer remains unauthorized.  
-**Policy boundary:** This document does not change the approved 1% platform commission or the 50/20/20/10 split. The horizontal 20% remains equally allocated among the distinct original merchant and receiving merchants actually present in the fulfilled order's verified immutable route snapshot.
+**Status:** Original target semantics approved on 2026-11-03; the horizontal beneficiary cohort was corrected by the owner's 2026-11-05 decision. The authenticated settlement writer remains unauthorized pending exact-head verification and production gates.  
+**Policy boundary:** The approved commission is 2.5% of eligible gross sale value, split 50/20/20/10. The horizontal 20% is divided equally among distinct source/referring merchants only. The final receiving/executing merchant is excluded from the horizontal reward cohort but remains in the immutable route evidence and merchant-ancestry snapshot.
 
 ## 1. Schema facts confirmed
 
@@ -22,7 +22,7 @@ The route-chain work in migrations 0146–0147 and the order-specific attributio
 
 For a verified route A → B → C:
 
-- A, B and C may each be members of the equal horizontal reward cohort when all are present in the fulfilled order's immutable snapshot.
+- For A → B → C, A and B are the horizontal reward beneficiaries; terminal/executing merchant C is excluded. C remains present as the final receiving merchant in the immutable route evidence.
 - The current reward uniqueness rule allows one aggregate reward row per beneficiary for the allocation.
 - The current required target column permits only one `referred_to_merchant_id` on each aggregate row.
 - The schema alone does not establish whether that target means the next hop, the previous hop, the terminal seller, the route root, or another merchant relationship.
@@ -59,7 +59,7 @@ Before runtime integration, inspect all readers, reports, payout authorization a
 ## 5. Required acceptance tests
 
 - Single-hop A → B, multi-hop A → B → C, and a sale whose immutable snapshot terminates at B before C is appended.
-- Original, intermediate and terminal merchant beneficiaries; every reward beneficiary's complete participant evidence is persisted.
+- Original and intermediate source/referring merchant beneficiaries; the terminal executing merchant receives no horizontal reward, while all of its terminal-hop evidence remains persisted.
 - A merchant appearing in multiple roles, repeated references to the same hop, and duplicate merchant IDs across hops/attempts.
 - No-route order: no transaction-referral reward rows; the component is handled by the existing permitted surplus rule.
 - No evidence from another order, another route chain, a later hop, or a product-level attempt may be included.
@@ -109,10 +109,10 @@ The earlier settlement design document already records a **recommended interpret
 
 - Set `referred_to_merchant_id` to the direct receiving merchant on the first ordered hop where the beneficiary is the source merchant.
 - For a beneficiary who appears only as a receiver and has no outgoing hop in the order snapshot, store `NULL`; never self-reference or invent a target.
-- Preserve every source/receiver role in a separate append-only `transaction_referral_reward_route_participants` child ledger. The aggregate reward remains the only financial destination and the equal horizontal amount is unchanged.
+- Preserve every source/receiver role in a separate append-only `transaction_referral_reward_route_participants` child ledger. The aggregate reward remains the only financial destination; only source merchants receive equal horizontal shares.
 - Extend each immutable route participant snapshot with the exact `chainId`, `hopId`, and `sequenceNo` so the child ledger can be checked against the order's exact ordered snapshot.
 
-This candidate is coherent with the distinct-merchant insert guard and handles the terminal receiver without a synthetic target. However, it requires changing `referred_to_merchant_id` from NOT NULL to nullable through a reviewed table rebuild/additive compatibility migration, adding the child evidence table, extending snapshot validation, and testing the deterministic first-outgoing-hop projection. It must not be implemented until the owner explicitly approves this interpretation.
+This candidate preserves a nullable scalar target for historical compatibility and handles the terminal receiver without a synthetic target. The later 2026-11-05 owner correction excludes receiver-only terminal merchants from new horizontal rewards, so every new beneficiary is a source merchant with a direct outgoing target. The child evidence table and first-outgoing-hop projection remain required for intermediate merchants that are both receivers and later sources.
 
 ### Newly confirmed snapshot gap
 
@@ -193,7 +193,7 @@ Added a second independent route fixture to the v2 SQLite integration test:
 - Chain A→B has exactly one immutable hop and its fulfilled order terminates at merchant B.
 - The production resolver must return only the two evidenced merchants (A and B), one route participant, and the exact composite fulfillment-evidence/hop identity.
 - The generated schema-v2 settlement snapshot must be accepted by the actual settlement-header INSERT guard.
-- This is intentionally separate from A→B→C: it verifies that a terminal receiver is a valid beneficiary even though it has no outgoing hop in this order. It does not assign a synthetic `referred_to_merchant_id` value or change the equal-share policy.
+- This is intentionally separate from A→B→C: it verifies that the terminal receiver is retained in route evidence but is not a horizontal reward beneficiary. For A→B, only A receives the horizontal share; B executes the sale and receives no horizontal referral reward.
 
 **Verification:** new test committed at `5af9a70c29622357ad3fed8ced25469196486fde`. CircleCI was pending at the time of this documentation update; do not call this new test verified until a completed success is reported for that exact SHA. No local Bun run is claimed.
 
@@ -236,7 +236,7 @@ The proposal preserves the approved horizontal pool: one equal share per distinc
 
 Open design questions that still require owner confirmation:
 1. Is the direct receiving merchant of the beneficiary's first outgoing hop the intended meaning of the legacy scalar field?
-2. Is NULL acceptable for a terminal/receiver-only beneficiary, requiring the forward table rebuild or compatibility migration?
+2. Preserve NULL compatibility for historical terminal/receiver-only reward rows; new settlements exclude terminal-only merchants from the beneficiary cohort.
 3. Is one aggregate row per beneficiary plus append-only per-hop role rows the desired representation for all route roles?
 
 No schema migration, nullability change, target writer, or payout behavior is implemented by this proposal.
@@ -244,7 +244,7 @@ No schema migration, nullability change, target writer, or payout behavior is im
 
 ## 15. Owner decision and implementation checkpoint — 2026-11-03
 
-**Owner approval recorded in the active conversation:** the scalar target means the direct receiving merchant on the beneficiary's first outgoing hop in the exact fulfilled order snapshot. A beneficiary with no outgoing hop in that snapshot (including the terminal receiver) has `referred_to_merchant_id = NULL`. One aggregate financial reward remains per (allocation, beneficiary); a separate append-only child ledger records every source/receiver role for every exact hop.
+**Original owner approval (2026-11-03):** the scalar target means the direct receiving merchant on the beneficiary's first outgoing hop in the exact fulfilled order snapshot. **Latest owner correction (2026-11-05):** only merchants that source/refer a subsequent hop are horizontal beneficiaries; the final executing merchant is excluded from reward entitlement. For A→B→C, A targets B and B targets C; C receives no horizontal reward. The immutable child ledger still records every source/receiver role for every exact hop. Historical terminal reward rows with NULL targets remain unchanged.
 
 ### Implementation added on stacked branch `feat/transaction-referral-target-next-hop-20261103`
 
@@ -259,3 +259,16 @@ No schema migration, nullability change, target writer, or payout behavior is im
 ### Verification boundary
 
 **SQLite/CircleCI verified on exact head `61b52463346745fcbdf4a02e33c839d99ac20bca`.** CircleCI completed the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport check, and HTTP RPC security tests for this branch. No local Bun run is claimed, and no remote/populated D1 deployment migration is claimed. The migration is not merged or deployed. No authenticated settlement writer, reserve release, payout, or public financial activation is enabled. The new route-role table is evidence only and must never become a second financial destination. Exact-head CI has passed for the implementation/test head; a populated remote D1 migration rehearsal and review remain required before merge or deployment.
+
+
+## Latest owner correction — 2026-11-05: exclude the final executing merchant
+
+This decision supersedes the 2026-11-02 equal-cohort interpretation that included every distinct original and receiving merchant.
+
+- Horizontal entitlement belongs only to distinct source merchants that routed the sale onward.
+- The final receiving merchant that executes/fulfills the sale is excluded from the horizontal reward cohort.
+- A→B: A receives the horizontal referral share; B executes and receives no horizontal referral share.
+- A→B→C: A and B share equally; C executes and receives no horizontal referral share.
+- The full ordered route, including the terminal hop and terminal merchant, remains in the immutable evidence snapshot. Vertical merchant registration ancestry remains a separate component and is not narrowed by this horizontal exclusion.
+- The scalar target for each new beneficiary is its first direct outgoing receiver. New reward rows therefore belong only to source merchants; historical terminal rows and their nullable target values are not rewritten.
+- Migration 0155 enforces that the v2 snapshot beneficiary list equals the distinct `originalMerchantId` source set exactly, preventing a caller from injecting the terminal executor into the horizontal cohort.
