@@ -912,3 +912,8 @@ The architecture separates (1) product/deal currency, (2) customer display curre
 Repository audit confirms product creation is currently EGP-only/two digits, order placement rejects non-EGP before stock reservation, and the storefront has no display-currency preference or FX quote path. The product/order schema stores integer amounts and currency codes but no precision-registry release. The uppercase three-letter database guard does not establish ISO assignment or precision authority.
 
 Next ordered gates: approve/licence the versioned currency precision registry; extend product and order snapshots to preserve approved currency precision provenance while retaining idempotency/inventory/commission invariants; add a separate customer display-currency preference and display-only quote path; define source licensing/freshness/fallback/rounding; add populated-database and exact-head CI coverage. Do not activate non-EGP commerce, seed currency data, ingest FX rates, or deploy until the corresponding gates are met.
+
+
+### Additional P0 database gate — migration 0153 is EGP-only
+
+Migration `0153_buyer_paid_commission_order_snapshot.sql` enforces EGP in both the order insert and fulfillment guards. Removing the application-level EGP rejection alone would not enable foreign-currency deals. A future additive migration must replace the EGP-only predicates with approved currency registry/version/precision checks while retaining the immutable 2.5% buyer-paid commission snapshot, exact amount arithmetic, and order/allocation currency equality. Migration 0153 must remain immutable; no trigger bypass is permitted. Clean and populated migration tests are required.
