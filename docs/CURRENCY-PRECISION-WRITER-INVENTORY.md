@@ -719,3 +719,17 @@ No code was changed in this audit. No historical rows or balances were changed. 
 ### Runtime-version qualification
 
 The 15 mismatches above are measured between the current SIX List One and **CLDR 49**. They do not prove that the currently deployed Bun/Cloudflare ICU build returns those exact 15 CLDR 49 values; the precise runtime ICU/CLDR versions and the helper's actual outputs for those codes have not yet been captured. The confirmed fact is that the application reads runtime Intl data rather than an approved, version-pinned SIX registry, so the output is runtime-dependent and not traceable to an approved registry release. Treat wrong source precision as a credible unresolved risk, not as an observed production miscalculation. No production runtime was queried and no live order data was inspected.
+## 2026-11-06 — Resolution of reporting-FX source-side precision risk
+
+This section supersedes the earlier open owner-decision question above about whether to block new reporting conversions with a non-EGP source currency. The owner subsequently clarified that FX is display-only and not required for any financial report or commission workflow. The entire financial reporting conversion write/orchestration path has therefore been retired rather than selectively restricted by source currency:
+
+- `fulfilled-order-reporting-conversion.ts` immediately rejects and performs no database access.
+- `currency-conversion-writer.ts` rejects every `purpose="reporting"` write/replay before database access, for all source/target pairs.
+- Regression tests prove no database access on both retired paths.
+- Historical conversion rows remain immutable and are available only through explicit read-only history access.
+
+The code retirement commit `370a0294292eb9cfd11aafd6a5c040f60a161d14` passed CircleCI. The current branch documentation head `56e920aca0b79228bb1e8224eda83e48344bcc7a` was also verified `ci/circleci: verify` success.
+
+The generic `purpose="comparison"` writer remains a separate technical path and still writes to `currency_conversions`; it is not an approved product-display quote path and must not be used for customer-facing FX display. No production caller was identified. Product display needs its own isolated quote read model and must not persist into financial conversion/commission/order/reserve/wallet/reporting/settlement/payout records.
+
+No foreign-currency product/order support, source precision registry, display quote provider, ingestion, or financial operation was enabled by this resolution.
