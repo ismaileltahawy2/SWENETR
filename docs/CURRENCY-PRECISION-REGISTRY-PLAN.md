@@ -857,3 +857,21 @@ A focused source review of the current branch confirms the following implementat
 ### Owner approval remains required
 
 No source-side non-EGP reporting block has been implemented in this audit. The existing non-EGP target restriction remains unchanged. No registry has been seeded or activated, no historical precision was backfilled, and no application/schema/financial data changed.
+
+
+## 2026-11-06 — Exact FX writer retry payload enforcement
+
+A further idempotency review found that the service-level historical lookup correctly preserves stored precision before consulting current runtime metadata, but the generic write API could return that row before comparing the caller's claimed target amount, precision, rounding rule, and conversion-rule version. The same early-return gap existed in the post-snapshot race recheck and after a competing insert acknowledgement.
+
+The writer now distinguishes the two contracts:
+
+- The read-only reporting service lookup remains identity/business-snapshot based so a historical conversion can be returned without recalculating it under today's runtime precision.
+- A caller attempting a write/retry must match the full immutable stored payload through `resolveCurrencyConversionRetry`, including target amount, source/target digits, rounding rule, and conversion-rule version.
+- This exact-payload check is applied to the initial retry lookup, the pre-insert race recheck, and the post-conflict winner lookup.
+- New writes still resolve current runtime precision and validate arithmetic against the immutable rate snapshot. This change does not approve runtime `Intl` as the long-term financial registry.
+
+Regression coverage was added for changed target amount, precision, rounding rule, and conversion-rule version while asserting the original row remains the only row and remains unchanged. Existing historical replay coverage continues to verify that a stored three-digit source precision is reused without consulting current runtime precision.
+
+Implementation commit `fc745a20177b2ab96c0368ffa078944d4498493b` passed exact-head CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/bf9832c7-b358-47dd-afc7-53604ad39bae/job/4d7b935f-6585-4b0d-8ef1-0577b8ca56df.
+
+No schema, historical conversion, financial balance, settlement, payout, provider configuration, or deployment changed.

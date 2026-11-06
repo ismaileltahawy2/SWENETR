@@ -3192,3 +3192,13 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Open: owner decision on temporarily blocking new non-EGP-source → EGP reporting writes until source precision provenance is approved.
 - [ ] Open: design and test the versioned precision-release contract and inherited lineage before implementation.
 - [x] No runtime code, migration, order, ledger, historical conversion, provider credential, settlement, payout, or deployment changed in this documentation-only audit.
+
+
+## 2026-11-06 — FX writer retry integrity correction
+
+- [x] Found an early-return gap in generic FX writer retries: the initial lookup, race recheck, and post-conflict winner path did not all enforce exact target amount / precision / rounding / rule-version equality.
+- [x] Updated all three write-retry paths to call `resolveCurrencyConversionRetry` against the stored immutable row. The read-only historical reporting lookup remains deliberately separate and does not recalculate using current runtime precision.
+- [x] Added regression tests for altered target amount, source precision, rounding rule, and conversion-rule version; assertions confirm the original row remains unchanged and no duplicate is added.
+- [x] Exact implementation head `fc745a20177b2ab96c0368ffa078944d4498493b` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/bf9832c7-b358-47dd-afc7-53604ad39bae/job/4d7b935f-6585-4b0d-8ef1-0577b8ca56df.
+- [ ] No local Bun execution is claimed; CI is the verification evidence.
+- [x] No schema, historical conversion, financial balance, settlement, payout, provider configuration, or deployment changed.
