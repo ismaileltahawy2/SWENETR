@@ -3,6 +3,7 @@ import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent }
 import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockoutRouteJourney, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
+import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
@@ -131,14 +132,7 @@ export const Route = createFileRoute("/")({
 });
 
 function money(minor: number, currency = "EGP", locale = "ar-EG") {
-  if (currency !== "EGP") {
-    return `${currency} ${minor.toLocaleString(locale)} (وحدة صغرى؛ دقة غير موثقة)`;
-  }
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(minor / 100);
+  return formatMerchantListedPrice(minor, currency, locale);
 }
 function Icon({
   name,
