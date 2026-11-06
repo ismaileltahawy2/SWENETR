@@ -103,3 +103,43 @@ This is a useful foundation, not proof of end-to-end non-EGP readiness. The orde
 ## 12. Merchant UI and customer preference audit — 2026-11-06
 
 The merchant dashboard product form submits a numeric `price` only; it has no currency selector. The server action then converts with two digits and persists EGP. The public language selector/locale is presentation language only and is not a customer display-currency preference. The inspected initial `users` table contains identity/contact/role fields only, and no display-currency preference field was found in the inspected migrations/API. Consequently, both merchant-side product currency selection and customer-side display-currency preference are missing UI/data contracts; neither can be solved by adding an FX display component alone.
+## 13. Display-quote evidence contract — design proposal only
+
+The display quote is a presentation observation, not a financial conversion record. A future isolated quote cache/read model should preserve enough evidence to explain exactly what the customer saw without creating a payable amount.
+
+### Minimum quote record
+
+- canonical `base_currency` and `quote_currency` (the direction must be explicit);
+- rate as a decimal string or integer mantissa plus scale, never a JavaScript binary floating-point value used for monetary calculation;
+- provider ID and provider series/type (for example, CBE official, another named official central-bank series, or Frankfurter blended);
+- provider's own observation/publication date and timestamp when supplied;
+- retrieval timestamp from SWENETR;
+- source URL/reference or provider observation identifier, plus a digest of the raw response when retention terms permit;
+- quote method: direct, inverse, or cross; cross quotes must identify both input observations and may be disabled until a same-source/same-date policy is approved;
+- source quality/freshness state and explicit stale/unavailable reason;
+- presentation rounding policy/version, separate from the financial currency precision release.
+
+A quote cache key must include the ordered pair, provider/series and source observation identity. A fetched timestamp must never be substituted for the provider's observation date.
+
+### Provider precedence and fallback
+
+1. When the requested EGP pair is covered by the CBE official series and the relevant reuse terms are cleared, use that named series as the primary source; preserve buy/sell observations separately. A midpoint used for display is derived and must be labelled as indicative.
+2. For other pairs, prefer a named official provider observation when available and legally cleared. Record the actual provider and its observation date.
+3. Use a Frankfurter blended quote only where the intended use and all relevant provider terms have been reviewed. Identify it as blended/indicative; do not describe it as an official central-bank quote.
+4. Do not silently switch between CBE, another official provider, and blended rates when a source is absent, stale, or legally uncleared. The safe fallback is the original product price only.
+5. Direct/inverse/cross selection is deterministic and auditable. Do not construct a cross rate from observations with incompatible source dates or provider series unless a separately approved rule defines the permissible difference.
+
+### Freshness and rendering
+
+Freshness must be computed from the provider's observation date/time and the source's publication calendar, not merely from cache retrieval time. A quote can be newly fetched but stale. Until a source-specific business-day/holiday calendar and maximum age are approved, the implementation must fail closed when freshness cannot be established. Weekend/holiday carry-forward must be explicit and bounded; never silently roll a quote indefinitely.
+
+The UI should show the original merchant amount as the primary value and the approximate display equivalent as secondary text, with the source observation date available on inspection. Missing preference, unsupported pair, stale quote, missing source attribution, or legal-clearance failure means original price only.
+
+### Isolation and test requirements
+
+- Keep display quote storage/cache and retrieval interfaces separate from `currency_conversions`, `exchange_rate_snapshots`, gold snapshots, orders, commission allocations, accruals, reserves, wallets, TAHAWY, financial reports and settlement.
+- Quote refresh must not mutate a product or order, create a payable balance, or invoke any financial writer.
+- Use exact decimal/rational arithmetic for quote application and presentation rounding. Tests must cover inverse quotes, rounding ties, large amounts, unsupported pairs, stale observations, source changes, missing provenance, and provider failure.
+- A read-only customer view may consume a cached quote, but cache population itself is a separate display-only write path with a narrowly scoped schema/API and no ledger privileges.
+
+**Status:** design proposal; no cache schema, provider client, freshness threshold, source activation, or user-facing quote has been implemented or approved.
