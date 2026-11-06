@@ -619,6 +619,9 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
         eligibilitySnapshot,
       )).not.toThrow();
     }
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b-c' AND beneficiary_merchant_id='merchant-c'",
+    ).get()).toEqual({ count: 0 });
 
     const insertRouteRole = db.query(
       `INSERT INTO transaction_referral_reward_route_participants
@@ -689,7 +692,6 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       { beneficiary_merchant_id: "merchant-a", participant_role: "source", hop_id: "hop-a-b" },
       { beneficiary_merchant_id: "merchant-b", participant_role: "receiver", hop_id: "hop-a-b" },
       { beneficiary_merchant_id: "merchant-b", participant_role: "source", hop_id: "hop-b-c" },
-      { beneficiary_merchant_id: "merchant-c", participant_role: "receiver", hop_id: "hop-b-c" },
     ]);
     expect(() => db.query(
       "DELETE FROM transaction_referral_reward_route_participants WHERE id='role-b-source'",
