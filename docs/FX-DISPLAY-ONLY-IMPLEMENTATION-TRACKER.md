@@ -1,5 +1,8 @@
 # FX Display-Only Implementation Tracker
 
+> **Controlling status (2026-11-07; supersedes earlier historical proposals below):** the generic conversion writer rejects both `reporting` and `comparison` purposes before database access; migration 0158 blocks direct SQL inserts for both purposes. Historical rows remain read-only. Do not reuse that writer/table for display quotes. No display preference, provider, quote cache, or converted price is active. Display currency must be explicitly selected by the customer. Quote eligibility is limited by default to a direct provider-published pair with documented rights for that exact pair and intended commercial display. No blended provider output, inverse quote, EUR/USD pivot, or derived cross-rate is enabled by default. If no fresh, attributed, rights-cleared direct pair exists, show the original merchant price only. Foreign-currency product/order support is a separate gated capability; existing EGP-only guards remain active. Earlier statements in this tracker that comparison writes remain available, or that pivots/cross-rates may be used, describe historical states/proposals and are not current implementation instructions.
+
+
 **Date:** 2026-11-06  
 **Owner policy:** See [FX-DISPLAY-ONLY-OWNER-DECISION.md](./FX-DISPLAY-ONLY-OWNER-DECISION.md).  
 **Status:** Financial reporting FX endpoint disabled; customer-facing display FX not implemented.
