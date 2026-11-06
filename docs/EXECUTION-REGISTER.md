@@ -3454,3 +3454,16 @@ All changes in this round are documentation-only. No application code, database 
 - [x] Exact commit `68e045eca549357b559dd323722f44e7e8b637a3` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/dd7d4364-4eff-4faa-a77c-970fff948c6d/job/55910fff-7e20-4980-ae32-bf5d644f5783.
 
 Documentation-only. No TAHAWY arithmetic, aggregation, wallet, financial record, provider, schema, or deployment behavior changed. No local Bun test is claimed.
+
+### TAHAWY / registry / wallet FX-policy reconciliation — 2026-11-07
+
+- [x] `TAHAWY_CURRENCY_STANDARD.md`: added a controlling supersession of the historical direct → gold → cross-rate priority. TAHAWY has no active FX conversion or valuation path; new aggregation claims remain EGP-only/two-digit/no-FX-evidence.
+- [x] `CURRENCY-PRECISION-REGISTRY-PLAN.md`: added a top-level controlling policy clarifying that reporting/comparison FX proposals are historical, no financial FX is permitted, and registry/EGP gates remain.
+- [x] `TAHAWY-SOURCE-TO-UI-INVENTORY.md`: clarified that the old FX-aware TAHAWY read-model gap is not authorization for new FX-bearing claims; customer product-display FX must stay outside TAHAWY.
+- [x] `TAHAWY-SWENETR-WALLET-CORE.md`: clarified that historical FX valuation/fee language is deferred and does not authorize wallet conversion or cross-currency totals.
+- [x] TAHAWY standard commit `2e2d1d7f95dbdc164678f68bc38d58f305040667` — CircleCI success: https://app.circleci.com/workflow/769595d8-559b-488f-b8dc-e36c958a82fd/job/56996a9f-87e8-4f22-895e-5bce7b04eafb.
+- [x] Precision registry plan commit `74f51d48a13de4ebdde65e31bb1d044df548fb6b` — CircleCI success: https://app.circleci.com/workflow/20cded91-0c7b-47f3-ace4-880e6e6bfe41/job/648fb8b8-01cd-42cc-a184-5dd924fcd2e4.
+- [x] TAHAWY source-to-UI inventory commit `b77c7334384af5d1dfe8e15de3bd8a32f42eab65` — CircleCI success: https://app.circleci.com/workflow/cd461dfe-021e-4ef5-b693-2f64b8e8cbcb/job/246ea4d6-bb26-460a-8253-c992cf768658.
+- [x] TAHAWY/SWENETR wallet core commit `795800ac70d3ab1a1f29943083f9ddc4a6f7daf9` — CircleCI success: https://app.circleci.com/workflow/9e1aa8cd-498b-4275-a778-5b39a2653ece/job/bf8f834d-270b-4edb-9e2c-fa604e689626.
+
+All four changes are documentation-only. No financial logic, schema, ledger, provider, quote cache, preference UI, foreign-currency commerce, issuance, wallet movement, settlement, payout, historical record, or deployment was changed. No local Bun test or production D1 acceptance is claimed.
