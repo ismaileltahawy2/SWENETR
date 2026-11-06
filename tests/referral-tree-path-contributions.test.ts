@@ -12,11 +12,7 @@ function fixture(): MaterializeReferralTreePathContributionsInput {
     orderId: "order-1",
     reserveId: "reserve-1",
     currency: "EGP",
-    ancestry: {
-      userIds: ["shared-referrer"],
-      edgeIds: ["customer-edge"],
-      ruleVersions: ["tree-customer-v1"],
-    },
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
     sellerMerchantId: "merchant-a",
     merchantAncestries: [
       {
@@ -44,16 +40,14 @@ function fixture(): MaterializeReferralTreePathContributionsInput {
     settlementId: "settlement-1",
     allocationId: "allocation-1",
     orderId: "order-1",
-    customerUserId: "customer-leaf",
     currency: "EGP",
     rewardRuleVersion: "referral-tree-geometric-v1",
     snapshot,
     plan: {
       treeBeneficiaryAggregates: [{
         userId: "shared-referrer",
-        totalAmountMinor: 9,
+        totalAmountMinor: 6,
         pathContributions: [
-          { pathKind: "customer", merchantId: null, depthFromRoot: 0, weight: 1n, amountMinor: 3 },
           { pathKind: "merchant", merchantId: "merchant-a", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
           { pathKind: "merchant", merchantId: "merchant-b", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
         ],
@@ -63,24 +57,22 @@ function fixture(): MaterializeReferralTreePathContributionsInput {
   };
 }
 
-test("materializes customer and multiple merchant paths beneath one aggregate reward", () => {
+test("materializes only multiple merchant paths beneath one aggregate reward", () => {
   const rows = materializeReferralTreePathContributions(fixture());
 
-  expect(rows).toHaveLength(3);
+  expect(rows).toHaveLength(2);
   expect(new Set(rows.map((row) => row.aggregateRewardId))).toEqual(new Set(["aggregate-reward-1"]));
   expect(rows.map((row) => [row.pathKind, row.subjectMerchantId, row.childUserId, row.amountMinor])).toEqual([
-    ["customer", null, "customer-leaf", 3],
     ["merchant", "merchant-a", "merchant-a-parent", 3],
     ["merchant", "merchant-b", "merchant-b-parent", 3],
   ]);
   expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(3);
   expect(rows.every((row) => row.idempotencyKey === row.pathIdentity)).toBe(true);
   expect(rows.map((row) => JSON.parse(row.orderedEdgeIdsJson))).toEqual([
-    ["customer-edge"],
     ["merchant-a-edge-1", "merchant-a-edge-2"],
     ["merchant-b-edge-1", "merchant-b-edge-2"],
   ]);
-  expect(rows.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(9);
+  expect(rows.reduce((sum, row) => sum + row.amountMinor, 0)).toBe(6);
 });
 
 test("rejects a path amount total that differs from its aggregate reward", () => {
@@ -92,7 +84,7 @@ test("rejects a path amount total that differs from its aggregate reward", () =>
 
 test("rejects a merchant path that is absent from the immutable attribution snapshot", () => {
   const input = fixture();
-  input.plan.treeBeneficiaryAggregates[0].pathContributions[2].merchantId = "merchant-c";
+  input.plan.treeBeneficiaryAggregates[0].pathContributions[1].merchantId = "merchant-c";
   expect(() => materializeReferralTreePathContributions(input))
     .toThrow("merchant path is absent from the immutable attribution snapshot");
 });
