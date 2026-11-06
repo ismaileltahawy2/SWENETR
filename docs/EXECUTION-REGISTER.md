@@ -3399,3 +3399,17 @@ CLDR is a candidate only for customer-facing formatting metadata; it does not au
 - [x] Exact-head CircleCI for display quote contract commit `29ae5d9b8d92a87819ad3501528c9d7c5cb43593` — `ci/circleci: verify` **success**: https://app.circleci.com/workflow/f90ab46b-6ca3-42eb-89b0-4eeaf840b2a3/job/ceeab58e-8356-415e-bbb2-74da955f57a7.
 
 **Current gate:** legal rights for exact providers/pairs and explicit owner approval remain open. No provider, quote ingestion/cache, customer preference, converted price, schema, commerce behavior, financial path, or deployment was activated. Bun/local tests were not run in this session; only the reported CircleCI statuses are evidence.
+
+
+
+### 2026-11-07 — FX display preference and currency-support gate reconciliation
+
+- [x] Reconciled the architecture contract: customer display currency must be explicitly selected; no country/IP/address/locale/device-language inference or country-mapping fallback.
+- [x] Tightened the default quote method to a direct provider-published pair with exact-pair rights and attribution clearance. Inverse, pivot, cross-rate, and blended multi-provider methods remain disabled unless separately reviewed and explicitly authorized.
+- [x] Clarified that indicative FX display cannot authorize foreign-currency product listing, ordering, checkout, commission, or payout. Existing EGP-only application and SQL guards remain active until the separate transaction-currency and precision-registry gates close.
+- [x] Confirmed that once an original foreign price is independently precision-approved and supported, a missing/stale FX quote suppresses only the optional equivalent, not the original price.
+- [x] Architecture clarification commit `26fa5642386dccb44680b1b995e64751d14f1b6c` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/333ba6ef-e2d8-4518-94e7-f971f43f6236/job/2784b413-0ef6-4758-a489-231cb819145d.
+- [x] FX tracker clarification commit `1e0032acc26664b8f8c0dac70bd386a26893bc21` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/78bcaff7-2c7f-4082-ac63-5707a441129d/job/c9594312-300d-4090-ba36-788760d18a17.
+- [ ] Master-plan clarification commit `cd7b91086a974a91c3c0a483878a2b2bf007b198` — CircleCI pending at register time: https://app.circleci.com/workflow/77fb502f-148d-497e-a00d-7ea09da7f7bc/job/7a421419-e6b8-4d7b-83b6-c0c1b4dad78f. Do not mark verified until its exact-head check succeeds.
+
+Documentation-only reconciliation. No code, schema, preference field, provider, quote cache, currency activation, product/order/commission behavior, financial record, or deployment changed. No local Bun test is claimed.
