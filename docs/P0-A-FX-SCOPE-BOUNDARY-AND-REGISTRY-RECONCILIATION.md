@@ -427,3 +427,41 @@ The following is a source-level test inventory. A listed test file proves only t
 ### Test-status boundary
 
 Current EGP-only behavior and the existing invariants above have repository tests. A pinned registry, foreign-currency product/order flow, registry-aware child ledgers, and product display FX have not been implemented and therefore are **not tested or approved**. CircleCI passing a documentation-only commit does not constitute acceptance of those future behaviors.
+
+## 18. Ledger-by-ledger precision provenance impact map — source audit 2026-11-07
+
+This is a schema/source audit, not a migration proposal to execute immediately. The active schema is still EGP-only for new ordinary orders. The current design gap is broader than adding `minor_digits` to products and orders: every persisted amount that can be reserved, attributed, reclassified, aggregated, or audited must retain the same immutable precision provenance as its source order.
+
+### Source-of-truth chain
+
+| Layer | Current source evidence | Precision/provenance gap | Required future invariant |
+|---|---|---|---|
+| Product | `products.price_minor`, `products.currency` in 0002 | No persisted minor digits or precision release ID | Product price binds to one active, legally cleared precision release |
+| Order | `orders.unit_price_minor`, `total_minor`, `currency`; 0153 buyer-paid snapshot | No minor digits or release ID; 0153 intentionally requires EGP | Order copies product's exact currency/digits/release tuple before stock reservation |
+| Commission allocation | `commission_allocations.gross_minor`, `commission_minor`, component shares and `currency` | 0154 checks order/allocation currency and amounts, but not digits/release | Allocation copies and matches the full order tuple; 250bp and payer/split snapshots remain unchanged |
+| Commission reserves | `commission_reserves.amount_minor`, `currency`, bucket/reason | Amount is linked to allocation, but no explicit digits/release fields | Reserve context equals allocation/order tuple; all cap/conservation triggers remain exact |
+| Association rewards | `association_pool_rewards` and `association_reward_tahawy` carry minor/Tahawy amounts and currency | Currency equality exists; no precision release identity or explicit minor digits on reward rows | Reward and reserve share one exact source tuple; equal-pool calculations use the allocation's snapshot digits |
+| Vertical referral rewards | `referral_tree_rewards.amount_minor`, `currency`, plus TAHAWY amount | Currency equality exists; no release ID/digits; ancestry evidence is separate | Each reward inherits the order/allocation tuple; registration ancestry does not create a new currency context |
+| Horizontal merchant referral rewards | `transaction_referral_rewards.amount_minor`, `currency` | Currency equality exists; no release ID/digits | Every merchant-route reward and final executing-merchant exclusion remain tied to the same order tuple |
+| Referral reserve settlement/reclassification | `commission_referral_settlements.currency`, `commission_reserve_reclassifications.amount_minor/currency` | Source and destination equality is currency-only | Settlement, each reclassification, and destination row match code/digits/release; no cross-currency pool aggregation |
+| Budget Surplus | `budget_surplus_entries.amount_minor/currency`; TAHAWY surplus is separate | Currency matches allocation and amounts are exact safe integers, but no release ID/digits | Surplus inherits exact allocation provenance; never combine amounts across currencies or release contexts |
+| TAHAWY component accruals | `commission_component_accruals.amount_tahawy/currency` | Matches allocation currency and immutable TAHAWY snapshot; no precision release ID | Preserve both TAHAWY amount and original transaction precision tuple for audit |
+| TAHAWY Association ledger | `association_reward_tahawy.amount_tahawy/currency` | Currency-only match to allocation | Same full tuple as the order/allocation, even though TAHAWY itself is not a live currency |
+| TAHAWY referral ledger | `referral_tree_rewards.amount_tahawy` on reward row | Parent referral reward still lacks precision release ID/digits | Inherit full tuple from parent order/allocation and preserve it through reversal/compensation |
+| TAHAWY aggregation book | `source_amount_minor`, `source_currency`, `source_minor_digits`; optional FX fields | Stores digits but no authoritative precision release ID; source FX fields are legacy context, not a reason to require reporting FX | Add source precision release ID; retain source currency/digits on claim and exact reversal; no FX needed for aggregation or reports |
+| Conversion history | `currency_conversions` stores source/target digits and rule version | No precision registry release ID; `conversion_rule_version` is arithmetic version, not source-data version | Historical rows remain immutable; do not repurpose this table for product-display FX |
+
+### Key conclusions from the audit
+
+1. Existing DB triggers already enforce currency equality at several boundaries: 0154 order/allocation; 0064 referral reward/allocation; 0069 Association TAHAWY/allocation; 0063 Budget Surplus/allocation; 0122 referral settlement/reclassification/destination. These checks are valuable and must be extended, not replaced, with `minor_digits` and `precision_release_id`.
+2. The reserve and reclassification design is append-only and conserves each component pool. A precision migration must extend every insert/update/reclassification/destination consistency predicate without weakening amount caps, exact safe-integer checks, idempotency, or terminal-state guards.
+3. TAHAWY aggregation is the only audited source book that already stores `source_minor_digits` and exact `source_amount_minor`; it still lacks a link to the authoritative release that justified those digits. Its existing reversal trigger compares source amount, currency, digits, and FX evidence exactly; a future release ID must join that equality.
+4. Current 0153 deliberately hardcodes EGP for the 250bp buyer-paid snapshot, and 0154 checks allocation currency equality. This is the correct fail-closed state today. Do not edit either migration. Any future multi-currency enablement must use a forward-only migration and retain the exact 250bp snapshot and payer/split policy.
+5. The current `Intl` helper can identify common runtime digits but cannot prove which source release was valid when a product/order was created. Do not backfill historical digits/release IDs from runtime metadata.
+6. No FX conversion is required to calculate or report these ledgers. Each ledger remains denominated in its transaction currency; aggregate reporting must group by currency (and precision context where historical evidence differs).
+
+### Required migration acceptance scope
+
+A future forward migration must cover all rows in this table, not just products/orders. For every table pair, add both positive-path and mismatch rejection tests for currency code, minor digits, and precision release ID. Include direct SQL trigger tests that bypass application writers, and application tests that prove invalid precision is rejected before inventory reservation or any financial insert. Re-run the existing order-race, commission-conservation, reserve-terminal-state, referral reclassification, Association eligibility, TAHAWY reversal, and historical migration suites.
+
+**Status:** audit complete at source/schema level for the listed paths. No schema change, historical backfill, registry import, FX ingestion, or non-EGP activation was performed.
