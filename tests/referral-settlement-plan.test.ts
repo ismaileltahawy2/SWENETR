@@ -87,8 +87,10 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
     .toThrow(/subcomponents must exactly equal|non-negative safe integer/);
   expect(() => buildReferralSettlementPlan({ ...base, verifiedEligibleMerchantIds: ["merchant-a", "merchant-a"] }))
     .toThrow(/participant ids must be distinct/);
-  expect(() => buildReferralSettlementPlan({ ...base, verifiedCustomerRootToLeafUserIds: [" root-user"] }))
-    .toThrow(/participant ids must be non-empty trimmed strings/);
+  expect(() => buildReferralSettlementPlan({
+    ...base,
+    verifiedMerchantAncestries: [{ merchantId: " seller-merchant", rootToLeafUserIds: ["seller-root"] }],
+  })).toThrow(/merchant ancestry ids must be non-empty trimmed strings/);
 });
 
 test("settlement planner conserves small aggregate referral pools across missing and present attribution", () => {
