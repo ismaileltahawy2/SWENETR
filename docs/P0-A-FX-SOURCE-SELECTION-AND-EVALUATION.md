@@ -244,3 +244,29 @@ This section is the current status summary. Earlier references in this document 
 - **No financial reuse:** display quotes must use a separate read model/cache and must never be written to `currency_conversions` or any order, commission, reserve, wallet, TAHAWY, report, settlement, or payout record.
 
 The earlier “Frankfurter first candidate” wording is retained as an evaluation-history record only. It is not a current production-source decision.
+
+
+## 2026-11-07 — First-party reuse-rights recheck
+
+A fresh first-party source review narrows, but does not close, the source-rights gate:
+
+- SIX's current Financial Data Standards page explicitly identifies SIX as the official ISO 4217 Maintenance Agency and the only recognized authoritative source for currency-code designations. It states that the current and historical code lists are maintained and made available online free of charge, and links List One (current currencies/funds), List Three (historical currencies/funds), and amendments. The page does not itself state an explicit licence granting commercial republication, automated extraction, redistribution, or embedding of the full XML/XLS lists.
+- ISO's official ISO 4217 explainer states that ISO allows free-of-charge use of its currency codes. This supports use of the code designations, but the accessible statement does not conclusively define the reuse scope for SIX's complete downloadable dataset, its minor-unit metadata, historical rows, or a bundled registry release. Do not treat it as a blanket data-redistribution licence.
+- CBE's current English disclaimer states that site text, graphics and information are CBE copyright; it expressly describes personal-use downloads/short extracts and requires attribution when information is distributed or reproduced. It does not grant an explicit automated commercial ingestion/redistribution permission. The CBE disclaimer endpoint rejected direct automated retrieval during this check; the indexed first-party page remains the source of the wording.
+- Frankfurter's current licence page states that Frankfurter does not own provider rates and cannot grant rights a provider does not grant; provider terms apply where published. It also warns that rates can be late, missing or revised and that blended rates are Frankfurter's own calculation, not an official institution's rate. Its FAQ separately says blended rates are free for commercial use and may be cached, but this must not be generalized to direct provider routes or override provider-specific terms.
+
+### Updated disposition
+
+1. **ISO 4217 authority:** SIX remains the technically authoritative maintenance source. Its public free-download statement plus ISO's free-of-charge code-use statement is stronger evidence than before, but is not sufficient by itself to authorize embedding and redistributing the complete precision registry dataset in a commercial SWENETR product. Obtain written confirmation from SIX/ISO or a qualified legal determination covering the exact fields, storage, update, internal use, and public redistribution.
+2. **EGP display quote:** CBE remains the preferred factual reference for EGP where its official series is required, but the published copyright notice does not establish automated commercial reuse rights. Obtain written permission or qualified legal clearance before ingestion or redistribution.
+3. **Frankfurter:** retain as a zero-cost evaluation/API candidate only. Direct provider data remain subject to the underlying provider's terms; a blended result is not automatically the preferred EGP quote and must not silently replace CBE. No provider is production-approved.
+4. **Fail-closed behavior:** until the rights and owner-activation gates close, do not seed or activate a precision registry, ingest/cache quotes, or show a converted customer price. Original merchant price remains the only safe display when a supported, legally cleared, fresh quote is unavailable.
+
+Sources reviewed:
+- SIX Financial Data Standards: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- ISO 4217 Currency Codes: https://www.iso.org/standard/64758.html
+- CBE Disclaimer: https://www.cbe.org.eg/en/disclaimer
+- Frankfurter Licence: https://frankfurter.dev/license/
+- Frankfurter API FAQ: https://frankfurter.dev/
+
+No dataset was downloaded into the repository, no registry or provider was activated, and no code, schema, database row, product price, order, financial record, or deployment was changed by this research.
