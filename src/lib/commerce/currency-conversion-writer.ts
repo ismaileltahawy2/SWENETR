@@ -4,7 +4,6 @@ type SqlResult = { success?: boolean; meta?: { changes?: number } };
 type SqlStatement = {
   bind(...values: Array<string | number | null>): SqlStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
-  run(): Promise<SqlResult>;
 };
 export type CurrencyConversionDatabase = {
   prepare(query: string): SqlStatement;
@@ -110,7 +109,7 @@ export async function findExistingCurrencyConversionForRetry(
 export async function persistCurrencyConversion(
   _db: CurrencyConversionDatabase,
   requested: Omit<CurrencyConversionPayload, "purpose"> & { purpose: "reporting" | "comparison" },
-): Promise<{ outcome: "created" | "reused"; record: ExistingCurrencyConversion }> {
+): Promise<never> {
   if ((requested as { purpose: string }).purpose === "settlement") {
     throw new Error("Settlement conversions are not allowed through the reporting/comparison writer");
   }
