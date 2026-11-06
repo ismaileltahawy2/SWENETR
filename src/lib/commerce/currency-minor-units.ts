@@ -16,7 +16,7 @@ type IntlWithSupportedValues = typeof Intl & {
 
 const CURRENCY_CODE = /^[A-Z]{3}$/;
 
-export function getCurrencyMinorDigits(currency: unknown): number {
+export function getRuntimeCurrencyFractionDigits(currency: unknown): number {
   if (typeof currency !== "string" || !CURRENCY_CODE.test(currency)) {
     throw new TypeError("Currency must be a three-letter uppercase code");
   }
