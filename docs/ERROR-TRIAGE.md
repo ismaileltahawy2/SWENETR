@@ -1,8 +1,8 @@
 # SWENETR — Error Triage and Cleanup Register
 
-**Updated:** 2026-10-28  
+**Updated:** 2026-11-07  
 **Working branch:** `fix/commission-reserve-terminal-states`  
-**Reviewed head before this register:** `00d1f523f2f3157eb77e653daacf1c623f20db8e`
+**Reviewed implementation head before this register update:** `ea0ab2880941d749f7a714ec27248496f83000b9`
 
 This is the single current index for error triage. It supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
 
@@ -357,3 +357,35 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 - Older histories are even more distant: #21/#35 are 2,475 working-only commits behind; #15 is 2,652 behind; several early PRs are 2,817 behind. PRs #17/#13/#12 are already behind the working baseline with zero PR-only commits in this comparison.
 - Working branch vs `main` at the same snapshot: 2,817 ahead / 28 behind, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
 - **Required resolution:** use the current working branch only as the active audit/work target; no permanent canonical-branch policy is recorded. Do not merge main wholesale or merge Draft PRs. Obtain an explicit owner decision before changing the long-term branch strategy. Port only individually reviewed requirements/patches into the selected target, resolve schema/migration/test conflicts, and re-run exact-head CI. The cross-branch comparison predates the later buyer-paid helper/docs commits and must be refreshed before any future integration.
+
+
+## 2026-11-07 — Current-branch status refresh
+
+This section supersedes older status statements above only where the active branch now has newer implementation or inventory evidence. Historical failures and divergent PR evidence remain preserved.
+
+### TRIAGE-010 — buyer-paid commission snapshot implementation
+
+- The specific earlier defect that order payable amount omitted the buyer-paid commission is now **implemented on the current branch**: migration 0153 stores the immutable 250bp buyer-paid order snapshot; migration 0154 binds commission allocation and fulfillment to that snapshot; the API computes and persists buyer payable total separately from merchant-listed gross.
+- Current ordinary order and commission transaction currency remains EGP. Product creation hardcodes EGP/two digits; order placement rejects non-EGP before price/commission calculation and stock reservation.
+- Source/test coverage includes populated legacy migration preservation, immutable order snapshot and allocation matching, current buyer-paid 250bp arithmetic, and foreign-currency order rejection before stock reservation.
+- **Disposition:** the narrow missing-snapshot defect is resolved in the active branch. Keep the broader acceptance item OPEN until populated pre-migration D1 verification and the remaining remote/production security and transaction acceptance gates are separately evidenced. No payment collection or payout is enabled.
+
+### TRIAGE-011 / TRIAGE-005 — migration inventory correction
+
+- The current active branch contains **150** numbered SQL migrations, highest prefix **0160**.
+- Current duplicate prefixes are `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, `0123`×2. Missing prefixes through 0160 are `0054` and `0137`–`0152`.
+- The current branch contains only one `0024_` migration (`0024_gold_reference_conversion_rule_version.sql`); the older `0024_currency_conversion_canonical_identity.sql` collision is not present in this branch's current migration directory. Preserve the old branch-history note as historical; do not rename or backfill migration numbers.
+- Migration inventory and full-filename lexical ordering remain covered by `tests/tahawy-aggregation-book.test.ts`; the refreshed inventory is documented in `docs/P0-A-FX-SCOPE-BOUNDARY-AND-REGISTRY-RECONCILIATION.md`.
+
+### P0-A — currency precision and FX boundary
+
+- New `reporting` and `comparison` financial conversion writes are blocked by application code and migration 0158. Historical conversion rows remain immutable/read-only.
+- Migration 0159 rejects FX evidence on new TAHAWY aggregation claims. Migration 0160 additionally requires EGP and exactly two minor digits for new claims. Historical foreign-currency claims are unchanged and exact compensating reversals remain possible.
+- Legacy financial conversion idempotency and TAHAWY FX arithmetic helpers are deprecated/non-production. Storefront price formatting suppresses unapproved foreign minor-unit values; a future original-currency display requires an authenticated precision tuple, and an optional converted equivalent requires a separate display-only quote.
+- **Open dependencies:** written source reuse/licensing clearance for the authoritative currency-precision and FX quote sources; immutable precision release/entry/activation design; customer display-currency preference; isolated read-only quote/cache and freshness policy. No provider, registry seed, foreign-currency commerce, settlement FX, or payout is active.
+
+### Current exact-head evidence
+
+- Reviewed implementation head `ea0ab2880941d749f7a714ec27248496f83000b9` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/79e68a64-d453-4558-93a3-d74988a291b0/job/05f1b139-cb55-420a-91b8-0126ba95eb2d.
+- This verifies the configured CI steps for that exact head only. It does not establish production D1 concurrency, populated remote D1 acceptance, legal source rights, or release readiness.
+- The register update itself is a documentation-only change and must receive its own exact-head CI check before being called verified.
