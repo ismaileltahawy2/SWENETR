@@ -985,3 +985,18 @@ Currency-equality guards and immutable integer amounts protect consistency withi
 The shared storefront/merchant price formatter now rejects currency identifiers that are not exactly three uppercase ASCII letters before formatting or displaying them. Invalid identifiers are not echoed into the UI. Regression coverage includes lowercase and markup-shaped input.
 
 This is presentation input validation only; it does not establish that a syntactically valid code is approved for commerce, nor does it enable foreign-currency pricing or FX display.
+
+
+## 39. Consolidated current-state correction — 2026-11-07
+
+This section supersedes earlier statements in this document that the comparison-purpose writer remains available, that direct SQL reporting/comparison inserts remain possible, or that the storefront still renders raw foreign-currency minor-unit values.
+
+- The application conversion writer rejects both `reporting` and `comparison` before database access.
+- Migration 0158 rejects direct SQL inserts for both purposes. Existing historical conversion rows remain immutable/read-only.
+- The storefront and merchant dashboard use the shared fail-closed merchant-listed-price formatter. EGP remains on the current two-digit display convention; unapproved non-EGP amounts are suppressed rather than shown as raw minor-unit integers.
+- This formatter is not an FX quote path and does not establish ISO currency assignment or financial precision.
+- Product creation and order placement remain EGP-only. Migration 0153 retains its EGP-specific order-insert and fulfillment guards; migration 0154 retains order/allocation currency equality.
+- The only permitted future FX purpose is an indicative secondary product-price display in an explicitly selected customer display currency. No approved provider, quote cache/read model, ingestion, or customer display-currency preference is implemented.
+- A future display quote must not use `currency_conversions`, `exchange_rate_snapshots` financial conversion writers, or TAHAWY FX helpers. It must not affect checkout, order snapshots, commissions, reserves, wallets, reports, settlement or payout.
+
+The older audit sections remain historical evidence of what was found at their respective checkpoints. This consolidated status controls current implementation interpretation. No foreign-currency transaction activation, registry seed, provider integration, historical rewrite or deployment is authorized.
