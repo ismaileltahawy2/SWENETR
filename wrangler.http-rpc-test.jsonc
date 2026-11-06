@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "swenetr-http-rpc-test",
-  "main": "dist/server/index.js",
+  "main": "scripts/http-rpc-race-worker.mjs",
   "compatibility_date": "2026-10-12",
   "compatibility_flags": [
     "nodejs_compat"
