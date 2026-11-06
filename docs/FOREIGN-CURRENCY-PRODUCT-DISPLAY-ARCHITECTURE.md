@@ -217,3 +217,16 @@ Sources:
 7. No provider integration, scheduled ingestion, API credential, quote table, FX cache, display-currency preference, or UI conversion is approved by this research.
 
 **Recommendation:** CBE-first for supported EGP pairs, ECB as a separate EUR-source option, and no universal Frankfurter fallback. All are conditional on source-specific rights and freshness checks. The existing EGP-only transaction boundary and no-financial-FX policy remain unchanged.
+
+
+## Current-state correction — 2026-11-07
+
+This section supersedes earlier UI inventory wording that described non-EGP prices as raw minor-unit values or implied that runtime Intl precision was used by a live TAHAWY/reporting path.
+
+- The homepage and merchant dashboard now share `formatMerchantListedPrice`: EGP is formatted using the approved two-digit EGP contract; non-EGP values are suppressed with an explicit unapproved-precision message. Raw foreign minor-unit integers are not shown as if they were major-unit prices.
+- Product creation and order placement remain EGP-only. The order path rejects non-EGP before stock reservation and commission calculation.
+- `getRuntimeCurrencyFractionDigits` is diagnostic Intl formatting metadata only; it is not used to price, order, commission, settle, aggregate TAHAWY, or approve foreign currencies.
+- No customer display-currency preference, FX quote/cache, provider integration, or foreign-currency UI conversion is implemented.
+- The only approved FX scope is a future indicative equivalent beside the merchant's original listed price. It must be explicitly labelled, sourced, freshness-checked, and isolated from transaction/financial data. On missing/stale/unsupported/legal-uncleared quotes, show the original listed price only.
+
+No FX provider, precision release, registry seed, or foreign-currency activation is approved by this correction.
