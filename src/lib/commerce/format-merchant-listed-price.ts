@@ -17,6 +17,12 @@ export function formatMerchantListedPrice(
       : "Price unavailable";
   }
 
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) {
+    return locale.startsWith("ar")
+      ? "عملة السعر غير معتمدة"
+      : "Unsupported price currency";
+  }
+
   if (currency !== "EGP") {
     return locale.startsWith("ar")
       ? `${currency} — السعر غير متاح حتى اعتماد دقة العملة`
