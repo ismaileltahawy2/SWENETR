@@ -185,3 +185,12 @@ The inspected application API reads a selected exchange-rate snapshot but has no
 **Implementation boundary:** enforce the target-currency restriction in both the fulfilled-order reporting orchestration and the persistence writer, before any historical-retry reuse path. Keep the existing EGP-target reporting path. Do not change source order currency rules, product creation, commission arithmetic, FX snapshot ingestion, or any settlement/issuance behavior. Existing immutable conversion rows remain stored and readable through read-only history paths; a create/retry request must not use a historical non-EGP-target row to bypass the temporary block. No historical rows are rewritten or deleted.
 
 **Acceptance evidence required:** EGP-target conversion creation and exact retry still work; non-EGP target creation is rejected at both server orchestration and writer boundaries; a non-EGP-target historical row remains readable through the read-only lookup path but cannot be returned as success by a create/retry operation; no writes occur on rejected requests. CircleCI must pass on the exact resulting head. This is a temporary reporting-integrity safeguard, not removal of multi-currency support.
+
+
+### P0-A task 2 — temporary reporting guard completed; ingestion provenance remains blocked — 2026-11-06
+
+The approved non-EGP reporting-target restriction is implemented in the reporting orchestration and persistence writer, before historical retry reuse. EGP-target reporting remains enabled; immutable history is preserved and remains available through read-only lookup. The separate comparison purpose is unchanged. Regression tests were added, and CircleCI `ci/circleci: verify` passed on implementation commit `72395cfcd67e312905e619946db65c96f7047190`.
+
+Evidence records: `docs/P0-A-NON-EGP-REPORTING-GUARD.md` and `docs/P0-A-FX-SNAPSHOT-INGESTION-AUDIT.md`.
+
+**Next dependency:** identify the real operational ingestion/import/approval path for exchange-rate and gold-reference snapshots, including provider authentication, trusted server-controlled allowlist configuration, source response evidence/digest, precision metadata release, and owner review. The inspected application API has no snapshot writer; the FX source allowlist/evidence helpers are not wired into a production ingestion caller. Do not create guessed snapshots, retrofit legacy provenance, seed a currency registry, or re-enable non-EGP reporting until this dependency and the separate dataset licensing/authority gate are resolved. No settlement or issuance activation.
