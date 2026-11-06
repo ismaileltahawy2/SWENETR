@@ -913,3 +913,16 @@ Inspected `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src/lib/api/comme
 5. Add tests proving the display quote path cannot modify product price, checkout totals, order currency, commission snapshots, reserves, accruals, wallets, settlement, Budget Surplus or financial reports.
 
 **Status:** storefront and transaction boundaries audited; documentation-only. No UI, FX provider, quote model, product currency, precision registry or foreign-currency activation changed.
+
+
+## 35. Customer display-currency preference dependency — 2026-11-07
+
+The owner's display requirement is an indicative equivalent in the customer's country currency, not a change to the transaction currency.
+
+- The inspected storefront currently has Arabic/English language selection, but no identified customer display-currency preference or country-to-currency profile field in the product-listing contract.
+- Language or locale must not be treated as proof of residence or currency preference. An Arabic interface does not imply EGP, and an English interface does not imply USD.
+- Before customer-facing FX display is activated, the product design must define a verified source for the customer's display currency (for example, an explicitly selected profile preference with a clear fallback). Do not infer it from IP geolocation or browser language.
+- This preference controls presentation only. It must never overwrite the merchant's listed currency, checkout/order currency, commission currency, ledger currency, settlement or payout currency.
+- If no display currency is known, or no approved fresh quote exists, show the original merchant price only.
+
+**Status:** dependency identified and documented. No profile field, geolocation, currency selector, FX lookup or transaction behavior changed. The exact preference/fallback UX remains an architecture decision for the later display feature phase.
