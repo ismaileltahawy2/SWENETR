@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
@@ -19,14 +20,7 @@ function listedPriceMinor(priceMinor: number): number {
   return priceMinor;
 }
 function money(minor: number, currency = "EGP") {
-  if (currency !== "EGP") {
-    return `${currency} ${minor.toLocaleString("ar-EG")} (وحدة صغرى؛ دقة غير موثقة)`;
-  }
-  return new Intl.NumberFormat("ar-EG", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(minor / 100);
+  return formatMerchantListedPrice(minor, currency, "ar-EG");
 }
 function orderAmount(order: {
   total_minor: string;
