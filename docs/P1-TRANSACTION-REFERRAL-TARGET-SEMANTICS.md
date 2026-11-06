@@ -219,7 +219,7 @@ This confirms that the current resolver, planner, snapshot builder, path materia
 
 No schema or runtime change follows from this trace. The owner decision remains necessary before changing nullability or writing transaction-referral reward rows.
 
-## 14. Candidate target mapping matrix for owner review — 2026-11-02 22:23 UTC
+## 14. Historical candidate target mapping matrix — superseded by owner decision 2026-11-05
 
 The following matrix makes the proposed scalar mapping concrete. It is a **candidate only**, not an approved policy or implemented schema:
 
@@ -227,12 +227,12 @@ The following matrix makes the proposed scalar mapping concrete. It is a **candi
 |---|---|---|---|
 | A is original/source on A→B | A, once | B (first outgoing hop receiver) | A as source on hop 1 |
 | B receives A→B and sources B→C | B, once | C (first outgoing hop receiver for B) | B as receiver on hop 1 and source on hop 2 |
-| C receives B→C and is terminal | C, once | NULL (no outgoing hop) | C as receiver on hop 2 |
+| C receives B→C and is terminal | No reward row; terminal executor excluded | No new target row | C remains receiver evidence on hop 2 |
 | One merchant appears in multiple source/receiver roles | One row due existing unique key | First outgoing receiver in sequence, if any; otherwise NULL | One immutable row per exact hop/role |
 | No verified route and no route intent/snapshot | No horizontal beneficiary rows | No target row | Empty route-participant set; transaction component follows the approved no-attribution surplus path |
 | Route intent/snapshot exists but fulfillment evidence is incomplete | No settlement | No target row | Fail closed; do not convert missing evidence into no-attribution |
 
-The proposal preserves the approved horizontal pool: one equal share per distinct merchant in the union of the original merchant and all receiving merchants evidenced in the fulfilled order's immutable route. The child role ledger is explanatory evidence, not an additional financial destination; it must not duplicate the equal-share amount.
+The latest approved horizontal pool is one equal share per distinct source/original merchant that referred the sale onward. The final receiving/executing merchant is excluded from the reward cohort. The child role ledger preserves every source/receiver role, including the terminal executor, but is not an additional financial destination.
 
 Open design questions that still require owner confirmation:
 1. Is the direct receiving merchant of the beneficiary's first outgoing hop the intended meaning of the legacy scalar field?
@@ -244,7 +244,7 @@ No schema migration, nullability change, target writer, or payout behavior is im
 
 ## 15. Owner decision and implementation checkpoint — 2026-11-03
 
-**Original owner approval (2026-11-03):** the scalar target means the direct receiving merchant on the beneficiary's first outgoing hop in the exact fulfilled order snapshot. **Latest owner correction (2026-11-05):** only merchants that source/refer a subsequent hop are horizontal beneficiaries; the final executing merchant is excluded from reward entitlement. For A→B→C, A targets B and B targets C; C receives no horizontal reward. The immutable child ledger still records every source/receiver role for every exact hop. Historical terminal reward rows with NULL targets remain unchanged.
+**Original owner approval (2026-11-03):** the scalar target means the direct receiving merchant on the beneficiary's first outgoing hop in the exact fulfilled order snapshot. **Latest owner correction (2026-11-05):** only merchants that source/refer a subsequent hop are horizontal beneficiaries; the final executing merchant is excluded from reward entitlement. For A→B→C, A targets B and B targets C; C receives no horizontal reward. The immutable child ledger still records every source/receiver role for every exact hop. Historical terminal reward rows with NULL targets remain unchanged. Migration 0155 enforces that the v2 beneficiary list equals the distinct source merchant set.
 
 ### Implementation added on stacked branch `feat/transaction-referral-target-next-hop-20261103`
 
