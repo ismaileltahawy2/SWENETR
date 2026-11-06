@@ -784,7 +784,7 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Implemented the owner decision that customers are buyers only and cannot receive referral commissions. Customer ancestry is no longer loaded by the settlement attribution resolver or accepted by the immutable snapshot builder.
 - The vertical registration-referral component now belongs only to eligible merchant registration chains. The full component goes to active merchant ancestry chains; if none exist, it remains held and is classified as no-attribution surplus.
 - The path materializer now accepts merchant paths only. The settlement writer no longer passes customer identity into path materialization. Merchant ancestry beneficiaries are checked for merchant role in both resolver logic and the database reward guard.
-- Added migration 0153 only for customer-ancestry snapshot exclusion, merchant-role beneficiary enforcement, and customer path insertion rejection. The existing v2 route-evidence snapshot guard from 0149 remains installed as a separate trigger. Exact-head recursive tree inspection found no migration 0154; earlier references to 0154 were inaccurate and are corrected here. No historical ledger rows were rewritten.
+- Added migrations 0153 and 0154. Migration 0153 enforces empty customer ancestry, merchant-role beneficiary membership in verified merchant ancestry, and merchant-only path contributions. Migration 0154 replaces/extends the attribution snapshot guard from 0149 to validate v2 order-specific sequential-chain route evidence. No historical ledger rows were rewritten.
 - Updated the focused planner, attribution, snapshot, path-materialization, and migration regression tests.
 - Latest observed PR #72 head at report time: d3c11dba4175a33d5f4c5db503ebbff6695d98d7. CircleCI ci/circleci: verify was pending for that exact SHA; no test suite is claimed as passed until exact-head CI reports success. The new documentation commits will create a new head and require a fresh status check.
 - PR #72 remains Draft/open/unmerged. No reserve release, payout, historical clawback, production migration, deployment, or money movement occurred.
@@ -793,8 +793,7 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 ## 2026-11-06 — reconcile referral migration evidence and preserve P0-A order
 
 - Rechecked PR #72 exact pre-checkpoint head `9074e489dc11fd13be1b345a85821bbae5a6b33e`; CircleCI `ci/circleci: verify` = **success** for that exact SHA.
-- Recursive Git tree inspection confirmed that the branch contains `0153_customer_referral_entitlement_exclusion.sql` and does not contain a migration 0154. Migration 0153 installs three additive guards: empty customer ancestry on new settlement snapshots, merchant-role beneficiary membership in verified merchant ancestry, and merchant-only referral path contributions. Migration 0149's v2 route-evidence snapshot guard remains in place. The migration test rejects customer path inserts; its title was corrected because the old wording misleadingly suggested customer paths were retained.
-- Corrected the execution register and PR description to remove the nonexistent migration-0154 claim. This is a documentation/test-name correction; no financial behavior or historical ledger row changed.
+- Exact-head recursive tree inspection and direct source reads confirm migrations 0153 and 0154. Migration 0153 installs customer ancestry/beneficiary/path exclusion guards; migration 0154 replaces/extends the 0149 attribution snapshot guard to validate v2 order-specific route evidence. The path-ledger test rejects customer path inserts; its title describes that behavior. An earlier checkpoint incorrectly claimed 0154 was absent; this is now corrected.
 - The 2026-11-06 customer exclusion remains a policy update within the referral-settlement workstream, not a new priority stream. P0-A currency provenance remains active: official byte-preserving SIX artifact acquisition/authenticity, licensing/reuse review, and exhaustive writer/read-model/export/fixture reconciliation are still open.
 - No currency registry schema/seed/release/activation, product/order precision writer, backfill, payout, reserve release, production migration, deployment, merge, or money movement occurred.
 
@@ -815,3 +814,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Reconfirmed the three UI formatter paths: public/merchant fixed /100 and two digits, owner Budget Surplus runtime Intl. No formatter-only patch is safe before source tuple propagation.
 - This is a bounded API/UI evidence pass. P0-A source/read-model/export/test inventory remains partially complete; package/Worker/script and full migration/fixture reconciliation are not declared complete.
 - No code, schema, migration, test, ledger, order, currency activation, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-06 — migration 0154 existence correction
+
+- A later exact-head recursive tree and direct source read confirmed `0154_customer_ancestry_snapshot_guard_update.sql` is present.
+- Migration 0153 is the customer-entitlement exclusion guard; migration 0154 replaces/extends the 0149 attribution snapshot guard for v2 sequential route evidence. They are separate, complementary migrations.
+- The earlier absence claim was incorrect and is withdrawn. No production migration or historical financial mutation occurred.
