@@ -345,3 +345,15 @@ First-party sources:
 - Unicode License V3 for cldr-core data files: https://github.com/unicode-org/cldr-json/blob/main/cldr-json/cldr-core/LICENSE
 
 No CLDR data was copied into SWENETR, no source was activated, and no code/schema/financial/deployment behavior changed during this evaluation.
+
+
+### CLDR 49 release pin — provenance follow-up (2026-11-07)
+
+The official Unicode CLDR release index identifies CLDR 49 as released on 2026-10-22 and lists the stable Git tag release-49. The official GitHub release page identifies tag release-49 at commit 96e54b2 (verified release signature). The Unicode download archive publishes cldr-common-49.zip and a SHA-512 hashes directory. Therefore any future evaluation must use the immutable CLDR 49 release/tag, not the mutable main branch or latest-development snapshot. The release package's official SHA-512 manifest must be captured and checked at the time of retrieval before importing any data; no checksum is asserted in this note because the manifest contents were not retrieved here.
+
+The official CLDR 49 release note says its data was updated to the most recent versions of external standards and data sources, including ISO 4217. That supports currency-metadata freshness as a presentation candidate, but it does not transform CLDR into the ISO 4217 Maintenance Agency or remove the documented display-vs-accounting distinction.
+
+Additional provenance sources:
+- CLDR 49 official release note: https://cldr.unicode.org/downloads/cldr-49
+- CLDR 49 official archive and hashes directory: https://www.unicode.org/Public/cldr/49/
+- Signed GitHub release/tag: https://github.com/unicode-org/cldr/releases/tag/release-49
