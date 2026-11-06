@@ -3,8 +3,9 @@
  *
  * EGP is the only currently activated commerce currency. Never expose an
  * unverified foreign-currency minor-unit integer as if it were a major price.
- * A foreign-currency amount becomes displayable only after its precision
- * release and product-display quote path are approved and implemented.
+ * The current formatter suppresses all foreign-currency amounts. A future
+ * original-currency display requires an approved precision release; showing a
+ * converted equivalent additionally requires a separate display-only quote.
  */
 export function formatMerchantListedPrice(
   amountMinor: number,
