@@ -230,3 +230,18 @@ This section supersedes earlier UI inventory wording that described non-EGP pric
 - The only approved FX scope is a future indicative equivalent beside the merchant's original listed price. It must be explicitly labelled, sourced, freshness-checked, and isolated from transaction/financial data. On missing/stale/unsupported/legal-uncleared quotes, show the original listed price only.
 
 No FX provider, precision release, registry seed, or foreign-currency activation is approved by this correction.
+
+
+## 2026-11-07 — Current storefront and runtime precision boundary
+
+This section supersedes earlier references in this document to the former `getCurrencyMinorDigits` export or to any reporting/comparison conversion writer as a possible product-display dependency.
+
+- The runtime helper is now named `getRuntimeCurrencyFractionDigits`; it exposes runtime Intl formatting metadata only. It is not a licensed ISO 4217 registry, not a stable accounting precision contract, and not sufficient to display an unapproved foreign-currency merchant amount.
+- Current storefront formatting continues to display approved EGP values and suppresses unapproved foreign-currency minor-unit values rather than guessing their major-unit scale.
+- No customer display-currency preference, FX provider, display quote cache/read model, or foreign-currency product-price equivalent is implemented.
+- The retired `reporting` and `comparison` writers and the legacy `currency_conversions` table must not be reused. A future display quote must be a separately designed, read-only presentation capability with explicit source, pair, rate method, observation/fetch timestamps, freshness state, and legal reuse clearance.
+- FX display data must never modify merchant-listed price, checkout amount, order currency, commission basis, reserves, wallets, accruals, reports, settlement, payout, or TAHAWY records.
+
+Until the precision source and its reuse rights, display-currency preference, pair coverage, freshness rules, and isolated quote model are approved and tested, the only supported storefront behavior is the original merchant price in its approved currency, or a clear unavailable state where precision is not approved.
+
+This is a documentation clarification; no storefront behavior or transaction policy changed.
