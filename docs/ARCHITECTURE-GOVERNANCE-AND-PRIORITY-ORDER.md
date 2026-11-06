@@ -131,3 +131,19 @@ Continue core commerce, user-facing owner/merchant/customer modules, integration
 The current P0 commerce slice now includes exact Association TAHAWY child-ledger conservation in both the final fulfillment guard and the read-only fulfilled-order retry path. The implementation and regression tests passed CircleCI on `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`.
 
 **Next ordered task:** isolated D1 concurrency and ambiguous-response testing for two simultaneous fulfillment requests on one accepted order. Required result: one allocation, one `commission_allocated` event, four exact component accruals, one fulfilled transition, and no duplicate or partially committed child-ledger entries. Until this is proven, record live concurrency as unverified. No deployment, production data mutation, payout, reserve release, or settlement is authorized by this test work.
+
+## P0-A task 1 completion record — TAHAWY source-to-UI inventory — 2026-11-06
+
+Repository inspection is recorded in `docs/TAHAWY-SOURCE-TO-UI-INVENTORY.md`. The inventory covers exact TAHAWY arithmetic, four commission component accruals, Association rewards, Budget Surplus TAHAWY, the aggregation book, account-scoped API functions, and inspected dashboard/developer route consumers.
+
+Confirmed constraints and gaps:
+- The aggregation book currently accepts only Association TAHAWY and registration-tree reward source types; it does not support direct source claims from the project or transaction-referral commission components.
+- The claim writer is deliberately restricted to EGP with two minor digits. This is fail-closed behavior while authoritative currency precision metadata is unavailable; do not generalize it.
+- The account status reader groups by currency context but fails closed when FX provenance is present because FX-aware aggregation is not implemented.
+- The direct-live-currency choice is explicitly rejected by the current writer. There is no complete account-level cash settlement writer.
+- No dedicated SWENETR wallet/issuance ledger or connected user wallet UI was identified. The owner-only developer page is a Budget Surplus report, not an account wallet.
+- The aggregation helper's historical planned SWENETR ratio is not a reconciled denomination. Any derived units remain planning-only; threshold choice, issuance, trading, and cash settlement remain disabled.
+
+**P0-A task 1 status:** source inventory documented; exact-head CircleCI for the inventory and register commits is pending at this record. This is not production verification.
+
+**Next dependency-ready task — P0-A task 2:** trace every source writer and every currency-precision metadata provider into the TAHAWY source rows. Reconcile the existing EGP-only guard with the authoritative currency precision registry plan, identify missing immutable minor-digit snapshots at each source, and add tests for mixed currencies and precision contexts before any multi-currency write support. Keep source-type eligibility (project share and transaction-referral components) explicitly unresolved until the approved wallet policy mapping is reconciled; do not infer eligibility or alter balances.
