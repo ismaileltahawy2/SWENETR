@@ -2186,3 +2186,21 @@ The other 16 server functions are account/session, merchant directory, public co
 - `src/routes` contains storefront, merchant dashboard, and owner Budget Surplus display surfaces already inventoried. No dedicated CSV/XLSX/export route was found in the inspected route set or the 26-function commerce API. This bounded result does not rule out external integrations or uninspected generated/operational consumers.
 
 **Disposition:** this closes the bounded server-entrypoint/root-script/package/export-route pass only. The repository-wide P0-A matrix is still not complete: every remaining money-bearing module caller, migration/trigger relationship, financial fixture, and all read-model/export consumers must still be reconciled before a coordinated schema change. No code, schema, migration, financial record, or runtime behavior changed.
+
+
+## 2026-11-06 — structured tail review of migrations 0150–0155
+
+A recursive exact-head tree audit now counts **159 numbered SQL migration files** through 0155. The six known duplicate prefixes remain unchanged: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, and 0123×2. This is a targeted structured review of the latest six migrations, not a full AST review of all 159 files.
+
+| Migration | Monetary/precision impact | Integrity contract |
+|---|---|---|
+| 0150 transaction referral target/route roles | Rebuilds the transaction-referral reward target contract and adds append-only route-role evidence; no currency minor-digit or definition-release tuple | Exact beneficiary/target and per-hop role evidence, reserve reclassification and immutable reward facts |
+| 0151 commission rate 250bp | Adds commission_rate_basis_points and commission_rate_version; validates commission_minor against gross minor units and the immutable 100bp/250bp rate. This is a rate-version snapshot, **not** currency precision provenance | Rate/version pair must agree; commission amount must match the rounded gross × basis-points formula; rate snapshot immutable |
+| 0152 TAHAWY claim source | No new amount/precision columns | TAHAWY claim must resolve to the exact held referral_tree_reward or association_reward_tahawy and exact beneficiary/account; cancelled/reversed/mismatched sources fail |
+| 0153 customer referral exclusion | No new amount/precision columns | New settlement snapshots have empty customer ancestry; tree reward beneficiaries must be verified merchant ancestry; path contributions reject customer paths |
+| 0154 v2 route snapshot guard update | No new amount/precision columns | Replaces/extends the 0149 snapshot guard to validate exact order/allocation/chain/hop/terminal product+merchant evidence; customer ancestry remains separately rejected by 0153 |
+| 0155 terminal executor exclusion | No new amount/precision columns | v2 horizontal beneficiary set must equal the distinct source/original merchants in route participants; rejects terminal executor injection, duplicate/missing/unexpected IDs, and malformed arrays |
+
+**P0-A conclusion:** migration 0151 does not solve currency precision. It snapshots commission rate (100/250 basis points) independently of the component split, while the immutable currency tuple (currency_code, minor_digits, definition_release_id) remains absent from product/order/commission descendants. Migrations 0152–0155 add financial entitlement and evidence guards but no currency precision lineage. The full 159-file monetary-column/trigger/parent-child review remains open.
+
+Exact PR #72 head at this review: e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550; CircleCI ci/circleci: verify = success. No migration was executed against production; no currency registry, precision tuple, activation, or backfill was added.

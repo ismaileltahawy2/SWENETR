@@ -858,3 +858,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Removed the obsolete planner regression expecting a customer-path contribution; customer path remains zero/empty.
 - Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`.
 - PR #72 remains Draft and unmerged. No historical reward or balance was rewritten; no payout, reserve release, production migration, or deployment occurred.
+
+
+## 2026-11-06 — migration inventory extended through 0155
+
+- Recursive tree count is now 159 numbered SQL migrations through 0155; the six known duplicate numeric prefixes are unchanged.
+- Reviewed migrations 0150–0155 directly. 0151 is commission-rate provenance only (100/250 basis points), not currency precision provenance. 0152 is a held-source TAHAWY claim guard. 0153–0155 are customer entitlement exclusion, v2 route snapshot validation, and terminal-executor exclusion.
+- The full structured review of all 159 SQL migrations remains incomplete; this is a targeted tail audit. Currency tuple propagation is still absent and no precision migration is authorized.
+- Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550: CircleCI ci/circleci: verify = success.
+- No production migration, registry activation, historical backfill, payout, reserve release, or deployment occurred.

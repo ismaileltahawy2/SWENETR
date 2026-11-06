@@ -3959,3 +3959,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Updated planner, attribution, snapshot, route-role, one-hop, A→B→C, and migration tests. Added writer-level SQLite coverage proving customer registration ancestry is ignored while verified merchant ancestry receives the vertical reward. Removed the stale planner test that still expected a customer path contribution.
 - Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`.
 - PR #72 remains Draft/open/unmerged. No historical reward row or balance was rewritten; no payout, reserve release, production migration, or deployment occurred.
+
+
+## 2026-11-06 — migration tail review through 0155
+
+- Exact recursive tree count: 159 numbered SQL migrations through 0155; known duplicate prefixes remain 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2.
+- Directly reviewed 0150–0155. 0151 adds only the 100bp/250bp commission-rate basis-point/version snapshot and gross-fee validation; it does not add currency minor digits or definition-release lineage. 0152 guards TAHAWY claims against exact held source and beneficiary. 0153–0155 enforce customer exclusion, v2 route evidence, and source-only horizontal beneficiaries.
+- No complete AST or trigger-interaction review of all 159 migrations is claimed. P0-A remains open for full monetary-column/trigger/parent-child classification and reconciliation with all writers/read models/fixtures.
+- Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550: CircleCI ci/circleci: verify = success.
+- No currency precision schema, registry seed/release, activation, backfill, production migration, payout, reserve release, or deployment occurred.

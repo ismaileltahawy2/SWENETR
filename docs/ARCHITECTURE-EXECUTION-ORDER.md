@@ -560,3 +560,8 @@ The customer-only buyer policy now has direct database regression assertions in 
 ## 2026-11-06 — latest horizontal referral policy correction verified
 
 The 2026-11-05 owner rule excluding the final executing merchant is now enforced in the branch: only distinct route source merchants are horizontal beneficiaries; terminal executor remains in route evidence and merchant ancestry for the separate vertical component. Migration 0155 enforces the exact source-only beneficiary set. The planner, attribution resolver, snapshot builder, tests, and held writer use this rule. Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6` reports CircleCI success. This is a policy correction within the existing referral-settlement workstream, not a new priority stream; P0-A currency provenance remains the next architecture priority. No merge, production migration, payout, or reserve release.
+
+
+## 2026-11-06 — P0-A migration count refreshed
+
+The branch now contains 159 numbered SQL migrations through 0155 (the earlier 155-file inventory ended at 0151). The known duplicate prefixes remain 0116, 0117, 0118, 0119, 0122, and 0123. Migrations 0150–0155 received a targeted trigger/amount-contract review; no currency minor-digit or immutable definition-release tuple was added in this tail. Continue the full structured 159-file monetary-column/trigger/parent-child review before any currency schema proposal. Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550 has CircleCI success. This remains the next P0-A priority; no currency release, migration, activation, or backfill occurred.
