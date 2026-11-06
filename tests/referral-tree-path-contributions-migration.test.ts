@@ -254,7 +254,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
     })).toThrow();
 
     expect((db.query(`SELECT COUNT(*) AS count FROM referral_tree_reward_path_contributions
-      undefined`).get() as {count:number}).count).toBe(1);
+      WHERE aggregate_reward_id='path-aggregate-reward'`).get() as {count:number}).count).toBe(1);
     expect((db.query(`SELECT SUM(amount_minor) AS amount FROM referral_tree_reward_path_contributions
       WHERE aggregate_reward_id='path-aggregate-reward'`).get() as {amount:number}).amount).toBe(200);
 
@@ -263,9 +263,9 @@ test("path ledger retains customer and merchant contributions under one aggregat
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='path-settlement'").get() as {status:string}).status)
       .toBe("committed");
 
-    expect(() => db.query("UPDATE referral_tree_reward_path_contributions SET amount_minor=99 undefined").run())
+    expect(() => db.query("UPDATE referral_tree_reward_path_contributions SET amount_minor=99 WHERE id='path-merchant'").run())
       .toThrow(/facts are immutable/);
-    expect(() => db.query("DELETE FROM referral_tree_reward_path_contributions undefined").run())
+    expect(() => db.query("DELETE FROM referral_tree_reward_path_contributions WHERE id='path-merchant'").run())
       .toThrow(/append-only/);
   } finally {
     db.close();
