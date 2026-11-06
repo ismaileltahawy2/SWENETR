@@ -143,3 +143,16 @@ The UI should show the original merchant amount as the primary value and the app
 - A read-only customer view may consume a cached quote, but cache population itself is a separate display-only write path with a narrowly scoped schema/API and no ledger privileges.
 
 **Status:** design proposal; no cache schema, provider client, freshness threshold, source activation, or user-facing quote has been implemented or approved.
+
+## 2026-11-07 — Current activation and source-approval gate
+
+This section clarifies the distinction between an owner-approved purpose and an approved production implementation.
+
+The owner-approved purpose is limited to a secondary, indicative customer display of the merchant's original foreign-currency product price in an explicitly selected customer display currency. This does not approve any particular FX source or provider, does not approve rate ingestion/cache persistence, and does not approve non-EGP product creation or ordering.
+
+Current source disposition:
+- CBE official rates are the preferred EGP factual candidate only if the exact customer-display reuse and automated access terms are cleared. That legal clearance is still open.
+- Frankfurter v2 is a zero-cost evaluation candidate, not a production source. Its blended USD/EGP sample is not an acceptable substitute for the CBE official series where the latter is required.
+- No production FX source, quote cache, provider client, API credential, or display feature is activated.
+
+Until source rights, pair coverage, freshness policy, customer preference storage, and a separate display-only read path are approved and tested, the storefront must continue showing the original merchant price/currency only. The display path must not reuse the comparison-purpose financial conversion writer.
