@@ -269,3 +269,10 @@ Precision approval and FX quote availability are separate gates:
 - Until precision itself is approved, the current formatter continues to suppress the foreign minor-unit integer.
 
 No foreign-currency display behavior is activated by this clarification.
+
+
+### Formatter contract required before foreign original-price display
+
+The current `formatMerchantListedPrice(amountMinor, currency, locale)` contract has no precision-release input and intentionally hardcodes the active EGP scale (`/ 100`, two fraction digits). It must not be generalized by calling runtime `Intl` to guess foreign minor digits.
+
+Before enabling an original foreign-currency price, introduce a server-validated display input carrying the authenticated `currency`, `minorDigits`, and canonical `precision_release_id` tuple. The formatter may use those supplied, approved digits for decimal scaling and localized formatting; it must not resolve or authorize precision itself. A converted equivalent remains a separate optional quote input and may never feed financial calculations.
