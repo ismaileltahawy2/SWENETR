@@ -1176,3 +1176,15 @@ The canonical transaction precision tuple is:
 `currency` + `currency_minor_digits` + `precision_release_id`
 
 The older `currency_definition_release_id` wording in `CURRENCY-PRECISION-CONTRACT.md` has been replaced. This is a naming clarification only; no migration, schema column, registry, data backfill, or activation was created. Historical records without an authenticated release remain `legacy_unknown`.
+
+
+## 49. Repository test-suite stale FX assertion audit — 2026-11-07
+
+A repository-wide scan of the checked-in `tests/*.test.ts` files for the retired writer/service and former runtime precision helper found one stale static assertion in `tests/commerce-security.test.ts`. It still expected the disabled fulfilled-order reporting service to retry historical conversions and resolve source/target digits through the former `getCurrencyMinorDigits` helper.
+
+- Replaced that assertion with the current contract: the service throws immediately and contains no historical retry lookup, runtime precision helper, database query, conversion table, or rate-snapshot access.
+- The separate API endpoint test continues to assert no order lookup, no DB acquisition, and no financial conversion writes.
+- The writer-specific suite now covers reporting/comparison pre-DB rejection, settlement/unknown-purpose rejection, and read-only historical lookup only.
+- The full scan found no other test-file references asserting that the retired reporting service or new comparison/reporting writes remain operational. The runtime precision helper remains tested only as diagnostic metadata.
+
+**Evidence:** commit `6798ced70dec4994c7441ee70fa7e9f74bf811df` passed CircleCI: https://app.circleci.com/workflow/e9ccad1a-c487-4cab-8645-a3ff5354162c/job/03898331-3c4d-4914-9e3f-079e4cfa49d0. No local Bun test execution is claimed.
