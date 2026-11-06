@@ -791,11 +791,11 @@ The approved horizontal rule remains: prior participating merchants on the verif
 
 ## Owner clarification — vertical and horizontal referral subpaths — 2026-11-05
 
-The owner confirmed two independent referral mechanisms: vertical referral = 20% (10% merchant path + 10% customer path) and horizontal referral = 20% (10% merchant path + 10% customer path). Within each mechanism, if one subpath is absent its share is reassigned to the other available subpath; if neither subpath has an eligible beneficiary, that mechanism's 20% goes to SWENETR Budget Surplus. Reallocation never crosses between vertical and horizontal mechanisms. Invalid or incomplete evidence is not confirmed absence and remains held for review.
+**Historical policy draft — SUPERSEDED on 2026-11-06.** The earlier four-subpath proposal split the horizontal 20% mechanism between merchants and customers. The controlling owner clarification is now merchant-only horizontal attribution: customers receive no horizontal transaction-referral commission for sharing links, recommending products, or suggesting purchases. Preserve this paragraph as decision history only; do not implement its horizontal-customer subpath.
 
-The vertical chain uses descending entitlement weights: each lower level receives half the immediately higher level (1:1/2:1/4… from root to leaf). The current splitter uses the opposite direction and requires correction. The horizontal merchant route is shared equally among eligible prior participating merchants, with the final executing merchant excluded. The horizontal customer subpath must be evidenced independently.
+The controlling model is exactly three paths: vertical merchant registration ancestry, vertical customer registration ancestry, and horizontal merchant stockout-rescue order journey. The vertical chain uses descending entitlement weights: each lower level receives half the immediately higher level (1:1/2:1/4… from root to leaf). Horizontal rewards are shared equally among eligible prior participating merchants, excluding the final executing merchant. An absent merchant route affects only the horizontal mechanism; unverified evidence remains held. The two 20% mechanisms remain independent and cannot transfer value between them.
 
-Implementation audit found only customer registration ancestry and horizontal merchant-route attribution in the current code; merchant-vertical and customer-horizontal evidence streams are not yet implemented. The current V2 helper incorrectly transfers value between the two 20% mechanisms, and migration 0157 requires that superseded V2. Existing immutable rows remain unchanged. A corrected append-only policy version, four-subpath evidence model, writer/replay guards and tests are required before new production allocations. No production migration, payout, settlement or restatement is authorized.
+The historical V2 compatibility path and rows retain their original interpretation. V3's pure evidence contract and planner now model the three controlling paths, but V3 financial persistence/writer/replay activation remains blocked pending the documented migration, role-provenance and P0 acceptance gates. No production migration, payout, settlement or restatement is authorized.
 
 
 ### Owner clarification — vertical direction and horizontal attribution — 2026-11-05
@@ -807,7 +807,7 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 
 ## P0-A — FX and gold source selection checkpoint — 2026-11-06
 
-The technical source recommendation is recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`: Xe Currency Data API is the preferred candidate for a no-cost, bounded reference-rate evaluation; CBE's official exchange-rate series is the Egyptian reference candidate; LBMA Gold Price is licence-gated; Open Exchange Rates is a comparison candidate whose free plan is not assumed eligible for business software. This is a candidate architecture, not a production source approval and not proof of relative accuracy.
+The technical source recommendation is recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`: Frankfurter API v2 is the preferred zero-cost commercial daily reference-rate evaluation candidate; Xe is retained as a premium comparator; CBE's official exchange-rate series is the separate Egyptian reference lane; LBMA Gold Price is licence-gated; OER's free plan is not assumed eligible for business software. This is a candidate architecture, not a production source approval and not proof of relative accuracy.
 
 No provider account, API key, licence, paid plan, snapshot-ingestion writer, registry seed, or financial integration has been created. The existing non-EGP reporting target restriction remains active. Reference FX is not settlement FX. The historic deal-local → gold → cross-rate fallback decision is preserved and not silently changed; its implementation safety requires a separate explicit review.
 
@@ -828,3 +828,8 @@ The V3 pure evidence contract, planner, and regression tests now reject a `horiz
 ## 2026-11-06 — FX source cost-fit correction
 
 After checking Frankfurter's first-party API and licence terms, Frankfurter v2 is now the first **zero-cost commercial reference-rate evaluation candidate**. Its provider states daily 239-currency coverage from 108 central-bank/official sources, commercial use of its blended feed, no API key, and local caching; its EGP page lists 28 providers. It also warns of delayed/missing/revised data, no warranty, and underlying provider terms. Xe is retained as a premium comparison option, not the default zero-cost path. Neither source is approved for settlement or production until sample accuracy, provenance, licensing, precision and ingestion controls are verified. CBE official EGP rates remain a separate authoritative reference lane. No provider is connected and no paid spend is authorized.
+
+
+## Master-plan consistency correction — 2026-11-06
+
+The earlier four-subpath referral wording above is explicitly historical and superseded by the three-path merchant-only horizontal decision. No customer horizontal attribution or sharing commission is permitted. The earlier Xe-first FX checkpoint is superseded by the Frankfurter-first zero-cash evaluation correction; see the current FX source-selection document and execution register. No runtime behavior, financial record, migration, or deployment changed in this documentation correction.
