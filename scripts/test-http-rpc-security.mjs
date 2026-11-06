@@ -103,7 +103,7 @@ try {
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
       !config.includes('"database_name": "' + expectedConfigName + '"') ||
       !config.includes('"database_id": "' + expectedDatabaseId + '"') ||
-      !config.includes('"main": "dist/server/index.js"') ||
+      !config.includes('"main": "scripts/http-rpc-race-worker.mjs"') ||
       !config.includes('"binding": "DB"') ||
       !config.includes('"directory": "./dist/client"')) {
     throw new Error("Refusing HTTP RPC test: D1 config is not the expected local-only test configuration.");
