@@ -1237,4 +1237,4 @@ After the retired writer was reduced to a permanent fail-closed boundary, `src/l
 
 Added a module-level deprecation warning: do not use these helpers for new financial conversion, settlement, or storefront display. A future display-only quote path must define its own read-only data contract and must not depend on legacy `currency_conversions` identities or writer validation.
 
-This is a scope/documentation safeguard only; no conversion rows, FX snapshots, order records, or financial behavior changed.
+This is a scope/documentation safeguard only; no conversion rows, FX snapshots, order records, or financial behavior changed. The module deprecation commit `f911c864edb4fdcdc11dfb5ea3289a9361554140` passed CircleCI (https://app.circleci.com/workflow/a1f8de4e-14fc-4324-ba5e-c45e5b6b8ab5/job/1ae4f406-41b2-4b23-a165-7c26301d5643).
