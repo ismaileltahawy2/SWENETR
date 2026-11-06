@@ -753,3 +753,74 @@ test("0133/0134 preserve populated v1 commission history and create preview-only
     legacyDb.close();
   }
 });
+
+
+test("0159 blocks FX metadata on new TAHAWY claims without rewriting historical claims or blocking reversals", () => {
+  const guardDb = new Database(":memory:");
+  try {
+    guardDb.exec(`
+      CREATE TABLE tahawy_aggregation_book_entries (
+        id TEXT PRIMARY KEY,
+        entry_kind TEXT NOT NULL,
+        source_fx_snapshot_id TEXT,
+        source_fx_rule_version TEXT,
+        source_fx_rate_source TEXT,
+        source_fx_effective_at TEXT,
+        source_fx_context TEXT
+      )
+    `);
+    guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id, entry_kind, source_fx_snapshot_id, source_fx_rule_version,
+        source_fx_rate_source, source_fx_effective_at, source_fx_context
+      ) VALUES (?, 'claim', ?, ?, ?, ?, ?)
+    `).run(
+      "historical-fx-claim",
+      "historical-snapshot",
+      "historical-fx-rule",
+      "historical-source",
+      "2026-10-01T00:00:00Z",
+      "legacy-historical-context",
+    );
+
+    const historicalBefore = guardDb.query(
+      "SELECT * FROM tahawy_aggregation_book_entries WHERE id='historical-fx-claim'",
+    ).get();
+    const migration = readFileSync(
+      join(migrationDirectory, "0159_tahawy_aggregation_new_claims_no_fx.sql"),
+      "utf8",
+    );
+    guardDb.exec(migration);
+
+    expect(guardDb.query(
+      "SELECT * FROM tahawy_aggregation_book_entries WHERE id='historical-fx-claim'",
+    ).get()).toEqual(historicalBefore);
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id, entry_kind, source_fx_context
+      ) VALUES ('new-fx-claim', 'claim', 'EGP/USD:display')
+    `).run()).toThrow(/new TAHAWY aggregation claims cannot use FX evidence/);
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries (id, entry_kind)
+      VALUES ('new-fx-free-claim', 'claim')
+    `).run()).not.toThrow();
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id, entry_kind, source_fx_snapshot_id, source_fx_context
+      ) VALUES ('historical-fx-reversal', 'reversal', 'historical-snapshot', 'legacy-historical-context')
+    `).run()).not.toThrow();
+
+    expect(guardDb.query(
+      "SELECT id FROM tahawy_aggregation_book_entries ORDER BY id",
+    ).all()).toEqual([
+      { id: "historical-fx-claim" },
+      { id: "historical-fx-reversal" },
+      { id: "new-fx-free-claim" },
+    ]);
+  } finally {
+    guardDb.close();
+  }
+});
