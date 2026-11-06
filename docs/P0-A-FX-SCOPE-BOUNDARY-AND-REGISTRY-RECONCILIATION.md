@@ -1218,3 +1218,14 @@ Recomputed the migration inventory from the current branch rather than carrying 
 - The migration runner sorts filenames lexicographically. Existing duplicate filenames are distinct and must not be renamed or consolidated as part of this currency work.
 
 Migration 0160 was added as a new unique filename after 0159. Do not backfill missing prefixes, reuse duplicate prefixes, renumber historical migrations, or change migration ordering. This inventory refresh is documentation only.
+
+
+## 52. EGP-only product and order entry regression assertions — 2026-11-07
+
+Added source-contract regression assertions in `tests/commerce-security.test.ts` for the current transaction boundary:
+
+- Product creation validates the price using the active two-digit EGP scale and hardcodes `currency='EGP'`; the client cannot submit a currency override.
+- Order placement checks `product.currency === 'EGP'` before merchant-price calculation, buyer-commission calculation, the stock-claim SQL statement, and the atomic order batch. A foreign-currency product therefore cannot reserve inventory through the normal order API.
+- Existing migration 0153/0154 tests continue to enforce the EGP buyer-paid commission snapshot and allocation linkage at SQL level.
+
+**Evidence:** the order-gate regression commit `9c700356943de606882240a33228b329274c8810` passed CircleCI (https://app.circleci.com/workflow/e728a0cd-3311-46ce-bbf4-d9b6e87ae73d/job/22e3af9d-7412-40a6-828a-9bc9e964c078). The additional product-creation assertion was included in the later test commit `bff1ac9a8d83f3116be6dd591b5365195b5ca8f7`; verify status on the current branch before treating that later assertion as independently passing.
