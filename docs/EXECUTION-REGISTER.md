@@ -3984,3 +3984,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Read all 12 route files. Only storefront/index, merchant dashboard, and owner/developer dashboard expose financial presentation; these are already inventoried. Remaining route wrappers/marketing/auth/policy/robots/sitemap files contain no currency or monetary reads.
 - No additional export/download route was found. Component-level and external consumers remain separate review scopes.
 - Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-06 — 2.5% current writer and legacy 1% boundary
+
+- Verified the new-order API uses calculateCurrentCommissionFee (250bp) and calculateFixedCommissionComponents (50/20/20/10), persisting rate basis points and rate version.
+- The 100bp / 50-40-10 calculateCommissionAllocation helper is explicitly deprecated and not used by the inspected new-order path; migration 0151 retains 100bp compatibility for legacy snapshots. No retroactive rewrite was authorized by a direct user decision, so historical records were not deleted or recalculated.
+- Currency precision provenance remains separate and absent from the new commission writer.
+- Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a: CircleCI ci/circleci: verify = success.

@@ -2226,3 +2226,15 @@ Exact PR #72 head at this pass: 6f32103147b6902a90d40cf29999220ba21e0800; Circle
 Read all 12 TypeScript route files in the exact branch tree. The only route-level financial presentation surfaces are the already inventoried storefront/index, merchant dashboard, and owner/developer dashboard. The remaining routes (about, app shell, contact, login, policies, suggestions, robots.txt, sitemap.xml, and root shell) contain no monetary formatting, currency handling, commission, TAHAWY, wallet, or ledger reads. The route files are mostly thin wrappers; no additional export/download route was found. This closes the route-file sweep only; it does not establish absence of component-level or external consumers outside the inspected pages.
 
 Exact PR #72 head at this pass: 609f9681d3196062abe6a0260296fd5781a170ad; CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-06 — active commission-rate writer verification
+
+Direct read of the current order/commission allocation path confirms:
+
+- The new-order API path calls calculateCurrentCommissionFee and calculateFixedCommissionComponents, persists the resulting 250 basis-point rate and commission-rate version, and uses the 50/20/20/10 component rule.
+- calculateCommissionAllocation remains explicitly deprecated and retains 100bp / 50-40-10 behavior for historical compatibility; it is not called by the inspected new-order path. Migration 0151 accepts 100bp and 250bp snapshots and defaults legacy rows to 100bp.
+- The user explicitly supplied 2.5% as the new rate. No direct user wording authorizing retroactive recalculation/deletion of historical 1% rows was found in the retrieved decision context. Therefore the old helper and 100bp historical snapshots are not deleted or rewritten in this pass; new orders use the current 250bp path.
+- This rate-version snapshot is independent of currency precision provenance: the writer still has no immutable currency minor_digits or definition_release_id input.
+
+Exact PR #72 head at this verification: 55e7e2ffbb669c9dff58193ac638370b53866b9a; CircleCI ci/circleci: verify = success.

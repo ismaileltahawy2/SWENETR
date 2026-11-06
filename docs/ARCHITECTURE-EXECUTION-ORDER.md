@@ -575,3 +575,8 @@ A bounded source read now covers all 40 TypeScript modules under src/lib/commerc
 ## 2026-11-06 — route surface audit checkpoint
 
 All 12 route files were read. Monetary presentation is confined to the already inventoried storefront, merchant dashboard, and owner/developer dashboard; other routes are marketing/auth/policy/utility wrappers without monetary reads. No additional export/download route was found. Component and external consumer review remains open. Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad has CircleCI success. P0-A still requires the complete 159-migration structured review and remaining component/read-model/fixture reconciliation.
+
+
+## 2026-11-06 — commission rate/legacy boundary verified
+
+The active new-order path uses the current 250bp fee calculator and the 50/20/20/10 component allocator. The old 100bp / 50-40-10 helper is deprecated and retained only for historical compatibility; no retroactive historical rewrite is authorized by an explicit user instruction in the retrieved decision context. This does not close P0-A currency precision provenance: minor_digits and definition_release_id remain absent from the writer path. Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a has CircleCI success.

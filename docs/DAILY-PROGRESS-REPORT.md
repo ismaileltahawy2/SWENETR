@@ -883,3 +883,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Completed a read of all 12 route files. Financial UI remains limited to the previously inventoried storefront, merchant dashboard, and owner/developer dashboard. No other route performs currency/commission/TAHAWY/ledger formatting; no dedicated export/download route was found.
 - This closes route-file scope only; component and external consumer inventories remain open.
 - Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-06 — commission-rate writer audit
+
+- Verified new order path uses 250 basis points and 50/20/20/10 components. The old 100bp / 50-40-10 helper is deprecated and not used for new orders; migration 0151 retains legacy 100bp snapshots.
+- No direct user instruction authorizing retroactive historical recalculation/deletion was found; historical rows were not rewritten.
+- The commission rate/version snapshot does not provide currency minor-digit or definition-release provenance.
+- Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a: CircleCI ci/circleci: verify = success.
