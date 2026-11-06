@@ -2219,3 +2219,10 @@ The exact branch tree contains 40 TypeScript modules under src/lib/commerce. A s
 **Disposition:** no additional production currency writer or export surface was found in these 18 modules. The precision-sensitive gaps remain: TAHAWY denomination is bound to an assumed minor unit without immutable currency precision/release identity; FX selection helpers do not constitute authenticated quote acquisition or settlement; the attribution resolver reads minor/TAHAWY facts without precision lineage. The full repository-wide call-site/read-model/fixture inventory remains open.
 
 Exact PR #72 head at this pass: 6f32103147b6902a90d40cf29999220ba21e0800; CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-06 — complete route-file monetary display sweep
+
+Read all 12 TypeScript route files in the exact branch tree. The only route-level financial presentation surfaces are the already inventoried storefront/index, merchant dashboard, and owner/developer dashboard. The remaining routes (about, app shell, contact, login, policies, suggestions, robots.txt, sitemap.xml, and root shell) contain no monetary formatting, currency handling, commission, TAHAWY, wallet, or ledger reads. The route files are mostly thin wrappers; no additional export/download route was found. This closes the route-file sweep only; it does not establish absence of component-level or external consumers outside the inspected pages.
+
+Exact PR #72 head at this pass: 609f9681d3196062abe6a0260296fd5781a170ad; CircleCI ci/circleci: verify = success.

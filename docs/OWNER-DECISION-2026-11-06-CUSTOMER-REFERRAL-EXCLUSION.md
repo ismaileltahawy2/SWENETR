@@ -35,7 +35,7 @@
 - Horizontal transaction referral evidence remains tied to the full ordered merchant route for the fulfilled order. The existing v2 A→B→C database-guard test verifies accepted route evidence and rejects forged, missing, reordered, unrelated-order, wrong-allocation, and wrong-chain evidence.
 - Migration 0153 enforces empty customer ancestry on new settlement snapshots, merchant-role/verified-merchant-ancestry beneficiaries, and merchant-only path contribution rows. Migration 0154 updates the v2 attribution snapshot guard introduced in 0149; both are present and complementary.
 - Added direct SQLite regression coverage: an otherwise valid v2 route snapshot is rejected if a caller injects customer ancestry; customer path contribution inserts are rejected; and a customer-role aggregate referral beneficiary is rejected at the database boundary.
-- Exact PR #72 head `6f32103147b6902a90d40cf29999220ba21e0800`: CircleCI `ci/circleci: verify = success`. This verifies the configured branch checks, not production D1 behavior.
+- Exact PR #72 head `609f9681d3196062abe6a0260296fd5781a170ad`: CircleCI `ci/circleci: verify = success`. This verifies the configured branch checks, not production D1 behavior.
 - No historical rows were rewritten or reallocated. The branch remains Draft and unmerged; no payouts, clawbacks, reserve releases, production migrations, or deployments were performed.
 
 
@@ -46,7 +46,7 @@ The final executing merchant is not a horizontal referral beneficiary. For a rou
 
 ## Exact-head verification after horizontal executor exclusion — 2026-11-06
 
-- Exact PR #72 head `6f32103147b6902a90d40cf29999220ba21e0800`: CircleCI `ci/circleci: verify = success`.
+- Exact PR #72 head `609f9681d3196062abe6a0260296fd5781a170ad`: CircleCI `ci/circleci: verify = success`.
 - Horizontal beneficiaries are now exactly distinct route source merchants; the final receiving/executing merchant is excluded. A→B→C pays A and B equally; C remains immutable route and vertical-ancestry evidence only.
 - Migration 0155 enforces source-only beneficiary membership at the v2 snapshot database boundary. Tests cover terminal-beneficiary injection rejection, source-cohort validation, one-hop A→B, and A→B→C route roles.
 - A writer-level SQLite regression seeds both merchant and customer registration ancestry and verifies that only the merchant path creates a vertical reward. Customer ancestry is not loaded into attribution or materialized.
@@ -55,4 +55,4 @@ The final executing merchant is not a horizontal referral beneficiary. For a rou
 
 ## TAHAWY path enforcement verification — 2026-11-06
 
-The pure TAHAWY referral planner now independently rejects customer ancestry and customer-side entitlements, even if a caller bypasses the normal snapshot builder. The vertical TAHAWY pool is merchant-only, with exact pool conservation and merchant-chain distribution. Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800 reports CircleCI success. This remains branch-level held accounting only; no claim payout, conversion, or live-wallet transfer occurred.
+The pure TAHAWY referral planner now independently rejects customer ancestry and customer-side entitlements, even if a caller bypasses the normal snapshot builder. The vertical TAHAWY pool is merchant-only, with exact pool conservation and merchant-chain distribution. Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad reports CircleCI success. This remains branch-level held accounting only; no claim payout, conversion, or live-wallet transfer occurred.

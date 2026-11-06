@@ -757,4 +757,4 @@ PR #72 exact head `e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550` reports CircleCI `c
 
 A second-pass audit found that the pure TAHAWY referral planner still contained the historical customer/merchant split even though new settlement snapshots and the minor-unit planner were merchant-only. The helper is now hardened independently: it rejects non-empty customer ancestry, non-zero customerTreeShareMinor, customerTreeRewards, or non-merchant path contributions; when merchant paths exist, the full exact TAHAWY vertical pool is distributed across merchant chains, otherwise it remains unearned. The former customer/merchant TAHAWY test was replaced with merchant-only conservation and forged-customer-input rejection coverage.
 
-Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success. No TAHAWY payout, conversion, or live wallet transfer occurred.
+Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success. No TAHAWY payout, conversion, or live wallet transfer occurred.

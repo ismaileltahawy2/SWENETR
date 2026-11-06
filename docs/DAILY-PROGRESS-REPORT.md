@@ -876,3 +876,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success.
 - Reviewed the remaining 18 of 40 commerce modules. No additional production currency writer was found; the TAHAWY unit helper still assumes a minor unit without immutable precision/release identity, and FX helpers only select/check quote evidence.
 - P0-A full SQL/caller/read-model/export/fixture inventory remains incomplete. No currency registry, precision migration, activation, backfill, payout, reserve release, or deployment occurred.
+
+
+## 2026-11-06 — route-file display inventory
+
+- Completed a read of all 12 route files. Financial UI remains limited to the previously inventoried storefront, merchant dashboard, and owner/developer dashboard. No other route performs currency/commission/TAHAWY/ledger formatting; no dedicated export/download route was found.
+- This closes route-file scope only; component and external consumer inventories remain open.
+- Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success.

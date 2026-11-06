@@ -3977,3 +3977,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success.
 - Bounded read of the remaining 18 of 40 src/lib/commerce modules found no additional production currency writer; TAHAWY units lack immutable minor_digits/definition_release_id input, and FX selectors do not fetch/authenticate or persist quotes. See CURRENCY-PRECISION-WRITER-INVENTORY.md.
 - P0-A full 159-migration and complete caller/read-model/export/fixture reconciliation remains open. No registry or currency precision schema changed; no payout, reserve release, production migration, or deployment.
+
+
+## 2026-11-06 — route-file display sweep completed
+
+- Read all 12 route files. Only storefront/index, merchant dashboard, and owner/developer dashboard expose financial presentation; these are already inventoried. Remaining route wrappers/marketing/auth/policy/robots/sitemap files contain no currency or monetary reads.
+- No additional export/download route was found. Component-level and external consumers remain separate review scopes.
+- Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success.

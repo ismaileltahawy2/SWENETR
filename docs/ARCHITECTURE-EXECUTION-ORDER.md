@@ -570,3 +570,8 @@ The branch now contains 159 numbered SQL migrations through 0155 (the earlier 15
 ## 2026-11-06 — P0-A source-module sweep update
 
 A bounded source read now covers all 40 TypeScript modules under src/lib/commerce by combining the earlier writer inventory with the remaining 18 helper modules. No additional production currency writer was found in the latter group. TAHAWY units still assume the minor unit without immutable precision/release identity; FX helpers only validate/select quote evidence. The TAHAWY referral planner's stale customer path was removed and exact-head CI passed. Continue the full 159-migration structured review and exhaustive caller/read-model/export/fixture reconciliation before any currency precision schema proposal.
+
+
+## 2026-11-06 — route surface audit checkpoint
+
+All 12 route files were read. Monetary presentation is confined to the already inventoried storefront, merchant dashboard, and owner/developer dashboard; other routes are marketing/auth/policy/utility wrappers without monetary reads. No additional export/download route was found. Component and external consumer review remains open. Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad has CircleCI success. P0-A still requires the complete 159-migration structured review and remaining component/read-model/fixture reconciliation.
