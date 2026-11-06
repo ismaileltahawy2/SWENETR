@@ -514,6 +514,20 @@ test("fulfilled-order reporting FX endpoint is disabled under the display-only F
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/);
 });
 
+test("product creation is EGP-only and snapshots two minor digits at the write boundary", () => {
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler).toContain("majorToMinorUnits(price, 2)");
+  expect(handler).toContain("price_minor,currency,stock,status,canonical_product_id");
+  expect(handler).toContain("'EGP'");
+  expect(handler).not.toContain("data.currency");
+  expect(handler).not.toContain("currency: z.");
+});
+
 test("order placement rejects foreign currencies before price calculation, commission calculation, or stock claim", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const updateOrderStatus", start + 1);
