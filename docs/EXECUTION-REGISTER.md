@@ -2902,3 +2902,11 @@ A deeper repository-wide search found that the Worker-level harness already exis
 - [ ] Re-run/inspect CircleCI with authorized access or CI logs, fix only the demonstrated failure, then repeat the local-only Worker/D1 suite. Deterministic pre-batch barrier synchronization remains an open test-quality improvement; the current test sends overlapping HTTP RPC calls but does not force both handlers past the pre-read barrier.
 
 No production/runtime behavior, financial policy, V2 fulfillment path, V3 activation, deployment, or payout behavior was changed.
+
+### P0 concurrent fulfillment guard-sentinel assertion — 2026-11-06
+
+- [x] Extended the disposable Worker/D1 duplicate-fulfillment final-state query to count any `fulfillment_guard` sentinel written by the authenticated merchant during the HTTP RPC test run.
+- [x] The assertion fails closed unless the fulfillment state has exactly one commission allocation, one commission event, four valid component accruals, conserved referral/Association state, no duplicate child-ledger/evidence rows, and zero fulfillment guard sentinels.
+- [ ] This is a test-only assertion change; no production handler, migration, financial policy, or runtime behavior changed.
+- [ ] Exact-head CircleCI verification is pending for commit `ddbebbcf062d2f37ae412c507a974e6a5651e78c`. No local Bun/Wrangler execution is available in this environment.
+- [ ] This does not add a deterministic dual-pre-read barrier. The two HTTP RPC requests remain overlapping requests; the narrow race where both handlers read `accepted` before either batch commits remains unproven.
