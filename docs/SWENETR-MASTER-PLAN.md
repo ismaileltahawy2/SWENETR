@@ -901,3 +901,14 @@ The versioned precision registry and inherited order-to-ledger provenance remain
 The product's original listed amount and currency remain canonical. The equivalent is display-only, approximate, timestamped/source-attributed, and cannot alter checkout price or order currency. If the customer has no explicit display-currency preference or a fresh supported rate is unavailable, show the original price only. Financial reports retain separate totals per currency and never sum unlike currencies after FX conversion.
 
 All commission components and related entitlements remain in the underlying deal currency from calculation through ledger and payout. This decision does not approve a provider, automated ingestion, or production FX display implementation; those require a separate source/licensing and implementation review. Existing financial conversion history and code are not modified by this policy entry.
+
+
+## 2026-11-06 — foreign-currency product display architecture
+
+Owner-approved purpose boundary: FX is only for showing a customer an indicative equivalent of the canonical product/deal price in the customer's selected/home display currency. FX is not needed for commission calculations, commission/financial reporting, reserves, wallets, settlement or payout. Commission and all related entitlements remain in the deal currency; financial reports retain separate currency totals.
+
+The architecture separates (1) product/deal currency, (2) customer display currency, and (3) precision context. The existing rule that the deal currency is the legally applicable local currency where the deal is concluded remains controlling. Customer display currency is presentation-only and must not change the transaction currency, checkout amount, commission basis or financial ledgers. See `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`.
+
+Repository audit confirms product creation is currently EGP-only/two digits, order placement rejects non-EGP before stock reservation, and the storefront has no display-currency preference or FX quote path. The product/order schema stores integer amounts and currency codes but no precision-registry release. The uppercase three-letter database guard does not establish ISO assignment or precision authority.
+
+Next ordered gates: approve/licence the versioned currency precision registry; extend product and order snapshots to preserve approved currency precision provenance while retaining idempotency/inventory/commission invariants; add a separate customer display-currency preference and display-only quote path; define source licensing/freshness/fallback/rounding; add populated-database and exact-head CI coverage. Do not activate non-EGP commerce, seed currency data, ingest FX rates, or deploy until the corresponding gates are met.
