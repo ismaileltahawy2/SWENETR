@@ -2919,4 +2919,13 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] Retained before/after full-state equality, so valid multi-beneficiary ledger counts are permitted but any replay mutation is rejected.
 - [ ] This change is test-only. No production handler, migration, financial rule, or deployment behavior changed.
 - [x] CircleCI `ci/circleci: verify` succeeded for test commit `4ca4dd90b4db8a217c536196cc06c03fe5f695eb` ([job](https://app.circleci.com/workflow/7c4dfd64-9cec-4019-86ba-5cef91a2e556/job/0de2ff95-60af-4d3d-aa9e-29f459f56c26)); documentation commit `0d3c3b9e299e09b4fa99fe2ee430afd054116776` also succeeded ([job](https://app.circleci.com/workflow/5f920b47-7be1-4516-aa8c-19d401931e6c/job/68b40682-2c18-4eb7-9b94-e2ef249f36e3)). No local Bun/Wrangler run is claimed.
-- [ ] Deterministic dual-pre-read synchronization remains open; this response-loss test is a separate replay scenario and does not prove the narrow concurrent pre-read race.
+- [x] A test-only Worker wrapper now blocks both real D1 pre-reads until both handlers have returned their `accepted` order row; this response-loss replay remains a separate scenario. Exact-head CI for the new barrier is pending.
+
+### P0 deterministic dual-pre-read race seam — 2026-11-06
+
+- [x] Added `scripts/http-rpc-race-worker.mjs`, a test-only wrapper used exclusively by `wrangler.http-rpc-test.jsonc`; it imports the built Worker and wraps only the disposable D1 binding.
+- [x] For the dedicated concurrent-fulfillment fixture, the wrapper lets both real D1 `SELECT ... FROM orders WHERE id=? AND merchant_id=?` reads complete, then releases both handlers together. This guarantees both handlers observed the pre-write `accepted` state before either continues to commission calculation or the atomic batch.
+- [x] Added a 15-second bounded barrier timeout and an explicit error if more than two arrivals occur. The production Worker, handler, and financial code are untouched.
+- [x] Updated the local-only Wrangler test config and harness guard to require the test wrapper entrypoint.
+- [ ] CircleCI verification is pending for barrier implementation commit `b94c2ec3174ca177592e50dcda95cee95b0e57ee`; no local Bun/Wrangler run is claimed.
+- [ ] After CI completes, inspect the test result and confirm the expected single-winner/one-allocation/four-accrual final state under the now-deterministic pre-read race.
