@@ -1,3 +1,5 @@
+> **Current controlling disposition (2026-11-07; supersedes the historical executive recommendation and reporting/gold/cross-rate proposals below):** FX is in scope only for an indicative customer-facing product-price equivalent. Frankfurter blended rates are not the implementation default and no provider is production-approved. Default future eligibility is a direct provider-published pair only, after rights clearance for that exact pair and intended commercial display. No blending, inverse quote, EUR/USD pivot, derived cross-rate, or gold valuation bridge is enabled by default. Customer display currency requires explicit customer selection in SWENETR; never infer it from country, IP, address, locale, or device/UI language. If the direct pair is missing, stale, unattributed, or not rights-cleared, show the original price only. FX is excluded from reporting, commission, reserves, wallets, settlement, and payout. Existing EGP-only product/order guards remain active. No provider, ingestion, or quote cache is active.
+
 # P0-A — FX and gold source selection / evaluation plan
 
 **Decision checkpoint:** 2026-11-06  
