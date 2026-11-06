@@ -3336,3 +3336,15 @@ This audit did not inspect every non-commerce source file, external consumer, de
 Evidence and source URLs are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`. This is research/documentation only; no data, provider, schema, financial behavior, or deployment was changed.
 
 - [ ] Exact-head CircleCI for research documentation commit `8e091842839ee4a8f22e2af7e77a79bcc70a691d` is pending.
+
+
+### 2026-11-07 — SIX website-terms scope clarification
+
+- [x] Located and reviewed SIX's first-party website Terms of Use. The terms describe site information as personal/information use and restrict commercial reuse/reproduction of website content.
+- [x] Distinguished those general website terms from the SIX Exfeed Market Data Licensing Agreement; the latter is not assumed to govern ISO 4217 maintenance lists.
+- [x] Reconciled this with ISO's free-of-charge code-use statement: code designation use is supported, but the full SIX downloadable precision dataset (including minor-unit fields, historical records, automated storage/versioning and commercial redistribution) still needs explicit scope confirmation.
+- [ ] Obtain written SIX/ISO confirmation for the exact data fields and intended SWENETR internal/public use. No registry activation is permitted before that gate closes.
+
+The detailed evidence and exact requested clarification are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`.
+
+- [ ] Exact-head CircleCI for source-rights clarification commit `299f1d75be4383a16745a255cdcd72089342de04` is pending.
