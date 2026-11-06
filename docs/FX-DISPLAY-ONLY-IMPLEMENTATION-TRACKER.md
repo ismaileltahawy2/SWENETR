@@ -160,3 +160,14 @@ Detailed source evidence is recorded in docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUA
 - Frankfurter v2 is the preferred zero-cost *technical candidate* for general indicative daily product-price display: documented broad currency coverage, EGP support, keyless access, and stated commercial use of blended output. It is not production/legal approved; exact provider terms still apply.
 - Frankfurter's CBE-specific route is a candidate for official EGP reference rates, but CBE reuse rights remain unresolved. The CBE terms endpoint rejected automated retrieval; no permission is inferred.
 - A standalone provider assessment is recorded in docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md. No provider, ingestion, cache, customer preference, converted display, or financial behavior is active.
+
+
+### Provider-method refinement — rights-first selection
+
+Prefer provider-specific official rates over an opaque blend where coverage permits:
+- ECB provider-specific route: candidate for pairs covered by ECB on the same observation date; ECB public ESCB statistics may be reused commercially with attribution and without modification, subject to its disclaimers and third-party-data exclusions.
+- CBE provider-specific route: preferred candidate for EGP pairs, but remains blocked until CBE reuse rights are clarified.
+- Frankfurter blended route: secondary fallback candidate only after checking the underlying provider constituents/terms for the exact pair; its own commercial-use statement does not override source-provider rights.
+- Cross-rates require coherent same-date observations under one documented method; otherwise show original price only.
+
+This is source-selection refinement only. No quote path/provider/cache is active. Detailed evidence: docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md.
