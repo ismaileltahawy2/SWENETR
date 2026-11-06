@@ -45,10 +45,6 @@ function createMigratedDatabase() {
         async first<T>() {
           return (sqlite.query(query).get(...values) as T | null) ?? null;
         },
-        async run() {
-          const result = sqlite.query(query).run(...values);
-          return { success: true, meta: { changes: result.changes } };
-        },
       };
     },
   };
