@@ -1188,3 +1188,18 @@ A repository-wide scan of the checked-in `tests/*.test.ts` files for the retired
 - The full scan found no other test-file references asserting that the retired reporting service or new comparison/reporting writes remain operational. The runtime precision helper remains tested only as diagnostic metadata.
 
 **Evidence:** commit `6798ced70dec4994c7441ee70fa7e9f74bf811df` passed CircleCI: https://app.circleci.com/workflow/e9ccad1a-c487-4cab-8645-a3ff5354162c/job/03898331-3c4d-4914-9e3f-079e4cfa49d0. No local Bun test execution is claimed.
+
+
+## 50. TAHAWY aggregation SQL currency gate gap — planned forward-only correction — 2026-11-07
+
+A follow-up review compared the application claim writer with the database claim triggers.
+
+- `recordMyTahawyAggregationChoice` rejects every source currency other than EGP and snapshots `source_minor_digits = 2` after the EGP check.
+- Existing SQL trigger `0075` verifies that a claim matches a beneficiary-owned entitlement and its exact currency, while `0119` verifies the source minor amount. Neither independently restricts a new claim to the currently activated EGP/two-digit commerce currency.
+- Migration `0159` blocks FX evidence on new claims but does not enforce the EGP/two-digit gate. A direct SQL caller with a matching legacy foreign-currency entitlement could therefore bypass the application-only restriction.
+
+**Planned correction:** add a new forward-only migration `0160` with a `BEFORE INSERT` trigger limited to `entry_kind='claim'`, requiring `source_currency='EGP'` and `source_minor_digits=2`. Do not alter migration 0159, rewrite existing claims, or apply the new restriction to reversals. Exact reversals of historical foreign-currency claims must remain possible and must continue matching their original currency/digits.
+
+**Required tests:** accept a new EGP/2 claim; reject a matching USD claim even when the source entitlement is also USD; reject an EGP claim with a non-2 digit snapshot; preserve a pre-existing foreign-currency claim and permit its exact compensating reversal after migration 0160. Re-run the full TAHAWY aggregation and populated-migration suites.
+
+This closes an application/SQL policy mismatch and does not authorize foreign-currency commerce, FX valuation, payout, or currency activation.
