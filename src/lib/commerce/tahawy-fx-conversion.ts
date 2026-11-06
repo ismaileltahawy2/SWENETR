@@ -1,3 +1,13 @@
+/**
+ * @deprecated TAHAWY FX conversion is not permitted by the current SWENETR owner
+ * policy. FX is limited to indicative customer-facing product-price display;
+ * never use these arithmetic helpers for TAHAWY balances, rewards, aggregation,
+ * ledgers, commissions, reports, settlement, wallets, or payout.
+ *
+ * The functions are retained temporarily as isolated arithmetic reference/tests
+ * only. Their existence does not authorize a production caller or quote source.
+ * Any future product-display conversion must use a separate display-only model.
+ */
 import { FX_RATE_SCALE, type FxRoundingRule } from "./currency-conversion";
 
 export const TAHAWY_FX_RULE_VERSION = "tahawy-fx-v1";
