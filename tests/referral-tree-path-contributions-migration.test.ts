@@ -59,11 +59,7 @@ function fixture(includeCustomerPath = true) {
     orderId: "path-order",
     reserveId: "path-reserve",
     currency: "EGP",
-    ancestry: includeCustomerPath ? {
-      userIds: ["beneficiary"],
-      edgeIds: ["edge-customer"],
-      ruleVersions: ["tree-v1"],
-    } : { userIds: [], edgeIds: [], ruleVersions: [] },
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
     sellerMerchantId: "subject-merchant",
     merchantAncestries: [{
       merchantId: "subject-merchant",
@@ -103,8 +99,8 @@ function fixture(includeCustomerPath = true) {
     VALUES ('path-aggregate-reward','path-allocation','path-order','beneficiary',
             ?,0,200,'EGP','referral-tree-geometric-v1',
             ?, '{"evidence":"verified"}','held')`).run(
-    includeCustomerPath ? "customer-user" : "subject-merchant",
-    includeCustomerPath ? '{"primaryPath":"customer"}' : '{"primaryPath":"merchant"}',
+    "subject-merchant",
+    '{"primaryPath":"merchant"}',
   );
 
   db.query(`INSERT INTO commission_referral_settlement_audit_events
@@ -209,7 +205,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
       pathIdentity: customerIdentity,
     })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
 
-    insertPath(db, {
+    expect(() => insertPath(db, {
       id: "path-customer",
       pathKind: "customer",
       subjectMerchantId: null,
@@ -219,7 +215,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
       subjectId: "customer-user",
       amountMinor: 100,
       pathIdentity: customerIdentity,
-    });
+    })).toThrow(/customer referral paths are not eligible/);
     expect(() => insertPath(db, {
       id: "path-invalid-merchant-rule-version",
       pathKind: "merchant",
@@ -241,7 +237,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
       childUserId: "subject-merchant",
       edgeId: "edge-merchant",
       subjectId: "subject-merchant",
-      amountMinor: 100,
+      amountMinor: 200,
       pathIdentity: merchantIdentity,
     });
 
@@ -258,7 +254,7 @@ test("path ledger retains customer and merchant contributions under one aggregat
     })).toThrow();
 
     expect((db.query(`SELECT COUNT(*) AS count FROM referral_tree_reward_path_contributions
-      WHERE aggregate_reward_id='path-aggregate-reward'`).get() as {count:number}).count).toBe(2);
+      undefined`).get() as {count:number}).count).toBe(1);
     expect((db.query(`SELECT SUM(amount_minor) AS amount FROM referral_tree_reward_path_contributions
       WHERE aggregate_reward_id='path-aggregate-reward'`).get() as {amount:number}).amount).toBe(200);
 
@@ -267,9 +263,9 @@ test("path ledger retains customer and merchant contributions under one aggregat
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='path-settlement'").get() as {status:string}).status)
       .toBe("committed");
 
-    expect(() => db.query("UPDATE referral_tree_reward_path_contributions SET amount_minor=99 WHERE id='path-customer'").run())
+    expect(() => db.query("UPDATE referral_tree_reward_path_contributions SET amount_minor=99 undefined").run())
       .toThrow(/facts are immutable/);
-    expect(() => db.query("DELETE FROM referral_tree_reward_path_contributions WHERE id='path-customer'").run())
+    expect(() => db.query("DELETE FROM referral_tree_reward_path_contributions undefined").run())
       .toThrow(/append-only/);
   } finally {
     db.close();
@@ -304,20 +300,9 @@ test("merchant-only ancestry beneficiaries are accepted and retained as explicit
 });
 
 
-test("settlement commit rejects path rows whose total differs from the aggregate reward", () => {
+test("settlement commit rejects merchant-only path rows whose total differs from the aggregate reward", () => {
   const db = fixture();
   try {
-    insertPath(db, {
-      id: "path-customer-underpaid",
-      pathKind: "customer",
-      subjectMerchantId: null,
-      subjectPathKey: "",
-      childUserId: "customer-user",
-      edgeId: "edge-customer",
-      subjectId: "customer-user",
-      amountMinor: 100,
-      pathIdentity: JSON.stringify(["path-allocation", "customer", "", "beneficiary"]),
-    });
     insertPath(db, {
       id: "path-merchant-underpaid",
       pathKind: "merchant",
@@ -326,7 +311,7 @@ test("settlement commit rejects path rows whose total differs from the aggregate
       childUserId: "subject-merchant",
       edgeId: "edge-merchant",
       subjectId: "subject-merchant",
-      amountMinor: 99,
+      amountMinor: 100,
       pathIdentity: JSON.stringify(["path-allocation", "merchant", "subject-merchant", "beneficiary"]),
     });
     expect(() => db.query(`UPDATE commission_referral_settlements
