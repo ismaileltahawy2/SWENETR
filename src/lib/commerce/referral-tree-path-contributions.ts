@@ -79,9 +79,7 @@ function resolvePath(
     merchantId: string;
   },
 ): VerifiedPath {
-  if (contribution.merchantId === null) {
-    throw new TypeError("merchant path requires an exact subject merchant");
-  }
+  assertIdentity(contribution.merchantId, "merchant path subject");
   const ancestry = snapshot.merchantAncestries.find((item) => item.merchantId === contribution.merchantId);
   if (!ancestry) throw new RangeError("merchant path is absent from the immutable attribution snapshot");
   const path: VerifiedPath = {
