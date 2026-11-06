@@ -1205,3 +1205,16 @@ A follow-up review compared the application claim writer with the database claim
 **Evidence:** CircleCI passed for the migration commit `c826868da1b4b619c5e094313f1aaad1bfbce0ad`, the source-currency mismatch test adjustment `0b29b41d84716d475f841bfed83c6c97e15cba91`, the full-book SQL gate tests `27407d12fafed82a2f5edca2116869d4ea09f4e8`, the populated-schema test `73b66cdcd2f1778b3ad432015184ffc234ea4f39`, and the historical foreign-claim reversal test `fdf30ebb378f1808f4970e5735e7ae7e2d7a5eb7` (https://app.circleci.com/workflow/eae63f04-d982-415d-a46d-8adac0c87b57/job/51b4ece0-004b-46ae-97ad-329e7e73ced5).
 
 This closes the application/SQL policy mismatch and does not authorize foreign-currency commerce, FX valuation, payout, or currency activation. No local Bun test execution is claimed.
+
+
+## 51. Migration directory inventory refresh after 0160 — 2026-11-07
+
+Recomputed the migration inventory from the current branch rather than carrying forward the earlier 0157 ceiling.
+
+- SQL migration files: **150**
+- Highest migration prefix: **0160**
+- Existing duplicate prefixes remain: `0116` (2), `0117` (2), `0118` (3), `0119` (2), `0122` (2), `0123` (2).
+- Missing prefixes through 0160: `0054` and `0137`–`0152`.
+- The migration runner sorts filenames lexicographically. Existing duplicate filenames are distinct and must not be renamed or consolidated as part of this currency work.
+
+Migration 0160 was added as a new unique filename after 0159. Do not backfill missing prefixes, reuse duplicate prefixes, renumber historical migrations, or change migration ordering. This inventory refresh is documentation only.
