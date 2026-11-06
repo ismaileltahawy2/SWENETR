@@ -740,3 +740,16 @@ The retained 2026-09-17 artifact was parsed locally with Node.js 22.16.0 / ICU 7
 - The inspector's Node smoke assertions passed against the actual retained file. The synthetic unit test commit `f39a216ecb8592e494aab88bbb702b20388b2ca0` passed CircleCI; the subsequent parser hardening commit `fe5de6a9772a31e78c17aae0335a0b60f0d7b49c` also passed exact-head CircleCI. This parser result remains a Node 22.16.0 / ICU 77.1 artifact audit, not a Bun/Workerd full-dataset measurement.
 
 This is an artifact-local diagnostic only. The source file remains user-supplied, not byte-authenticated against a fresh SIX origin response, and not approved for bundling/redistribution. No data rows were committed, no registry was seeded, and no runtime resolver or financial record was changed.
+
+
+## 14. Official licensing rereview — 2026-11-06
+
+A fresh check of the current official pages confirms that the technical authority and the right to redistribute/integrate the dataset are separate questions:
+
+- SIX's current standards page identifies SIX as the ISO 4217 Maintenance Agency and says it maintains the code lists and makes List One XML/XLS available online free of charge: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- ISO's current End Customer Licence Agreement page (updated 2026-05-29) says use of ISO Publication content is licensed, and that use of codes/collections is limited by the selected licence type; it also says codes or collections may not be posted, published, resold, distributed, or otherwise made available on the Internet/public platforms without the appropriate rights. The agreement separately lists digital integration/embedding/structuring/operationalization in software, databases, rules engines, and digital platforms as activities requiring additional licence rights: https://www.iso.org/terms-conditions-licence-agreement.html
+- ISO's public ISO 4217 overview says free-of-charge use of its country, currency and language codes is allowed: https://www.iso.org/iso-4217-currency-codes.html
+
+These statements are not a sufficiently clear, dataset-specific permission ruling for SWENETR's intended use of the SIX List One source or a derived currency-precision registry in a commercial digital platform. In particular, "free of charge" access/use must not be interpreted as a blanket redistribution, database integration, or public-platform licence. It is also not safe to assume the ISO End Customer Licence Agreement governs the SIX-hosted List One download identically without written clarification.
+
+**Decision:** keep SIX List One as the technically authoritative candidate, but keep the project adoption/licensing gate OPEN. Before copying, transforming, seeding, bundling, or serving the complete list or a derived collection, obtain written confirmation from SIX/ISO or qualified counsel covering internal storage, derived precision rows, public runtime use, redistribution, update access, and any required licence/fees. Do not put the supplied XML or a derived full dataset into the repository or public product.
