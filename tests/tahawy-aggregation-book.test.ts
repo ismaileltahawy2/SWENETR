@@ -271,9 +271,17 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "missing-entitlement",
       idempotency_key: "aggregate:missing-entitlement",
     }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    const usdSource = claim({
+      id: "source-entitlement-usd",
+      source_entitlement_id: "source-entitlement-usd",
+      source_currency: "USD",
+      idempotency_key: "seed:source-entitlement-usd",
+    });
+    seedReferralEntitlement(usdSource);
     expect(() => insertEntry(claim({
       id: "aggregation-claim-wrong-currency",
-      source_currency: "USD",
+      source_entitlement_id: "source-entitlement-usd",
+      source_currency: "EGP",
       idempotency_key: "aggregate:wrong-currency",
     }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
     expect(() => insertEntry(claim({
