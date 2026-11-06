@@ -106,6 +106,45 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects historical writer retries that change the computed result or precision policy", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await persistCurrencyConversion(db, request);
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        targetAmountMinor: 50001n,
+      })).rejects.toThrow(/Conflicting currency conversion retry/);
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceMinorDigits: 3,
+      })).rejects.toThrow(/Conflicting currency conversion retry/);
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        roundingRule: "down",
+      })).rejects.toThrow(/Conflicting currency conversion retry/);
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        conversionRuleVersion: "fx-minor-units-v2",
+      })).rejects.toThrow(/Conflicting currency conversion retry/);
+
+      expect(sqlite.query("SELECT CAST(target_amount_minor AS TEXT) AS target_amount_minor, source_minor_digits, rounding_rule, conversion_rule_version FROM currency_conversions").get())
+        .toEqual({
+          target_amount_minor: "50000",
+          source_minor_digits: 2,
+          rounding_rule: "half_up",
+          conversion_rule_version: "fx-minor-units-v1",
+        });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("reuses a historical row before consulting current runtime precision", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {

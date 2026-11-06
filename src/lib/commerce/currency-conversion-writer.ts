@@ -1,5 +1,6 @@
 import { getCurrencyMinorDigits } from "./currency-minor-units";
 import {
+  resolveCurrencyConversionRetry,
   validateCurrencyConversionWrite,
   type CurrencyConversionPayload,
   type CurrencyConversionSnapshot,
@@ -152,7 +153,13 @@ export async function persistCurrencyConversion(
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
 
   const prior = await findExistingCurrencyConversionForRetry(db, requested);
-  if (prior) return { outcome: "reused", record: prior };
+  if (prior) {
+    // The service-level read-only lookup may reuse history without recalculating
+    // under current runtime metadata. A write retry, however, already carries
+    // its claimed immutable result and must match every stored payload field.
+    const exactRetry = resolveCurrencyConversionRetry(requested, prior);
+    return { outcome: "reused", record: exactRetry.record };
+  }
 
   const snapshotRow = await db.prepare(`
     SELECT id, source_currency, target_currency,
