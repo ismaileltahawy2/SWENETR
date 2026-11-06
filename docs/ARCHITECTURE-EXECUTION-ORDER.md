@@ -633,3 +633,31 @@ The older FX planning section above remains the ordered architecture plan, but i
 - Continue in this order: (1) source reuse/licensing and precision authority evidence, (2) immutable precision release/entry/activation design and populated migration tests, (3) explicit deal-currency policy reconciliation only if necessary, (4) customer display-currency preference, (5) isolated display-only quote/read model with freshness/fallback/provenance, (6) exact-head CI and review.
 - Do not reuse `currency_conversions`, financial `exchange_rate_snapshots`, or TAHAWY FX helpers for display quotes. Do not enable non-EGP products/orders or remove EGP guards before the full registry-backed migration and tests are approved.
 - The current documentation updates are not deployment authorization. CircleCI status for the final head must be checked before recording verification.
+
+
+## 2026-11-07 — P0-A FX/precision current checkpoint and next dependency
+
+The P0-A workstream remains **IN PROGRESS**, but its implementation boundary is now materially tighter. This checkpoint supersedes earlier P0-A notes wherever they describe reporting/comparison writers as active, TAHAWY FX claims as available, or the old runtime precision helper as an accounting authority.
+
+### Verified implementation and safeguards
+
+- Financial reporting and generic comparison conversion writes are retired. The application writer rejects both purposes before database access; migration 0158 blocks direct SQL inserts. Historical conversion rows remain immutable/read-only.
+- The retired conversion writer no longer contains unreachable precision-resolution or insert logic. Its compatibility export is typed as permanently rejecting; historical conversion lookup is read-only.
+- Runtime `Intl` precision is exposed only through `getRuntimeCurrencyFractionDigits` as diagnostic/presentation metadata. Legacy financial conversion idempotency and TAHAWY FX arithmetic modules are explicitly deprecated and are not approved production or display paths.
+- Product creation remains EGP-only and uses two minor digits. Order placement rejects non-EGP products before price/commission calculation and before stock reservation. Shared storefront/dashboard formatting suppresses unapproved foreign minor-unit integers.
+- New TAHAWY aggregation claims are EGP/two-digit only at both application and SQL boundaries: migration 0159 rejects FX evidence; migration 0160 enforces EGP plus exactly two minor digits. Both guards affect new claims only. Historical foreign-currency claims remain unchanged, and exact compensating reversals remain possible.
+- Test coverage now includes the retired-writer no-DB boundary, historical read-only conversion lookup, stale reporting-service assertion correction, product/order EGP gates, migration 0160 positive/negative cases, and exact reversal of a historical foreign-currency TAHAWY claim.
+
+**Exact-head evidence:** branch head `3f5de10a5b2cdf9f3503113b0261f2555445f31a`; CircleCI `ci/circleci: verify` = **success**: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3. This is configured CI evidence, not production D1 concurrency, legal readiness, or deployment acceptance. No local Bun execution is claimed.
+
+### Remaining ordered P0-A gates
+
+1. Obtain written reuse/licensing clearance for the chosen authoritative currency precision source and for the FX quote source/data rights. SIX remains the preferred technical authority for ISO 4217 maintenance; free download does not itself settle commercial embedding, redistribution, storage, or public API rights. CBE/Frankfurter source rights remain separate.
+2. Only after gate 1, finalize the immutable precision release/entry/activation contract, including exact source hash/version, licence evidence, effective intervals, and owner approval. Keep historical rows without authenticated provenance in `legacy_unknown`.
+3. Design the forward-only precision tuple propagation from product/order to allocation, commission children, reserves, referral/Association rewards, Budget Surplus and TAHAWY claims/reversals. Preserve the existing EGP gates, buyer-paid 250bp snapshot, 50/20/20/10 conservation, immutable history and reserve protections until the new contract and populated migration tests are approved.
+4. Define and persist the customer's explicit display-currency preference without inferring settlement currency from IP, device language, or locale.
+5. Implement a separate read-only indicative product-display quote/cache with approved source, pair coverage, direct/inverse/cross method, observation/fetch timestamps, freshness/stale handling, source attribution and original-price fallback. Never reuse `currency_conversions`, financial `exchange_rate_snapshots`, TAHAWY FX helpers, or financial ledgers.
+6. Add precision-aware original-currency formatting and optional converted-equivalent display. The formatter must receive a server-validated `(currency, minorDigits, precision_release_id)` tuple; it must not resolve accounting precision itself. A missing/stale quote means original price only, not transaction or ledger conversion.
+7. Re-run full migration, populated-history, commission/reserve, TAHAWY, order-race, and exact-head CI suites. D1-specific concurrency remains a separate gate. No deployment, public exposure, provider credential, settlement, payout, or historical backfill is authorized by this sequence.
+
+**Current blocker:** gate 1 requires external written licensing/reuse evidence. Do not seed a registry, add precision-release columns, enable foreign-currency commerce, or activate an FX provider while that evidence is absent. Other unrelated implementation work must continue only if it does not bypass or reorder this P0 dependency.
