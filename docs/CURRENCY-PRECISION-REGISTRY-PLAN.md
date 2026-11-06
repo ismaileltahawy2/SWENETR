@@ -950,3 +950,17 @@ The owner-approved FX boundary recorded in `FX-DISPLAY-ONLY-OWNER-DECISION.md` a
 - Source precision and immutable registry provenance remain separate from FX quote evidence. No registry seed, foreign-currency activation, FX provider, or ingestion is approved by this clarification.
 
 Treat older references to reporting/comparison conversion as historical implementation notes, not current requirements or authorization. The remaining registry/licensing and product-display gates are unchanged.
+
+
+## Controlling owner-policy correction — 2026-11-07
+
+This section supersedes the earlier proposal wording in Sections 2, 6 and 7 that described reporting/comparison FX as an intended use or an available writer.
+
+- FX has one permitted future purpose: indicative customer-facing product-price display in an explicitly selected display currency.
+- FX is not permitted for commission/financial reporting, reserve, wallet, accrual, settlement or payout calculations. Financial reports retain per-currency totals without conversion.
+- New `reporting` and `comparison` writes to the legacy `currency_conversions` table are retired at both application and SQL boundaries (0158). Historical rows remain immutable/read-only.
+- The versioned precision registry is for financial source amounts and transaction currency eligibility, not for FX quote rates. It must remain separate from display rounding.
+- Any future display quote requires an isolated display-only read model/cache and cannot use the legacy conversion writer, `exchange_rate_snapshots` financial conversion path, or TAHAWY FX helpers.
+- No provider, quote ingestion, registry seed, currency expansion or foreign-currency transaction activation is authorized by this correction.
+
+Earlier source/code findings in this plan are retained as historical audit evidence. Treat any statement that reporting/comparison writes remain supported as superseded by the current implementation and policy records.
