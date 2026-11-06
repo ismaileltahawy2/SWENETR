@@ -90,3 +90,23 @@ Read-only source inspection on `fix/commission-reserve-terminal-states` confirme
 - **Shape-only database validation:** migration 0050. It is not a supported-currency or precision authority.
 
 This confirms that the next safe code change is still not removal of an EGP check. The required registry/licensing and immutable source-snapshot contract must be completed first; the customer display quote is a separate, read-only presentation workstream.
+
+
+## 9. Currency-related migration lineage review — 2026-11-06
+
+A targeted read of the foundational and currency-specific migrations adds important historical context:
+
+- `0002_commerce_core.sql` gives products and orders an EGP default. A SQL default is not, by itself, an allow-list; the active application and later guards impose the current EGP-only behavior.
+- `0018_currency_conversion_snapshots.sql` originally describes immutable FX snapshots for cross-currency reporting and settlement. That comment records the historical design intent, not the current owner-approved scope. Reporting FX is now out of scope; settlement FX remains prohibited by the existing fail-closed controls.
+- `0018` stores source/target currency and minor digits on conversion rows, and makes snapshots/conversions immutable. It does not provide an authoritative currency-to-minor-digit registry or prove that the supplied digits are correct.
+- `0019_gold_reference_fx_fallback.sql` stores a currency and minor-digit value with each gold price snapshot and binds conversion rows to their source/target snapshots. This is immutable evidence for the legacy gold-reference path, not a replacement for a transaction precision registry or approval to use gold FX in customer display.
+- `0021` validates snapshot timestamps and same-currency identity rates; `0022` protects conversion idempotency identity; `0023` restricts conversion rule versions. These are conversion integrity controls, not currency eligibility/precision authority.
+- `0050` validates only three-letter uppercase currency-code shape on products, orders, and commission allocations. Its own comment anticipates a runtime currency registry, but no pinned, owner-approved registry release has been identified.
+- `0073` protects canonical conversion reference identity. `0074` binds legacy TAHAWY aggregation FX evidence to its source currency and rate snapshot. Neither creates a supported FX display quote path.
+- `0153` independently contains two EGP predicates: one in the order insert guard and one in the fulfillment guard. `0154` remains currency-generic and requires the allocation currency to match the order currency.
+
+### Required interpretation
+
+The database contains historical FX and gold-reference infrastructure whose comments mention reporting, settlement, and aggregation. The owner's current boundary supersedes those historical comments for new product work: no new FX conversion is to be used for commissions, financial reporting, reserves, wallets, settlement, or payout. Do not delete historical tables or rewrite prior rows. Keep legacy write paths fail-closed where already required; display-only FX, if later approved, must use a separate read-only quote model.
+
+**Scope note:** this was a targeted review of foundational and currency-specific migrations, not yet a line-by-line review of all 147 migration files. No claim is made that every migration has been exhaustively inspected.
