@@ -52,3 +52,12 @@ Current controlling behavior:
 - Customer-facing FX is a separate future feature: indicative product-price display only, using a separately approved source and isolated read model/cache. It cannot use this table or writer.
 
 Accordingly, this document no longer describes a temporary restriction that can be lifted by approving a precision registry. Financial reporting FX is outside the current owner-approved scope. No provider, ingestion, display quote, or foreign-currency commerce activation is approved here.
+
+
+## 2026-11-07 — Current test and TAHAWY boundary correction
+
+- The earlier writer tests that expected EGP reporting create/retry behavior have been replaced. Current tests assert reporting/comparison rejection before database access and preserve only read-only lookup of historical conversion rows.
+- The retired writer's unreachable precision-resolution/retry/insert body has been removed. The write export is a fail-closed compatibility boundary; legacy conversion idempotency helpers are deprecated/non-production.
+- Migration 0159 blocks FX evidence on new TAHAWY aggregation claims; migration 0160 additionally requires EGP and exactly two minor digits. Historical foreign-currency claims are unchanged and exact compensating reversals remain possible.
+- These controls do not approve or implement the future display-only quote model. Provider licensing, precision release provenance, customer display-currency preference, quote freshness, and isolated read model remain open.
+- Implementation/test checkpoint 3f5de10a5b2cdf9f3503113b0261f2555445f31a passed CircleCI: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3.
