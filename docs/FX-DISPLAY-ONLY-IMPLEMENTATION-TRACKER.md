@@ -100,3 +100,17 @@ A focused read of the active branch source confirms the current multi-currency b
 6. Keep customer display FX in a separate read model. It must not write `currency_conversions`, alter checkout amounts, or feed commission/ledger arithmetic.
 
 **Disposition:** source-level EGP gates are confirmed and mapped; no safe currency-expansion code change is justified yet because registry source/licensing and the final transaction-currency contract remain unresolved. No code, schema, product, order, commission, historical, provider, or deployment state was changed by this audit.
+## 2026-11-06 — Reporting FX retirement and display-path separation
+
+The previously requested audit/retirement of the financial reporting conversion path is complete:
+
+- `src/lib/commerce/fulfilled-order-reporting-conversion.ts` now throws immediately and makes no database access.
+- `src/lib/commerce/currency-conversion-writer.ts` rejects all new `purpose="reporting"` requests before any read or write, including EGP-target requests.
+- Tests prove both rejections occur without calling the database adapter.
+- Existing historical conversion rows remain immutable and are not deleted or rewritten.
+
+Verified code commit: `370a0294292eb9cfd11aafd6a5c040f60a161d14` — CircleCI success. The current documentation head `56e920aca0b79228bb1e8224eda83e48344bcc7a` also has `ci/circleci: verify` success.
+
+**Important boundary:** `purpose="comparison"` remains a generic conversion-writer purpose and still persists into `currency_conversions`. No production product-display caller has been identified or approved. Do not use this writer for indicative product prices. The future display path must retrieve a provider quote into a separate display-only model/cache, keep source/base/quote pair/rate/effective and fetched timestamps/freshness evidence, and must have no write path to orders, `currency_conversions`, commissions, reserves, wallets, financial reports, settlement or payout.
+
+Remaining gates are unchanged: legal clearance and source selection, immutable financial precision registry and non-EGP product/order design, explicit customer display-currency preference, rate freshness/rounding policy, and tests proving quote refresh has no financial side effects.
