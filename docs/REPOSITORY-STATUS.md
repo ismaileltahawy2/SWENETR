@@ -67,3 +67,17 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 
 
 - Next hosting step documented at docs/SAFE-HOSTING-NEXT-STEP.md. Cloudflare Workers/D1 is a technically plausible free-tier candidate, but no destination database or credentials are configured; production remains untouched pending isolated staging and rollback.
+
+
+## Current repository checkpoint — 2026-11-07
+
+- Active working branch remains `fix/commission-reserve-terminal-states`; current head at this status note: `5982ffaf534c25b7d1f23b6fd090b16c4e3c7ef6`. Its exact-head CircleCI status is **pending** at the time of this edit. The latest source/test checkpoint before subsequent documentation-only updates, `3f5de10a5b2cdf9f3503113b0261f2555445f31a`, passed CircleCI: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3.
+- Current migration directory contains 150 numbered SQL files, highest prefix 0160. Duplicate prefixes and missing gaps are inventoried in `docs/P0-A-FX-SCOPE-BOUNDARY-AND-REGISTRY-RECONCILIATION.md`; do not renumber historical migrations.
+- Financial reporting/comparison FX writes are retired in application and SQL (0158). New TAHAWY claims reject FX evidence (0159) and require EGP/two minor digits (0160). Historical rows remain immutable; exact compensating reversals are preserved.
+- Product creation and ordinary order placement remain EGP-only. The order API rejects non-EGP before price/commission calculation and stock reservation. No foreign-currency commerce is enabled.
+- The current 2.5% buyer-paid commission snapshot and 50/20/20/10 allocation policy remain in force. No payment collection, settlement, payout, or historical financial restatement is enabled.
+- No licensed precision registry, provider, FX ingestion, display quote cache, or customer display-currency preference is active. FX is restricted to a future indicative product-price display and remains blocked on source reuse/licensing evidence.
+- No public deployment, public exposure, production D1 mutation, provider credential, or paid dependency was introduced by this checkpoint.
+- The older 2026-10-18 hosting/access and source-archive security findings remain historical unresolved items unless separate provider-side evidence closes them; do not infer that they were fixed by current branch work.
+
+For the ordered backlog and exact implementation gates, see `docs/ARCHITECTURE-EXECUTION-ORDER.md`; for active defect status, see `docs/ERROR-TRIAGE.md`; for evidence/task status, see `docs/EXECUTION-REGISTER.md`.
