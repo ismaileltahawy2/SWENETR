@@ -915,3 +915,12 @@ Read-only inspection of `migrations/0018_currency_conversion_snapshots.sql`, `sr
 No migration change is justified by this review alone: the existing amount/currency/digit/rule fields are immutable, and the application validates new-write arithmetic. The remaining gap is provenance, not a missing immutable conversion payload column. A future registry migration must add source/target precision-release lineage and must keep registry validation distinct from arithmetic-rule versioning. Historical rows remain unchanged and must not receive a fabricated release ID.
 
 This was a source inspection only. No local Bun test run, schema migration, financial-data change, settlement, payout, provider ingestion, or deployment is claimed.
+
+
+## Owner clarification — accounting currency versus display FX — 2026-11-06
+
+The owner clarified that exchange rates are not needed for commission or financial reports. Commissions and all related entitlements are calculated, recorded and paid in the currency of the underlying deal. Financial reports must keep totals separated by currency rather than convert or aggregate unlike currencies.
+
+FX is required only for customer-facing product display: show an indicative equivalent of a foreign-currency product's original listed price in the customer's selected display/home currency. This is presentation data only, not a new product price, payable amount, order currency, settlement quote or financial conversion. The original product amount and currency remain canonical through checkout.
+
+A future display-rate path must be isolated from financial conversion writers/ledgers, preserve source and observation timestamp, label the converted value approximate, and fail back to the original price when a rate is missing or stale. Display rounding must not be used for financial arithmetic. No provider or ingestion route is production-approved by this decision. The prior reporting-conversion guard remains unchanged until the caller audit establishes whether any runtime code still invokes it; no source-side guard or financial behavior is authorized by this clarification.
