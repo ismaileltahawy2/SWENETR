@@ -1,3 +1,5 @@
+> **Current FX boundary (2026-11-07):** this wallet specification does not authorize FX valuation, conversion, or cross-currency aggregation. Historical references to FX-backed valuation, valid/stale FX handling, source-currency conversion, or FX-aware fees remain deferred design context only. The current owner policy permits FX solely for a separately approved indicative customer-facing product-price equivalent, outside TAHAWY, SWENETR wallets, commission/reward ledgers, backing assets, and every money movement. No FX provider, quote ingestion, financial conversion, SWENETR issuance, redemption, or cash settlement is active. Keep all source balances partitioned by original currency; do not synthesize cross-currency wallet totals.
+
 # TAHAWY / SWENETR Independent Account Wallet — Core Specification
 
 **Owner-approved:** 2026-10-26  
