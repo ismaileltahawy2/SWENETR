@@ -47,7 +47,7 @@ export type ReferralSettlementPlanInput = {
    * Empty ancestry is retained as evidence but does not count as an active path.
    */
   verifiedMerchantAncestries: readonly VerifiedMerchantReferralAncestry[];
-  /** Distinct merchant beneficiaries derived only from server-verified sale-route evidence. */
+  /** Distinct source/referring merchants derived from server-verified route evidence; terminal executor excluded. */
   verifiedEligibleMerchantIds: readonly string[];
 };
 

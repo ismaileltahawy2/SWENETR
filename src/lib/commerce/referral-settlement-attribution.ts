@@ -94,8 +94,9 @@ export type ReferralSettlementAttribution =
         ruleVersions: string[];
       }>;
       /**
-       * Distinct original and receiving merchants present in verified
-       * fulfilled-route evidence. Both roles are owner-approved beneficiaries.
+       * Distinct source/original merchants that referred the sale onward.
+       * The terminal receiving/executing merchant remains route evidence but
+       * is excluded from the horizontal beneficiary cohort.
        */
       eligibleMerchantIds: string[];
       routeIds: string[];

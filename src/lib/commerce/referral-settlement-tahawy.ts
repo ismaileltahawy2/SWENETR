@@ -18,10 +18,11 @@ export type ReferralTreeTahawyPlan = {
 };
 
 /**
- * Distribute the exact immutable TAHAWY tree component, independently from
- * rounded minor-unit rewards. The path split and geometric weights mirror the
- * approved 1:2:4:... referral rule. Integer remainders remain in the separate
- * TAHAWY surplus ledger and are never rounded into a beneficiary reward.
+ * Distribute the exact immutable merchant-only TAHAWY tree component,
+ * independently from rounded minor-unit rewards. The path split and geometric
+ * weights mirror the approved 1:2:4:... referral rule. Customer ancestry and
+ * customer TAHAWY entitlements fail closed. Integer remainders remain in the
+ * separate TAHAWY surplus ledger and are never rounded into a beneficiary reward.
  */
 export function buildReferralTreeTahawyPlan(input: {
   poolTahawy: bigint;

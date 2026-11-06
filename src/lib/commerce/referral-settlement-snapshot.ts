@@ -33,7 +33,7 @@ export type ReferralSettlementAttributionSnapshot = {
   transactionReferral: {
     /** Receiving-role summary retained for compatibility with schema v2 evidence. */
     merchantIds: string[];
-    /** Owner-approved equal-share cohort: distinct original + receiving merchants. */
+    /** Horizontal beneficiaries: distinct source/original merchants only; terminal executor excluded. */
     beneficiaryMerchantIds: string[];
     routeIds: string[];
     routeParticipants: Array<{
