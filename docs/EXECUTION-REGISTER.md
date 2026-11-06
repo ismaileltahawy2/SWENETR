@@ -3940,3 +3940,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Existing tests continue to reject customer path contributions and validate merchant-only path contributions. The migration fixture applies the full numbered SQL chain in sorted order, including 0153 and 0154.
 - Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`.
 - These are branch SQLite/migration regression tests; they do not establish production D1 migration or live payout readiness. No historical rows or balances changed.
+
+
+## 2026-11-06 — server/script/package boundary inventory
+
+- Read `src/server.ts` and root scripts: the server entrypoint is a generic transport/security wrapper; adaptation script contains static contract assertions; HTTP/RPC security script contains test-only monetary fixtures; server-function transport script only invokes named API operations; UI/install scripts have no currency handling.
+- Enumerated package roots (`app-landing`, `fnf`, `fnf-react`, `quanta`); no separate commerce writer package was identified. No dedicated export route was found in the inspected route set or commerce API.
+- This is a bounded pass, not a claim that every repository caller or external integration has been reconciled. P0-A remains partially complete; no schema or financial behavior changed.
+- Exact head at this pass `c7c6d2a99125cb825790d2d34c7c2e8a24c2c12d`: CircleCI `ci/circleci: verify = success`.

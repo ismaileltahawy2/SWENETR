@@ -2171,3 +2171,18 @@ The other 16 server functions are account/session, merchant directory, public co
 **UI join:** public storefront `index.tsx` and merchant workspace `dashboard.tsx` use fixed `minor / 100` with two fraction digits; owner Budget Surplus `developer.tsx` derives digits from runtime `Intl`. None receives a verified immutable release tuple. The mixed-currency merchant KPI is already semantically invalid before formatting if more than one currency is admitted.
 
 **Disposition:** exact source read only. No application code, schema, migration, export, fixture, financial record, or runtime behavior changed. P0-A task 1 remains **partially complete** until package/Worker/script consumers, all financial tables and migrations, exports/integrations, and the full fixture matrix are reconciled. Do not enable additional currencies or patch these readers/formatters independently.
+
+
+## 2026-11-06 — server entrypoint, scripts, package, and export boundary sweep
+
+**Scope:** exact PR #72 branch head `c7c6d2a99125cb825790d2d34c7c2e8a24c2c12d`. Read `src/server.ts`, all five root verification/adaptation scripts, and the package directory inventory.
+
+- `src/server.ts` is a generic TanStack server-entry wrapper for error normalization and security headers; it contains no monetary parsing, currency selection, ledger writes, exports, or read models.
+- `scripts/check-adaptation.mjs` performs static assertions over `commerce.functions.ts` and product/order/commission boundaries. It is a verification script, not a runtime financial writer.
+- `scripts/test-http-rpc-security.mjs` contains many monetary SQL fixtures for HTTP/RPC security scenarios. Those are test data and fixture writes, not production application writers; they must be distinguished from actual runtime source paths.
+- `scripts/verify-server-function-transport.mjs` names the commerce server functions exercised through the server-function transport, including order placement, fulfillment, and TAHAWY claim choice; it does not write money independently.
+- `scripts/check-ui.mjs` and `scripts/verify-install.mjs` contain no monetary field or currency handling.
+- Package directories are `app-landing`, `fnf`, `fnf-react`, and `quanta`; the inspected package source inventory contains landing/UI components and the FNF media/generation client, not a separate commerce ledger or currency writer.
+- `src/routes` contains storefront, merchant dashboard, and owner Budget Surplus display surfaces already inventoried. No dedicated CSV/XLSX/export route was found in the inspected route set or the 26-function commerce API. This bounded result does not rule out external integrations or uninspected generated/operational consumers.
+
+**Disposition:** this closes the bounded server-entrypoint/root-script/package/export-route pass only. The repository-wide P0-A matrix is still not complete: every remaining money-bearing module caller, migration/trigger relationship, financial fixture, and all read-model/export consumers must still be reconciled before a coordinated schema change. No code, schema, migration, financial record, or runtime behavior changed.

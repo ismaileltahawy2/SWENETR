@@ -839,3 +839,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`.
 - Existing merchant-only path tests and v2 ordered route evidence tests remain in place. These tests are covered by the exact-head configured CI run; they are not production D1 verification.
 - No historical financial records, payout, reserve release, production migration, merge, or deployment occurred.
+
+
+## 2026-11-06 — bounded server/script/package inventory
+
+- Reviewed `src/server.ts`, root verification/adaptation scripts, package roots, and route/export surfaces.
+- No independent money writer was found in the generic server wrapper or root verification scripts. The HTTP/RPC security script contains monetary test fixtures only; the adaptation script performs static checks against the commerce API. No dedicated export route or separate commerce package was identified.
+- This does not close the repository-wide P0-A inventory; all remaining callers, tables/triggers, fixtures, and read models still require reconciliation.
+- Exact head at this pass `c7c6d2a99125cb825790d2d34c7c2e8a24c2c12d`: CircleCI `ci/circleci: verify = success`.
+- No code, schema, migration, ledger, order, payout, reserve release, merge, or deployment changed.
