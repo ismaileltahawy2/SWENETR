@@ -168,6 +168,26 @@ async function resolveMerchantAncestries(
       ruleVersions: ancestry.ok ? ancestry.ruleVersions : [],
     });
   }
+
+  const referrerIds = [...new Set(ancestries.flatMap((item) => item.rootToLeafUserIds))];
+  if (referrerIds.length > 0) {
+    let roleRows: Array<{ id: string; role: string }>;
+    try {
+      const placeholders = referrerIds.map(() => "?").join(",");
+      const response = await db.prepare(
+        `SELECT id,role FROM users WHERE id IN (${placeholders})`,
+      ).bind(...referrerIds).all<{ id: string; role: string }>();
+      if (!Array.isArray(response.results)) return { ok: false, reason: "invalid_ancestry" };
+      roleRows = response.results;
+    } catch {
+      return { ok: false, reason: "invalid_ancestry" };
+    }
+    const roleById = new Map(roleRows.map((row) => [row.id, row.role]));
+    if (referrerIds.some((id) => roleById.get(id) !== "merchant")) {
+      return { ok: false, reason: "invalid_ancestry" };
+    }
+  }
+
   return { ok: true, ancestries };
 }
 
