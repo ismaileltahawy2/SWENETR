@@ -140,3 +140,15 @@ This section supersedes the earlier statement that the generic comparison writer
 - No precision registry, source release, activation, customer display-currency preference, FX provider, ingestion, quote cache/read model, foreign-currency order, settlement FX, or payout is active.
 
 Exact-head implementation and documentation checkpoint `3f5de10a5b2cdf9f3503113b0261f2555445f31a` passed CircleCI: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3. Later execution-register/master-plan documentation commits have their own status checks; no deployment or financial mutation is implied.
+
+
+## 2026-11-07 — Display-precision source candidate update
+
+Unicode CLDR 49 is now recorded as a zero-cost, Unicode License V3 candidate for *presentation formatting metadata only*. Its supplemental currency fraction data defines normal and cash formatting digits/rounding, but UTS #35 explicitly allows normal display digits to deviate from ISO 4217 minor units. Therefore:
+
+- CLDR may be evaluated for display-only formatting after release pinning, hash/provenance capture, third-party-rights review, and retention of the Unicode License V3 notice.
+- CLDR must not independently authorize order or accounting precision, commission arithmetic, settlement, payout, or precision_release_id activation.
+- SIX remains the ISO 4217 Maintenance Agency; written rights/authority clarification remains required for the canonical financial precision registry and full ISO/SIX code-list integration.
+- No CLDR data is copied or active. No foreign-currency product/order or converted display price is enabled.
+
+Detailed source evidence is recorded in docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md.
