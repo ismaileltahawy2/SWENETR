@@ -140,3 +140,20 @@ This upgrades the source-authority evidence, not the project approval state: red
 ## Full source-artifact parser verification — 2026-11-05
 
 A local non-vendoring inspector, `scripts/inspect-currency-list-one.mjs`, was added. It parses a caller-supplied XML file, validates structural and duplicate-code invariants, and emits summary metadata and runtime comparisons without adding the source dataset to the repository. It was executed against the retained file in Node.js 22.16.0; output counts and mismatch sets are recorded in the Registry Plan. Node smoke assertions passed. The Bun test file `tests/currency-list-one-inspector.test.ts` has been added, but the CI result for the commit is pending at the time of this entry. No registry seed, production resolver change, or financial mutation occurred.
+
+
+## Owner clarification — financial precision versus display precision — 2026-11-06
+
+The owner clarified that FX is required only for customer-facing indicative product-price display. It is not required for commission calculation, commission/financial reporting, reserves, wallets, settlement or payout. All commission and entitlement amounts remain in the deal currency; financial reports partition totals by currency.
+
+The architecture must keep three concepts distinct:
+
+1. **Financial source precision:** authoritative minor-unit digits and immutable registry provenance for product/deal prices, order snapshots, commission basis and financial ledger amounts. New non-EGP financial writes must remain blocked until a versioned, legally usable currency registry is approved and activated.
+2. **FX quote evidence:** a source-attributed rate, pair, direction and timestamps used only to derive a customer-facing indicative equivalent. The FX provider is not the authority for currency minor-unit digits.
+3. **Display formatting/rounding:** the number of digits and rounding used to render the indicative equivalent. This is presentation-only and must never be passed into order, commission, reserve, wallet, settlement or payout writers.
+
+Current commerce facts remain: `createProduct` hardcodes EGP and two digits; `placeOrder` rejects non-EGP before inventory reservation; product/order schema stores currency and integer minor amounts but no precision-registry release; the storefront renders non-EGP minor units as unknown precision. These guards must not be bypassed by adding a display quote.
+
+The existing place-of-sale transaction-currency rule remains in force. A customer's selected/home display currency is independent and cannot change the deal currency. See `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md` for the full contract.
+
+No registry was seeded, no non-EGP financial writer was enabled, no display precision resolver was selected, and no runtime/schema/financial/history change was made by this clarification.
