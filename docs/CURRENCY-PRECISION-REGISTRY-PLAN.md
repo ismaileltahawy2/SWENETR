@@ -896,3 +896,22 @@ The broader `src/lib/commerce` and API/UI call-site pass classified the currentl
 No other direct `getCurrencyMinorDigits` call was found in the inspected commerce/API/UI paths. This is a repository-source inspection, not proof about external operational jobs or uninspected deployments. Pure arithmetic helpers are not independently authoritative for currency support or precision.
 
 The current production-safety boundary remains: EGP product/order creation only; non-EGP reporting targets blocked; non-EGP TAHAWY aggregation choices rejected; no settlement FX writer. No precision registry or currency expansion is activated.
+
+
+## 2026-11-06 — FX immutable schema and retry-boundary audit
+
+Read-only inspection of `migrations/0018_currency_conversion_snapshots.sql`, `src/lib/commerce/currency-conversion-idempotency.ts`, `src/lib/commerce/currency-conversion-writer.ts`, and the focused writer tests confirms:
+
+- `currency_conversions` stores the source/target amounts and currencies, source/target minor digits, rounding rule, conversion-rule version, rate snapshot ID, purpose, and business reference. The composite unique key is `(purpose, reference_type, reference_id, rate_snapshot_id)`.
+- Database constraints bound amount signs, currency-code shape, precision to 0–4, rounding to the supported three labels, same-currency identity behavior, and snapshot currency-pair identity.
+- Database triggers make both exchange-rate snapshots and conversion rows immutable and non-deletable. The snapshot-match trigger checks currency-pair linkage; it does not independently recompute the target amount or authenticate the precision digits.
+- The application writer is therefore the arithmetic trust boundary for new writes: it checks the immutable rate snapshot, exact integer arithmetic/rounding, runtime precision, and supported conversion-rule version before insertion. Do not describe the SQL trigger alone as proving arithmetic correctness or precision authority.
+- Exact retry comparison covers all immutable payload fields: purpose/reference/snapshot identity, source amount/currency, target amount/currency, source/target digits, rounding rule, and conversion-rule version. It is enforced at the initial retry, pre-insert race recheck, and post-conflict winner read.
+- Focused tests cover changed target amount, source precision, rounding rule, and conversion-rule version while asserting the original row remains unchanged and unique. Existing replay coverage confirms a historical stored precision is reused without consulting current runtime precision.
+- The database schema still has no precision-registry release ID or authenticated source provenance. The `conversion_rule_version` is an arithmetic algorithm version, not a currency-data release.
+
+### Audit conclusion
+
+No migration change is justified by this review alone: the existing amount/currency/digit/rule fields are immutable, and the application validates new-write arithmetic. The remaining gap is provenance, not a missing immutable conversion payload column. A future registry migration must add source/target precision-release lineage and must keep registry validation distinct from arithmetic-rule versioning. Historical rows remain unchanged and must not receive a fabricated release ID.
+
+This was a source inspection only. No local Bun test run, schema migration, financial-data change, settlement, payout, provider ingestion, or deployment is claimed.
