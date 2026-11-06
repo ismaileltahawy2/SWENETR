@@ -60,3 +60,30 @@ A more rights-conscious implementation should prefer **named official provider r
 This refines, rather than activates, the earlier technical recommendation. Frankfurter remains a useful free API/normalization interface; it is not automatically the legal source of every rate it returns. The preferred implementation is a per-pair, provider-specific, rights-cleared route, with CBE pending and ECB the clearest currently documented reuse policy.
 
 Additional first-party source: ECB policy regarding reuse of ESCB statistics — https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html
+
+
+## 2026-11-07 — Rights-first correction: provider-direct pairs only by default
+
+The current official Frankfurter documentation exposes two separate facts that must be enforced together: its FAQ says the default blended rates are Frankfurter's own calculation and free for commercial use; its data licence says Frankfurter does not own the underlying rates and that provider terms apply wherever a provider publishes them. The API also exposes provider filtering and provider attribution for blended observations. Consequently, the general statement that blended output is commercially usable is not sufficient to establish the reuse rights of every underlying observation or pair in a mixed-provider blend. Keep the blend disabled until a documented rights assessment establishes the exact permitted use and attribution for the requested currencies.
+
+The ECB reuse policy allows free commercial reuse of publicly released ESCB statistics with source attribution and no modification, excludes third-party data without originator permission, and warns that revisions may occur. The ECB website disclaimer separately says information may be freely used if reproduced accurately and attributed, and any user modification must be explicitly stated. These terms are not a blanket permission to transform EUR-based ECB observations into arbitrary cross-rates. For the default safe implementation, accept only a provider-published direct pair whose own terms permit the intended display; do not synthesize cross-rates from two ECB observations unless qualified legal review confirms the derived calculation is allowed and the UI explicitly identifies it as derived with both inputs.
+
+### Revised source-selection rules
+
+1. **Direct provider-published pair:** preferred. Record the provider, original pair, observation date, source URL/method, and attribution; use only when that provider's terms are cleared.
+2. **Frankfurter blended pair:** blocked by default pending pair-level review of blend composition, underlying provider rights, attribution and commercial display. Frankfurter's FAQ statement alone is not enough to clear third-party data rights.
+3. **Derived cross-rate:** disabled by default. Requires explicit source-rights/legal clearance, same-date inputs, traceable input observations, and UI disclosure that the amount is derived. If any requirement fails, show the merchant's original price only.
+4. **CBE EGP pair:** blocked pending written CBE reuse-rights confirmation. Frankfurter's CBE provider profile does not grant CBE rights.
+5. **ECB pair:** use only a directly published pair if available under ECB's reuse policy. For a derived pair, obtain qualified legal review first; ECB reference rates are informational, not transaction rates.
+
+### Required behavior for unsupported display pairs
+
+Do not pivot silently through EUR or USD. Do not combine rates with different observation dates, providers, or methodologies. Do not substitute a current rate for a stale rate without changing its observation timestamp. If a cleared direct pair is unavailable or stale, omit the converted display amount and retain the original merchant price. No error should block browsing or purchasing in the merchant's original currency.
+
+Official sources reviewed:
+- Frankfurter FAQ/API, including provider filtering and attribution: https://frankfurter.dev/
+- Frankfurter data licence and provider terms: https://frankfurter.dev/license/
+- ECB policy regarding reuse of ESCB statistics: https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html
+- ECB disclaimer and copyright: https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html
+
+This correction supersedes any earlier implication that Frankfurter blended rates or ECB-derived cross-rates are already cleared for SWENETR. No provider is approved or active.
