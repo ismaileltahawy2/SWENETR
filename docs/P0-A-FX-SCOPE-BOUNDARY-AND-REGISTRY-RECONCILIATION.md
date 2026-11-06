@@ -784,3 +784,32 @@ Inspected `tests/commission-allocation.test.ts`, `tests/stockout-route-referral-
 5. Retain current conservation, route-cycle, source-status, immutable-history, idempotency and 250bp/50-20-20-10 regression assertions unchanged.
 
 **Status:** source and test boundaries inspected; gaps recorded for the authorized precision-registry implementation phase. Documentation-only; no runtime code, test, schema, migration, referral policy, FX provider or currency activation changed.
+
+
+## 30. FX evidence validators and legacy TAHAWY FX conversion boundary — 2026-11-07
+
+Inspected `fx-source-registry.ts`, `fx-quote-freshness.ts`, `fx-conversion-evidence.ts`, `fx-trusted-conversion-evidence.ts`, their corresponding tests, and `tahawy-fx-conversion.ts` with its test suite.
+
+### What the evidence validators actually establish
+
+- `isApprovedFxSource` checks exact membership in a non-empty server-supplied allowlist and fails closed for malformed registries. It does not authenticate the provider, verify a signed response, or prove that the quote payload originated from the named source.
+- `isFxQuoteFresh` validates an explicit timezone-bearing timestamp, configured age and future-skew bounds, and malformed runtime inputs. Freshness does not establish source authenticity, pair coverage, rate correctness, legal reuse rights or commercial redistribution permission.
+- `selectFxConversionMethodFromEvidence` checks quote freshness and timestamp alignment for direct, gold-reference and cross-rate paths. The trusted wrapper adds allowlist membership before selection. Both are evidence-selection helpers, not quote ingestion, amount calculation, legal approval, persistence or settlement authorization.
+- Existing tests cover malformed metadata, timestamp boundaries, stale/future quotes, source allowlisting, cross-rate leg completeness and effective-time alignment. They do not authenticate a live provider response or establish that any provider is approved for production product-display use.
+
+### TAHAWY FX conversion boundary
+
+- `tahawy-fx-conversion.ts` contains pure BigInt conversion helpers accepting a frozen rate and source/target minor digits. They preserve exact remainders in the exact variant and validate basic currency/digit/rate shape.
+- The input has no precision-release identity, and the helper itself does not validate quote provenance, freshness, provider rights, source/target activation or payment authorization. Its tests prove arithmetic only.
+- This legacy/internal helper is not an approved implementation of the newly clarified product-display FX requirement. Do not call it from checkout, commission, reserve, settlement, payout, reporting or TAHAWY issuance flows. No production caller or activation was established by this targeted review; its presence alone is not evidence of active use.
+- Product-display FX must instead be a separately authorized, read-only quote model: preserve original merchant price as authoritative; attach display-only quote provenance and freshness; calculate only a clearly labelled indicative customer-currency equivalent; and fail back to original price when unsupported or stale. It must have no write path to financial conversion history or transaction/ledger state.
+
+### Required acceptance tests before display activation
+
+1. Test provider-response authentication and source/pair/legal-rights configuration at the ingestion boundary; an allowlisted source label alone must never authenticate a payload.
+2. Test the complete display quote record, including source, pair, rate, method, observation/effective time, fetch time, freshness and immutable provenance.
+3. Prove that rendering or refreshing a display quote cannot mutate product price, checkout total, order currency, commission snapshot, reserves, accruals, wallets, settlement, Budget Surplus or financial reports.
+4. Prove stale, missing, unsupported, malformed and legally unapproved quotes render only the original merchant price.
+5. Keep TAHAWY FX conversion outside the product-display architecture unless a separate owner decision and legal/accounting design explicitly authorize a distinct use.
+
+**Status:** pure validator/converter contracts and their test boundaries inspected. Documentation-only; no provider, API, quote ingestion, display UI, financial conversion, TAHAWY conversion or currency activation changed.
