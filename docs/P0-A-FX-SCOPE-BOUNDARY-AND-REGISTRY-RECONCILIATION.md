@@ -885,3 +885,31 @@ Completed the application-level defense-in-depth follow-up to section 32.
 ### Status and scope
 
 Application and test changes committed. No FX provider, quote ingestion, display UI, precision registry, currency activation, order, commission, reserve, wallet, TAHAWY or settlement behavior was introduced or changed. CircleCI status must be checked for the resulting branch head before treating this change as verified.
+
+
+## 34. Current storefront price-display and foreign-currency activation boundary audit — 2026-11-07
+
+Inspected `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src/lib/api/commerce.functions.ts`, `merchant-listed-price.ts`, and the currency conversion helpers.
+
+### Current product display
+
+- Public `listProducts` returns the stored `price_minor` and `currency` fields unchanged. It does not query FX snapshots, call a conversion helper, or calculate a customer-currency equivalent.
+- The public storefront formatter uses native `Intl.NumberFormat` only for EGP. For any other currency it displays the raw minor-unit amount and explicitly labels precision as undocumented. This is not a valid customer-facing foreign-currency display implementation.
+- The merchant dashboard uses the same fail-closed presentation for non-EGP values. It does not convert them.
+- No isolated display-quote reader, provider ingestion, FX cache, or product-display conversion call was found in the inspected storefront/API paths.
+
+### Current transaction currency gate
+
+- Product creation currently writes `EGP` as the product currency and converts the entered major amount using two decimal places.
+- Order placement explicitly rejects products whose currency is not EGP before stock reservation, with a message that commission orders are not activated for that currency until precision is approved.
+- The order path preserves the merchant-listed price as gross basis and computes the buyer-paid 250bp commission separately. No FX conversion is part of checkout or commission arithmetic.
+
+### Required work before the owner's display-only FX requirement is considered implemented
+
+1. Complete provider authenticity, source licensing/reuse rights, pair coverage and legal clearance. No provider is currently approved.
+2. Complete an authoritative, immutable precision release and owner activation decision before enabling foreign-currency product entry or transaction currency.
+3. Design a separate display-only quote record/read model. It must retain source, pair, rate, direct/inverse/cross method, observation/effective timestamp, fetch timestamp, freshness and provenance.
+4. Change the storefront formatter to show the original merchant price as authoritative and, only when a valid fresh quote exists, a clearly labelled indicative equivalent in the customer's selected display currency. Unsupported, missing, stale or unapproved quotes must show the original price only.
+5. Add tests proving the display quote path cannot modify product price, checkout totals, order currency, commission snapshots, reserves, accruals, wallets, settlement, Budget Surplus or financial reports.
+
+**Status:** storefront and transaction boundaries audited; documentation-only. No UI, FX provider, quote model, product currency, precision registry or foreign-currency activation changed.
