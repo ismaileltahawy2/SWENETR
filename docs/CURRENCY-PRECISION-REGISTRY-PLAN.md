@@ -1027,7 +1027,7 @@ CLDR source: https://cldr.unicode.org/ and Unicode data licence: https://www.uni
 This section supersedes older inventory notes in this plan that say the TAHAWY writer calls `getCurrencyMinorDigits` or that the reporting conversion writer remains an available path.
 
 - The helper was renamed `getRuntimeCurrencyFractionDigits`; it is diagnostic runtime formatting metadata only. It is not imported by the current commerce API and cannot authorize transaction precision.
-- TAHAWY aggregation is explicitly EGP-only, with two digits after a server-side EGP check. Migration 0159 blocks non-NULL FX evidence on all new aggregation claims. The historical FX columns remain for legacy compatibility; exact compensating reversals of historical claims are not blocked by the new-claim trigger.
+- TAHAWY aggregation is explicitly EGP-only, with exactly two digits after a server-side EGP check. Migration 0159 blocks FX evidence on new claims, and migration 0160 independently enforces EGP plus two digits at SQL insert level. Both guards are limited to new claims; historical foreign-currency rows remain unchanged and exact compensating reversals remain possible.
 - Reporting/comparison FX writers are fail-closed for new writes; no new FX may enter financial or TAHAWY ledgers.
 - Foreign-currency product-price equivalents remain a separate unimplemented display-only capability. Source rights, provider approval, freshness rules, and display-currency preference are unresolved.
 - No precision registry table, release, activation, seed, or foreign-currency commerce path exists.
