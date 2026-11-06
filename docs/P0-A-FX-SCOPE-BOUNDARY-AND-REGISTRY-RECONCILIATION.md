@@ -1113,3 +1113,15 @@ The test applies migration 0159 after inserting that historical row, then assert
 This complements the full `tests/tahawy-aggregation-book.test.ts` suite, which applies the complete ordered migration set and tests complete and partial FX evidence rejection. It specifically covers the forward-only migration's historical preservation boundary.
 
 **Evidence status:** regression committed in `tests/schema.test.ts`. CircleCI passed on the migration-focused test commit `ed1c6d7cf9aa9a4e2f1ad5033719bb38c75226ea` (https://app.circleci.com/workflow/74fea19f-d84f-4e0d-a15e-492712a3d253/job/f64ad013-04e4-41dc-8a11-bd73fa2afae9). The subsequent documentation commit `feed8aed41d623e4c87df52609d47fbeda1bf13f` also passed CircleCI (https://app.circleci.com/workflow/1442fd5e-aeef-4fce-8b37-ea10205e53ac/job/679ac5a8-df16-4a37-920c-8b809073c131). The helper rename and retired-writer import correction passed CircleCI on `47166d9cf94df02de90c0c715446e490d53d9f35` (https://app.circleci.com/workflow/2759536c-4b33-410b-9ee1-11c0daa202a2/job/85b6c5fb-b34d-4cb6-803c-dfd1f8630294). No local Bun test execution is claimed.
+
+
+## 45. Legacy TAHAWY FX arithmetic helper scope warning — 2026-11-07
+
+A review of `src/lib/commerce/tahawy-fx-conversion.ts` found pure cross-currency TAHAWY arithmetic helpers and a dedicated math test suite. These helpers do not themselves fetch quotes or write ledgers, but their existence can be mistaken for an approved TAHAWY conversion capability.
+
+- Added explicit `@deprecated` policy documentation to the module: TAHAWY FX conversion is not permitted; the only contemplated FX use is indicative product-price display.
+- The arithmetic tests remain mathematical regression tests only. They do not approve a production call site, FX source, TAHAWY valuation, or financial conversion.
+- The inspected `recordMyTahawyAggregationChoice` runtime path remains EGP-only, hardcodes the current EGP two-digit policy after checking the source, and inserts all FX fields as NULL. Migration 0159 independently blocks any FX-bearing new claim.
+- No helper behavior or historical row was changed in this documentation-only deprecation.
+
+**Evidence limitation:** this was a targeted source inspection, not a full repository-wide call-graph proof. Before deleting the helper or treating it as unreachable, a complete import/reference audit is still required.
