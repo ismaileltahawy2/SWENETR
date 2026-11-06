@@ -313,3 +313,87 @@ Before enabling any additional transaction currency, a forward-only migration pl
 ### Current disposition
 
 The audit identifies a cross-ledger precision-provenance gap, not an immediate arithmetic defect in the existing EGP-only order path. The current EGP-only product/order guards remain the safety boundary. No schema, application code, historical row, or production currency support was changed by this audit. The next implementation-ready task is to specify a registry-backed currency context contract and migration/test matrix; actual registry data seeding remains blocked on SIX/ISO licensing and explicit owner approval.
+
+## 16. Proposed immutable currency-context contract and migration/test sequence — design only
+
+This section defines the target contract for a future owner-approved implementation. It does not select a data licence, import a currency dataset, authorize new currencies, or change the current EGP-only path.
+
+### Canonical data model
+
+Use three separate concepts rather than one mutable lookup table:
+
+**A. Immutable precision release**
+
+One row per acquired source release, containing:
+
+- stable release ID and source authority/dataset identifier;
+- source version or publication identifier, acquisition timestamp, effective-from/effective-to interval;
+- exact source file hash and acquisition URI/method;
+- source licence/contract identifier and legal-clearance state;
+- importer/schema version and validation result;
+- immutable created timestamp.
+
+A source update creates a new release. Existing release metadata and contents are never rewritten. A release must not become eligible merely because it was imported successfully.
+
+**B. Immutable precision entry**
+
+One row per currency code within a release, containing:
+
+- canonical three-letter code;
+- source assignment/status and currency classification;
+- authoritative minor-unit digits, with current storage support bounded to 0–4;
+- any source-specific effective interval or withdrawal/suspension evidence;
+- composite identity (release_id, currency_code).
+
+Unknown or unsupported precision is represented explicitly as unavailable/ineligible, not as a default of 2. Test, fund, precious-metal, withdrawn, and non-currency codes must not become commerce currencies by satisfying a three-letter regex.
+
+**C. Separate commerce activation**
+
+A separate append-only activation decision binds a currency to one exact precision release and entry. It records owner approver identity, approval timestamp, activation/deactivation interval, and policy version. Only an active, legally cleared, effective release may authorize creation of a new product/order. Deactivation blocks new commerce but does not invalidate historical snapshots or prevent audit reads.
+
+### Required snapshot propagation
+
+For every new transaction-capable product and order, persist the exact tuple:
+
+**currency_code + minor_digits + precision_release_id**
+
+The order copies the product's immutable currency context at placement. The commission allocation copies the order's context. Every child amount ledger inherits and is checked against the same tuple: Association, reserves, vertical/horizontal referrals, reclassification, Budget Surplus, TAHAWY accrual/source records, and any future settlement projection.
+
+The tuple is evidence, not a live pointer. A later registry release must not reinterpret an old order. If the source changes a currency's minor digits or status, new commerce follows the newly activated release while old records remain bound to their original release.
+
+For legacy records that have no trustworthy source release, retain **legacy_unknown** provenance. Never synthesize a release ID or derive historical digits from Intl, CLDR, a locale, a present-day provider, or a later ISO release.
+
+### Validation and arithmetic boundaries
+
+- Currency code validation, commerce eligibility, precision resolution, and FX quote selection are four distinct checks.
+- Product creation must validate the selected active currency context before storing price_minor.
+- Order placement must copy and validate the exact product context before stock reservation; no FX display quote is accepted as an order input.
+- Commission calculations continue to use the order's gross amount in its own minor units. The 250bp rate and buyer-pays rule do not change because the currency changes.
+- Child ledger writes must compare code, digits, and release ID with the immutable order/allocation context.
+- TAHAWY remains a separate exact internal unit. Its source context records the original currency and precision release; this does not make TAHAWY a live currency or authorize conversion/payout.
+- Presentation formatting may use locale-aware formatting after authoritative digits are known. Intl/CLDR may format values but cannot select or replace the accounting precision source.
+
+### Forward-only rollout and acceptance matrix
+
+| Stage | Required change (future work) | Minimum acceptance evidence |
+|---|---|---|
+| 0. Source clearance | Obtain and record dataset rights, redistribution limits, attribution, retention and commercial-use clearance | Reviewed licence/contract; exact source file/hash and provenance |
+| 1. Registry foundation | Add immutable release, entry, and activation records | Migration tests for duplicate codes, invalid digits, missing source metadata, release immutability, activation authorization, and effective intervals |
+| 2. Product context | Add currency selector only for active entries; snapshot the tuple on product | Unsupported/inactive/unknown precision rejected before product write; supported currency stored with exact release |
+| 3. Order context | Copy product tuple into order snapshot before inventory reservation | Product/order tuple equality; retry/idempotency; stale/deactivated product blocked for new order; old order unchanged |
+| 4. Commission and child ledgers | Propagate and guard the tuple across allocations and every child entitlement/reserve/surplus record | Cross-table mismatch tests for code, digits, and release ID; conservation and terminal-state tests remain green |
+| 5. TAHAWY source evidence | Add precision release identity to source aggregation and reversal/compensation evidence | Original source tuple preserved on claims, reversals and compensating entries; no currency-context mixing |
+| 6. Display formatting | Use snapshot digits for original price; separately build optional display-only FX quote | Decimal/rational arithmetic tests; display quote cannot reach checkout or financial writers |
+| 7. Controlled activation | Owner activates one cleared currency/release at a time | Explicit activation audit, rollback/deactivation test, no automatic activation from registry import |
+
+### Invariants that must survive every stage
+
+1. Existing EGP-only guards stay in place until each rollout gate is independently accepted.
+2. Migration 0153's immutable 250bp buyer-paid order snapshot remains intact.
+3. Migration 0154's order/allocation currency equality check is extended to the full precision tuple, never removed.
+4. Historical order, allocation, commission, referral, Association, reserve, and surplus facts remain immutable; corrections use reviewed append-only compensating records.
+5. FX display quotes remain outside all transaction and entitlement records.
+6. No combined financial reporting totals across currencies; report totals remain separated by transaction currency.
+7. No live-currency settlement, payout, or TAHAWY conversion is enabled by precision-registry work.
+
+**Implementation status:** proposed contract and rollout sequence only. No migration number is reserved, no table is created, no data is imported, and no foreign currency is activated by this section.
