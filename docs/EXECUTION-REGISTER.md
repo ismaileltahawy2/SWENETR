@@ -3446,3 +3446,11 @@ Documentation-only conflict reconciliation. No application code, migration, sche
 - [x] Owner decision clarification `59d4e32e05d2bdcf70410db44082170f1a489907` — CircleCI success: https://app.circleci.com/workflow/d4766252-5dbc-4fea-a447-6ddb2ce91d2f/job/995c8bc7-2885-4ac0-ac97-483450c80413.
 
 All changes in this round are documentation-only. No application code, database schema, provider integration, quote cache, preference UI/storage, foreign-currency product/order activation, commission, wallet, settlement, payout, historical record, or deployment changed. No local Bun test is claimed.
+
+### TAHAWY currency-standard scope reconciliation — 2026-11-07
+
+- [x] Added a controlling-status banner to `TAHAWY_CURRENCY_STANDARD.md`: the older direct/gold/cross-rate valuation priority and TAHAWY FX-helper instructions are historical design context, not active policy or authorization.
+- [x] Clarified that new TAHAWY aggregation claims remain EGP-only/two digits with no FX evidence under migrations 0159/0160; historical rows remain immutable. TAHAWY helpers must not be reused for storefront display.
+- [x] Exact commit `68e045eca549357b559dd323722f44e7e8b637a3` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/dd7d4364-4eff-4faa-a77c-970fff948c6d/job/55910fff-7e20-4980-ae32-bf5d644f5783.
+
+Documentation-only. No TAHAWY arithmetic, aggregation, wallet, financial record, provider, schema, or deployment behavior changed. No local Bun test is claimed.
