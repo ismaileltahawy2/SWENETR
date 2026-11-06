@@ -3253,3 +3253,16 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - Added the exact guard map and forward-only implementation/test contract to `docs/FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md`.
 - Documentation commit: `6268d7cab443e09a10aaf43a2c9eb00004ae4205`; exact-commit CircleCI `ci/circleci: verify` = **success**: https://app.circleci.com/workflow/84bac12a-3c21-4f0e-81e8-0ba0ac06b249/job/a069b623-67f1-4ea3-bcb8-554443398524.
 - **Disposition:** audit/documentation only. No EGP guard was removed; no product/order currency, precision registry, historical record, commission, FX provider, settlement, payout, or deployment behavior changed. Multi-currency enablement remains blocked on approved registry source/licensing and the unresolved deal-currency policy boundary.
+
+
+## 2026-11-07 — P0-A FX retirement and documentation reconciliation
+
+- [x] Rechecked exact-head CircleCI for documentation head `2cdd32bea15fcae4e8522e23f904b3ec63e27442`: `ci/circleci: verify` = **success**. Job: https://app.circleci.com/workflow/c2384c10-2215-4c5c-add5-d806ebaaaa0d/job/e26c52ea-0f35-4251-bb4d-8989ed263e1e.
+- [x] Found and superseded stale active-writer language in `CURRENCY-CONVERSION-WRITE-BOUNDARY.md` and `P0-A-NON-EGP-REPORTING-GUARD.md`.
+- [x] Confirmed the controlling implementation: application writer rejects both `reporting` and `comparison` before DB access; migration 0158 rejects direct SQL inserts for both; historical rows remain immutable/read-only.
+- [x] Confirmed the owner-approved FX purpose is only future indicative customer-facing product-price display. No financial/commission reporting, reserve, wallet, settlement or payout FX.
+- [x] Confirmed EGP-only product creation/order placement and migration 0153 EGP guards remain active. No foreign-currency commerce activation.
+- [ ] Source-provider and currency-precision reuse/licensing clearance remains open. No provider, registry seed, quote ingestion or production display is approved.
+- [ ] Customer display-currency preference and isolated display quote/cache remain unimplemented.
+- [ ] Exact-head CI for the subsequent documentation commits in this entry is pending; do not mark them verified until CircleCI reports success.
+- [x] No historical row, financial balance, order, commission, reserve, wallet, settlement, payout, provider credential or production deployment was changed.
