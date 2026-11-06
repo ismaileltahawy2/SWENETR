@@ -3179,3 +3179,16 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Verification covered the pinned Bun `1.4.4` pipeline, full test suite, local D1 migration smoke test, Cloudflare Worker build, local Workerd currency-precision diagnostic, HTTP/RPC security harness, and production build as configured in `.circleci/config.yml`.
 - [ ] The diagnostic artifact remains unavailable through the connected inspection path; no Bun/Workerd precision values or production-runtime parity are asserted.
 - [x] No application code, schema, financial data, provider credentials, settlement, payout, or deployment changed in this documentation checkpoint.
+
+
+## 2026-11-06 — Currency precision source-to-writer audit
+
+- [x] Inspected the current runtime precision resolver, FX arithmetic, reporting orchestration, conversion writer, product creation validator, TAHAWY aggregation choice, relevant writer regression tests, and the currency precision registry plan.
+- [x] Confirmed current product creation uses `majorToMinorUnits(price, 2)`; the inspected creation path is EGP/two-decimal oriented and is not a multi-currency product-entry implementation.
+- [x] Confirmed historical conversion replay reads the immutable stored conversion before resolving current runtime precision. The existing tests explicitly cover a historical USD row with stored precision 3 being reused without recalculation, even when current runtime precision differs.
+- [x] Confirmed new reporting conversions to non-EGP targets are blocked; new non-EGP-source → EGP reporting remains possible and still reaches runtime `Intl` precision resolution.
+- [x] Confirmed TAHAWY aggregation-choice writes currently fail closed for non-EGP and hardcode two digits for EGP.
+- [ ] Open: legal/owner clearance for internal SIX/ISO precision facts and the minimum registry payload.
+- [ ] Open: owner decision on temporarily blocking new non-EGP-source → EGP reporting writes until source precision provenance is approved.
+- [ ] Open: design and test the versioned precision-release contract and inherited lineage before implementation.
+- [x] No runtime code, migration, order, ledger, historical conversion, provider credential, settlement, payout, or deployment changed in this documentation-only audit.

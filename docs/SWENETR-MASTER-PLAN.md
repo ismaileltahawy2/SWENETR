@@ -883,3 +883,12 @@ Exact-head verification: source-side precision risk and runtime-version qualific
 ### FX audit exact-head checkpoint — 2026-11-06
 
 The documentation-only branch head `2fd9683913ab15152789333e3de9b0fb135c8a28` passed CircleCI `ci/circleci: verify` (https://app.circleci.com/workflow/623c8bc7-1ccc-48d9-9c2e-4c8ff0034eb0/job/ef562fda-580a-49bc-9e89-06cfaa46c087). The pipeline runs the pinned Bun `1.4.4` tests, local D1 migration smoke test, Cloudflare Worker build, local Workerd currency-precision diagnostic, HTTP/RPC security harness, and production build. The diagnostic artifact could not be retrieved through the connected inspection path, so no measured Bun/Workerd precision values or production runtime parity are claimed. No application code, schema, financial data, provider credentials, settlement, payout, or deployment changed.
+
+
+## 2026-11-06 — FX precision source-to-writer audit
+
+The source-to-writer audit confirms that current product creation converts entered prices using two decimal places; the inspected path is not a completed multi-currency product-entry flow. The runtime precision resolver still uses `Intl`/ICU without a pinned financial registry release. FX conversion arithmetic is exact integer arithmetic once digits are supplied, but it cannot independently authenticate those digits.
+
+Historical conversion retries are intentionally read-only and use the stored conversion precision before consulting current runtime metadata. This preserves historical results across a future runtime/registry change. New reporting conversions to non-EGP targets remain blocked; non-EGP-source → EGP reporting is not yet blocked and remains an owner-decision item. TAHAWY aggregation choices remain EGP-only with two digits; non-EGP choices fail closed.
+
+The versioned precision registry and inherited order-to-ledger provenance remain design work. SIX/ISO reuse and redistribution rights are not cleared. No registry was seeded, no historical row was backfilled, and no application/schema/financial data changed. See `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` for the detailed source-to-writer findings and implementation sequence.

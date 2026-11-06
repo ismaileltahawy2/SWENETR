@@ -829,3 +829,31 @@ The existing guard blocks non-EGP **targets**, but the reporting service can sti
 ### Runtime-version qualification
 
 The 15 mismatches above are measured between the current SIX List One and **CLDR 49**. They do not prove that the currently deployed Bun/Cloudflare ICU build returns those exact 15 CLDR 49 values; the precise runtime ICU/CLDR versions and the helper's actual outputs for those codes have not yet been captured. The confirmed fact is that the application reads runtime Intl data rather than an approved, version-pinned SIX registry, so the output is runtime-dependent and not traceable to an approved registry release. Treat wrong source precision as a credible unresolved risk, not as an observed production miscalculation. No production runtime was queried and no live order data was inspected.
+
+
+## 2026-11-06 — Source-to-writer precision boundary audit
+
+A focused source review of the current branch confirms the following implementation boundaries:
+
+- `src/lib/commerce/currency-minor-units.ts` accepts only uppercase three-letter codes present in runtime `Intl.supportedValuesOf("currency")`, then reads `maximumFractionDigits`. The result is bounded to 0–4, but neither the runtime data release nor an approved ISO registry release is bound to the result.
+- The current product creation validator in `src/lib/api/commerce.functions.ts` calls `majorToMinorUnits(price, 2)`; the inspected product creation path is therefore EGP/two-decimal oriented, not a complete multi-currency product-entry implementation. Migration `0050` validates currency-code shape, not supported-currency membership or precision.
+- `resolveFulfilledOrderReportingConversion` first validates the rate snapshot against the order currency, then applies the temporary non-EGP-target restriction, then performs a read-only immutable retry lookup. Only when no prior conversion exists does it resolve runtime source/target digits and calculate a new amount. This preserves historical stored digits on replay.
+- `persistCurrencyConversion` similarly performs its immutable logical-identity retry lookup before resolving runtime digits for a new write. Historical retries therefore retain their stored precision; new reporting/comparison writes still depend on runtime `Intl`. Reporting targets other than EGP are blocked. Comparison writes remain a separate purpose and were not changed by the temporary reporting restriction.
+- The reporting restriction is asymmetric: a new reporting conversion with a non-EGP source and EGP target is still eligible to reach the new-write precision resolver. This is the unresolved source-side exposure identified for owner decision; it is not evidence that a production conversion has already been miscalculated.
+- `recordMyTahawyAggregationChoice` currently permits only EGP and stores `source_minor_digits=2`; non-EGP claims fail closed. This is a narrow current guard, not a general precision registry.
+- The exact FX arithmetic helpers use integer/BigInt arithmetic after receiving source and target digit counts. They cannot establish whether caller-supplied precision is authoritative; that trust decision belongs at the persistence boundary.
+- Commission/order roots and derived ledgers still lack a complete inherited precision-release lineage. Existing historical records must remain `legacy_unknown` where provenance is absent; never assign the current registry release retroactively.
+
+### Required implementation sequence (design only; no activation)
+
+1. Obtain a legally reviewed, owner-approved basis for the minimal SIX/ISO precision facts used internally. Do not bundle or redistribute the raw List One file or a generated full registry until the applicable rights are clear.
+2. Define a versioned internal precision contract: immutable release ID, canonical digest, source/retrieval evidence, parser version, license review status, approval record, currency code, minor digits, currency classification, and explicit usage scope.
+3. Separate first-write resolution from historical replay. First writes must resolve a currently approved release and persist its release identity; retries must use the stored historical release/digits and compare immutable economic inputs without consulting today's active release.
+4. Bind new product/order roots to the approved precision context. Keep existing EGP rows and all historic rows unchanged; represent unknown historic provenance explicitly.
+5. Inherit the order/allocation precision lineage into conversion and downstream financial ledgers. Avoid independently re-resolving child-ledger precision.
+6. Add tests for 0/2/3/4-digit currencies only from a legally usable approved release, unsupported/fund/reference-only codes, release rotation, historical replay across a simulated runtime change, source-side reporting guard (if approved), target-side guard, and no-write assertions.
+7. Only after the above passes, consider widening product/order currency entry or lifting temporary reporting restrictions. Settlement remains a separate authorization and quote-evidence system.
+
+### Owner approval remains required
+
+No source-side non-EGP reporting block has been implemented in this audit. The existing non-EGP target restriction remains unchanged. No registry has been seeded or activated, no historical precision was backfilled, and no application/schema/financial data changed.
