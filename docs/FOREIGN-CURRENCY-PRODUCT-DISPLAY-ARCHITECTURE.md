@@ -156,3 +156,19 @@ Current source disposition:
 - No production FX source, quote cache, provider client, API credential, or display feature is activated.
 
 Until source rights, pair coverage, freshness policy, customer preference storage, and a separate display-only read path are approved and tested, the storefront must continue showing the original merchant price/currency only. The display path must not reuse the comparison-purpose financial conversion writer.
+
+## 2026-11-07 — Final storefront/UI source trace
+
+A direct source read of `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src/lib/api/commerce.functions.ts`, and `src/lib/commerce/currency-minor-units.ts` confirms the current display boundary:
+
+- The public storefront's `money()` formats EGP using two digits. For a non-EGP code it prints the raw integer minor amount with an explicit “minor unit; precision undocumented” label; it does not pretend that the integer is a major-unit amount.
+- The storefront's commission preview returns no calculation for a selected product whose currency is not EGP. The UI also tells the customer that commission is not enabled for that currency until its precision is approved.
+- The merchant dashboard uses the same conservative non-EGP raw-minor display. The product creation form still submits a numeric price only; there is no currency selector or precision-release field.
+- `getCurrencyMinorDigits` uses runtime ICU/Intl metadata. It rejects malformed/unsupported codes and missing precision, but it is not a pinned financial registry release and must not be used to silently activate foreign-currency commerce.
+- The public language/locale selection is not a stored display-currency preference. No customer display-currency setting or product-display FX quote path was found in the inspected UI/API.
+
+### Consequence for the first display-only implementation
+
+Do not replace the current raw-minor fallback with a guessed two-decimal display. Before showing any converted equivalent, the implementation needs (a) an approved precision context for the original merchant amount, (b) an explicit customer display-currency preference, (c) a legally cleared and freshness-validated FX quote, and (d) a separate display-only read model. If any of these is absent, keep the original price/currency as the only displayed value. This UI work does not require changing commission calculation or financial reporting.
+
+**Status:** source trace only; no UI, preference, quote, registry, or provider code changed.
