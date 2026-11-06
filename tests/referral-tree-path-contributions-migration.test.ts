@@ -300,6 +300,29 @@ test("merchant-only ancestry beneficiaries are accepted and retained as explicit
 });
 
 
+test("database guard rejects customer-role aggregate referral beneficiaries", () => {
+  const db = fixture(false);
+  try {
+    db.query(`INSERT INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+       destination_id,amount_minor,currency,idempotency_key)
+      VALUES ('path-customer-reclass','path-settlement','path-allocation','path-reserve',
+              'referral_tree','referral_tree_reward','path-customer-reward',200,'EGP',
+              'path-customer-reclass-key')`).run();
+
+    expect(() => db.query(`INSERT INTO referral_tree_rewards
+      (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+       amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
+      VALUES ('path-customer-reward','path-allocation','path-order','customer-user',
+              'subject-merchant',0,200,'EGP','referral-tree-geometric-v1',
+              '{"primaryPath":"merchant"}','{"evidence":"forged"}','held')`).run())
+      .toThrow(/referral tree reward beneficiary must exist in a verified merchant registration ancestry/);
+  } finally {
+    db.close();
+  }
+});
+
+
 test("settlement commit rejects merchant-only path rows whose total differs from the aggregate reward", () => {
   const db = fixture();
   try {
