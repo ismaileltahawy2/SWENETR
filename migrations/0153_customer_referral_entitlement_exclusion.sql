@@ -21,6 +21,7 @@ WHEN NOT EXISTS (
   FROM commission_referral_settlements s
   JOIN json_each(s.attribution_snapshot,'$.merchantAncestries') m
   JOIN json_each(m.value,'$.userIds') u
+  JOIN users beneficiary ON beneficiary.id=u.value AND beneficiary.role='merchant'
   WHERE s.id=(
     SELECT rc.settlement_id
     FROM commission_reserve_reclassifications rc
