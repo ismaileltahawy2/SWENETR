@@ -1,4 +1,4 @@
-import { getCurrencyMinorDigits } from "./currency-minor-units";
+import { getRuntimeCurrencyFractionDigits } from "./currency-minor-units";
 import {
   resolveCurrencyConversionRetry,
   validateCurrencyConversionWrite,
@@ -184,8 +184,8 @@ export async function persistCurrencyConversion(
 
   // Never trust caller-supplied precision: resolve it from runtime currency
   // metadata and fail closed if the currency or metadata is unavailable.
-  const sourceMinorDigits = getCurrencyMinorDigits(requested.sourceCurrency);
-  const targetMinorDigits = getCurrencyMinorDigits(requested.targetCurrency);
+  const sourceMinorDigits = getRuntimeCurrencyFractionDigits(requested.sourceCurrency);
+  const targetMinorDigits = getRuntimeCurrencyFractionDigits(requested.targetCurrency);
   if (
     requested.sourceMinorDigits !== sourceMinorDigits ||
     requested.targetMinorDigits !== targetMinorDigits
