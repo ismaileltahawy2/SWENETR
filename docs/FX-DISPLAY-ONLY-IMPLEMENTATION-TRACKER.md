@@ -2,30 +2,31 @@
 
 **Date:** 2026-11-06  
 **Owner policy:** See [FX-DISPLAY-ONLY-OWNER-DECISION.md](./FX-DISPLAY-ONLY-OWNER-DECISION.md).  
-**Status:** Policy recorded; implementation not started.
+**Status:** Financial reporting FX endpoint disabled; customer-facing display FX not implemented.
 
 ## Initial caller audit
 
-- The inspected application API defines one merchant-only server action, `createOrderReportingConversion`, in `src/lib/api/commerce.functions.ts`.
-- That action derives the amount and currency from an owned fulfilled order, then calls `resolveFulfilledOrderReportingConversion`.
-- The service reads an immutable exchange-rate snapshot, calculates a target amount using runtime currency precision, and persists a `purpose='reporting'` row through the currency-conversion writer.
-- The service is explicitly reporting-only and does not settle, collect or pay funds.
+- The application API previously defined one merchant-only server action, `createOrderReportingConversion`, in `src/lib/api/commerce.functions.ts`.
+- That action called `resolveFulfilledOrderReportingConversion`, which read an immutable exchange-rate snapshot, calculated a target amount using runtime currency precision, and persisted a `purpose='reporting'` row through the currency-conversion writer.
 - No references to `createOrderReportingConversion` or reporting-conversion state were found in the inspected `src/routes/index.tsx`, `src/routes/dashboard.tsx`, or `src/routes/developer.tsx`. This is a bounded inspection, not proof that no other consumer exists elsewhere in the repository or in an external integration.
-- The writer also supports `comparison`; that purpose must not be conflated with the merchant fulfilled-order reporting action.
+- The writer also supports `comparison`; that purpose is not conflated with the merchant fulfilled-order reporting action.
 
-## Consequence of the owner decision
+## Implemented under the owner decision
 
-The fulfilled-order reporting conversion is outside the newly approved FX scope. Before removing or disabling it, complete a repository-wide caller and contract audit, including tests, generated route/server references, and any external integrations. Preserve existing immutable conversion rows and read-only historical access. Do not delete historical records or repurpose reporting rows as customer-facing display-rate data.
+- The legacy `createOrderReportingConversion` server action is retained as a compatibility endpoint but now fails closed with a clear Arabic message. It no longer authenticates/loads an order, reads an FX snapshot, calls the reporting conversion service, or writes a conversion.
+- Removed the reporting conversion service imports from the application API.
+- Replaced the former tests that expected reporting writes with regression assertions that the endpoint rejects without an order lookup or financial conversion write.
+- Code commit: `112a3700d953ad8637eab868bf5b2f458d8ae98b`.
+- Exact-head CircleCI success for the test-bearing follow-up commit `7a67b64561f20409287b916cb18cb77652e0aa47`: https://app.circleci.com/workflow/e6be3455-3f7f-4704-9261-35115df8ac75/job/90f993d8-f79a-4e29-98f0-3d3e32085575.
+- The internal `fulfilled-order-reporting-conversion.ts` helper and generic writer capability remain in the repository as dormant legacy code; the inspected application API no longer invokes them. Historical conversion rows are not deleted or rewritten.
 
-## Next implementation sequence
+## Remaining work
 
-1. Complete repository-wide reference search for the reporting action and reporting-purpose conversion writer, including any non-UI consumer.
-2. Identify whether the reporting action has an active consumer. If no consumer exists, document it as unused legacy capability before considering removal.
-3. Add an explicit regression test proving that any retired reporting action cannot create new financial conversion rows while historical rows remain readable.
-4. Design a separate display-only quote model/read path. It must not write to `currency_conversions`, change product/order/commission snapshots, or call settlement/commission writers.
-5. Specify account display-currency preference, allowed currency coverage, source licensing, observation timestamp, maximum age, failure fallback, and presentation rounding.
-6. Benchmark candidate sources for the actual customer display pairs. Frankfurter remains an evaluation candidate only; no provider is production-approved.
+1. Complete a repository-wide reference search for the legacy action/service and check for external integrations before deleting dormant helper code or changing generic writer/schema support.
+2. Design a separate display-only quote model/read path. It must not write to `currency_conversions`, change product/order/commission snapshots, or call settlement/commission writers.
+3. Specify account display-currency preference, allowed currency coverage, source licensing, observation timestamp, maximum age, stale/missing fallback and presentation rounding.
+4. Benchmark candidate sources for the actual customer display pairs. Frankfurter remains an evaluation candidate only; no provider is production-approved.
 
 ## Verification boundary
 
-No runtime code, schema, financial data, historical conversion, order, commission, reserve, settlement, payout, provider credential, rate ingestion, or deployment was changed during this audit. CI evidence for the policy-document commit is recorded separately; it does not verify any unimplemented display feature.
+No schema, financial data, historical conversion, order, commission, reserve, settlement, payout, provider credential, rate ingestion or deployment was changed. No customer-facing FX display feature or product-price conversion has been implemented. No local Bun run is claimed; verification is the exact-head CircleCI result above.
