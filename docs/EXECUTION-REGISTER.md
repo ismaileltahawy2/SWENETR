@@ -3420,3 +3420,15 @@ Documentation-only reconciliation. No code, schema, preference field, provider, 
 - [x] Execution-register reconciliation commit `6d34d1e8201ca3062e8e278be3fe65913e22bb8e` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/8a7f0804-e623-4788-9dcc-51f8bd2b4601/job/264d7765-5001-439d-a98c-bafea1e31d4e.
 
 The initial status response for the register commit was transiently pending/failure; a subsequent exact-SHA status read reported success. This correction records the final observed state. The present correction commit must be checked separately before it is marked verified.
+
+### 2026-11-07 — Historical FX document authority reconciliation
+
+- [x] Added a controlling-status banner to the FX implementation tracker so historical statements about comparison writes and pivot/cross-rate options cannot be mistaken for current authorization.
+- [x] Added a controlling-disposition banner to the provider evaluation so the earlier Frankfurter blended-rate preference is explicitly historical research, not the implementation default.
+- [x] Added current-state banners to the currency-conversion write-boundary and universal pricing/multi-currency policy documents. Their earlier reporting/comparison writer, gold fallback, and cross-rate sections are historical context only where they conflict with the current display-only scope.
+- [x] Confirmed the current branch head before these edits was `1fac2a7eb61f1ac93a5962d6b663b72a4073e2b1`; the FX tracker clarification commit `3b848f86979b5169e5724ba494887f69f9995171` passed CircleCI: https://app.circleci.com/workflow/9c98cee0-d78b-4f7a-916b-d78a845dd58a/job/dd1ddbb1-407c-41fe-85ed-d61e50b5b7b1.
+- [x] Provider evaluation clarification commit `1fac2a7eb61f1ac93a5962d6b663b72a4073e2b1` passed CircleCI: https://app.circleci.com/workflow/e998dfcc-4325-49d4-9e8d-acc9b2b94683/job/e396e7b1-e464-4fc6-96a4-66168cb171bc.
+- [ ] Current-state banner commits `2fb0b0771173ad4c9e0d01b26cbad24f580271c4` and `d122fd20b61762a6b2f2427decc3ea02f6a8bc01` require exact-SHA CircleCI verification.
+- [ ] This execution-register update requires its own exact-head CircleCI verification.
+
+Documentation-only conflict reconciliation. No application code, migration, schema, provider, preference field, quote cache, precision activation, transaction/commission behavior, financial record, or deployment changed. No local Bun test is claimed.
