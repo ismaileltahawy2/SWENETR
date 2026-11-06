@@ -136,3 +136,40 @@ Code changes were committed in:
 - `d8319f95e79ff2b57da35148b7b1fe493944413c` — corrected the non-EGP legacy-service expectation after reviewing the test path. CircleCI result is pending/not yet returned at the time of this note.
 
 No local Bun execution is claimed. No product/order currency, commission calculation, reporting data, historical row, settlement, payout, or deployment was changed.
+
+
+## 11. Retire the reporting orchestration and define the precision-registry gate — 2026-11-06
+
+### Reporting orchestration shutdown
+
+A follow-up source audit found that the lower-level writer guard alone was not sufficient: the orchestration service performed a historical-row lookup and could return a prior reporting conversion as a successful `reused` result before it reached the writer.
+
+The service `src/lib/commerce/fulfilled-order-reporting-conversion.ts` is now retired at its entry point. It rejects both historical replay and new conversion requests before touching the database. Its tests use a database double that throws on any `prepare()` call, proving the service cannot read or write conversion history. The server compatibility endpoint remains fail-closed.
+
+The only remaining supported use of `persistCurrencyConversion` at the type/API level is `purpose="comparison"`. A repository-scoped source audit of the commerce modules, API functions, storefront, dashboard, and other application source paths did not identify an active production caller of this writer or an implemented foreign-currency product quote UI. The comparison-purpose writer is therefore not to be treated as an already implemented product-display feature or as an approved quote provider. It remains isolated until a separate read-only product-display quote design is approved.
+
+### Currency precision registry — minimum future contract (design only)
+
+The current `getCurrencyMinorDigits` helper reads runtime ICU/Intl data and accepts only 0–4 digits. This is a fail-closed runtime fallback, not a pinned, reproducible, project-owned financial registry. Do not use it as the authority for enabling non-EGP commerce.
+
+Any future registry implementation must provide all of the following before non-EGP product/order support is enabled:
+
+1. **Currency identity and eligibility:** canonical three-letter code, ISO assignment/status, and a separate SWENETR commerce-eligibility state. A syntactically valid code or an ISO-listed code does not automatically become transaction-eligible.
+2. **Authoritative precision:** exact accounting minor-unit digits as an integer (storage policy currently accepts 0–4), with explicit handling for unknown, unsupported, withdrawn, test, and non-currency codes. Unknown precision must fail closed; no fallback to two digits or locale inference.
+3. **Immutable release identity:** stable registry release ID, source/dataset version, source hash, acquisition timestamp, effective-from/effective-to interval, and immutable release content. A later release creates a new record; it never rewrites prior releases.
+4. **Provenance and legal clearance:** named authority, source URI, acquisition method, licence/contract reference, permitted internal/commercial use, redistribution restrictions, and legal approval state. SIX/ISO adoption and licence clearance remain open; no SIX/ISO dataset may be seeded or redistributed before clearance.
+5. **Activation governance:** explicit owner approval, activation timestamp, and supported-currency allow-list tied to a specific immutable release. Registry existence alone does not activate a currency.
+6. **Historical evidence:** product and order snapshots must retain currency code, exact minor digits, registry release ID, and the applicable effective interval/revision evidence. Existing historical orders with no reliable registry evidence remain explicitly legacy/unknown; do not infer digits and backfill them from current Intl or a later registry release.
+7. **Separation of concerns:** precision registry is not an FX rate provider. FX quote source, quote timestamp/freshness, and display conversion policy are separate. Locale and customer display currency must never alter transaction currency, checkout totals, commission currency, reserve currency, or ledger currency.
+8. **Forward-only migration:** future migrations may replace the current EGP-only predicates only after registry/licence/owner gates pass. Preserve the immutable 250bp buyer-paid commission snapshot and migration 0154's currency-equality invariant. No in-place edits to historical migrations.
+9. **Fail-closed lifecycle:** unknown, expired, withdrawn, unlicensed, inactive, or unsupported registry releases cannot authorize new transactions. Existing snapshots remain readable for historical audit.
+
+### Display-only FX contract
+
+A future foreign-product display quote must be a separate read-only presentation path. It may show the merchant's original amount and currency plus a clearly labelled indicative customer-display-currency equivalent. It must not write financial conversion rows, affect product price, checkout, order currency, commission basis, commissions, TAHAWY, reserves, financial reports, settlement, or payouts. If the quote is missing, stale, unsupported, or not legally approved, show the original merchant price only. No display quote provider or ingestion process is approved yet.
+
+### Verification
+
+- The reporting orchestration retirement and its database-no-access regression tests are in commit `370a0294292eb9cfd11aafd6a5c040f60a161d14`; CircleCI `ci/circleci: verify` passed.
+- The latest source-comment clarification is a documentation-only code-comment change; its CI status is to be checked separately.
+- No registry data, FX provider, licence, API key, product/order currency enablement, historical backfill, financial conversion row, payout, or deployment was introduced.
