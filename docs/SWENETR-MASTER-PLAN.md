@@ -975,3 +975,10 @@ ISO's public explainer says currency codes may be used free of charge. Its curre
 **Controlling status:** do not copy/seed the ISO/SIX list or minor-unit dataset, publish a currency collection/API, or digitally integrate downloaded list content until written ISO/SIX permission or a qualified legal determination covers the precise fields and use. Keep EGP-only product/order gates and all existing financial safeguards unchanged. A permissively licensed alternative may be evaluated only with verified provenance, coverage, maintenance, and commercial-use terms; do not assume an unofficial mirror inherits ISO/SIX rights.
 
 The separate FX quote-source permission gate also remains open. No provider, quote ingestion/cache, customer display-currency preference, converted display amount, non-EGP product/order, settlement FX, or payout is active. CI success for documentation is not legal clearance or deployment authorization. Detailed evidence and questions are in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`.
+
+
+## 2026-11-07 — FX quote provider-method refinement
+
+The provider assessment now prefers a rights-cleared, provider-specific official series over an opaque blended rate wherever pair coverage allows. ECB public ESCB statistics are reusable commercially with attribution and without modification, subject to ECB disclaimers and third-party-data exclusions; ECB reference rates are informational, not transaction rates. CBE is the preferred official EGP-source candidate but remains blocked pending its reuse-rights clarification. Frankfurter remains a free technical/API interface; its blended output is only a secondary candidate after checking the exact underlying provider terms. Any cross-rate must use coherent same-date observations and a documented single method; otherwise display only the original merchant price.
+
+No quote provider or ingestion is activated. No customer display preference, FX cache, converted product price, foreign-currency product/order, financial FX, settlement, or payout is enabled. See docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md.
