@@ -824,3 +824,70 @@ test("0159 blocks FX metadata on new TAHAWY claims without rewriting historical 
     guardDb.close();
   }
 });
+
+
+test("0160 requires EGP two-digit precision on new TAHAWY claims while preserving historical foreign rows and reversals", () => {
+  const guardDb = new Database(":memory:");
+  try {
+    guardDb.exec(`
+      CREATE TABLE tahawy_aggregation_book_entries (
+        id TEXT PRIMARY KEY,
+        entry_kind TEXT NOT NULL,
+        source_currency TEXT NOT NULL,
+        source_minor_digits INTEGER NOT NULL
+      )
+    `);
+    guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id, entry_kind, source_currency, source_minor_digits)
+      VALUES ('historical-usd-claim', 'claim', 'USD', 2)
+    `).run();
+
+    const historicalBefore = guardDb.query(
+      "SELECT * FROM tahawy_aggregation_book_entries WHERE id='historical-usd-claim'",
+    ).get();
+    const migration = readFileSync(
+      join(migrationDirectory, "0160_tahawy_aggregation_new_claims_egp_precision_only.sql"),
+      "utf8",
+    );
+    guardDb.exec(migration);
+
+    expect(guardDb.query(
+      "SELECT * FROM tahawy_aggregation_book_entries WHERE id='historical-usd-claim'",
+    ).get()).toEqual(historicalBefore);
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id, entry_kind, source_currency, source_minor_digits)
+      VALUES ('new-usd-claim', 'claim', 'USD', 2)
+    `).run()).toThrow(/new TAHAWY aggregation claims require EGP source currency and two minor digits/);
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id, entry_kind, source_currency, source_minor_digits)
+      VALUES ('new-egp-three-digit-claim', 'claim', 'EGP', 3)
+    `).run()).toThrow(/new TAHAWY aggregation claims require EGP source currency and two minor digits/);
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id, entry_kind, source_currency, source_minor_digits)
+      VALUES ('new-egp-claim', 'claim', 'EGP', 2)
+    `).run()).not.toThrow();
+
+    expect(() => guardDb.query(`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id, entry_kind, source_currency, source_minor_digits)
+      VALUES ('historical-usd-reversal', 'reversal', 'USD', 2)
+    `).run()).not.toThrow();
+
+    expect(guardDb.query(
+      "SELECT id FROM tahawy_aggregation_book_entries ORDER BY id",
+    ).all()).toEqual([
+      { id: "historical-usd-claim" },
+      { id: "historical-usd-reversal" },
+      { id: "new-egp-claim" },
+    ]);
+  } finally {
+    guardDb.close();
+  }
+});
