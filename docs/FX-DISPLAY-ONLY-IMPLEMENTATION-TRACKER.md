@@ -122,8 +122,21 @@ This section supersedes the earlier statement that the generic comparison writer
 
 - Application `persistCurrencyConversion` rejects both `reporting` and `comparison` before database access.
 - Migration 0158 rejects direct SQL inserts for both purposes on the current schema. Existing historical conversion rows remain immutable and readable.
-- The legacy comparison/idempotency fixtures are intentionally isolated to a pre-0158 schema; they do not authorize current-schema writes.
+- The current writer tests assert reporting/comparison rejection before database access and preserve read-only lookup coverage for historical rows. SQL migration tests separately prove 0158 blocks direct inserts while preserving existing immutable records.
 - The storefront and merchant workspace now share a fail-closed price formatter: EGP uses the existing two-digit convention; unapproved non-EGP amounts are not rendered as raw minor-unit integers. Invalid currency identifiers and unsafe amounts fail closed.
 - This formatter does not implement FX display. No customer display-currency preference, approved FX provider, quote cache/read model, or live indicative equivalent exists yet.
 - No reporting/comparison financial FX is permitted. Any future product-display quote must be isolated from all financial conversion and ledger tables.
 - Foreign-currency product creation and ordering remain disabled by existing application and database EGP gates. The display-only FX feature cannot by itself make such products transact.
+
+
+## 2026-11-07 — Follow-up enforcement and formatter contract
+
+- Migration 0159 blocks FX evidence on every new TAHAWY aggregation claim. Migration 0160 independently requires EGP and exactly two minor digits on every new claim at the SQL boundary, matching the current application writer.
+- Both TAHAWY guards apply only to new claims. Historical foreign-currency claims are not rewritten, and exact compensating reversals remain possible; populated-schema and full-book tests cover these cases.
+- The legacy conversion writer no longer contains unreachable precision-resolution or insert code. Its write export is permanently fail-closed; historical conversion lookup remains read-only. The legacy conversion idempotency and TAHAWY FX arithmetic modules are deprecated/non-production.
+- Product creation remains EGP/two-digit only. Order placement rejects non-EGP before price/commission calculation and before stock reservation; source-contract tests cover both boundaries.
+- The current shared formatter intentionally suppresses all foreign-currency minor-unit values. Before original foreign-currency display is enabled, it must accept a server-validated `(currency, minorDigits, precision_release_id)` tuple; it must not resolve precision using runtime Intl. A converted equivalent is a separate optional display quote.
+- When precision is approved but a quote is missing/stale/unsupported, show the original merchant price only. Do not hide a precision-approved original price merely because the optional converted equivalent is unavailable.
+- No precision registry, source release, activation, customer display-currency preference, FX provider, ingestion, quote cache/read model, foreign-currency order, settlement FX, or payout is active.
+
+Exact-head implementation and documentation checkpoint `3f5de10a5b2cdf9f3503113b0261f2555445f31a` passed CircleCI: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3. Later execution-register/master-plan documentation commits have their own status checks; no deployment or financial mutation is implied.
