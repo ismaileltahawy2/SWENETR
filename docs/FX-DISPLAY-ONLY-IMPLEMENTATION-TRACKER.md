@@ -77,3 +77,26 @@ Limitations: currency-generic arithmetic is not equivalent to approved multi-cur
 - The merchant dashboard product form contains a price input but no currency selector; the API hardcodes EGP.
 - The storefront language/locale setting is not a currency preference. No customer display-currency preference field or selector was found in the inspected user schema/API.
 - Both controls/data contracts are required before full foreign-currency product listing and customer-local indicative display can be delivered.
+
+
+## 2026-11-06 — Exact API/database currency-gate trace
+
+A focused read of the active branch source confirms the current multi-currency boundary at the actual write points:
+
+- `createProduct` validates the entered major-unit price with `majorToMinorUnits(price, 2)` and inserts the literal currency `EGP`. The API has no currency input and does not resolve a registry release.
+- `placeOrder` first reconciles an existing idempotency key, then loads the product and validates its ownership, stockout journey, and price. For a new order it rejects `product.currency !== "EGP"` before calculating the order/commission amounts and before the D1 batch that decrements stock and inserts the order. This is a safe fail-closed application boundary; do not move or remove it independently of the database migration.
+- The order insert copies the product currency into `orders.currency`; the stock decrement predicate also matches the exact product price and currency. Preserve both checks when a registry-backed path is eventually introduced.
+- Migration `0153_buyer_paid_commission_order_snapshot.sql` independently requires `NEW.currency = 'EGP'` for both a new snapshot-required order and fulfillment. It also enforces the 250bp buyer-paid snapshot, gross basis, buyer payable total and seller-net invariants.
+- Migration `0154_commission_allocation_order_snapshot_guard.sql` does not itself require EGP. It requires allocation currency to equal the immutable order currency and binds gross, commission, rate, payer and split versions to the order snapshot. That equality guard must remain in force for every supported currency.
+- Neither the inspected product/order schema nor the 0153/0154 snapshot contract carries a currency-registry release ID or source-time minor-digit provenance. The three-letter currency shape constraint in migration 0050 is not a substitute.
+
+### Required forward-only implementation contract (not yet authorized)
+
+1. Keep EGP creation and ordering behavior unchanged until a reviewed registry release and its permitted internal-use basis are approved.
+2. Add registry-backed product-price resolution and immutable product precision provenance; never accept a caller-supplied currency/digit pair as authoritative.
+3. Snapshot the exact currency, minor digits and registry release into the order at creation. Idempotent replay must return that stored snapshot and must not consult a later active registry.
+4. Add a new forward migration that replaces only the EGP-specific predicates in the 0153 insert/fulfillment guards with a lookup against the approved immutable registry release. Preserve every other 0153 invariant and all 0154 order/allocation equality checks. Do not edit 0153 in place or disable existing triggers.
+5. Test registry allow/deny and 0/2/3/4-digit arithmetic, unsupported and non-transaction codes, product/order currency mismatch, stale registry version, retry after registry rotation, immutable historical orders, allocation currency equality, and commission conservation. Include a populated pre-change database and prove legacy rows remain byte/value-identical.
+6. Keep customer display FX in a separate read model. It must not write `currency_conversions`, alter checkout amounts, or feed commission/ledger arithmetic.
+
+**Disposition:** source-level EGP gates are confirmed and mapped; no safe currency-expansion code change is justified yet because registry source/licensing and the final transaction-currency contract remain unresolved. No code, schema, product, order, commission, historical, provider, or deployment state was changed by this audit.
