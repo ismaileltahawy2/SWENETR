@@ -41,3 +41,16 @@ The separately tested retirement has now been implemented and verified on the ac
 The code retirement commit `370a0294292eb9cfd11aafd6a5c040f60a161d14` passed CircleCI. The final documentation commit on the current branch is `56e920aca0b79228bb1e8224eda83e48344bcc7a`, also verified `ci/circleci: verify` success.
 
 This closes the financial reporting FX writer retirement requirement. It does **not** authorize product-display FX. The generic `purpose="comparison"` conversion writer is not an approved display-quote path and must not be reused for product display, because it persists into the financial conversion table. Product display requires a separate read-only quote model/path and independent source/licensing/freshness approval.
+
+
+## Current implementation status — 2026-11-07
+
+The implementation actions called for above have been completed and verified on the active branch:
+
+- The fulfilled-order reporting conversion service fails closed before database access.
+- The application conversion writer rejects both `reporting` and `comparison` purposes before database access.
+- Migration 0158 blocks direct SQL inserts for both purposes. Historical rows are preserved and immutable.
+- Shared storefront/merchant formatting no longer exposes unapproved foreign-currency minor-unit integers as if they were major-unit prices; EGP formatting remains unchanged.
+- These changes do not provide an FX quote or a converted customer display amount.
+
+This status supersedes the earlier statement that the comparison writer capability remains available. No provider or production ingestion is approved. Customer-facing display FX, customer preference storage, source licensing, quote freshness policy, precision registry activation, and foreign-currency product/order support remain separate open gates.
