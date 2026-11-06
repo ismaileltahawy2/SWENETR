@@ -1,3 +1,5 @@
+> **Current controlling status (2026-11-07):** this document's opening sections describe historical writer behavior and are superseded by the current status recorded near the end of this document. The reporting service is fail-closed; the application writer rejects both `reporting` and `comparison` before DB access; migration 0158 blocks both purposes at SQL level. Historical rows are read-only. Do not implement or test a new reporting/comparison writer from the historical requirements below. Product-display FX must use a separate read-only model and remains unimplemented pending rights, explicit preference, freshness, precision, and owner-approval gates. Existing EGP-only commerce guards remain active. No settlement or payout behavior is authorized here.
+
 # Currency Conversion Write Boundary
 
 **Status:** A reusable persistence writer exists in `src/lib/commerce/currency-conversion-writer.ts`, and `createOrderReportingConversion` in `src/lib/api/commerce.functions.ts` now provides an authenticated merchant-owned, fulfilled-order reporting path. Real local D1/Worker handler integration remains open.
