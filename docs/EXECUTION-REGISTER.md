@@ -3212,3 +3212,17 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Confirmed TAHAWY aggregation read grouping includes currency and digits; its write path remains EGP-only.
 - [ ] External operational writers and any uninspected deployed process remain outside this repository-source audit.
 - [x] No runtime code, schema, financial records, or currency policy changed in this call-site classification.
+
+
+## 2026-11-06 — Foreign-currency product display architecture audit
+
+- [x] Recorded the owner-approved scope: FX is display-only for indicative customer-facing product-price equivalents; commission, financial reports, reserves, wallets, settlement and payouts remain in deal currency with no FX conversion.
+- [x] Added `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md` separating product/deal currency, customer display currency and precision context.
+- [x] Confirmed `createProduct` hardcodes EGP and two digits; `placeOrder` rejects non-EGP before stock reservation; the order snapshots product currency.
+- [x] Confirmed the public storefront has no customer display-currency preference or indicative FX quote path; non-EGP values currently render as raw minor units with unknown precision.
+- [x] Confirmed schema currency-shape checks do not establish ISO assignment or minor-unit precision provenance.
+- [ ] Approve and license the versioned currency precision registry for the actual transaction currencies required; no registry seed is authorized yet.
+- [ ] Define customer display-currency preference and display quote freshness/source/fallback/rounding; no provider is approved for production.
+- [ ] Resolve only if necessary whether the owner intends to supersede the existing place-of-sale deal-currency rule. Current architecture preserves that rule and treats customer home currency as display-only.
+- [x] Exact documentation head `50b93e6eaf05a33a6fee7d8b92ecb18fe8caef90` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/7de5f57f-ed74-4e46-8480-8c134f67a2c8/job/cb20206d-ee77-400d-bc0e-f23e331652d8.
+- [x] No runtime code, schema, financial data, historical snapshot, commission, settlement, payout, provider credential, rate ingestion or deployment changed in this architecture audit.
