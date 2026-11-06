@@ -1062,6 +1062,7 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   };
 });
 
+/** Owner-only canonical product review. Fails closed until SWENETR_ADMIN_USER_ID is configured as a protected server binding. */
 export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" }).validator(z.object({
   identityId: z.string().min(1).max(120),
   status: z.enum(["verified","held","rejected"]),

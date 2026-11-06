@@ -367,7 +367,7 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
 
   expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق");
   expect(fulfilledBranch).toContain("تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق");
-  expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\\s+|DELETE FROM/i);
+  expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/i);
 });
 
 test("fulfillment reports success only after both allocation and order transition succeed", () => {
