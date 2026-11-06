@@ -1,3 +1,10 @@
+/**
+ * @deprecated Legacy financial currency-conversion identity and write-validation
+ * helpers. The current owner policy retires reporting/comparison writes, and
+ * settlement remains independently fail-closed. No production writer should
+ * use this module. It is retained for historical compatibility tests only;
+ * product-display quotes require a separate read-only model and contract.
+ */
 export type CurrencyConversionIdentity = {
   purpose: "reporting" | "comparison" | "settlement";
   referenceType: string;
