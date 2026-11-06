@@ -1107,6 +1107,32 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + multiHopStartKey + "';"]);
   const multiHopJourneyId = multiHopJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!multiHopJourneyId) throw new Error("Could not recover the resolved multi-hop journey ID: " + multiHopJourneyOutput);
+  const multiHopStartReplay = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: multiHopStartKey,
+  });
+  if (multiHopStartReplay.response.status >= 500
+    || !(multiHopStartReplay.okValue?.t === 2 && multiHopStartReplay.okValue?.s === 2)
+    || !multiHopStartReplay.body.includes(multiHopJourneyId)) {
+    throw new Error("Same-payload journey-start retry did not return the original journey: HTTP "
+      + multiHopStartReplay.response.status + " " + multiHopStartReplay.body.slice(0, 1000));
+  }
+  const mismatchedMultiHopStartReplay = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: multiHopStartKey,
+  });
+  if (mismatchedMultiHopStartReplay.response.status >= 500
+    || !(mismatchedMultiHopStartReplay.okValue?.t === 2 && mismatchedMultiHopStartReplay.okValue?.s === 3)) {
+    throw new Error("Journey-start key reuse with a different terminal route was not rejected: HTTP "
+      + mismatchedMultiHopStartReplay.response.status + " " + mismatchedMultiHopStartReplay.body.slice(0, 1000));
+  }
+  const multiHopStartReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + multiHopStartKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + multiHopJourneyId + "' AND to_status='resolved');"]);
+  if (!multiHopStartReplayState.includes("1|2|1")) {
+    throw new Error("Journey-start replay or mismatched-key rejection changed durable state: " + multiHopStartReplayState);
+  }
   const multiHopPathEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index)||'|'||COALESCE(SUM(CASE WHEN predecessor_hop_id IS NULL THEN 1 ELSE 0 END),0)||'|'||(SELECT route_id FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "' ORDER BY hop_index DESC LIMIT 1) FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "';"]);
   if (!multiHopPathEvidence.includes("2|1|2|1|" + downstreamRouteId)) {
