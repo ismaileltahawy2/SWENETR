@@ -270,3 +270,18 @@ Sources reviewed:
 - Frankfurter API FAQ: https://frankfurter.dev/
 
 No dataset was downloaded into the repository, no registry or provider was activated, and no code, schema, database row, product price, order, financial record, or deployment was changed by this research.
+
+
+### SIX website-terms cross-check — 2026-11-07
+
+A further first-party check located SIX's separate website Terms of Use. They state that website information is provided for personal/information purposes and that the entire website content is copyright-protected; text, graphics, charts and other content may not be reproduced, reused, or used commercially. SIX also disclaims operational guarantees for downloaded data codes.
+
+This increases the need for explicit scope clarification rather than treating the public download as a commercial licence. The terms page is general website terms and does not specifically identify ISO 4217 List One/List Three XML downloads as a separately licensed or excluded dataset. Conversely, ISO's statement allowing free-of-charge use of currency codes is relevant to code designations, but does not by itself resolve SIX's downloadable dataset packaging, minor-unit fields, historical list content, bulk storage, or redistribution in a commercial registry.
+
+The SIX Exfeed Market Data Licensing Agreement's redistribution clause is not assumed to govern ISO 4217 maintenance lists; it concerns its defined market-data information products. It is not used as a substitute for a specific SIX answer about the currency-code lists.
+
+**Disposition unchanged:** SIX remains the authoritative technical source; the reuse gate remains open. Request written confirmation specifically covering (a) alpha/numeric codes, (b) minor-unit digits, (c) current and historical list records/amendments, (d) automated internal storage/versioning, and (e) inclusion/redistribution in a commercial customer-facing product. Until answered, no registry seed or activation.
+
+Additional first-party source:
+- SIX Terms of Use: https://developer.six-group.com/en/services/legal/terms-of-use.html
+- SIX Exfeed MDLA (scope distinction only): https://www.six-group.com/dam/download/market-data/exfeed/agreements-mdla/six-exfeed-mdla-gtc-v.pdf
