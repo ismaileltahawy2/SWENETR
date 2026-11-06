@@ -7,6 +7,7 @@ import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } fr
 import { loadVerifiedReferralV3RoleAncestry, loadVerifiedReferralV3RoleAncestryPreflight, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence, type ReferralV3HorizontalMerchantDb } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
+import { loadReferralV3FulfillmentPreflight, type ReferralV3FulfillmentPreflightDb } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
@@ -1137,4 +1138,95 @@ test("V3 horizontal merchant adapter rejects forged verified-absence counts at r
     journeyCount: 0,
     queryEvidenceId: "bad-absence-query",
   } as never)).rejects.toThrow(/requires zero route intents and zero journeys/);
+});
+
+
+test("V3 fulfillment preflight composes all three paths without producing settlement evidence", async () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("preflight-merchant-composed", "Preflight Merchant", "preflight-merchant-composed@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("preflight-customer-composed", "Preflight Customer", "preflight-customer-composed@example.invalid", "hash", "salt", "customer");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+      .run("channel-product", "preflight-merchant-composed", "Preflight Product", 4_000, "EGP", 20);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("preflight-composed-order", "channel-product", "preflight-merchant-composed", "preflight-customer-composed", "Buyer", "01000000000", "Address", 1, 4_000, 4_000, 4_000, "EGP", "accepted", 1, "commission-policy-v4-ordinary-250bp-buyer-pays", "ordinary_sale", "commission-rate-v2-250bp", 250, "commission-payer-v1-buyer-full-fee", "buyer", "commission-split-v2-50-20-20-10", 100, 100, 0, 4_100, 4_000);
+
+    const adapter = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+              },
+              async first<T>() {
+                return (db.query(sql).get(...(values as (string | number | null)[])) as T | null) ?? null;
+              },
+            };
+          },
+        };
+      },
+    } as ReferralV3FulfillmentPreflightDb;
+    const result = await loadReferralV3FulfillmentPreflight(adapter, "preflight-composed-order");
+    expect(result.status).toBe("resolved");
+    if (result.status !== "resolved") throw new Error("expected complete V3 preflight");
+    expect(result.verticalMerchant.evidence.state).toBe("verified_absent");
+    expect(result.verticalCustomer?.evidence.state).toBe("verified_absent");
+    expect(result.horizontalMerchant.evidence.state).toBe("verified_absent");
+    expect(result.verticalMerchant.evidence.source).toBe("referral_tree_edges.role_bound.merchant.accepted_preflight");
+    expect(result.verticalCustomer?.evidence.source).toBe("referral_tree_edges.role_bound.customer.accepted_preflight");
+    expect(result.horizontalMerchant.evidence.source).toBe("stockout_route_order_intents.accepted_order_preflight");
+    expect(result.preflightDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(result.snapshotCanonicalMaterial).not.toContain("horizontalCustomer");
+    expect(() => validateReferralV3OrderEvidence({
+      orderId: "preflight-composed-order",
+      merchantId: "preflight-merchant-composed",
+      customerId: "preflight-customer-composed",
+      verticalMerchant: result.verticalMerchant.evidence,
+      verticalCustomer: result.verticalCustomer!.evidence,
+      horizontalMerchant: result.horizontalMerchant.evidence,
+    })).toThrow(/approved fulfilled-order source/);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+test("V3 fulfillment preflight fails closed when the accepted order has no customer principal", async () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("preflight-guest-merchant", "Guest Merchant", "preflight-guest-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+      .run("channel-product", "preflight-guest-merchant", "Guest Product", 4_000, "EGP", 20);
+    insertOrder(db, "preflight-guest-order");
+    const adapter = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+              },
+              async first<T>() {
+                return (db.query(sql).get(...(values as (string | number | null)[])) as T | null) ?? null;
+              },
+            };
+          },
+        };
+      },
+    } as ReferralV3FulfillmentPreflightDb;
+    const result = await loadReferralV3FulfillmentPreflight(adapter, "preflight-guest-order");
+    expect(result.status).toBe("unverified");
+    if (result.status === "order_unavailable") throw new Error("expected accepted guest order");
+    expect(result.customerId).toBeNull();
+    expect(result.verticalCustomer).toBeNull();
+    expect(result.preflightDigest).toMatch(/^[0-9a-f]{64}$/);
+  } finally {
+    db.close();
+  }
 });
