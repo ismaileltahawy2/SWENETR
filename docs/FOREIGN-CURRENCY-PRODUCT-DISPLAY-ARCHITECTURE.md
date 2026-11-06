@@ -79,3 +79,10 @@ The existing policy fixes the deal currency to the legally applicable local curr
 ## 9. Non-actions
 
 No product/order currency guard, schema, financial record, historical snapshot, commission rule, settlement, payout, FX provider, rate ingestion, display quote, or deployment is changed by this architecture document.
+
+
+## 10. Additional database-level EGP-only guard confirmed — 2026-11-06
+
+A deeper commission-snapshot migration audit found a second, independent barrier beyond the application `placeOrder` check: migration `0153_buyer_paid_commission_order_snapshot.sql` has both an order-insert guard and a fulfillment guard that require `NEW.currency IS NOT 'EGP'` to be false (i.e. require EGP). The guard validates the current buyer-paid 250bp commission snapshot and will reject non-EGP orders even if an application check is removed. Migration `0154_commission_allocation_order_snapshot_guard.sql` also enforces order/allocation currency equality.
+
+Therefore, future non-EGP deal support requires a coordinated, forward-only database migration that replaces the EGP-specific constraints with approved registry/version/precision checks while preserving the 2.5% buyer-paid snapshot invariants, immutable order facts, order/allocation currency equality, and historical legacy rows. Never edit migration 0153 in place or bypass its triggers. Add clean-schema and populated-database tests for both the old EGP path and newly approved non-EGP paths before activation.
