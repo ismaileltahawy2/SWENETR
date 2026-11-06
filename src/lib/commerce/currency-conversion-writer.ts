@@ -62,8 +62,9 @@ async function readExisting(
 }
 
 /**
- * Reuse an existing conversion using only immutable business identity.
- * Stored precision and target amount remain authoritative for historical rows.
+ * Read an existing historical conversion using immutable business identity.
+ * This legacy-named helper performs no write or replay; stored precision and
+ * target amount remain authoritative for the historical row.
  */
 export async function findExistingCurrencyConversionForRetry(
   db: CurrencyConversionDatabase,
@@ -103,7 +104,8 @@ export async function findExistingCurrencyConversionForRetry(
  *
  * Reporting and comparison are rejected before database access. Settlement
  * is not supported by this writer. Historical rows may only be inspected
- * through the separate read-only lookup function above.
+ * through the separate read-only lookup function above. The legacy writer
+ * export remains only as an explicit fail-closed compatibility boundary.
  */
 export async function persistCurrencyConversion(
   _db: CurrencyConversionDatabase,
