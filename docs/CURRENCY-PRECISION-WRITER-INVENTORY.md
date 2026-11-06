@@ -686,3 +686,20 @@ The follow-up pass covered the complete src/ and scripts/ path inventory (202 tr
 **Precision safety finding:** the checked-in 18-case diagnostic vector records several source/runtime disagreement cases in the existing audit. Since getCurrencyMinorDigits currently returns the runtime ICU/Intl result, a supported code whose runtime digits disagree with the diagnostic source vector can produce an incorrectly scaled reporting amount. This is not a cash-settlement path, but it is still a reporting-integrity risk. The current vector is based on the retained user-supplied List One artifact and has not been byte-authenticated against a fresh SIX origin download or cleared for redistribution. Do not turn the vector into a production registry or hard-coded accounting authority.
 
 **Required disposition:** keep the reporting FX feature explicitly non-settlement; do not widen it or reuse its precision helper in financial ledgers. Before changing behavior, determine whether the owner wants reporting conversions disabled for non-EGP target currencies until a licensed, versioned precision authority is approved. Until that decision and provenance gate are closed, treat cross-currency reporting precision as unverified and never use it to move money.
+
+
+### FX snapshot source and schema provenance — 2026-11-06
+
+Migration inspection adds an important distinction between the three snapshot families:
+
+| Snapshot family | Schema facts | Source/precision gap |
+|---|---|---|
+| exchange_rate_snapshots (0018, 0021) | Stores currency pair, scaled rate, rate source/reference, effective/captured timestamps; immutable and pair/identity/timestamp guarded. | Does not store source or target minor digits, precision registry version, provider-authentication result, or approved-source registry version. The inspected application API reads a selected snapshot but does not create it. |
+| gold_reference_price_snapshots (0019, 0021) | Stores currency, minor_digits, purity, scaled price, source/reference, effective/captured timestamps; immutable and timestamp guarded. | Digits are stored but not bound to a precision-registry version or source approval evidence. No production application writer was identified in the inspected API. |
+| currency_conversions (0018, 0022, 0023, 0073) | Stores source/target amounts, currencies, digits, rounding rule and conversion-rule version; immutable, unique logical identity, snapshot pair and rule/identity guarded. | It records the result's observed precision but not which currency metadata release produced it. The writer recomputes digits from runtime Intl for new rows; exact retries reuse persisted values. |
+
+Migration 0074 requires a TAHAWY aggregation FX snapshot reference to match source currency, source label and effective timestamp, but this validates linkage, not provider authenticity or precision-registry authority. The current aggregation claim writer stores no FX evidence at all for the supported source-choice path; settlement remains disabled.
+
+**Open provenance dependency:** identify the trusted operational process that inserts exchange-rate and gold-reference snapshots, including its server-controlled provider registry, authentication, source response reference/digest, precision metadata source and review/approval path. Schema constraints and non-empty rate_source strings do not establish that process. Do not treat a browser-supplied label or a manually seeded database row as an authenticated market quote.
+
+**Precision implication:** the current FX snapshot cannot independently prove its source/target digits. The conversion writer supplies runtime-resolved digits at conversion time. Gold snapshots carry digits but cannot reproduce why those digits were selected. A future additive design should attach immutable precision-context IDs to both currency legs and gold snapshots, while preserving legacy rows as provenance-unknown; do not retrofit existing snapshots by guessing.
