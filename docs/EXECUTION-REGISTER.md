@@ -3371,3 +3371,15 @@ Detailed analysis and first-party source links are recorded in `docs/P0-A-FX-SOU
 - [ ] External rights confirmation remains open. CI success verifies repository checks only; it does not grant data rights or authorize registry/provider activation.
 
 No code/schema/data/provider/financial/deployment changes were made by this documentation sequence.
+
+
+### 2026-11-07 — Unicode CLDR candidate identified for display-only formatting metadata
+
+- [x] Located Unicode CLDR 49 and its supplemental currency fraction metadata (digits/rounding/cashDigits/cashRounding).
+- [x] Reviewed the CLDR specification: normal formatting digits are based on ISO 4217 minor units but may deviate for customary formatting. CLDR is therefore not an accounting precision authority.
+- [x] Reviewed the cldr-core Unicode License V3 data-file grant, including the notice-retention requirement and third-party-rights disclaimer.
+- [x] Recorded a bounded candidate evaluation and no-activation requirements in docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md.
+- [ ] Pin release/hash, complete provenance and third-party-rights review, compare against authoritative ISO 4217 maintenance data under a permitted access basis, and obtain qualified legal review before any customer-facing integration.
+- [ ] Exact-head CircleCI for candidate-evaluation documentation commit ce29379c40f6ba6411ff416fe201193de6406c86 is pending.
+
+CLDR is a candidate only for customer-facing formatting metadata; it does not authorize foreign-currency orders, accounting precision, commissions, settlement, payout, or FX quotes. No dataset was copied or activated, and no code/schema/financial/deployment behavior changed.
