@@ -3432,3 +3432,17 @@ The initial status response for the register commit was transiently pending/fail
 - [ ] This execution-register update requires its own exact-head CircleCI verification.
 
 Documentation-only conflict reconciliation. No application code, migration, schema, provider, preference field, quote cache, precision activation, transaction/commission behavior, financial record, or deployment changed. No local Bun test is claimed.
+
+### Exact-head CI closure and further FX authority reconciliation — 2026-11-07
+
+- [x] Rechecked prior historical-document authority reconciliation: `2fb0b0771173ad4c9e0d01b26cbad24f580271c4`, `d122fd20b61762a6b2f2427decc3ea02f6a8bc01`, and `cf80a541113dde9a6a8ec4c196e497b949b138d9` all report CircleCI `ci/circleci: verify` **success** on exact commit SHAs.
+- [x] Added controlling disposition to `P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`: historical Frankfurter blended/reporting/gold/cross-rate recommendations are not current implementation authority; direct rights-cleared pairs only by default.
+- [x] Added scope supersession to `FX_EVIDENCE_TRUST_BOUNDARY.md`: legacy financial/gold/cross-rate evidence helpers are not an approved display quote path.
+- [x] Added current controlling summary to `CURRENCY-PRECISION-WRITER-INVENTORY.md`: no new reporting/comparison FX writes, no runtime Intl accounting authority, EGP-only commerce, and no reuse of legacy financial conversion paths for display.
+- [x] Clarified the owner decision: display currency means an explicit customer selection, with no country/IP/address/locale/device-language inference; no inverse, pivot, blend, cross-rate, or gold bridge by default.
+- [x] Source-selection reconciliation `bb227d0fa52fdfcba591975f6402fa7c1b79515b` — CircleCI success: https://app.circleci.com/workflow/21a5c70c-a2b1-4642-8e90-36efa3e98efd/job/57f8066f-b04b-4685-a007-57d0c26f96f2.
+- [x] FX evidence trust-boundary reconciliation `9631d196db5bd7c315ada9161c7dfdd3d0c993e3` — CircleCI success: https://app.circleci.com/workflow/aac0fff7-c5e5-41b0-b7b2-e0feb300f298/job/bed7dbe6-3983-479b-b7d1-7bef78afe768.
+- [x] Currency precision writer-inventory reconciliation `b6997f00a143c11a589ea881ae3d9f6d240d3357` — CircleCI success: https://app.circleci.com/workflow/47582bb3-8021-4227-8b69-208329fd5f80/job/702574d9-9974-4983-b0d2-41bab061ed60.
+- [x] Owner decision clarification `59d4e32e05d2bdcf70410db44082170f1a489907` — CircleCI success: https://app.circleci.com/workflow/d4766252-5dbc-4fea-a447-6ddb2ce91d2f/job/995c8bc7-2885-4ac0-ac97-483450c80413.
+
+All changes in this round are documentation-only. No application code, database schema, provider integration, quote cache, preference UI/storage, foreign-currency product/order activation, commission, wallet, settlement, payout, historical record, or deployment changed. No local Bun test is claimed.
