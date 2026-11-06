@@ -2946,3 +2946,18 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] Recorded gaps: aggregation claims currently support Association and registration-tree reward sources only; EGP/2-digit is hardcoded in the writer; FX-bearing aggregation reads fail closed; direct-live-currency choice is rejected; no SWENETR wallet/issuance ledger or connected user wallet UI was identified.
 - [ ] Do not expand currency support or source types until authoritative precision metadata and the owner-approved eligibility mapping are reconciled. Do not create a SWENETR wallet balance, issue units, or settle cash.
 - [x] CircleCI `ci/circleci: verify` succeeded for inventory commit `938b2eb3968c3726bd3518367ab8c5d5cead3958` ([job](https://app.circleci.com/workflow/6dd76bbb-99bd-4887-9a74-7053e7a7f415/job/da01f184-e8f9-4b93-917e-be8b4e87d6e5)) and register commit `d396a6d2133d5263ab89f59eca175d7126fec125` ([job](https://app.circleci.com/workflow/a456883c-ff05-4cd4-bc98-d5b498361765/job/4fb31373-cc62-43ff-9259-0b7c9002457e)). The architecture-priority update `37a5bf89f9d145bb2bab944788289d37dfd3aff8` also passed ([job](https://app.circleci.com/workflow/f5e6c385-14ad-47cb-b573-a79056795b93/job/d71af542-12c4-47ee-8178-17a84a81e060)). These are documentation/CI checks, not runtime wallet acceptance.
+
+
+### P0-A task 2 continuation — currency precision source-writer trace — 2026-11-06
+
+- [x] Traced the active fulfillment writer for the four `commission_component_accruals` rows, Association TAHAWY rewards, TAHAWY Budget Surplus, minor-unit Budget Surplus, and the referral reserve reclassification writer for registration-tree and horizontal transaction-referral rewards.
+- [x] Inspected migrations 0063–0072, 0122, 0153 and 0154. Confirmed new ordinary order creation and immutable buyer-paid order snapshots are EGP-only; downstream ledgers inherit currency through allocation/order lineage.
+- [x] Recorded the key schema gap: most derived commission/referral/Association/Surplus rows do not independently persist source minor digits or a precision-registry release. TAHAWY aggregation claims store digits but currently hardcode 2 behind an EGP-only guard.
+- [x] Confirmed reporting FX conversion is the active runtime-`Intl` precision path; it persists source/target digits and immutable rate/rule evidence but no pinned ICU/CLDR identity or currency-registry release. Settlement remains rejected.
+- [ ] Continue repository-wide import/call graph and indirect writer/read-model enumeration; current findings are bounded to inspected call sites and migrations.
+- [ ] Read back the CircleCI currency-precision runtime diagnostic artifact; CI completion does not reveal measured Bun/Workerd values in this inspection. Do not treat local Workerd as deployed Cloudflare evidence.
+- [ ] Resolve dataset authority, release/effective-date semantics, classification and reuse/licensing before any registry seed or migration.
+- [ ] Design additive precision provenance and `legacy_unknown` handling only after those gates; add populated-upgrade and mixed-context tests. Do not alter historical records, EGP-only behavior, wallet balances, or settlement.
+- [x] Rechecked exact prior register commit `1a2c711db61cdea2e8d0559133ec094df26d30fa`: GitHub combined status reports `ci/circleci: verify = success` ([CircleCI job](https://app.circleci.com/workflow/18b58b78-a04e-4026-bbad-147ab2457a16/job/5f0a1a20-b088-45ca-bb14-9e25cc50bae3)). This check predates this documentation update and does not verify the new commit or runtime production behavior.
+
+No application code, migrations, financial records, payouts, wallets, production data, or deployment were changed in this checkpoint.
