@@ -848,3 +848,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - This does not close the repository-wide P0-A inventory; all remaining callers, tables/triggers, fixtures, and read models still require reconciliation.
 - Exact head at this pass `c7c6d2a99125cb825790d2d34c7c2e8a24c2c12d`: CircleCI `ci/circleci: verify = success`.
 - No code, schema, migration, ledger, order, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-06 — source-only horizontal beneficiary rule verified
+
+- Corrected the earlier A→B→C behavior that incorrectly included terminal executor C in the horizontal reward cohort. Only source/referring merchants receive equal horizontal shares; C remains in the immutable route and vertical merchant-ancestry evidence.
+- Added migration 0155 to enforce that the v2 snapshot beneficiary set exactly matches distinct route source merchants. Direct SQL attempts to inject the terminal executor are rejected.
+- Updated attribution resolver, snapshot builder, planner expectations, A→B and A→B→C migration tests, route-role assertions, and the writer-level merchant-only vertical settlement test.
+- Removed the obsolete planner regression expecting a customer-path contribution; customer path remains zero/empty.
+- Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`.
+- PR #72 remains Draft and unmerged. No historical reward or balance was rewritten; no payout, reserve release, production migration, or deployment occurred.

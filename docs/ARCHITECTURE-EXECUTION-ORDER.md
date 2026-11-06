@@ -555,3 +555,8 @@ A later exact-head recursive tree audit and direct file read confirm that `0154_
 ## 2026-11-06 — customer-exclusion database boundary coverage
 
 The customer-only buyer policy now has direct database regression assertions in addition to resolver/snapshot tests: non-empty customer ancestry is rejected at settlement snapshot insertion, customer-role aggregate beneficiaries are rejected, and customer path rows are rejected. The exact branch head `d8cf756c964de0c277dbc124d368bbfa54782320` reports CircleCI success. This closes those branch-level regression gaps only; production D1 verification and all separate financial release/merge gates remain open.
+
+
+## 2026-11-06 — latest horizontal referral policy correction verified
+
+The 2026-11-05 owner rule excluding the final executing merchant is now enforced in the branch: only distinct route source merchants are horizontal beneficiaries; terminal executor remains in route evidence and merchant ancestry for the separate vertical component. Migration 0155 enforces the exact source-only beneficiary set. The planner, attribution resolver, snapshot builder, tests, and held writer use this rule. Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6` reports CircleCI success. This is a policy correction within the existing referral-settlement workstream, not a new priority stream; P0-A currency provenance remains the next architecture priority. No merge, production migration, payout, or reserve release.

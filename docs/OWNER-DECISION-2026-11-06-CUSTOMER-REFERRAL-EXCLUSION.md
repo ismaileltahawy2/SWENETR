@@ -35,10 +35,19 @@
 - Horizontal transaction referral evidence remains tied to the full ordered merchant route for the fulfilled order. The existing v2 A→B→C database-guard test verifies accepted route evidence and rejects forged, missing, reordered, unrelated-order, wrong-allocation, and wrong-chain evidence.
 - Migration 0153 enforces empty customer ancestry on new settlement snapshots, merchant-role/verified-merchant-ancestry beneficiaries, and merchant-only path contribution rows. Migration 0154 updates the v2 attribution snapshot guard introduced in 0149; both are present and complementary.
 - Added direct SQLite regression coverage: an otherwise valid v2 route snapshot is rejected if a caller injects customer ancestry; customer path contribution inserts are rejected; and a customer-role aggregate referral beneficiary is rejected at the database boundary.
-- Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`. This verifies the configured branch checks, not production D1 behavior.
+- Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`. This verifies the configured branch checks, not production D1 behavior.
 - No historical rows were rewritten or reallocated. The branch remains Draft and unmerged; no payouts, clawbacks, reserve releases, production migrations, or deployments were performed.
 
 
 ## Horizontal beneficiary clarification — owner decision 2026-11-05
 
 The final executing merchant is not a horizontal referral beneficiary. For a route A→B→C where C executes the sale, A and B divide the horizontal component equally; C receives no horizontal referral commission. The terminal merchant and final hop remain in the immutable route evidence and continue to participate in merchant ancestry evidence for the separate vertical component. This correction supersedes any earlier document or test that included every original and receiving merchant in the horizontal cohort.
+
+
+## Exact-head verification after horizontal executor exclusion — 2026-11-06
+
+- Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`.
+- Horizontal beneficiaries are now exactly distinct route source merchants; the final receiving/executing merchant is excluded. A→B→C pays A and B equally; C remains immutable route and vertical-ancestry evidence only.
+- Migration 0155 enforces source-only beneficiary membership at the v2 snapshot database boundary. Tests cover terminal-beneficiary injection rejection, source-cohort validation, one-hop A→B, and A→B→C route roles.
+- A writer-level SQLite regression seeds both merchant and customer registration ancestry and verifies that only the merchant path creates a vertical reward. Customer ancestry is not loaded into attribution or materialized.
+- Exact-head CI verifies the configured branch checks; PR #72 remains Draft and unmerged. No production D1 migration, historical rewrite, payout, reserve release, or deployment occurred.

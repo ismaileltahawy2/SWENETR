@@ -721,7 +721,7 @@ This decision supersedes every earlier customer-side referral allocation, includ
 - The approved eligible gross-sale commission rate and component split remain unchanged: 2.5% total commission, split 50% project / 20% referral / 20% transaction referral / 10% Association. Buyer-pays-commission and existing Association rules are unchanged.
 - No historical allocation is silently rewritten, no customer reward is automatically clawed back, and no reserve is released or paid by this policy change. Historical rows require a separately evidenced reconciliation decision.
 
-Implementation checkpoint: merchant-only planner, attribution resolver, snapshot builder, path materializer, migration guards, and focused regression fixtures have been updated on the Draft PR #72 branch. Exact-head CircleCI and the complete test suite remain required before this work is considered verified. No merge, production migration, payout, reserve release, or deployment is authorized.
+Implementation checkpoint: merchant-only planner, attribution resolver, snapshot builder, path materializer, held settlement writer, migration guards, and focused regression fixtures have been updated on the Draft PR #72 branch. Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6` reports CircleCI `ci/circleci: verify = success`, including the configured full test/build/security checks. This verifies the Draft branch only, not production D1 or payout readiness. No merge, production migration, payout, reserve release, or deployment is authorized.
 
 
 ## Latest horizontal entitlement correction — 2026-11-05
@@ -746,3 +746,8 @@ The following supersedes the historical checkpoints above that described custome
 - Migration 0155 validates that the schema-v2 `beneficiaryMerchantIds` exactly equals the distinct `originalMerchantId` set from route participants. It rejects terminal-executor injection, duplicates, missing source merchants, and malformed beneficiary arrays.
 - The planner, attribution resolver, snapshot builder, merchant-only path materializer, and held settlement writer are present on Draft PR #72. A writer-level SQLite test now includes both a merchant registration chain and a customer registration chain, asserting only the merchant ancestry generates vertical rewards.
 - The branch is not merged or deployed. Exact-head CI must pass after the current policy correction. All rewards remain held; no payout, reserve release, production migration, or historical reallocation is authorized.
+
+
+### Exact-head verification after source-only horizontal beneficiary correction — 2026-11-06
+
+PR #72 exact head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6` reports CircleCI `ci/circleci: verify = success`. This exact head includes migration 0155, source-only horizontal beneficiary derivation, full-route merchant ancestry retention for the separate vertical component, customer-only ancestry exclusion, and regression tests for A→B→C (A and B rewarded; C excluded), one-hop A→B, forged terminal-beneficiary snapshots, and writer-level merchant-only vertical settlement. No production migration, release, payout, merge, or deployment occurred.

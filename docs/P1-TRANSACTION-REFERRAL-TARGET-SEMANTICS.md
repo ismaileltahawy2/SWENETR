@@ -272,3 +272,8 @@ This decision supersedes the 2026-11-02 equal-cohort interpretation that include
 - The full ordered route, including the terminal hop and terminal merchant, remains in the immutable evidence snapshot. Vertical merchant registration ancestry remains a separate component and is not narrowed by this horizontal exclusion.
 - The scalar target for each new beneficiary is its first direct outgoing receiver. New reward rows therefore belong only to source merchants; historical terminal rows and their nullable target values are not rewritten.
 - Migration 0155 enforces that the v2 snapshot beneficiary list equals the distinct `originalMerchantId` source set exactly, preventing a caller from injecting the terminal executor into the horizontal cohort.
+
+
+## Exact-head verification — 2026-11-06
+
+PR #72 exact head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6` reports CircleCI `ci/circleci: verify = success`. The tested branch snapshot requires horizontal beneficiaries to equal the distinct source/original merchants only. In A→B→C, A targets B, B targets C, and terminal executor C has no horizontal reward row. Migration 0155 rejects a forged snapshot that adds C to the beneficiary set. Full route and terminal-hop evidence remain immutable. Historical terminal rows are not rewritten; no payout, reserve release, production migration, merge, or deployment occurred.

@@ -3948,3 +3948,14 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Enumerated package roots (`app-landing`, `fnf`, `fnf-react`, `quanta`); no separate commerce writer package was identified. No dedicated export route was found in the inspected route set or commerce API.
 - This is a bounded pass, not a claim that every repository caller or external integration has been reconciled. P0-A remains partially complete; no schema or financial behavior changed.
 - Exact head at this pass `c7c6d2a99125cb825790d2d34c7c2e8a24c2c12d`: CircleCI `ci/circleci: verify = success`.
+
+
+## 2026-11-06 — horizontal terminal-executor exclusion implemented and verified
+
+- Owner rule: horizontal commission is shared equally among prior/source merchants that routed the sale onward; final executing merchant is excluded. For A→B→C, A and B share equally; C receives no horizontal reward. Full route evidence and all merchant ancestry snapshots remain intact for vertical attribution.
+- Updated attribution resolver to return only distinct source merchants as horizontal beneficiaries while continuing to load ancestry for every merchant in the full route.
+- Updated snapshot builder so `beneficiaryMerchantIds` is exactly the distinct `originalMerchantId` source set; terminal merchant remains in `routeParticipants`, `merchantIds`, and `merchantAncestries` as applicable.
+- Added migration 0155 to reject malformed, duplicate, missing, or terminal-executor beneficiary entries in v2 settlement snapshots.
+- Updated planner, attribution, snapshot, route-role, one-hop, A→B→C, and migration tests. Added writer-level SQLite coverage proving customer registration ancestry is ignored while verified merchant ancestry receives the vertical reward. Removed the stale planner test that still expected a customer path contribution.
+- Exact PR #72 head `aa560bd8f43162cf03fe8c0f3819a90aeea777b6`: CircleCI `ci/circleci: verify = success`.
+- PR #72 remains Draft/open/unmerged. No historical reward row or balance was rewritten; no payout, reserve release, production migration, or deployment occurred.
