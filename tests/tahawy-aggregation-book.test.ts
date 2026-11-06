@@ -449,95 +449,43 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
-  test("requires reversal FX evidence to exactly match the original claim", () => {
+  test("rejects FX evidence on every new TAHAWY aggregation claim", () => {
     db.query(`
       INSERT INTO exchange_rate_snapshots
         (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       "aggregation-fx-snapshot",
-      "USD",
       "EGP",
+      "USD",
       5_000_000_000,
       100_000_000,
-      "approved-test-source",
+      "display-only-test-source",
       "2026-10-26T05:00:00Z",
       "2026-10-26T05:01:00Z",
     );
 
-    insertEntry(claim({
+    expect(() => insertEntry(claim({
       id: "aggregation-fx-claim",
       source_entitlement_id: "source-entitlement-fx",
-      amount_tahawy: "200000",
-      source_amount_minor: "1000",
-      source_currency: "USD",
       source_fx_snapshot_id: "aggregation-fx-snapshot",
-      source_fx_rule_version: "fx-minor-units-v1",
-      source_fx_rate_source: "approved-test-source",
+      source_fx_rule_version: "fx-display-v1",
+      source_fx_rate_source: "display-only-test-source",
       source_fx_effective_at: "2026-10-26T05:00:00Z",
-      source_fx_context: "USD/EGP:reporting",
+      source_fx_context: "EGP/USD:product-display",
       idempotency_key: "aggregate:source-entitlement-fx",
-    }));
+    }))).toThrow(/new TAHAWY aggregation claims cannot use FX evidence/);
 
     expect(() => insertEntry(claim({
-      id: "aggregation-fx-source-currency-mismatch",
-      source_entitlement_id: "source-entitlement-fx-mismatch",
-      amount_tahawy: "200000",
-      source_amount_minor: "1000",
-      source_currency: "EGP",
-      source_fx_snapshot_id: "aggregation-fx-snapshot",
-      source_fx_rule_version: "fx-minor-units-v1",
-      source_fx_rate_source: "approved-test-source",
-      source_fx_effective_at: "2026-10-26T05:00:00Z",
-      source_fx_context: "USD/EGP:reporting",
-      idempotency_key: "aggregate:source-entitlement-fx-mismatch",
-    }))).toThrow(/must match its source currency and snapshot metadata/);
-    expect(() => insertEntry(claim({
-      id: "aggregation-fx-rate-source-mismatch",
-      source_entitlement_id: "source-entitlement-fx-source-mismatch",
-      amount_tahawy: "200000",
-      source_amount_minor: "1000",
-      source_currency: "USD",
-      source_fx_snapshot_id: "aggregation-fx-snapshot",
-      source_fx_rule_version: "fx-minor-units-v1",
-      source_fx_rate_source: "different-source",
-      source_fx_effective_at: "2026-10-26T05:00:00Z",
-      source_fx_context: "USD/EGP:reporting",
-      idempotency_key: "aggregate:source-entitlement-fx-source-mismatch",
-    }))).toThrow(/must match its source currency and snapshot metadata/);
-    expect(() => insertEntry(claim({
-      id: "aggregation-fx-effective-time-mismatch",
-      source_entitlement_id: "source-entitlement-fx-time-mismatch",
-      amount_tahawy: "200000",
-      source_amount_minor: "1000",
-      source_currency: "USD",
-      source_fx_snapshot_id: "aggregation-fx-snapshot",
-      source_fx_rule_version: "fx-minor-units-v1",
-      source_fx_rate_source: "approved-test-source",
-      source_fx_effective_at: "2026-10-26T06:00:00Z",
-      source_fx_context: "USD/EGP:reporting",
-      idempotency_key: "aggregate:source-entitlement-fx-time-mismatch",
-    }))).toThrow(/must match its source currency and snapshot metadata/);
-
-    expect(() => insertEntry(claim({
-      id: "aggregation-fx-reversal-wrong-context",
-      entry_kind: "reversal",
-      compensates_entry_id: "aggregation-fx-claim",
-      source_entitlement_id: "source-entitlement-fx",
-      amount_tahawy: "200000",
-      source_amount_minor: "1000",
-      source_currency: "USD",
-      source_fx_snapshot_id: "aggregation-fx-snapshot",
-      source_fx_rule_version: "fx-minor-units-v1",
-      source_fx_rate_source: "approved-test-source",
-      source_fx_effective_at: "2026-10-26T05:00:00Z",
-      source_fx_context: "USD/EGP:settlement",
-      idempotency_key: "reverse:aggregation-fx-claim",
-    }))).toThrow(/must exactly compensate its original claim/);
+      id: "aggregation-partial-fx-claim",
+      source_entitlement_id: "source-entitlement-partial-fx",
+      source_fx_context: "EGP/USD:product-display",
+      idempotency_key: "aggregate:source-entitlement-partial-fx",
+    }))).toThrow(/new TAHAWY aggregation claims cannot use FX evidence/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
-    ).get()).toEqual({ count: 1 });
+    ).get()).toEqual({ count: 0 });
   });
 
   test("enforces unique idempotency keys", () => {
