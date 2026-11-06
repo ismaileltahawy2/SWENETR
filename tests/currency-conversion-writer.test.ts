@@ -57,6 +57,20 @@ const request = {
 };
 
 describe("persistCurrencyConversion", () => {
+  test("blocks EGP financial reporting writes before any database lookup", async () => {
+    const untouchedDb = {
+      prepare() {
+        throw new Error("Database must not be accessed for financial reporting FX");
+      },
+    } as unknown as CurrencyConversionDatabase;
+
+    await expect(persistCurrencyConversion(untouchedDb, {
+      ...request,
+      purpose: "reporting",
+      targetCurrency: "EGP",
+    })).rejects.toThrow(/Financial reporting FX conversions are disabled/);
+  });
+
   test("blocks non-EGP reporting targets before historical retry lookup", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
