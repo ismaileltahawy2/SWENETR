@@ -3243,3 +3243,13 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Confirmed fulfillment propagates the order currency into allocation and component/reward ledgers; schema guards enforce parent/child currency equality.
 - [x] Confirmed this is a reusable currency-consistency foundation, not end-to-end non-EGP support because API and migration 0153 still require EGP and precision provenance is not registry-backed.
 - [x] No commission writer, ledger, schema or financial record changed during this audit.
+
+
+## 2026-11-06 — P0-A exact multi-currency gate trace
+
+- Completed a focused source trace of `createProduct`, `placeOrder`, migrations 0153/0154, and the FX display-only tracker.
+- Confirmed: product creation still hardcodes EGP and two minor digits; new order placement rejects non-EGP before stock reservation; migration 0153 independently enforces EGP on snapshot-required order insertion and fulfillment; migration 0154 enforces order/allocation currency equality and must remain intact.
+- Confirmed missing provenance: the inspected product/order roots and 0153/0154 snapshot fields do not yet bind an immutable currency-precision registry release.
+- Added the exact guard map and forward-only implementation/test contract to `docs/FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md`.
+- Documentation commit: `6268d7cab443e09a10aaf43a2c9eb00004ae4205`; exact-commit CircleCI `ci/circleci: verify` = **success**: https://app.circleci.com/workflow/84bac12a-3c21-4f0e-81e8-0ba0ac06b249/job/a069b623-67f1-4ea3-bcb8-554443398524.
+- **Disposition:** audit/documentation only. No EGP guard was removed; no product/order currency, precision registry, historical record, commission, FX provider, settlement, payout, or deployment behavior changed. Multi-currency enablement remains blocked on approved registry source/licensing and the unresolved deal-currency policy boundary.
