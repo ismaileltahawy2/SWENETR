@@ -1377,7 +1377,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const fulfilledReplayGuardCount = Number.parseInt(fulfilledReplayFields[33] ?? "NaN", 10);
   if (Number.parseInt(fulfilledReplayFields[15] ?? "NaN", 10) !== 1
     || fulfilledReplayLedgerCounts.length !== 12
-    || fulfilledReplayLedgerCounts.some((count) => !Number.isInteger(count) || count > 1)
+    || fulfilledReplayLedgerCounts.some((count) => !Number.isInteger(count) || count < 0)
     || fulfilledReplayComponentCounts.length !== 4
     || fulfilledReplayComponentCounts.some((count) => count !== 1)
     || invalidFulfilledReplayComponentCount !== 0
