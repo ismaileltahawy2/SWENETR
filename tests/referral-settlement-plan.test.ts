@@ -6,7 +6,6 @@ test("settlement plan conserves tree and transaction pools and books equal-share
     allocationReferralShareMinor: 40,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
-    verifiedCustomerRootToLeafUserIds: ["root-user", "leaf-user"],
     verifiedMerchantAncestries: [{ merchantId: "merchant-b", rootToLeafUserIds: ["seller-root"] }],
     verifiedEligibleMerchantIds: ["merchant-c", "merchant-a", "merchant-b"],
   });
@@ -40,7 +39,6 @@ test("missing verified beneficiaries send each component to the same truthful su
     allocationReferralShareMinor: 40,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: [],
   });
@@ -63,7 +61,6 @@ test("tree attribution failure and transaction fractional remainder stay separat
     allocationReferralShareMinor: 40,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
   });
@@ -80,7 +77,6 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
     allocationReferralShareMinor: 40,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
-    verifiedCustomerRootToLeafUserIds: ["root-user"],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: ["merchant-a"],
   };
@@ -105,7 +101,6 @@ test("settlement planner conserves small aggregate referral pools across missing
           allocationReferralShareMinor: aggregate,
           referralTreeShareMinor: treePool,
           transactionReferralShareMinor: transactionPool,
-          verifiedCustomerRootToLeafUserIds: Array.from({ length: treeCount }, (_, index) => `customer-ancestor-${index}`),
           verifiedMerchantAncestries: Array.from({ length: merchantCount }, (_, index) => ({ merchantId: `seller-merchant-${index}`, rootToLeafUserIds: [`seller-ancestor-${index}`] })),
           verifiedEligibleMerchantIds: Array.from({ length: merchantCount }, (_, index) => `merchant-${index}`),
         });
@@ -126,7 +121,6 @@ test("transaction-referral equal split includes original and distinct receiving 
     allocationReferralShareMinor: 12,
     referralTreeShareMinor: 0,
     transactionReferralShareMinor: 12,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: ["origin-merchant", "receiving-a", "receiving-b"],
   });
@@ -145,7 +139,6 @@ test("customer ancestry never creates a referral entitlement and the vertical po
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: ["customer-root", "customer-leaf"],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: [],
   });
@@ -165,7 +158,6 @@ test("seller-only ancestry receives the full vertical 20% pool", () => {
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ["seller-root", "seller-leaf"] }],
     verifiedEligibleMerchantIds: [],
   });
@@ -182,7 +174,6 @@ test("both absent ancestries send the entire vertical 20% to no-attribution surp
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: [],
   });
@@ -200,7 +191,6 @@ test("customer ancestry cannot dilute the merchant-only vertical pool", () => {
     allocationReferralShareMinor: 21,
     referralTreeShareMinor: 21,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: ["customer"],
     verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ["seller"] }],
     verifiedEligibleMerchantIds: [],
   });
@@ -219,7 +209,6 @@ test("seller-side 20% fallback is split equally across active merchant ancestrie
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: ["a-root", "a-parent"] },
       { merchantId: "merchant-b", rootToLeafUserIds: [] },
@@ -242,7 +231,6 @@ test("the same referrer remains independently attributable across multiple merch
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: ["shared-referrer", "a-parent"] },
       { merchantId: "merchant-b", rootToLeafUserIds: ["shared-referrer", "b-parent"] },
@@ -299,7 +287,6 @@ test("a referrer shared by customer and merchant registration paths is aggregate
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 0,
-    verifiedCustomerRootToLeafUserIds: ["shared-referrer", "customer-parent"],
     verifiedMerchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: ["shared-referrer", "merchant-parent"] },
     ],
