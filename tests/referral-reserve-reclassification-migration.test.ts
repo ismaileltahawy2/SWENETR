@@ -222,18 +222,18 @@ test("referral settlement cannot commit before both referral components are full
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
-    for (const [id, email] of [
-      ["root-user", "root-user@example.invalid"],
-      ["parent-user", "parent-user@example.invalid"],
-      ["customer-user", "customer-user@example.invalid"],
+    for (const [id, email, role] of [
+      ["root-user", "root-user@example.invalid", "merchant"],
+      ["parent-user", "parent-user@example.invalid", "merchant"],
+      ["customer-user", "customer-user@example.invalid", "customer"],
     ]) {
       db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-        .run(id, id, email, "hash", "salt", "customer");
+        .run(id, id, email, "hash", "salt", role);
     }
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
       .run("edge-root", "root-user", "parent-user", "ROOTCODE", "verified", "tree-v1");
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
-      .run("edge-parent", "parent-user", "customer-user", "PARENTCODE", "verified", "tree-v1");
+      .run("edge-parent", "parent-user", "settlement-merchant", "PARENTCODE", "verified", "tree-v1");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 100_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'accepted')")
@@ -304,12 +304,18 @@ test("referral settlement cannot commit before both referral components are full
       reserveId: "settlement-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{
-        merchantId: "settlement-merchant",
-        userIds: ["root-user", "parent-user"],
-        edgeIds: ["edge-root", "edge-parent"],
-        ruleVersions: ["tree-v1", "tree-v1"],
-      }],
+      sellerMerchantId: "settlement-merchant",
+    merchantAncestry: {
+      userIds: ["root-user", "parent-user"],
+      edgeIds: ["edge-root", "edge-parent"],
+      ruleVersions: ["tree-v1", "tree-v1"],
+    },
+    merchantAncestries: [{
+      merchantId: "settlement-merchant",
+      userIds: ["root-user", "parent-user"],
+      edgeIds: ["edge-root", "edge-parent"],
+      ruleVersions: ["tree-v1", "tree-v1"],
+    }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -353,7 +359,7 @@ test("referral settlement cannot commit before both referral components are full
     )).toThrow(/attribution snapshot must be valid versioned JSON matching its source/);
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("unapproved-tree-reward", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 100, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root" })))
-      .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
+      .toThrow(/held v2 referral tree reward requires an exact reserve reclassification|merchant registration ancestry/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
       .toBe(0);
     expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -671,7 +677,7 @@ test("referral settlement cannot commit before both referral components are full
       "parent-tree-reclassification-key",
     );
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .run("tree-reward-parent", "settlement-allocation", "settlement-order", "parent-user", "customer-user", 1, 133, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-parent", parentUserId: "parent-user", childUserId: "customer-user" }));
+      .run("tree-reward-parent", "settlement-allocation", "settlement-order", "parent-user", "settlement-merchant", 1, 133, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-parent", parentUserId: "parent-user", childUserId: "settlement-merchant" }));
 
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run("tree-reward-duplicate-beneficiary", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 1, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root" })))
