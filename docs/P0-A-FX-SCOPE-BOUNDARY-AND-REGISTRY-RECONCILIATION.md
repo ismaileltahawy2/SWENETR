@@ -1163,3 +1163,16 @@ The final write guard in `persistCurrencyConversion` rejected every supported le
 - SQL-level migration 0158 coverage remains in `tests/currency-conversion-write-guard-migration.test.ts`; this test suite does not bypass the current schema guard to authorize new writes.
 
 **Evidence status:** implementation cleanup commit `298ae6066093be15c4e787281a8135d12a519ae8` passed CircleCI. The focused test rewrite commit `fc6ec161abb5c36c6da8dbca9d8b19d5ced346f3` passed CircleCI. The follow-up fixture-completeness-only commit `c7bed336eed41d4c20bc1c9d9137b7ac1c3b2956` subsequently passed CircleCI (`https://app.circleci.com/workflow/6e1013d2-a547-4a86-b38b-65f744e48c65/job/43a8d6a7-9e1d-4161-bfd5-79774ec71357`). No local Bun execution is claimed.
+
+
+## 48. Precision-release tuple terminology reconciliation — 2026-11-07
+
+The architecture documents previously used both `currency_definition_release_id` and `precision_release_id` for the same proposed immutable precision-release reference. This was a documentation naming inconsistency, not an existing database column or implemented registry.
+
+**Canonical proposed field name:** `precision_release_id`.
+
+The canonical transaction precision tuple is:
+
+`currency` + `currency_minor_digits` + `precision_release_id`
+
+The older `currency_definition_release_id` wording in `CURRENCY-PRECISION-CONTRACT.md` has been replaced. This is a naming clarification only; no migration, schema column, registry, data backfill, or activation was created. Historical records without an authenticated release remain `legacy_unknown`.
