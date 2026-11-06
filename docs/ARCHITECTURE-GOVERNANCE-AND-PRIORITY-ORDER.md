@@ -169,3 +169,10 @@ The follow-up source call-graph findings are recorded in docs/CURRENCY-PRECISION
 **New risk recorded:** runtime ICU/Intl precision can disagree with the existing diagnostic source-labelled vectors for some codes. Reporting conversion is not settlement, but a mismatch can still misstate a reporting amount. Do not expand or reuse this helper for ledger accounting. The diagnostic vector is not a licensed, origin-authenticated production registry.
 
 **Next gate:** establish the source/approval lifecycle of exchange-rate snapshots and obtain an owner decision on whether non-EGP reporting conversions should be disabled pending approved precision metadata. No runtime change is authorized by this audit. Preserve EGP-only product creation, historical immutability, no issuance, no cash settlement, and no currency expansion.
+
+
+### P0-A task 2 — FX snapshot provenance dependency — 2026-11-06
+
+Migration review confirms exchange_rate_snapshots does not carry precision digits or a registry version; gold_reference_price_snapshots carries digits but no registry version or provider-approval proof; currency_conversions persists observed digits but not the metadata release that produced them. Migration 0074 validates linkage of TAHAWY FX evidence to its source currency and timestamp, not provider authenticity.
+
+The inspected application API reads a selected exchange-rate snapshot but has no snapshot ingestion writer. The source/approval path for exchange-rate and gold-reference rows remains an explicit dependency. Next, trace the trusted insertion/approval mechanism (including external jobs/manual administration) before designing any schema changes. Do not infer quote authenticity from rate_source text. No settlement or issuance activation.
