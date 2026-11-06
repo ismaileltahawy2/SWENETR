@@ -694,3 +694,28 @@ Re-read the actual table and trigger definitions in migrations 0064, 0068, 0069,
 - Preserve the current currency equality and amount-conservation triggers. New tuple checks are additive and must not weaken existing source, status, eligibility, immutability, or payout gates.
 
 **Status:** targeted migration SQL inspected; current constraints and missing precision provenance recorded. Documentation-only; no schema or financial behavior changed.
+
+
+## 27. TAHAWY, Association, reserve and FX regression-test audit — 2026-11-07
+
+Inspected the current branch versions of `tests/tahawy-currency-context-reversals.test.ts`, `tests/tahawy-aggregation-context-integrity.test.ts`, `tests/association-tahawy-pool-guard.test.ts`, `tests/commission-reserve-terminal-states.test.ts`, `tests/currency-conversion-writer.test.ts`, `tests/currency-precision-runtime-cases.test.ts`, `tests/currency-minor-units.test.ts`, and `tests/referral-settlement-destinations.test.ts`.
+
+### Verified test boundaries
+
+- TAHAWY currency-context tests prevent a claim in one currency or minor-digit context from offsetting a reversal in another. The context key currently consists of currency plus minor digits; there is no precision release identity.
+- The TAHAWY aggregation SQLite integrity suite applies the complete migration set and exercises claim uniqueness, exact reversal matching, source entitlement status changes and terminal-state behavior. The SQL reversal trigger compares amount, currency, minor digits, route, source entitlement and legacy FX metadata, but cannot compare a precision release ID because none is stored.
+- Association TAHAWY pool tests exercise exact allocation matching, eligibility, held-only payout gates, equal-share flooring, remainder routing to the separate TAHAWY surplus book, and over-allocation rejection. They do not authenticate source precision.
+- Commission reserve terminal-state tests exercise immutable reserve facts, terminal transitions, allocation/currency/gross constraints, and referral settlement/reclassification caps. The fixtures are EGP and do not assert a release/digits tuple.
+- FX writer tests cover idempotent persistence and immutable rate/conversion evidence, and reject reporting/settlement purposes. Those tests are not a customer-facing display-quote implementation and must not be extended by repurposing the financial conversion writer.
+- Runtime precision tests deliberately compare ICU/Intl observations against a diagnostic vector. They validate the diagnostic tool, not the authenticity, version, licensing, or production activation of a currency registry.
+- Referral settlement destination planning tests verify the merchant-only horizontal route, ancestry validation and conservation at the pure-planning layer; the currency is carried as transaction context, without authenticated precision provenance.
+
+### Required additions before foreign-currency commerce
+
+1. Add an immutable precision-release identity to the TAHAWY source-context grouping key. A reversal with the same currency and digits but a different release must not net against the original claim.
+2. Extend TAHAWY claim/reversal SQL tests to require exact source release equality, while preserving the existing exact amount/currency/digits/FX-evidence checks and source-status gates.
+3. Extend Association and commission reserve fixtures with a test-only, owner-activated precision release only after the real source/licence gates are satisfied; prove both valid propagation and rejection of a single-field mismatch at every child ledger boundary.
+4. Keep the diagnostic ICU/Intl vector explicitly non-authoritative. Do not turn its expected values into a production seed or silently fall back to it when a release is absent.
+5. Keep FX writer reporting and settlement fail-closed tests. A future display-only quote reader needs its own isolated contract and tests proving it cannot write conversion history, orders, commission ledgers, reserves, reports, or payout state.
+
+**Status:** test suites inspected and missing regression cases documented. Documentation-only; no tests, runtime code, schema, FX provider, or currency activation changed.
