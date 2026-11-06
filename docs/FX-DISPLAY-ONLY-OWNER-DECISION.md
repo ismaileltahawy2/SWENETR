@@ -1,0 +1,31 @@
+# Owner Decision — FX Display-Only Scope
+
+**Date:** 2026-11-06  
+**Status:** Approved policy boundary; provider and production implementation remain unapproved.
+
+## Decision
+
+SWENETR needs exchange rates only to show customers an indicative equivalent of a foreign-currency product price in the customer's selected display currency.
+
+Exchange rates are not needed for commission calculations, commission reports, financial reports, settlement, payouts, reserves, or wallet accounting. Commissions and every related entitlement remain denominated in the underlying deal currency from calculation through ledger and payout. Financial reports must show separate totals per currency and must not convert or add unlike currencies into a synthetic total.
+
+## Product display rules
+
+- The merchant's original product amount and currency remain canonical.
+- The local-currency equivalent is secondary, approximate, informational and non-binding.
+- It must not overwrite the product price, alter checkout, determine the order currency, or enter a financial ledger.
+- Use an explicit customer display-currency preference. Do not infer settlement currency from locale, IP address or device language.
+- Show the original price only when the customer has no explicit display-currency preference or a fresh supported rate is unavailable.
+- Display the rate source and observation timestamp; define freshness and stale-rate behavior before implementation.
+- Presentation rounding must never be reused for accounting minor-unit precision or transaction arithmetic.
+
+## Technical boundaries
+
+- FX display retrieval/read models must be separate from financial currency-conversion writers, commission writers, order snapshots, reserves and settlement.
+- No FX-derived amount may become an amount due or payout value.
+- No provider or ingestion route is approved for production by this decision. Frankfurter remains an evaluation candidate only; CBE/SIX reuse and licensing gates remain open where applicable.
+- Existing historical conversion records remain immutable. Existing reporting conversion code must be audited and retired/disabled only through a separately tested code change.
+
+## Explicit non-actions
+
+This decision alone does not modify runtime code, schema, product creation, financial records, historical conversions, commissions, settlement, payouts, provider credentials, ingestion, or deployment.
