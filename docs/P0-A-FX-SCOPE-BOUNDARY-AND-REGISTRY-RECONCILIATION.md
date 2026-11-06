@@ -202,3 +202,17 @@ Do not treat a single provider's "official" status as a guarantee of a transacti
 - ExchangeRate-API open endpoint conditions: https://www.exchangerate-api.com/docs/free and https://www.exchangerate-api.com/terms
 
 **Decision status:** Frankfurter v2 is the recommended candidate, not an approved production source. Underlying data rights—especially CBE terms—and owner activation remain open. No API key, provider integration, snapshot ingestion, or application code was added.
+
+
+## 13. CBE source-use terms clarification — 2026-11-06
+
+The CBE disclaimer was located in a separate search after the Frankfurter provider page linked to it:
+
+- CBE states that, unless otherwise specified, website text, graphics, and information are copyrighted by the Central Bank of Egypt.
+- It permits users to use information obtained directly from the CBE website, including printing/downloading and short personal-use extracts. When information is distributed or reproduced, the CBE must be clearly cited as the source and the information must appear accurately.
+- If the information is transformed by the user (the CBE gives calculation of average rates as an example), that transformation must be stated explicitly.
+- The disclaimer does not provide a clear blanket commercial redistribution licence for a third-party intermediary's API or for all forms of derived product-price display.
+
+Accordingly, CBE remains the strongest EGP reference-data authority candidate, but this disclaimer does not close the licence gate. Before production display, obtain written confirmation or legal clearance covering commercial display of the CBE-derived indicative equivalent through SWENETR, required attribution wording, any restrictions on caching/republication, and whether use through Frankfurter's intermediary is covered. Any display must identify the CBE as the underlying source where applicable and disclose that the converted amount is an indicative calculation, not a transaction rate.
+
+Source: https://www.cbe.org.eg/en/disclaimer (last updated 2026-03-10).
