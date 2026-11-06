@@ -193,3 +193,14 @@ Frankfurter v2 remains a zero-cost candidate for broad indicative display-rate e
 ### Explicit non-actions
 
 No FX reporting writer has been removed or disabled in code by this clarification alone. Existing reporting-conversion guards and immutable historical rows remain unchanged pending a scoped caller audit and a separate implementation/test change. No provider ingestion, product price conversion, financial ledger, order snapshot, commission, settlement, payout or deployment was changed.
+
+
+## Owner scope correction — customer product display only — 2026-11-06
+
+The owner has clarified that FX is needed only to show an indicative equivalent of a foreign-currency product price in the customer's explicitly selected display currency. FX is not required for commission calculation, commission/financial reporting, settlement, payouts, reserves or wallet accounting. Commissions and all related entitlements stay in the underlying deal currency; financial reports keep separate totals per currency and do not synthesize totals by converting unlike currencies.
+
+Accordingly, this source evaluation is now for **customer-facing indicative product-price display**, not financial reporting. Frankfurter v2 remains an EGP 0 evaluation candidate only; it is not production-approved. The earlier one-day comparison showing its blended USD/EGP observation approximately 1.30% above the CBE official midpoint remains a material caution for customer display accuracy. Do not assume that the blended feed is the most accurate EGP source. A candidate must be evaluated against the actual display pairs and source terms, with rate observation date, freshness, fallback and display-label requirements.
+
+The original merchant-listed amount/currency remains canonical. A converted equivalent is secondary, approximate and non-binding; it must not alter product price, checkout amount, order currency, commission, any financial ledger or settlement. If the customer has no explicit display-currency preference or a fresh supported rate is unavailable, show the original price only. Display rounding is presentation-only.
+
+The prior reporting-focused evaluation steps and temporary reporting-conversion guard notes in this document are historical context, not authorization to continue financial reporting conversions. The merchant fulfilled-order reporting conversion endpoint has been disabled in code; see [FX-DISPLAY-ONLY-OWNER-DECISION.md](./FX-DISPLAY-ONLY-OWNER-DECISION.md) and [FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md](./FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md). Historical conversion rows remain immutable. No FX provider, automated ingestion, or customer-facing display integration is approved yet.
