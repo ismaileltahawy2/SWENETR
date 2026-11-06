@@ -42,8 +42,6 @@ export type ReferralSettlementPlanInput = {
   referralTreeShareMinor: number;
   /** Horizontal sale-route share (20% of platform commission). */
   transactionReferralShareMinor: number;
-  /** Verified upstream referrers of the ordering customer; customer is excluded. */
-  verifiedCustomerRootToLeafUserIds: readonly string[];
   /**
    * One independently verified ancestry per distinct horizontal-route merchant.
    * Empty ancestry is retained as evidence but does not count as an active path.
