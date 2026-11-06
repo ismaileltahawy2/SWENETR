@@ -170,3 +170,16 @@ The owner-approved FX boundary recorded in `FX-DISPLAY-ONLY-OWNER-DECISION.md` a
 - Source precision and immutable registry provenance remain separate from FX quote evidence. No registry seed, foreign-currency activation, FX provider, or ingestion is approved by this clarification.
 
 Treat older references to reporting/comparison conversion as historical implementation notes, not current requirements or authorization. The remaining registry/licensing and product-display gates are unchanged.
+
+
+## Current-state correction — 2026-11-07
+
+This section supersedes earlier references in this contract to `getCurrencyMinorDigits`, runtime-derived TAHAWY precision, and new reporting/comparison FX writes.
+
+- The runtime helper export is now `getRuntimeCurrencyFractionDigits`. It reports only executing-runtime Intl formatting metadata; it is not an ISO/accounting precision authority and has no approved commerce use.
+- `recordMyTahawyAggregationChoice` no longer calls a runtime precision resolver. It rejects non-EGP source currency and snapshots the current EGP two-digit policy only. The SQL migration 0159 additionally rejects any FX evidence on new TAHAWY aggregation claims.
+- The reporting and comparison conversion writer paths are retired for new writes. Application code rejects both purposes before DB access, and migrations 0158/0159-related guards preserve the no-new-financial-FX policy. Historical conversion/aggregation records remain immutable.
+- The only permitted future FX purpose is a separately approved indicative customer-facing product-price equivalent, isolated from all financial/TAHAWY ledgers. No quote model/provider/ingestion is implemented or approved.
+- Current product creation and ordinary order/commission transaction currency remains EGP-only. No registry release or foreign-currency activation exists.
+
+Earlier statements describing runtime Intl as the active TAHAWY precision resolver or reporting/comparison FX as a supported new-write path are historical audit notes, not current behavior or authorization.
