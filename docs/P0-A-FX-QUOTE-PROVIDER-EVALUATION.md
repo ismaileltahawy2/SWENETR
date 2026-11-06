@@ -46,3 +46,17 @@ Sources:
 - https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html
 
 No provider, credentials, ingestion, cache, customer preference, converted price, schema, financial record, settlement, payout, or deployment was activated.
+
+
+## Provider-method refinement after rights review
+
+A more rights-conscious implementation should prefer **named official provider routes over Frankfurter's default blend**, wherever pair coverage permits:
+
+- Use the ECB-specific route for a pair only when both currencies are covered by ECB reference rates for the same observation date. ECB's official reuse policy permits free commercial/non-commercial reuse of public ESCB statistics with source attribution and no modification; third-party data are excluded absent originator permission. ECB rates remain informational and non-transactional.
+- Use the CBE-specific route for EGP pairs only after written CBE reuse-rights clearance. Frankfurter identifies CBE as the official EGP-based rate source, but its CBE terms link could not be retrieved in this review.
+- Use the Frankfurter blended route only as a separately identified fallback candidate after the provider constituents/terms for the exact requested pair have been checked. Its general commercial-use statement does not override underlying provider rights.
+- If a direct pair is unavailable, a cross-rate may be calculated only from two same-date observations with a single documented provider/method policy. If this cannot be established, fall back to the original merchant price.
+
+This refines, rather than activates, the earlier technical recommendation. Frankfurter remains a useful free API/normalization interface; it is not automatically the legal source of every rate it returns. The preferred implementation is a per-pair, provider-specific, rights-cleared route, with CBE pending and ECB the clearest currently documented reuse policy.
+
+Additional first-party source: ECB policy regarding reuse of ESCB statistics — https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html
