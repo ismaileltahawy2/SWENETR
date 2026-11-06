@@ -3172,3 +3172,10 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 
 - [x] Documentation commit `193a642e9de885b4356ec9a67b0cc57998b44670` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/6bd5c9dc-b200-466c-88af-6956f7619f4d/job/96161902-84aa-435c-bb33-412f41303c6a.
 - [x] Current branch head at this checkpoint is `193a642e9de885b4356ec9a67b0cc57998b44670`; no runtime code or financial data changed.
+
+### Exact-head verification — FX audit checkpoint — 2026-11-06
+
+- [x] Branch head `2fd9683913ab15152789333e3de9b0fb135c8a28` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/623c8bc7-1ccc-48d9-9c2e-4c8ff0034eb0/job/ef562fda-580a-49bc-9e89-06cfaa46c087.
+- [x] Verification covered the pinned Bun `1.4.4` pipeline, full test suite, local D1 migration smoke test, Cloudflare Worker build, local Workerd currency-precision diagnostic, HTTP/RPC security harness, and production build as configured in `.circleci/config.yml`.
+- [ ] The diagnostic artifact remains unavailable through the connected inspection path; no Bun/Workerd precision values or production-runtime parity are asserted.
+- [x] No application code, schema, financial data, provider credentials, settlement, payout, or deployment changed in this documentation checkpoint.

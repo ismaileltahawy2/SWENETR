@@ -879,3 +879,7 @@ Runtime qualification: the 15 mismatches are between SIX List One and CLDR 49; t
 
 
 Exact-head verification: source-side precision risk and runtime-version qualification documentation commit `193a642e9de885b4356ec9a67b0cc57998b44670` passed CircleCI `ci/circleci: verify` on 2026-11-06. No production code or financial records changed.
+
+### FX audit exact-head checkpoint — 2026-11-06
+
+The documentation-only branch head `2fd9683913ab15152789333e3de9b0fb135c8a28` passed CircleCI `ci/circleci: verify` (https://app.circleci.com/workflow/623c8bc7-1ccc-48d9-9c2e-4c8ff0034eb0/job/ef562fda-580a-49bc-9e89-06cfaa46c087). The pipeline runs the pinned Bun `1.4.4` tests, local D1 migration smoke test, Cloudflare Worker build, local Workerd currency-precision diagnostic, HTTP/RPC security harness, and production build. The diagnostic artifact could not be retrieved through the connected inspection path, so no measured Bun/Workerd precision values or production runtime parity are claimed. No application code, schema, financial data, provider credentials, settlement, payout, or deployment changed.
