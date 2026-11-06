@@ -465,3 +465,57 @@ This is a schema/source audit, not a migration proposal to execute immediately. 
 A future forward migration must cover all rows in this table, not just products/orders. For every table pair, add both positive-path and mismatch rejection tests for currency code, minor digits, and precision release ID. Include direct SQL trigger tests that bypass application writers, and application tests that prove invalid precision is rejected before inventory reservation or any financial insert. Re-run the existing order-race, commission-conservation, reserve-terminal-state, referral reclassification, Association eligibility, TAHAWY reversal, and historical migration suites.
 
 **Status:** audit complete at source/schema level for the listed paths. No schema change, historical backfill, registry import, FX ingestion, or non-EGP activation was performed.
+
+## 19. Application writer trace and pre-reservation enforcement points — 2026-11-07
+
+The database inventory above was cross-checked against the active application writer in `src/lib/api/commerce.functions.ts`. This section records the concrete application boundaries that a future registry rollout must change. It is source evidence, not permission to remove the current guards.
+
+### Product creation
+
+`createProduct` currently:
+- validates the merchant-entered decimal price using `majorToMinorUnits(price, 2)`;
+- persists `price_minor` and hardcodes `currency='EGP'`;
+- does not accept a currency, minor-digit count, or precision release identifier from the client.
+
+Future registry-aware creation must resolve an owner-approved active currency context on the server, convert using that context's digits, and persist the exact release tuple. The client must not be trusted to supply digits or a release ID. Existing products remain unchanged.
+
+### Order placement and stock reservation
+
+`placeOrder` currently:
+- resolves idempotent retries before touching stock;
+- loads the canonical product price and currency;
+- rejects non-EGP at the explicit currency guard before stock availability checks and before the order/stock reservation batch;
+- calculates the buyer-paid 250bp commission snapshot from the original product amount.
+
+The registry-aware order path must validate the product's active precision tuple after the product read and before any inventory reservation or order write. It must copy the exact product tuple into the order snapshot and include it in idempotency/replay comparisons. A stale or deactivated tuple must reject the new order without changing stock. The 0153 EGP database trigger remains an independent fail-closed barrier until a separately reviewed forward migration replaces it.
+
+### Fulfillment and financial child writers
+
+The fulfillment handler in the same API module creates the commission allocation and marks the order fulfilled in one D1 batch. In that same batch it inserts:
+- four `commission_component_accruals` rows;
+- the combined referral reserve when attribution is not yet settled;
+- Association minor-unit rewards and/or reserve/Surplus rows;
+- Association TAHAWY rewards and TAHAWY fractional-remainder Surplus rows;
+- order and stockout journey evidence.
+
+The statements currently propagate `order.currency` into allocations and child rows, while the schema enforces currency equality and amount conservation. They do not propagate an authoritative `minor_digits` or `precision_release_id`. A future change must carry one server-resolved tuple through the entire batch and add SQL predicates/triggers so an application omission cannot create a mismatched child row. The order status transition must remain in the same atomic batch and must not become successful if any required child evidence fails.
+
+### TAHAWY aggregation claim writer
+
+The claim path reads the source entitlement's currency and minor digits and writes those facts into `tahawy_aggregation_book_entries`. It currently has no precision release ID to persist. A future change must obtain the release ID from the immutable source order/allocation chain, not from the current registry lookup, and include it in both claim and reversal equality checks. The source FX columns in this table are legacy optional evidence fields; their presence does not authorize new FX-based aggregation, financial reporting, or conversion.
+
+### Reporting and display separation
+
+The account aggregation reader groups TAHAWY balances by source currency context and fails closed when legacy FX evidence is present but cannot be reconciled. This is not a request to re-enable FX reporting. Keep financial and TAHAWY totals partitioned by source currency; the future product-display quote must remain a separate, non-financial read model.
+
+### Migration/test sequencing consequence
+
+The implementation boundary is now explicit:
+1. Source/legal clearance and immutable registry release.
+2. Product server-side context resolution and product snapshot.
+3. Order snapshot + idempotency comparison + pre-stock validation.
+4. Fulfillment batch propagation to allocation, accruals, reserves, rewards, reclassification and surplus.
+5. TAHAWY source claim/reversal provenance.
+6. Display-only quote read model and customer preference, isolated from all financial writers.
+
+No stage may be skipped. Keep EGP-only guards until the full stage's positive, mismatch, replay, populated-upgrade, race and direct-SQL trigger tests pass. No code or schema change was made during this writer trace.
