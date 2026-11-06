@@ -757,3 +757,16 @@ This entry supersedes the preceding statements that the generic `purpose="compar
 - The prior comparison writer/idempotency tests are intentionally pinned to a pre-0158 schema to preserve historical compatibility test coverage; they do not authorize current-schema writes.
 - There is no approved product-display FX quote implementation yet. Do not reactivate the comparison writer or repurpose `currency_conversions`; product display requires an isolated display-only quote model/cache with separately cleared source, freshness and reuse terms.
 - All financial-reporting FX language in this inventory is historical. The controlling owner policy permits FX only for indicative customer-facing product-price display and excludes commission/financial reports, reserves, wallets, settlement and payout.
+
+
+## Current writer-inventory supersession — 2026-11-07
+
+The older inventory entries describing `getCurrencyMinorDigits` as a production precision resolver, TAHAWY FX snapshots on new claims, and reporting/comparison as live conversion purposes are superseded.
+
+- The runtime helper is now `getRuntimeCurrencyFractionDigits`, a diagnostic-only Intl formatting helper. The inspected active-branch commerce API does not import it.
+- The current product/order/ordinary-commission path remains EGP-only. Product creation stores EGP using two digits; order placement checks EGP before stock reservation.
+- New TAHAWY aggregation claims require a fulfilled, held, beneficiary-owned EGP entitlement, record two EGP minor digits, and carry no FX evidence. Migration 0159 enforces this at SQL insert level. Historical FX-bearing rows, if present, are not rewritten; exact compensating reversals remain possible.
+- New reporting/comparison FX conversion writes are blocked by application and SQL guards. Legacy rows are read-only.
+- The only future FX capability under consideration is a distinct indicative product-display quote/cache path. It must not write to currency conversions, orders, commissions, reserves, wallets, TAHAWY, reports, settlement or payout.
+
+This section controls current-state interpretation; prior detailed traces remain useful as historical defect/audit evidence, not as a description of active supported writes.
