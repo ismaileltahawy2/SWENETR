@@ -821,3 +821,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - A later exact-head recursive tree and direct source read confirmed `0154_customer_ancestry_snapshot_guard_update.sql` is present.
 - Migration 0153 is the customer-entitlement exclusion guard; migration 0154 replaces/extends the 0149 attribution snapshot guard for v2 sequential route evidence. They are separate, complementary migrations.
 - The earlier absence claim was incorrect and is withdrawn. No production migration or historical financial mutation occurred.
+
+
+## 2026-11-06 — migration and source-evidence revalidation
+
+- Exact PR #72 head `a90a6c2069b6d80b37bea6637213b17fe93edc90`: CircleCI `ci/circleci: verify = success`.
+- Corrected migration chain evidence: both 0153 and 0154 exist; 0153 excludes customer referral entitlements, while 0154 updates the 0149 attribution snapshot guard for v2 sequential route evidence. The earlier claim that 0154 was absent is withdrawn.
+- Read the migration test fixture and SQLite route-snapshot tests directly. The path fixture applies all numbered migrations in sorted order and asserts customer path inserts are rejected; the v2 SQLite suite exercises sequential route evidence and rejection of malformed/reordered snapshots. This is exact-head CI evidence, not production D1 verification.
+- Recomputed the uploaded List One candidate: 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; XML parse success; 280 rows; EGP 818/2. Official normalized-row corroboration exists, but raw-byte equivalence and commercial reuse permission remain open.
+- P0-A Stage 0 remains in progress. No currency release, migration, seed, activation, historical backfill, production financial writer change, payout, reserve release, merge, or deployment occurred.

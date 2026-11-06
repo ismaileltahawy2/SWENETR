@@ -3922,3 +3922,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 ## 2026-11-06 — correction to migration-tree evidence
 
 Exact-head recursive tree inspection and direct source reads confirm both 0153 and 0154 are present. Migration 0153 enforces customer-referral exclusion at settlement snapshot and reward/path insertion boundaries. Migration 0154 updates the immutable snapshot guard originally created in 0149 to validate v2 route-participant evidence. The earlier claim that migration 0154 did not exist was incorrect and is superseded. No production migration or historical data mutation occurred.
+
+
+## 2026-11-06 — exact-head and evidence revalidation
+
+- PR #72 exact head `a90a6c2069b6d80b37bea6637213b17fe93edc90`: CircleCI `ci/circleci: verify = success`.
+- Migration evidence correction: both 0153 and 0154 exist. 0153 enforces customer-referral exclusion; 0154 updates the attribution snapshot guard from 0149 for v2 sequential route evidence. The previous absence claim for 0154 is withdrawn.
+- Re-read the customer-path migration fixture: it applies all numbered migrations in sorted order and rejects customer path contributions. Re-read the v2 attribution SQLite fixture: it exercises the sequential A-to-B-to-C route snapshot against the database guard, including malformed and reordered evidence. Exact-head CI covers these tests.
+- Recomputed the uploaded List One candidate integrity evidence: 47,491 bytes, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, successful XML parse, 280 records, EGP 818/2. This remains a checksum-identified candidate corroborated by normalized official endpoint rows, not a byte-authenticated official download.
+- P0-A remains partially complete. No currency release, migration, seed, activation, backfill, financial writer change, payout, reserve release, merge, or deployment occurred.

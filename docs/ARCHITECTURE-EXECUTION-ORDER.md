@@ -1,7 +1,7 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-05  
+**Last reconciled:** 2026-11-06  
 **Repository:** `ismaileltahawy2/SWENETR`  
 **Working branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft; PR #71 remains independent)  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
@@ -541,3 +541,12 @@ Additional obvious current-fixture debt: `included-price-commission-basis-migrat
 ## 2026-11-06 — migration 0154 existence correction
 
 A later exact-head recursive tree audit and direct file read confirm that `0154_customer_ancestry_snapshot_guard_update.sql` exists. It drops and recreates the attribution snapshot validation trigger introduced in 0149, retaining the v2 order-specific route evidence validation. Migration 0153 remains a separate policy guard for empty customer ancestry, verified merchant ancestry beneficiaries, and merchant-only path contributions. The earlier note claiming 0154 was absent was based on an incomplete/stale tree observation and is withdrawn. Both migrations remain in the ordered chain; no migration was run against production.
+
+
+## 2026-11-06 — exact-head verification after migration evidence correction
+
+- Exact PR #72 head `a90a6c2069b6d80b37bea6637213b17fe93edc90`: CircleCI `ci/circleci: verify = success`.
+- The current branch tree contains both migration 0153 (customer entitlement exclusion) and 0154 (v2 route-evidence snapshot guard update); direct reads confirm they are complementary and correctly sequenced after 0149.
+- Focused migration test fixtures apply every numbered SQL migration in sorted order. The customer-path test rejects customer contributions, and the SQLite attribution test covers accepted v2 sequential A-to-B-to-C route snapshots plus malformed/reordered route evidence. These are covered by the exact-head successful configured CI run; they are not a production deployment or live D1 verification.
+- The uploaded List One candidate's 47,491-byte size, SHA-256, XML parse, 280 rows, and EGP row were independently rechecked. Its 280 normalized rows had already been compared against official SIX endpoint content, but byte-identical official acquisition and commercial reuse permission remain unresolved.
+- P0-A Stage 0 remains in progress: repository-wide monetary writer/read-model/export/fixture reconciliation is incomplete. No currency registry release, migration, seed, activation, historical backfill, financial writer change, payout, reserve release, merge, or deployment occurred.
