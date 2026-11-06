@@ -123,7 +123,7 @@ A deeper application-path audit found a gap between the disabled legacy server e
 ### Corrective change
 
 - The writer now rejects every new/replayed `purpose="reporting"` write before any database lookup, regardless of target currency.
-- `purpose="comparison"` remains available for its separate explicitly requested comparison workflow; it is not financial reporting, commission, settlement, or payout.
+- `purpose="comparison"` remains a separate technical purpose and is not financial reporting, commission, settlement, or payout. A production product-display caller has not been identified or approved; see section 11.
 - Historical records remain immutable and can still be inspected through the dedicated read-only lookup. No historical row is deleted, rewritten, or reclassified.
 - Regression coverage changes the writer's normal create/retry/concurrency tests to the comparison purpose and adds/updates explicit reporting rejection coverage, including a service-level attempt to create a new EGP-target reporting conversion that must leave the table unchanged.
 - The legacy server endpoint remains fail-closed.
