@@ -755,9 +755,9 @@ These statements are not a sufficiently clear, dataset-specific permission rulin
 **Decision:** keep SIX List One as the technically authoritative candidate, but keep the project adoption/licensing gate OPEN. Before copying, transforming, seeding, bundling, or serving the complete list or a derived collection, obtain written confirmation from SIX/ISO or qualified counsel covering internal storage, derived precision rows, public runtime use, redistribution, update access, and any required licence/fees. Do not put the supplied XML or a derived full dataset into the repository or public product.
 
 
-## Alternative precision-data candidate — Unicode CLDR 49 — 2026-11-06
+## Unicode CLDR 49 evaluation — NOT suitable for financial minor-unit registry — 2026-11-06
 
-The ISO/SIX licensing gate remains open. A lower-risk, versioned alternative candidate has been identified for evaluation: **Unicode CLDR 49**.
+The ISO/SIX licensing gate remains open. A lower-cost, versioned alternative was evaluated: **Unicode CLDR 49**. The subsequent comparison below rejects it as a financial minor-unit source.
 
 - Unicode's release page lists CLDR 49 dated 2026-10-22 and states that each published release is stable and immutable. Pin the exact release tag/version; never consume the moving `main` branch as production metadata.
 - The CLDR supplemental currency data model explicitly defines per-currency `iso4217`, `digits`, `rounding`, optional `cashDigits`, and `cashRounding` fields, plus a `DEFAULT` fraction rule. Its validity data distinguishes regular, deprecated, and unknown currency identifiers.
@@ -766,7 +766,7 @@ The ISO/SIX licensing gate remains open. A lower-risk, versioned alternative can
 - Before adoption, compare CLDR 49 currency codes and fraction rules against the legally usable SIX/ISO source or an independently authoritative approved list, document divergences and exceptions, test EGP/JPY/KWD/CLF and cash-vs-accounting precision, and pin a cryptographic digest of the exact release file.
 - The precision registry should retain the distinction between standard `digits` and cash-specific `cashDigits`; do not silently use cash rounding for online digital commerce or vice versa.
 
-**Disposition:** add CLDR 49 to the evaluation shortlist, but do not seed the registry, alter runtime `Intl` behavior, or change the existing EGP-only / non-EGP reporting guard until the comparison, policy selection, license-notice handling, source approval and tests are complete. No dataset has been copied into the repository and no runtime behavior has changed.
+**Initial disposition (superseded by the comparison below):** CLDR 49 was added to the evaluation shortlist. No dataset was copied into the repository and no runtime behavior changed.
 
 References:
 - CLDR release/download index: https://cldr.unicode.org/index/downloads
@@ -774,3 +774,48 @@ References:
 - CLDR 49 currency validity data: https://github.com/unicode-org/cldr/blob/release-49/common/validity/currency.xml
 - CLDR license: https://github.com/unicode-org/cldr/blob/release-49/LICENSE
 - UTS #35 currency precision data model: https://www.unicode.org/reports/tr35/tr35-numbers.html
+
+
+## CLDR 49 vs complete SIX List One — evaluation result — 2026-11-06
+
+The initial CLDR candidate assessment was completed against the current public SIX List One XML, retrieved from the SIX-maintained ISO 4217 source for internal comparison only. This was not a redistribution or repository import.
+
+### Completeness of the previously supplied XML
+
+The two Library copies `list-one.xml` and `list-one(1).xml` are byte-for-byte identical. Both stop at **North Macedonia**, before the remaining alphabetical entries. Each contains 143 `CcyNtry` rows, only 141 rows with a currency code, and 94 unique currency codes. They are truncated extracts, not complete List One releases. Do not use them as a full currency registry or as a current official snapshot.
+
+### Current SIX List One comparison
+
+The current SIX XML response contains 276 country/fund rows and 177 unique currency codes. Twelve codes have `N.A.` minor units (XDR, XUA, XSU, XBA, XBB, XBC, XBD, XTS, XXX, XAU, XPD, XPT); 165 have numeric minor-unit values. No conflicting minor-unit values were found for repeated currency codes in the current list.
+
+CLDR 49's supplemental currency fractions contain 76 explicit fraction records plus a DEFAULT rule of 2 digits. Comparing the complete SIX List One numeric minor units with CLDR's explicit-or-default `digits` values produced **15 mismatches**:
+
+| Currency code | SIX List One minor units | CLDR 49 digits |
+|---|---:|---:|
+| AFN | 2 | 0 |
+| ALL | 2 | 0 |
+| COP | 2 | 0 |
+| HUF | 2 | 0 |
+| IDR | 2 | 0 |
+| IRR | 2 | 0 |
+| IQD | 3 | 0 |
+| KPW | 2 | 0 |
+| LAK | 2 | 0 |
+| LBP | 2 | 0 |
+| MGA | 2 | 0 |
+| MMK | 2 | 0 |
+| SOS | 2 | 0 |
+| SYP | 2 | 0 |
+| YER | 2 | 0 |
+
+All 153 CLDR regular currency codes appear in the SIX list, but CLDR's validity file omits five SIX entries: CLF, XBA, XBB, XBC and XBD. CLF has four minor units in SIX and a four-digit fraction entry in CLDR, but is absent from CLDR's currency validity classification. The comparison confirms that CLDR's `digits` is not a safe substitute for ISO 4217 minor-unit metadata: it would collapse 15 currencies to zero fractional digits where the current SIX List One states two or three.
+
+**Final disposition:** reject CLDR 49 as the source of SWENETR's financial minor-unit registry. It may still be used for locale/display formatting where its own semantics apply, but it must not determine order-price storage, commission arithmetic, FX conversion precision, ledger minor units, or settlement precision. Keep SIX as the authoritative ISO 4217 source candidate, with the existing licensing/redistribution gate OPEN. Do not import the full SIX file or derived full dataset into the repository until usage rights are clarified. Preserve the EGP-only reporting guard and all historical snapshots.
+
+Source locations:
+- Current SIX List One XML: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- SIX maintenance-agency and current List One page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- CLDR 49 fractions: https://github.com/unicode-org/cldr/blob/release-49/common/supplemental/supplementalData.xml
+- CLDR 49 currency validity: https://github.com/unicode-org/cldr/blob/release-49/common/validity/currency.xml
+
+This was a source-comparison analysis only. No SIX or CLDR dataset was written to SWENETR, no registry was seeded, no code or migration changed, and no production behavior was altered.

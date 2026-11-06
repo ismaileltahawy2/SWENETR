@@ -3132,3 +3132,19 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Added CLDR 49 as an alternative precision-data evaluation candidate in `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md`; it is not treated as the ISO 4217 Maintenance Agency or as automatic accounting/settlement authority.
 - [ ] Compare CLDR 49 against the legally usable authoritative code/precision source, document divergences, and test cash vs accounting digits before any seed or runtime use.
 - [ ] No currency registry was seeded, no `Intl` behavior was changed, and all existing reporting/settlement restrictions remain active.
+
+
+### Currency precision source comparison — CLDR 49 rejected for financial minor units — 2026-11-06
+
+- [x] Verified the two user-supplied Library copies `list-one.xml` and `list-one(1).xml` are byte-identical and truncated at North Macedonia: 143 country rows, 141 coded rows and 94 unique codes. They are not complete List One snapshots.
+- [x] Retrieved current SIX List One XML for internal comparison: 276 country/fund rows, 177 unique codes, 12 `N.A.` minor-unit codes and 165 numeric minor-unit codes; no repeated-code precision conflicts were found.
+- [x] Compared CLDR 49 `digits` (explicit or DEFAULT) with current SIX numeric minor units. Found 15 mismatches: AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP, YER. CLDR assigns zero digits to all 15 while SIX lists two or three.
+- [x] Found CLDR validity omits CLF, XBA, XBB, XBC and XBD from its currency status lists; CLF remains a four-minor-unit fund entry in SIX and has a four-digit CLDR fraction record.
+- [x] Rejected CLDR 49 as financial minor-unit registry source; retain it only for locale/display formatting where appropriate. SIX remains the authoritative source candidate for ISO 4217 codes/minor units, subject to licensing review.
+- [ ] Obtain written SIX/ISO or qualified legal clearance for internal derived registry, public runtime use, redistribution, updates and fees before importing/serving the dataset.
+- [x] No source dataset was copied into the repository, no registry seeded, no runtime code or migration changed, and reporting/settlement restrictions remain active.
+
+### Exact-head verification — CLDR evaluation note — 2026-11-06
+
+- [x] Prior CLDR candidate documentation commit `d64b81255851a9fa232d76787952b63087d23f83` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/69f922b3-d04b-4b84-bae5-56ae3c965c8e/job/78a44c75-c7be-4ce1-b545-415d83b67da2.
+- [ ] This comparison correction is documentation-only and awaits its own exact-head CI result.

@@ -863,3 +863,8 @@ The Worker/D1 security harness now tests a logged-in customer attempting to crea
 ## 2026-11-06 — Currency precision registry alternative
 
 CLDR 49 (released 2026-10-22) is now an evaluation candidate alongside SIX/ISO. Its versioned supplemental data distinguishes currency `digits`, `rounding`, `cashDigits` and `cashRounding`; its data files use Unicode License V3 with notice requirements, while the LDML specification text has separate restrictions. CLDR is not the ISO 4217 Maintenance Agency and is not automatically an accounting or settlement authority. No data was copied or seeded; compare it with legally usable authoritative sources before adoption.
+
+
+## 2026-11-06 — CLDR precision candidate rejected after complete source comparison
+
+The two previously supplied `list-one.xml` copies are identical but truncated at North Macedonia (143 country rows, 94 unique codes). A fresh read of the current SIX List One XML returned 276 country/fund rows and 177 unique codes. Comparing current SIX numeric minor units with CLDR 49's explicit-or-default `digits` found 15 mismatches: AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP and YER. CLDR sets these to zero while SIX specifies two or three. CLDR is therefore rejected as the financial minor-unit registry source; use only for locale/display formatting where appropriate. SIX remains the authoritative ISO 4217 candidate, with licensing/redistribution clearance still open. No dataset was imported and no runtime or financial behavior changed.
