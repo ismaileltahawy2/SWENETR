@@ -171,3 +171,12 @@ Prefer provider-specific official rates over an opaque blend where coverage perm
 - Cross-rates require coherent same-date observations under one documented method; otherwise show original price only.
 
 This is source-selection refinement only. No quote path/provider/cache is active. Detailed evidence: docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md.
+
+
+### 2026-11-07 — Direct-pair-only default and rights correction
+
+Current official Frankfurter terms distinguish its commercial-use statement for blended output from the fact that Frankfurter does not own underlying rates and provider terms apply where published. ECB permits reuse of public ESCB statistics with attribution and without modification, excludes third-party data without permission, and requires explicit disclosure of modifications under its site copyright terms. Therefore no blend or derived cross-rate is cleared by default.
+
+Implementation default, once separately authorized: use only a direct provider-published pair with documented provider rights and attribution. Do not pivot silently through EUR/USD or calculate a cross-rate unless legal review clears the exact transformation and the UI labels it as derived with traceable same-date inputs. If no cleared, fresh direct pair exists, show only the merchant's original price. CBE remains blocked pending written rights clarification. No provider or quote path is active.
+
+Detailed correction: docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md.
