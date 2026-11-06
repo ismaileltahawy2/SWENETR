@@ -9,8 +9,8 @@ export type ReferralTreePathContributionRow = {
   orderId: string;
   aggregateRewardId: string;
   beneficiaryUserId: string;
-  pathKind: "customer" | "merchant";
-  subjectMerchantId: string | null;
+  pathKind: "merchant";
+  subjectMerchantId: string;
   subjectPathKey: string;
   childUserId: string;
   depthFromRoot: number;
@@ -27,7 +27,6 @@ export type MaterializeReferralTreePathContributionsInput = {
   settlementId: string;
   allocationId: string;
   orderId: string;
-  customerUserId: string | null;
   currency: string;
   rewardRuleVersion: string;
   snapshot: ReferralSettlementAttributionSnapshot;
@@ -36,8 +35,8 @@ export type MaterializeReferralTreePathContributionsInput = {
 };
 
 type VerifiedPath = {
-  pathKind: "customer" | "merchant";
-  subjectMerchantId: string | null;
+  pathKind: "merchant";
+  subjectMerchantId: string;
   subjectPathKey: string;
   subjectId: string;
   userIds: readonly string[];
@@ -76,28 +75,10 @@ function verifyPath(path: VerifiedPath): void {
 function resolvePath(
   snapshot: ReferralSettlementAttributionSnapshot,
   contribution: {
-    pathKind: "customer" | "merchant";
-    merchantId: string | null;
+    pathKind: "merchant";
+    merchantId: string;
   },
-  customerUserId: string | null,
 ): VerifiedPath {
-  if (contribution.pathKind === "customer") {
-    if (contribution.merchantId !== null || customerUserId === null) {
-      throw new TypeError("customer path must have a customer endpoint and no merchant subject");
-    }
-    const path: VerifiedPath = {
-      pathKind: "customer",
-      subjectMerchantId: null,
-      subjectPathKey: "",
-      subjectId: customerUserId,
-      userIds: snapshot.ancestry.userIds,
-      edgeIds: snapshot.ancestry.edgeIds,
-      ruleVersions: snapshot.ancestry.ruleVersions,
-    };
-    verifyPath(path);
-    return path;
-  }
-
   if (contribution.merchantId === null) {
     throw new TypeError("merchant path requires an exact subject merchant");
   }
@@ -158,10 +139,7 @@ export function materializeReferralTreePathContributions(
     }
 
     const contributions = [...aggregate.pathContributions].sort((a, b) => {
-      const kindOrder = (kind: "customer" | "merchant") => kind === "customer" ? 0 : 1;
-      return kindOrder(a.pathKind) - kindOrder(b.pathKind)
-        || (a.merchantId ?? "").localeCompare(b.merchantId ?? "")
-        || a.depthFromRoot - b.depthFromRoot;
+      return a.merchantId.localeCompare(b.merchantId) || a.depthFromRoot - b.depthFromRoot;
     });
     let aggregatePathTotal = 0;
 
@@ -177,7 +155,7 @@ export function materializeReferralTreePathContributions(
         throw new RangeError("referral path depth, geometric weight, or amount is invalid");
       }
 
-      const path = resolvePath(input.snapshot, contribution, input.customerUserId);
+      const path = resolvePath(input.snapshot, contribution);
       if (contribution.depthFromRoot >= path.userIds.length
         || path.userIds[contribution.depthFromRoot] !== aggregate.userId) {
         throw new RangeError("aggregate beneficiary does not match the exact path depth in the attribution snapshot");
