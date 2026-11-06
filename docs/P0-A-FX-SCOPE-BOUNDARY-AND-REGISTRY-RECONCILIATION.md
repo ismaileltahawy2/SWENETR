@@ -173,3 +173,32 @@ A future foreign-product display quote must be a separate read-only presentation
 - The reporting orchestration retirement and its database-no-access regression tests are in commit `370a0294292eb9cfd11aafd6a5c040f60a161d14`; CircleCI `ci/circleci: verify` passed.
 - The latest source-comment clarification is a documentation-only code-comment change; its CI status is to be checked separately.
 - No registry data, FX provider, licence, API key, product/order currency enablement, historical backfill, financial conversion row, payout, or deployment was introduced.
+
+
+## 12. FX display-source assessment — 2026-11-06
+
+This assessment is limited to an indicative product-price display quote. It does not authorize financial conversion, transaction pricing, settlement, or use of an FX feed in accounting.
+
+### Candidate comparison
+
+- **Frankfurter v2 — preferred technical candidate, not yet approved for production.** Its current documentation describes daily reference data from 108 central banks and official institutions, provider-specific endpoints, source/date metadata, and a public API that requires no API key. It explicitly warns that rates can be late, missing, or revised and that the blended rate is Frankfurter's own calculation rather than an official institution's rate. Provider-specific source terms remain applicable; Frankfurter cannot grant rights beyond those held by each underlying provider.
+- **Frankfurter's CBE provider — preferred EGP-specific source candidate.** Frankfurter identifies the Central Bank of Egypt as an official-rate provider, with coverage from 2024 onward and 19 currencies. Its CBE provider endpoint can be queried separately from the blended feed. The linked CBE terms page could not be retrieved during this review, so commercial display/redistribution permission is not cleared.
+- **ECB direct reference rates — authoritative for covered EUR pairs, but not a universal source.** The ECB publishes around 16:00 CET on working days and explicitly says its reference rates are for information only and strongly discourages transaction use. That scope is compatible with indicative display, but coverage is limited and does not replace an EGP source.
+- **ExchangeRate-API free/open endpoint — not recommended for SWENETR's product display.** It updates once daily and permits commercial use, but requires attribution and its terms prohibit redistribution or embedding data in a product/service offering programmatic or automatic access to exchange-rate data. That restriction creates an avoidable legal ambiguity for a marketplace product display.
+
+### Recommendation
+
+Adopt **Frankfurter v2 as the preferred integration candidate**, subject to a written licence/terms review before activation. Use provider-pinned CBE rates for EGP pairs when CBE publishes the pair; do not substitute a blended quote silently when the CBE observation is absent or stale. For non-EGP pairs, prefer a specific official provider only after its source terms and coverage are checked; otherwise a blended Frankfurter rate may be considered only as an explicitly labelled indicative estimate with source date/provider provenance. If no approved, sufficiently fresh quote exists, show the merchant's original price only.
+
+Do not treat a single provider's "official" status as a guarantee of a transaction rate, nor use this display source for commissions or settlement. Do not scrape CBE pages directly, seed snapshots, or activate an ingestion job until the CBE/Frankfurter and relevant underlying-provider terms are cleared.
+
+### Evidence reviewed
+
+- Frankfurter API v2 documentation and provider attribution: https://frankfurter.dev/
+- Frankfurter data licence and underlying-provider terms: https://frankfurter.dev/license/
+- Frankfurter Central Bank of Egypt provider profile: https://frankfurter.dev/providers/cbe/
+- Frankfurter EGP currency coverage: https://frankfurter.dev/currencies/egp/
+- ECB reference-rate methodology and informational-only disclaimer: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html
+- ExchangeRate-API open endpoint conditions: https://www.exchangerate-api.com/docs/free and https://www.exchangerate-api.com/terms
+
+**Decision status:** Frankfurter v2 is the recommended candidate, not an approved production source. Underlying data rights—especially CBE terms—and owner activation remain open. No API key, provider integration, snapshot ingestion, or application code was added.
