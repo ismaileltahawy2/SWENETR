@@ -2204,3 +2204,18 @@ A recursive exact-head tree audit now counts **159 numbered SQL migration files*
 **P0-A conclusion:** migration 0151 does not solve currency precision. It snapshots commission rate (100/250 basis points) independently of the component split, while the immutable currency tuple (currency_code, minor_digits, definition_release_id) remains absent from product/order/commission descendants. Migrations 0152–0155 add financial entitlement and evidence guards but no currency precision lineage. The full 159-file monetary-column/trigger/parent-child review remains open.
 
 Exact PR #72 head at this review: e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550; CircleCI ci/circleci: verify = success. No migration was executed against production; no currency registry, precision tuple, activation, or backfill was added.
+
+
+## 2026-11-06 — remaining commerce-module boundary sweep (18 modules)
+
+The exact branch tree contains 40 TypeScript modules under src/lib/commerce. A second bounded pass read the 18 modules not previously listed by exact path in this inventory.
+
+- Access/identity/transport helpers: budget-surplus-access is an owner-only read gate; canonical-product-identity is specification identity only; d1-batch-readback and fulfillment-batch-recovery are generic idempotent readback/recovery helpers; order-placement-idempotency compares the original request identity and listed-price snapshot but carries no currency exponent/release.
+- FX evidence selectors: fx-conversion-evidence, fx-conversion-priority, fx-quote-freshness, and fx-trusted-conversion-evidence validate quote metadata/source approval/freshness and select a conversion path. They do not fetch/authenticate provider responses, calculate monetary conversions, or persist a conversion.
+- Referral evidence helpers: referral-ancestry-loader/resolver/ancestry are read-only registration-chain resolution; referral-settlement-atomic-batch provides allocation-scoped batch ordering and readback without payout/reserve-release transition; referral-settlement-attribution reads currency/minor/TAHAWY source facts but no precision-release tuple; transaction-referral-route-roles materializes source/receiver evidence only.
+- TAHAWY: tahawy-units defines 100,000,000 TAHAWY per currency minor unit and requires a currency code plus BigInt minor amount, but does not receive minor_digits or definition_release_id. referral-settlement-tahawy consumes the exact TAHAWY pool and merchant path plan; it now rejects non-empty customer ancestry, non-zero customer share, customer rewards, and non-merchant path evidence. This closes a previously stale pure-helper customer branch; exact-head CI covers the regression.
+- Product matching: stockout-referral-eligibility explicitly excludes merchant-listed price and sale currency from canonical product specification matching; it is not a price/commission writer.
+
+**Disposition:** no additional production currency writer or export surface was found in these 18 modules. The precision-sensitive gaps remain: TAHAWY denomination is bound to an assumed minor unit without immutable currency precision/release identity; FX selection helpers do not constitute authenticated quote acquisition or settlement; the attribution resolver reads minor/TAHAWY facts without precision lineage. The full repository-wide call-site/read-model/fixture inventory remains open.
+
+Exact PR #72 head at this pass: 6f32103147b6902a90d40cf29999220ba21e0800; CircleCI ci/circleci: verify = success.

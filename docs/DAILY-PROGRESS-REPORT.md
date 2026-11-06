@@ -867,3 +867,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The full structured review of all 159 SQL migrations remains incomplete; this is a targeted tail audit. Currency tuple propagation is still absent and no precision migration is authorized.
 - Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550: CircleCI ci/circleci: verify = success.
 - No production migration, registry activation, historical backfill, payout, reserve release, or deployment occurred.
+
+
+## 2026-11-06 — TAHAWY customer-path hardening and commerce-module sweep
+
+- Closed a stale TAHAWY helper branch that still supported customer-side tree rewards. The TAHAWY planner now fails closed if customer ancestry or customer entitlement is supplied; only merchant ancestry can receive the vertical TAHAWY pool.
+- Replaced the old dual customer/merchant TAHAWY test with merchant-only conservation and forged-customer-input rejection tests.
+- Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success.
+- Reviewed the remaining 18 of 40 commerce modules. No additional production currency writer was found; the TAHAWY unit helper still assumes a minor unit without immutable precision/release identity, and FX helpers only select/check quote evidence.
+- P0-A full SQL/caller/read-model/export/fixture inventory remains incomplete. No currency registry, precision migration, activation, backfill, payout, reserve release, or deployment occurred.

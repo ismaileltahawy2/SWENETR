@@ -751,3 +751,10 @@ The following supersedes the historical checkpoints above that described custome
 ### Exact-head verification after source-only horizontal beneficiary correction — 2026-11-06
 
 PR #72 exact head `e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550` reports CircleCI `ci/circleci: verify = success`. This exact head includes migration 0155, source-only horizontal beneficiary derivation, full-route merchant ancestry retention for the separate vertical component, customer-only ancestry exclusion, and regression tests for A→B→C (A and B rewarded; C excluded), one-hop A→B, forged terminal-beneficiary snapshots, and writer-level merchant-only vertical settlement. No production migration, release, payout, merge, or deployment occurred.
+
+
+### TAHAWY customer-path fail-closed checkpoint — 2026-11-06
+
+A second-pass audit found that the pure TAHAWY referral planner still contained the historical customer/merchant split even though new settlement snapshots and the minor-unit planner were merchant-only. The helper is now hardened independently: it rejects non-empty customer ancestry, non-zero customerTreeShareMinor, customerTreeRewards, or non-merchant path contributions; when merchant paths exist, the full exact TAHAWY vertical pool is distributed across merchant chains, otherwise it remains unearned. The former customer/merchant TAHAWY test was replaced with merchant-only conservation and forged-customer-input rejection coverage.
+
+Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success. No TAHAWY payout, conversion, or live wallet transfer occurred.

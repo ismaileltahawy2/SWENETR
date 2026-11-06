@@ -3968,3 +3968,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - No complete AST or trigger-interaction review of all 159 migrations is claimed. P0-A remains open for full monetary-column/trigger/parent-child classification and reconciliation with all writers/read models/fixtures.
 - Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550: CircleCI ci/circleci: verify = success.
 - No currency precision schema, registry seed/release, activation, backfill, production migration, payout, reserve release, or deployment occurred.
+
+
+## 2026-11-06 — TAHAWY customer-path exclusion and remaining commerce modules
+
+- Found and corrected a stale pure TAHAWY planner branch that could split the exact TAHAWY tree pool between customer and merchant ancestry if called with a forged/non-canonical snapshot. It now fails closed on non-empty customer ancestry, non-zero customerTreeShareMinor, customerTreeRewards, or non-merchant path contributions; the vertical TAHAWY pool is merchant-only.
+- Updated TAHAWY tests to remove the former customer/merchant dual-path expectation and assert full merchant pool conservation plus rejection of injected customer ancestry/entitlement.
+- Exact PR #72 head 6f32103147b6902a90d40cf29999220ba21e0800: CircleCI ci/circleci: verify = success.
+- Bounded read of the remaining 18 of 40 src/lib/commerce modules found no additional production currency writer; TAHAWY units lack immutable minor_digits/definition_release_id input, and FX selectors do not fetch/authenticate or persist quotes. See CURRENCY-PRECISION-WRITER-INVENTORY.md.
+- P0-A full 159-migration and complete caller/read-model/export/fixture reconciliation remains open. No registry or currency precision schema changed; no payout, reserve release, production migration, or deployment.

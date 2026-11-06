@@ -565,3 +565,8 @@ The 2026-11-05 owner rule excluding the final executing merchant is now enforced
 ## 2026-11-06 — P0-A migration count refreshed
 
 The branch now contains 159 numbered SQL migrations through 0155 (the earlier 155-file inventory ended at 0151). The known duplicate prefixes remain 0116, 0117, 0118, 0119, 0122, and 0123. Migrations 0150–0155 received a targeted trigger/amount-contract review; no currency minor-digit or immutable definition-release tuple was added in this tail. Continue the full structured 159-file monetary-column/trigger/parent-child review before any currency schema proposal. Exact PR #72 head e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550 has CircleCI success. This remains the next P0-A priority; no currency release, migration, activation, or backfill occurred.
+
+
+## 2026-11-06 — P0-A source-module sweep update
+
+A bounded source read now covers all 40 TypeScript modules under src/lib/commerce by combining the earlier writer inventory with the remaining 18 helper modules. No additional production currency writer was found in the latter group. TAHAWY units still assume the minor unit without immutable precision/release identity; FX helpers only validate/select quote evidence. The TAHAWY referral planner's stale customer path was removed and exact-head CI passed. Continue the full 159-migration structured review and exhaustive caller/read-model/export/fixture reconciliation before any currency precision schema proposal.
