@@ -3396,6 +3396,6 @@ CLDR is a candidate only for customer-facing formatting metadata; it does not au
 - [x] Exact-head CircleCI success confirmed for direct-pair tracker commit `18b8ecf8c005aaf35f7863d03bc8a6f0213d44c6`: https://app.circleci.com/workflow/d8b68ef6-a9ef-40d4-8167-62aaaf93d1d1/job/0cf6c4b6-cc87-48b0-97ce-5b1a33c500cb.
 - [x] Exact-head CircleCI success confirmed for master-plan rights-first correction commit `7de7e39176a057574c59b30939321959f5b049c7`: https://app.circleci.com/workflow/f015b04b-ed26-49a4-b7ba-ad05cda244eb/job/aa18f952-1f8e-416f-b1cd-960b35a76ca8.
 - [x] Added a design-only display quote contract covering inputs, provenance, failure behavior, isolation, and acceptance criteria. This is not a schema, implementation, or activation.
-- [ ] Exact-head CircleCI for display quote contract commit `29ae5d9b8d92a87819ad3501528c9d7c5cb43593` is pending: https://app.circleci.com/workflow/f90ab46b-6ca3-42eb-89b0-4eeaf840b2a3/job/ceeab58e-8356-415e-bbb2-74da955f57a7.
+- [x] Exact-head CircleCI for display quote contract commit `29ae5d9b8d92a87819ad3501528c9d7c5cb43593` — `ci/circleci: verify` **success**: https://app.circleci.com/workflow/f90ab46b-6ca3-42eb-89b0-4eeaf840b2a3/job/ceeab58e-8356-415e-bbb2-74da955f57a7.
 
 **Current gate:** legal rights for exact providers/pairs and explicit owner approval remain open. No provider, quote ingestion/cache, customer preference, converted price, schema, commerce behavior, financial path, or deployment was activated. Bun/local tests were not run in this session; only the reported CircleCI statuses are evidence.
