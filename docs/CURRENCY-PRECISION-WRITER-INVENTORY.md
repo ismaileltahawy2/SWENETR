@@ -770,3 +770,24 @@ The older inventory entries describing `getCurrencyMinorDigits` as a production 
 - The only future FX capability under consideration is a distinct indicative product-display quote/cache path. It must not write to currency conversions, orders, commissions, reserves, wallets, TAHAWY, reports, settlement or payout.
 
 This section controls current-state interpretation; prior detailed traces remain useful as historical defect/audit evidence, not as a description of active supported writes.
+
+
+## 2026-11-07 — Controlling current writer and precision status
+
+This entry supersedes earlier writer inventory rows and recommendations wherever they imply an active financial FX conversion path or runtime precision authority.
+
+| Path / capability | Current disposition |
+| --- | --- |
+| Fulfilled-order reporting conversion service | Retired; immediate fail-closed rejection before database access |
+| Currency conversion writer, `reporting` purpose | Retired; rejects before database access |
+| Currency conversion writer, `comparison` purpose | Retired; rejects before database access |
+| SQL inserts into `currency_conversions` for reporting/comparison | Blocked by migration 0158; historical rows remain unchanged |
+| TAHAWY aggregation new claims with FX evidence | Blocked by migration 0159; historical FX-bearing claims and exact reversals preserved |
+| TAHAWY aggregation current claim writer | EGP-only; source precision currently fixed at two digits after EGP validation, without a versioned precision release |
+| Runtime precision helper | Renamed `getRuntimeCurrencyFractionDigits`; diagnostic/presentation metadata only |
+| Customer-facing product-display FX | Not implemented; requires separate display-only quote/cache model, source rights, freshness policy, and customer display-currency preference |
+| Foreign-currency product/order commerce | Not enabled; existing EGP gates remain |
+
+Do not interpret older test suites pinned to pre-0158 schemas as proof that current financial conversion writes are permitted. Those tests preserve historical migration/writer behavior and retry compatibility only. Do not repurpose `currency_conversions`, `exchange_rate_snapshots`, or TAHAWY FX arithmetic helpers for storefront display quotes.
+
+No new conversion, registry seed, precision release, foreign-currency activation, historical backfill, or financial mutation is authorized by this inventory. This is a documentation consolidation; no runtime behavior changed.
