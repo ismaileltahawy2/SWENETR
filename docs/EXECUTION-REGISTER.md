@@ -3037,3 +3037,12 @@ No provider was connected, no credentials or fees were acquired, no FX/gold snap
 - [ ] Do not use Frankfurter or Xe reference rates for settlement; do not lift the non-EGP reporting guard; do not infer currency precision from their currency lists; do not alter the historic gold fallback without separate owner approval.
 
 No API key, account, paid plan, provider connection, snapshot, migration, financial write or deployment was created.
+
+
+### Exact-head documentation verification — FX source and referral policy corrections — 2026-11-06
+
+- [x] Commit `13a7a960ed475134bbba11b161abe29ff15c2030` updated the Master Plan and Architecture Execution Order so the 2026-11-06 three-path referral correction supersedes the historical four-subpath wording. CircleCI `ci/circleci: verify` passed: https://app.circleci.com/workflow/c8044388-f422-463b-9eaa-a4e46c416cb9/job/feeba2a8-6e52-4aaa-b837-fd8a0096b6a4
+- [x] Commit `1aa5d3e04b54bce970d647761134a222d5e7cbe1` updated the FX source plan and Master Plan/Execution Register to prioritize Frankfurter v2 as the first zero-cost commercial daily reference-rate evaluation candidate, with Xe retained as a premium comparator. CircleCI `ci/circleci: verify` passed: https://app.circleci.com/workflow/b2e9344c-221a-4418-a1af-dc026079cf4c/job/7093e56c-6e9e-4472-8da2-0e427900cc4b
+- [x] Exact branch head before this register update: `1aa5d3e04b54bce970d647761134a222d5e7cbe1`.
+- [ ] No Frankfurter live sample has been fetched or benchmarked in the SWENETR runtime; no provider has been connected and no production source has been approved. The currency precision registry/licensing gate and non-EGP reporting guard remain open.
+- [ ] V3 referral persistence/writer/replay remain blocked; the current V3 policy has exactly three paths and no horizontal customer entitlement. No payout, settlement, historical restatement, or deployment was performed.
