@@ -42,7 +42,7 @@ function createMigratedDatabase() {
 }
 
 const request = {
-  purpose: "reporting" as const,
+  purpose: "comparison" as const,
   referenceType: "order",
   referenceId: "order-writer-1",
   rateSnapshotId: "fx-writer-usd-egp",
@@ -78,11 +78,12 @@ describe("persistCurrencyConversion", () => {
 
       await expect(persistCurrencyConversion(db, {
         ...request,
+        purpose: "reporting",
         referenceId: "order-writer-usd-target",
         rateSnapshotId: "fx-writer-usd-usd",
         targetAmountMinor: 1000n,
         targetCurrency: "USD",
-      })).rejects.toThrow(/non-EGP target currencies are temporarily disabled/);
+      })).rejects.toThrow(/Financial reporting FX conversions are disabled/);
 
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 1 });
@@ -298,19 +299,16 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
-  test("reporting service creates a conversion from verified order and snapshot values", async () => {
+  test("reporting service cannot create a new financial FX conversion", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
-      const result = await resolveFulfilledOrderReportingConversion(
+      await expect(resolveFulfilledOrderReportingConversion(
         db,
         { id: "fulfilled-order-service-new", totalMinor: 1000n, currency: "USD" },
         request.rateSnapshotId,
-      );
-      expect(result.outcome).toBe("created");
-      expect(result.targetAmountMinor).toBe("5000");
-      expect(result.targetCurrency).toBe("EGP");
+      )).rejects.toThrow(/Financial reporting FX conversions are disabled/);
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-        .toEqual({ count: 1 });
+        .toEqual({ count: 0 });
     } finally {
       sqlite.close();
     }
