@@ -714,3 +714,8 @@ The complete current SIX List One vs CLDR 49 comparison found 15 minor-unit diff
 **Owner decision required before code change:** approve or reject a temporary fail-closed restriction on *new reporting conversions with any non-EGP source currency*, in addition to the already-approved non-EGP target restriction. If approved, the writer should reject `purpose="reporting"` when `sourceCurrency !== "EGP"` before retry lookup, while preserving read-only access to historical conversion rows. This is a reporting safeguard only; it does not rewrite orders, snapshots, or historical conversions. The restriction would defer reporting conversions for any legacy foreign-currency orders until an approved precision registry release is available.
 
 No code was changed in this audit. No historical rows or balances were changed. Comparison-purpose behavior is not included in this proposed reporting-only guard and must be reviewed separately before any use in financial calculations.
+
+
+### Runtime-version qualification
+
+The 15 mismatches above are measured between the current SIX List One and **CLDR 49**. They do not prove that the currently deployed Bun/Cloudflare ICU build returns those exact 15 CLDR 49 values; the precise runtime ICU/CLDR versions and the helper's actual outputs for those codes have not yet been captured. The confirmed fact is that the application reads runtime Intl data rather than an approved, version-pinned SIX registry, so the output is runtime-dependent and not traceable to an approved registry release. Treat wrong source precision as a credible unresolved risk, not as an observed production miscalculation. No production runtime was queried and no live order data was inspected.

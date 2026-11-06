@@ -873,3 +873,6 @@ The two previously supplied `list-one.xml` copies are identical but truncated at
 ## 2026-11-06 — Owner decision required: source-side reporting precision
 
 Runtime currency precision currently comes from Intl/ICU rather than SIX List One. Current SIX-vs-CLDR comparison found 15 mismatches. Because the reporting service blocks non-EGP targets but still allows non-EGP sources to EGP, a legacy foreign-currency order could be converted using incorrect source digits. Proposed safeguard: reject new reporting writes when source currency is not EGP, before retry lookup, while retaining read-only historical access. This is not yet implemented; owner approval is required. No financial or historical data was changed.
+
+
+Runtime qualification: the 15 mismatches are between SIX List One and CLDR 49; the deployed Bun/Cloudflare ICU outputs for those codes have not yet been captured. The confirmed risk is that financial precision comes from runtime Intl rather than a version-pinned approved registry. Do not claim a production miscalculation without runtime evidence.

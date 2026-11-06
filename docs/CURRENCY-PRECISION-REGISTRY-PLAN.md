@@ -824,3 +824,8 @@ This was a source-comparison analysis only. No SIX or CLDR dataset was written t
 ## Owner decision gate — non-EGP source precision in EGP reporting — 2026-11-06
 
 The existing guard blocks non-EGP **targets**, but the reporting service can still convert a non-EGP source order into EGP. The source minor digits are currently obtained from runtime Intl/ICU (CLDR), not from SIX List One. Current SIX-vs-CLDR comparison found 15 minor-unit mismatches. Before enabling any reporting conversion from a foreign-currency source, the owner must decide whether to add a temporary fail-closed `sourceCurrency === "EGP"` requirement for new reporting writes. The proposed guard must run before historical retry lookup and must not remove read-only access to old conversion rows. No code change is authorized by this note.
+
+
+### Runtime-version qualification
+
+The 15 mismatches above are measured between the current SIX List One and **CLDR 49**. They do not prove that the currently deployed Bun/Cloudflare ICU build returns those exact 15 CLDR 49 values; the precise runtime ICU/CLDR versions and the helper's actual outputs for those codes have not yet been captured. The confirmed fact is that the application reads runtime Intl data rather than an approved, version-pinned SIX registry, so the output is runtime-dependent and not traceable to an approved registry release. Treat wrong source precision as a credible unresolved risk, not as an observed production miscalculation. No production runtime was queried and no live order data was inspected.

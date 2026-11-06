@@ -3158,3 +3158,11 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Documented the risk and proposed an additional source-side reporting guard. No local data or production database was inspected for presence/absence of legacy foreign-currency orders.
 - [ ] **Owner decision required:** approve or reject temporary rejection of new reporting conversions where `sourceCurrency !== "EGP"`, before retry lookup, while keeping historical conversion reads intact.
 - [ ] Do not change runtime code until this decision is recorded. Existing target-side guard remains active. No historical row, balance, commission or order changed.
+
+
+### Runtime precision evidence qualification — 2026-11-06
+
+- [x] Clarified that the 15 differences are SIX vs CLDR 49 comparison results, not measured outputs from the deployed Bun/Cloudflare ICU runtime.
+- [x] Confirmed that the application's exact runtime ICU/CLDR release and its outputs for those 15 codes have not been captured. The confirmed gap is unversioned runtime metadata with no registry release provenance.
+- [x] CircleCI `ci/circleci: verify` passed for the preceding source-risk documentation commit `ef9dfb68bc2b7cde61fea1ab8256ec543513cf8f`: https://app.circleci.com/workflow/0abb2fa2-23f8-4da8-a634-854c419720b9/job/97850427-7022-4815-a9a8-78013adde4d4.
+- [ ] Owner decision on the proposed source-side reporting guard remains open. No production miscalculation is claimed.
