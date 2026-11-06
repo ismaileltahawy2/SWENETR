@@ -58,3 +58,18 @@ The reusable persistence writer and SQLite-backed tests exist, and the authentic
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
 - Keep completed live-currency amounts in the ordinary live-currency wallet and fractional/sub-minor-unit TAHAWY accumulation in its dedicated SWENETR-path aggregation book; never merge the books or route aggregation entries through Budget Surplus. A source entitlement must not be consumed twice.
+
+
+## Current controlling status — 2026-11-07
+
+This section supersedes the earlier sections above that describe an active reporting action or an available reporting/comparison writer.
+
+- The legacy `createOrderReportingConversion` endpoint is retained only as a fail-closed compatibility boundary; it rejects without loading an order, reading a rate snapshot, or writing a conversion.
+- The fulfilled-order reporting conversion service rejects immediately without database access.
+- The application conversion writer rejects both `reporting` and `comparison` purposes before any database access.
+- Migration 0158 independently blocks direct SQL inserts for both purposes. Historical conversion rows remain immutable and may be inspected read-only; they are not replayed into new writes.
+- Therefore, the earlier authenticated fulfilled-order workflow, retry/create acceptance criteria, and “reporting/comparison-only writer” description are historical implementation notes, not current capabilities or requirements.
+- FX is now permitted only for a future indicative customer-facing product-price display. Such quotes require an isolated display-only read model/cache and must never write to `currency_conversions`, orders, commissions, reserves, wallets, TAHAWY, reports, settlement or payout.
+- No customer display-currency preference, approved provider, quote ingestion, quote cache, or live converted display is implemented. Foreign-currency product creation/order placement remain EGP-gated.
+
+Historical TAHAWY/SWENETR threshold decisions in this document remain deferred and do not authorize conversion-writer reuse, issuance, or settlement.
