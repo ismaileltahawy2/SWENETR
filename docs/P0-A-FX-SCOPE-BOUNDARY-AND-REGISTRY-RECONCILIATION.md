@@ -216,3 +216,59 @@ The CBE disclaimer was located in a separate search after the Frankfurter provid
 Accordingly, CBE remains the strongest EGP reference-data authority candidate, but this disclaimer does not close the licence gate. Before production display, obtain written confirmation or legal clearance covering commercial display of the CBE-derived indicative equivalent through SWENETR, required attribution wording, any restrictions on caching/republication, and whether use through Frankfurter's intermediary is covered. Any display must identify the CBE as the underlying source where applicable and disclose that the converted amount is an indicative calculation, not a transaction rate.
 
 Source: https://www.cbe.org.eg/en/disclaimer (last updated 2026-03-10).
+
+
+## 14. Product-display quote integration contract and current blockers — 2026-11-06
+
+### Current implementation facts
+
+- Product creation in `src/lib/api/commerce.functions.ts` hardcodes `EGP`; order placement rejects a non-EGP product before stock reservation.
+- Migration `0153_buyer_paid_commission_order_snapshot.sql` enforces EGP for new buyer-paid 250bp ordinary orders and fulfillment. Migration `0154_commission_allocation_order_snapshot_guard.sql` separately enforces order/allocation currency equality; that invariant must remain.
+- The storefront and dashboard display the merchant's recorded amount. For non-EGP values they currently show raw minor units and an explicit unknown-precision warning; they do not show a converted buyer-local equivalent.
+- The current user schema and inspected product API do not expose a buyer preferred display currency or a verified country-to-currency setting. Language/locale alone is not a safe substitute for a country or currency preference.
+- The FX conversion writer persists financial-purpose conversion records and is not suitable for display quotes. The reporting purpose is retired; the comparison purpose has no approved production product-display caller.
+
+### Required separation
+
+A future display quote must be an ephemeral/read-only presentation object, not a `currency_conversions` row. Minimum fields:
+
+- original product amount in exact original minor units and original currency;
+- source and target display currency codes;
+- original amount's precision evidence (from the approved currency registry, not Intl fallback);
+- quote rate as an exact rational/scaled integer representation, never binary floating-point money arithmetic;
+- provider and underlying rate-source identifiers;
+- provider observation date/time and retrieval timestamp;
+- freshness/expiry decision and explicit indicative-only label;
+- conversion algorithm/rounding version and target precision registry release;
+- no order ID, commission ID, reserve ID, payout ID, or financial ledger reference.
+
+The quote response must not be accepted as input by `placeOrder`, `createProduct`, commission allocation, reserve, TAHAWY, reporting, or settlement APIs. It must not mutate product price or user wallet state.
+
+### Buyer display-currency preference
+
+Do not infer display currency from UI language, IP geolocation, phone country code, shipping text, or browser locale. The preferred design is an explicit buyer-selected display currency, with a clearly visible default only when a verified account preference already exists. Until such a preference is set, display the merchant's original price only. A later account setting must be presentation-only and must never update product or order currency.
+
+### Quote selection and fallback
+
+1. Request only a supported source/target pair from an approved provider and approved immutable currency-precision release.
+2. For EGP pairs, use a CBE-pinned quote only where the underlying CBE observation exists and its source-use terms have been cleared. Do not silently substitute a blended rate.
+3. For other pairs, use a provider-specific official source only after its data rights, coverage, and freshness are cleared. A blended reference rate requires explicit owner approval and an indicative label.
+4. Reject future-dated, stale, missing, unsupported, malformed, or unlicensed quotes. Never silently carry forward a prior day's value beyond the configured freshness window.
+5. On any rejection or provider outage, render the original merchant price without a converted amount. Do not block browsing or order placement solely because the optional display quote is unavailable.
+
+### Required tests before implementation can be approved
+
+- UI preference is explicit and independent of language/locale.
+- Original merchant amount/currency remain unchanged after a quote is fetched, refreshed, or removed.
+- Quote is display-only and cannot be passed into order/commission/settlement inputs.
+- Exact integer/rational arithmetic and target precision use a pinned registry release.
+- Provider/source/date are visible with an indicative-only label.
+- Stale, future-dated, missing, unsupported, unlicensed, or malformed quotes fall back to original price only.
+- CBE-pinned EGP quote absence does not silently fall back to blended Frankfurter.
+- No insert/update/delete occurs in `currency_conversions`, rate snapshots, gold snapshots, orders, products, commissions, reserves, wallets, or reporting tables from the display path.
+- A quote refresh cannot change the amount charged at checkout; checkout continues to use the merchant/order transaction currency and its immutable order snapshot.
+- Existing EGP-only order guards and migration 0154 currency-equality guards remain intact.
+
+### Current decision gates
+
+No buyer display-currency preference model, FX provider licence clearance, immutable precision registry release, quote cache policy, or owner-approved freshness threshold exists yet. Therefore this section is an implementation contract only: no endpoint, UI, schema, cache, provider client, or FX ingestion job is introduced by this commit.
