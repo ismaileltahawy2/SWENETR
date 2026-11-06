@@ -502,18 +502,16 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
   expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
 });
 
-test("reporting conversion derives the source amount from the merchant's fulfilled order", () => {
+test("fulfilled-order reporting FX endpoint is disabled under the display-only FX policy", () => {
   const start = api.indexOf("export const createOrderReportingConversion");
   const end = api.indexOf("export const reviewCanonicalProductIdentity", start + 1);
   const handler = api.slice(start, end);
 
-  expect(handler).toContain('if (!user || user.role !== "merchant")');
-  expect(handler).toContain("CAST(total_minor AS TEXT) AS total_minor");
-  expect(handler).toContain("FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled'");
-  expect(handler).toContain(".bind(data.orderId,user.id)");
-  expect(handler).toContain("snapshot.source_currency !== order.currency");
-  expect(handler).toContain('purpose: "reporting"');
-  expect(handler).toContain('conversionRuleVersion: "fx-minor-units-v1"');
+  expect(handler).toContain("تحويلات أسعار الصرف للتقارير المالية متوقفة");
+  expect(handler).toContain("أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط");
+  expect(handler).not.toContain("resolveFulfilledOrderReportingConversion");
+  expect(handler).not.toContain("requireDb()");
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\\s+|DELETE FROM/);
 });
 
 test("order placement reserves stock atomically and reconciles ambiguous batch outcomes", () => {
@@ -732,16 +730,15 @@ test("stockout route database guard independently requires three persisted sales
   expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
 });
 
-test("fulfilled-order FX API delegates to the runtime-tested reporting service after merchant/order authorization", () => {
+test("disabled reporting FX endpoint performs no order lookup or financial conversion write", () => {
   const handlerStart = api.indexOf("export const createOrderReportingConversion");
   const handlerEnd = api.indexOf("export const ", handlerStart + 1);
   const handler = api.slice(handlerStart, handlerEnd);
-  expect(handler).toContain('user.role !== "merchant"');
-  expect(handler).toContain("merchant_id=? AND status='fulfilled'");
-  expect(handler).toContain("resolveFulfilledOrderReportingConversion(");
-  expect(handler).toContain("order.total_minor");
-  expect(handler).toContain("data.rateSnapshotId");
-  expect(handler).not.toContain("getCurrencyMinorDigits(");
+  expect(handler).toContain("ok: false as const");
+  expect(handler).not.toContain("orders WHERE");
+  expect(handler).not.toContain("exchange_rate_snapshots");
+  expect(handler).not.toContain("currency_conversions");
+  expect(handler).not.toContain("resolveFulfilledOrderReportingConversion(");
 });
 
 test("fulfilled-order reporting service retries before resolving runtime precision and uses immutable order identity", () => {

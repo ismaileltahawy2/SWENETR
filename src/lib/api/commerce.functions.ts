@@ -12,9 +12,7 @@ import { createCanonicalProductKey } from "../commerce/canonical-product-identit
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
-import type { CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
-import { resolveFulfilledOrderReportingConversion } from "../commerce/fulfilled-order-reporting-conversion";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
@@ -1053,41 +1051,17 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 });
 
 
-/** Persist an authenticated merchant's fulfilled-order conversion for reporting only. */
+/** Legacy compatibility endpoint: FX is display-only, not a financial reporting conversion. */
 export const createOrderReportingConversion = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
   rateSnapshotId: z.string().trim().min(1).max(120),
-})).handler(async ({ data }) => {
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") {
-    return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر مخوّل." };
-  }
-  const db = requireDb();
-  // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
-  const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
-    .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;status:string}>();
-  const maxSqliteInteger = (1n << 63n) - 1n;
-  if (!order || !/^(0|[1-9][0-9]*)$/.test(order.total_minor)) {
-    return { ok: false as const, message: "الطلب غير موجود ضمن طلباتك المكتملة أو أن قيمته غير آمنة للتحويل." };
-  }
-  const sourceAmountMinor = BigInt(order.total_minor);
-  if (sourceAmountMinor > maxSqliteInteger) {
-    return { ok: false as const, message: "قيمة الطلب تتجاوز حد التخزين المدعوم؛ تم رفض التحويل." };
-  }
-  try {
-    const saved = await resolveFulfilledOrderReportingConversion(
-      db as unknown as CurrencyConversionDatabase,
-      { id: order.id, totalMinor: sourceAmountMinor, currency: order.currency },
-      data.rateSnapshotId,
-    );
-    return { ok: true as const, ...saved };
-  } catch {
-    return { ok: false as const, message: "تعذر التحقق من لقطة الصرف أو حفظ التحويل بأمان. لم يتم تنفيذ أي تسوية مالية." };
-  }
+})).handler(async () => {
+  return {
+    ok: false as const,
+    message: "تحويلات أسعار الصرف للتقارير المالية متوقفة؛ أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط.",
+  };
 });
 
-
-/** Owner-only canonical product review. Fails closed until SWENETR_ADMIN_USER_ID is configured as a protected server binding. */
 export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" }).validator(z.object({
   identityId: z.string().min(1).max(120),
   status: z.enum(["verified","held","rejected"]),
