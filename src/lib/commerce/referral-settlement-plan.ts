@@ -55,8 +55,10 @@ export type ReferralSettlementPlan = {
   allocationReferralShareMinor: number;
   referralTreeShareMinor: number;
   transactionReferralShareMinor: number;
+  /** Legacy compatibility projection; permanently zero because customers cannot earn referral commission. */
   customerTreeShareMinor: number;
   merchantTreeShareMinor: number;
+  /** Legacy compatibility projection; permanently empty because customers cannot earn referral commission. */
   customerTreeRewards: TreeReferralShare[];
   /** Path-preserving allocations; do not collapse duplicate users across chains here. */
   merchantTreePaths: MerchantTreePathAllocation[];
@@ -131,7 +133,7 @@ export function buildReferralSettlementPlan(
   const merchantTreeShareMinor = hasMerchantPath ? referralTreeShareMinor : 0;
   const sideRemainderMinor = 0;
 
-  const customerTreeDistribution = distributeReferralTreePool(0, []);
+  const customerTreeDistribution = { shares: [] as TreeReferralShare[], undistributedMinor: 0 };
 
   const merchantPathShareMinor = activeMerchantAncestries.length > 0
     ? Math.floor(merchantTreeShareMinor / activeMerchantAncestries.length)
