@@ -2971,3 +2971,17 @@ No application code, migrations, financial records, payouts, wallets, production
 - [ ] Keep dataset adoption/licensing OPEN until written confirmation from SIX/ISO or qualified counsel covers internal storage, transformed/derived registry rows, public runtime use, redistribution and updates. Do not vendor, seed, or publish the dataset meanwhile.
 
 Sources: SIX standards page; ISO 4217 overview; ISO End Customer Licence Agreement. The "free of charge" statement is not treated as an open-data or redistribution licence.
+
+
+### P0-A task 2 — application call-graph and FX precision risk — 2026-11-06
+
+- [x] Located the sole product-price conversion call site: createProduct validation + insert, both EGP/2-digit only.
+- [x] Located the sole application reporting-FX orchestration call site: merchant-authenticated fulfilled-order reporting conversion.
+- [x] Confirmed getCurrencyMinorDigits is isolated to the reporting conversion orchestration/writer chain; it is not called directly by commission, referral, Association, TAHAWY, or Budget Surplus writers.
+- [x] Confirmed gold-reference and TAHAWY FX helpers accept caller-supplied precision and are not themselves authoritative metadata readers or persistence writers.
+- [x] No exchange-rate snapshot creation writer was found in the inspected application API; rate snapshot provenance and approval lifecycle remain open.
+- [x] Recorded the reporting integrity risk: runtime Intl digits can differ from the existing source-labelled diagnostic vectors for some codes. The diagnostic vector is not an approved or authenticated production registry.
+- [ ] Owner-level decision required before any behavior change: whether non-EGP reporting conversions should be disabled until an approved versioned precision source is available. No behavior was changed pending that decision.
+- [ ] Continue from this dependency: establish exchange-rate snapshot source/approval provenance and settle licensing/authority for currency precision before adding schema or enabling more currencies.
+
+No production financial writer, migration, historical record, payout, or deployment was changed.
