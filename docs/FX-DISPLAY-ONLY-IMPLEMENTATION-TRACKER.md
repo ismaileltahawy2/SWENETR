@@ -39,3 +39,20 @@ No schema, financial data, historical conversion, order, commission, reserve, se
 - Therefore, the repository does not yet support end-to-end foreign-currency product listing and ordering in the inspected core API. A display-only FX quote by itself cannot make foreign-currency products sellable.
 - Before implementing foreign-currency product display end to end, the multi-currency commerce contract must explicitly settle product price currency, transaction/deal currency, customer checkout amount, immutable order currency snapshot, commission basis and payout currency, and the authoritative precision source. Do not silently reinterpret the existing EGP-only guards or the earlier local-place-of-sale currency policy.
 - This is an identified architecture dependency, not an implementation authorization. No product/order currency guards or schemas were changed.
+
+
+## 2026-11-06 — currency concepts and storefront audit
+
+The owner-approved architecture is now captured in `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`. It separates product/deal currency, customer display currency, and precision context. It preserves the existing place-of-sale transaction-currency rule while making the customer's selected/home currency a display-only target.
+
+Additional source findings:
+
+- `migrations/0002_commerce_core.sql` stores product `price_minor/currency` and order `unit_price_minor/total_minor/currency`; it does not store a precision-registry release.
+- `migrations/0050_commerce_currency_code_shape.sql` validates uppercase three-letter shape only, not ISO assignment or precision authority.
+- `src/routes/index.tsx` currently formats EGP using two digits and deliberately renders non-EGP minor units as raw values with an “unknown precision” warning. No customer display-currency preference or FX quote path was found in the inspected storefront.
+- The order modal/commission preview currently supports EGP only. The server rejects non-EGP orders before stock reservation.
+- Product creation hardcodes EGP and two digits. The order snapshot copies the product currency unchanged, which is a useful same-deal-currency invariant to preserve when expanding the supported registry.
+
+**Architecture dependency:** the product/deal currency remains the legally applicable local currency of the place where the deal is concluded under the pre-existing policy. The customer's home/display currency can differ and must never be silently substituted as the deal currency. If the owner intends foreign-listed currency itself to become the transaction basis, that changes the earlier policy and requires a separate explicit decision.
+
+No product/order currency guard, schema, FX source, rate ingestion, display UI, financial record, or historical snapshot was changed by this audit. The architecture document is design-only; provider licensing and the authoritative currency registry remain open gates.
