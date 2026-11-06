@@ -455,6 +455,7 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
 
   const merchantIds = new Set<string>();
+  const beneficiaryMerchantIds = new Set<string>();
   const routeIds = new Set<string>();
   const evidenceIds = new Set<string>();
   const routeParticipants: VerifiedRouteParticipantEvidence[] = [];
@@ -491,6 +492,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     }
     merchantIds.add(raw.original_merchant_id);
     merchantIds.add(raw.receiving_merchant_id);
+    beneficiaryMerchantIds.add(raw.original_merchant_id);
     routeIds.add(raw.route_id);
     routeParticipants.push({
       evidenceId: raw.evidence_id,
@@ -532,11 +534,14 @@ export async function loadVerifiedReferralSettlementAttribution(
     ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
     sellerMerchantId: source.seller_user_id,
     merchantAncestries: merchantAncestryResult.ancestries,
-    eligibleMerchantIds: [...merchantIds].sort(),
+    // Only source merchants that routed the sale onward earn the horizontal pool.
+    // The terminal receiving/executing merchant is preserved in route evidence,
+    // but is not a referral beneficiary unless it was itself a source on an earlier hop.
+    eligibleMerchantIds: [...beneficiaryMerchantIds].sort(),
     routeIds: [...routeIds].sort(),
     routeParticipants,
     hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
-    hasTransactionAttribution: merchantIds.size > 0,
+    hasTransactionAttribution: beneficiaryMerchantIds.size > 0,
   };
 }

@@ -116,19 +116,18 @@ test("settlement planner conserves small aggregate referral pools across missing
 });
 
 
-test("transaction-referral equal split includes original and distinct receiving merchants", () => {
+test("transaction-referral equal split excludes the final executing merchant", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 12,
     referralTreeShareMinor: 0,
     transactionReferralShareMinor: 12,
     verifiedMerchantAncestries: [],
-    verifiedEligibleMerchantIds: ["origin-merchant", "receiving-a", "receiving-b"],
+    verifiedEligibleMerchantIds: ["origin-merchant", "receiving-a"],
   });
 
   expect(plan.transactionRewards).toEqual([
-    { merchantId: "origin-merchant", amountMinor: 4 },
-    { merchantId: "receiving-a", amountMinor: 4 },
-    { merchantId: "receiving-b", amountMinor: 4 },
+    { merchantId: "origin-merchant", amountMinor: 6 },
+    { merchantId: "receiving-a", amountMinor: 6 },
   ]);
   expect(plan.transactionSurplusMinor).toBe(0);
 });

@@ -307,7 +307,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       sellerMerchantId: "merchant-c",
       merchantAncestries: [{ merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }, { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root", "seller-middle"], edgeIdsRootToLeaf: ["edge-seller-root", "edge-seller-middle"], ruleVersions: ["tree-v1", "tree-v1"] }, { merchantId: "origin-merchant", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }],
       hasMerchantRegistrationAttribution: true,
-      eligibleMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
+      eligibleMerchantIds: ["origin-merchant"],
       routeIds: ["route-1", "route-2"],
       hasRegistrationAttribution: true,
       hasTransactionAttribution: true,
@@ -326,7 +326,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(crossBoundResult).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c", "origin-merchant"],
+      eligibleMerchantIds: ["origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
@@ -340,7 +340,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(receivingMerchantMismatch).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c", "merchant-d", "origin-merchant"],
+      eligibleMerchantIds: ["origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
@@ -469,7 +469,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     expect(attribution).toMatchObject({
       ok: true,
       orderId: "order-a-b-c",
-      eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+      eligibleMerchantIds: ["merchant-a", "merchant-b"],
       routeIds: ["hop-a-b", "hop-b-c"],
       routeParticipants: [
         { evidenceId: "fulfillment-a-b-c:hop-a-b", routeId: "hop-a-b", attemptNo: 1 },
@@ -480,7 +480,32 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
 
     const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
     expect(snapshot.transactionReferral.beneficiaryMerchantIds)
-      .toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+      .toEqual(["merchant-a", "merchant-b"]);
+
+    // The final executing merchant remains route evidence but cannot be added
+    // to the horizontal reward cohort by forging the immutable snapshot.
+    const terminalBeneficiarySnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        beneficiaryMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+      },
+    };
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c",
+      "EGP",
+      JSON.stringify(terminalBeneficiarySnapshot),
+      "preparing",
+      null,
+    )).toThrow(/horizontal referral beneficiaries must equal verified source merchants and exclude the terminal executor/);
 
     // A valid v2 route snapshot must still fail closed if a caller injects
     // customer registration ancestry into the legacy ancestry slot.
@@ -559,9 +584,8 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
        VALUES (?,?,?,?,?,?,?,?,?,'held')`,
     );
     const rewards = [
-      { id: "reward-a", beneficiary: "merchant-a", target: "merchant-b", amount: 7 },
-      { id: "reward-b", beneficiary: "merchant-b", target: "merchant-c", amount: 7 },
-      { id: "reward-c", beneficiary: "merchant-c", target: null, amount: 6 },
+      { id: "reward-a", beneficiary: "merchant-a", target: "merchant-b", amount: 10 },
+      { id: "reward-b", beneficiary: "merchant-b", target: "merchant-c", amount: 10 },
     ];
     for (const reward of rewards) {
       insertReclassification.run(
@@ -657,7 +681,6 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     addRole("role-a-source", "reward-a", "merchant-a", hopAB, "source");
     addRole("role-b-receiver", "reward-b", "merchant-b", hopAB, "receiver");
     addRole("role-b-source", "reward-b", "merchant-b", hopBC, "source");
-    addRole("role-c-receiver", "reward-c", "merchant-c", hopBC, "receiver");
     expect(db.query(
       `SELECT beneficiary_merchant_id,participant_role,hop_id
        FROM transaction_referral_reward_route_participants
@@ -829,7 +852,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     expect(terminalBAttribution).toMatchObject({
       ok: true,
       orderId: "order-a-b-terminal",
-      eligibleMerchantIds: ["merchant-a", "merchant-b"],
+      eligibleMerchantIds: ["merchant-a"],
       routeIds: ["hop-a-b-terminal"],
       routeParticipants: [{
         evidenceId: "fulfillment-a-b-terminal:hop-a-b-terminal",

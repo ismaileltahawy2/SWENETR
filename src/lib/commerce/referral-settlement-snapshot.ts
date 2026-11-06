@@ -191,30 +191,34 @@ export function buildReferralSettlementAttributionSnapshot(
     throw new RangeError("customer registration ancestry must be excluded from referral settlement snapshots");
   }
   const merchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
-  const beneficiaryMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
+  const routeMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
     participant.originalMerchantId,
     participant.receivingMerchantId,
   ]))].sort();
+  // The horizontal pool rewards only merchants that referred the sale onward.
+  // The final receiving/executing merchant remains in the route and ancestry evidence,
+  // but is excluded from the beneficiary cohort unless it sourced an earlier hop.
+  const beneficiaryMerchantIds = [...new Set(routeParticipants.map((participant) => participant.originalMerchantId))].sort();
   const eligibleMerchantIds = copyDistinctIdentities(
     attribution.eligibleMerchantIds,
     "transactionReferral.beneficiaryMerchantIds",
   ).sort();
-  const expectedMerchantAncestryIds = beneficiaryMerchantIds.length > 0
-    ? beneficiaryMerchantIds
+  const expectedMerchantAncestryIds = routeMerchantIds.length > 0
+    ? routeMerchantIds
     : attribution.sellerMerchantId === null ? [] : [attribution.sellerMerchantId];
   if (JSON.stringify([...merchantAncestryIds].sort()) !== JSON.stringify([...expectedMerchantAncestryIds].sort())) {
-    throw new RangeError("merchant ancestry snapshots must cover every distinct horizontal merchant, or the fulfilled seller when no route exists");
+    throw new RangeError("merchant ancestry snapshots must cover every distinct route merchant, or the fulfilled seller when no route exists");
   }
   const hasMerchantAncestry = merchantAncestries.some((ancestry) => ancestry.userIds.length > 0);
   if (attribution.hasMerchantRegistrationAttribution !== hasMerchantAncestry) {
     throw new RangeError("merchant registration-attribution flag must match the verified merchant ancestry snapshots");
   }
-  if (beneficiaryMerchantIds.length > 0 && attribution.sellerMerchantId !== null
-    && !beneficiaryMerchantIds.includes(attribution.sellerMerchantId)) {
-    throw new RangeError("fulfilled seller must appear in the verified horizontal merchant cohort");
+  if (routeMerchantIds.length > 0 && attribution.sellerMerchantId !== null
+    && !routeMerchantIds.includes(attribution.sellerMerchantId)) {
+    throw new RangeError("fulfilled seller must appear in the verified route merchant cohort");
   }
   if (JSON.stringify(eligibleMerchantIds) !== JSON.stringify(beneficiaryMerchantIds)) {
-    throw new RangeError("transaction-referral beneficiaries must equal the distinct original and receiving merchants in verified route evidence");
+    throw new RangeError("transaction-referral beneficiaries must equal distinct source merchants in verified route evidence, excluding the terminal executor");
   }
   if (attribution.hasTransactionAttribution !== (beneficiaryMerchantIds.length > 0)) {
     throw new RangeError("transaction-attribution flag must match the verified route beneficiary snapshot");

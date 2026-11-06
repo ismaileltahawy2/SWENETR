@@ -121,7 +121,7 @@ test("derives verified registration ancestry and distinct route merchants from p
       { merchantId: "merchant-c", rootToLeafUserIds: ["c-root"], edgeIdsRootToLeaf: ["merchant-c-edge"], ruleVersions: ["tree-v1"] },
     ],
     hasMerchantRegistrationAttribution: true,
-    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
     routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
       { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
@@ -153,7 +153,7 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
     { merchantId: "merchant-c", userIds: ["c-root"], edgeIds: ["merchant-c-edge"], ruleVersions: ["tree-v1"] },
   ]);
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
-  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
     { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
     { evidenceId: "fulfillment-1:hop-b-c", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
