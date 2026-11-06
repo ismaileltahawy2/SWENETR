@@ -1850,7 +1850,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4|25|13|5|5|2|1|10|held_for_review|1")) {
     throw new Error("Concurrent duplicate fulfillment duplicated terminal events, stock decrement, allocation/components/reserves, or failed to preserve the exact held-for-review referral amount and single commission_allocated event: " + concurrentFulfillmentState);
   }
-  const concurrentLedgerCounts = concurrentFulfillmentState.match(/fulfilled\|[^\r\n]+/)?.[0]?.split("|").slice(13).map(Number) ?? [];
+  const concurrentLedgerCounts = concurrentFulfillmentState.match(/fulfilled\|[^\r\n]+/)?.[0]?.split("|").slice(13).map((value) => Number.parseInt(value, 10)) ?? [];
   if (concurrentLedgerCounts.length !== 12 || concurrentLedgerCounts.some((count) => !Number.isInteger(count) || count > 1)) {
     throw new Error("Concurrent fulfillment duplicated one or more referral, Association, surplus, settlement, reclassification, or stockout evidence rows: " + concurrentFulfillmentState);
   }
