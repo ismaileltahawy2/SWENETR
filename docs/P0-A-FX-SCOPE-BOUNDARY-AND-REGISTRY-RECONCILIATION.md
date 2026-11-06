@@ -70,3 +70,23 @@ Do not remove EGP guards, edit migration 0153 in place, seed a registry, or enab
 ## 7. Explicit non-actions
 
 This clarification does not implement multi-currency product entry, foreign-currency ordering, display-currency preferences, FX quote retrieval, financial reporting conversion, currency-registry seeding, rate ingestion, commission changes, TAHAWY issuance, settlement, payout, deployment, or any historical-data rewrite.
+
+
+## 8. Additional active-branch source audit — 2026-11-06
+
+Read-only source inspection on `fix/commission-reserve-terminal-states` confirmed these exact current boundaries:
+
+- `src/lib/api/commerce.functions.ts`: product insert hardcodes `currency='EGP'` and calls `majorToMinorUnits(data.price, 2)`; order placement rejects `product.currency !== "EGP"` before stock reservation; TAHAWY aggregation-choice creation separately rejects non-EGP and sets `sourceMinorDigits = 2`.
+- `src/routes/index.tsx`: the storefront `money()` formatter divides EGP minor units by 100 and uses two fraction digits. Non-EGP values are deliberately shown as raw minor units with an unknown-precision warning. The buyer commission preview is EGP-only.
+- `src/routes/dashboard.tsx`: merchant price formatting also divides EGP minor units by 100; non-EGP values remain raw and explicitly marked as precision-unknown. Historical order display only formats the new commission snapshot path when the order currency is EGP.
+- `migrations/0153_buyer_paid_commission_order_snapshot.sql`: both the insert and fulfillment guards require EGP in addition to the immutable 250bp buyer-paid snapshot invariants.
+- `migrations/0154_commission_allocation_order_snapshot_guard.sql`: requires allocation currency to equal the order currency in both the allocation/order consistency and fulfillment allocation checks. It does not hardcode EGP; preserve this invariant.
+- `migrations/0050_commerce_currency_code_shape.sql`: enforces uppercase three-letter shape only. Its historical comment says support/precision remain the responsibility of a “runtime currency registry”; the current source audit shows the live helper is runtime `Intl`, not a pinned project-owned registry. Treat the comment as historical intent, not proof that an authoritative registry exists.
+
+### Classification
+
+- **Transaction/accounting gates:** product creation, order placement, TAHAWY aggregation-choice creation, migration 0153, and migration 0154.
+- **Presentation-only gates:** storefront and merchant-dashboard formatting. Their EGP-only formatting does not imply an approved FX display quote path.
+- **Shape-only database validation:** migration 0050. It is not a supported-currency or precision authority.
+
+This confirms that the next safe code change is still not removal of an EGP check. The required registry/licensing and immutable source-snapshot contract must be completed first; the customer display quote is a separate, read-only presentation workstream.
