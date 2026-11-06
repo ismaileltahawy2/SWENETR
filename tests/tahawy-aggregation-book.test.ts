@@ -271,6 +271,48 @@ describe("isolated TAHAWY aggregation book", () => {
       .toEqual({ count: 0 });
   });
 
+  test("permits an exact reversal of a historical foreign-currency claim after the EGP-only migration", () => {
+    const historicalClaim = claim({
+      id: "historical-usd-claim",
+      source_entitlement_id: "historical-usd-entitlement",
+      source_currency: "USD",
+      source_minor_digits: "2",
+      idempotency_key: "aggregate:historical-usd-entitlement",
+    });
+    seedReferralEntitlement(historicalClaim);
+
+    // Simulate a valid legacy claim created before migration 0160 existed.
+    db.query("DROP TRIGGER trg_tahawy_aggregation_new_claim_egp_precision_only").run();
+    insertEntry(historicalClaim, false);
+    const historicalBefore = db.query(
+      "SELECT * FROM tahawy_aggregation_book_entries WHERE id = ?",
+    ).get(historicalClaim.id);
+
+    db.exec(readFileSync(
+      join(migrationDirectory, "0160_tahawy_aggregation_new_claims_egp_precision_only.sql"),
+      "utf8",
+    ));
+
+    expect(db.query(
+      "SELECT * FROM tahawy_aggregation_book_entries WHERE id = ?",
+    ).get(historicalClaim.id)).toEqual(historicalBefore);
+
+    expect(() => insertEntry({
+      ...historicalClaim,
+      id: "historical-usd-reversal",
+      entry_kind: "reversal",
+      compensates_entry_id: historicalClaim.id,
+      idempotency_key: "reverse:historical-usd-entitlement",
+    }, false)).not.toThrow();
+
+    expect(db.query(
+      "SELECT entry_kind, source_currency, source_minor_digits FROM tahawy_aggregation_book_entries ORDER BY id",
+    ).all()).toEqual([
+      { entry_kind: "reversal", source_currency: "USD", source_minor_digits: 2 },
+      { entry_kind: "claim", source_currency: "USD", source_minor_digits: 2 },
+    ]);
+  });
+
   test("rejects route claims while the source order is not fulfilled", () => {
     seedReferralEntitlement(claim(), "accepted");
     expect(() => insertEntry(claim(), false)).toThrow(/requires a fulfilled source order/);
