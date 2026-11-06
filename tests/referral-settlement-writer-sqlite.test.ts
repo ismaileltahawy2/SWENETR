@@ -37,7 +37,7 @@ function createD1Adapter(sqlite: Database, options: { throwAfterCommitOnce?: boo
   return adapter as unknown as D1Database;
 }
 
-function createDatabase() {
+function createDatabase(options: { customerUserId?: string } = {}) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   const migrations = new URL("../migrations/", import.meta.url).pathname;
@@ -49,6 +49,11 @@ function createDatabase() {
   sqlite.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
+  if (options.customerUserId) {
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run(options.customerUserId, "Settlement Customer", `${options.customerUserId}@example.invalid`, "hash", "salt", "customer");
+  }
   sqlite.query(
     `INSERT INTO canonical_product_identities
       (id,brand,model,condition,canonical_key,verification_status,verified_at)
@@ -68,8 +73,8 @@ function createDatabase() {
        referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
      VALUES ('settlement-order','settlement-product','settlement-merchant','Customer',
        '01000000000','Fixture address',1,100000,100000,100000,'EGP','pending',
-       NULL,'not_applicable','settlement-canonical','settlement-order-key',NULL)`,
-  ).run();
+       NULL,'not_applicable','settlement-canonical','settlement-order-key',?)`,
+  ).run(options.customerUserId ?? null);
   sqlite.query("UPDATE orders SET status='accepted' WHERE id='settlement-order'").run();
   sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
@@ -178,27 +183,23 @@ test("rejects non-merchant and non-owning actors before writing", async () => {
 
 
 test("settles vertical rewards from merchant ancestry only and ignores customer ancestry", async () => {
-  const sqlite = createDatabase();
+  const sqlite = createDatabase({ customerUserId: "settlement-customer" });
   try {
     sqlite.query(
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
     ).run("settlement-referrer", "Settlement Referrer", "settlement-referrer@example.invalid", "hash", "salt", "merchant");
     sqlite.query(
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
-    ).run("settlement-customer", "Settlement Customer", "settlement-customer@example.invalid", "hash", "salt", "customer");
-    sqlite.query(
-      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
     ).run("settlement-customer-referrer", "Customer Referrer", "settlement-customer-referrer@example.invalid", "hash", "salt", "customer");
 
-    sqlite.query("UPDATE orders SET customer_user_id=? WHERE id='settlement-order'").run("settlement-customer");
     sqlite.query(`INSERT INTO referral_tree_edges
-      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,verified_at)
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
       VALUES ('merchant-registration-edge','settlement-referrer','settlement-merchant',
-              'merchant-referral-code','verified','tree-v1','2026-11-06T00:00:00Z')`).run();
+              'merchant-referral-code','verified','tree-v1')`).run();
     sqlite.query(`INSERT INTO referral_tree_edges
-      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,verified_at)
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
       VALUES ('customer-registration-edge','settlement-customer-referrer','settlement-customer',
-              'customer-referral-code','verified','tree-v1','2026-11-06T00:00:00Z')`).run();
+              'customer-referral-code','verified','tree-v1')`).run();
 
     const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
     expect(result).toMatchObject({
