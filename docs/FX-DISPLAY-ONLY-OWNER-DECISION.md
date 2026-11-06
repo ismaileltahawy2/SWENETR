@@ -1,3 +1,9 @@
+
+## 2026-11-07 — Explicit-selection and quote-method clarification
+
+The phrase “selected/home display currency” means a currency the customer explicitly chooses in SWENETR. Do not derive, preselect, or silently substitute it from country, IP address, billing/shipping address, locale, browser/device language, or UI language. Without an explicit selection, show the merchant's original price only.
+
+The default future quote method is one direct provider-published pair for which the exact pair and intended commercial display use have documented rights clearance. Do not blend providers, invert quotes, pivot through EUR/USD, derive cross-rates, or use gold valuation bridges by default. Any such alternative requires separate source-rights and methodology review plus explicit owner authorization. No provider or quote path is active, and this clarification does not authorize code/schema changes or foreign-currency product/order support.
 # Owner Decision — FX Display-Only Scope
 
 **Date:** 2026-11-06  
