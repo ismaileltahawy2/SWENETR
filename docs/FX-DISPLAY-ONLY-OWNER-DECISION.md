@@ -54,3 +54,16 @@ The implementation actions called for above have been completed and verified on 
 - These changes do not provide an FX quote or a converted customer display amount.
 
 This status supersedes the earlier statement that the comparison writer capability remains available. No provider or production ingestion is approved. Customer-facing display FX, customer preference storage, source licensing, quote freshness policy, precision registry activation, and foreign-currency product/order support remain separate open gates.
+
+
+## 2026-11-07 — Follow-up enforcement and storefront boundary
+
+Additional implementation safeguards have passed CircleCI on the active branch:
+
+- Migration 0160 now enforces the existing EGP-only, two-minor-digit policy for new TAHAWY aggregation claims at the SQL boundary, matching the application writer. It does not rewrite historical foreign-currency claims and does not block exact compensating reversals.
+- The legacy TAHAWY FX arithmetic module is explicitly deprecated; it remains isolated mathematical reference/test code and is not an approved financial or aggregation conversion path.
+- The retired conversion writer no longer contains unreachable precision-resolution or insert logic. Its public write function is a permanent fail-closed compatibility boundary; historical rows are exposed only through a read-only lookup.
+- Product creation and ordinary order placement remain EGP-only. Order placement rejects a foreign-currency product before price/commission calculation and stock reservation.
+- The shared storefront formatter still suppresses foreign-currency minor-unit integers. Future original-currency display requires an authenticated precision tuple; a converted equivalent additionally requires an independent, fresh, legally cleared display quote.
+
+No FX provider, quote ingestion, customer display-currency preference, precision registry, foreign-currency order support, settlement conversion, or payout capability was enabled.
