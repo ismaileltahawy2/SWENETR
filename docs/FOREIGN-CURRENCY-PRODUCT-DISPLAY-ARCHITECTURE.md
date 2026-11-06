@@ -188,3 +188,32 @@ This section supersedes the earlier current-UI description in Sections 3 and 9 w
 The legacy `reporting` and `comparison` conversion purposes are both retired for new writes at the application and SQL layers. Product display must not reuse the legacy `currency_conversions` table or the financial FX snapshot structures.
 
 **No activation:** This implementation delta does not authorize foreign-currency product creation, order placement, FX quote retrieval, provider use, registry seeding, or deployment.
+
+
+## FX display source comparison and recommendation — 2026-11-07
+
+This evaluation concerns only indicative customer-facing product-price equivalents. It does not select a source for commissions, financial reports, settlement, reserves, wallets, accruals or payout; those uses are prohibited by the current owner policy.
+
+| Candidate | Verified characteristics | Constraints | Disposition |
+|---|---|---|---|
+| Central Bank of Egypt (CBE) official rates | Preferred primary authority for an EGP leg when it publishes the required pair/rate; official source attribution is possible | Reuse, automated retrieval and commercial display terms need explicit clearance; coverage and publication timing must be checked per pair | Preferred for EGP pairs only after rights and coverage approval |
+| European Central Bank (ECB) reference rates | Published for information, usually around 16:00 CET on working days; ECB permits free reuse of information obtained directly subject to accurate reproduction and source citation | EUR is the base; not every currency is covered; rates are reference values, not transaction prices; cross-rates would be derived and must be labelled | Strong rights-transparent candidate for supported EUR-based display pairs; still requires product freshness/coverage policy |
+| Frankfurter v2 blended feed | Free API, no API key; daily data; its own terms say blended rates are free to use and may be stored/cached | Frankfurter does not own underlying provider rates; individual provider terms apply to direct-source use; blended rates are its own calculation and may be late, missing or revised | Evaluation candidate only; do not adopt as a universal fallback or treat blended output as an official central-bank rate |
+| Direct provider feeds via Frankfurter | Allows provider-specific retrieval | Every underlying provider's terms apply; some providers publish no terms, which is not affirmative permission | Approve provider-by-provider only |
+
+Sources:
+- CBE source/terms assessment already recorded in this architecture and the P0-A reconciliation.
+- ECB rates and use terms: https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html and https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html
+- Frankfurter API and terms: https://frankfurter.dev/ and https://frankfurter.dev/license/
+
+### Recommended source policy
+
+1. Do not select one global FX provider yet. Build a provider allowlist per currency pair and jurisdiction.
+2. For EGP-involved pairs, prefer a CBE-published official observation when the exact pair is available and the intended commercial display/retrieval rights are confirmed. No silent substitution with a blended feed when CBE is missing or stale.
+3. For EUR-based pairs, ECB may be used only after confirming pair coverage and implementing its attribution, accuracy and timestamp requirements. Any derived cross-rate must retain both source legs and the calculation method.
+4. Frankfurter blended rates may be considered only for pairs with documented underlying source rights, a defined fallback policy, and clear labelling as an indicative blended reference. Its MIT software licence does not grant rights to the underlying central-bank data.
+5. Store only in a dedicated display quote model/cache with source, pair, rate, direct/inverse/cross method, both source legs where applicable, observation/effective timestamp, fetch timestamp, freshness state, and attribution text.
+6. On missing, stale, unsupported or legally uncleared quotes, show the merchant's original listed price only.
+7. No provider integration, scheduled ingestion, API credential, quote table, FX cache, display-currency preference, or UI conversion is approved by this research.
+
+**Recommendation:** CBE-first for supported EGP pairs, ECB as a separate EUR-source option, and no universal Frankfurter fallback. All are conditional on source-specific rights and freshness checks. The existing EGP-only transaction boundary and no-financial-FX policy remain unchanged.
