@@ -194,7 +194,10 @@ export async function persistCurrencyConversion(
   // Re-check immediately before validation/insertion: another request may
   // have committed the immutable row after the first retry-first lookup.
   const existing = await findExistingCurrencyConversionForRetry(db, requested);
-  if (existing) return { outcome: "reused", record: existing };
+  if (existing) {
+    const exactRetry = resolveCurrencyConversionRetry(requested, existing);
+    return { outcome: "reused", record: exactRetry.record };
+  }
 
   const decision = validateCurrencyConversionWrite(requested, snapshot, null);
   if (decision.outcome === "reuse") {
@@ -250,6 +253,7 @@ export async function persistCurrencyConversion(
       throw new Error("Currency conversion write outcome is indeterminate; retry safely after checking the record", { cause: readError });
     }
     if (!winner) throw insertError;
-    return { outcome: "reused", record: winner };
+    const exactRetry = resolveCurrencyConversionRetry(requested, winner);
+    return { outcome: "reused", record: exactRetry.record };
   }
 }
