@@ -2887,3 +2887,15 @@ A deeper repository-wide search found that the Worker-level harness already exis
 - [ ] No test was executed during this source audit. The existence of the harness and CircleCI invocation is repository evidence only; current-head execution status must be checked from CircleCI before claiming pass. No runtime code was changed.
 
 **Next action:** improve the existing Worker/D1 harness (rather than creating a duplicate harness) with deterministic pre-batch synchronization or a clearly bounded stress strategy, exhaustive ledger-state assertions, and a dedicated fulfillment response-loss retry assertion. Keep all D1 operations local-only and retain the existing no-deploy/no-payout gates.
+
+
+### P0 Worker/D1 concurrency assertion hardening — 2026-11-06
+
+- [x] Extended the existing same-order concurrent fulfillment assertion in `scripts/test-http-rpc-security.mjs` to require exactly one `commission_allocated` event, separately from the terminal order-event count.
+- [x] Added bounded duplicate checks for the order's referral-tree rewards, transaction-referral rewards, Association pool/reward entries, Budget Surplus live-currency and TAHAWY entries, referral settlements, reserve reclassifications, stockout fulfilled evidence, journey sessions, and journey events.
+- [x] Preserved the existing exact assertions for one winner, fulfilled state, one stock decrement, one commission allocation, four component accruals, the 2.5% 50/20/20/10 split, and the held-for-review referral reserve.
+- [ ] The strengthened test has not been executed locally in this environment. No runtime pass is claimed.
+- [ ] CircleCI status for commit `1bbd421e16ebf50ffd50416889e335309aeb3813` is `failure` (build #4983). The CircleCI run page requires login and its API endpoints are not accessible through the current read-only integration; the failing job step and root cause are therefore unknown. Do not attribute this failure to the test edit without job logs.
+- [ ] Re-run/inspect CircleCI with authorized access or CI logs, fix only the demonstrated failure, then repeat the local-only Worker/D1 suite. Deterministic pre-batch barrier synchronization remains an open test-quality improvement; the current test sends overlapping HTTP RPC calls but does not force both handlers past the pre-read barrier.
+
+No production/runtime behavior, financial policy, V2 fulfillment path, V3 activation, deployment, or payout behavior was changed.
