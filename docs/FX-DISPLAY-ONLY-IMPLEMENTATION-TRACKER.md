@@ -63,3 +63,10 @@ No product/order currency guard, schema, FX source, rate ingestion, display UI, 
 A deeper schema review confirmed that the non-EGP restriction is not only in the API. Migration `0153_buyer_paid_commission_order_snapshot.sql` requires EGP in both the new-order buyer-paid commission snapshot insert guard and the fulfillment guard. Migration `0154_commission_allocation_order_snapshot_guard.sql` separately enforces currency equality between order and allocation.
 
 Any future non-EGP enablement therefore needs a new forward-only migration replacing the EGP-only predicate with approved currency-registry/precision validation, while retaining all current 2.5% buyer-paid commission checks, immutable snapshots and order/allocation currency equality. Do not modify 0153 in place, disable triggers, or bypass the database guard. This migration is not implemented or authorized for activation yet.
+
+
+## Commission currency propagation review — 2026-11-06
+
+Positive findings: the buyer-paid commission helper and gross-rate calculator operate on integer minor units without FX; fulfillment propagates `order.currency` into the commission allocation and child ledgers; inspected schema guards enforce currency equality across allocation, referral/Association rewards and TAHAWY component accruals. This supports the required “same deal currency end to end” design.
+
+Limitations: currency-generic arithmetic is not equivalent to approved multi-currency support. The API still blocks non-EGP, migration 0153 still requires EGP in both insert and fulfillment guards, and source records lack approved precision-registry release provenance. Do not remove those guards until the registry and forward-only migration are ready and covered by populated-database tests.
