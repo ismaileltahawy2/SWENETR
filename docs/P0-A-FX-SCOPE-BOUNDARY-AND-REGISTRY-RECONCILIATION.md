@@ -1125,3 +1125,28 @@ A review of `src/lib/commerce/tahawy-fx-conversion.ts` found pure cross-currency
 - No helper behavior or historical row was changed in this documentation-only deprecation.
 
 **Evidence limitation:** this was a targeted source inspection, not a full repository-wide call-graph proof. Before deleting the helper or treating it as unreachable, a complete import/reference audit is still required.
+
+
+## 46. Financial-ledger currency precision provenance matrix — 2026-11-07
+
+A focused schema review of migrations 0063, 0064, 0068, 0069, 0071, 0072, 0153 and 0154 confirms the following current-state boundaries:
+
+| Record family | Currency / precision evidence present today | Missing for a future multi-currency release |
+| --- | --- | --- |
+| `orders` and buyer-paid 250bp snapshot | Order currency plus immutable rate/payer/split/amount snapshots; migration 0153/0154 explicitly require EGP for new ordinary orders | Immutable precision release identity and approved precision-entry identity |
+| `commission_allocations` | Currency, gross/commission minor amounts, rule versions and immutable buyer-paid order linkage | Precision release identity; a defensible digits snapshot attached to the same immutable order/allocation tuple |
+| `referral_tree_rewards` and `transaction_referral_rewards` | Currency matches allocation; minor-unit amount, attribution and rule snapshots are immutable; TAHAWY extension preserves exact amount | Precision release identity and explicit digits provenance inherited from the allocation |
+| `commission_component_accruals` | Exact TAHAWY text amount, currency, rule version, allocation/order linkage and exact allocation-snapshot match | Precision release identity and explicit digits provenance |
+| `association_reward_tahawy` | Currency and rule match allocation; exact amount and eligibility snapshot; payout remains blocked | Precision release identity and explicit digits provenance |
+| `budget_surplus_entries` / `budget_surplus_tahawy_entries` | Currency must match allocation; minor-unit or exact TAHAWY amount; caps/conservation and immutability guards | Precision release identity and explicit digits provenance |
+| `tahawy_aggregation_book_entries` | Source currency and `source_minor_digits` are snapshotted and reversal must match the original claim; migration 0159 blocks FX evidence on new claims | Precision release identity; source precision is a numeric value without an authenticated release reference |
+
+### Interpretation and implementation boundary
+
+1. This is a provenance gap inventory, not evidence that current EGP-only order processing is accepting foreign currencies. The current ordinary-order snapshot gate remains EGP-only.
+2. Existing currency equality, immutable amount/rule/attribution snapshots, TAHAWY exactness, Association eligibility, reserve caps, referral conservation and payout fail-closed guards remain required and must be extended rather than replaced.
+3. A future approved precision release must be bound at the transaction root (product/order/allocation as applicable) and propagated consistently to every child entitlement, reserve, reward and aggregation claim. Child rows must not independently infer digits from runtime `Intl`, CLDR, a current registry, or the currency code alone.
+4. Historical rows without release evidence remain `legacy_unknown`; do not backfill a fabricated release ID or derive historical digits from today's metadata.
+5. Do not add release-ID columns, seed a registry, enable foreign-currency orders, or relax the EGP guards until source rights/legal clearance and the owner-approved precision-release contract are complete. A separate migration plan and populated-database tests are required before any schema change.
+
+**Evidence status:** schema/source inspection only; no schema or runtime behavior changed by this section. No claim is made that multi-currency precision provenance is implemented.
