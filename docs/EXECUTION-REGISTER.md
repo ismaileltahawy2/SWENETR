@@ -3147,7 +3147,7 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 ### Exact-head verification — CLDR evaluation note — 2026-11-06
 
 - [x] Prior CLDR candidate documentation commit `d64b81255851a9fa232d76787952b63087d23f83` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/69f922b3-d04b-4b84-bae5-56ae3c965c8e/job/78a44c75-c7be-4ce1-b545-415d83b67da2.
-- [ ] This comparison correction is documentation-only and awaits its own exact-head CI result.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed for comparison commit `63694b5b1b1689338e559936c44fe1082dcb3586`: https://app.circleci.com/workflow/6ff40530-c24a-4111-a866-690050ef03dc/job/4a59ef05-e835-42e2-aad3-2b71806e9be4.
 
 
 ### P0 source-side currency precision risk and owner decision — 2026-11-06
@@ -3166,3 +3166,9 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Confirmed that the application's exact runtime ICU/CLDR release and its outputs for those 15 codes have not been captured. The confirmed gap is unversioned runtime metadata with no registry release provenance.
 - [x] CircleCI `ci/circleci: verify` passed for the preceding source-risk documentation commit `ef9dfb68bc2b7cde61fea1ab8256ec543513cf8f`: https://app.circleci.com/workflow/0abb2fa2-23f8-4da8-a634-854c419720b9/job/97850427-7022-4815-a9a8-78013adde4d4.
 - [ ] Owner decision on the proposed source-side reporting guard remains open. No production miscalculation is claimed.
+
+
+### Exact-head CI — runtime precision qualification — 2026-11-06
+
+- [x] Documentation commit `193a642e9de885b4356ec9a67b0cc57998b44670` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/6bd5c9dc-b200-466c-88af-6956f7619f4d/job/96161902-84aa-435c-bb33-412f41303c6a.
+- [x] Current branch head at this checkpoint is `193a642e9de885b4356ec9a67b0cc57998b44670`; no runtime code or financial data changed.

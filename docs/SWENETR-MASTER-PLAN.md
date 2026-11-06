@@ -876,3 +876,6 @@ Runtime currency precision currently comes from Intl/ICU rather than SIX List On
 
 
 Runtime qualification: the 15 mismatches are between SIX List One and CLDR 49; the deployed Bun/Cloudflare ICU outputs for those codes have not yet been captured. The confirmed risk is that financial precision comes from runtime Intl rather than a version-pinned approved registry. Do not claim a production miscalculation without runtime evidence.
+
+
+Exact-head verification: source-side precision risk and runtime-version qualification documentation commit `193a642e9de885b4356ec9a67b0cc57998b44670` passed CircleCI `ci/circleci: verify` on 2026-11-06. No production code or financial records changed.
