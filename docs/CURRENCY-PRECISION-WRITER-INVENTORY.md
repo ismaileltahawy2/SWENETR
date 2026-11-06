@@ -733,3 +733,16 @@ The code retirement commit `370a0294292eb9cfd11aafd6a5c040f60a161d14` passed Cir
 The generic `purpose="comparison"` writer remains a separate technical path and still writes to `currency_conversions`; it is not an approved product-display quote path and must not be used for customer-facing FX display. No production caller was identified. Product display needs its own isolated quote read model and must not persist into financial conversion/commission/order/reserve/wallet/reporting/settlement/payout records.
 
 No foreign-currency product/order support, source precision registry, display quote provider, ingestion, or financial operation was enabled by this resolution.
+
+## Current controlling status — 2026-11-07
+
+This status supersedes older “in progress” dispositions and historical statements in this inventory that describe the reporting conversion handler as an active financial writer or ask whether new reporting conversions should be restricted by source currency.
+
+- The fulfilled-order reporting conversion orchestration is retired and immediately rejects without database access.
+- The generic conversion writer rejects every reporting-purpose request before database access. Its remaining comparison-purpose capability persists into `currency_conversions` and is **not** an approved product-display quote interface.
+- No production product-display quote caller, provider client, cache, or ingestion path has been approved or identified in the reviewed application paths.
+- Runtime `Intl`/ICU precision remains unsuitable as an authoritative accounting registry. The precision-provenance gap across product/order/allocation/child-ledger/TAHAWY records remains open.
+- The EGP-only product/order guards remain in force. No foreign-currency order path is enabled.
+- Historical conversion rows and financial snapshots remain immutable; no backfill, precision reassignment, or financial conversion was performed.
+
+The current next engineering deliverable is a forward-only, owner-approved registry migration plan with a complete table/writer/reader impact matrix and acceptance tests. Implementation remains blocked on source licensing, registry provenance, and explicit activation approval. For product-price display, design a separate read-only quote/cache path; do not reuse the comparison writer.
