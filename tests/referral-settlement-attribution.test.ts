@@ -103,8 +103,8 @@ test("derives verified registration ancestry and distinct route merchants from p
     allocationId: "allocation-1",
     referralTreeShareTahawy: "200000000",
     transactionReferralShareTahawy: "200000000",
-    rootToLeafUserIds: ["middle", "root"],
-    ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
     sellerMerchantId: "merchant-c",
     merchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
@@ -118,7 +118,7 @@ test("derives verified registration ancestry and distinct route merchants from p
       { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
       { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
-    hasRegistrationAttribution: true,
+    hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: true,
   });
@@ -137,6 +137,7 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   if (!result.ok) throw new Error("Expected verified settlement attribution.");
   const snapshot = buildReferralSettlementAttributionSnapshot(result);
   expect(snapshot.schemaVersion).toBe(2);
+  expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
   expect(snapshot.merchantAncestries).toEqual([
     { merchantId: "merchant-a", userIds: [], edgeIds: [], ruleVersions: [] },
     { merchantId: "merchant-b", userIds: ["b-root"], edgeIds: ["merchant-b-edge"], ruleVersions: ["tree-v1"] },
@@ -185,13 +186,19 @@ test("fails closed when route evidence repeats an evidence identity", async () =
   expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
-test("rejects a held or otherwise unverified registration edge rather than skipping it", async () => {
+test("customer registration ancestry is ignored even when its edge is held or unverified", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
     ancestryRows: [
       { id: "edge-1", parent_user_id: "root", child_user_id: "customer-1", status: "held", rule_version: "tree-v1" },
     ],
   }), "allocation-1");
-  expect(result).toEqual({ ok: false, reason: "unverified_ancestry" });
+  expect(result).toMatchObject({
+    ok: true,
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
+    hasRegistrationAttribution: false,
+  });
 });
 
 test("a route intent without its fulfilled evidence cannot be reclassified as surplus", async () => {
