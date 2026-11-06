@@ -620,3 +620,16 @@ The ordered work is:
 6. Validate source licensing, timestamp/freshness, pair coverage, fallback and display rounding; then add focused and populated-database tests.
 
 The full design and the unresolved distinction between a foreign-currency display and a change to the transaction-currency policy are documented in `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`. No code/schema/financial/history/provider/deployment change is authorized by this planning entry.
+
+
+## 2026-11-07 — P0-A current implementation checkpoint
+
+The older FX planning section above remains the ordered architecture plan, but its status is updated as follows:
+
+- Financial reporting and generic comparison FX writes are retired. Application writer and migration 0158 both reject new writes; historical conversion records remain immutable/read-only.
+- Storefront and merchant dashboard now use the shared fail-closed listed-price formatter. EGP retains the existing two-digit display; non-EGP values without approved precision are suppressed rather than shown as raw minor-unit integers.
+- No customer display-currency preference, production-approved provider, display quote cache/read model, or live indicative converted price exists.
+- Product creation and order placement remain EGP-only; migration 0153's EGP guards and migration 0154's order/allocation currency equality remain intact.
+- Continue in this order: (1) source reuse/licensing and precision authority evidence, (2) immutable precision release/entry/activation design and populated migration tests, (3) explicit deal-currency policy reconciliation only if necessary, (4) customer display-currency preference, (5) isolated display-only quote/read model with freshness/fallback/provenance, (6) exact-head CI and review.
+- Do not reuse `currency_conversions`, financial `exchange_rate_snapshots`, or TAHAWY FX helpers for display quotes. Do not enable non-EGP products/orders or remove EGP guards before the full registry-backed migration and tests are approved.
+- The current documentation updates are not deployment authorization. CircleCI status for the final head must be checked before recording verification.
