@@ -62,7 +62,12 @@ const historicalRequest = {
   rateSnapshotId: "fx-writer-usd-egp",
   sourceAmountMinor: 1_000n,
   sourceCurrency: "USD",
+  targetAmountMinor: 50_000n,
   targetCurrency: "EGP",
+  sourceMinorDigits: 2,
+  targetMinorDigits: 2,
+  roundingRule: "half_up" as const,
+  conversionRuleVersion: "fx-minor-units-v1",
 };
 
 function insertHistoricalConversion(sqlite: Database) {
