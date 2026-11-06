@@ -1183,6 +1183,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
   const appendJourneyHopId = findRpcId("appendStockoutRouteJourneyHop");
+  const appendOnlyPredecessorHopId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!appendOnlyPredecessorHopId) throw new Error("Could not recover the predecessor hop for customer-role authorization testing.");
+  const customerAppendAttempt = await postServerFunction(appendJourneyHopId, {
+    journeyId: appendOnlyJourneyId,
+    predecessorHopId: appendOnlyPredecessorHopId,
+    routeId: downstreamRouteId,
+    idempotencyKey: "10000000-0000-4000-8000-000000000041",
+  }, { cookie: "swenetr_session=rpc-session-customer-a" });
+  if (customerAppendAttempt.response.status >= 500 || customerAppendAttempt.okValue?.s !== 3) {
+    throw new Error("Customer-role RPC was able to append a merchant-only horizontal route hop: HTTP " + customerAppendAttempt.response.status + " " + customerAppendAttempt.body.slice(0, 900));
+  }
+  const customerAppendState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
+  if (!customerAppendState.includes("1|0")) {
+    throw new Error("Rejected customer-role append changed the merchant route journey: " + customerAppendState);
+  }
+  console.log("[http-rpc-security] customer-role append denied before mutation; horizontal journey hops remain merchant-only.");
   const concurrentAppends = await Promise.all([
     postServerFunction(appendJourneyHopId, {
       journeyId: appendOnlyJourneyId,

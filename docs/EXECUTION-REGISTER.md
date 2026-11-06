@@ -3098,3 +3098,12 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Keep CBE as the preferred EGP reference candidate, but obtain written reuse/automated-ingestion permission or a qualified legal determination before any integration.
 - [ ] Continue multi-date/provider comparison for Frankfurter non-EGP pairs; preserve each provider observation date and identify stale contributors.
 - [ ] No rate data were persisted, no ingestion writer/schema was created, and no reporting guard, settlement, payout or issuance gate was changed.
+
+
+### P0 merchant-only horizontal route authorization regression — 2026-11-06
+
+- [x] Extended the real Worker/D1 RPC harness with an authenticated customer-role attempt to append a stockout journey hop.
+- [x] The test requires a safe application rejection and verifies the D1 journey remains exactly one hop with zero successor hops after the customer attempt.
+- [x] The test runs before the existing two-merchant concurrent-append race, so it also proves the denied customer request does not poison or consume the valid merchant append path.
+- [ ] Exact-head CircleCI verification is pending for this test-only change. No local Bun/Wrangler run is claimed.
+- [x] No production handler, database migration, referral arithmetic, customer entitlement, or financial ledger was changed. Horizontal referral remains merchant-only; customer participation is limited to purchase.

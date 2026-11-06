@@ -848,3 +848,8 @@ The documentation-only consistency correction `ee211b60ba408424fd1b34b3ac7a37bfa
 ## 2026-11-06 — EGP source comparison correction
 
 A provider-expanded Frankfurter USD/EGP sample for 2026-11-05 returned blended 54.643, while its CBE-labelled contributor returned 53.942. The CBE Official Exchange Rates for the same date were buy 53.8726 / sell 54.0120 (derived midpoint 53.9423); the separate Average Market Rate was buy 53.8706 / sell 53.9706 (midpoint 53.9206). The Frankfurter CBE contributor matches the CBE official midpoint to rounding, but the blend is approximately 1.30% above it. Therefore use the CBE official series as the preferred EGP reference candidate, subject to its reuse/licensing gate; do not substitute Frankfurter's blend for the CBE series. CBE's website disclaimer does not clearly authorize automated commercial ingestion. Frankfurter remains a candidate for other daily reference pairs, not settlement. No rate data were persisted and no integration was created.
+
+
+## 2026-11-06 — Merchant-only horizontal route authorization test
+
+The Worker/D1 security harness now explicitly attempts a horizontal journey-hop append using an authenticated customer session. Acceptance requires rejection before any D1 mutation; the journey must remain one hop with no successor. The existing merchant append concurrency race then continues against the same fixture. This is test-only coverage of the owner-approved rule that horizontal route participation and commission attribution are merchant-only; customers only purchase. Runtime policy and financial records are unchanged.
