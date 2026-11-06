@@ -3266,3 +3266,31 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Customer display-currency preference and isolated display quote/cache remain unimplemented.
 - [ ] Exact-head CI for the subsequent documentation commits in this entry is pending; do not mark them verified until CircleCI reports success.
 - [x] No historical row, financial balance, order, commission, reserve, wallet, settlement, payout, provider credential or production deployment was changed.
+
+
+## 2026-11-07 — P0-A FX retirement, TAHAWY gate, and current dependency register
+
+### Implemented / CI-verified
+
+- [x] Retired new `reporting` and `comparison` conversion writes at application and SQL boundaries (migration 0158). Historical conversion rows remain immutable/read-only.
+- [x] Removed unreachable legacy precision-resolution/insert logic from the retired conversion writer; its write export is a permanent fail-closed boundary. Historical lookup remains read-only.
+- [x] Marked the legacy financial conversion idempotency and TAHAWY FX arithmetic modules as deprecated/non-production.
+- [x] Corrected stale reporting-service assertions and rewrote writer tests to verify pre-DB rejection and historical read-only lookup.
+- [x] Enforced no-FX evidence on new TAHAWY aggregation claims (migration 0159).
+- [x] Enforced EGP plus exactly two minor digits on new TAHAWY aggregation claims at SQL level (migration 0160). Historical foreign-currency claims remain unchanged; exact compensating reversals remain possible.
+- [x] Added regressions for matching foreign-currency source rejection, non-2-digit EGP rejection, unchanged historical foreign claims, and exact historical foreign-claim reversal.
+- [x] Added storefront source-contract tests: product creation is EGP-only; order placement rejects non-EGP before price/commission calculation and stock reservation.
+- [x] Updated precision terminology to canonical proposed field `precision_release_id`; refreshed the migration inventory to 150 SQL files, highest 0160, preserving duplicate prefixes and missing-number gaps.
+- [x] Exact-head code/doc verification passed on commit `3f5de10a5b2cdf9f3503113b0261f2555445f31a`: CircleCI `ci/circleci: verify` = **success** (https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3).
+
+### Open / blocked dependencies
+
+- [ ] Obtain written reuse/licensing clearance for the authoritative currency-precision source and the selected FX quote source/data rights. SIX remains the preferred technical ISO 4217 authority, but free download does not itself establish commercial embedding/redistribution rights.
+- [ ] Finalize and approve immutable precision release, entry, and currency activation records only after source rights are cleared. No registry seed, release, activation, or historical backfill exists.
+- [ ] Propagate the authenticated precision tuple from product/order through allocation, component accrual, reserves, referral/Association rewards, Budget Surplus, and TAHAWY claim/reversal with populated-database tests.
+- [ ] Add explicit customer display-currency preference storage; do not infer it from IP, locale, or device language.
+- [ ] Implement an isolated read-only indicative product-display quote/cache with source, pair/method, observation/fetch timestamps, freshness, attribution, and original-price fallback. No production provider or ingestion is approved.
+- [ ] Refactor the formatter to accept a server-validated `(currency, minorDigits, precision_release_id)` tuple before any foreign original-currency price can be displayed. Converted equivalents remain optional and non-binding.
+- [ ] Exact-head CircleCI for the latest documentation/plan head `959ebcc438105371b563cca5e710749e220a6f74` is pending at this register update; do not mark that head verified until its own status succeeds.
+
+No local Bun execution, public deployment, merge, provider credential, registry activation, foreign-currency order, financial data mutation, settlement, or payout is claimed or authorized by this entry.
