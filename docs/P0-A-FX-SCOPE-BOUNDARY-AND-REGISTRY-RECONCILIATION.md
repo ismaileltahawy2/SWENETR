@@ -1091,3 +1091,10 @@ The earlier source-ledger audit found that the aggregation-book schema still per
 - This aligns the SQL contract with the owner's current FX-only-for-product-display decision. The test is source evidence until CircleCI reports its result; no local Bun execution is claimed.
 
 **Evidence status:** migration and regression test committed to the active branch. CircleCI [0mverified success for commit `5d5544be28b9c815141881abc84e7e415cd07829`: https://app.circleci.com/workflow/b12ead5d-b901-4ab6-b608-7ec8c570bf62/job/bda2563b-603e-4f2a-9739-10dfb97b5e1a. The migration directory now has 149 SQL files; 0159 is the next forward-only migration after 0158. Historical records remain untouched.
+
+
+## 43. Runtime currency-format metadata naming hardening — 2026-11-07
+
+The runtime `Intl` helper had no production caller in the inspected commerce API, but its exported name `getCurrencyMinorDigits` could be mistaken for an approved accounting-precision service. The export is now named `getRuntimeCurrencyFractionDigits`, and its test suite describes the output as runtime formatting metadata rather than ISO/accounting authority. The helper's fail-closed behavior is unchanged.
+
+This is a naming/scope clarification only. It does not create a registry, enable any currency, or change product/order/commission calculations. Repository source inspection identified the test as the only consumer in the active-branch files reviewed; the CI result for the final rename/test commit is tracked separately.
