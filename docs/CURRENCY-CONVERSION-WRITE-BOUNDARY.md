@@ -73,3 +73,12 @@ This section supersedes the earlier sections above that describe an active repor
 - No customer display-currency preference, approved provider, quote ingestion, quote cache, or live converted display is implemented. Foreign-currency product creation/order placement remain EGP-gated.
 
 Historical TAHAWY/SWENETR threshold decisions in this document remain deferred and do not authorize conversion-writer reuse, issuance, or settlement.
+
+
+## 2026-11-07 — Follow-up implementation status
+
+- The retired application writer was simplified to remove unreachable precision-resolution, retry, and insert code. Its write export is typed as `Promise<never>` and rejects reporting/comparison before DB access; settlement and unsupported purposes remain rejected.
+- Historical conversion lookup is a read-only path only. The old idempotency/validation helper module is deprecated and is not an approved production writer or product-display quote contract.
+- Migration 0159 rejects FX evidence on new TAHAWY aggregation claims. Migration 0160 additionally requires EGP and exactly two minor digits for new claims at SQL level; neither migration rewrites historical rows or blocks exact compensating reversals.
+- The product formatter still suppresses unapproved foreign minor-unit amounts. A future original-currency display requires a server-validated precision tuple; a converted equivalent requires a separate, fresh, legally cleared display quote.
+- Exact implementation checkpoint `3f5de10a5b2cdf9f3503113b0261f2555445f31a` passed CircleCI: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3. No local Bun execution or D1 production acceptance is claimed.
