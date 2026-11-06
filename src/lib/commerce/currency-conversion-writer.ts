@@ -1,6 +1,5 @@
 import type { CurrencyConversionPayload, ExistingCurrencyConversion } from "./currency-conversion-idempotency";
 
-type SqlResult = { success?: boolean; meta?: { changes?: number } };
 type SqlStatement = {
   bind(...values: Array<string | number | null>): SqlStatement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
