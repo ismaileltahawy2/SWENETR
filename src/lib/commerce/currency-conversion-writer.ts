@@ -124,8 +124,9 @@ export async function findExistingCurrencyConversionForRetry(
 }
 
 /**
- * Persist an immutable comparison-purpose FX conversion only.
- * Financial reporting writes are rejected below; settlement is excluded.
+ * Legacy financial-purpose writes are retired. Reporting and comparison are
+ * rejected before database access; settlement is excluded. Historical rows
+ * remain available through the separate read-only lookup API.
  * The caller must authenticate and authorize the business reference.
  * Database uniqueness is the concurrency authority; after an insert conflict,
  * the winning row is re-read and reused only if every immutable field matches.
@@ -147,8 +148,8 @@ export async function persistCurrencyConversion(
   // Owner policy: FX is display-only. No new reporting conversion may be
   // created or replayed, regardless of target currency. Historical rows remain
   // available through the separate read-only lookup API.
-  if (requested.purpose === "reporting") {
-    throw new Error("Financial reporting FX conversions are disabled; FX is display-only");
+  if (requested.purpose === "reporting" || requested.purpose === "comparison") {
+    throw new Error("Legacy financial FX conversions are disabled; product-display quotes require a separate read-only model");
   }
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
