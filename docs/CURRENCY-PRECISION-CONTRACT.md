@@ -157,3 +157,16 @@ Current commerce facts remain: `createProduct` hardcodes EGP and two digits; `pl
 The existing place-of-sale transaction-currency rule remains in force. A customer's selected/home display currency is independent and cannot change the deal currency. See `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md` for the full contract.
 
 No registry was seeded, no non-EGP financial writer was enabled, no display precision resolver was selected, and no runtime/schema/financial/history change was made by this clarification.
+
+
+## Owner policy supersession — 2026-11-07
+
+The owner-approved FX boundary recorded in `FX-DISPLAY-ONLY-OWNER-DECISION.md` and `P0-A-FX-SCOPE-BOUNDARY-AND-REGISTRY-RECONCILIATION.md` supersedes any earlier wording in this document that describes reporting/comparison FX as an intended future financial use case.
+
+- New FX retrieval is allowed only as a separately approved, indicative customer-facing product-price display feature.
+- No new FX conversion is permitted for financial reporting, commission reporting, settlement, reserves, wallets, accruals or payout. Financial reports remain partitioned by transaction currency.
+- The legacy `purpose='reporting'` and `purpose='comparison'` conversion writer paths are retired for new writes. Migration 0158 and the application writer reject both purposes. Historical rows remain immutable/read-only.
+- Any future display quote must use an isolated display-only read model/cache, not `currency_conversions`, `exchange_rate_snapshots` financial conversion writers, or TAHAWY FX conversion helpers.
+- Source precision and immutable registry provenance remain separate from FX quote evidence. No registry seed, foreign-currency activation, FX provider, or ingestion is approved by this clarification.
+
+Treat older references to reporting/comparison conversion as historical implementation notes, not current requirements or authorization. The remaining registry/licensing and product-display gates are unchanged.
