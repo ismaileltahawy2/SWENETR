@@ -172,3 +172,19 @@ A direct source read of `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src
 Do not replace the current raw-minor fallback with a guessed two-decimal display. Before showing any converted equivalent, the implementation needs (a) an approved precision context for the original merchant amount, (b) an explicit customer display-currency preference, (c) a legally cleared and freshness-validated FX quote, and (d) a separate display-only read model. If any of these is absent, keep the original price/currency as the only displayed value. This UI work does not require changing commission calculation or financial reporting.
 
 **Status:** source trace only; no UI, preference, quote, registry, or provider code changed.
+
+
+## 13. Current implementation delta — 2026-11-07
+
+This section supersedes the earlier current-UI description in Sections 3 and 9 where it says non-EGP values are rendered as raw minor-unit amounts.
+
+- A shared `formatMerchantListedPrice` helper is now used by the public storefront and merchant dashboard.
+- EGP remains formatted using the existing two-digit convention.
+- Non-EGP values are suppressed with a localized unavailable/unapproved-precision message; the raw minor-unit integer is not presented as a major price.
+- Invalid currency-code shapes and unsafe/non-positive amounts fail closed.
+- This is a presentation safety measure only. It does not validate ISO assignment, establish accounting precision, enable foreign-currency products/orders, or provide an FX equivalent.
+- The current product API remains EGP-only and order placement plus migration 0153 remain EGP-gated. No customer display-currency preference, quote model, provider ingestion or converted display amount exists.
+
+The legacy `reporting` and `comparison` conversion purposes are both retired for new writes at the application and SQL layers. Product display must not reuse the legacy `currency_conversions` table or the financial FX snapshot structures.
+
+**No activation:** This implementation delta does not authorize foreign-currency product creation, order placement, FX quote retrieval, provider use, registry seeding, or deployment.
