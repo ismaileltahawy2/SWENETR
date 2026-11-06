@@ -947,4 +947,4 @@ Implemented a display-safety correction following section 34.
 
 ### Scope
 
-No foreign-currency product creation, checkout, quote conversion, FX provider, customer currency preference, precision registry, order, commission, reserve, wallet or settlement behavior was enabled or changed. CircleCI verification is required for this code commit before marking the implementation tested.
+No foreign-currency product creation, checkout, quote conversion, FX provider, customer currency preference, precision registry, order, commission, reserve, wallet or settlement behavior was enabled or changed. CircleCI success is confirmed for the implementation commit and its branch ancestry: https://app.circleci.com/workflow/4640a893-68e0-4ca2-b290-b61461b491f5/job/055c05cf-7c1e-4e19-87ef-62860bdb7f6f.
