@@ -69,3 +69,26 @@ Never compare raw numeric amounts in different currencies as though they were th
 - Do not enable any settlement path until its legal, compliance, source freshness, and authorization requirements are explicit and tested.
 
 This policy does not authorize changing the approved 1% commission rate or the existing 50/40/10 commission split; it defines how transaction currencies and foreign-currency representations are handled.
+
+
+## Owner-approved superseding amendments — 2026-11-06
+
+The following amendments supersede conflicting earlier statements in this document. The original sections are retained as historical design context and must not be used as the current implementation authority where they conflict with these amendments or the controlling documents listed below.
+
+### Current commission rule
+
+- The active commission rate is **2.5% (250 basis points)** of eligible gross sale value, not 1%.
+- The active split is **50% project / 20% registration referral tree / 20% merchant transaction referral / 10% Association**, not 50/40/10.
+- The buyer bears the separate commission under the current buyer-paid policy. The merchant-listed price remains the primary listed price; the commission is disclosed separately and is not hidden in the merchant price.
+- Controlling implementation/policy references: `docs/MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md` and `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`.
+
+### FX is display-only
+
+- FX is used only to show the customer an indicative equivalent of the product/deal price in the customer's selected/home display currency.
+- FX is not used for commission calculation, commission or financial reporting, reserve accounting, wallet accounting, settlement or payout. Commission and every entitlement remain in the underlying deal currency; reports keep totals separated by currency.
+- The original product/deal amount and currency remain canonical. The converted equivalent is approximate, secondary, non-binding and cannot change checkout amount, order currency, commission basis or any financial ledger.
+- The existing transaction-currency rule in section 2 remains: the authoritative deal currency is the legally applicable local currency for the country/place where the deal is concluded. Customer display currency is a separate presentation preference and must not be silently substituted for deal currency.
+- The former direct → gold → cross-rate hierarchy in section 4 was written for reporting/comparison/settlement representations. It is not an active financial reporting requirement under the owner's new FX scope. Any future product-display source hierarchy must be separately evaluated and approved for display accuracy and licensing; no source is currently production-approved.
+- The legacy fulfilled-order reporting FX endpoint is disabled. Historical conversion rows remain immutable and are not reused as product-display quotes.
+
+The detailed current boundary and implementation sequence are in `docs/FX-DISPLAY-ONLY-OWNER-DECISION.md`, `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`, and `docs/FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md`. The current code remains EGP-only for product creation and order placement until the currency registry and multi-currency contract gates are completed.
