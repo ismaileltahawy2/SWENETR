@@ -995,3 +995,28 @@ A current review of the official publisher/maintenance-agency pages distinguishe
 **SWENETR licence clearance / registry seed / activation:** not approved.
 
 This assessment is a conservative engineering/legal-risk boundary, not legal advice and not a definitive determination that every use of individual currency codes is prohibited. The exact licence scope must be confirmed with the rights holder or qualified counsel before implementation.
+
+
+## Alternative precision-data source assessment — 2026-11-07
+
+### Candidate comparison
+
+| Candidate | Authority / licence evidence | Appropriate use | Decision |
+|---|---|---|---|
+| SIX-maintained ISO 4217 List One | Authoritative maintenance source; free download is confirmed, but software/database embedding and redistribution rights remain unresolved under the current ISO licence language | Canonical ISO code/status/minor-unit source after rights clearance | Preferred technical source; blocked pending written reuse clearance |
+| Unicode CLDR | Unicode publishes CLDR under Unicode License v3; CLDR explicitly serves locale formatting and its fraction-digit metadata may differ from ISO accounting minor units | Currency names, symbols, locale display formatting; non-authoritative presentation metadata | Permitted candidate for presentation only; never substitute for accounting precision |
+| Owner-curated minimal allowlist | No third-party bulk dataset required if entries are independently reviewed and recorded with evidence; requires disciplined source citations and legal review for each entry | Small initial supported-currency set | Safest interim architecture, but keep EGP-only until any additional entry has its own evidence and explicit owner activation |
+| Runtime Intl/ICU | Runtime-dependent version and data; not a pinned, independently auditable release | Formatting only | Rejected as financial precision authority |
+
+CLDR source: https://cldr.unicode.org/ and Unicode data licence: https://www.unicode.org/license.txt. SIX source and ISO licence evidence are recorded above. ISO 4217 itself includes funds and precious metals, so a syntactically valid code must never imply transaction eligibility.
+
+### Recommended implementation strategy
+
+1. Keep EGP as the only active transaction currency; preserve the current two-digit EGP contract and all existing order/commission guards.
+2. Do not import the full SIX list while commercial integration rights are unresolved.
+3. If the owner later needs a second transaction currency before a SIX licence is secured, prepare a narrowly scoped, manually reviewed entry with independently documented authoritative evidence, legal clearance, effective date, minor digits, and explicit owner activation. Do not infer entries from CLDR or runtime Intl.
+4. Keep display metadata (localized names/symbols) in a separate presentation layer, where CLDR may be used under its own licence and attribution/notice requirements.
+5. Require each registry release to retain its source URI, source publication/version, exact retrieved artifact hash where legally retained, parser version, licence evidence, reviewer, and approval. If the source cannot legally be retained, store a rights-cleared reference/evidence record rather than a prohibited copy.
+6. No registry migration or seed is justified until the source-rights path, exact transaction-currency scope, and owner activation contract are approved.
+
+**Recommendation:** use SIX as the preferred long-term ISO authority only after rights clearance; use CLDR strictly for display metadata; retain an EGP-only allowlist now. No alternative reviewed provides a defensible basis to silently enable all foreign currencies.
