@@ -571,3 +571,31 @@ For every table carrying the precision tuple, require the following cases. A gre
 - Do not add FX rates to financial reports, commissions, reserves, wallets, settlement, or payout. Product-display FX is an indicative secondary display only and remains blocked pending source rights and freshness policy.
 
 **Status:** migration harness and acceptance design reviewed; documentation only. No migration file, registry table, backfill, provider integration, code path, or currency activation was created or changed.
+
+
+## 22. Referral reserve settlement test audit — 2026-11-07
+
+Reviewed `tests/referral-settlement-writer-sqlite.test.ts` and its current CI-backed commit `5fc316ca80eec539a3a59c37047f6916a1680c9a`.
+
+### Evidence already covered
+
+- A held referral reserve with no attribution is settled atomically into the private Budget Surplus ledger, with a committed settlement record and audit event.
+- Exact retry is read-back idempotent; the settlement row remains unique and the reserve amount is not silently consumed or rewritten.
+- An injected failure on the final audit insert rolls back settlement, reclassification and surplus writes together; a later exact retry can succeed.
+- A simulated lost D1 batch acknowledgement after commit is resolved by primary read-back rather than duplicate posting.
+- Customer and non-owning merchant actors are rejected before writes.
+- The test commit has a successful CircleCI verify status. This is evidence for that commit's suite, not proof that every unexecuted local test or every production D1 behavior has been exercised.
+
+### Precision-provenance gap
+
+The settlement fixture is EGP-only and constructs its order/allocation/reserve rows without a precision-release tuple. The current test therefore proves settlement atomicity and retry behavior, but it does not prove that a future settlement or reclassification record preserves `(currency_code, minor_digits, precision_release_id)` from its immutable source allocation.
+
+When the registry work is legally and technically authorized, extend this suite to assert:
+1. settlement and every reclassification row inherit the exact source allocation precision tuple;
+2. direct SQL attempts to write a different currency, minor-digit count or release ID are rejected;
+3. Budget Surplus entries preserve the source tuple and cannot be created with guessed or current-registry provenance;
+4. rollback and lost-ack read-back tests remain valid with the tuple included in the idempotency/equivalence checks.
+
+Do not add those columns or change this settlement writer in this documentation-only pass. Keep current EGP guards and the financial FX exclusion intact.
+
+**Status:** existing settlement test behavior reviewed; precision acceptance gap documented. No runtime code, migration, financial record, or currency activation changed.
