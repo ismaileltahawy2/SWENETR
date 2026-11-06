@@ -978,3 +978,10 @@ Currency-equality guards and immutable integer amounts protect consistency withi
 6. Keep FX quote identity entirely separate from precision release identity. A display quote must never be accepted as proof of accounting precision or alter any ledger.
 
 **Status:** documentation and schema evidence audit only. No schema migration, registry import, release activation, backfill, payout, settlement or transaction-currency change was made.
+
+
+## 38. Price formatter currency-code validation hardening — 2026-11-07
+
+The shared storefront/merchant price formatter now rejects currency identifiers that are not exactly three uppercase ASCII letters before formatting or displaying them. Invalid identifiers are not echoed into the UI. Regression coverage includes lowercase and markup-shaped input.
+
+This is presentation input validation only; it does not establish that a syntactically valid code is approved for commerce, nor does it enable foreign-currency pricing or FX display.
