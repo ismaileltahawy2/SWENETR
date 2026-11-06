@@ -3235,3 +3235,11 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Design an additive migration that replaces EGP-only predicates with approved registry/version/precision validation without weakening the 250bp buyer-paid snapshot, immutable facts, or currency-equality checks.
 - [ ] Test clean and populated schema migration paths, including preservation of existing EGP/history and fail-closed unknown currencies.
 - [x] No migration or runtime code changed during this audit.
+
+
+### Commission currency propagation audit — 2026-11-06
+
+- [x] Confirmed commission arithmetic consumes integer gross minor units without FX conversion.
+- [x] Confirmed fulfillment propagates the order currency into allocation and component/reward ledgers; schema guards enforce parent/child currency equality.
+- [x] Confirmed this is a reusable currency-consistency foundation, not end-to-end non-EGP support because API and migration 0153 still require EGP and precision provenance is not registry-backed.
+- [x] No commission writer, ledger, schema or financial record changed during this audit.
