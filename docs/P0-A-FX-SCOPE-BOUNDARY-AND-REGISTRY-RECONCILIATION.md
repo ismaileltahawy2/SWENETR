@@ -272,3 +272,44 @@ Do not infer display currency from UI language, IP geolocation, phone country co
 ### Current decision gates
 
 No buyer display-currency preference model, FX provider licence clearance, immutable precision registry release, quote cache policy, or owner-approved freshness threshold exists yet. Therefore this section is an implementation contract only: no endpoint, UI, schema, cache, provider client, or FX ingestion job is introduced by this commit.
+
+## 15. Currency-precision propagation audit across commerce and entitlement ledgers — 2026-11-06
+
+This is a repository-scoped schema and source audit. It does not claim to inspect external database imports, production data, or operational jobs.
+
+### Findings by record family
+
+| Record family | Existing currency/amount context | Precision registry release and digits |
+|---|---|---|
+| `products` | `price_minor` and `currency`; product creation currently fixes EGP | Neither immutable release ID nor explicit minor digits |
+| `orders` | `unit_price_minor`, `total_minor`, `currency`; migration 0153 adds immutable buyer-paid commission amount snapshots | Neither release ID nor explicit minor digits; 0153 currently requires EGP |
+| `commission_allocations` | Gross, commission, split components and `currency`; migration 0154 binds allocation currency and amounts to the order snapshot | Neither release ID nor explicit minor digits |
+| Association pool/rewards and commission reserves | Integer `amount_minor` plus `currency`; guards reconcile against the parent allocation and enforce pool conservation | No independent precision evidence; inherit currency identity from allocation only |
+| Vertical and horizontal referral rewards | Integer `amount_minor` plus `currency`; migration 0064 requires reward currency to match the allocation | No release ID or explicit minor digits |
+| Budget Surplus minor-unit entries | Integer `amount_minor` plus `currency`; allocation and bucket conservation guards | No release ID or explicit minor digits |
+| TAHAWY commission component accruals and Association TAHAWY rewards | Exact `amount_tahawy` plus source `currency`, tied to allocation snapshots | No registry release ID or explicit minor digits on these rows; source allocation itself lacks the precision evidence |
+| TAHAWY aggregation book | `source_amount_minor`, `source_currency`, and `source_minor_digits` are persisted and checked for compensation consistency | Explicit digits exist, but no immutable precision registry release ID or provenance; digits are currently supplied by application logic |
+| Currency conversion history | Source/target currency and minor digits, exact amounts, rounding and conversion-rule version | No precision registry release ID; conversion-rule version describes arithmetic, not source metadata authority |
+
+### What the current guards do—and do not—prove
+
+- The currency-equality triggers on Association, referral, reserve, surplus, and TAHAWY child records prevent cross-currency mismatches against their parent allocation. They do not prove that the parent currency code is ISO-assigned, commercially enabled, or paired with authoritative minor-unit precision.
+- Migration 0154 correctly preserves order/allocation currency equality and immutable 250bp buyer-paid commission facts. It does not add precision metadata; do not weaken or replace its equality invariant when designing a future registry migration.
+- Migration 0153 deliberately blocks new ordinary orders and fulfillment outside EGP. Keep that fail-closed boundary until the registry, licence, activation and historical snapshot requirements in section 11 are satisfied.
+- TAHAWY aggregation's `source_minor_digits` is a useful existing snapshot field, but without a registry release identifier it cannot independently prove which authoritative dataset or effective revision supplied those digits.
+- The conversion writer's `conversion_rule_version` must not be repurposed as a currency-registry version. These are separate immutable dimensions.
+
+### Required future migration shape
+
+Before enabling any additional transaction currency, a forward-only migration plan must cover the full chain—not only products and orders:
+
+1. Add immutable precision release identity and exact minor digits to new product and order snapshots, with a defined effective-time rule.
+2. Carry the same currency precision context into commission allocations and all child financial records: Association rewards, reserves, referral rewards, reclassifications, Budget Surplus, and any live-currency accrual/settlement projection.
+3. Add precision provenance to TAHAWY source aggregation records; preserve the existing source amount/currency/digits snapshot and never infer missing historical digits.
+4. Validate every child record against its parent order/allocation's currency, digits, and registry release—not merely currency code equality.
+5. Keep historical rows without reliable evidence marked legacy/unknown. Do not backfill from current Intl, current registry data, locale, or a later release.
+6. Keep FX display quotes outside all these financial ledgers. No FX quote may alter the transaction currency, minor-unit amount, commission amount, TAHAWY source, reserve, surplus, settlement, or payout.
+
+### Current disposition
+
+The audit identifies a cross-ledger precision-provenance gap, not an immediate arithmetic defect in the existing EGP-only order path. The current EGP-only product/order guards remain the safety boundary. No schema, application code, historical row, or production currency support was changed by this audit. The next implementation-ready task is to specify a registry-backed currency context contract and migration/test matrix; actual registry data seeding remains blocked on SIX/ISO licensing and explicit owner approval.
