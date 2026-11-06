@@ -511,7 +511,7 @@ test("fulfilled-order reporting FX endpoint is disabled under the display-only F
   expect(handler).toContain("أسعار الصرف مخصصة لعرض المنتجات الأجنبية فقط");
   expect(handler).not.toContain("resolveFulfilledOrderReportingConversion");
   expect(handler).not.toContain("requireDb()");
-  expect(handler).not.toMatch(/INSERT INTO|UPDATE\\s+|DELETE FROM/);
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/);
 });
 
 test("order placement reserves stock atomically and reconciles ambiguous batch outcomes", () => {
