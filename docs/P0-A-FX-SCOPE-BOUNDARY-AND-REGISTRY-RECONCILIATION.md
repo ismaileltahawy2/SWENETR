@@ -599,3 +599,30 @@ When the registry work is legally and technically authorized, extend this suite 
 Do not add those columns or change this settlement writer in this documentation-only pass. Keep current EGP guards and the financial FX exclusion intact.
 
 **Status:** existing settlement test behavior reviewed; precision acceptance gap documented. No runtime code, migration, financial record, or currency activation changed.
+
+
+## 23. Existing order/allocation SQL guard boundary — 2026-11-07
+
+Inspected the checked-in SQL for migrations `0153_buyer_paid_commission_order_snapshot.sql` and `0154_commission_allocation_order_snapshot_guard.sql`.
+
+### Controls already enforced
+
+- Migration 0153 requires new ordinary-sale order snapshots to carry the exact current policy identifiers, 250 basis points, buyer as payer, 50/20/20/10 split, EGP currency, and internally consistent integer amounts.
+- The order commission snapshot fields are immutable after insertion.
+- A direct SQL transition to `fulfilled` is blocked unless the complete buyer-paid snapshot is valid.
+- Migration 0154 requires a commission allocation for a snapshot-required order to match the accepted order snapshot, including gross amount, commission amount, currency, rate-rule version, and split-rule version.
+- The fulfillment guard also blocks a legacy accepted order without a buyer-paid snapshot from being fulfilled through direct SQL.
+
+### Exact boundary — do not overstate the guards
+
+These migrations do **not** yet enforce a currency precision release identity or minor-digit equality. The allocation guard compares currency code and financial amounts, but no `minor_digits` or `precision_release_id` exists in this contract. Nor does this pair of migrations prove tuple equality for reserves, accruals, Association rewards, referral rewards, reclassification, Budget Surplus, or TAHAWY descendants.
+
+### Required extension when authorized
+
+- Preserve 0153 and 0154 unchanged; add forward-only migrations after verifying the branch tip and migration ordering.
+- Add the precision tuple as immutable transaction evidence, with server-side resolution and SQL-level parent/child equality guards.
+- Extend the 0154 allocation/order equality predicate to include the complete tuple without weakening any current buyer-paid commission condition.
+- Add direct-SQL tests for missing tuple, invalid/expired/unapproved release, and each mismatch dimension independently; assert rejected writes leave stock, order state, allocations, and event counts unchanged.
+- Add child-family tests for reserves, all accrual/reward types, settlement/reclassification, Surplus and TAHAWY, plus `PRAGMA foreign_key_check` and trigger/index survival after populated upgrades.
+
+**Status:** existing migration guard scope verified from SQL source. Documentation-only audit; no schema, writer, or financial behavior changed.
