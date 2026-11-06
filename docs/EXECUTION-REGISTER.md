@@ -2851,3 +2851,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] Documentation-only commit `2e619c96094789d0038f3d29f563e45a1f199e85` reported `ci/circleci: verify = failure` (https://circleci.com/gh/ismaileltahawy2/SWENETR/4908). The job details are not accessible through the available repository status endpoint; the cause is unknown.
 - [x] The preceding code/test commit `29b2a397427c35a8d51c6935021c42697fb4d819` reported `ci/circleci: verify = success`.
 - [ ] The latest documentation-only branch head is not CI-clean. Do not infer that its failure is caused by documentation or claim success for the branch head.
+
+
+### V3 role-provenance audit finding — 2026-11-06
+
+- [x] Inspected the V3 vertical ancestry reader and authenticated registration-edge writer.
+- [x] Confirmed that the reader currently derives parent/child roles from mutable live `users.role` values; the edge writer does not persist role-at-creation snapshots.
+- [x] Recorded the proposed immutable `parent_role_snapshot` / `child_role_snapshot` design, legacy-row treatment, and required regression coverage in `docs/P1-REFERRAL-V3-PERSISTENCE-AND-SETTLEMENT-SCHEMA.md`.
+- [ ] **Owner decision required:** approve or reject role-at-edge-creation snapshots before implementing this V3 schema change. Do not infer old roles for existing edges; absent trustworthy historical evidence must remain unverified for V3.
+- [ ] This P1 finding does not supersede the active ordered P0 task. The next work remains isolated D1 concurrency and ambiguous-response testing for two simultaneous fulfillment requests on one accepted order, as specified in `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`. V2 remains active; V3 remains inactive.
