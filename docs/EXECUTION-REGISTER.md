@@ -3046,3 +3046,16 @@ No API key, account, paid plan, provider connection, snapshot, migration, financ
 - [x] Exact branch head before this register update: `1aa5d3e04b54bce970d647761134a222d5e7cbe1`.
 - [ ] No Frankfurter live sample has been fetched or benchmarked in the SWENETR runtime; no provider has been connected and no production source has been approved. The currency precision registry/licensing gate and non-EGP reporting guard remain open.
 - [ ] V3 referral persistence/writer/replay remain blocked; the current V3 policy has exactly three paths and no horizontal customer entitlement. No payout, settlement, historical restatement, or deployment was performed.
+
+
+### V3 composed fulfillment preflight — implementation and exact-head verification — 2026-11-06
+
+- [x] Added `src/lib/commerce/referral-v3-fulfillment-preflight.ts` to compose the three accepted-order readers: vertical merchant, vertical customer and horizontal merchant.
+- [x] The helper returns `resolved` only when the customer principal exists and all three paths are authoritatively present/absent; missing customer identity or any unverified path fails closed. Unavailable/non-accepted orders are not treated as absence.
+- [x] The canonical preflight digest binds order/principal identities, vertical edge/beneficiary/rule-version facts, and the full horizontal route/hop snapshot.
+- [x] Added SQLite-backed regression tests for complete three-path absence, guest/no-customer fail-closed behavior, and proof that accepted-preflight evidence cannot be passed as fulfilled-order settlement evidence.
+- [x] CircleCI `ci/circleci: verify = success` for exact code/test commit `ab43b51d265d426a1765959e3e2c478ecfbafd7a`: https://app.circleci.com/workflow/c214049a-4b2d-4727-b2ab-07be1b10865f/job/205b1d68-d2c4-4ade-89d5-0b088d1fafec
+- [ ] The helper is not wired into the fulfillment writer. Atomic batch integration, database revalidation triggers, V3 snapshot persistence, settlement-line writer/replay and reserve-conservation integration remain open.
+- [ ] The role-at-registration-edge provenance decision remains open. No V3 financial activation, reserve release, settlement, payout, historical restatement or deployment occurred.
+
+This is read-only preflight evidence only; it does not change current V2 fulfillment or financial behavior.

@@ -170,3 +170,16 @@ Unverified evidence remains fail-closed and held. The future atomic fulfillment 
 If approved, the migration must not invent historical roles for existing edges. Legacy rows without trustworthy role-at-creation evidence must remain unverified for V3 until separately reviewed; they must not be converted to verified absence, Budget Surplus, or payable entitlement. Preserve the existing V2 compatibility path and historical allocations. Required tests: role changes after edge creation, parent and child role changes independently, merchant/customer role separation, atomic account+edge creation, migration of legacy edges with unknown snapshots, digest tampering, and preflight/fulfilled replay consistency.
 
 **Status:** `PROPOSED — OWNER DECISION REQUIRED`. This is a documented V3 dependency only; it does not interrupt the active P0 concurrency workstream, change current V2 behavior, or authorize V3 activation, settlement, reserve release, payout, or historical restatement.
+
+
+## 13. Implemented composed accepted-order preflight — 2026-11-06
+
+Added `loadReferralV3FulfillmentPreflight` in `src/lib/commerce/referral-v3-fulfillment-preflight.ts`. It reads one accepted order's merchant/customer principals, then composes the read-only merchant-vertical ancestry preflight, customer-vertical ancestry preflight, and merchant-horizontal stockout-route preflight.
+
+- The result contains exactly three paths: `verticalMerchant`, `verticalCustomer`, and `horizontalMerchant`; no horizontal-customer field or evidence is created.
+- It is `resolved` only when the order has a customer principal and all three paths are authoritatively present or absent. Missing customer identity, partial evidence, or any unverified path returns `unverified`; an unavailable/non-accepted order returns `order_unavailable`.
+- The canonical preflight material and SHA-256 digest bind the order/principal IDs, vertical edge IDs/beneficiaries/rule versions, and horizontal journey/hop snapshot. The digest is preflight evidence only.
+- All verified inputs carry accepted-preflight source identities. The settlement evidence validator rejects these as fulfillment proof, and the regression test explicitly proves that rejection.
+- SQLite-backed tests cover the complete three-path verified-absence case and a guest order with no customer principal failing closed.
+
+This helper is read-only and is not wired into the fulfillment writer. It does not persist an evidence snapshot, create an allocation, release a reserve, classify a reward/surplus line, settle, or pay. The future atomic fulfillment batch must independently revalidate the exact edge/hop facts and digest inside database guards. The open role-at-creation provenance decision remains unresolved.
