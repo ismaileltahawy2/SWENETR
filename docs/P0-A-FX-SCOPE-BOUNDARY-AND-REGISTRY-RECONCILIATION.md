@@ -948,3 +948,33 @@ Implemented a display-safety correction following section 34.
 ### Scope
 
 No foreign-currency product creation, checkout, quote conversion, FX provider, customer currency preference, precision registry, order, commission, reserve, wallet or settlement behavior was enabled or changed. CircleCI success is confirmed for the implementation commit and its branch ancestry: https://app.circleci.com/workflow/4640a893-68e0-4ca2-b290-b61461b491f5/job/055c05cf-7c1e-4e19-87ef-62860bdb7f6f.
+
+
+## 37. Ledger-level precision provenance gap audit — 2026-11-07
+
+Read the current definitions of migrations 0064, 0068, 0069, 0071, 0072, 0074, 0122, 0123, 0153 and 0154. This is a targeted schema-contract audit, not a claim that every migration or runtime writer has been exhaustively reviewed.
+
+### Existing currency and precision facts
+
+- `commission_allocations` is the root for commission currency and integer minor-unit amounts. The current buyer-paid order snapshot migration 0153 hardcodes EGP and its 250bp invariants; migration 0154 binds allocations to the order currency and snapshots. No authoritative precision-release identity is stored.
+- `referral_tree_rewards` and `transaction_referral_rewards` store currency and integer `amount_minor`, and migration 0064 requires child reward currency to match the parent allocation. They do not snapshot minor digits or a precision release.
+- `commission_component_accruals` and `budget_surplus_tahawy_entries` store TAHAWY text amounts and currency, with exact matching to allocation currency/rule/split values. They do not store source precision digits or a precision release.
+- `association_reward_tahawy` stores currency and exact TAHAWY amount, and validates currency/rule/allocation association. It does not store minor digits or a precision release.
+- `referral_tree_rewards.amount_tahawy` was added separately in migration 0071; the row still lacks precision-release provenance.
+- `tahawy_aggregation_book_entries` is the strongest existing source-context snapshot: it records source amount, source currency, source minor digits, optional FX snapshot identity and metadata, and requires reversals to match the original context. Migration 0074 verifies the referenced FX snapshot metadata. It still does not pin the source minor digits to an immutable approved precision release, so the recorded digit count is a fact supplied by the writer, not independently authenticated registry evidence.
+- `commission_referral_settlements` and `commission_reserve_reclassifications` retain currency and exact minor-unit amounts and conserve the referral reserve, but inherit the allocation's currency context and do not independently snapshot precision provenance.
+
+### Consequence
+
+Currency-equality guards and immutable integer amounts protect consistency within the current EGP-only transaction gate; they do not prove that a future foreign-currency amount uses the correct minor-unit scale. Adding a release ID only to the order would be insufficient: every child entitlement and currency-sensitive TAHAWY source/reversal context must be tied to the same immutable precision tuple.
+
+### Required additive contract before any foreign-currency activation
+
+1. Introduce an immutable, licensed precision release and per-currency entry, plus a separate owner-approved activation record. Do not import an unlicensed source or treat current `Intl` results as accounting authority.
+2. Add a precision tuple to new transaction roots: `currency_code`, `minor_digits`, and `precision_release_id`. For buyer-paid orders, preserve every 250bp/payer/split invariant in 0153 and preserve allocation/order equality in 0154.
+3. Extend each newly created commission allocation, referral reward, component accrual, Association reward, reserve/reclassification and TAHAWY source claim/reversal to carry or provably inherit the exact same tuple. SQL guards must reject mismatched child tuples, not merely mismatched currency codes.
+4. Preserve legacy rows with unknown provenance as `legacy_unknown`. Do not backfill precision-release IDs from current `Intl`, CLDR, inferred currency defaults, or today's registry.
+5. Add populated-database migration tests for legacy rows, new release snapshots, mismatched child precision, release rotation, exact reversal matching, immutable historical facts and foreign-key integrity.
+6. Keep FX quote identity entirely separate from precision release identity. A display quote must never be accepted as proof of accounting precision or alter any ledger.
+
+**Status:** documentation and schema evidence audit only. No schema migration, registry import, release activation, backfill, payout, settlement or transaction-currency change was made.
