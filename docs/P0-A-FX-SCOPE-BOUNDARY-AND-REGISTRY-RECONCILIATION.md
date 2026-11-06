@@ -519,3 +519,55 @@ The implementation boundary is now explicit:
 6. Display-only quote read model and customer preference, isolated from all financial writers.
 
 No stage may be skipped. Keep EGP-only guards until the full stage's positive, mismatch, replay, populated-upgrade, race and direct-SQL trigger tests pass. No code or schema change was made during this writer trace.
+
+
+## 21. Migration harness constraints and executable acceptance matrix — 2026-11-07
+
+This section records a direct review of `tests/schema.test.ts`, `tests/buyer-paid-commission-order-snapshot-migration.test.ts`, and `migrations/0153_buyer_paid_commission_order_snapshot.sql`. It converts the earlier ledger impact map into concrete constraints for any future precision-registry migration. It does not authorize that migration.
+
+### Existing migration harness facts
+
+- The schema suite discovers SQL files dynamically from `migrations/` using `^\\d+_.*\\.sql$`, sorts filenames lexically, and applies each non-empty migration in its own SQLite transaction.
+- The baseline schema suite deliberately excludes `0133_versioned_commission_rate_rebuild.sql` and `0134_commission_rate_restatement_preview.sql`; a separate populated-database test applies them in sequence. A future migration must not accidentally make the legacy baseline fixture depend on those two special migration steps.
+- The suite asserts that 0133 and 0134 are adjacent in the sorted migration list and that known duplicate numeric prefixes remain exactly as historically recorded: 0116, 0117, 0118, 0119, 0122, and 0123. Do not rename or renumber old migrations to make room for precision work. Any future new prefix must be selected from the actual migration directory at implementation time and the duplicate-prefix sentinel updated only if the new file intentionally adds a duplicate.
+- The populated 0133/0134 test proves a useful precedent: construct the exact pre-migration schema, insert real legacy order/allocation rows, capture financial facts and existing trigger/index names, apply the forward migrations, then assert preservation, new guards, preview conservation, immutability, and `PRAGMA foreign_key_check`.
+- The 0153 migration independently requires the current ordinary-sale snapshot: 250 basis points, buyer pays, 50/20/20/10 split, EGP currency, exact amount arithmetic, immutable payer/amount fields, and fulfillment guard. This is a controlling barrier, not a temporary test fixture.
+
+### Required future migration shape
+
+The future registry rollout must be a forward-only migration sequence, not a rewrite of 0153 or any prior migration. Before implementation, enumerate the actual migration filenames from the branch tip and choose the next valid lexical position. The migration sequence should be split so registry provenance can be reviewed independently from commerce activation:
+
+1. **Registry release storage:** immutable source-release metadata (source identity/version, source document reference, cryptographic digest, import method/time, licence/legal clearance reference, effective interval, status). Enforce unique release identity and prohibit update/delete after insertion.
+2. **Registry entries:** immutable currency-code entries linked to one release, with ISO status/classification, integer minor digits constrained to the supported domain, and effective interval. Reject duplicate or overlapping active definitions for the same code.
+3. **Activation decisions:** append-only owner decision records linking a specific release and entry to the commerce policy version, approver identity, decision time, and effective interval. A release being imported must not itself activate a currency.
+4. **Transaction provenance:** add nullable precision tuple fields to products and new order snapshots first, then propagate the same tuple into allocation, component accrual, reserve, Association, vertical referral, horizontal merchant referral, settlement/reclassification, Surplus, and TAHAWY aggregation records. Use foreign keys where compatible with the existing schema and direct-SQL triggers for cross-row tuple equality. A child must match its immutable parent tuple exactly.
+5. **Application enforcement:** server-resolve the tuple; never trust client-supplied digits/release IDs. Validate before product writes and, for orders, before inventory reservation. Include the tuple in idempotency/replay equivalence. Fulfillment must write all child evidence atomically with the order terminal transition.
+6. **Display-only FX remains separate:** a later, independent change may introduce a quote model only after provider rights, freshness, pair coverage, and display-currency preference are approved. It must not reference financial conversion writers or write to any ledger.
+
+### Required populated-upgrade and direct-SQL test matrix
+
+For every table carrying the precision tuple, require the following cases. A green happy-path insert alone is insufficient.
+
+| Test class | Required evidence |
+|---|---|
+| Existing populated upgrade | Seed legacy products, orders, allocations, reserves, rewards, reclassification/Surplus and TAHAWY records before migration; prove every historical business key, amount, currency, status, timestamp, idempotency key, and financial snapshot remains unchanged. |
+| Legacy provenance | Existing rows without provable source release remain explicitly `legacy_unknown` (or NULL tuple with a documented legacy state); never infer digits or release IDs from current Intl/CLDR or a newer registry. |
+| Valid tuple | A newly activated code with a valid release and digits can pass the appropriate registry and writer constraints only after the activation decision is present. |
+| Missing/invalid tuple | Reject missing release, missing digits, unsupported code, invalid digits, inactive entry, expired interval, unapproved release, and mismatched effective time. |
+| Parent/child mismatch | Direct SQL attempts with a different currency, minor-digit count, or release ID must fail for every financial child family, even when application validation is bypassed. |
+| Immutability | UPDATE/DELETE of a release, entry, activation decision, or transaction precision snapshot must fail; correction is a new append-only release/decision, not mutation. |
+| Order boundary | Invalid/stale product tuple and changed tuple on idempotent retry must reject before stock reservation; assert stock, order count, and events are unchanged. |
+| Atomic fulfillment | Force one child insert to fail and prove order status, allocation, accruals, reserves, rewards, and inventory remain mutually consistent with no partial fulfillment. |
+| TAHAWY provenance | Claim and reversal must preserve the source order/allocation release tuple; a current registry lookup must never rewrite source provenance. |
+| Existing financial invariants | Re-run 250bp buyer-paid snapshot, 50/20/20/10 conservation, reserve terminal states, referral settlement/reclassification, Association eligibility, order race/idempotency, and historical 0133/0134 tests. |
+| FX isolation | Quote retrieval/refresh must not change product/order/commission/reserve/wallet/TAHAWY/reporting/settlement rows; financial reporting remains partitioned by transaction currency without FX aggregation. |
+| SQLite integrity | Run `PRAGMA foreign_key_check`, inspect trigger/index survival, and test each guard through direct SQL rather than only API calls. |
+
+### Rollout gates and current status
+
+- Do not backfill historical precision evidence unless an original source release can be proven for that exact historical transaction. Unknown remains unknown.
+- Do not remove the EGP-only application or database guards, including 0153's buyer-paid snapshot guard, until all tuple propagation and acceptance tests above pass in CI.
+- Do not activate non-EGP products/orders as a side effect of importing registry data. Import, legal clearance, owner activation, and transaction enablement are distinct gates.
+- Do not add FX rates to financial reports, commissions, reserves, wallets, settlement, or payout. Product-display FX is an indicative secondary display only and remains blocked pending source rights and freshness policy.
+
+**Status:** migration harness and acceptance design reviewed; documentation only. No migration file, registry table, backfill, provider integration, code path, or currency activation was created or changed.
