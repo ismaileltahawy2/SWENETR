@@ -2147,3 +2147,27 @@ F. Only after schema/writer propagation, update formatters to use stored exponen
 G. Add hosted Worker/D1 integration coverage for atomic stock+order writes, direct-SQL bypass attempts, tuple mismatch at every child boundary, same code/exponent across distinct releases, unknown legacy rows, retries, commit-then-lost-ack, and concurrent writers.
 
 **Disposition:** static source and migration inspection only. No runtime code, schema, migration, test fixture, database, order, balance, commission, TAHAWY claim, FX conversion, or deployment was changed. No tests were run. The EGP-only product creation behavior remains as-is; no currency expansion or precision backfill is authorized.
+
+
+## Commerce server-function boundary sweep — 2026-11-06
+
+A fresh exact-branch read of all 1,648 lines of `src/lib/api/commerce.functions.ts` enumerated **26** exported TanStack server functions. Ten have direct monetary-source, monetary-ledger, or monetary-read-model responsibilities. This is an endpoint-boundary sweep, not acceptance of the complete repository-wide P0-A inventory.
+
+| Server function | Current monetary boundary | Confirmed precision/provenance gap |
+|---|---|---|
+| `listProducts` | Public product amount/currency read | Returns `price_minor,currency`; no stored exponent, release ID, or provenance state. |
+| `createProduct` | Product source writer | Validates using exponent 2 and inserts currency `EGP`; no immutable precision tuple. This remains the current EGP-only contract. |
+| `placeOrder` | Order source snapshot + stock CAS + idempotent readback | Reads and guards price/currency/canonical identity, then snapshots unit/total/basis/currency. No exponent/release tuple is copied or compared. |
+| `getMerchantDashboard` | Merchant order/product read model | Returns amount/currency without tuple; fulfilled-sales KPI is one `SUM(total_minor)` scalar without currency/release grouping. |
+| `updateOrderStatus` | Fulfillment, commission allocation, reserve, Association/referral/TAHAWY descendants | Re-derives commission and creates descendant ledgers with currency but no immutable precision-definition tuple. Existing per-allocation conservation checks must be retained. |
+| `createOrderReportingConversion` | Reporting-only FX writer | Derives source amount/currency from a fulfilled order; resolves source/target digits from runtime `Intl`; stores digits/rule version but no immutable currency-definition release IDs. Settlement remains rejected. |
+| `getOwnerBudgetSurplusLedger` | Owner-only ledger/read model | Detail rows capped at 500 without explicit pagination metadata; totals use SQLite `SUM(amount_minor)` returned as JS Number and group only by currency/bucket, not release. |
+| `getMyTahawyAggregationLedgerStatus` | Account-scoped TAHAWY aggregation read model | Groups by source currency + digits only; no source definition release ID or provenance state. |
+| `recordMyTahawyAggregationChoice` | TAHAWY claim writer | Loads held source entitlement and fulfilled order, then resolves digits from current runtime `Intl` at claim time; stores amount/currency/digits without source-time release identity. Issuance/live settlement remain disabled. |
+| `listStockoutReferralCandidates` | Merchant route-candidate price read | Returns candidate `price_minor,currency`; no immutable precision tuple is exposed to the candidate-price formatter. |
+
+The other 16 server functions are account/session, merchant directory, public counts, messages, identity review, owner policy audit, stockout route state/notifications, or other non-monetary operations. `getPublicStats` returns counts only. The inspected `src/routes` inventory has no dedicated export route, and the 26-function commerce API has no export endpoint; this does not rule out scripts, package-level adapters, or external integrations outside this bounded surface.
+
+**UI join:** public storefront `index.tsx` and merchant workspace `dashboard.tsx` use fixed `minor / 100` with two fraction digits; owner Budget Surplus `developer.tsx` derives digits from runtime `Intl`. None receives a verified immutable release tuple. The mixed-currency merchant KPI is already semantically invalid before formatting if more than one currency is admitted.
+
+**Disposition:** exact source read only. No application code, schema, migration, export, fixture, financial record, or runtime behavior changed. P0-A task 1 remains **partially complete** until package/Worker/script consumers, all financial tables and migrations, exports/integrations, and the full fixture matrix are reconciled. Do not enable additional currencies or patch these readers/formatters independently.

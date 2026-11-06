@@ -806,3 +806,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - This does not prove production partial-reversal persistence: the test schema is synthetic; actual TAHAWY source/claim tables still lack immutable source-time currency-definition release identity; no production partial-reversal table/writer, Worker/D1 concurrency gate, or commit-lost-ack recovery path exists.
 - Corrected the execution-order wording so the next requirement is production source/claim precision propagation and a production-shaped D1 writer/guard, not duplicating a regression test that already exists.
 - No application behavior, production schema, migration, financial row, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-06 — P0-A server-function boundary audit
+
+- Read the exact PR #72 branch version of `src/lib/api/commerce.functions.ts` and enumerated 26 exported server functions; 10 directly touch monetary source facts, commission/financial descendants, FX, TAHAWY claims, or money read models.
+- Confirmed the existing evidence: product creation remains EGP/2; order snapshots omit immutable precision/release identity; merchant sales KPI adds all fulfilled `total_minor` values into one scalar without currency grouping; reporting FX uses runtime Intl; owner Budget Surplus totals use SQLite SUM/JS Number with no release grouping and detail rows are limited to 500 without explicit pagination; TAHAWY status omits release identity and claim-time precision comes from runtime Intl.
+- Reconfirmed the three UI formatter paths: public/merchant fixed /100 and two digits, owner Budget Surplus runtime Intl. No formatter-only patch is safe before source tuple propagation.
+- This is a bounded API/UI evidence pass. P0-A source/read-model/export/test inventory remains partially complete; package/Worker/script and full migration/fixture reconciliation are not declared complete.
+- No code, schema, migration, test, ledger, order, currency activation, payout, reserve release, merge, or deployment changed.

@@ -3908,3 +3908,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Existing regression coverage already checks a same-currency/same-minor-digit but different currency-definition version at both the pure validator and isolated SQLite prototype levels.
 - Exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51` has CircleCI `ci/circleci: verify = success`; the configured workflow runs the full Bun suite, so those tests are covered by CI. They are not production D1 schema/writer tests.
 - Remaining production blocker: no source-time release ID in the actual TAHAWY reward/claim tables, no production partial-reversal table/writer, and no production-shaped Worker/D1 concurrency/idempotency/readback/rollback proof. Preserve the separate legacy full-reversal guard and do not enable partial compensation.
+
+
+## 2026-11-06 — commerce server-function boundary inventory
+
+- Enumerated all 26 exported server functions in `src/lib/api/commerce.functions.ts`; 10 have direct monetary source, ledger, or read-model responsibilities. The exact endpoint-by-endpoint gaps are recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Confirmed the current EGP/2 product writer, missing product→order precision tuple, one-scalar merchant fulfilled-sales SUM, reporting-only FX runtime-Intl precision, owner Budget Surplus unbounded SQLite SUM/JS Number totals with 500-row detail cap, and TAHAWY claim-time runtime-Intl precision.
+- Public storefront and merchant dashboard formatters still divide by 100; owner ledger formatter uses runtime Intl. These remain downstream symptoms of the missing immutable source tuple and must be fixed only with the coordinated schema/read-model change.
+- This bounded API pass adds evidence but does not close the complete P0-A schema-to-UI/export/fixture inventory. Package-level, Worker/script, migration/table, and integration/export surfaces remain subject to the existing full inventory gate.
+- No code, schema, migration, test fixture, order, ledger, or financial behavior changed.
