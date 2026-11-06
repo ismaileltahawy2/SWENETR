@@ -1020,3 +1020,16 @@ CLDR source: https://cldr.unicode.org/ and Unicode data licence: https://www.uni
 6. No registry migration or seed is justified until the source-rights path, exact transaction-currency scope, and owner activation contract are approved.
 
 **Recommendation:** use SIX as the preferred long-term ISO authority only after rights clearance; use CLDR strictly for display metadata; retain an EGP-only allowlist now. No alternative reviewed provides a defensible basis to silently enable all foreign currencies.
+
+
+## Current-state supersession — 2026-11-07
+
+This section supersedes older inventory notes in this plan that say the TAHAWY writer calls `getCurrencyMinorDigits` or that the reporting conversion writer remains an available path.
+
+- The helper was renamed `getRuntimeCurrencyFractionDigits`; it is diagnostic runtime formatting metadata only. It is not imported by the current commerce API and cannot authorize transaction precision.
+- TAHAWY aggregation is explicitly EGP-only, with two digits after a server-side EGP check. Migration 0159 blocks non-NULL FX evidence on all new aggregation claims. The historical FX columns remain for legacy compatibility; exact compensating reversals of historical claims are not blocked by the new-claim trigger.
+- Reporting/comparison FX writers are fail-closed for new writes; no new FX may enter financial or TAHAWY ledgers.
+- Foreign-currency product-price equivalents remain a separate unimplemented display-only capability. Source rights, provider approval, freshness rules, and display-currency preference are unresolved.
+- No precision registry table, release, activation, seed, or foreign-currency commerce path exists.
+
+Keep the earlier call-site and retry-ordering details as historical evidence only. They do not describe current authorization or runtime reachability.
