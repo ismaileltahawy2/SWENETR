@@ -32,7 +32,7 @@ function attribution(
       { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root"], edgeIdsRootToLeaf: ["edge-seller"], ruleVersions: ["tree-v1"] },
       { merchantId: "origin-merchant", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
     ],
-    eligibleMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
+    eligibleMerchantIds: ["origin-merchant"],
     routeIds: ["route-1", "route-2"],
     routeParticipants: [
       { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
@@ -68,7 +68,7 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
     ],
     transactionReferral: {
       merchantIds: ["merchant-b", "merchant-c"],
-      beneficiaryMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
+      beneficiaryMerchantIds: ["origin-merchant"],
       routeIds: ["route-1", "route-2"],
       routeParticipants: [
         { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
