@@ -285,3 +285,32 @@ The SIX Exfeed Market Data Licensing Agreement's redistribution clause is not as
 Additional first-party source:
 - SIX Terms of Use: https://developer.six-group.com/en/services/legal/terms-of-use.html
 - SIX Exfeed MDLA (scope distinction only): https://www.six-group.com/dam/download/market-data/exfeed/agreements-mdla/six-exfeed-mdla-gtc-v.pdf
+
+
+## 2026-11-07 — ISO current licence-agreement review (material rights clarification)
+
+A fresh review of ISO's currently published End Customer Licence Agreement found a material distinction that was not explicit in the earlier source notes:
+
+- ISO's public ISO 4217 explainer says ISO allows free-of-charge use of its currency codes.
+- ISO's current End Customer Licence Agreement separately states that use of codes/graphical symbols is subject to the selected licence type; codes or collections may not be posted, published, resold, distributed, or otherwise made available on the Internet/public platforms without additional licensing.
+- The same agreement identifies digital integration/incorporation into software applications, databases, data models, structured datasets, automated tools, and digital platforms as acts requiring additional licence rights unless expressly authorized.
+- The agreement also distinguishes the code designation itself from the ISO Publication/collection and restricts reproduction, distribution, adaptation, digital integration and commercial exploitation of publication content without the applicable additional rights.
+
+### Corrected technical/legal interpretation
+
+The earlier shorthand "ISO allows free use of currency codes" must not be interpreted as blanket authorization to copy the complete ISO 4217 list, minor-unit metadata, historical records, or an entire collection into SWENETR's commercial database or customer-facing service. At minimum, the intended implementation raises two distinct questions: (1) use of individual currency code designations in normal product/order records, and (2) extraction, structured storage, digital integration, and public exposure of the maintained code list plus minor-unit metadata. The public ISO explainer supports free-of-charge code use, while the current licence agreement expressly reserves collection publication and digital integration for separately authorized use. The precise interaction and applicability to SIX's independently published maintenance-agency lists must be confirmed by ISO/SIX in writing or by qualified counsel; this note is not a legal opinion.
+
+### Required owner-safe disposition
+
+1. Keep the current EGP-only product/order gate and all existing precision safeguards unchanged.
+2. Do not seed a copied ISO/SIX currency registry, expose a currency-code collection through a public API, or embed downloaded ISO publication/list content into SWENETR until written permission or a qualified legal determination covers the exact use.
+3. Ask ISO copyright (copyright@iso.org) and SIX, as ISO 4217 Maintenance Agency, to confirm the permitted treatment of (a) individual code designations in ordinary transactions, (b) minor-unit digits, (c) current/historical code lists and amendments, (d) internal automated database storage/versioning, and (e) customer-facing digital integration or API exposure.
+4. Evaluate an independently sourced, expressly permissive currency metadata dataset only if it has demonstrable provenance, complete coverage, maintenance/update guarantees, and terms compatible with the intended use. Do not infer that an unofficial mirror or public dataset inherits ISO/SIX rights.
+5. Do not substitute runtime `Intl` metadata for the authoritative accounting precision registry; it remains presentation/diagnostic only.
+
+First-party sources:
+- ISO currency-code explainer: https://www.iso.org/cms/%20render/live/en/sites/isoorg/home/standards/popular-standards/iso-4217--currency-codes.html
+- ISO End Customer Licence Agreement: https://www.iso.org/terms-conditions-licence-agreement.html
+- SIX ISO 4217 Maintenance Agency page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+
+No source dataset was copied, no registry was seeded, and no code, schema, financial record, provider, or deployment was changed by this review.
