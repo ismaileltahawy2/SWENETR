@@ -777,3 +777,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - This is a source/design audit, not a route implementation or passing integration test. No route migration or writer was added. PR #60 remains Draft/unmerged; latest head CI was pending at the time of this note.
 
 - Follow-up design commit `848849ce1d523d97a7bb17f9a35743d8ae6acc0a` records the proposed additive route-chain header, sequential hop ledger, order-specific path snapshot, and acceptance tests in `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md`. This is a design-only proposal; no route migration or runtime change was made. CircleCI on the new PR #60 head was pending at the time of this report update.
+
+
+## 2026-11-06 — customer referral exclusion: implementation checkpoint
+
+- Implemented the owner decision that customers are buyers only and cannot receive referral commissions. Customer ancestry is no longer loaded by the settlement attribution resolver or accepted by the immutable snapshot builder.
+- The vertical registration-referral component now belongs only to eligible merchant registration chains. The full component goes to active merchant ancestry chains; if none exist, it remains held and is classified as no-attribution surplus.
+- The path materializer now accepts merchant paths only. The settlement writer no longer passes customer identity into path materialization. Merchant ancestry beneficiaries are checked for merchant role in both resolver logic and the database reward guard.
+- Added migrations 0153 and 0154 for customer-ancestry snapshot exclusion, merchant-role beneficiary enforcement, customer path insertion rejection, and preservation of the latest route-evidence snapshot guard. No historical ledger rows were rewritten.
+- Updated the focused planner, attribution, snapshot, path-materialization, and migration regression tests.
+- Latest observed PR #72 head at report time: d3c11dba4175a33d5f4c5db503ebbff6695d98d7. CircleCI ci/circleci: verify was pending for that exact SHA; no test suite is claimed as passed until exact-head CI reports success. The new documentation commits will create a new head and require a fresh status check.
+- PR #72 remains Draft/open/unmerged. No reserve release, payout, historical clawback, production migration, deployment, or money movement occurred.
