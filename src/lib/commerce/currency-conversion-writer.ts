@@ -144,10 +144,11 @@ export async function persistCurrencyConversion(
       (requested as { purpose: string }).purpose !== "comparison") {
     throw new Error("Unsupported currency conversion purpose");
   }
-  // Enforce the temporary reporting restriction before looking up an existing
-  // row, so a historical non-EGP target cannot bypass it through a retry.
-  if (requested.purpose === "reporting" && requested.targetCurrency !== "EGP") {
-    throw new Error("Reporting conversions to non-EGP target currencies are temporarily disabled");
+  // Owner policy: FX is display-only. No new reporting conversion may be
+  // created or replayed, regardless of target currency. Historical rows remain
+  // available through the separate read-only lookup API.
+  if (requested.purpose === "reporting") {
+    throw new Error("Financial reporting FX conversions are disabled; FX is display-only");
   }
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
