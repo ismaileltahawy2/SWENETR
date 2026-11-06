@@ -819,3 +819,8 @@ Source locations:
 - CLDR 49 currency validity: https://github.com/unicode-org/cldr/blob/release-49/common/validity/currency.xml
 
 This was a source-comparison analysis only. No SIX or CLDR dataset was written to SWENETR, no registry was seeded, no code or migration changed, and no production behavior was altered.
+
+
+## Owner decision gate — non-EGP source precision in EGP reporting — 2026-11-06
+
+The existing guard blocks non-EGP **targets**, but the reporting service can still convert a non-EGP source order into EGP. The source minor digits are currently obtained from runtime Intl/ICU (CLDR), not from SIX List One. Current SIX-vs-CLDR comparison found 15 minor-unit mismatches. Before enabling any reporting conversion from a foreign-currency source, the owner must decide whether to add a temporary fail-closed `sourceCurrency === "EGP"` requirement for new reporting writes. The proposed guard must run before historical retry lookup and must not remove read-only access to old conversion rows. No code change is authorized by this note.

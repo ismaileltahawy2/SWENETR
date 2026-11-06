@@ -868,3 +868,8 @@ CLDR 49 (released 2026-10-22) is now an evaluation candidate alongside SIX/ISO. 
 ## 2026-11-06 — CLDR precision candidate rejected after complete source comparison
 
 The two previously supplied `list-one.xml` copies are identical but truncated at North Macedonia (143 country rows, 94 unique codes). A fresh read of the current SIX List One XML returned 276 country/fund rows and 177 unique codes. Comparing current SIX numeric minor units with CLDR 49's explicit-or-default `digits` found 15 mismatches: AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP and YER. CLDR sets these to zero while SIX specifies two or three. CLDR is therefore rejected as the financial minor-unit registry source; use only for locale/display formatting where appropriate. SIX remains the authoritative ISO 4217 candidate, with licensing/redistribution clearance still open. No dataset was imported and no runtime or financial behavior changed.
+
+
+## 2026-11-06 — Owner decision required: source-side reporting precision
+
+Runtime currency precision currently comes from Intl/ICU rather than SIX List One. Current SIX-vs-CLDR comparison found 15 mismatches. Because the reporting service blocks non-EGP targets but still allows non-EGP sources to EGP, a legacy foreign-currency order could be converted using incorrect source digits. Proposed safeguard: reject new reporting writes when source currency is not EGP, before retry lookup, while retaining read-only historical access. This is not yet implemented; owner approval is required. No financial or historical data was changed.

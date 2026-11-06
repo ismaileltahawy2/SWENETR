@@ -3148,3 +3148,13 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 
 - [x] Prior CLDR candidate documentation commit `d64b81255851a9fa232d76787952b63087d23f83` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/69f922b3-d04b-4b84-bae5-56ae3c965c8e/job/78a44c75-c7be-4ce1-b545-415d83b67da2.
 - [ ] This comparison correction is documentation-only and awaits its own exact-head CI result.
+
+
+### P0 source-side currency precision risk and owner decision — 2026-11-06
+
+- [x] Confirmed `getCurrencyMinorDigits` reads runtime Intl/ICU data, not SIX/ISO List One. `currency-conversion-writer.ts` uses it for both source and target currencies.
+- [x] Confirmed the existing reporting restriction only blocks non-EGP targets; non-EGP source amounts can still reach the writer when converted to EGP.
+- [x] Compared current SIX List One with CLDR 49 and found 15 minor-unit mismatches, all of which CLDR reports as zero digits while SIX lists two or three.
+- [x] Documented the risk and proposed an additional source-side reporting guard. No local data or production database was inspected for presence/absence of legacy foreign-currency orders.
+- [ ] **Owner decision required:** approve or reject temporary rejection of new reporting conversions where `sourceCurrency !== "EGP"`, before retry lookup, while keeping historical conversion reads intact.
+- [ ] Do not change runtime code until this decision is recorded. Existing target-side guard remains active. No historical row, balance, commission or order changed.
