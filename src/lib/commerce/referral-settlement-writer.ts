@@ -95,7 +95,6 @@ async function buildExpectedSettlement(
     allocationReferralShareMinor: attribution.allocationReferralShareMinor,
     referralTreeShareMinor: attribution.referralTreeShareMinor,
     transactionReferralShareMinor: attribution.transactionReferralShareMinor,
-    verifiedCustomerRootToLeafUserIds: attribution.rootToLeafUserIds,
     verifiedMerchantAncestries: attribution.merchantAncestries.map((item) => ({
       merchantId: item.merchantId,
       rootToLeafUserIds: item.rootToLeafUserIds,
