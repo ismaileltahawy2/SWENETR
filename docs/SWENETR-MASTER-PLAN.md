@@ -939,3 +939,28 @@ FX is permitted only for a future indicative, secondary product-price display in
 No production FX provider, ingestion, quote cache/read model, customer display-currency preference, or converted price display is active. Frankfurter is an evaluation candidate only; CBE and underlying-provider reuse rights remain unresolved. No authoritative precision release has been licensed/imported/activated. Non-EGP product creation and order placement remain disabled.
 
 No deployment, merge, provider connection, financial data mutation, or historical backfill was performed by this checkpoint. Exact-head CircleCI verification is pending for the current documentation head and must be recorded only after the pipeline reports success.
+
+
+## 2026-11-07 — P0-A FX/precision safeguards follow-up
+
+This entry updates the earlier P0-A checkpoint above without changing the approved business policy.
+
+### Implemented and verified
+
+- New reporting/comparison FX writes are blocked at application and SQL layers (0158); historical conversion records remain immutable/read-only.
+- The retired writer has no reachable precision-resolution or insert path. Legacy conversion idempotency and TAHAWY FX arithmetic modules are marked deprecated/non-production.
+- New TAHAWY aggregation claims cannot carry FX evidence (0159) and must use EGP with exactly two minor digits (0160). These guards affect new claims only; historical foreign-currency claims and exact compensating reversals are preserved.
+- Product creation remains EGP-only. Order placement rejects non-EGP before price/commission calculation and stock reservation.
+- Storefront/dashboard price rendering uses the shared fail-closed formatter. Unapproved foreign minor-unit integers are not shown as major prices.
+- The proposed precision tuple is consistently named `(currency, currency_minor_digits, precision_release_id)`; it is not yet implemented in the schema.
+
+### Still blocked / not implemented
+
+- No licensed/rights-cleared precision registry release, seed, or activation.
+- No production-approved FX provider, quote ingestion, cache/read model, or converted customer display amount.
+- No persisted customer display-currency preference.
+- No non-EGP product/order activation, settlement FX, financial reporting FX, reserve/wallet FX, payout, or historical financial backfill.
+
+The latest code/test source checkpoint, including migration 0160 and the EGP product/order assertions, passed the configured CircleCI pipeline on exact commit `3f5de10a5b2cdf9f3503113b0261f2555445f31a`: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3. Subsequent documentation-only plan/register commits require their own exact-head status checks. No local Bun test execution is claimed.
+
+The next P0-A dependency is written reuse/licensing clearance for both the authoritative currency-precision source and the FX quote source. Do not seed or activate a registry, add precision-release columns, enable foreign-currency commerce, or connect a provider until that evidence is available. No deployment, merge, public release, financial data mutation, settlement, or payout is authorized by this entry.
