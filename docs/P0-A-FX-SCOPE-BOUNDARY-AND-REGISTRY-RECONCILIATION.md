@@ -1034,3 +1034,39 @@ The active branch's migrations directory currently contains 148 SQL files. Curre
 No production currency registry or foreign-currency activation path is present. The current EGP-only transaction boundary is internally consistent at the inspected application entry points and remains reinforced by migration 0153. The next safe engineering task is to reconcile the precision-helper wording and tests with the documented “presentation metadata only / not accounting authority” boundary, then finish the per-ledger provenance matrix. Do not alter transaction behavior, schema, or historical rows until the licensing and registry contract is approved.
 
 **Evidence status:** source and migration inspection only. No local Bun tests were run in this audit; no production data, migration, or deployment was changed.
+
+
+## 41. TAHAWY source-ledger precision provenance audit — 2026-11-07
+
+This section records the schema and runtime evidence inspected in the active branch. It does not change the existing no-issuance/no-cash-settlement gates.
+
+### Existing source facts and controls
+
+| Ledger / source | Existing immutable facts and controls | Precision provenance gap |
+|---|---|---|
+| Commission component accruals (`0068_exact_tahawy_component_accrual_ledger.sql`) | Allocation/order/component, exact TAHAWY decimal text, currency, rule version, status and idempotency; insert must match the allocation snapshot; facts immutable | No minor-digit or precision-release snapshot |
+| Association TAHAWY rewards (`0069`, `0076`, `0118`) | Allocation/order/merchant/product, exact amount, currency/rule, eligibility snapshot; fulfilled-order/pool checks; exact aggregate reward-plus-surplus cap using decimal-string arithmetic; payout states fail closed | No minor-digit or release ID; association pool currency is checked, but accounting precision source is not identified |
+| Referral-tree TAHAWY rewards (`0071`) | Existing reward identity plus exact TAHAWY amount; amount immutable; linked to the commission allocation and currency | No minor-digit or release ID on the reward row |
+| TAHAWY aggregation book (`0072` onward) | Source entitlement identity, exact source amount, source currency, source minor digits (0–4), optional complete FX evidence tuple, immutable claim/reversal, exact source-owner/amount/currency checks, fulfilled-order requirement, held-source reservation, one claim and one reversal, and no payout/issuance | Stores `source_minor_digits` but not `precision_release_id`; runtime currently hardcodes 2 only after the source is proven EGP |
+| TAHAWY Budget Surplus | Exact amount, currency and component/reason; allocation currency match; immutable entries; Association pool cap | No minor-digit or release ID |
+
+### Important distinctions
+
+1. The aggregation book's `source_minor_digits` is not a self-authenticating precision source. Its current runtime assignment of 2 is bounded by the explicit EGP-only check; do not generalize it to foreign currencies.
+2. The source entitlement tables preserve currency and TAHAWY amounts but do not independently prove which precision release governed the underlying source amount.
+3. Commission allocations and orders have existing currency snapshot/equality protections. Those must be extended with a precision-release tuple only through a separately reviewed forward migration; do not weaken migration 0153/0154 or rewrite existing snapshots.
+4. The FX columns in the aggregation book are legacy optional evidence fields. Under the current owner decision, FX must not be used to value or aggregate TAHAWY, commissions, reports, wallets, reserves, settlement or payout. New aggregation claims should keep the entire FX tuple NULL. Historical FX evidence, if any, remains immutable and must not be replayed.
+5. The exact Association pool-cap triggers are valuable independent controls. Their decimal-string implementation must be preserved; SQLite INTEGER/REAL casts are not safe substitutes for arbitrary-precision TAHAWY values.
+
+### Required forward-only provenance design
+
+Before any foreign-currency transaction activation, a future migration design must decide whether to:
+- add a nullable precision-release reference to each newly created transaction/source snapshot and its downstream TAHAWY/accrual children;
+- backfill no historical release identity, explicitly marking old rows `legacy_unknown` in a separate auditable classification if needed;
+- require new EGP rows to reference an approved EGP precision release once such a release exists;
+- enforce equality of `currency_code`, `minor_digits`, and `precision_release_id` from product to order, allocation, component accrual, referral reward, Association reward, TAHAWY aggregation claim/reversal, and relevant surplus entry;
+- preserve the exact amount/currency/owner/fulfilled/held/reservation/immutability/pool-cap guards already present.
+
+Do not implement this migration until the SIX/ISO rights question or an alternative rights-cleared source is resolved, the release/activation schema is approved, and the owner confirms the legacy-history treatment. No data migration, source seeding, or activation is authorized by this audit.
+
+**Evidence status:** GitHub source and SQL migration inspection only. No local test execution or production database access was performed.
