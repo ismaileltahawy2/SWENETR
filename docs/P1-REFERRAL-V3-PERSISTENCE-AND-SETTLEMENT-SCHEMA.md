@@ -159,3 +159,14 @@ The preflight's snapshot is not a durable financial authorization. The future at
 The V3 evidence validator now requires verified vertical paths to originate from the corresponding `referral_tree_edges.role_bound.{merchant|customer}.fulfilled_order` source, and verified horizontal attribution to originate from `stockout_route_chain_sessions.order_bound_fulfillment_evidence`. The accepted-order readers emit distinct `accepted_preflight` source identities. The validator rejects those preflight identities for any verified settlement snapshot, so a preflight read cannot be passed directly to the pure settlement planner as if fulfillment had already completed.
 
 Unverified evidence remains fail-closed and held. The future atomic fulfillment writer must persist the post-transition evidence snapshot using the fulfilled-order sources and database guards; it must not relabel preflight evidence as fulfillment proof.
+
+
+## 12. Open role-provenance decision — immutable role snapshots
+
+**Audit finding — 2026-11-06:** the V3 vertical ancestry reader currently joins `referral_tree_edges` to the live `users.role` values for both parent and child. It verifies that those current values match the requested channel role, but it does not prove that either account held that role when the referral edge was created. The registration writer likewise inserts the edge without role-at-creation columns. Consequently, a later account-role change can alter whether an old edge is accepted by V3 evidence reconstruction.
+
+**Owner decision remains open:** confirm whether the parent and child roles must be snapshotted when the registration edge is created. The recommended integrity-preserving design is to persist immutable `parent_role_snapshot` and `child_role_snapshot` values in the same atomic registration batch, include them in the canonical ancestry digest, and have V3 preflight/post-fulfillment readers validate those snapshots rather than treating today's mutable `users.role` as historical proof.
+
+If approved, the migration must not invent historical roles for existing edges. Legacy rows without trustworthy role-at-creation evidence must remain unverified for V3 until separately reviewed; they must not be converted to verified absence, Budget Surplus, or payable entitlement. Preserve the existing V2 compatibility path and historical allocations. Required tests: role changes after edge creation, parent and child role changes independently, merchant/customer role separation, atomic account+edge creation, migration of legacy edges with unknown snapshots, digest tampering, and preflight/fulfilled replay consistency.
+
+**Status:** `PROPOSED — OWNER DECISION REQUIRED`. This is a documented V3 dependency only; it does not interrupt the active P0 concurrency workstream, change current V2 behavior, or authorize V3 activation, settlement, reserve release, payout, or historical restatement.
