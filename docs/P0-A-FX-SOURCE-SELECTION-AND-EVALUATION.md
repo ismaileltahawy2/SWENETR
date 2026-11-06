@@ -314,3 +314,34 @@ First-party sources:
 - SIX ISO 4217 Maintenance Agency page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
 
 No source dataset was copied, no registry was seeded, and no code, schema, financial record, provider, or deployment was changed by this review.
+
+
+## 2026-11-07 — Unicode CLDR as a permissively licensed presentation-metadata candidate
+
+A potentially useful alternative was identified for the narrow *presentation formatting* problem:
+
+- Unicode CLDR 49 is the current published release shown by the Unicode downloads page (2026-10-22).
+- The CLDR supplemental currency data contains ISO 4217 identifiers and digits, rounding, cashDigits, and cashRounding fields. The current UTS #35 documentation explains that digits is the normal formatting precision and explicitly says it is based on ISO 4217 minor units but may deviate where customary practice provides compelling evidence.
+- The cldr-core data-file LICENSE in the Unicode CLDR JSON repository is Unicode License V3. It grants free rights to use, copy, modify, merge, publish, distribute, and sell copies of the Data Files, provided the copyright/permission notice accompanies copies or associated documentation. This is materially clearer for software data-file redistribution than the current ISO/SIX collection-use wording.
+- The licence also disclaims warranties, including non-infringement of third-party rights. Therefore the Unicode licence is not proof that every embedded third-party datum is free of separate rights or that CLDR digits are the legal/accounting minor-unit authority.
+
+### Candidate disposition
+
+**Recommended evaluation:** CLDR 49 may be evaluated as the preferred zero-cost, permissively licensed source for customer-facing *formatting metadata* (normal/cash display digits and rounding) subject to a recorded provenance review and preservation of the Unicode License V3 notice. It is not a replacement for SIX as ISO 4217 Maintenance Agency and must not be promoted to accounting authority merely because it is licensed.
+
+**Hard boundary:** CLDR's own specification says its formatting digits can deviate from ISO 4217 minor units. Therefore do not use CLDR alone to authorize order-price arithmetic, transaction precision, commission minor-unit calculation, settlement, payout, or the immutable precision_release_id tuple. For those financial purposes, retain the SIX/ISO written-rights/authority gate or obtain another source with an explicit, suitable financial-precision authority basis.
+
+**Next safe evaluation steps (no activation):**
+1. Pin the exact CLDR release/tag and cldr-core data-file hash; do not consume the mutable main branch.
+2. Inspect the complete Unicode License V3 and CLDR release provenance for the exact supplementalData.xml / JSON package selected; retain the notice in any permitted distribution.
+3. Compare CLDR currency codes and digits against the latest SIX List One and List Three using a one-off audit performed under a permitted access basis; record differences, missing codes, deprecated codes, and non-ISO codes separately. Do not copy SIX source data into the repository absent permission.
+4. Explicitly classify each CLDR field as display-only or non-authoritative; do not silently coerce cashDigits into ordinary product-price precision.
+5. Obtain qualified legal review of third-party-rights disclaimer and commercial SaaS embedding before activation.
+
+First-party sources:
+- Unicode CLDR 49 downloads/release: https://cldr.unicode.org/index/downloads
+- UTS #35 supplemental currency data and digit semantics: https://www.unicode.org/reports/tr35/dev/tr35-numbers.html
+- CLDR supplementalData.xml currency fractions: https://github.com/unicode-org/cldr/blob/main/common/supplemental/supplementalData.xml
+- Unicode License V3 for cldr-core data files: https://github.com/unicode-org/cldr-json/blob/main/cldr-json/cldr-core/LICENSE
+
+No CLDR data was copied into SWENETR, no source was activated, and no code/schema/financial/deployment behavior changed during this evaluation.
