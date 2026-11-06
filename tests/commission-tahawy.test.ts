@@ -15,7 +15,7 @@ describe("TAHAWY commission arithmetic", () => {
     expect(() => minorUnitsToTahawy(-1n)).toThrow(RangeError);
   });
 
-  test("calculates 1% and splits a 1,000 EGP sale into 5/2/2/1 EGP", () => {
+  test("retains the deprecated 1% TAHAWY calculation for historical compatibility only", () => {
     // EGP 1,000 = 100,000 piastres; 1% = 1,000 piastres.
     const commission = calculateCommissionTahawy(100_000n);
     expect(commission).toBe(1_000n * TAHAWY_PER_MINOR_UNIT);
