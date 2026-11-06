@@ -230,3 +230,17 @@ A fresh review of Frankfurter's current v2 documentation and provider terms adds
 - IMF SDDS description of CBE's daily official exchange-rate publication and indicative/reference nature: https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00
 
 No API was called by SWENETR, no rate was stored, and no provider integration, credential, quote table, financial conversion, or production behavior was changed.
+
+## Current controlling status — supersedes earlier reporting-oriented text (2026-11-07)
+
+This section is the current status summary. Earlier references in this document to a “global FX reference/reporting candidate”, temporary reporting-conversion guards, or the need for reporting FX are historical research notes only and are superseded by the owner-approved display-only scope and the completed code retirement recorded below.
+
+- **Permitted purpose:** indicative secondary display of a foreign-currency product price in the customer's explicitly selected display currency. It is not a transaction, settlement, payout, commission, reserve, wallet, or financial-reporting rate.
+- **Reporting FX:** fully retired. The fulfilled-order reporting conversion service immediately fails closed without database access; the conversion writer rejects every reporting-purpose request before database access, including EGP-target requests. Historical conversion records remain immutable. See the owner decision and implementation tracker.
+- **Frankfurter v2:** candidate for a bounded, zero-cost evaluation only; not a selected production provider and not authorized for ingestion or caching. Its generic blended USD/EGP sample differed from the CBE official midpoint by about 1.30% on the sampled date, so it must not be presented as the preferred EGP source.
+- **EGP candidate:** CBE official series is the preferred factual source for EGP if its terms permit the intended customer-facing use. Automated commercial ingestion/reuse remains legally unresolved; written permission or qualified legal clearance is required.
+- **Other currency pairs:** evaluate provider-specific official series and their individual reuse terms. A Frankfurter blended fallback is not pre-approved; no silent source switching, stale-rate carry-forward, or cross-pair construction.
+- **No production source is approved.** No quote cache, provider client, ingestion, API credential, or customer-facing FX feature is active. Missing preference, unsupported pair, stale observation, or uncleared source means show the merchant's original price only.
+- **No financial reuse:** display quotes must use a separate read model/cache and must never be written to `currency_conversions` or any order, commission, reserve, wallet, TAHAWY, report, settlement, or payout record.
+
+The earlier “Frankfurter first candidate” wording is retained as an evaluation-history record only. It is not a current production-source decision.
