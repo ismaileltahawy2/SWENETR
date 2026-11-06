@@ -152,3 +152,11 @@ Unicode CLDR 49 is now recorded as a zero-cost, Unicode License V3 candidate for
 - No CLDR data is copied or active. No foreign-currency product/order or converted display price is enabled.
 
 Detailed source evidence is recorded in docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md.
+
+
+## 2026-11-07 — Provider and CLDR provenance follow-up
+
+- The CLDR presentation-metadata candidate is pinned to official CLDR 49, tag release-49, signed commit 96e54b2. Its release archive SHA-512 manifest must be verified before any import; no checksum or import is claimed.
+- Frankfurter v2 is the preferred zero-cost *technical candidate* for general indicative daily product-price display: documented broad currency coverage, EGP support, keyless access, and stated commercial use of blended output. It is not production/legal approved; exact provider terms still apply.
+- Frankfurter's CBE-specific route is a candidate for official EGP reference rates, but CBE reuse rights remain unresolved. The CBE terms endpoint rejected automated retrieval; no permission is inferred.
+- A standalone provider assessment is recorded in docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md. No provider, ingestion, cache, customer preference, converted display, or financial behavior is active.
