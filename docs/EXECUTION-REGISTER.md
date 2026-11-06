@@ -3308,3 +3308,14 @@ The pending statuses recorded at the time of the preceding register entry subseq
 - [x] Error-triage refresh d292f71c16131d956243cf478f594941d5b33e10 — CircleCI success: https://app.circleci.com/workflow/338bfa93-8a7b-4789-9bd0-9955f2247bea/job/ff5fb444-7abe-4951-8c39-f1d95b687a8e.
 
 The implementation source tree remains the exact-head CI-verified tree from 3f5de10a5b2cdf9f3503113b0261f2555445f31a; subsequent commits above are documentation-only. No production D1, public release, settlement, payout, or historical financial mutation occurred.
+
+
+### 2026-11-07 — Legacy FX helper callsite audit
+
+- [x] Audited all 45 current src/lib/commerce TypeScript modules plus the commerce API entry point and application route modules inspected; no production callsite was found for the deprecated TAHAWY FX arithmetic, legacy conversion-idempotency helpers, historical retry lookup, retired conversion writer, or fulfilled-order reporting conversion service.
+- [x] Confirmed the only references found for the arithmetic/idempotency helpers were module definitions and dedicated tests; the historical retry lookup remains read-only, and the writer rejects before database access.
+- [x] Preserved the deprecated helpers and tests rather than deleting compatibility logic without a need.
+- [x] Recorded the bounded source-callsite audit and its limitations in P0-A section 54.
+- [ ] Exact-head CircleCI for documentation commit 9e5ba1ad96ad146b196ab4ff49581d3c45e794a7 must be checked before marking this documentation update CI-verified.
+
+This audit did not inspect every non-commerce source file, external consumer, deployment, or remote runtime. No production code, migration, database row, FX provider, currency activation, or deployment was changed.
