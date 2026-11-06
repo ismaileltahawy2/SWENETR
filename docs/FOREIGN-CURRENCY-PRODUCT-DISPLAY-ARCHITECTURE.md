@@ -276,3 +276,32 @@ No foreign-currency display behavior is activated by this clarification.
 The current `formatMerchantListedPrice(amountMinor, currency, locale)` contract has no precision-release input and intentionally hardcodes the active EGP scale (`/ 100`, two fraction digits). It must not be generalized by calling runtime `Intl` to guess foreign minor digits.
 
 Before enabling an original foreign-currency price, introduce a server-validated display input carrying the authenticated `currency`, `minorDigits`, and canonical `precision_release_id` tuple. The formatter may use those supplied, approved digits for decimal scaling and localized formatting; it must not resolve or authorize precision itself. A converted equivalent remains a separate optional quote input and may never feed financial calculations.
+
+## 14. Controlling clarification — explicit preference, direct pairs, and commerce dependency (2026-11-07)
+
+This section supersedes any earlier wording in this document that permits a customer-country preference fallback or an unapproved cross-rate fallback.
+
+### Customer display-currency selection
+
+- A converted equivalent may be requested only when the customer has explicitly selected a display currency in SWENETR.
+- Do not infer or auto-select that currency from country, IP address, shipping/billing address, device language, browser locale, or UI language. A stored country-to-currency mapping is not a substitute for the explicit preference.
+- If no explicit preference exists, show the canonical merchant price only.
+- The display preference is presentation state. It must never select or change product/deal currency, checkout currency, legal place-of-sale currency, commission currency, or payout currency.
+
+### Provider-pair method
+
+- The default eligible quote is a direct pair published by one identified provider, for which the exact pair and intended commercial display use have documented rights clearance.
+- Do not pivot through EUR/USD, blend providers, invert a quote, or derive a cross-rate by default. Inverse or derived methods require their own documented rights/method approval and explicit owner authorization before implementation.
+- If the exact direct pair is unavailable, stale, unsupported, unattributed, or not rights-cleared, omit the equivalent and show the original price only.
+- A Frankfurter API response is not itself proof that all underlying observations in a blend are cleared. Do not enable blended output by default.
+
+### Dependency separation
+
+There are two distinct future capabilities and gates:
+
+1. **Foreign-currency product/deal support:** requires a separately approved transaction-currency policy, licensed authoritative precision registry, immutable product/order precision provenance, forward-only database migration, and populated-database tests. The existing EGP-only product/order/commission guards remain active until all those gates close.
+2. **Indicative display equivalent:** requires an explicitly selected customer display currency, an isolated display-only quote/read model, a rights-cleared direct provider pair, source attribution, freshness policy, and proof of zero financial side effects.
+
+The second capability cannot create the first. A display quote must never make an otherwise unsupported foreign-currency product listable, orderable, payable, or commission-eligible. Conversely, once a foreign original price is independently precision-approved and supported, missing FX must not hide that original price; it only removes the optional converted equivalent.
+
+No schema, product/order guard, provider, quote cache, preference field, currency activation, financial record, or deployment is authorized by this clarification.
