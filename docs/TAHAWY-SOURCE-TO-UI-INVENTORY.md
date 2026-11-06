@@ -1,0 +1,67 @@
+# TAHAWY source-to-UI inventory
+
+**Audit date:** 2026-11-06  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Status:** Source inspection completed for the listed paths; full runtime/API integration remains unverified. This document records current repository evidence, not authorization to activate conversion, issuance, settlement, or payout.
+
+## 1. Arithmetic and denomination contracts
+
+| Layer | Current source | Observed contract | Boundary |
+|---|---|---|---|
+| TAHAWY unit | `src/lib/commerce/tahawy-units.ts` | Exact `bigint`; 100,000,000 TAHAWY per smallest currency minor unit; `tahawy-subunit-v1` | Currency identity must travel with the amount; unlike currency contexts cannot be added |
+| Commission TAHAWY | `src/lib/commerce/commission-tahawy.ts` | 2.5% exact gross commission; 50/20/20/10 split; arbitrary-precision remainder conservation | Calculation helper only; no wallet credit |
+| Aggregation planning | `src/lib/commerce/tahawy-aggregation.ts` | Keeps separate route totals and groups by source currency + minor digits; contains a 100,000,000-per-planned-SWENETR expression | The SWENETR denomination is unresolved. This expression is planning-only and cannot determine an operational threshold or balance |
+| Wallet policy | `docs/TAHAWY-SWENETR-WALLET-CORE.md` | Separate account ledgers; no buying/selling; no active SWENETR issuance or cash settlement | The 100,000,000 TAHAWY-per-SWENETR assumption is explicitly superseded |
+
+## 2. Persisted source and destination ledgers
+
+| Table / migration | Stored facts | Status and controls |
+|---|---|---|
+| `commission_component_accruals` — migration 0068 | Four component rows per allocation: project, referral tree, transaction referral, Association; exact TAHAWY decimal text, currency, rule version, allocation/order IDs, idempotency key | Fulfillment writes held accruals; insert must match immutable allocation snapshot; immutable facts and no-delete guard |
+| `association_reward_tahawy` — migration 0069 | Merchant, matched product, exact TAHAWY, currency, rule version, eligibility snapshot | Requires verified same-product Association eligibility; held by default; payout insert/update blocked |
+| `budget_surplus_tahawy_entries` — migration 0068 | Exact TAHAWY surplus amount, allocation, component, currency, reason, idempotency key | Separate owner-side surplus ledger; immutable/no-delete; not an account wallet or aggregation book |
+| `tahawy_aggregation_book_entries` — migration 0072 and guards 0074–0080, 0116–0119 | Account owner, claim/reversal, route choice, source entitlement identity, exact TAHAWY, original source amount/currency/minor digits, optional FX evidence, policy version and idempotency | Append-only; one claim per source entitlement; claim must match beneficiary, amount, currency and fulfilled order; source must be held; claimed source cannot also progress to payable; reversal must exactly compensate the claim |
+| Future SWENETR wallet / issuance ledger | No dedicated persisted wallet balance or issuance ledger was identified in the migration inventory | Not implemented; denomination unresolved; issuance prohibited |
+| Direct live-currency settlement ledger for aggregation | No complete account-holder settlement writer was identified in this audit | Not implemented; no cash transfer or settlement is authorized |
+
+## 3. Server API path
+
+File: `src/lib/api/commerce.functions.ts`.
+
+- Fulfillment calculates the four exact commission TAHAWY components and writes four `commission_component_accruals` rows as `held` in the atomic order-fulfillment batch.
+- Association rewards and fractional Association TAHAWY remainder are written to their separate ledgers; the owner Budget Surplus reader returns exact TAHAWY strings without SQLite numeric aggregation.
+- `getMyTahawyAggregationLedgerStatus` is authenticated and account-scoped. It groups the aggregation book by source currency and minor digits, rejects rows with unhandled FX provenance, marks planned SWENETR arithmetic as planning-only, and hardcodes `choiceThresholdReached: false`, `issuanceEnabled: false`, `liveCurrencySettlementEnabled: false`, and `marketTradingEnabled: false`.
+- `recordMyTahawyAggregationChoice` derives source ownership and financial facts server-side, accepts only held entitlements attached to fulfilled orders, and records an append-only claim. It explicitly rejects `direct_live_currency`; it does not issue SWENETR or transfer cash.
+- The current write handler only accepts EGP and sets `sourceMinorDigits = 2`. This is fail-closed behavior, not multi-currency support. It must not be generalized until authoritative currency precision metadata is available.
+- The current aggregation schema and writer support only `association_reward_tahawy` and `referral_tree_reward` source types. They do not yet support direct claims from `commission_component_accruals` or `transaction_referral_rewards`. Whether all four commission components are eligible for future aggregation requires a source-eligibility mapping and must not be inferred from the existence of those ledgers.
+
+## 4. UI and read-model inventory
+
+- `src/routes/dashboard.tsx` contains no TAHAWY aggregation or wallet consumer in the inspected source.
+- `src/routes/developer.tsx` exposes owner-only Budget Surplus reporting, including a separate exact-text view of `budget_surplus_tahawy_entries`. It is not an account wallet and must not be repurposed as one.
+- No user-facing call site for `getMyTahawyAggregationLedgerStatus` or `recordMyTahawyAggregationChoice` was identified in the inspected route files. The API functions are not evidence of a working wallet UI.
+- No separate SWENETR wallet UI or account balance read model was identified.
+
+## 5. Gaps, ordered by dependency
+
+1. **P0-A — typed currency provenance:** replace the EGP/2-digit write restriction only after the authoritative currency precision registry is approved, available in the Worker runtime, and tested. Preserve source currency and precision on every entry; do not combine unlike contexts.
+2. **P0-A — source entitlement coverage:** define which of the four commission components and which referral/Association reward ledgers are eligible for the future aggregation book. The present schema supports only Association and registration-tree reward sources. Keep project share and transaction-referral eligibility unresolved until mapped to owner-approved policy.
+3. **P0-A — FX-aware read model:** current status reader fails closed when FX provenance exists. Define how exact original-currency amounts, quote evidence, and reversals are grouped and displayed before accepting FX-bearing claims.
+4. **P0-B — mutually exclusive choice:** a source claim is unique and held, but the account-level direct-live-currency choice is explicitly rejected and no threshold-level decision record or settlement writer exists. Design a separate account-level decision/claim contract before any cash route.
+5. **P0-C — restricted backing / future SWENETR ledger:** absent. Do not add issuance, valuation, backing, redemption, conversion fee, or cash movement until denomination, FX, legal/accounting, and explicit owner activation gates are resolved.
+6. **P3 — user UI:** no wallet screen is connected. Build only after P0 source, currency, claim, and read-model contracts are complete; never display planned units as spendable SWENETR.
+
+## 6. Required regression evidence before advancing
+
+- Mixed source currencies and differing minor-digit contexts remain separate.
+- Unknown or changed precision metadata fails closed without altering existing entries.
+- Source ownership, exact amount/currency, fulfilled-order status, held status, and source type are verified.
+- Concurrent claims, same-key replay, conflicting-key replay, duplicate source claims, reversal, and source reversal compensation are atomic and idempotent.
+- A source cannot be claimed into aggregation and simultaneously released through reward settlement.
+- FX-bearing entries cannot be silently omitted from balances; stale/missing/mismatched FX evidence fails closed.
+- Aggregation never writes Budget Surplus, never changes live-currency wallets, never issues SWENETR, and never pays out.
+- Cross-account reads/writes are rejected; the future UI is account-scoped and cannot trust client-supplied owner IDs.
+
+## 7. Evidence boundary
+
+This inventory is based on repository source, migration, and test inspection. Existing unit/schema tests and successful CI do not establish production D1 behavior, live wallet availability, legal readiness, cash settlement, or issuance. No production data was changed, no deployment occurred, and no money moved during this audit.
