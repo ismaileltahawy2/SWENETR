@@ -744,3 +744,43 @@ Inspected `src/lib/commerce/tahawy-aggregation.ts` and migrations 0155–0157.
 Extend the TAHAWY context grouping input and output with a precision release identity only when a legally cleared, immutable release is available. Prove that claims and reversals with identical currency and digits but different release IDs remain separate, and that exact release-matched reversals remain valid. Preserve the current non-issuing helper contract and the independent 0155–0157 referral guards.
 
 **Status:** runtime helper and current referral-policy migrations inspected; documentation-only. No runtime code, migration, test, registry, or TAHAWY issuance behavior changed.
+
+
+## 29. Commission allocation, stockout attribution and populated referral-upgrade test audit — 2026-11-07
+
+Inspected `tests/commission-allocation.test.ts`, `tests/stockout-route-referral-attribution.test.ts`, `src/lib/commerce/commission-allocation.ts`, `src/lib/commerce/stockout-route-referral-attribution.ts`, `tests/referral-settlement-populated-upgrade.test.ts`, and the relevant portions of `tests/tahawy-aggregation-book.test.ts`.
+
+### Commission arithmetic boundary
+
+- The pure commission helper uses integer minor units, computes the approved 250 basis-point gross-sale commission, and apportions the four components with largest-remainder conservation and deterministic tie order.
+- Tests cover conservation, safe-integer boundaries, and the 50/20/20/10 component split. These are arithmetic tests, not currency-authority tests: the helper receives an already expressed minor-unit amount and has no authenticated currency precision release input.
+- Keep precision resolution outside this pure arithmetic helper. Before a future foreign-currency order reaches it, the order snapshot must already have passed the active precision-release validation and must preserve that tuple through allocation.
+
+### Horizontal stockout attribution boundary
+
+- The attribution helper consumes an ordered journey-hop snapshot, validates contiguous handoffs, canonical product identity and manufacturing year, rejects product/merchant cycles, and emits only each hop's origin merchant as a horizontal referrer.
+- The final receiving/executing merchant is intentionally excluded. The helper allows one to four persisted hops (the original route plus up to three reroutes) and accepts only the declared terminal route states.
+- Its tests cover prior-referrer attribution, final-merchant exclusion, invalid ordering, cycles, mismatched handoffs and excessive route length. This is pure attribution from supplied journey rows; it does not itself prove that those rows were persisted immutably, that the route was authorized, or that a reward reserve is eligible.
+- Preserve the user's merchant-only horizontal policy: no horizontal customer attribution. Keep route persistence, reward eligibility/hold, and eventual settlement as separate controls.
+
+### Populated referral reserve upgrade boundary
+
+- The populated-upgrade test seeds a fulfilled EGP order, its commission allocation, a held referral reserve and an existing Budget Surplus entry before applying migrations 0121–0123.
+- It verifies historical reserve/surplus facts survive, reason-scoped remainder entries are bounded, duplicate reasons are rejected, and aggregate referral-pool accounting cannot exceed the allocation.
+- The fixture has no minor-digit or precision-release identity. It therefore proves reserve conservation and populated-upgrade compatibility, not full precision provenance across reserve, settlement, reclassification or Surplus.
+
+### TAHAWY aggregation-book boundary
+
+- The populated SQLite suite verifies claims require a fulfilled source order and held source entitlement, beneficiary and exact amount/currency context must match, claim/reversal is immutable and idempotently unique, and reversal must match the original source amount, currency and minor digits.
+- Association and referral source fixtures are EGP-based and the aggregation-book row has no precision release ID. Existing exactness is therefore limited to the recorded currency/digits and legacy FX metadata; it cannot distinguish two authenticated precision releases for the same currency and digit count.
+- A future release-aware claim must copy the release identity from the immutable source allocation and require exact release equality on reversal. It must not infer a release from current registry data or from Intl/CLDR.
+
+### Required future acceptance additions
+
+1. Add a release-aware commission input contract at the order/allocation boundary, while keeping the arithmetic helper pure and integer-only.
+2. Extend horizontal route persistence/attribution tests to prove the immutable hop snapshot is the one used for reserve attribution, and that the final executing merchant and all customers remain excluded from horizontal rewards.
+3. Extend populated referral reserve upgrade tests to preserve legacy rows as explicitly unknown precision provenance, then prove a legally cleared and owner-activated release tuple is propagated to reserve, settlement, reclassification and Surplus children.
+4. Extend TAHAWY claim/reversal tests so equal currency/digits with different release IDs cannot net, while exact release-matched reversals continue to work.
+5. Retain current conservation, route-cycle, source-status, immutable-history, idempotency and 250bp/50-20-20-10 regression assertions unchanged.
+
+**Status:** source and test boundaries inspected; gaps recorded for the authorized precision-registry implementation phase. Documentation-only; no runtime code, test, schema, migration, referral policy, FX provider or currency activation changed.
