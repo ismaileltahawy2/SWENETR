@@ -626,3 +626,25 @@ These migrations do **not** yet enforce a currency precision release identity or
 - Add child-family tests for reserves, all accrual/reward types, settlement/reclassification, Surplus and TAHAWY, plus `PRAGMA foreign_key_check` and trigger/index survival after populated upgrades.
 
 **Status:** existing migration guard scope verified from SQL source. Documentation-only audit; no schema, writer, or financial behavior changed.
+
+
+## 24. Branch-tip migration inventory and ordering constraints — 2026-11-07
+
+Read the actual `migrations/` directory from branch `fix/commission-reserve-terminal-states` at the current branch tip. The directory contains 147 SQL migration files; the highest numbered migrations are 0153 through 0157. The next unused numeric migration slot is therefore 0158, subject to rechecking the branch tip immediately before any future migration is authored.
+
+### Filename ordering findings
+
+- Migration filenames are sorted lexicographically by the populated-upgrade test harness before application.
+- Several numeric prefixes are reused by distinct files: 0116 (2 files), 0117 (2), 0118 (3), 0119 (2), 0122 (2), and 0123 (2). Their actual filename suffixes determine lexicographic order in that harness; the numeric prefix alone is not a unique migration identity.
+- The sequence moves from 0136 to 0153, leaving 0137–0152 unused at this branch tip. Do not fill a historical gap merely for visual continuity; use the next number after the actual maximum and preserve the established runner behavior.
+- Existing migration tests use a numeric-prefix cutoff and lexicographic filename sorting. Any new test that targets a migration boundary must account for every file sharing that prefix, rather than assuming one file per number.
+
+### Implications for the precision-registry plan
+
+1. Do not author a migration using a reused prefix or a backfilled gap. If and when legal and owner gates are satisfied, start from 0158 after a fresh branch-tip inventory.
+2. Before splitting the registry rollout across multiple files, ensure each file has a unique, strictly increasing prefix and that intermediate states are safe to deploy independently.
+3. Extend the migration harness to assert the complete ordered filename list and to reject duplicate numeric prefixes for future migrations, while retaining compatibility with the already-existing historical duplicates.
+4. Add explicit boundary tests around 0153, 0154, 0155, 0156 and 0157; the precision changes must preserve the buyer-paid 250bp snapshot and the current referral-channel rule version guards.
+5. The migration count and next-slot observation are branch-specific, not a permanent reservation. Recompute before implementation; do not create or reserve 0158 now.
+
+**Status:** branch-tip migration inventory and filename-order behavior inspected; documentation-only. No migration file, migration runner, schema, or runtime code changed.
