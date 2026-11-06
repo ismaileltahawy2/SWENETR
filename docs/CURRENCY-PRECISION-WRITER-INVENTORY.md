@@ -668,3 +668,21 @@ The merchant dashboard, public catalogue, and owner Budget Surplus read paths no
 - Add tests proving EGP order snapshot → allocation → all derived ledgers retain one currency/precision context, plus mixed-context rejection and historical immutability. Do not enable multi-currency order creation or aggregation.
 
 **P0-A task 2 status:** source-to-ledger mapping materially advanced; repository-wide enumeration, CI artifact readback, registry authority/licensing, and immutable source-time precision contract remain OPEN. No source, schema, arithmetic, or financial behavior was changed by this audit.
+
+
+### Repository-wide TypeScript call-graph pass — 2026-11-06 (continued)
+
+The follow-up pass covered the complete src/ and scripts/ path inventory (202 tracked TypeScript/TSX/JavaScript-module files identified from the recursive branch tree), then inspected the commerce, FX, referral, and TAHAWY modules most likely to own financial writes. This is a targeted source call-graph pass, not a claim that every one of the 202 files was opened individually.
+
+**Application call sites established from src/lib/api/commerce.functions.ts:**
+
+- majorToMinorUnits is used only by createProduct validation and its insert. Both hardcode EGP and two digits; the product row stores price_minor and currency='EGP'.
+- resolveFulfilledOrderReportingConversion is the only application API call into the reporting FX conversion service. It is merchant-authenticated and loads an owned fulfilled order before passing the immutable order amount/currency and a selected rate-snapshot ID.
+- No direct application call to getCurrencyMinorDigits, calculateTargetMinorUnits, persistCurrencyConversion, or the legacy convertCurrencyViaGoldReference / convertTahawyViaGoldReference helpers was found outside the reporting conversion service/writer chain.
+- The gold-reference and TAHAWY FX modules are pure arithmetic/evidence helpers in the inspected source tree; their precision digits are caller-supplied inputs. They do not themselves load authoritative metadata or persist settlement.
+- No INSERT writer for exchange_rate_snapshots or currency_conversions was found in commerce.functions.ts; the API reads a pre-existing rate snapshot and writes only a reporting conversion. The source and approval lifecycle of rate snapshots therefore remains a separate unresolved provenance question, not evidence of a currency registry.
+- The runtime currency helper is consequently isolated to reporting/comparison conversion. It must not be reused as the source of precision for order placement, commission allocation, referral entitlement, TAHAWY, or cash settlement.
+
+**Precision safety finding:** the checked-in 18-case diagnostic vector records several source/runtime disagreement cases in the existing audit. Since getCurrencyMinorDigits currently returns the runtime ICU/Intl result, a supported code whose runtime digits disagree with the diagnostic source vector can produce an incorrectly scaled reporting amount. This is not a cash-settlement path, but it is still a reporting-integrity risk. The current vector is based on the retained user-supplied List One artifact and has not been byte-authenticated against a fresh SIX origin download or cleared for redistribution. Do not turn the vector into a production registry or hard-coded accounting authority.
+
+**Required disposition:** keep the reporting FX feature explicitly non-settlement; do not widen it or reuse its precision helper in financial ledgers. Before changing behavior, determine whether the owner wants reporting conversions disabled for non-EGP target currencies until a licensed, versioned precision authority is approved. Until that decision and provenance gate are closed, treat cross-currency reporting precision as unverified and never use it to move money.
