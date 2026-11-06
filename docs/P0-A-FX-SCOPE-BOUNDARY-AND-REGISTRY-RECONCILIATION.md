@@ -110,3 +110,29 @@ A targeted read of the foundational and currency-specific migrations adds import
 The database contains historical FX and gold-reference infrastructure whose comments mention reporting, settlement, and aggregation. The owner's current boundary supersedes those historical comments for new product work: no new FX conversion is to be used for commissions, financial reporting, reserves, wallets, settlement, or payout. Do not delete historical tables or rewrite prior rows. Keep legacy write paths fail-closed where already required; display-only FX, if later approved, must use a separate read-only quote model.
 
 **Scope note:** this was a targeted review of foundational and currency-specific migrations, not yet a line-by-line review of all 147 migration files. No claim is made that every migration has been exhaustively inspected.
+
+
+## 10. Close the remaining financial-reporting FX writer — 2026-11-06
+
+A deeper application-path audit found a gap between the disabled legacy server endpoint and its lower-level writer:
+
+- `src/lib/api/commerce.functions.ts` already returns a fail-closed response from the legacy `createOrderReportingConversion` endpoint.
+- However, `persistCurrencyConversion` in `src/lib/commerce/currency-conversion-writer.ts` still allowed new `purpose="reporting"` writes when the target currency was EGP. The earlier temporary guard blocked only non-EGP targets.
+- `resolveFulfilledOrderReportingConversion` could therefore still create a new EGP reporting conversion if called directly, despite the owner-approved display-only FX policy.
+
+### Corrective change
+
+- The writer now rejects every new/replayed `purpose="reporting"` write before any database lookup, regardless of target currency.
+- `purpose="comparison"` remains available for its separate explicitly requested comparison workflow; it is not financial reporting, commission, settlement, or payout.
+- Historical records remain immutable and can still be inspected through the dedicated read-only lookup. No historical row is deleted, rewritten, or reclassified.
+- Regression coverage changes the writer's normal create/retry/concurrency tests to the comparison purpose and adds/updates explicit reporting rejection coverage, including a service-level attempt to create a new EGP-target reporting conversion that must leave the table unchanged.
+- The legacy server endpoint remains fail-closed.
+
+### Verification state
+
+Code changes were committed in:
+- `72ed7cdb6b949e70b6252905e0a3875b5952ee0c` — writer guard.
+- `889d9a5756203424d58a6ed06eb96b6aae2fa6dc` — first regression-test adjustment; its CircleCI check reported failure, so it is not treated as verified.
+- `d8319f95e79ff2b57da35148b7b1fe493944413c` — corrected the non-EGP legacy-service expectation after reviewing the test path. CircleCI result is pending/not yet returned at the time of this note.
+
+No local Bun execution is claimed. No product/order currency, commission calculation, reporting data, historical row, settlement, payout, or deployment was changed.
