@@ -1,5 +1,8 @@
 # P0-A — Indicative FX Quote Provider Evaluation
 
+> **Controlling disposition (2026-11-07; supersedes earlier conditional recommendations in this research note):** no provider is selected or production-approved. The earlier Frankfurter blended-rate preference is retained only as historical technical research, not as the implementation default. The default future method is a direct provider-published pair only after rights clearance for that exact pair and intended commercial display. Do not enable blended output, inversion, pivoting, or derived cross-rates by default. ECB reuse terms do not automatically authorize transformations; CBE remains blocked pending written rights clarification. If the exact pair is unavailable, stale, unattributed, or not rights-cleared, display only the original merchant price. The customer must explicitly select a display currency; never infer it from locale, country, IP, address, or device language. No provider, preference, ingestion, cache, or converted display is active. Existing EGP-only product/order guards remain unchanged.
+
+
 Date: 2026-11-07  
 Status: Research only; no provider is activated.
 
