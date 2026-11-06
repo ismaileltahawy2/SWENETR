@@ -16,9 +16,9 @@ function source(overrides: Partial<VerifiedReferralSettlementAttribution> = {}):
     allocationReferralShareMinor: 40,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
-    rootToLeafUserIds: ["customer-root", "customer-leaf"],
-    ancestryEdgeIdsRootToLeaf: ["customer-edge-1", "customer-edge-2"],
-    ancestryRuleVersions: ["tree-v1", "tree-v1"],
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
     sellerMerchantId: "merchant-a",
     merchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: ["merchant-root", "merchant-leaf"], edgeIdsRootToLeaf: ["merchant-edge-1", "merchant-edge-2"], ruleVersions: ["tree-v1", "tree-v1"] },
@@ -26,7 +26,7 @@ function source(overrides: Partial<VerifiedReferralSettlementAttribution> = {}):
     eligibleMerchantIds: [],
     routeIds: [],
     routeParticipants: [],
-    hasRegistrationAttribution: true,
+    hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: false,
     ...overrides,
@@ -38,7 +38,6 @@ function planFor(attribution: VerifiedReferralSettlementAttribution) {
     allocationReferralShareMinor: attribution.allocationReferralShareMinor,
     referralTreeShareMinor: attribution.referralTreeShareMinor,
     transactionReferralShareMinor: attribution.transactionReferralShareMinor,
-    verifiedCustomerRootToLeafUserIds: attribution.rootToLeafUserIds,
     verifiedMerchantAncestries: attribution.merchantAncestries.map((item) => ({
       merchantId: item.merchantId,
       rootToLeafUserIds: item.rootToLeafUserIds,
@@ -47,27 +46,22 @@ function planFor(attribution: VerifiedReferralSettlementAttribution) {
   });
 }
 
-test("exact TAHAWY tree distribution mirrors independent customer and merchant paths", () => {
+test("exact TAHAWY tree distribution is merchant-only and preserves the full vertical pool", () => {
   const attribution = source({ referralTreeShareMinor: 101, allocationReferralShareMinor: 101, transactionReferralShareMinor: 0 });
   const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
   const plan = planFor(attribution);
   const result = buildReferralTreeTahawyPlan({ poolTahawy: 101n, plan, snapshot });
 
-  expect(result.customerSideTahawy).toBe(50n);
-  expect(result.merchantSideTahawy).toBe(50n);
-  expect(result.fractionalRemainderTahawy).toBe(1n);
+  expect(result.customerSideTahawy).toBe(0n);
+  expect(result.merchantSideTahawy).toBe(101n);
+  expect(result.fractionalRemainderTahawy).toBe(0n);
   expect(result.unearnedTahawy).toBe(0n);
   expect(result.surplusReason).toBe("fractional_settlement_remainder");
-  expect(result.beneficiaries.reduce((sum, item) => sum + item.amountTahawy, 0n)).toBe(100n);
-  expect(result.beneficiaries).toEqual([
-    { userId: "customer-leaf", amountTahawy: 33n },
-    { userId: "customer-root", amountTahawy: 17n },
-    { userId: "merchant-leaf", amountTahawy: 33n },
-    { userId: "merchant-root", amountTahawy: 17n },
-  ]);
+  expect(result.beneficiaries.reduce((sum, item) => sum + item.amountTahawy, 0n)).toBe(101n);
+  expect(result.beneficiaries.map((item) => item.userId)).toEqual(["merchant-leaf", "merchant-root"]);
 });
 
-test("one active side receives the complete exact TAHAWY pool", () => {
+test("verified merchant ancestry receives the complete exact TAHAWY pool", () => {
   const attribution = source({
     referralTreeShareMinor: 80,
     allocationReferralShareMinor: 80,
@@ -114,4 +108,34 @@ test("positive minor-unit beneficiary cannot receive a zero TAHAWY entitlement",
   const plan = planFor(attribution);
   expect(() => buildReferralTreeTahawyPlan({ poolTahawy: 0n, plan, snapshot }))
     .toThrow(/zero TAHAWY/);
+});
+
+
+test("TAHAWY planner rejects injected customer ancestry or customer entitlement", () => {
+  const attribution = source({ referralTreeShareMinor: 80, allocationReferralShareMinor: 80, transactionReferralShareMinor: 0 });
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
+  const plan = planFor(attribution);
+  const forgedCustomerSnapshot = {
+    ...snapshot,
+    ancestry: {
+      userIds: ["customer-referrer"],
+      edgeIds: ["customer-edge"],
+      ruleVersions: ["tree-v1"],
+    },
+  };
+  expect(() => buildReferralTreeTahawyPlan({
+    poolTahawy: 1000n,
+    plan,
+    snapshot: forgedCustomerSnapshot,
+  })).toThrow(/customer referral ancestry and TAHAWY entitlements are not eligible/);
+
+  const forgedCustomerPlan = {
+    ...plan,
+    customerTreeShareMinor: 1,
+  };
+  expect(() => buildReferralTreeTahawyPlan({
+    poolTahawy: 1000n,
+    plan: forgedCustomerPlan,
+    snapshot,
+  })).toThrow(/customer referral ancestry and TAHAWY entitlements are not eligible/);
 });

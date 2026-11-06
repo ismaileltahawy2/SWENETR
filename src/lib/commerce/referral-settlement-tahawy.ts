@@ -25,39 +25,34 @@ export type ReferralTreeTahawyPlan = {
  */
 export function buildReferralTreeTahawyPlan(input: {
   poolTahawy: bigint;
-  plan: Pick<ReferralSettlementPlan, "customerTreeShareMinor" | "merchantTreeShareMinor" | "treeSurplusMinor" | "merchantTreePaths" | "treeBeneficiaryAggregates">;
+  plan: Pick<ReferralSettlementPlan, "customerTreeShareMinor" | "customerTreeRewards" | "merchantTreeShareMinor" | "treeSurplusMinor" | "merchantTreePaths" | "treeBeneficiaryAggregates">;
   snapshot: ReferralSettlementAttributionSnapshot;
 }): ReferralTreeTahawyPlan {
   const { poolTahawy, plan, snapshot } = input;
   if (typeof poolTahawy !== "bigint" || poolTahawy < 0n) {
     throw new RangeError("poolTahawy must be a non-negative bigint");
   }
-  const customerIds = snapshot.ancestry.userIds;
-  const merchantPaths = plan.merchantTreePaths;
-  const hasCustomer = customerIds.length > 0;
-  const hasMerchant = merchantPaths.length > 0;
-  let customerSideTahawy = 0n;
-  let merchantSideTahawy = 0n;
-  let fractionalRemainderTahawy = 0n;
-  let unearnedTahawy = 0n;
-
-  if (hasCustomer && hasMerchant) {
-    customerSideTahawy = poolTahawy / 2n;
-    merchantSideTahawy = poolTahawy / 2n;
-    fractionalRemainderTahawy += poolTahawy - customerSideTahawy - merchantSideTahawy;
-  } else if (hasCustomer) {
-    customerSideTahawy = poolTahawy;
-  } else if (hasMerchant) {
-    merchantSideTahawy = poolTahawy;
-  } else {
-    unearnedTahawy = poolTahawy;
+  if (plan.customerTreeShareMinor !== 0 || plan.customerTreeRewards.length !== 0
+    || snapshot.ancestry.userIds.length !== 0
+    || snapshot.ancestry.edgeIds.length !== 0
+    || snapshot.ancestry.ruleVersions.length !== 0
+    || plan.treeBeneficiaryAggregates.some((aggregate) =>
+      aggregate.pathContributions.some((path) => path.pathKind !== "merchant" || path.merchantId === null),
+    )) {
+    throw new RangeError("customer referral ancestry and TAHAWY entitlements are not eligible");
   }
+
+  const merchantPaths = plan.merchantTreePaths;
+  const hasMerchant = merchantPaths.length > 0;
+  const customerSideTahawy = 0n;
+  const merchantSideTahawy = hasMerchant ? poolTahawy : 0n;
+  let fractionalRemainderTahawy = 0n;
+  const unearnedTahawy = hasMerchant ? 0n : poolTahawy;
 
   const amountsByPath = new Map<string, bigint>();
   const beneficiaryTotals = new Map<string, bigint>();
   const addPath = (
-    pathKind: "customer" | "merchant",
-    merchantId: string | null,
+    merchantId: string,
     userIds: readonly string[],
     pathPool: bigint,
   ) => {
@@ -66,13 +61,11 @@ export function buildReferralTreeTahawyPlan(input: {
       throw new Error("non-empty verified TAHAWY path unexpectedly left an undistributed amount");
     }
     for (const share of distributed.shares) {
-      const key = JSON.stringify([pathKind, merchantId ?? "", share.userId, share.depthFromRoot]);
+      const key = JSON.stringify(["merchant", merchantId, share.userId, share.depthFromRoot]);
       amountsByPath.set(key, share.amountTahawy);
       beneficiaryTotals.set(share.userId, (beneficiaryTotals.get(share.userId) ?? 0n) + share.amountTahawy);
     }
   };
-
-  if (hasCustomer) addPath("customer", null, customerIds, customerSideTahawy);
 
   if (hasMerchant) {
     const eachPathTahawy = merchantSideTahawy / BigInt(merchantPaths.length);
@@ -82,7 +75,7 @@ export function buildReferralTreeTahawyPlan(input: {
       if (!ancestry || ancestry.userIds.length === 0) {
         throw new RangeError("merchant tree plan path must exist in the immutable attribution snapshot");
       }
-      addPath("merchant", path.merchantId, ancestry.userIds, eachPathTahawy);
+      addPath(path.merchantId, ancestry.userIds, eachPathTahawy);
     }
   }
 
