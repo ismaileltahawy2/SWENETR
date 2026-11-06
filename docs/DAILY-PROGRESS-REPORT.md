@@ -830,3 +830,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Read the migration test fixture and SQLite route-snapshot tests directly. The path fixture applies all numbered migrations in sorted order and asserts customer path inserts are rejected; the v2 SQLite suite exercises sequential route evidence and rejection of malformed/reordered snapshots. This is exact-head CI evidence, not production D1 verification.
 - Recomputed the uploaded List One candidate: 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; XML parse success; 280 rows; EGP 818/2. Official normalized-row corroboration exists, but raw-byte equivalence and commercial reuse permission remain open.
 - P0-A Stage 0 remains in progress. No currency release, migration, seed, activation, historical backfill, production financial writer change, payout, reserve release, merge, or deployment occurred.
+
+
+## 2026-11-06 — customer-referral exclusion database guard tests
+
+- Added a v2 settlement snapshot regression that injects non-empty customer ancestry and asserts the 0153 database guard rejects the insert.
+- Added a migration-level regression that attempts to create an aggregate referral reward for a customer-role beneficiary and asserts rejection by the verified merchant-ancestry guard.
+- Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`.
+- Existing merchant-only path tests and v2 ordered route evidence tests remain in place. These tests are covered by the exact-head configured CI run; they are not production D1 verification.
+- No historical financial records, payout, reserve release, production migration, merge, or deployment occurred.

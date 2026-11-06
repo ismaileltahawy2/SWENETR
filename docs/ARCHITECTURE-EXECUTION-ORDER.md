@@ -550,3 +550,8 @@ A later exact-head recursive tree audit and direct file read confirm that `0154_
 - Focused migration test fixtures apply every numbered SQL migration in sorted order. The customer-path test rejects customer contributions, and the SQLite attribution test covers accepted v2 sequential A-to-B-to-C route snapshots plus malformed/reordered route evidence. These are covered by the exact-head successful configured CI run; they are not a production deployment or live D1 verification.
 - The uploaded List One candidate's 47,491-byte size, SHA-256, XML parse, 280 rows, and EGP row were independently rechecked. Its 280 normalized rows had already been compared against official SIX endpoint content, but byte-identical official acquisition and commercial reuse permission remain unresolved.
 - P0-A Stage 0 remains in progress: repository-wide monetary writer/read-model/export/fixture reconciliation is incomplete. No currency registry release, migration, seed, activation, historical backfill, financial writer change, payout, reserve release, merge, or deployment occurred.
+
+
+## 2026-11-06 — customer-exclusion database boundary coverage
+
+The customer-only buyer policy now has direct database regression assertions in addition to resolver/snapshot tests: non-empty customer ancestry is rejected at settlement snapshot insertion, customer-role aggregate beneficiaries are rejected, and customer path rows are rejected. The exact branch head `d8cf756c964de0c277dbc124d368bbfa54782320` reports CircleCI success. This closes those branch-level regression gaps only; production D1 verification and all separate financial release/merge gates remain open.

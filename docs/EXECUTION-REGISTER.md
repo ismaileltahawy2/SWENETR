@@ -3931,3 +3931,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Re-read the customer-path migration fixture: it applies all numbered migrations in sorted order and rejects customer path contributions. Re-read the v2 attribution SQLite fixture: it exercises the sequential A-to-B-to-C route snapshot against the database guard, including malformed and reordered evidence. Exact-head CI covers these tests.
 - Recomputed the uploaded List One candidate integrity evidence: 47,491 bytes, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, successful XML parse, 280 records, EGP 818/2. This remains a checksum-identified candidate corroborated by normalized official endpoint rows, not a byte-authenticated official download.
 - P0-A remains partially complete. No currency release, migration, seed, activation, backfill, financial writer change, payout, reserve release, merge, or deployment occurred.
+
+
+## 2026-11-06 — customer referral exclusion database regression coverage
+
+- Added a direct database-boundary assertion in `tests/referral-settlement-attribution-sqlite.test.ts`: a valid v2 sequential route snapshot is rejected when customer registration ancestry is injected into the legacy ancestry slot.
+- Added a direct role-boundary assertion in `tests/referral-tree-path-contributions-migration.test.ts`: a customer-role account cannot be inserted as an aggregate referral-tree beneficiary, even when a matching reserve reclassification row is supplied.
+- Existing tests continue to reject customer path contributions and validate merchant-only path contributions. The migration fixture applies the full numbered SQL chain in sorted order, including 0153 and 0154.
+- Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`.
+- These are branch SQLite/migration regression tests; they do not establish production D1 migration or live payout readiness. No historical rows or balances changed.

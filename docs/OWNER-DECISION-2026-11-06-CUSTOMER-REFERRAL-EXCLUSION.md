@@ -25,4 +25,15 @@
 
 ## Status
 
-**DECISION RECORDED — IMPLEMENTATION NOT YET VERIFIED.** The current settlement branch still contains customer-ancestry planning/snapshot logic. No code, migration, or test is represented as changed by this decision record.
+**DECISION RECORDED — BRANCH IMPLEMENTATION PRESENT; EXACT-HEAD CI VERIFIED; PRODUCTION NOT VERIFIED.** The implementation evidence below supersedes the initial unimplemented checkpoint. The branch remains Draft and unmerged; no production migration, historical financial rewrite, payout, reserve release, or deployment has occurred.
+
+
+## Implementation and regression evidence — 2026-11-06
+
+- Runtime referral attribution no longer loads customer registration ancestry as a commission-bearing input. The versioned settlement snapshot keeps the legacy customer ancestry slot explicitly empty; the builder rejects customer ancestry evidence.
+- The vertical registration-referral tree is merchant-only. The resolver and migration guard enforce merchant-role beneficiaries within verified merchant ancestry.
+- Horizontal transaction referral evidence remains tied to the full ordered merchant route for the fulfilled order. The existing v2 A→B→C database-guard test verifies accepted route evidence and rejects forged, missing, reordered, unrelated-order, wrong-allocation, and wrong-chain evidence.
+- Migration 0153 enforces empty customer ancestry on new settlement snapshots, merchant-role/verified-merchant-ancestry beneficiaries, and merchant-only path contribution rows. Migration 0154 updates the v2 attribution snapshot guard introduced in 0149; both are present and complementary.
+- Added direct SQLite regression coverage: an otherwise valid v2 route snapshot is rejected if a caller injects customer ancestry; customer path contribution inserts are rejected; and a customer-role aggregate referral beneficiary is rejected at the database boundary.
+- Exact PR #72 head `d8cf756c964de0c277dbc124d368bbfa54782320`: CircleCI `ci/circleci: verify = success`. This verifies the configured branch checks, not production D1 behavior.
+- No historical rows were rewritten or reallocated. The branch remains Draft and unmerged; no payouts, clawbacks, reserve releases, production migrations, or deployments were performed.
