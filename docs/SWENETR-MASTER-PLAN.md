@@ -803,3 +803,10 @@ Implementation audit found only customer registration ancestry and horizontal me
 The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
 
 Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
+
+
+## P0-A — FX and gold source selection checkpoint — 2026-11-06
+
+The technical source recommendation is recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`: Xe Currency Data API is the preferred candidate for a no-cost, bounded reference-rate evaluation; CBE's official exchange-rate series is the Egyptian reference candidate; LBMA Gold Price is licence-gated; Open Exchange Rates is a comparison candidate whose free plan is not assumed eligible for business software. This is a candidate architecture, not a production source approval and not proof of relative accuracy.
+
+No provider account, API key, licence, paid plan, snapshot-ingestion writer, registry seed, or financial integration has been created. The existing non-EGP reporting target restriction remains active. Reference FX is not settlement FX. The historic deal-local → gold → cross-rate fallback decision is preserved and not silently changed; its implementation safety requires a separate explicit review.

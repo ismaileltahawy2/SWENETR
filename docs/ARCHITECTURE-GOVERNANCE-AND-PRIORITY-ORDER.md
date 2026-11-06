@@ -194,3 +194,12 @@ The approved non-EGP reporting-target restriction is implemented in the reportin
 Evidence records: `docs/P0-A-NON-EGP-REPORTING-GUARD.md` and `docs/P0-A-FX-SNAPSHOT-INGESTION-AUDIT.md`.
 
 **Next dependency:** identify the real operational ingestion/import/approval path for exchange-rate and gold-reference snapshots, including provider authentication, trusted server-controlled allowlist configuration, source response evidence/digest, precision metadata release, and owner review. The inspected application API has no snapshot writer; the FX source allowlist/evidence helpers are not wired into a production ingestion caller. Do not create guessed snapshots, retrofit legacy provenance, seed a currency registry, or re-enable non-EGP reporting until this dependency and the separate dataset licensing/authority gate are resolved. No settlement or issuance activation.
+
+
+## 2026-11-06 — P0-A FX and gold source candidate strategy
+
+The next source-selection dependency is documented in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`. Use a multi-source architecture rather than treating one vendor as authoritative for all price domains: Xe is the preferred global FX reference candidate for controlled evaluation; CBE official rates are the EGP reference candidate; LBMA is a licence-gated gold benchmark; OER is a comparison candidate but its free plan is not presumed eligible for business software.
+
+This is evaluation-only. No provider is production-approved, no API credentials/accounts/licences are connected, and no paid spend is authorized. First obtain permitted real sample data and compare aligned pairs/series against explicit thresholds. Verify CBE ingestion permissions and LBMA licence requirements. Do not implement a snapshot writer or precision-registry seed until the source, legal terms, authentication, precision release and owner approval are evidenced.
+
+Keep the existing non-EGP reporting guard. Keep reference/reporting rates separate from settlement quotes. Preserve immutable history. The earlier deal-local → gold → cross-rate fallback policy is not superseded by this note; review it separately before any code change. P0 Worker/D1 and migration acceptance remains ahead of unrelated P2/P3 work, and no payout, settlement, issuance or deployment is authorized.

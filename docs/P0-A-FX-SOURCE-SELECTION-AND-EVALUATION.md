@@ -1,0 +1,87 @@
+# P0-A — FX and gold source selection / evaluation plan
+
+**Decision checkpoint:** 2026-11-06  
+**Status:** TECHNICAL CANDIDATES IDENTIFIED — NOT OWNER-APPROVED FOR PRODUCTION; NO PROVIDER CONNECTED  
+**Budget rule:** EGP 0 until a paid dependency is proven necessary and separately approved.
+
+## Executive recommendation
+
+Do not force one vendor to serve every price domain. Use separate, explicitly typed source lanes:
+
+1. **Global FX reference/reporting candidate: Xe Currency Data API.** It is the preferred first candidate for controlled evaluation because its current official documentation describes 170+ currencies, a proprietary rate blender drawing on 100+ global sources, central-bank and alternative-source endpoints, historical rates, and a separate bid/ask endpoint (currently marked beta). This is a vendor capability statement, not independent proof that Xe is the most accurate provider for SWENETR's currency pairs or use case.
+2. **Egyptian-pound reference lane: Central Bank of Egypt (CBE).** Prefer the CBE's own published official exchange-rate series as the authoritative Egyptian reference when that exact rate type is required. The CBE site separately publishes official exchange rates and average client rates with buy/sell sides. Do not conflate those series. The public pages establish publication of rates and historical-data interfaces; they do not establish a supported public API, automated-ingestion permission, or a service-level guarantee. No production API integration is authorized until the endpoint, terms, access method and update schedule are verified.
+3. **Gold benchmark lane: LBMA Gold Price, subject to licence.** It is a benchmark administered by ICE Benchmark Administration, with intellectual-property rights held by LBMA. Usage for valuation/pricing, transactions, financial products or redistribution may require a licence. Treat it as a candidate benchmark only; do not ingest, display, store, redistribute or use it in a financial calculation until the exact SWENETR use is covered in writing and cost is approved.
+4. **Secondary comparison candidate: Open Exchange Rates (OER).** It can be used as a comparison source only after plan eligibility is checked. Its own FAQ says the free plan is for personal, small-scale and open-source use and that commercial/ad-supported/business software should use a paid account. Therefore its free plan is not assumed eligible for SWENETR. Do not connect it as a production fallback on a free account.
+
+## Current official product facts checked 2026-11-06
+
+### Xe
+
+- Official product page currently lists Core at **USD 599/year** (10,000 requests/month, daily rates), Intermediate at **USD 1,799/year** (50,000/month, hourly and daily), and Prime at **USD 4,499/year** (150,000/month, 15-minute, hourly and daily). Enterprise is custom-priced.
+- Xe states its API covers 170+ currencies and precious metals and includes its proprietary rate blender; its documentation describes rates sourced and validated from 100+ providers, central banks and financial institutions.
+- Xe offers a seven-day trial. Its registration documentation says organization-email registrations receive real currency data, while personal-email registrations receive sample data. Trial availability and the applicable terms must be reconfirmed at signup.
+- **Cost decision:** no paid plan. The trial is the only permitted initial evaluation path, if an eligible organization account is available and its terms permit the intended tests.
+
+### CBE
+
+- Official pages distinguish the CBE Official Exchange Rates from Average Client Rate in EGP and publish buy/sell values and historical-data pages.
+- The public pages inspected do not prove a documented public API or permission for automated extraction/redistribution. The ingestion route must be confirmed with CBE or through a documented permitted interface before production wiring.
+
+### LBMA / ICE
+
+- LBMA states that IBA administers the LBMA Gold Price and that LBMA owns the intellectual property.
+- LBMA/ICE state that use for valuation/pricing, transactions, financial products and/or redistribution can require an appropriate licence.
+- No fee or licence category is assumed in this plan. Obtain a written quote and legal determination for SWENETR's precise display, internal storage, calculation, customer-facing and redistribution uses before any implementation.
+
+### Open Exchange Rates
+
+- The current signup page lists a free plan with hourly updates, USD base and up to 1,000 requests/month; paid Developer is USD 12/month with hourly updates and 10,000 requests/month.
+- OER's FAQ says free access is intended for personal, small-scale and open-source use and directs commercial/ad-supported/business software to a paid plan. Treat SWENETR as business software for eligibility analysis; do not rely on the free plan as production-compliant.
+
+## Data-domain separation and safety rules
+
+- **Reference/reporting FX is not settlement FX.** Xe/OER mid-market or reference rates must not authorize payment, payout, buyer charge, seller proceeds, cash conversion or financial settlement.
+- Settlement requires a distinct bank/payment-provider quote or other legally authorized source with explicit bid/ask side, amount, fees, quote timestamp, expiry, beneficiary/counterparty and replay/idempotency rules.
+- CBE official rates, CBE average client rates and Xe mid-market rates are distinct series. Persist the exact series/type; never silently substitute one for another.
+- Gold is a commodity benchmark, not a currency feed. Do not use a gold price to bridge currencies or silently implement the previously discussed gold fallback without a separately approved methodology and legal clearance.
+- The existing project fallback order (deal-local price, gold fallback #2, cross-rate #3) is preserved as historical owner-approved policy context. This proposal does **not** supersede it. Its technical and legal safety needs a separate owner decision before implementation; no code may silently change that order.
+- Every accepted snapshot must be immutable and include provider, exact product/series, source currency, target currency, rate direction, bid/ask/mid/reference type, captured/effective timestamps, timezone, raw-response digest, provider request/reference ID where available, precision-registry release, ingestion actor/job identity, approval evidence and source licence/terms version.
+- Reject unknown source, malformed values, stale data, future timestamps, mismatched currency pair, missing precision provenance, unauthenticated ingestion, and conflicting duplicate evidence. Never infer trust from a free-text source label.
+- Keep existing historical snapshots and conversions immutable. Do not backfill invented provenance or rewrite historic financial values.
+
+## Evaluation protocol — no production activation
+
+1. Confirm Xe trial eligibility and terms. Do not paste API credentials into chat; use a secret store only after the owner explicitly authorizes the connection.
+2. Retrieve a bounded, timestamp-aligned sample for a defined set of pairs and dates (at minimum USD/EGP, EUR/EGP, GBP/EGP, USD/EUR, USD/SAR), including source type and update timestamps. Obtain CBE official and average-client series separately where available.
+3. Compare like-for-like series only. Record absolute/relative deviations, missing observations, stale intervals, weekend/holiday behavior, rounding/precision, rate direction, corrections and API error behavior. Do not label one source "most accurate" without a documented benchmark dataset and acceptance thresholds.
+4. Have finance/legal review the intended use, source terms, retention, derived data, display, redistribution, jurisdiction and any licence.
+5. Test authentication, key rotation/revocation, request limits, conditional requests, retries, timeout/backoff, duplicate suppression, clock skew, tamper-evident raw evidence and fail-closed behavior in an isolated test harness.
+6. Only after evidence is accepted, design an additive ingestion/approval service and immutable snapshot schema. Include populated-database upgrade tests, malformed/stale/untrusted-source tests, concurrent duplicate ingestion tests, audit review and Worker/D1 rollback evidence.
+7. Re-enable non-EGP reporting only through a separately reviewed change with exact-head CI success and explicit approval. This plan does not lift the existing restriction.
+
+## Open gates / explicit non-actions
+
+- No Xe, CBE, LBMA or OER account has been created or connected by this work.
+- No API key, credential, subscription, licence, fee or paid service has been acquired.
+- No live provider sample has been fetched or accuracy benchmark run.
+- No FX or gold snapshot has been ingested or approved.
+- No ingestion worker, database migration, registry seed or financial writer has been implemented.
+- No historical data, balances, commissions, orders, payouts or settlement paths have been changed.
+- The temporary restriction on new non-EGP reporting conversions remains in force. EGP reporting remains under the existing guard. Settlement, payout, wallet issuance, TAHAWY/SWENETR activation and public deployment remain separately disabled.
+
+## Official references
+
+- Xe product/pricing: https://www.xe.com/platform/xecurrencydata/
+- Xe API overview: https://developers.xe.com/docs/currency-data-api
+- Xe API FAQ: https://developers.xe.com/docs/currency-data-api/faq
+- Xe trial registration: https://developers.xe.com/docs/currency-data-api/registration-overview
+- Xe authentication/usage: https://developers.xe.com/docs/currency-data-api/getting-started
+- CBE official rates: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates
+- CBE average market/client rates: https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates
+- CBE official historical data: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates/historical-data
+- LBMA Gold Price and licensing: https://www.lbma.org.uk/prices-and-data/lbma-gold-price
+- ICE IBA licensing: https://www.ice.com/iba/about
+- OER pricing: https://openexchangerates.org/signup
+- OER commercial/free-plan FAQ: https://openexchangerates.org/faq
+
+**Decision requested later:** after the evidence-only evaluation and legal review, the owner must explicitly approve any provider contract, production use, change to the historic gold fallback rule, paid spend, or reporting-guard removal.

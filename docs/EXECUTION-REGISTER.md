@@ -3009,3 +3009,20 @@ No snapshot, rate, financial record, or production data was inserted or modified
 - [ ] Scope excludes product creation, order snapshots, commissions, FX snapshot ingestion, settlement, payout, wallet balances, TAHAWY issuance, historical rewrites, and deployment.
 
 This is a temporary reporting-integrity restriction, not cancellation of multi-currency support.
+
+
+### P0-A — FX/gold provider selection and evidence plan — 2026-11-06
+
+- [x] Rechecked official Xe documentation and current product pricing. Xe is selected as the **preferred evaluation candidate**, not an approved production source: 170+ currencies, vendor-described multi-source rate blender, historical and central-bank endpoints, separate bid/ask endpoint, seven-day trial with real data requiring organization email; current Core starts at USD 599/year. No paid plan is approved.
+- [x] Identified CBE official exchange rates and Average Client Rate as separate official series. Public pages expose current/historical information, but a supported public API and automated ingestion permission were not established.
+- [x] Identified LBMA Gold Price as a benchmark administered by ICE with LBMA IP; use can require a licence. No use or cost is approved.
+- [x] Checked OER's own FAQ: free plan is intended for personal/small-scale/open-source use; business software should use paid access. OER free plan is not treated as eligible for SWENETR production.
+- [x] Added `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md` with domain separation, licensing/cost gates, sample-based evaluation protocol, immutable evidence requirements and explicit non-actions.
+- [ ] Obtain eligible Xe organization trial access only if the owner authorizes account use; credentials must not be sent in chat. No live sample or accuracy comparison has yet been performed.
+- [ ] Confirm CBE machine-readable ingestion route/permission and the exact official-vs-average-client series required.
+- [ ] Obtain written LBMA/IBA licence guidance before any benchmark use.
+- [ ] Resolve the existing gold-fallback rule separately with the owner; this source proposal does not supersede it.
+- [ ] Keep non-EGP reporting target restriction, no-settlement, no-payout, no-wallet-issuance and no-TAHAWY/SWENETR activation gates intact.
+- [ ] After evidence and licensing review, design the ingestion/approval trust boundary and additive schema; then run populated-upgrade, malformed/stale-source, duplicate/concurrency, audit and Worker/D1 rollback tests before considering production enablement.
+
+No provider was connected, no credentials or fees were acquired, no FX/gold snapshots or migrations were written, no historical records or balances were modified, and no deployment was performed.
