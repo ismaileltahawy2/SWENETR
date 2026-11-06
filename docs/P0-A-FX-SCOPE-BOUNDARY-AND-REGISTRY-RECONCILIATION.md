@@ -836,3 +836,30 @@ Re-read migrations 0018, 0052, 0073 and 0074, plus the current `currency-convers
 5. Update writer tests to prove every legacy financial-purpose write is rejected before database access. Keep historical retry/read behavior explicitly separate from write behavior.
 
 **Status:** direct SQL/application boundary mismatch confirmed from migrations and writer source. This is a documented hardening requirement; no migration or runtime behavior changed in this audit.
+
+
+## 32. Implemented legacy FX conversion write shutdown — 2026-11-07
+
+Implemented the SQL-level hardening identified in section 31.
+
+### Change
+
+- Added forward-only migration `0158_legacy_currency_conversion_writes_fail_closed.sql`.
+- The migration rejects every new `reporting` or `comparison` insert into legacy `currency_conversions`, regardless of whether the insert originates in the application writer or direct SQL.
+- Existing rows are not rewritten, deleted or reclassified. Existing immutability triggers remain in force, and historical rows remain queryable.
+- The existing independent `settlement` insert guard remains unchanged.
+- No new purpose value or product-display quote table was introduced. The product-display quote architecture remains a separate future implementation and is not activated.
+
+### Test changes
+
+- Added `tests/currency-conversion-write-guard-migration.test.ts`. It builds the schema through migration 0157, inserts representative legacy reporting and comparison rows, applies 0158, then verifies both historical rows remain readable and immutable; new direct SQL inserts for both purposes fail; and settlement remains independently blocked.
+- Existing conversion-writer and SQL-idempotency suites intentionally run against the pre-0158 schema. They preserve regression coverage of the legacy writer's historical behavior and must not be interpreted as evidence that comparison/reporting writes remain available in the current migrated schema.
+- The new migration-specific suite is the current-schema acceptance test for the shutdown boundary.
+
+### Scope and remaining work
+
+- This change blocks the legacy financial conversion table at the database boundary. It does not authenticate any FX provider, approve source licensing, create a product-display quote service, or enable foreign-currency product display.
+- The application writer still contains its legacy comparison-purpose implementation. The new SQL trigger is the final persistence barrier on the current schema; an additional application-level early rejection can be considered separately after the legacy writer's regression suite is cleanly split into historical-read and current-write contracts.
+- No orders, commission allocations, reserves, accruals, wallets, TAHAWY balances, settlement records or historical FX rows were modified by this migration.
+
+**Status:** migration and migration-specific tests committed. CircleCI verification is pending until the branch check reports a result.
