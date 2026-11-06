@@ -1,3 +1,5 @@
+> **Current scope supersession (2026-11-07):** this document's original direct/gold/cross-rate priority and financial-reliance examples describe legacy architecture, not current authorization. The current owner policy permits only a future indicative customer-facing product-price display quote, isolated from all financial and TAHAWY ledgers. No financial reporting conversion, commission conversion, settlement, reserve, wallet, accrual, or payout FX is permitted. Default display method is a direct provider-published pair with exact-pair rights clearance; no gold bridge, pivot, inverse, blended rate, or derived cross-rate is enabled by default. Customer display currency must be explicitly selected. This trust-boundary helper is not an approved product-display quote implementation and must not be reused without a separate design and approval. No provider is active.
+
 # FX Evidence Trust Boundary
 
 **Status:** Engineering control requirement  
