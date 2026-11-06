@@ -18,14 +18,14 @@
 - Replaced the former tests that expected reporting writes with regression assertions that the endpoint rejects without an order lookup or financial conversion write.
 - Code commit: `112a3700d953ad8637eab868bf5b2f458d8ae98b`.
 - Exact-head CircleCI success for the test-bearing follow-up commit `7a67b64561f20409287b916cb18cb77652e0aa47`: https://app.circleci.com/workflow/e6be3455-3f7f-4704-9261-35115df8ac75/job/90f993d8-f79a-4e29-98f0-3d3e32085575.
-- The internal `fulfilled-order-reporting-conversion.ts` helper and generic writer capability remain in the repository as dormant legacy code; the inspected application API no longer invokes them. Historical conversion rows are not deleted or rewritten.
+- The internal `fulfilled-order-reporting-conversion.ts` helper remains only as a fail-closed compatibility boundary and throws before database access. The generic writer rejects all reporting-purpose requests before database access; its separate comparison-purpose capability remains but is not approved for customer display FX. Historical conversion rows are not deleted or rewritten.
 
 ## Remaining work
 
-1. Complete a repository-wide reference search for the legacy action/service and check for external integrations before deleting dormant helper code or changing generic writer/schema support.
-2. Design a separate display-only quote model/read path. It must not write to `currency_conversions`, change product/order/commission snapshots, or call settlement/commission writers.
+1. Complete a repository-wide reference search for the legacy action/service and check for external integrations before deleting the fail-closed compatibility helper or changing generic comparison-writer/schema support.
+2. Design a separate display-only quote model/read path. It must not write to `currency_conversions`, change product/order/commission snapshots, or call settlement/commission writers. A design contract is now recorded in `FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`; implementation remains blocked.
 3. Specify account display-currency preference, allowed currency coverage, source licensing, observation timestamp, maximum age, stale/missing fallback and presentation rounding.
-4. Benchmark candidate sources for the actual customer display pairs. Frankfurter remains an evaluation candidate only; no provider is production-approved.
+4. Complete legal/source clearance for the CBE and any selected Frankfurter provider series. Frankfurter's free commercial-use statement does not override underlying provider terms.
 
 ## Verification boundary
 
