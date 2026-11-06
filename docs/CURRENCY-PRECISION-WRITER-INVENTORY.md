@@ -746,3 +746,14 @@ This status supersedes older “in progress” dispositions and historical state
 - Historical conversion rows and financial snapshots remain immutable; no backfill, precision reassignment, or financial conversion was performed.
 
 The current next engineering deliverable is a forward-only, owner-approved registry migration plan with a complete table/writer/reader impact matrix and acceptance tests. Implementation remains blocked on source licensing, registry provenance, and explicit activation approval. For product-price display, design a separate read-only quote/cache path; do not reuse the comparison writer.
+
+
+## 2026-11-07 — Legacy comparison writer retired; product-display FX remains separate
+
+This entry supersedes the preceding statements that the generic `purpose="comparison"` writer remains an available technical path.
+
+- The application writer now rejects both `reporting` and `comparison` before database access.
+- Migration 0158 rejects direct SQL inserts for both purposes in the current schema. Historical conversion rows remain immutable and read-only.
+- The prior comparison writer/idempotency tests are intentionally pinned to a pre-0158 schema to preserve historical compatibility test coverage; they do not authorize current-schema writes.
+- There is no approved product-display FX quote implementation yet. Do not reactivate the comparison writer or repurpose `currency_conversions`; product display requires an isolated display-only quote model/cache with separately cleared source, freshness and reuse terms.
+- All financial-reporting FX language in this inventory is historical. The controlling owner policy permits FX only for indicative customer-facing product-price display and excludes commission/financial reports, reserves, wallets, settlement and payout.
