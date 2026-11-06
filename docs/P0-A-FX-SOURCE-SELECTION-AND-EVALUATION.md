@@ -163,3 +163,33 @@ References:
 - CBE Official Exchange Rates: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates
 - CBE Average Market Rate: https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates
 - CBE website disclaimer: https://www.cbe.org.eg/en/disclaimer
+
+
+## Owner clarification — FX is for customer-facing foreign-product price display only — 2026-11-06
+
+This owner clarification supersedes the earlier assumption that SWENETR needs FX for commission reporting or financial reporting conversions.
+
+### Approved purpose boundary
+
+- FX reference rates are needed only to show a customer an indicative equivalent of a foreign-currency product price in the customer's selected/home display currency.
+- The merchant's original product price and currency remain canonical. The converted display value is informational, approximate and non-binding; it must never overwrite the listed price, become a new product price, or be treated as the checkout amount.
+- At checkout, the order is denominated in the product/deal currency under the accepted transaction policy. Commission, referral entitlements, reserves, accruals, ledgers and payout obligations remain denominated and settled in that same deal currency. No FX conversion is required to calculate, allocate, report or pay those entitlements.
+- Financial and commission reports must preserve currency separation and show totals per currency. They must not convert or add unlike currencies into a synthetic total.
+- FX rates are not required for commission reports, financial reporting, settlement, payout, reserve release or wallet accounting. Any such FX use is outside the approved scope unless the owner separately authorizes it.
+
+### Display-only implementation requirements
+
+- Keep FX display-rate retrieval/read models separate from financial currency-conversion writes and from every settlement or commission writer.
+- Preserve the original amount/currency and display the indicative local-currency equivalent as a secondary value, clearly labelled as approximate and with the rate's source and observation timestamp available to the UI.
+- The display path must not write a financial conversion ledger, alter immutable order snapshots, create an amount due, or affect idempotency/settlement.
+- Use the customer's explicit account/display-currency preference when available; do not infer a legal settlement currency from locale, IP, or device language. If no preference exists, show the original currency without a converted estimate rather than guessing.
+- Define freshness/staleness and unavailable-rate behavior before implementation. A stale/missing/unsupported rate must fall back to showing the original product price, never a fabricated or silently carried-forward equivalent.
+- Display rounding is presentation-only and must not be reused as accounting minor-unit precision or transaction arithmetic.
+
+### Source-selection disposition
+
+Frankfurter v2 remains a zero-cost candidate for broad indicative display-rate evaluation, not a production-approved provider. The earlier Frankfurter-versus-CBE comparison is useful as a warning that blended USD/EGP may differ materially from the CBE official series; it does not establish a display provider as approved. CBE and SIX reuse/licensing gates remain open where applicable. No provider, source, or rate is yet approved for production display.
+
+### Explicit non-actions
+
+No FX reporting writer has been removed or disabled in code by this clarification alone. Existing reporting-conversion guards and immutable historical rows remain unchanged pending a scoped caller audit and a separate implementation/test change. No provider ingestion, product price conversion, financial ledger, order snapshot, commission, settlement, payout or deployment was changed.
