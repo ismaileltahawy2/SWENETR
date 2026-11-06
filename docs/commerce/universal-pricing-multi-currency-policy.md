@@ -1,5 +1,9 @@
 # SWENETR Universal Pricing and Multi-Currency Commission Policy
 
+> **Current controlling FX boundary (2026-11-07):** the owner-approved current scope is indicative product-price display only. FX must not be used for commissions, reports, reserves, wallets, settlement, or payout. Customer display currency must be explicitly selected; it is not inferred from country, IP, address, locale, or device language. No display quote source is production-approved. Default future method is a rights-cleared direct provider-published pair only; no blended, inverse, pivot, gold bridge, or derived cross-rate is enabled by default. Historical sections below describing reporting/comparison conversions, gold fallbacks, or cross-rate hierarchies are not current implementation authority. Foreign-currency commerce remains separately gated and EGP-only in current code.
+
+
+
 Status: approved product rule; implementation requirements for the commerce and financial architecture.
 
 ## 1. Merchant-listed price and commission are separate (owner decision, 2026-10-25)
