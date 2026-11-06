@@ -56,8 +56,8 @@ export function resolveVerifiedReferralAncestry(
 
   const byChild = new Map<string, ReferralTreeEdgeFact[]>();
   for (const edge of edgeFacts) {
-    // Index facts first; validate only the sale customer's ancestry path below so
-    // an unrelated legacy row cannot block every other customer's settlement.
+    // Index facts first; validate only the requested subject account's ancestry path
+    // below so an unrelated legacy row cannot block another merchant's settlement.
     const child = typeof edge?.child_user_id === "string" ? edge.child_user_id : "";
     const rows = byChild.get(child) ?? [];
     rows.push(edge);
