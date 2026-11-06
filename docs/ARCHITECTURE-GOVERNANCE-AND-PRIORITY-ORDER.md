@@ -147,3 +147,16 @@ Confirmed constraints and gaps:
 **P0-A task 1 status:** source inventory documented; exact-head CircleCI for the inventory and register commits is pending at this record. This is not production verification.
 
 **Next dependency-ready task — P0-A task 2:** trace every source writer and every currency-precision metadata provider into the TAHAWY source rows. Reconcile the existing EGP-only guard with the authoritative currency precision registry plan, identify missing immutable minor-digit snapshots at each source, and add tests for mixed currencies and precision contexts before any multi-currency write support. Keep source-type eligibility (project share and transaction-referral components) explicitly unresolved until the approved wallet policy mapping is reconciled; do not infer eligibility or alter balances.
+
+
+## P0-A task 2 progress — source writer and precision provenance trace — 2026-11-06
+
+The active writer/migration trace is recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. Confirmed:
+
+- New product/order and buyer-paid commission snapshots remain EGP-only; migrations 0153/0154 bind the immutable order snapshot to its allocation.
+- Fulfillment writes four held TAHAWY commission component rows; Association TAHAWY and both minor-unit/TAHAWY Budget Surplus rows derive currency from the allocation.
+- Registration-tree and transaction-referral reward rows preserve currency and immutable allocation lineage; registration-tree also stores exact TAHAWY, but neither reward schema has a precision-registry release.
+- The aggregation claim writer is EGP-only and stores literal 2 digits; preserve this fail-closed boundary.
+- Reporting FX resolves precision through runtime `Intl`, persists digits and rate/rule context, but does not pin a currency metadata release. Settlement remains rejected.
+
+**P0-A task 2 remains IN PROGRESS.** Missing source-time precision snapshots on downstream ledgers are not permission to infer historical values. Next: finish the repository-wide writer/read call graph, inspect the runtime diagnostic artifact, and resolve authoritative dataset/version/licensing before proposing an additive precision-context schema. Keep `legacy_unknown`, EGP-only product creation, and all no-settlement/no-issuance gates intact. No code or financial behavior change is authorized by this audit.
