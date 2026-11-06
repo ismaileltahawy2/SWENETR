@@ -257,3 +257,15 @@ A route-level source inspection covered all files under `src/routes` and the com
 - The app shell route has no product-price rendering path. No additional route-level product/store/catalog price renderer was identified in the current route directory.
 
 This audit supports the current fail-closed storefront behavior but does not establish an FX quote capability. No display currency preference, provider, quote cache, or converted price was added. If a new product surface is introduced later, it must use the shared formatter and the same currency-precision gate rather than rendering raw minor-unit values.
+
+
+### Clarification: original-currency display versus converted equivalent
+
+Precision approval and FX quote availability are separate gates:
+
+- Once a foreign currency's original amount precision is authenticated and activated, the merchant-listed amount may be formatted and displayed in that original currency even if no FX quote is available.
+- A converted customer-currency equivalent requires the separate display-only quote, a supported pair, a fresh observation, and a clear approximate-value label.
+- If the quote is missing, stale, or unsupported, retain the original-currency amount only; never hide it merely because the optional equivalent cannot be calculated.
+- Until precision itself is approved, the current formatter continues to suppress the foreign minor-unit integer.
+
+No foreign-currency display behavior is activated by this clarification.
