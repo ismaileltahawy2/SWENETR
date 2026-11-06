@@ -791,3 +791,8 @@ This entry supersedes earlier writer inventory rows and recommendations wherever
 Do not interpret older test suites pinned to pre-0158 schemas as proof that current financial conversion writes are permitted. Those tests preserve historical migration/writer behavior and retry compatibility only. Do not repurpose `currency_conversions`, `exchange_rate_snapshots`, or TAHAWY FX arithmetic helpers for storefront display quotes.
 
 No new conversion, registry seed, precision release, foreign-currency activation, historical backfill, or financial mutation is authorized by this inventory. This is a documentation consolidation; no runtime behavior changed.
+
+
+### Legacy conversion helper disposition — 2026-11-07
+
+`currency-conversion-idempotency.ts` and `tahawy-fx-conversion.ts` are deprecated legacy helpers, not production services or approved product-display components. The former remains for historical compatibility tests; the latter remains for isolated arithmetic regression tests. Do not connect either to a new financial writer, TAHAWY aggregation claim, or storefront display quote path.
