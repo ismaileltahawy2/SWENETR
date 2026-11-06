@@ -2908,7 +2908,7 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] Extended the disposable Worker/D1 duplicate-fulfillment final-state query to count any `fulfillment_guard` sentinel written by the authenticated merchant during the HTTP RPC test run.
 - [x] The assertion fails closed unless the fulfillment state has exactly one commission allocation, one commission event, four valid component accruals, conserved referral/Association state, no duplicate child-ledger/evidence rows, and zero fulfillment guard sentinels.
 - [ ] This is a test-only assertion change; no production handler, migration, financial policy, or runtime behavior changed.
-- [ ] Exact-head CircleCI verification is pending for commit `ddbebbcf062d2f37ae412c507a974e6a5651e78c`. No local Bun/Wrangler execution is available in this environment.
+- [x] CircleCI `ci/circleci: verify` succeeded for commit `ddbebbcf062d2f37ae412c507a974e6a5651e78c` ([job](https://app.circleci.com/workflow/f6568988-cb69-4d8b-b2ff-90d50ff58326/job/3d64ef3b-c1af-4c38-bcf4-6173c3818449)). No local Bun/Wrangler execution is claimed.
 - [ ] This does not add a deterministic dual-pre-read barrier. The two HTTP RPC requests remain overlapping requests; the narrow race where both handlers read `accepted` before either batch commits remains unproven.
 
 ### P0 fulfillment response-loss replay ledger coverage — 2026-11-06
@@ -2918,5 +2918,5 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] Added a zero-count assertion for fulfillment guard sentinels after the dropped-response replay.
 - [x] Retained before/after full-state equality, so valid multi-beneficiary ledger counts are permitted but any replay mutation is rejected.
 - [ ] This change is test-only. No production handler, migration, financial rule, or deployment behavior changed.
-- [ ] Exact-head CircleCI verification is pending for the latest test commit; no local Bun/Wrangler run is claimed.
+- [x] CircleCI `ci/circleci: verify` succeeded for test commit `4ca4dd90b4db8a217c536196cc06c03fe5f695eb` ([job](https://app.circleci.com/workflow/7c4dfd64-9cec-4019-86ba-5cef91a2e556/job/0de2ff95-60af-4d3d-aa9e-29f459f56c26)); documentation commit `0d3c3b9e299e09b4fa99fe2ee430afd054116776` also succeeded ([job](https://app.circleci.com/workflow/5f920b47-7be1-4516-aa8c-19d401931e6c/job/68b40682-2c18-4eb7-9b94-e2ef249f36e3)). No local Bun/Wrangler run is claimed.
 - [ ] Deterministic dual-pre-read synchronization remains open; this response-loss test is a separate replay scenario and does not prove the narrow concurrent pre-read race.
