@@ -1,20 +1,20 @@
 import { describe, expect, test } from "bun:test";
-import { getCurrencyMinorDigits } from "../src/lib/commerce/currency-minor-units";
+import { getRuntimeCurrencyFractionDigits } from "../src/lib/commerce/currency-minor-units";
 
-describe("getCurrencyMinorDigits", () => {
-  test("uses runtime ISO currency metadata for currencies with different precision", () => {
-    expect(getCurrencyMinorDigits("USD")).toBe(2);
-    expect(getCurrencyMinorDigits("JPY")).toBe(0);
-    expect(getCurrencyMinorDigits("KWD")).toBe(3);
+describe("getRuntimeCurrencyFractionDigits", () => {
+  test("reports runtime Intl fraction-digit behavior without asserting accounting authority", () => {
+    expect(getRuntimeCurrencyFractionDigits("USD")).toBe(2);
+    expect(getRuntimeCurrencyFractionDigits("JPY")).toBe(0);
+    expect(getRuntimeCurrencyFractionDigits("KWD")).toBe(3);
   });
 
   test("rejects malformed codes rather than guessing", () => {
-    expect(() => getCurrencyMinorDigits("usd")).toThrow(TypeError);
-    expect(() => getCurrencyMinorDigits("US")).toThrow(TypeError);
-    expect(() => getCurrencyMinorDigits(123)).toThrow(TypeError);
+    expect(() => getRuntimeCurrencyFractionDigits("usd")).toThrow(TypeError);
+    expect(() => getRuntimeCurrencyFractionDigits("US")).toThrow(TypeError);
+    expect(() => getRuntimeCurrencyFractionDigits(123)).toThrow(TypeError);
   });
 
   test("rejects unsupported currency codes", () => {
-    expect(() => getCurrencyMinorDigits("ZZZ")).toThrow(RangeError);
+    expect(() => getRuntimeCurrencyFractionDigits("ZZZ")).toThrow(RangeError);
   });
 });
