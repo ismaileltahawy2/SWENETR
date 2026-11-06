@@ -1,3 +1,5 @@
+> **Current controlling summary (2026-11-07):** use the final controlling-status sections in this inventory, not older path rows that describe reporting/comparison writers or runtime Intl as active. Current new reporting/comparison FX writes are blocked in application code and by migration 0158; historical rows are read-only. TAHAWY new claims are EGP-only/two digits and reject FX evidence through migrations 0159/0160. Runtime Intl metadata is diagnostic/presentation only. Product/order commerce remains EGP-only. Foreign-currency commerce requires a separate approved immutable precision registry and explicit activation; product-display FX requires a separate isolated read-only quote/cache path and is not implemented. No old financial conversion table or TAHAWY helper may be reused for display quotes.
+
 # Currency Precision — Writer Inventory (P0-A2)
 
 **Status:** IN PROGRESS — initial evidence inventory, not an exhaustive repository-wide proof  
