@@ -4,9 +4,12 @@
 
 CREATE TRIGGER trg_commission_referral_settlement_excludes_customer_ancestry
 BEFORE INSERT ON commission_referral_settlements
-WHEN COALESCE(json_array_length(NEW.attribution_snapshot,'$.ancestry.userIds'),-1)<>0
-  OR COALESCE(json_array_length(NEW.attribution_snapshot,'$.ancestry.edgeIds'),-1)<>0
-  OR COALESCE(json_array_length(NEW.attribution_snapshot,'$.ancestry.ruleVersions'),-1)<>0
+WHEN json_valid(NEW.attribution_snapshot)=1
+  AND (
+    COALESCE(json_array_length(NEW.attribution_snapshot,'$.ancestry.userIds'),-1)<>0
+    OR COALESCE(json_array_length(NEW.attribution_snapshot,'$.ancestry.edgeIds'),-1)<>0
+    OR COALESCE(json_array_length(NEW.attribution_snapshot,'$.ancestry.ruleVersions'),-1)<>0
+  )
 BEGIN
   SELECT RAISE(ABORT, 'new referral settlement snapshots must exclude customer registration ancestry');
 END;
