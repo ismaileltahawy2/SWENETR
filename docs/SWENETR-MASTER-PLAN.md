@@ -838,3 +838,8 @@ The earlier four-subpath referral wording above is explicitly historical and sup
 ## 2026-11-06 — Frankfurter sample observation caveat
 
 A public bulk-rate response inspected on 2026-11-06 returned USD/EGP 54.645 dated 2026-11-05, USD/EUR 0.88873 dated 2026-11-06, USD/GBP 0.74227 dated 2026-11-06, and USD/SAR 3.75 dated 2026-11-06. Quote dates differ within one response. The EGP landing page displayed USD/EGP 52.165 and a provider count of 24, inconsistent with the bulk response. Treat landing-page figures as potentially cached, preserve per-row observation dates, and require provider expansion plus CBE comparison before ingestion. This was an exploratory single sample, not an accuracy benchmark; no rates were persisted or integrated.
+
+
+## 2026-11-06 — Exact-head evidence update
+
+The documentation-only consistency correction `ee211b60ba408424fd1b34b3ac7a37bfa986bfb7` and the subsequent exploratory Frankfurter sample record `0f558952e558ba90461eb3830aa6f3f1ca47d983` both have successful `ci/circleci: verify` statuses. The source-selection document no longer treats the EGP landing-page provider count as authoritative or synchronized. The public bulk response remains a single exploratory sample only; no production ingestion or rate persistence occurred.

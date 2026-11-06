@@ -3077,3 +3077,12 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Obtain provider-expanded evidence for EGP and compare aligned observations with the CBE official series and CBE Average Client Rate separately.
 - [ ] Run a bounded multi-date sample, including weekends/holidays, revisions, missing/stale rows, and provider changes; define acceptance tolerances before any ingestion implementation.
 - [ ] No rates were persisted, no provider credentials/account were created, no FX writer/schema was implemented, and the non-EGP reporting guard remains active.
+
+
+### Exact-head verification — FX sample and master-plan consistency — 2026-11-06
+
+- [x] Documentation correction commit `ee211b60ba408424fd1b34b3ac7a37bfa986bfb7` passed `ci/circleci: verify`: https://app.circleci.com/workflow/f4c80923-4efb-482f-980f-3b4720e20887/job/d758ccb9-a00f-40df-ba0f-034cdcebc8a5.
+- [x] Exploratory Frankfurter sample documentation commit `0f558952e558ba90461eb3830aa6f3f1ca47d983` passed `ci/circleci: verify`: https://app.circleci.com/workflow/61a84d75-fab8-414e-9022-f4c47fc8d83d/job/0e048e34-90f8-462d-9899-8b78b397cdb9. The initial status read reported failure, but a subsequent exact-commit status read reported success; the current recorded status is success.
+- [x] Removed the stale static claim that the EGP landing page is a reliable 28-provider snapshot. The page currently displayed 24 providers and a USD/EGP value inconsistent with the bulk endpoint sample; neither page count nor landing-page rate is accepted as synchronized evidence.
+- [ ] Current next evidence task: obtain Frankfurter provider-expanded EGP observations and compare them against CBE official and average-client series, preserving each source's own observation date and provenance. No provider sample has been persisted to SWENETR.
+- [ ] No production integration, ingestion writer, migration, settlement, payout, wallet issuance, or deployment was performed.
