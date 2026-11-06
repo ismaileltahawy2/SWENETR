@@ -719,3 +719,28 @@ Inspected the current branch versions of `tests/tahawy-currency-context-reversal
 5. Keep FX writer reporting and settlement fail-closed tests. A future display-only quote reader needs its own isolated contract and tests proving it cannot write conversion history, orders, commission ledgers, reserves, reports, or payout state.
 
 **Status:** test suites inspected and missing regression cases documented. Documentation-only; no tests, runtime code, schema, FX provider, or currency activation changed.
+
+
+## 28. Runtime TAHAWY context helper and current referral-policy migration audit — 2026-11-07
+
+Inspected `src/lib/commerce/tahawy-aggregation.ts` and migrations 0155–0157.
+
+### TAHAWY helper findings
+
+- `summarizeTahawyAggregationByCurrencyContext` validates a three-letter uppercase currency and a 0–4 minor-digit value, then groups by `currency:minorDigits`. It does not accept or group by a precision release ID.
+- The helper is explicitly documented as non-FX arithmetic over trusted, already-validated ledger rows; it does not persist, issue, settle, or authorize claims. Keep that boundary. It must not be used as evidence that a currency precision tuple has been authenticated.
+- `summarizeTahawyAggregationLedger` groups by route only and must continue to receive an already validated homogeneous input set; it must not be called on mixed currency/release rows without prior source-context partitioning.
+- The planned TAHAWY/SWENETR ratio and threshold remain explicitly provisional in source comments. No denomination or issuance behavior is authorized by this audit.
+
+### Referral policy migration findings
+
+- 0155 adds an immutable-per-allocation `referral_channel_rule_version` and retains V1 only as historical interpretation while introducing V2 full-share-to-sole-verified-path behavior.
+- 0156 prevents changing that rule version after allocation creation.
+- 0157 rejects new allocations that do not explicitly use the current V2 rule.
+- Any future precision migration must preserve these constraints and test both legacy V1 read/replay and current V2 new-allocation behavior. Precision provenance must not be conflated with referral-channel policy versioning; they are independent immutable dimensions.
+
+### Required future acceptance case
+
+Extend the TAHAWY context grouping input and output with a precision release identity only when a legally cleared, immutable release is available. Prove that claims and reversals with identical currency and digits but different release IDs remain separate, and that exact release-matched reversals remain valid. Preserve the current non-issuing helper contract and the independent 0155–0157 referral guards.
+
+**Status:** runtime helper and current referral-policy migrations inspected; documentation-only. No runtime code, migration, test, registry, or TAHAWY issuance behavior changed.
