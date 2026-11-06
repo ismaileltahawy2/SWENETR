@@ -56,7 +56,7 @@ test("exact TAHAWY tree distribution is merchant-only and preserves the full ver
   expect(result.merchantSideTahawy).toBe(101n);
   expect(result.fractionalRemainderTahawy).toBe(0n);
   expect(result.unearnedTahawy).toBe(0n);
-  expect(result.surplusReason).toBe("fractional_settlement_remainder");
+  expect(result.surplusReason).toBe(null);
   expect(result.beneficiaries.reduce((sum, item) => sum + item.amountTahawy, 0n)).toBe(101n);
   expect(result.beneficiaries.map((item) => item.userId)).toEqual(["merchant-leaf", "merchant-root"]);
 });
