@@ -1033,3 +1033,20 @@ This section supersedes older inventory notes in this plan that say the TAHAWY w
 - No precision registry table, release, activation, seed, or foreign-currency commerce path exists.
 
 Keep the earlier call-site and retry-ordering details as historical evidence only. They do not describe current authorization or runtime reachability.
+
+
+## 2026-11-07 — Current implementation boundary and supersession clarification
+
+This entry is the controlling current-state summary for implementation planning and supersedes older action lists and inventory statements in this plan wherever they imply that reporting/comparison FX writes remain available, that runtime `Intl` digits are a production resolver, or that TAHAWY may use FX evidence on new claims.
+
+- The fulfilled-order reporting conversion service rejects immediately without database access.
+- The application currency-conversion writer rejects both `reporting` and `comparison` before database access; migration 0158 rejects direct SQL inserts for both purposes. Existing conversion rows are historical/read-only.
+- Migration 0159 rejects FX evidence on new TAHAWY aggregation claims. Historical FX-bearing claims remain untouched and exact reversals remain permitted.
+- `recordMyTahawyAggregationChoice` is EGP-only and records the current two-digit EGP source policy after its currency check. This is not a general registry.
+- The runtime helper is named `getRuntimeCurrencyFractionDigits`; it is presentation/diagnostic metadata only, not an ISO/accounting authority. Do not use it to validate product/order currency precision, commission arithmetic, child ledgers, or historical records.
+- No precision release registry, source import, activation record, foreign-currency commerce, product-display quote model, quote provider, or customer display-currency preference is implemented or approved.
+- Future FX remains limited to indicative customer-facing product-price display. It must be isolated from all financial conversion and ledger tables. No financial reports or commissions are converted; report totals remain partitioned by transaction currency.
+
+The older detailed sections remain as historical audit evidence. Their proposed reporting test cases, source/target restrictions, and writer inventories must not be read as current authorization. Current gates are: legal/source reuse clearance; immutable precision release design; owner-approved currency activation; isolated display quote architecture; then independent tests. Until all gates close, preserve EGP-only transaction writes and original merchant-price display behavior.
+
+**Evidence:** migrations 0158/0159, application writer guards, EGP-only aggregation writer, current source inspection, and CI-verified commits recorded in the P0-A reconciliation document. This section is a documentation clarification only; no schema or runtime behavior changed.
