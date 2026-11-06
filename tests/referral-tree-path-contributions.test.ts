@@ -66,7 +66,7 @@ test("materializes only multiple merchant paths beneath one aggregate reward", (
     ["merchant", "merchant-a", "merchant-a-parent", 3],
     ["merchant", "merchant-b", "merchant-b-parent", 3],
   ]);
-  expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(3);
+  expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(2);
   expect(rows.every((row) => row.idempotencyKey === row.pathIdentity)).toBe(true);
   expect(rows.map((row) => JSON.parse(row.orderedEdgeIdsJson))).toEqual([
     ["merchant-a-edge-1", "merchant-a-edge-2"],
