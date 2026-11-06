@@ -98,3 +98,8 @@ The inspected commission calculation and ledger code is largely currency-paramet
 - TAHAWY accruals preserve the currency context; the helper's fixed TAHAWY-per-minor-unit factor is not an FX conversion and does not authorize combining different currencies.
 
 This is a useful foundation, not proof of end-to-end non-EGP readiness. The order writer still rejects non-EGP, migration `0153` hardcodes EGP in insert and fulfillment guards, and product/order/commission source snapshots do not yet carry an approved precision-registry release. These are the controlling blockers. No commission arithmetic or ledger writer was changed.
+
+
+## 12. Merchant UI and customer preference audit — 2026-11-06
+
+The merchant dashboard product form submits a numeric `price` only; it has no currency selector. The server action then converts with two digits and persists EGP. The public language selector/locale is presentation language only and is not a customer display-currency preference. The inspected initial `users` table contains identity/contact/role fields only, and no display-currency preference field was found in the inspected migrations/API. Consequently, both merchant-side product currency selection and customer-side display-currency preference are missing UI/data contracts; neither can be solved by adding an FX display component alone.
