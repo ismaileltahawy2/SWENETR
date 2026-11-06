@@ -204,3 +204,29 @@ Accordingly, this source evaluation is now for **customer-facing indicative prod
 The original merchant-listed amount/currency remains canonical. A converted equivalent is secondary, approximate and non-binding; it must not alter product price, checkout amount, order currency, commission, any financial ledger or settlement. If the customer has no explicit display-currency preference or a fresh supported rate is unavailable, show the original price only. Display rounding is presentation-only.
 
 The prior reporting-focused evaluation steps and temporary reporting-conversion guard notes in this document are historical context, not authorization to continue financial reporting conversions. The merchant fulfilled-order reporting conversion endpoint has been disabled in code; see [FX-DISPLAY-ONLY-OWNER-DECISION.md](./FX-DISPLAY-ONLY-OWNER-DECISION.md) and [FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md](./FX-DISPLAY-ONLY-IMPLEMENTATION-TRACKER.md). Historical conversion rows remain immutable. No FX provider, automated ingestion, or customer-facing display integration is approved yet.
+## 2026-11-06 — Current provider terms and source-selection refinement
+
+A fresh review of Frankfurter's current v2 documentation and provider terms adds the following distinctions:
+
+1. Frankfurter states that its blended rates may be used commercially at no charge and that daily observations may be stored/cached locally. The public API has no API key or published monthly quota. However, Frankfurter explicitly does not own the underlying rates and cannot grant rights that a contributing provider has not granted; provider-specific terms continue to apply. Its disclaimer also warns that rates may be late, missing or revised, and that blended rates are Frankfurter's own calculation rather than an official rate. Therefore, “Frankfurter API is free for commercial use” is not equivalent to blanket redistribution clearance for every underlying provider.
+2. Frankfurter's current CBE provider profile identifies CBE as an official-rate provider for EGP, with 19 currencies covered from 2024 onward. The profile links the CBE source and terms. The terms destination is the CBE disclaimer page, but that page rejected automated retrieval during this review. Prior review of the published disclaimer found copyright and attribution conditions but no clear blanket permission for automated third-party commercial redistribution. The CBE leg therefore remains legally unresolved until the terms are reviewed directly or written permission/qualified legal clearance is obtained.
+3. The provider list confirms a direct CBE provider endpoint exists in Frankfurter v2. That is technically preferable to a blended EGP pair when the requested pair is covered, but it does not remove the underlying CBE terms gate. Do not silently substitute a blended rate when CBE coverage is absent or stale.
+4. Frankfurter v2's blended feed is technically viable as a broad, zero-cost indicative-display candidate for pairs whose contributing-provider rights are cleared. It is not the preferred EGP reference where the CBE official series is available, given the previously measured ~1.30% difference between the blended USD/EGP observation and CBE's official midpoint on the sampled day.
+
+### Refined recommendation (candidate, not production approval)
+
+- **EGP pair with current CBE coverage:** use the CBE official series as the preferred factual source, preserving the published buy and sell values, publication date, and source identity. For an indicative display value only, a midpoint may be derived and explicitly labelled as a derived indicative midpoint; never call it a transaction or executable rate.
+- **Non-EGP pairs:** prefer a specific official central-bank/provider observation exposed through Frankfurter v2 where available and where that provider's terms permit the intended display/cache use. Use the default blended feed only as a clearly identified fallback when its contributing providers and reuse terms are acceptable; preserve provider-level attribution and observation dates.
+- **Missing, stale, unsupported or legally uncleared quote:** display the merchant's original price and currency only. No silent fallback to a different source, stale observation, or synthetic 1:1 value.
+- **No financial reuse:** do not write display quotes to `currency_conversions`; do not use the existing `purpose="comparison"` conversion writer for product display. Keep quotes in a separate display-only read model/cache with pair, provider, rate, effective/observation timestamp, fetched timestamp, source reference, quote method (direct/inverse/cross), and freshness status.
+- **No activation:** this recommendation does not authorize provider ingestion, caching, a production quote store, use of CBE data, or any user-facing FX feature. Legal clearance, explicit customer display-currency preference, supported pair coverage, freshness policy, decimal-safe display rounding and owner activation remain open.
+
+### Source evidence reviewed
+
+- Frankfurter v2 documentation and FAQ, including commercial-use, caching, provider-level and rate-quality statements: https://frankfurter.dev/
+- Frankfurter data licence and provider-terms index: https://frankfurter.dev/license/
+- Frankfurter CBE provider profile, current 19-currency coverage and linked CBE terms: https://frankfurter.dev/providers/cbe/
+- CBE disclaimer/terms destination (automated retrieval rejected during this review): https://www.cbe.org.eg/en/disclaimer
+- IMF SDDS description of CBE's daily official exchange-rate publication and indicative/reference nature: https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00
+
+No API was called by SWENETR, no rate was stored, and no provider integration, credential, quote table, financial conversion, or production behavior was changed.
