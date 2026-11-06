@@ -1095,7 +1095,7 @@ The earlier source-ledger audit found that the aggregation-book schema still per
 
 ## 43. Runtime currency-format metadata naming hardening — 2026-11-07
 
-The runtime `Intl` helper had no production caller in the inspected commerce API, but its exported name `getCurrencyMinorDigits` could be mistaken for an approved accounting-precision service. The export is now named `getRuntimeCurrencyFractionDigits`, and its test suite describes the output as runtime formatting metadata rather than ISO/accounting authority. The helper's fail-closed behavior is unchanged.
+The runtime `Intl` helper had no production caller in the inspected commerce API, but its exported name `getCurrencyMinorDigits` could be mistaken for an approved accounting-precision service. The export is now named `getRuntimeCurrencyFractionDigits`, its test suite describes the output as runtime formatting metadata rather than ISO/accounting authority, and the retired conversion writer's import/call sites were updated to the new name so the refactor remains type-consistent. The writer still rejects all new reporting/comparison writes before database access. The helper's fail-closed behavior is unchanged.
 
 This is a naming/scope clarification only. It does not create a registry, enable any currency, or change product/order/commission calculations. Repository source inspection identified the test as the only consumer in the active-branch files reviewed; the CI result for the final rename/test commit is tracked separately.
 
@@ -1112,4 +1112,4 @@ The test applies migration 0159 after inserting that historical row, then assert
 
 This complements the full `tests/tahawy-aggregation-book.test.ts` suite, which applies the complete ordered migration set and tests complete and partial FX evidence rejection. It specifically covers the forward-only migration's historical preservation boundary.
 
-**Evidence status:** regression source committed in `tests/schema.test.ts`; CircleCI result for commit `ed1c6d7cf9aa9a4e2f1ad5033719bb38c75226ea` must be checked before calling it passing. No local Bun test execution is claimed.
+**Evidence status:** regression committed in `tests/schema.test.ts`. CircleCI passed on the migration-focused test commit `ed1c6d7cf9aa9a4e2f1ad5033719bb38c75226ea` (https://app.circleci.com/workflow/74fea19f-d84f-4e0d-a15e-492712a3d253/job/f64ad013-04e4-41dc-8a11-bd73fa2afae9). The subsequent documentation commit `feed8aed41d623e4c87df52609d47fbeda1bf13f` also passed CircleCI (https://app.circleci.com/workflow/1442fd5e-aeef-4fce-8b37-ea10205e53ac/job/679ac5a8-df16-4a37-920c-8b809073c131). The helper rename and retired-writer import correction passed CircleCI on `47166d9cf94df02de90c0c715446e490d53d9f35` (https://app.circleci.com/workflow/2759536c-4b33-410b-9ee1-11c0daa202a2/job/85b6c5fb-b34d-4cb6-803c-dfd1f8630294). No local Bun test execution is claimed.
