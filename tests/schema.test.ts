@@ -643,7 +643,7 @@ test("0133/0134 preserve populated v1 commission history and create preview-only
     // Build the exact pre-0133 schema, then seed a real legacy order/allocation before rebuilding.
     for (const name of migrationNames.slice(0, rebuildIndex)) {
       const sql = readFileSync(join(migrationDirectory, name), "utf8");
-      if (sql.replace(/--.*$/gm, "").trim().length > 0) legacyDb.exec(sql);
+      if (sql.replace(/--.*$/gm, "").trim().length > 0) legacyDb.transaction(() => legacyDb.exec(sql))();
     }
 
     legacyDb.query(
@@ -662,8 +662,14 @@ test("0133/0134 preserve populated v1 commission history and create preview-only
     const before = legacyDb.query(
       "SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status,created_at FROM commission_allocations WHERE id='migration-legacy-allocation'",
     ).get();
+    const priorTriggerNames = legacyDb.query(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='commission_allocations' ORDER BY name",
+    ).all() as Array<{ name: string }>;
+    const priorIndexNames = legacyDb.query(
+      "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='commission_allocations' AND sql IS NOT NULL ORDER BY name",
+    ).all() as Array<{ name: string }>;
 
-    legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[rebuildIndex]), "utf8"));
+    legacyDb.transaction(() => legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[rebuildIndex]), "utf8")))();
     const afterRebuild = legacyDb.query(
       "SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status,created_at,commission_rate_rule_version FROM commission_allocations WHERE id='migration-legacy-allocation'",
     ).get();
@@ -688,9 +694,18 @@ test("0133/0134 preserve populated v1 commission history and create preview-only
     for (const trigger of requiredTriggers) {
       expect(triggerRows.map((row) => row.name)).toContain(trigger);
     }
+    for (const trigger of priorTriggerNames) {
+      expect(triggerRows.map((row) => row.name)).toContain(trigger.name);
+    }
+    const rebuiltIndexNames = legacyDb.query(
+      "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='commission_allocations' AND sql IS NOT NULL ORDER BY name",
+    ).all() as Array<{ name: string }>;
+    for (const index of priorIndexNames) {
+      expect(rebuiltIndexNames.map((row) => row.name)).toContain(index.name);
+    }
     expect(legacyDb.query("PRAGMA foreign_key_check").all()).toEqual([]);
 
-    legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[previewIndex]), "utf8"));
+    legacyDb.transaction(() => legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[previewIndex]), "utf8")))();
     legacyDb.query(
       "INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
