@@ -95,8 +95,7 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
 
 test("settlement planner conserves small aggregate referral pools across missing and present attribution", () => {
   for (let aggregate = 0; aggregate <= 128; aggregate += 1) {
-    for (let treeCount = 0; treeCount <= 4; treeCount += 1) {
-      for (let merchantCount = 0; merchantCount <= 4; merchantCount += 1) {
+    for (let merchantCount = 0; merchantCount <= 4; merchantCount += 1) {
         const treePool = Math.floor(aggregate / 2);
         const transactionPool = aggregate - treePool;
         const plan = buildReferralSettlementPlan({
@@ -112,7 +111,6 @@ test("settlement planner conserves small aggregate referral pools across missing
         expect(plan.merchantTreePaths.reduce((sum, path) => sum + path.rewards.reduce((pathSum, share) => pathSum + share.amountMinor, 0), 0)
           + plan.treeSurplusMinor).toBe(treePool);
         expect(plan.transactionRewards.reduce((sum, share) => sum + share.amountMinor, 0) + plan.transactionSurplusMinor).toBe(transactionPool);
-      }
     }
   }
 });
