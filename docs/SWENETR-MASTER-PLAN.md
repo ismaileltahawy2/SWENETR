@@ -964,3 +964,14 @@ This entry updates the earlier P0-A checkpoint above without changing the approv
 The latest code/test source checkpoint, including migration 0160 and the EGP product/order assertions, passed the configured CircleCI pipeline on exact commit `3f5de10a5b2cdf9f3503113b0261f2555445f31a`: https://app.circleci.com/workflow/56679f70-a66c-4846-85f7-dcc39c8796a8/job/9233df23-c12b-4915-a848-2b47b55f82c3. Subsequent documentation-only plan/register commits require their own exact-head status checks. No local Bun test execution is claimed.
 
 The next P0-A dependency is written reuse/licensing clearance for both the authoritative currency-precision source and the FX quote source. Do not seed or activate a registry, add precision-release columns, enable foreign-currency commerce, or connect a provider until that evidence is available. No deployment, merge, public release, financial data mutation, settlement, or payout is authorized by this entry.
+
+
+## 2026-11-07 — ISO 4217 data-rights gate clarification
+
+The P0-A source-rights review now distinguishes ordinary use of individual currency code designations from copying or integrating the maintained currency-code collection and minor-unit metadata into SWENETR.
+
+ISO's public explainer says currency codes may be used free of charge. Its currently published End Customer Licence Agreement separately restricts public posting/distribution of codes or collections and treats digital integration into software, databases, structured datasets and digital platforms as requiring additional licence rights unless expressly authorized. SIX remains the authoritative ISO 4217 Maintenance Agency, but its free public downloads do not by themselves establish SWENETR's commercial database/API integration rights.
+
+**Controlling status:** do not copy/seed the ISO/SIX list or minor-unit dataset, publish a currency collection/API, or digitally integrate downloaded list content until written ISO/SIX permission or a qualified legal determination covers the precise fields and use. Keep EGP-only product/order gates and all existing financial safeguards unchanged. A permissively licensed alternative may be evaluated only with verified provenance, coverage, maintenance, and commercial-use terms; do not assume an unofficial mirror inherits ISO/SIX rights.
+
+The separate FX quote-source permission gate also remains open. No provider, quote ingestion/cache, customer display-currency preference, converted display amount, non-EGP product/order, settlement FX, or payout is active. CI success for documentation is not legal clearance or deployment authorization. Detailed evidence and questions are in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`.
