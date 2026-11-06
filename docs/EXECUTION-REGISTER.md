@@ -3202,3 +3202,13 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Exact implementation head `fc745a20177b2ab96c0368ffa078944d4498493b` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/bf9832c7-b358-47dd-afc7-53604ad39bae/job/4d7b935f-6585-4b0d-8ef1-0577b8ca56df.
 - [ ] No local Bun execution is claimed; CI is the verification evidence.
 - [x] No schema, historical conversion, financial balance, settlement, payout, provider configuration, or deployment changed.
+
+
+## 2026-11-06 — Currency precision call-site classification
+
+- [x] Extended the audit from the FX writer files to all visible `src/lib/commerce` TypeScript files plus the commerce API and dashboard display path.
+- [x] Classified product price creation as EGP/two-digit only; dashboard EGP formatting as presentation-only; non-EGP dashboard values remain explicitly raw minor units with unknown precision.
+- [x] Confirmed pure FX/gold/TAHAWY arithmetic helpers accept precision as input and do not authenticate its source; trusted writer boundaries must own that check.
+- [x] Confirmed TAHAWY aggregation read grouping includes currency and digits; its write path remains EGP-only.
+- [ ] External operational writers and any uninspected deployed process remain outside this repository-source audit.
+- [x] No runtime code, schema, financial records, or currency policy changed in this call-site classification.

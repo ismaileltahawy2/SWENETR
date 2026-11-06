@@ -875,3 +875,24 @@ Regression coverage was added for changed target amount, precision, rounding rul
 Implementation commit `fc745a20177b2ab96c0368ffa078944d4498493b` passed exact-head CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/bf9832c7-b358-47dd-afc7-53604ad39bae/job/4d7b935f-6585-4b0d-8ef1-0577b8ca56df.
 
 No schema, historical conversion, financial balance, settlement, payout, provider configuration, or deployment changed.
+
+
+## 2026-11-06 — Commerce source-to-call-site map
+
+The broader `src/lib/commerce` and API/UI call-site pass classified the currently visible precision consumers:
+
+| Area | Current behavior | Classification / gate |
+|---|---|---|
+| `createProduct` in `commerce.functions.ts` | Converts entered major price with `majorToMinorUnits(price, 2)` and writes currency `EGP` | Financial source writer; explicitly EGP-only today |
+| `currency-minor-units.ts` | Uses runtime `Intl.supportedValuesOf` and `NumberFormat` | New FX write precision resolver; not a pinned financial registry |
+| `fulfilled-order-reporting-conversion.ts` | Uses runtime digits only after immutable historical retry lookup; new target must be EGP | Reporting writer; target guard active, non-EGP source remains an open decision |
+| `currency-conversion-writer.ts` | Validates new writes against runtime digits; exact retry payload equality is now enforced on initial, race-recheck, and conflict-winner paths | Immutable reporting/comparison writer; no settlement |
+| `currency-conversion-arithmetic.ts`, `currency-conversion.ts`, `gold-reference-conversion.ts`, `tahawy-fx-conversion.ts` | Accept caller-supplied digit counts and perform bounded integer arithmetic | Pure arithmetic helpers; precision authenticity must be enforced by trusted callers |
+| `recordMyTahawyAggregationChoice` in `commerce.functions.ts` | EGP-only; stores two digits; rejects non-EGP | Fail-closed aggregation writer; not a general registry implementation |
+| `tahawy-aggregation.ts` | Groups ledger entries by currency plus stored digits | Reader/aggregation; must retain precision provenance dimension and keep unknown legacy data separate |
+| `dashboard.tsx` | Formats EGP for display with two digits; renders non-EGP values as raw minor units with an explicit unknown-precision warning | Presentation only; not a financial arithmetic source |
+| `major-to-minor-units.ts` | Converts a major-unit number using caller-provided digits | Generic arithmetic helper; current product API supplies 2 explicitly |
+
+No other direct `getCurrencyMinorDigits` call was found in the inspected commerce/API/UI paths. This is a repository-source inspection, not proof about external operational jobs or uninspected deployments. Pure arithmetic helpers are not independently authoritative for currency support or precision.
+
+The current production-safety boundary remains: EGP product/order creation only; non-EGP reporting targets blocked; non-EGP TAHAWY aggregation choices rejected; no settlement FX writer. No precision registry or currency expansion is activated.
