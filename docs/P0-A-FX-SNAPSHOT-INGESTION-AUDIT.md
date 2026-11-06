@@ -44,3 +44,8 @@ This audit was originally framed around operational provenance for financial FX 
 - The requirements in this document concerning financial conversion/settlement trust remain historical control requirements for legacy records and any separately authorized financial use; they do not authorize new reporting/comparison FX.
 - New product-display quotes require a separate provider-specific source approval, legal reuse clearance, authenticated server-side retrieval, provenance, freshness and fail-closed display read model. They must not write to `currency_conversions`, orders, commissions, reserves, wallets, TAHAWY, financial reports, settlement or payout.
 - No ingestion, schema, provider integration or production display has been enabled by this clarification.
+
+
+### Explicit supersession of the old reporting restriction
+
+The earlier sentence instructing the project to keep only non-EGP-target reporting blocked while EGP-target reporting remained enabled is superseded. Under the current owner policy, **all new reporting and comparison FX writes are retired**, regardless of currency, at both application and SQL layers (migration 0158). Historical conversion rows remain immutable/read-only. Migration 0159 blocks FX evidence on new TAHAWY claims, and migration 0160 enforces EGP/two-digit precision on new TAHAWY claims. None of these changes creates a display quote ingestion path or approves a provider.
