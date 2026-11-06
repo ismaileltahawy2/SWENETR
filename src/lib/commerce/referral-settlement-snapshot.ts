@@ -186,8 +186,8 @@ export function buildReferralSettlementAttributionSnapshot(
   if (userIds.length !== edgeIds.length || userIds.length !== ruleVersions.length) {
     throw new RangeError("ancestry snapshot arrays must have equal lengths");
   }
-  if (attribution.hasRegistrationAttribution !== (userIds.length > 0)) {
-    throw new RangeError("customer registration-attribution flag must match the verified ancestry snapshot");
+  if (userIds.length !== 0 || attribution.hasRegistrationAttribution) {
+    throw new RangeError("customer registration ancestry must be excluded from referral settlement snapshots");
   }
   const merchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
   const beneficiaryMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
