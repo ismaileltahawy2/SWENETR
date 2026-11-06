@@ -3361,3 +3361,13 @@ The detailed evidence and exact requested clarification are recorded in `docs/P0
 - [ ] Exact-head CircleCI for the ISO licence clarification documentation commit `31cbf562813c62e09ca05370b2aadd08ed027af3` is pending; do not mark it verified until its own status succeeds.
 
 Detailed analysis and first-party source links are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`. This was a documentation/research update only; no registry, product/order currency support, provider, schema, financial record, or deployment was changed.
+
+
+### Exact-head CI closure — ISO 4217 licence clarification (2026-11-07)
+
+- [x] Source-rights analysis commit `31cbf562813c62e09ca05370b2aadd08ed027af3` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/bacaca36-1533-4f2e-9ddc-2184add8c5dd/job/55e16846-1ffc-43d8-b0a8-068bd4541bd4.
+- [x] Execution-register commit `6c945a46c761110e9f3a4ea16082a5cdf18aa4f5` — CircleCI `ci/circleci: verify` **success**: https://app.circleci.com/workflow/a2c7ff31-74de-4bd3-bf87-3f36a8c2a76b/job/ae19b58d-d16c-41e4-852d-86cc21518e15.
+- [x] Earlier source-rights/SIX-terms research commits and the intervening execution-register commit are exact-head CI-verified as recorded above.
+- [ ] External rights confirmation remains open. CI success verifies repository checks only; it does not grant data rights or authorize registry/provider activation.
+
+No code/schema/data/provider/financial/deployment changes were made by this documentation sequence.
