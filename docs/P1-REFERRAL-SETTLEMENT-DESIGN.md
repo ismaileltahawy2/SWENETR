@@ -707,3 +707,18 @@ Recommended semantics for owner approval:
 - Keep the 20% transaction-referral pool equally divided among distinct original and receiving merchants, each merchant once. The participant child rows explain eligibility; they do not multiply or change the equal-share amount.
 
 This is the recommended interpretation because it gives the existing column a precise direct-next-hop meaning, handles terminal receivers without inventing a target, and retains every source/receiver role in an append-only relation. It requires a SQLite table rebuild or equivalent additive compatibility migration to permit NULL, plus schema/snapshot/commit guards. Do not implement until the owner approves this meaning or supplies an alternative.
+
+
+## Owner decision — 2026-11-06: customer accounts are buyers only
+
+This decision supersedes every earlier customer-side referral allocation, including the former customer 10% vertical side, customer-only fallback, and customer ancestry reward snapshots. Historical design notes remain as historical context only; they are not the active commission policy.
+
+- Customers participate as buyers only. Customer registration ancestry, customer referral codes, customer-side sharing, and customer identity must never produce referral beneficiaries or commission entitlements.
+- The vertical registration-referral component is merchant-side only. Verified upstream merchant referrers in eligible merchant registration chains receive the full vertical component, split equally between active merchant chains and then distributed by the existing geometric root-to-leaf weighting. If no eligible merchant ancestry exists, the full component remains held and is classified to the appropriate owner-only Budget Surplus reason after all accounting guards pass.
+- Horizontal transaction referrals remain merchant-only and must be backed by the immutable order-specific route evidence. The customer is never a route participant or reward beneficiary.
+- Merchant ancestry resolution must verify that every beneficiary account has the merchant role. A customer-role account appearing in an edge chain makes the merchant ancestry invalid; the settlement writer must fail closed and keep the reserve held.
+- Schema-v2 snapshot compatibility retains the legacy ancestry slot only as an empty value. New snapshots must contain empty customer user IDs, edge IDs, and rule versions. The runtime resolver does not query customer ancestry; the snapshot builder rejects non-empty customer ancestry; the database rejects new customer path rows and customer-only reward beneficiaries.
+- The approved eligible gross-sale commission rate and component split remain unchanged: 2.5% total commission, split 50% project / 20% referral / 20% transaction referral / 10% Association. Buyer-pays-commission and existing Association rules are unchanged.
+- No historical allocation is silently rewritten, no customer reward is automatically clawed back, and no reserve is released or paid by this policy change. Historical rows require a separately evidenced reconciliation decision.
+
+Implementation checkpoint: merchant-only planner, attribution resolver, snapshot builder, path materializer, migration guards, and focused regression fixtures have been updated on the Draft PR #72 branch. Exact-head CircleCI and the complete test suite remain required before this work is considered verified. No merge, production migration, payout, reserve release, or deployment is authorized.
