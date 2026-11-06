@@ -481,6 +481,32 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
     expect(snapshot.transactionReferral.beneficiaryMerchantIds)
       .toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+
+    // A valid v2 route snapshot must still fail closed if a caller injects
+    // customer registration ancestry into the legacy ancestry slot.
+    const customerAncestrySnapshot = {
+      ...snapshot,
+      ancestry: {
+        userIds: ["customer-user"],
+        edgeIds: ["customer-registration-edge"],
+        ruleVersions: ["tree-v1"],
+      },
+    };
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c",
+      "EGP",
+      JSON.stringify(customerAncestrySnapshot),
+      "preparing",
+      null,
+    )).toThrow(/new referral settlement snapshots must exclude customer registration ancestry/);
     expect(snapshot.transactionReferral.routeParticipants).toMatchObject([
       {
         fulfillmentEvidenceId: "fulfillment-a-b-c",
