@@ -3226,3 +3226,12 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Resolve only if necessary whether the owner intends to supersede the existing place-of-sale deal-currency rule. Current architecture preserves that rule and treats customer home currency as display-only.
 - [x] Exact documentation head `50b93e6eaf05a33a6fee7d8b92ecb18fe8caef90` passed CircleCI `ci/circleci: verify`: https://app.circleci.com/workflow/7de5f57f-ed74-4e46-8480-8c134f67a2c8/job/cb20206d-ee77-400d-bc0e-f23e331652d8.
 - [x] No runtime code, schema, financial data, historical snapshot, commission, settlement, payout, provider credential, rate ingestion or deployment changed in this architecture audit.
+
+
+### Additional database guard found — migration 0153 requires EGP
+
+- [x] Confirmed `migrations/0153_buyer_paid_commission_order_snapshot.sql` hardcodes EGP in both the new-order insert guard and the fulfillment guard.
+- [x] Confirmed migration `0154_commission_allocation_order_snapshot_guard.sql` separately enforces order/allocation currency equality.
+- [ ] Design an additive migration that replaces EGP-only predicates with approved registry/version/precision validation without weakening the 250bp buyer-paid snapshot, immutable facts, or currency-equality checks.
+- [ ] Test clean and populated schema migration paths, including preservation of existing EGP/history and fail-closed unknown currencies.
+- [x] No migration or runtime code changed during this audit.
