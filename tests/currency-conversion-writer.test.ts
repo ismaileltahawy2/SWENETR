@@ -240,92 +240,32 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
-  test("reporting service reuses historical conversion before runtime precision and performs no write", async () => {
-    const { sqlite, db } = createMigratedDatabase();
-    try {
-      sqlite.query(`INSERT INTO currency_conversions
-        (id, rate_snapshot_id, purpose, reference_type, reference_id,
-         source_amount_minor, source_currency, target_amount_minor, target_currency,
-         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-          "service-historical-row", request.rateSnapshotId, "reporting",
-          "order", "fulfilled-order-service-1", "1000", "USD", "5000", "EGP",
-          3, 2, "half_up", "fx-minor-units-v1",
-        );
+  test("retired reporting service rejects historical replay without database access", async () => {
+    const untouchedDb = {
+      prepare() {
+        throw new Error("Database must not be accessed by retired reporting service");
+      },
+    } as unknown as CurrencyConversionDatabase;
 
-      const result = await resolveFulfilledOrderReportingConversion(
-        db,
-        { id: "fulfilled-order-service-1", totalMinor: 1000n, currency: "USD" },
-        request.rateSnapshotId,
-      );
-      expect(result).toEqual({
-        outcome: "reused",
-        conversionId: "service-historical-row",
-        targetAmountMinor: "5000",
-        targetCurrency: "EGP",
-      });
-      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-        .toEqual({ count: 1 });
-    } finally {
-      sqlite.close();
-    }
+    await expect(resolveFulfilledOrderReportingConversion(
+      untouchedDb,
+      { id: "historical-order", totalMinor: 1000n, currency: "EGP" },
+      "historical-rate",
+    )).rejects.toThrow(/Financial reporting FX conversions are disabled/);
   });
 
-  test("reporting service blocks non-EGP targets before historical retry reuse while preserving read-only access", async () => {
-    const { sqlite, db } = createMigratedDatabase();
-    try {
-      sqlite.query(`INSERT INTO exchange_rate_snapshots
-        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
-          "fx-writer-usd-usd", "USD", "USD", 100000000, 100000000,
-          "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
-        );
-      sqlite.query(`INSERT INTO currency_conversions
-        (id, rate_snapshot_id, purpose, reference_type, reference_id,
-         source_amount_minor, source_currency, target_amount_minor, target_currency,
-         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-          "service-historical-usd-target", "fx-writer-usd-usd", "reporting",
-          "order", "fulfilled-order-service-usd-target", "1000", "USD", "1000", "USD",
-          2, 2, "half_up", "fx-minor-units-v1",
-        );
+  test("retired reporting service rejects new conversions without database access", async () => {
+    const untouchedDb = {
+      prepare() {
+        throw new Error("Database must not be accessed by retired reporting service");
+      },
+    } as unknown as CurrencyConversionDatabase;
 
-      await expect(resolveFulfilledOrderReportingConversion(
-        db,
-        { id: "fulfilled-order-service-usd-target", totalMinor: 1000n, currency: "USD" },
-        "fx-writer-usd-usd",
-      )).rejects.toThrow(/non-EGP target currencies are temporarily disabled/);
-
-      const historical = await findExistingCurrencyConversionForRetry(db, {
-        purpose: "reporting",
-        referenceType: "order",
-        referenceId: "fulfilled-order-service-usd-target",
-        rateSnapshotId: "fx-writer-usd-usd",
-        sourceAmountMinor: 1000n,
-        sourceCurrency: "USD",
-        targetCurrency: "USD",
-      });
-      expect(historical?.id).toBe("service-historical-usd-target");
-      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-        .toEqual({ count: 1 });
-    } finally {
-      sqlite.close();
-    }
-  });
-
-  test("reporting service cannot create a new financial FX conversion", async () => {
-    const { sqlite, db } = createMigratedDatabase();
-    try {
-      await expect(resolveFulfilledOrderReportingConversion(
-        db,
-        { id: "fulfilled-order-service-new", totalMinor: 1000n, currency: "USD" },
-        request.rateSnapshotId,
-      )).rejects.toThrow(/Financial reporting FX conversions are disabled/);
-      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-        .toEqual({ count: 0 });
-    } finally {
-      sqlite.close();
-    }
+    await expect(resolveFulfilledOrderReportingConversion(
+      untouchedDb,
+      { id: "new-order", totalMinor: 1000n, currency: "USD" },
+      "new-rate",
+    )).rejects.toThrow(/Financial reporting FX conversions are disabled/);
   });
 
   test("concurrent exact retries converge on one immutable row", async () => {
