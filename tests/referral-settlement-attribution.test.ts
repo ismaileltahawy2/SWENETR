@@ -47,6 +47,7 @@ function dbReader(options: {
   currentRows?: unknown[];
   participants?: unknown[];
   ancestryRows?: Row[];
+  userRoles?: Record<string, string>;
 } = {}): ReferralSettlementAttributionReader {
   const ancestryRows = options.ancestryRows ?? [
     { id: "edge-1", parent_user_id: "root", child_user_id: "customer-1", status: "verified", rule_version: "tree-v1" },
@@ -62,6 +63,14 @@ function dbReader(options: {
             async all<T>() {
               if (sql.includes("FROM commission_allocations a")) {
                 return { results: (options.sourceRows ?? [source]) as T[] };
+              }
+              if (sql.includes("FROM users WHERE id IN")) {
+                return {
+                  results: values.map((id) => ({
+                    id: String(id),
+                    role: options.userRoles?.[String(id)] ?? "merchant",
+                  })) as T[],
+                };
               }
               if (sql.includes("FROM referral_tree_edges WHERE child_user_id=?")) {
                 return { results: ancestryRows.filter((row) => row.child_user_id === values[0]).slice(0, 2) as T[] };
@@ -184,6 +193,13 @@ test("fails closed when route evidence repeats an evidence identity", async () =
     ],
   }), "allocation-1");
   expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
+});
+
+test("rejects a customer-role account inside a merchant registration ancestry", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    userRoles: { "b-root": "customer" },
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_ancestry" });
 });
 
 test("customer registration ancestry is ignored even when its edge is held or unverified", async () => {
