@@ -156,7 +156,7 @@ function insertPath(db: Database, input: {
   );
 }
 
-test("path ledger retains customer and merchant contributions under one aggregate and gates settlement commit", () => {
+test("path ledger rejects customer contributions and gates merchant-only settlement commit", () => {
   const db = fixture();
   try {
     const customerIdentity = JSON.stringify(["path-allocation", "customer", "", "beneficiary"]);
