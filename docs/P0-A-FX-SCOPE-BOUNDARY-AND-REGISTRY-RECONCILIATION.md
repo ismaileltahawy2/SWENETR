@@ -813,3 +813,26 @@ Inspected `fx-source-registry.ts`, `fx-quote-freshness.ts`, `fx-conversion-evide
 5. Keep TAHAWY FX conversion outside the product-display architecture unless a separate owner decision and legal/accounting design explicitly authorize a distinct use.
 
 **Status:** pure validator/converter contracts and their test boundaries inspected. Documentation-only; no provider, API, quote ingestion, display UI, financial conversion, TAHAWY conversion or currency activation changed.
+
+
+## 31. Currency-conversion SQL write boundary — 2026-11-07
+
+Re-read migrations 0018, 0052, 0073 and 0074, plus the current `currency-conversion-writer.ts` and its SQLite idempotency tests.
+
+### Current database behavior
+
+- Migration 0018 creates immutable `exchange_rate_snapshots` and `currency_conversions`. The conversion table permits `reporting`, `comparison` and `settlement` purpose values and enforces snapshot-pair identity, precision range, amount shape, unique logical identity and immutable update/delete behavior.
+- Migration 0052 blocks direct SQL inserts with `purpose='settlement'`. The database does not add an equivalent insert guard for `purpose='reporting'` or `purpose='comparison'`.
+- Migration 0073 enforces canonical reference identity. Migration 0074 validates optional TAHAWY FX snapshot metadata against the referenced snapshot; neither migration establishes a product-display-only quote boundary.
+- The application writer rejects reporting before database access and rejects settlement. It still supports immutable `comparison` writes. Its own comment says no production product-display caller is approved or identified.
+- Consequently, the reporting prohibition is currently enforced by the application writer, not by the SQL boundary. A direct SQL writer can still insert a new reporting conversion despite the application-level fail-closed behavior. Comparison-purpose writes are also still technically permitted through the writer and SQL schema.
+
+### Required hardening before display-only FX is considered complete
+
+1. Add a forward-only SQL guard that rejects new `reporting` and `comparison` inserts into the legacy financial `currency_conversions` table, while preserving already stored historical rows and their immutability. Do not rewrite or delete historical records.
+2. Keep `settlement` fail-closed. Do not create a new purpose value to represent product-display quotes in this legacy table.
+3. Create a separate read-only product-display quote contract and storage/read model only after source rights, provider authenticity, pair coverage, precision provenance and freshness are approved.
+4. Extend SQLite tests to prove direct SQL cannot insert any newly prohibited financial/reporting/comparison conversion, that historical rows remain readable and immutable, and that no rejected insert creates downstream financial effects.
+5. Update writer tests to prove every legacy financial-purpose write is rejected before database access. Keep historical retry/read behavior explicitly separate from write behavior.
+
+**Status:** direct SQL/application boundary mismatch confirmed from migrations and writer source. This is a documented hardening requirement; no migration or runtime behavior changed in this audit.
