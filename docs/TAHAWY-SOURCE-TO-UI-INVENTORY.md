@@ -1,3 +1,5 @@
+> **Current controlling correction (2026-11-07):** TAHAWY aggregation is not an FX-aware valuation or display subsystem. New claims are EGP-only/two-digit and reject FX evidence under migrations 0159/0160. Historical FX-bearing claims remain immutable; exact compensating reversals are preserved. The older “FX-aware read model” gap and FX freshness requirements below are historical design notes and do not authorize new FX-bearing TAHAWY claims or a financial FX read model. Future product-price display FX must remain outside TAHAWY, source claims, wallets, rewards, commissions, and all financial records. No TAHAWY FX conversion, issuance, wallet movement, or payout is active.
+
 # TAHAWY source-to-UI inventory
 
 **Audit date:** 2026-11-06  
