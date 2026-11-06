@@ -160,3 +160,12 @@ The active writer/migration trace is recorded in `docs/CURRENCY-PRECISION-WRITER
 - Reporting FX resolves precision through runtime `Intl`, persists digits and rate/rule context, but does not pin a currency metadata release. Settlement remains rejected.
 
 **P0-A task 2 remains IN PROGRESS.** Missing source-time precision snapshots on downstream ledgers are not permission to infer historical values. Next: finish the repository-wide writer/read call graph, inspect the runtime diagnostic artifact, and resolve authoritative dataset/version/licensing before proposing an additive precision-context schema. Keep `legacy_unknown`, EGP-only product creation, and all no-settlement/no-issuance gates intact. No code or financial behavior change is authorized by this audit.
+
+
+### P0-A task 2 — call-graph completion findings and remaining gate — 2026-11-06
+
+The follow-up source call-graph findings are recorded in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md. The product creation path remains EGP/2-digit only. The only application use of runtime currency precision metadata is the merchant-authenticated fulfilled-order reporting conversion service; commission/referral/Association/TAHAWY/Surplus ledgers do not call it. Gold and TAHAWY FX helpers accept precision from callers and are not precision authorities. No exchange-rate snapshot creation writer was found in the inspected application API.
+
+**New risk recorded:** runtime ICU/Intl precision can disagree with the existing diagnostic source-labelled vectors for some codes. Reporting conversion is not settlement, but a mismatch can still misstate a reporting amount. Do not expand or reuse this helper for ledger accounting. The diagnostic vector is not a licensed, origin-authenticated production registry.
+
+**Next gate:** establish the source/approval lifecycle of exchange-rate snapshots and obtain an owner decision on whether non-EGP reporting conversions should be disabled pending approved precision metadata. No runtime change is authorized by this audit. Preserve EGP-only product creation, historical immutability, no issuance, no cash settlement, and no currency expansion.
