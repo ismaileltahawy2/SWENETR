@@ -1,3 +1,5 @@
+> **Current controlling status (2026-11-07):** this standard defines TAHAWY's internal denomination and exact-arithmetic design; it does not authorize any FX conversion, cross-currency valuation, financial reporting conversion, wallet movement, settlement, payout, or SWENETR issuance. Its older direct → gold → cross-rate priority and TAHAWY FX helper instructions are historical design context only and are not active implementation policy. The owner-approved current FX scope is limited to a future indicative customer-facing product-price display, isolated from TAHAWY and all financial ledgers. New TAHAWY aggregation claims are EGP-only with exactly two minor digits and no FX evidence (migrations 0159/0160); historical rows remain immutable. No FX provider, gold bridge, cross-rate, or TAHAWY conversion path is active. Do not reuse TAHAWY FX arithmetic helpers for storefront display.
+
 # TAHAWY (طحاوي) — Internal Monetary Subunit Standard
 
 **Status:** Approved project rule  
