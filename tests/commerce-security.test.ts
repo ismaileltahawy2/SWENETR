@@ -514,6 +514,24 @@ test("fulfilled-order reporting FX endpoint is disabled under the display-only F
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+|DELETE FROM/);
 });
 
+test("order placement rejects foreign currencies before price calculation, commission calculation, or stock claim", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const updateOrderStatus", start + 1);
+  const handler = api.slice(start, end);
+  const currencyGuard = handler.indexOf('if (product.currency !== "EGP")');
+  const merchantPriceCalculation = handler.indexOf("calculateMerchantListedOrderPrice(");
+  const buyerCommissionCalculation = handler.indexOf("calculateBuyerPaidCommissionOrderPrice(");
+  const stockClaim = handler.indexOf("UPDATE products SET stock=stock-?");
+  const orderBatch = handler.indexOf("await db.batch([");
+
+  expect(currencyGuard).toBeGreaterThanOrEqual(0);
+  expect(merchantPriceCalculation).toBeGreaterThan(currencyGuard);
+  expect(buyerCommissionCalculation).toBeGreaterThan(currencyGuard);
+  expect(stockClaim).toBeGreaterThan(currencyGuard);
+  expect(orderBatch).toBeGreaterThan(currencyGuard);
+  expect(handler.slice(currencyGuard, merchantPriceCalculation)).toContain("لم يتم حجز المخزون");
+});
+
 test("order placement reserves stock atomically and reconciles ambiguous batch outcomes", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const ", start + 1);
