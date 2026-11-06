@@ -1229,3 +1229,12 @@ Added source-contract regression assertions in `tests/commerce-security.test.ts`
 - Existing migration 0153/0154 tests continue to enforce the EGP buyer-paid commission snapshot and allocation linkage at SQL level.
 
 **Evidence:** the order-gate regression commit `9c700356943de606882240a33228b329274c8810` passed CircleCI (https://app.circleci.com/workflow/e728a0cd-3311-46ce-bbf4-d9b6e87ae73d/job/22e3af9d-7412-40a6-828a-9bc9e964c078). The additional product-creation assertion was included in test commit `bff1ac9a8d83f3116be6dd591b5365195b5ca8f7`, which also passed CircleCI (https://app.circleci.com/workflow/88ab7a3a-6e66-4018-91a8-4759b4cba9bf/job/6a322723-f87c-4946-a69f-ebeea72d7609).
+
+
+## 53. Legacy conversion idempotency helpers marked non-production — 2026-11-07
+
+After the retired writer was reduced to a permanent fail-closed boundary, `src/lib/commerce/currency-conversion-idempotency.ts` no longer has an approved production write path. Its former retry and snapshot-validation helpers remain relevant only to historical compatibility tests and are not a product-display quote contract.
+
+Added a module-level deprecation warning: do not use these helpers for new financial conversion, settlement, or storefront display. A future display-only quote path must define its own read-only data contract and must not depend on legacy `currency_conversions` identities or writer validation.
+
+This is a scope/documentation safeguard only; no conversion rows, FX snapshots, order records, or financial behavior changed.
