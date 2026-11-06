@@ -72,11 +72,11 @@ async function buildExpectedSettlement(
   if (!attribution.ok) return null;
 
   const order = await db.prepare(
-    `SELECT o.customer_user_id,o.merchant_id,o.status,a.currency,a.referral_share_minor
+    `SELECT o.merchant_id,o.status,a.currency,a.referral_share_minor
      FROM commission_allocations a JOIN orders o ON o.id=a.order_id
      WHERE a.id=? LIMIT 1`,
   ).bind(allocationId).first<{
-    customer_user_id: string | null; merchant_id: string | null; status: string;
+    merchant_id: string | null; status: string;
     currency: string; referral_share_minor: number;
   }>();
   if (!order || order.status !== "fulfilled" || order.merchant_id !== actor.id
