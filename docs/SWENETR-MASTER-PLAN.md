@@ -892,3 +892,12 @@ The source-to-writer audit confirms that current product creation converts enter
 Historical conversion retries are intentionally read-only and use the stored conversion precision before consulting current runtime metadata. This preserves historical results across a future runtime/registry change. New reporting conversions to non-EGP targets remain blocked; non-EGP-source → EGP reporting is not yet blocked and remains an owner-decision item. TAHAWY aggregation choices remain EGP-only with two digits; non-EGP choices fail closed.
 
 The versioned precision registry and inherited order-to-ledger provenance remain design work. SIX/ISO reuse and redistribution rights are not cleared. No registry was seeded, no historical row was backfilled, and no application/schema/financial data changed. See `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` for the detailed source-to-writer findings and implementation sequence.
+
+
+## Owner decision — FX purpose boundary — 2026-11-06
+
+**Approved policy:** FX rates are needed only to display an indicative local-currency equivalent beside a foreign-currency product price for customer understanding. They are not needed for commission calculations, commission/financial reports, settlement, payouts, reserves or wallet accounting.
+
+The product's original listed amount and currency remain canonical. The equivalent is display-only, approximate, timestamped/source-attributed, and cannot alter checkout price or order currency. If the customer has no explicit display-currency preference or a fresh supported rate is unavailable, show the original price only. Financial reports retain separate totals per currency and never sum unlike currencies after FX conversion.
+
+All commission components and related entitlements remain in the underlying deal currency from calculation through ledger and payout. This decision does not approve a provider, automated ingestion, or production FX display implementation; those require a separate source/licensing and implementation review. Existing financial conversion history and code are not modified by this policy entry.
