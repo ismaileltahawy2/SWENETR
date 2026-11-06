@@ -648,3 +648,25 @@ Read the actual `migrations/` directory from branch `fix/commission-reserve-term
 5. The migration count and next-slot observation are branch-specific, not a permanent reservation. Recompute before implementation; do not create or reserve 0158 now.
 
 **Status:** branch-tip migration inventory and filename-order behavior inspected; documentation-only. No migration file, migration runner, schema, or runtime code changed.
+
+
+## 25. Existing migration-test harness and current-policy boundary audit — 2026-11-07
+
+Inspected `tests/schema.test.ts`, `tests/buyer-paid-commission-order-snapshot-migration.test.ts`, `tests/referral-settlement-populated-upgrade.test.ts`, and `tests/referral-channel-rule-version-migration.test.ts`.
+
+### Existing evidence worth preserving
+
+- The schema suite builds legacy schemas by applying sorted migration files and contains a populated pre-0133 upgrade proving historical allocation facts, trigger/index survival, preview-only restatement conservation, and foreign-key integrity.
+- The buyer-paid snapshot suite verifies legacy rows retain NULL/disabled snapshots, legacy fulfillment is blocked, invalid payer/rate/amount/currency snapshots are rejected, and order/allocation consistency is enforced by direct SQLite writes.
+- The referral reserve populated-upgrade suite seeds real order/allocation/reserve/Surplus rows before migrations 0121–0123, then proves immutable historical facts, reason-scoped remainder handling, aggregate referral-pool conservation, duplicate-reason rejection, and over-cap rejection.
+- The referral-channel suite exercises the V1 historical interpretation and V2 current allocation rule, plus V3 evidence-bound vertical merchant, vertical customer, and horizontal merchant paths. It explicitly excludes a horizontal-customer path from the evidence snapshot.
+
+### Precision-registry coverage still absent
+
+None of these inspected populated-upgrade fixtures carries an authenticated precision release ID or a minor-digit snapshot. Their currency facts are EGP-only. The runtime precision vector is explicitly diagnostic and sourced from the user-provided List One XML; it does not authenticate a SIX/ISO source release or establish legal redistribution rights. The FX freshness tests validate timestamp/source metadata but do not authorize a provider, prove pair coverage, or isolate a production display quote store.
+
+### Required future regression composition
+
+When legal and owner gates are met, add a single end-to-end populated-upgrade suite that seeds all relevant ledger families before the precision migrations and snapshots their original rows. After migration, prove historical business facts remain unchanged and are explicitly legacy-unknown for precision provenance. Then create a separately owner-activated test release and prove the exact tuple flows through product → order → allocation → component accruals/reserves/rewards → settlement/reclassification/Surplus → TAHAWY source and reversal. Add negative direct-SQL tests for every parent-child tuple dimension and assert failed order validation happens before inventory reservation. Keep existing 250bp, referral-channel V2, V3 evidence, reserve conservation, settlement idempotency, and historical restatement assertions in the same CI acceptance gate.
+
+**Status:** existing test coverage and missing precision evidence mapped; documentation-only. No test, runtime code, migration, source registry, or activation changed.
