@@ -135,7 +135,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       JSON.stringify({ schemaVersion: 2, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["unverified-root"], edgeIds: ["missing-edge"], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] } }),
     ]) {
       expect(() => insertSettlement.run("settlement-invalid-snapshot", "allocation-x", "order-x", "reserve-x", "invalid-snapshot-key", "EGP", invalid, "preparing", null))
-        .toThrow(/attribution snapshot must be valid versioned JSON/);
+        .toThrow(/attribution snapshot must be valid versioned JSON|must exclude customer registration ancestry/);
     }
     expect(() => insertSettlement.run("settlement-valid-snapshot", "allocation-x", "order-x", "reserve-x", "valid-snapshot-key", "EGP", valid, "preparing", null))
       .toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
@@ -303,12 +303,13 @@ test("referral settlement cannot commit before both referral components are full
       orderId: "settlement-order",
       reserveId: "settlement-reserve",
       currency: "EGP",
-      ancestry: {
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{
+        merchantId: "settlement-merchant",
         userIds: ["root-user", "parent-user"],
         edgeIds: ["edge-root", "edge-parent"],
         ruleVersions: ["tree-v1", "tree-v1"],
-      },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
