@@ -3059,3 +3059,11 @@ No API key, account, paid plan, provider connection, snapshot, migration, financ
 - [ ] The role-at-registration-edge provenance decision remains open. No V3 financial activation, reserve release, settlement, payout, historical restatement or deployment occurred.
 
 This is read-only preflight evidence only; it does not change current V2 fulfillment or financial behavior.
+
+
+### CI exception log — V3 composed-preflight documentation update — 2026-11-06
+
+- [x] Code/test commit `ab43b51d265d426a1765959e3e2c478ecfbafd7a` passed `ci/circleci: verify`: https://app.circleci.com/workflow/c214049a-4b2d-4727-b2ab-07be1b10865f/job/205b1d68-d2c4-4ade-89d5-0b088d1fafec
+- [ ] Documentation-only follow-up commit `4f69c41b5be6f2ba34a392d2bab7d2984a008f50` reported `ci/circleci: verify = failure`: https://circleci.com/gh/ismaileltahawy2/SWENETR/5031. Job-level logs were not available through the connected repository status; the failure cause is unknown and is not attributed to the documentation edit.
+- [ ] Do not mark the current branch head as CI-clean until a later exact-head successful run is observed. The code/test commit above remains independently verified.
+- [x] No financial writer, migration, settlement, payout, historical restatement, or deployment was included in this preflight work.
