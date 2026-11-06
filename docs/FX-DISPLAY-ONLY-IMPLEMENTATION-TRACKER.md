@@ -114,3 +114,16 @@ Verified code commit: `370a0294292eb9cfd11aafd6a5c040f60a161d14` — CircleCI su
 **Important boundary:** `purpose="comparison"` remains a generic conversion-writer purpose and still persists into `currency_conversions`. No production product-display caller has been identified or approved. Do not use this writer for indicative product prices. The future display path must retrieve a provider quote into a separate display-only model/cache, keep source/base/quote pair/rate/effective and fetched timestamps/freshness evidence, and must have no write path to orders, `currency_conversions`, commissions, reserves, wallets, financial reports, settlement or payout.
 
 Remaining gates are unchanged: legal clearance and source selection, immutable financial precision registry and non-EGP product/order design, explicit customer display-currency preference, rate freshness/rounding policy, and tests proving quote refresh has no financial side effects.
+
+
+## Current controlling status — 2026-11-07
+
+This section supersedes the earlier statement that the generic comparison writer remains available.
+
+- Application `persistCurrencyConversion` rejects both `reporting` and `comparison` before database access.
+- Migration 0158 rejects direct SQL inserts for both purposes on the current schema. Existing historical conversion rows remain immutable and readable.
+- The legacy comparison/idempotency fixtures are intentionally isolated to a pre-0158 schema; they do not authorize current-schema writes.
+- The storefront and merchant workspace now share a fail-closed price formatter: EGP uses the existing two-digit convention; unapproved non-EGP amounts are not rendered as raw minor-unit integers. Invalid currency identifiers and unsafe amounts fail closed.
+- This formatter does not implement FX display. No customer display-currency preference, approved FX provider, quote cache/read model, or live indicative equivalent exists yet.
+- No reporting/comparison financial FX is permitted. Any future product-display quote must be isolated from all financial conversion and ledger tables.
+- Foreign-currency product creation and ordering remain disabled by existing application and database EGP gates. The display-only FX feature cannot by itself make such products transact.
