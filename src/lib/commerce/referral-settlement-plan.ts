@@ -77,10 +77,9 @@ export type ReferralSettlementPlan = {
 /**
  * Build a pure, deterministic plan for a fully held referral pool.
  *
- * The vertical 20% is merchant-only. Customer ancestry is deliberately ignored,
- * even if a caller supplies legacy customer-path data. If eligible merchant
- * ancestry exists, it receives the full pool, split equally across active
- * merchant chains and distributed with root-to-leaf weights 1:2:4:8... .
+ * The vertical 20% is merchant-only. Eligible merchant ancestry receives the
+ * full pool, split equally across active merchant chains and distributed with
+ * root-to-leaf weights 1:2:4:8... .
  *
  * Customer accounts are never referral beneficiaries.
  * Any indivisible side/chain split remainder remains in Budget Surplus.
@@ -165,15 +164,6 @@ export function buildReferralSettlementPlan(
     current.push(contribution);
     beneficiaryContributions.set(userId, current);
   };
-  for (const reward of customerTreeRewards) {
-    addBeneficiaryContribution(reward.userId, {
-      pathKind: "customer",
-      merchantId: null,
-      depthFromRoot: reward.depthFromRoot,
-      weight: reward.weight,
-      amountMinor: reward.amountMinor,
-    });
-  }
   for (const path of merchantTreePaths) {
     for (const reward of path.rewards) {
       addBeneficiaryContribution(reward.userId, {
