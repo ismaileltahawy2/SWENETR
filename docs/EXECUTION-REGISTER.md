@@ -3086,3 +3086,15 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] Removed the stale static claim that the EGP landing page is a reliable 28-provider snapshot. The page currently displayed 24 providers and a USD/EGP value inconsistent with the bulk endpoint sample; neither page count nor landing-page rate is accepted as synchronized evidence.
 - [ ] Current next evidence task: obtain Frankfurter provider-expanded EGP observations and compare them against CBE official and average-client series, preserving each source's own observation date and provenance. No provider sample has been persisted to SWENETR.
 - [ ] No production integration, ingestion writer, migration, settlement, payout, wallet issuance, or deployment was performed.
+
+
+### Frankfurter provider-expanded EGP vs CBE source comparison — 2026-11-06
+
+- [x] Retrieved Frankfurter's provider-expanded USD/EGP response for 2026-11-05: blended 54.643; 20 provider observations; CBE-labelled provider row 53.942; source values ranged 53.899–55.583 and included a 2026-10-29 observation.
+- [x] Retrieved CBE's own 2026-11-05 Official Exchange Rates: USD buy 53.8726 / sell 54.0120 (derived midpoint 53.9423).
+- [x] Retrieved CBE's separate Average Market Rate in EGP: USD buy 53.8706 / sell 53.9706 (derived midpoint 53.9206).
+- [x] Confirmed the Frankfurter CBE provider row agrees with the CBE official midpoint to rounding, while the blended Frankfurter rate is approximately 1.30% above that midpoint and 1.34% above the Average Market Rate midpoint. Frankfurter blended EGP is therefore not interchangeable with CBE's EGP series.
+- [x] Reviewed CBE's website disclaimer: CBE copyright applies; personal use/short personal extracts are described, with citation and accuracy requirements for reproduced/distributed information. No explicit automated commercial ingestion permission was established.
+- [ ] Keep CBE as the preferred EGP reference candidate, but obtain written reuse/automated-ingestion permission or a qualified legal determination before any integration.
+- [ ] Continue multi-date/provider comparison for Frankfurter non-EGP pairs; preserve each provider observation date and identify stale contributors.
+- [ ] No rate data were persisted, no ingestion writer/schema was created, and no reporting guard, settlement, payout or issuance gate was changed.

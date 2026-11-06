@@ -843,3 +843,8 @@ A public bulk-rate response inspected on 2026-11-06 returned USD/EGP 54.645 date
 ## 2026-11-06 — Exact-head evidence update
 
 The documentation-only consistency correction `ee211b60ba408424fd1b34b3ac7a37bfa986bfb7` and the subsequent exploratory Frankfurter sample record `0f558952e558ba90461eb3830aa6f3f1ca47d983` both have successful `ci/circleci: verify` statuses. The source-selection document no longer treats the EGP landing-page provider count as authoritative or synchronized. The public bulk response remains a single exploratory sample only; no production ingestion or rate persistence occurred.
+
+
+## 2026-11-06 — EGP source comparison correction
+
+A provider-expanded Frankfurter USD/EGP sample for 2026-11-05 returned blended 54.643, while its CBE-labelled contributor returned 53.942. The CBE Official Exchange Rates for the same date were buy 53.8726 / sell 54.0120 (derived midpoint 53.9423); the separate Average Market Rate was buy 53.8706 / sell 53.9706 (midpoint 53.9206). The Frankfurter CBE contributor matches the CBE official midpoint to rounding, but the blend is approximately 1.30% above it. Therefore use the CBE official series as the preferred EGP reference candidate, subject to its reuse/licensing gate; do not substitute Frankfurter's blend for the CBE series. CBE's website disclaimer does not clearly authorize automated commercial ingestion. Frankfurter remains a candidate for other daily reference pairs, not settlement. No rate data were persisted and no integration was created.

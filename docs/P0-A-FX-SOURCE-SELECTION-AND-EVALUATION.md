@@ -132,3 +132,34 @@ References:
 - EGP landing page: https://frankfurter.dev/currencies/egp/
 - API documentation/provider expansion: https://frankfurter.dev/
 - Licence and source caveats: https://frankfurter.dev/license/
+
+
+## EGP provider-level comparison against CBE — 2026-11-06
+
+A provider-expanded single-pair request was retrieved from Frankfurter:
+`https://api.frankfurter.dev/v2/rate/usd/egp?expand=providers`
+
+It returned a blended USD/EGP rate of **54.643**, observation date **2026-11-05**, with 20 provider observations. The included `CBE` provider row was **53.942** on 2026-11-05. The other returned provider values ranged from 53.899 to 55.583; at least one provider observation was dated 2026-10-29, while several were dated 2026-11-04 and 2026-11-05. The landing page's displayed count of 24 therefore does not equal the 20 rows in this provider-expanded response.
+
+The Central Bank of Egypt's own tables for 2026-11-05 returned:
+
+| CBE series | USD buy | USD sell | Midpoint (derived) |
+|---|---:|---:|---:|
+| CBE Official Exchange Rates | 53.8726 | 54.0120 | 53.9423 |
+| Average Market Rate in EGP | 53.8706 | 53.9706 | 53.9206 |
+
+The Frankfurter provider row labelled `CBE` (53.942) agrees with the midpoint of CBE's official buy/sell values (53.9423) to rounding. The Frankfurter blended rate (54.643) is approximately **1.30% above** that official midpoint and approximately **1.34% above** the Average Market Rate midpoint. The blended output is therefore not interchangeable with the CBE series for USD/EGP. Do not use Frankfurter's blended EGP rate as the Egyptian reference when the CBE official series is the required basis.
+
+**Updated source disposition:**
+
+- For EGP reference values, the preferred factual source is the CBE's own official buy/sell series, preserving buy and sell separately and the exact publication date. The Average Market Rate is a separate series and must not be substituted or merged.
+- Frankfurter v2 remains a candidate for non-EGP daily reference pairs and cross-checking only. Its default blended feed is not accepted as the primary EGP series.
+- This comparison is a single-day sample. It does not prove long-term accuracy or justify automatic ingestion.
+- The CBE website disclaimer states that its content is CBE copyright; users may make personal use or short extracts for personal use, and CBE must be cited when information is distributed or reproduced. It does not clearly grant an automated commercial data-ingestion or redistribution licence. Written permission or a qualified legal determination is required before automated commercial ingestion.
+- No source data were persisted to SWENETR. No ingestion integration, credentials, schema change, settlement, or reporting-guard removal occurred.
+
+References:
+- Frankfurter provider-expanded USD/EGP: https://api.frankfurter.dev/v2/rate/usd/egp?expand=providers
+- CBE Official Exchange Rates: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates
+- CBE Average Market Rate: https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates
+- CBE website disclaimer: https://www.cbe.org.eg/en/disclaimer
