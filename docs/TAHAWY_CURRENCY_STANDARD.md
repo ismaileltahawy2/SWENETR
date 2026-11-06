@@ -60,3 +60,16 @@ The rule `100,000,000 TAHAWY = 1 conventional minor unit of the relevant parent 
 When SWENETR begins formal legal registration and engages legal/IP counsel, explicitly review TAHAWY for possible patent or other appropriate intellectual-property protection before any further public technical disclosure. Prepare a dated invention record and prior-art search, then ask a qualified Egyptian patent/IP professional to assess eligibility and filing strategy. Do not assume the concept is automatically patentable: Egyptian law excludes certain subject matter, including mathematical methods and programs/schemes, and requires novelty, inventive step, and industrial applicability. Preserve the original concept date and subsequent technical implementation history.
 
 **Reminder trigger:** At the start of SWENETR's formal legal-registration process or first engagement with an IP lawyer, raise this TAHAWY protection review as a required agenda item.
+
+## Current FX policy supersession — 2026-11-07
+
+This section is controlling and supersedes the older “FX policy” priority list and implementation instructions above wherever they imply that TAHAWY may perform or rely on currency conversion.
+
+- TAHAWY is not an FX valuation, currency conversion, settlement, or payout mechanism. Its internal subunit definition does not authorize any cross-currency conversion.
+- No direct quote, gold-reference fallback, intermediary pivot, cross-rate, or TAHAWY FX conversion path is active or approved for new financial use.
+- FX is limited to a separately approved future indicative customer-facing product-price equivalent. That display-only feature must remain outside TAHAWY, its aggregation claims, all reward/commission ledgers, and every financial record.
+- New TAHAWY aggregation claims remain EGP-only, exactly two minor digits, and contain no FX evidence under the current application and SQL guards (migrations 0159 and 0160). Historical foreign-currency records remain immutable; exact compensating reversals are preserved.
+- The legacy TAHAWY FX arithmetic module is deprecated and retained only as isolated historical/reference test code. Do not connect it to a production writer, aggregation claim, wallet, or storefront quote.
+- Equal TAHAWY counts across different parent currencies must not be compared, added, or treated as equivalent economic value. Any future change to TAHAWY denomination or conversion requires a separate owner-approved, legally reviewed architecture decision.
+
+No TAHAWY conversion, issuance, wallet movement, FX provider, quote ingestion, schema change, or deployment is authorized by this clarification.
