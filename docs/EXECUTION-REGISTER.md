@@ -3316,6 +3316,9 @@ The implementation source tree remains the exact-head CI-verified tree from 3f5d
 - [x] Confirmed the only references found for the arithmetic/idempotency helpers were module definitions and dedicated tests; the historical retry lookup remains read-only, and the writer rejects before database access.
 - [x] Preserved the deprecated helpers and tests rather than deleting compatibility logic without a need.
 - [x] Recorded the bounded source-callsite audit and its limitations in P0-A section 54.
-- [ ] Exact-head CircleCI for documentation commit 9e5ba1ad96ad146b196ab4ff49581d3c45e794a7 must be checked before marking this documentation update CI-verified.
+- [x] Exact-head CircleCI for documentation commit `9e5ba1ad96ad146b196ab4ff49581d3c45e794a7` — **success**: https://app.circleci.com/workflow/43e39d42-9730-44c3-8277-dea87a889994/job/55b63f66-a23d-4f7b-b04c-d6b0ee2ae273.
+- [x] Follow-up execution-register documentation commit `c9a27e6c9b1840aad6964743dc24d2b6ecb8758a` — **success**: https://app.circleci.com/workflow/dad785e8-c9dc-41b6-8a80-c4bb86416292/job/dc74c110-0162-4743-a716-fae9aa40201c.
+
+The callsite audit and its documentation checkpoint are now exact-head CI-verified. This does not expand the audit beyond the explicitly inspected commerce/API/route source set.
 
 This audit did not inspect every non-commerce source file, external consumer, deployment, or remote runtime. No production code, migration, database row, FX provider, currency activation, or deployment was changed.
