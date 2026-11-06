@@ -632,3 +632,39 @@ The merchant dashboard, public catalogue, and owner Budget Surplus read paths no
 - Merchant dashboard order rows now carry `total_minor` as decimal text at the API boundary (`CAST(... AS TEXT)`), avoiding JSON/JavaScript number precision loss for legacy 64-bit integer values. The UI converts only a safe, snapshot-required EGP value for formatting; every other row remains raw text with a precision warning.
 - Owner Budget Surplus detail rows likewise return `amount_minor` as decimal text and render it without `Number` or locale conversion. Currency/bucket summaries remain count-only.
 - The local Worker/D1 RPC security harness now asserts the legacy USD order's `total_minor` is serialized as text and that no cross-currency `salesMinor` scalar is returned. Exact commit `4dee37423c6f359149eb4ccfef90a1365448cf66` passed CircleCI.
+
+
+## 2026-11-06 — Source-writer and immutable precision-context trace (P0-A task 2)
+
+**Scope:** branch source inspection of the order/commission writer in `src/lib/api/commerce.functions.ts`, the reporting-conversion orchestrator, and migrations 0063–0072, 0122, 0153 and 0154. This closes several previously open writer questions but is not yet a repository-wide proof.
+
+### Confirmed source writers and stored context
+
+| Source / writer | Persisted fields observed | Precision provenance finding |
+|---|---|---|
+| New product and order path | Product creation writes `currency='EGP'` and converts price with `majorToMinorUnits(price, 2)`. Migration 0153 requires the new buyer-paid commission snapshot to be EGP and binds gross, fee, buyer payable, seller net and policy versions; migration 0154 binds allocation to that snapshot. | New operational order path is deliberately EGP/2-digit only. The order snapshot has no currency-registry release ID or explicit `minor_digits` column. This is a constrained policy boundary, not a general currency registry. |
+| Commission allocation and four TAHAWY component accruals | Fulfillment writer inserts `commission_component_accruals` with allocation/order IDs, component, exact TAHAWY text, currency, commission rule version, held status and idempotency key. Migration 0068 requires a matching immutable allocation snapshot. | The accrual table has no source minor-unit amount, minor digits, or precision-registry version. Currency lineage is through the allocation/order. |
+| Association TAHAWY rewards | Fulfillment writer inserts exact TAHAWY amount, currency, rule version, merchant/product/order identity and eligibility snapshot. Migration 0069 validates allocation/order/currency/rule and eligibility. | No source minor-unit amount, minor digits, or registry version is persisted on this reward row; precision lineage is indirect through allocation/order. |
+| Registration-tree and horizontal transaction-referral rewards | Referral reclassification writer inserts `amount_minor`, currency, rule version and attribution/eligibility evidence. Migration 0064 enforces currency equality with the allocation and immutable financial facts. Migration 0071 adds exact `amount_tahawy` to registration-tree rewards. | Neither reward table stores `minor_digits` or a precision-registry release. The tree TAHAWY addition also has no precision version. Transaction-referral reward has no TAHAWY amount column in the inspected migration. |
+| Minor-unit Budget Surplus | Fulfillment/reclassification writers insert `amount_minor`, currency, bucket/reason and idempotency key. Migration 0063 enforces currency equality with allocation, bucket caps and immutability. | No minor digits or precision-registry version. New-order source lineage is EGP through the allocation; legacy rows must not be retroactively assigned that context without evidence. |
+| TAHAWY Budget Surplus | Fulfillment writer inserts exact `amount_tahawy`, currency, component/reason and idempotency key. Migration 0068 ties currency to allocation and makes entries immutable. | No source minor-unit amount, minor digits, or registry release. Currency lineage is indirect through allocation. |
+| TAHAWY aggregation claim | `recordMyTahawyAggregationChoice` inserts source amount/currency and `source_minor_digits=2`; current source types are Association and registration-tree rewards. | Explicit EGP-only guard and 2 digits. This is fail-closed and must remain so; no authoritative registry release is attached. |
+| Reporting FX conversion | `fulfilled-order-reporting-conversion.ts` resolves source/target digits via `getCurrencyMinorDigits`; `currency-conversion-writer.ts` revalidates them and persists amounts, currencies, digits, rate snapshot, rounding rule and conversion-rule version. | The digits are persisted, but no ICU/CLDR/runtime metadata identity or immutable currency-registry release is stored. Existing retry reuses stored precision and amounts; do not recalculate historical rows. Purpose remains reporting/comparison only; settlement is rejected. |
+
+### Findings and boundaries
+
+1. The new ordinary-commerce path is currently protected by an EGP-only product writer and EGP-only immutable buyer-paid order snapshot. That makes the current 2-digit assumption bounded for newly created orders, but does not establish historical precision provenance for legacy rows or justify multi-currency enablement.
+2. The downstream component, Association, referral, and Surplus ledgers preserve currency and immutable lineage, but most do not independently snapshot minor digits or a registry release. Their current source context is inherited through the immutable allocation/order chain.
+3. The aggregation book does snapshot `source_minor_digits`, but its writer currently supplies the literal value 2 only after rejecting non-EGP sources. It does not prove the digits from a versioned authority.
+4. The only active financial reporting path found using runtime `Intl` precision is the fulfilled-order reporting conversion path. The runtime helper is not an accounting authority and its ICU/CLDR identity is not pinned into the conversion row.
+5. No writer inspected here justifies adding precision values to old financial rows by inference. Preserve legacy rows as unknown where source-time provenance is absent.
+
+### Next dependency-ready work
+
+- Complete the repository-wide import/call graph for all currency and amount writers/readers, including indirect modules, tests, scripts and any Worker entrypoints.
+- Read back the CI runtime diagnostic artifact to establish the measured pinned Bun/local Workerd result; current CI success alone does not reveal the artifact values. Do not extrapolate local Workerd metadata to deployed Cloudflare.
+- Resolve the authoritative dataset, versioning/effective-date policy, classification scope, and dataset-specific redistribution/licensing permission with SIX/ISO or counsel. Until resolved, no vendored registry or production seed.
+- After those gates, design an additive immutable precision-context parent/snapshot that can be inherited by downstream ledgers without rewriting existing rows. Define an explicit `legacy_unknown` state and prove populated upgrades before runtime changes.
+- Add tests proving EGP order snapshot → allocation → all derived ledgers retain one currency/precision context, plus mixed-context rejection and historical immutability. Do not enable multi-currency order creation or aggregation.
+
+**P0-A task 2 status:** source-to-ledger mapping materially advanced; repository-wide enumeration, CI artifact readback, registry authority/licensing, and immutable source-time precision contract remain OPEN. No source, schema, arithmetic, or financial behavior was changed by this audit.
