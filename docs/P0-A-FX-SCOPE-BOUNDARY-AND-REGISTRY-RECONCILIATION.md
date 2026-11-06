@@ -863,3 +863,25 @@ Implemented the SQL-level hardening identified in section 31.
 - No orders, commission allocations, reserves, accruals, wallets, TAHAWY balances, settlement records or historical FX rows were modified by this migration.
 
 **Status:** migration and migration-specific tests committed. CircleCI verification is pending until the branch check reports a result.
+
+
+## 33. Application-layer shutdown of legacy FX conversion writes — 2026-11-07
+
+Completed the application-level defense-in-depth follow-up to section 32.
+
+### Change
+
+- `persistCurrencyConversion` now rejects both `reporting` and `comparison` purposes before any database lookup or write.
+- The error directs future product-display work to a separate read-only quote model; the legacy financial conversion writer is no longer an implementation path for customer-facing display FX.
+- The historical lookup function remains available for immutable legacy records. Existing historical rows and the SQL migration 0158 boundary are unchanged.
+- Settlement remains excluded and continues to be blocked independently at the SQL boundary.
+
+### Regression test
+
+- Added a database double whose `prepare()` throws if called, then verified a comparison-purpose write is rejected before database access.
+- Existing historical writer/idempotency fixtures remain deliberately pinned to the pre-0158 schema; they test legacy behavior and do not authorize current writes.
+- Migration 0158 remains the current-schema direct-SQL guard.
+
+### Status and scope
+
+Application and test changes committed. No FX provider, quote ingestion, display UI, precision registry, currency activation, order, commission, reserve, wallet, TAHAWY or settlement behavior was introduced or changed. CircleCI status must be checked for the resulting branch head before treating this change as verified.
