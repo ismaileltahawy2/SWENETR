@@ -92,7 +92,7 @@ No registry migration/seed, supported-currency expansion, resolver replacement, 
 
 The earlier TAHAWY-specific contract is extended to the full commerce and financial lineage. A verified new monetary source fact must preserve this tuple atomically:
 
-`currency` + `currency_minor_digits` + `currency_definition_release_id`
+`currency` + `currency_minor_digits` + `precision_release_id`
 
 The tuple is not interchangeable with commission-rate/split versions, FX quote versions, or TAHAWY conversion rules.
 
