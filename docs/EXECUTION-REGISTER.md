@@ -3026,3 +3026,14 @@ This is a temporary reporting-integrity restriction, not cancellation of multi-c
 - [ ] After evidence and licensing review, design the ingestion/approval trust boundary and additive schema; then run populated-upgrade, malformed/stale-source, duplicate/concurrency, audit and Worker/D1 rollback tests before considering production enablement.
 
 No provider was connected, no credentials or fees were acquired, no FX/gold snapshots or migrations were written, no historical records or balances were modified, and no deployment was performed.
+
+
+### FX source priority correction — Frankfurter first under zero-cash policy — 2026-11-06
+
+- [x] Rechecked Frankfurter's first-party API and licence pages. Its blended daily feed is stated to be free for commercial use, requires no API key, covers 239 currencies from 108 central-bank/official sources, supports local caching, and reports 28 providers for EGP.
+- [x] Recorded its limitations: rates can be late, missing or revised; the blend is Frankfurter's own calculation rather than an official rate from one institution; no warranty is provided; underlying provider terms apply to direct provider data.
+- [x] Updated the source-selection plan: Frankfurter v2 is the first EGP 0 reference/reporting evaluation candidate; Xe is a premium alternative/comparator; CBE remains the Egyptian official reference; LBMA remains licence-gated; OER free plan is not assumed suitable for business software.
+- [ ] No Frankfurter live sample has yet been fetched or benchmarked in the SWENETR runtime. Evaluate aligned pairs/dates and retain provider breakdown, raw response and digest before considering any ingestion design.
+- [ ] Do not use Frankfurter or Xe reference rates for settlement; do not lift the non-EGP reporting guard; do not infer currency precision from their currency lists; do not alter the historic gold fallback without separate owner approval.
+
+No API key, account, paid plan, provider connection, snapshot, migration, financial write or deployment was created.

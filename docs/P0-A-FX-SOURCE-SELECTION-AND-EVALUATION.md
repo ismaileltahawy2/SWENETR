@@ -1,21 +1,29 @@
 # P0-A — FX and gold source selection / evaluation plan
 
 **Decision checkpoint:** 2026-11-06  
-**Status:** TECHNICAL CANDIDATES IDENTIFIED — NOT OWNER-APPROVED FOR PRODUCTION; NO PROVIDER CONNECTED  
+**Status:** FRANKFURTER IS THE FIRST ZERO-COST EVALUATION CANDIDATE; NOT OWNER-APPROVED FOR PRODUCTION; NO PROVIDER CONNECTED  
 **Budget rule:** EGP 0 until a paid dependency is proven necessary and separately approved.
 
 ## Executive recommendation
 
 Do not force one vendor to serve every price domain. Use separate, explicitly typed source lanes:
 
-1. **Global FX reference/reporting candidate: Xe Currency Data API.** It is the preferred first candidate for controlled evaluation because its current official documentation describes 170+ currencies, a proprietary rate blender drawing on 100+ global sources, central-bank and alternative-source endpoints, historical rates, and a separate bid/ask endpoint (currently marked beta). This is a vendor capability statement, not independent proof that Xe is the most accurate provider for SWENETR's currency pairs or use case.
+1. **Global FX reference/reporting candidate: Frankfurter API v2.** It is the preferred first evaluation candidate under SWENETR's zero-cash constraint: the provider states that its blended rates are free for commercial use, require no API key, cover 239 currencies from 108 central banks/official sources, update daily, and permit local caching. Its EGP page currently reports 28 contributing providers. These are provider-published capabilities, not independent proof that Frankfurter is the most accurate source for SWENETR's pairs. Rates can be delayed, missing or revised; blended rates are Frankfurter's calculation, and underlying provider terms still apply. Use only for daily reference/reporting evaluation, never settlement.
 2. **Egyptian-pound reference lane: Central Bank of Egypt (CBE).** Prefer the CBE's own published official exchange-rate series as the authoritative Egyptian reference when that exact rate type is required. The CBE site separately publishes official exchange rates and average client rates with buy/sell sides. Do not conflate those series. The public pages establish publication of rates and historical-data interfaces; they do not establish a supported public API, automated-ingestion permission, or a service-level guarantee. No production API integration is authorized until the endpoint, terms, access method and update schedule are verified.
-3. **Gold benchmark lane: LBMA Gold Price, subject to licence.** It is a benchmark administered by ICE Benchmark Administration, with intellectual-property rights held by LBMA. Usage for valuation/pricing, transactions, financial products or redistribution may require a licence. Treat it as a candidate benchmark only; do not ingest, display, store, redistribute or use it in a financial calculation until the exact SWENETR use is covered in writing and cost is approved.
-4. **Secondary comparison candidate: Open Exchange Rates (OER).** It can be used as a comparison source only after plan eligibility is checked. Its own FAQ says the free plan is for personal, small-scale and open-source use and that commercial/ad-supported/business software should use a paid account. Therefore its free plan is not assumed eligible for SWENETR. Do not connect it as a production fallback on a free account.
+3. **Premium FX comparator: Xe Currency Data API.** Keep Xe as the higher-capability paid alternative if Frankfurter's daily reference feed proves insufficient or if approved requirements need its alternative-source, central-bank, historical or bid/ask features. Xe's free trial lasts seven days and real trial data requires an organization email; the lowest current listed plan is paid. Do not subscribe unless separately approved. Xe capabilities/pricing are vendor claims and do not prove superior accuracy for SWENETR's selected pairs.
+4. **Gold benchmark lane: LBMA Gold Price, subject to licence.** It is a benchmark administered by ICE Benchmark Administration, with intellectual-property rights held by LBMA. Usage for valuation/pricing, transactions, financial products or redistribution may require a licence. Treat it as a candidate benchmark only; do not ingest, display, store, redistribute or use it in a financial calculation until the exact SWENETR use is covered in writing and cost is approved.
+5. **Secondary comparison candidate: Open Exchange Rates (OER).** It can be used as a comparison source only after plan eligibility is checked. Its own FAQ says the free plan is for personal, small-scale and open-source use and that commercial/ad-supported/business software should use a paid account. Therefore its free plan is not assumed eligible for SWENETR. Do not connect it as a production fallback on a free account.
 
 ## Current official product facts checked 2026-11-06
 
-### Xe
+### Frankfurter — preferred zero-cost evaluation candidate
+
+- The current official site describes a free, no-key API with daily rates for 239 currencies from 108 central banks and official sources, with history back to 1948. The provider says commercial use is permitted, daily observations may be stored locally for caching/historical analytics, and there are no monthly quotas (requests are still rate-limited to prevent abuse).
+- The EGP currency page lists EGP coverage from 1994 onward and 28 contributing providers. The API supports provider expansion so the contributing-source evidence can be inspected for a rate response.
+- Frankfurter explicitly says its rates may be late, missing or revised; blended rates are its own calculation, not an official rate from any one institution; the API is provided without warranty; and underlying provider terms apply to direct provider data.
+- **Cost decision:** preferred first evaluation path at EGP 0. Use the blended daily feed only for reference/reporting. Retain response date, base/quote, provider breakdown, capture time, raw response and digest. No live data has yet been fetched or benchmarked by SWENETR.
+
+### Xe — premium alternative
 
 - Official product page currently lists Core at **USD 599/year** (10,000 requests/month, daily rates), Intermediate at **USD 1,799/year** (50,000/month, hourly and daily), and Prime at **USD 4,499/year** (150,000/month, 15-minute, hourly and daily). Enterprise is custom-priced.
 - Xe states its API covers 170+ currencies and precious metals and includes its proprietary rate blender; its documentation describes rates sourced and validated from 100+ providers, central banks and financial institutions.
@@ -51,8 +59,8 @@ Do not force one vendor to serve every price domain. Use separate, explicitly ty
 
 ## Evaluation protocol — no production activation
 
-1. Confirm Xe trial eligibility and terms. Do not paste API credentials into chat; use a secret store only after the owner explicitly authorizes the connection.
-2. Retrieve a bounded, timestamp-aligned sample for a defined set of pairs and dates (at minimum USD/EGP, EUR/EGP, GBP/EGP, USD/EUR, USD/SAR), including source type and update timestamps. Obtain CBE official and average-client series separately where available.
+1. Start with Frankfurter v2's public daily reference feed and inspect provider expansion/coverage for each requested pair. Do not treat its public endpoint as a settlement quote. If a premium comparison is needed, obtain explicit owner authorization before creating an eligible Xe organization trial; do not paste credentials into chat and use a secret store only after the owner authorizes the connection.
+2. Retrieve a bounded, timestamp-aligned sample for a defined set of pairs and dates (at minimum USD/EGP, EUR/EGP, GBP/EGP, USD/EUR, USD/SAR), including each observation date, contributing provider dates, source type and capture timestamps. Obtain CBE official and average-client series separately where available; compare Xe only if an authorized real-data trial is available.
 3. Compare like-for-like series only. Record absolute/relative deviations, missing observations, stale intervals, weekend/holiday behavior, rounding/precision, rate direction, corrections and API error behavior. Do not label one source "most accurate" without a documented benchmark dataset and acceptance thresholds.
 4. Have finance/legal review the intended use, source terms, retention, derived data, display, redistribution, jurisdiction and any licence.
 5. Test authentication, key rotation/revocation, request limits, conditional requests, retries, timeout/backoff, duplicate suppression, clock skew, tamper-evident raw evidence and fail-closed behavior in an isolated test harness.
@@ -71,6 +79,9 @@ Do not force one vendor to serve every price domain. Use separate, explicitly ty
 
 ## Official references
 
+- Frankfurter API and terms: https://frankfurter.dev/; https://frankfurter.dev/license/
+- Frankfurter EGP coverage: https://frankfurter.dev/currencies/egp/
+- Frankfurter provider breakdown and API v2: https://frankfurter.dev/docs
 - Xe product/pricing: https://www.xe.com/platform/xecurrencydata/
 - Xe API overview: https://developers.xe.com/docs/currency-data-api
 - Xe API FAQ: https://developers.xe.com/docs/currency-data-api/faq
@@ -85,3 +96,12 @@ Do not force one vendor to serve every price domain. Use separate, explicitly ty
 - OER commercial/free-plan FAQ: https://openexchangerates.org/faq
 
 **Decision requested later:** after the evidence-only evaluation and legal review, the owner must explicitly approve any provider contract, production use, change to the historic gold fallback rule, paid spend, or reporting-guard removal.
+
+
+## Source-priority correction — zero-cost commercial FX reference — 2026-11-06
+
+The first draft preferred an Xe trial as the initial global FX evaluation. After checking Frankfurter's current first-party API and licence pages, **Frankfurter v2 supersedes Xe as the first zero-cost evaluation candidate**. Its official documentation states commercial use is permitted for the blended feed, no API key or subscription is required, daily rates cover 239 currencies from 108 official/central-bank sources, local caching is permitted, and the EGP currency page reports 28 providers. This is a better fit for the project's EGP 0 cash budget and daily reporting scope.
+
+Frankfurter is not proven more accurate than Xe, and its own terms warn that rates may be late, missing or revised, its blended rate is its own calculation, and provider terms apply. It remains reference/reporting only. Xe is retained as a premium comparator if actual tests show Frankfurter is insufficient and the owner separately authorizes a real-data organization trial or paid service. CBE remains the primary Egyptian official reference series; LBMA remains licence-gated; OER's free tier remains unsuitable as an assumed business-production source.
+
+This update does not resolve the currency-precision registry/licensing gate, does not establish a production ingestion source, and does not lift the non-EGP reporting restriction.
