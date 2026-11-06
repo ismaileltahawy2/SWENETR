@@ -1090,4 +1090,4 @@ The earlier source-ledger audit found that the aggregation-book schema still per
 - The replacement test checks that both a complete FX tuple and a partial FX context are rejected for new claims, and that no aggregation-book row is inserted.
 - This aligns the SQL contract with the owner's current FX-only-for-product-display decision. The test is source evidence until CircleCI reports its result; no local Bun execution is claimed.
 
-**Evidence status:** migration and test committed to the active branch; CI verification pending at the time of this entry. Historical records remain untouched.
+**Evidence status:** migration and regression test committed to the active branch. CircleCI [0mverified success for commit `5d5544be28b9c815141881abc84e7e415cd07829`: https://app.circleci.com/workflow/b12ead5d-b901-4ab6-b608-7ec8c570bf62/job/bda2563b-603e-4f2a-9739-10dfb97b5e1a. The migration directory now has 149 SQL files; 0159 is the next forward-only migration after 0158. Historical records remain untouched.
