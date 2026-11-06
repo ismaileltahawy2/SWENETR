@@ -2961,3 +2961,13 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] Rechecked exact prior register commit `1a2c711db61cdea2e8d0559133ec094df26d30fa`: GitHub combined status reports `ci/circleci: verify = success` ([CircleCI job](https://app.circleci.com/workflow/18b58b78-a04e-4026-bbad-147ab2457a16/job/5f0a1a20-b088-45ca-bb14-9e25cc50bae3)). This check predates this documentation update and does not verify the new commit or runtime production behavior.
 
 No application code, migrations, financial records, payouts, wallets, production data, or deployment were changed in this checkpoint.
+
+
+### Currency registry source/licensing gate recheck — 2026-11-06
+
+- [x] Rechecked the current SIX standards page: SIX remains the ISO 4217 Maintenance Agency and makes List One XML/XLS available online free of charge.
+- [x] Rechecked the current ISO End Customer Licence Agreement (updated 2026-05-29): it describes restrictions on public posting/distribution of codes and collections and additional licensing for digital integration/embedding/structured database use.
+- [x] Cross-checked ISO's overview page, which says code use is free of charge. The official wording does not provide a dataset-specific, unambiguous permission answer for embedding SIX List One or a derived currency-precision collection in SWENETR.
+- [ ] Keep dataset adoption/licensing OPEN until written confirmation from SIX/ISO or qualified counsel covers internal storage, transformed/derived registry rows, public runtime use, redistribution and updates. Do not vendor, seed, or publish the dataset meanwhile.
+
+Sources: SIX standards page; ISO 4217 overview; ISO End Customer Licence Agreement. The "free of charge" statement is not treated as an open-data or redistribution licence.
