@@ -853,3 +853,8 @@ A provider-expanded Frankfurter USD/EGP sample for 2026-11-05 returned blended 5
 ## 2026-11-06 — Merchant-only horizontal route authorization test
 
 The Worker/D1 security harness now explicitly attempts a horizontal journey-hop append using an authenticated customer session. Acceptance requires rejection before any D1 mutation; the journey must remain one hop with no successor. The existing merchant append concurrency race then continues against the same fixture. This is test-only coverage of the owner-approved rule that horizontal route participation and commission attribution are merchant-only; customers only purchase. Runtime policy and financial records are unchanged.
+
+
+## 2026-11-06 — Customer cannot create a horizontal stockout referral
+
+The Worker/D1 security harness now tests a logged-in customer attempting to create an otherwise eligible stockout route. The call must be rejected and the route/notification ledgers must remain empty. Together with the customer append-hop rejection, the harness verifies that horizontal route creation and journey extension are merchant-only; customers retain purchase-only participation. This is test-only coverage.

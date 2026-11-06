@@ -3107,3 +3107,12 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [x] The test runs before the existing two-merchant concurrent-append race, so it also proves the denied customer request does not poison or consume the valid merchant append path.
 - [ ] Exact-head CircleCI verification is pending for this test-only change. No local Bun/Wrangler run is claimed.
 - [x] No production handler, database migration, referral arithmetic, customer entitlement, or financial ledger was changed. Horizontal referral remains merchant-only; customer participation is limited to purchase.
+
+
+### P0 customer prohibition at horizontal route creation — 2026-11-06
+
+- [x] Added a real Worker RPC attempt using an authenticated customer session against an otherwise fully eligible stockout origin/receiver pair.
+- [x] The test requires the customer role to be rejected and the shared before/after route plus notification ledger assertion to remain `0|0`.
+- [x] Combined with the customer append-hop regression, this covers both the first horizontal route-creation action and downstream journey participation; only merchants may create/extend horizontal stockout routes.
+- [ ] Exact-head CircleCI verification is pending for this test-only change. No local Bun/Wrangler run is claimed.
+- [x] No runtime behavior, referral allocation, customer purchase capability, database schema, or financial ledger changed.

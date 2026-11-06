@@ -851,6 +851,16 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (unauthenticatedStockoutRoute.response.status >= 500 || !(unauthenticatedStockoutRoute.okValue?.t === 2 && unauthenticatedStockoutRoute.okValue?.s === 3)) {
     throw new Error("Unauthenticated caller was not denied stockout route creation: HTTP " + unauthenticatedStockoutRoute.response.status + " " + unauthenticatedStockoutRoute.body.slice(0, 800));
   }
+  const customerStockoutRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000042",
+  }, { cookie: "swenetr_session=rpc-session-customer-a" });
+  if (customerStockoutRoute.response.status >= 500
+    || !(customerStockoutRoute.okValue?.t === 2 && customerStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Customer role was able to create an otherwise eligible horizontal merchant route: HTTP "
+      + customerStockoutRoute.response.status + " " + customerStockoutRoute.body.slice(0, 900));
+  }
   const unauthenticatedCandidates = await postServerFunction(listStockoutReferralCandidatesId, {
     originalProductId: "rpc-product-checkout",
   });
