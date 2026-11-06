@@ -765,7 +765,7 @@ The older inventory entries describing `getCurrencyMinorDigits` as a production 
 
 - The runtime helper is now `getRuntimeCurrencyFractionDigits`, a diagnostic-only Intl formatting helper. The inspected active-branch commerce API does not import it.
 - The current product/order/ordinary-commission path remains EGP-only. Product creation stores EGP using two digits; order placement checks EGP before stock reservation.
-- New TAHAWY aggregation claims require a fulfilled, held, beneficiary-owned EGP entitlement, record two EGP minor digits, and carry no FX evidence. Migration 0159 enforces this at SQL insert level. Historical FX-bearing rows, if present, are not rewritten; exact compensating reversals remain possible.
+- New TAHAWY aggregation claims require a fulfilled, held, beneficiary-owned EGP entitlement, record exactly two EGP minor digits, and carry no FX evidence. Migration 0159 blocks FX evidence; migration 0160 enforces EGP plus two digits at SQL insert level. Both guards apply only to new claims: historical foreign-currency rows are not rewritten, and exact compensating reversals remain possible.
 - New reporting/comparison FX conversion writes are blocked by application and SQL guards. Legacy rows are read-only.
 - The only future FX capability under consideration is a distinct indicative product-display quote/cache path. It must not write to currency conversions, orders, commissions, reserves, wallets, TAHAWY, reports, settlement or payout.
 
