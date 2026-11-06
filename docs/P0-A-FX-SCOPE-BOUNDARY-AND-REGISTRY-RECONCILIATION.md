@@ -1000,3 +1000,37 @@ This section supersedes earlier statements in this document that the comparison-
 - A future display quote must not use `currency_conversions`, `exchange_rate_snapshots` financial conversion writers, or TAHAWY FX helpers. It must not affect checkout, order snapshots, commissions, reserves, wallets, reports, settlement or payout.
 
 The older audit sections remain historical evidence of what was found at their respective checkpoints. This consolidated status controls current implementation interpretation. No foreign-currency transaction activation, registry seed, provider integration, historical rewrite or deployment is authorized.
+
+
+## 40. Follow-up repository audit — precision helper, active EGP gates, and migration inventory — 2026-11-07
+
+Read-only inspection of the active branch after the source/rights comparison confirms:
+
+### Runtime currency precision helper
+
+- `src/lib/commerce/currency-minor-units.ts` implements `getCurrencyMinorDigits` by consulting the executing runtime's `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`.
+- This is runtime ICU/Intl metadata, not a pinned SIX/ISO release, not a project-owned immutable registry, and not an auditable source release. Its comment describing the result as “ISO currency minor-unit metadata” overstates the evidence available to the application.
+- The inspected production commerce API file does not import this helper. Its visible direct consumer is the unit test `tests/currency-minor-units.test.ts`, which proves runtime behavior for USD/JPY/KWD and malformed/unsupported inputs, not accounting-source authenticity or release reproducibility.
+- Do not use this helper to activate foreign-currency products, orders, commissions, TAHAWY source precision, or ledger entries. Do not interpret passing tests as registry approval.
+
+### Current product/order gates
+
+- `src/lib/api/commerce.functions.ts` validates merchant product price with two digits and writes `currency='EGP'` explicitly. It does not accept a client-supplied currency or precision release.
+- The order path validates the stored product currency is exactly EGP before stock reservation and commission calculation. This remains the transaction safety gate.
+- TAHAWY aggregation-choice creation separately rejects non-EGP source currency and snapshots `source_minor_digits = 2`. The source precision release identifier is not currently captured; this is a known provenance gap, not permission to infer a registry release.
+- The storefront and merchant dashboard both import the shared `formatMerchantListedPrice` helper. EGP is formatted as two-digit major units; non-EGP amounts are suppressed behind an unapproved-precision message. Neither view retrieves an FX quote or converts the amount.
+
+### Migration inventory
+
+The active branch's migrations directory currently contains 148 SQL files. Currency-related lineage includes 0018, 0021, 0022, 0023, 0025, 0050, 0052, 0073, 0153, 0154, and 0158. Existing numbering anomalies and the rule against reusing historical prefixes remain as recorded in Section 24.
+
+- Migration 0050 enforces only three-letter uppercase currency-code shape; it does not provide an allowlist or precision authority.
+- Migration 0153 remains the EGP-only buyer-paid 250bp snapshot gate.
+- Migration 0154 remains the currency-equality guard between orders and allocations and must be preserved for every future currency.
+- Migration 0158 blocks new SQL inserts for retired reporting/comparison FX purposes while preserving historical rows.
+
+### Audit conclusion and next safe action
+
+No production currency registry or foreign-currency activation path is present. The current EGP-only transaction boundary is internally consistent at the inspected application entry points and remains reinforced by migration 0153. The next safe engineering task is to reconcile the precision-helper wording and tests with the documented “presentation metadata only / not accounting authority” boundary, then finish the per-ledger provenance matrix. Do not alter transaction behavior, schema, or historical rows until the licensing and registry contract is approved.
+
+**Evidence status:** source and migration inspection only. No local Bun tests were run in this audit; no production data, migration, or deployment was changed.
