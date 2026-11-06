@@ -2938,3 +2938,11 @@ No production/runtime behavior, financial policy, V2 fulfillment path, V3 activa
 - [x] The test creates a 1% to 2.5% restatement preview and its five expected components, then requires balanced reconciliation (100 source / 250 target / 150 delta) while proving the immutable historical allocation remains 100bp / V1. Preview update/delete attempts must fail.
 - [x] CircleCI `ci/circleci: verify` succeeded for test commit `9891093de966285003dc23355953f8124554b94e` ([job](https://app.circleci.com/workflow/a47b107f-96a0-49d0-a4e3-b9f036fb42b2/job/a3fc9e78-a2bb-4a1b-835e-629fd373baa1)). No local Bun test was run in this environment.
 - [ ] Scope is migration compatibility and preview-only reconciliation. No collection, payout, reserve release, live balance movement, production migration, or deployment is authorized or performed.
+
+### P0-A TAHAWY source-to-UI inventory — 2026-11-06
+
+- [x] Inspected TAHAWY denomination/calculation helpers, commission component accruals, Association TAHAWY rewards, Budget Surplus TAHAWY, aggregation-book migrations, account-scoped server readers/writers, and dashboard/developer route consumers.
+- [x] Added `docs/TAHAWY-SOURCE-TO-UI-INVENTORY.md` with schema → server writer → ledger → read-model → UI mapping and evidence boundaries.
+- [x] Recorded gaps: aggregation claims currently support Association and registration-tree reward sources only; EGP/2-digit is hardcoded in the writer; FX-bearing aggregation reads fail closed; direct-live-currency choice is rejected; no SWENETR wallet/issuance ledger or connected user wallet UI was identified.
+- [ ] Do not expand currency support or source types until authoritative precision metadata and the owner-approved eligibility mapping are reconciled. Do not create a SWENETR wallet balance, issue units, or settle cash.
+- [ ] CircleCI exact-head result for inventory commit `938b2eb3968c3726bd3518367ab8c5d5cead3958` is pending; this is a source audit/documentation deliverable, not implementation evidence.
