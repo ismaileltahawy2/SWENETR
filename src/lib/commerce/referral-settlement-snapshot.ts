@@ -11,6 +11,7 @@ export type ReferralSettlementAttributionSnapshot = {
   orderId: string;
   reserveId: string;
   currency: string;
+  /** Legacy schema-v2 slot; must remain empty because customer ancestry is not commission attribution. */
   ancestry: {
     userIds: string[];
     edgeIds: string[];
