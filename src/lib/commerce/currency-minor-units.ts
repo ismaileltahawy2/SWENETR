@@ -1,13 +1,14 @@
 /**
- * Server-side ISO currency minor-unit metadata.
+ * Runtime ICU/Intl currency-formatting metadata (diagnostic only).
  *
- * Uses the runtime's ICU/Intl currency data instead of a hand-maintained
- * two-decimal assumption. Fails closed if the runtime cannot provide a
- * supported-currency list or if a code is not in that list.
+ * This helper reports the fraction-digit behavior of the executing runtime.
+ * It is not a pinned ISO 4217 release, an authoritative accounting-precision
+ * registry, or evidence that SWENETR has approved a currency for commerce.
  *
- * This resolves ISO-style currency precision only. It does not validate a
- * payment provider, exchange quote, transaction currency policy, or authority
- * to perform a conversion.
+ * Never use this result to activate foreign-currency products/orders, calculate
+ * commissions, snapshot ledger precision, or authorize conversion/settlement.
+ * Transaction precision must come from an immutable, rights-cleared,
+ * owner-approved registry release. The current commerce policy remains EGP-only.
  */
 type IntlWithSupportedValues = typeof Intl & {
   supportedValuesOf?: (key: "currency") => string[];
