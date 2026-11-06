@@ -397,3 +397,33 @@ For legacy records that have no trustworthy source release, retain **legacy_unkn
 7. No live-currency settlement, payout, or TAHAWY conversion is enabled by precision-registry work.
 
 **Implementation status:** proposed contract and rollout sequence only. No migration number is reserved, no table is created, no data is imported, and no foreign currency is activated by this section.
+
+## 17. Existing test coverage versus precision-registry acceptance gaps — 2026-11-06
+
+The following is a source-level test inventory. A listed test file proves only the cases it actually asserts; it does not imply that an unimplemented registry or multi-currency path has been tested.
+
+### Existing evidence
+
+- **Buyer-paid order snapshot and legacy migration:** tests/buyer-paid-commission-order-snapshot-migration.test.ts exercises populated legacy orders across migrations 0153/0154, preserves existing records, blocks fulfillment of legacy orders without the required snapshot, verifies the 250bp buyer-paid snapshot, and rejects partial or policy-invalid snapshots.
+- **Order/allocation currency consistency:** the same migration test and tests/commission-reserve-terminal-states.test.ts cover gross/currency mismatch rejection and reserve lifecycle/immutability constraints. They test currency equality, not minor-digit or registry-release equality.
+- **Commission arithmetic:** tests/commission-allocation.test.ts covers integer-minor-unit fee calculation, 2.5% rounding, safe-integer bounds, and conservation of the 50/20/20/10 split. It does not establish the authority of the currency precision passed into those integer amounts.
+- **TAHAWY aggregation:** tests/tahawy-aggregation-book.test.ts covers source ownership/status, exact amount, source currency and source minor digits, reversals/compensation, and record-only behavior. The schema currently has no precision release identifier to assert.
+- **Conversion retry integrity:** tests/currency-conversion-writer.test.ts covers exact retry payload matching, including source/target digits and computed amounts, plus rejection of financial-reporting writes and the retired reporting service's no-database-access behavior. It does not authenticate the digits against a pinned registry release.
+- **Runtime precision helper:** tests/currency-minor-units.test.ts verifies Intl-derived USD/JPY/KWD digits and malformed/unsupported code rejection. This is runtime metadata coverage, not a reproducible financial registry test.
+
+### Missing acceptance tests before foreign-currency commerce
+
+1. Import a legally cleared, hash-pinned source release and prove deterministic re-import/idempotency.
+2. Reject invalid/unknown precision, non-currency codes, unsupported classifications, expired releases, and missing provenance.
+3. Prove release entries and activation decisions are immutable/append-only and that importing a release never activates it automatically.
+4. Prove product creation rejects inactive or unknown currency contexts before any product write.
+5. Prove order placement copies the exact product precision tuple and rejects a deactivated/stale tuple before inventory reservation.
+6. Prove commission allocation and every Association/referral/reserve/reclassification/Surplus child row reject a mismatch in currency code, minor digits, or precision release ID.
+7. Prove TAHAWY claims, reversals and compensation preserve the original source precision release, and do not combine different currency contexts.
+8. Prove legacy rows with missing evidence remain unknown after registry import and are never silently backfilled.
+9. Prove display FX uses separate quote data, exact arithmetic and source freshness, and performs no writes to financial conversion, order, commission, reserve, wallet, or reporting tables.
+10. Re-run all current commission conservation, terminal-state, retry/idempotency, historical migration and stock reservation race tests after each forward-only migration.
+
+### Test-status boundary
+
+Current EGP-only behavior and the existing invariants above have repository tests. A pinned registry, foreign-currency product/order flow, registry-aware child ledgers, and product display FX have not been implemented and therefore are **not tested or approved**. CircleCI passing a documentation-only commit does not constitute acceptance of those future behaviors.
