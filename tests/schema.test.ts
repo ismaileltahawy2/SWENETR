@@ -630,3 +630,111 @@ test("database rejects direct insertion of fulfilled orders without a commission
     .toEqual({ status: "accepted" });
 });
 
+
+
+test("0133/0134 preserve populated v1 commission history and create preview-only restatements", () => {
+  const legacyDb = new Database(":memory:");
+  try {
+    const rebuildIndex = migrationNames.indexOf("0133_versioned_commission_rate_rebuild.sql");
+    const previewIndex = migrationNames.indexOf("0134_commission_rate_restatement_preview.sql");
+    expect(rebuildIndex).toBeGreaterThan(0);
+    expect(previewIndex).toBe(rebuildIndex + 1);
+
+    // Build the exact pre-0133 schema, then seed a real legacy order/allocation before rebuilding.
+    for (const name of migrationNames.slice(0, rebuildIndex)) {
+      const sql = readFileSync(join(migrationDirectory, name), "utf8");
+      if (sql.replace(/--.*$/gm, "").trim().length > 0) legacyDb.exec(sql);
+    }
+
+    legacyDb.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("migration-legacy-merchant", "Legacy Merchant", "legacy-migration@example.test", "hash", "salt", "merchant");
+    legacyDb.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',4,'active')",
+    ).run("migration-legacy-product", "migration-legacy-merchant", "Legacy migration product");
+    legacyDb.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')",
+    ).run("migration-legacy-order", "migration-legacy-product", "migration-legacy-merchant", "Legacy Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+    legacyDb.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run("migration-legacy-allocation", "migration-legacy-order", "commission:migration-legacy-order", "EGP", 10000, 100, 50, 40, 10);
+
+    const before = legacyDb.query(
+      "SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status,created_at FROM commission_allocations WHERE id='migration-legacy-allocation'",
+    ).get();
+
+    legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[rebuildIndex]), "utf8"));
+    const afterRebuild = legacyDb.query(
+      "SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status,created_at,commission_rate_rule_version FROM commission_allocations WHERE id='migration-legacy-allocation'",
+    ).get();
+    expect(afterRebuild).toMatchObject({
+      ...before,
+      commission_rate_rule_version: "commission-rate-v1-100bp",
+    });
+
+    const requiredTriggers = [
+      "trg_commission_allocations_financial_facts_immutable",
+      "trg_commission_allocations_no_delete",
+      "trg_commission_allocations_no_payout_insert",
+      "trg_commission_allocations_no_payout_update",
+      "trg_commission_allocation_matches_accepted_order",
+      "trg_commission_allocations_terminal_status_immutable",
+      "trg_commission_allocations_new_rows_require_current_policy",
+      "trg_commission_v2_split_requires_250bp_rate",
+    ];
+    const triggerRows = legacyDb.query(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='commission_allocations'",
+    ).all() as Array<{ name: string }>;
+    for (const trigger of requiredTriggers) {
+      expect(triggerRows.map((row) => row.name)).toContain(trigger);
+    }
+    expect(legacyDb.query("PRAGMA foreign_key_check").all()).toEqual([]);
+
+    legacyDb.exec(readFileSync(join(migrationDirectory, migrationNames[previewIndex]), "utf8"));
+    legacyDb.query(
+      "INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "migration-legacy-restatement",
+      "migration-legacy-allocation",
+      "migration-legacy-order",
+      "restatement:migration-legacy-allocation:250bp",
+      "commission-rate-v1-100bp",
+      "commission-rate-v2-250bp",
+      "commission-split-v1-50-40-10",
+      "commission-split-v2-50-20-20-10",
+      "EGP",
+      10000,
+      100,
+      250,
+      150,
+    );
+    legacyDb.query(
+      "INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) SELECT 'migration-preview-'||component_key,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor FROM commission_rate_restatement_preview_expected_components WHERE restatement_id=?",
+    ).run("migration-legacy-restatement");
+
+    expect(legacyDb.query(
+      "SELECT component_count,aggregate_source_minor,aggregate_target_minor,aggregate_delta_minor,reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE restatement_id='migration-legacy-restatement'",
+    ).get()).toEqual({
+      component_count: 5,
+      aggregate_source_minor: 100,
+      aggregate_target_minor: 250,
+      aggregate_delta_minor: 150,
+      reconciliation_state: "balanced",
+    });
+    expect(legacyDb.query(
+      "SELECT commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE id='migration-legacy-allocation'",
+    ).get()).toEqual({
+      commission_minor: 100,
+      commission_rate_rule_version: "commission-rate-v1-100bp",
+      rule_version: "commission-split-v1-50-40-10",
+    });
+    expect(legacyDb.query("SELECT COUNT(*) AS count FROM commission_allocations").get()).toEqual({ count: 1 });
+    expect(legacyDb.query("SELECT COUNT(*) AS count FROM commission_rate_restatement_previews").get()).toEqual({ count: 1 });
+    expect(legacyDb.query("SELECT COUNT(*) AS count FROM commission_rate_restatement_preview_components").get()).toEqual({ count: 5 });
+    expect(legacyDb.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(() => legacyDb.query("UPDATE commission_rate_restatement_previews SET total_delta_minor=0 WHERE id='migration-legacy-restatement'").run()).toThrow();
+    expect(() => legacyDb.query("DELETE FROM commission_rate_restatement_previews WHERE id='migration-legacy-restatement'").run()).toThrow();
+  } finally {
+    legacyDb.close();
+  }
+});
