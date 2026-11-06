@@ -3294,3 +3294,17 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Exact-head CircleCI for the latest documentation/plan head `959ebcc438105371b563cca5e710749e220a6f74` is pending at this register update; do not mark that head verified until its own status succeeds.
 
 No local Bun execution, public deployment, merge, provider credential, registry activation, foreign-currency order, financial data mutation, settlement, or payout is claimed or authorized by this entry.
+
+
+### Exact-head CI status correction — 2026-11-07
+
+The pending statuses recorded at the time of the preceding register entry subsequently completed successfully:
+
+- [x] Architecture execution-plan update 959ebcc438105371b563cca5e710749e220a6f74 — CircleCI success: https://app.circleci.com/workflow/67610f3f-7c9b-4020-8fd6-e71b081cfc1d/job/9f30b3ef-a997-4208-9aff-dc34c35872ae.
+- [x] Execution-register update b377514e3511e600c23a85ae6a4ec7abe2489763 — CircleCI success: https://app.circleci.com/workflow/7523406a-50fb-43c7-aeeb-a05b143688e7/job/964147bf-a267-4933-b375-85e9221b6838.
+- [x] Master-plan update 12bca92fc7ca833c130c1c6a32ce8b8ae5bd540e — CircleCI success: https://app.circleci.com/workflow/14497468-50a4-4cd3-be8b-26a48af3bd2a/job/de3b5eff-8c0c-465b-af2-994c1a1d5938.
+- [x] FX display implementation tracker update 3fe29d3daa3a07e207da295e4ea44623ed1b6a0e — CircleCI success: https://app.circleci.com/workflow/7ac171c5-7a31-47d5-95cb-df841b40bcdd/job/8d4b6105-0cc6-4cf6-8dc7-43037c8cf020.
+- [x] Currency conversion boundary update ea0ab2880941d749f7a714ec27248496f83000b9 — CircleCI success: https://app.circleci.com/workflow/e1310731-b3aa-4175-9763-03ebdba844a6/job/91f412c9-87be-4c61-a276-3763bbdcff0c.
+- [x] Error-triage refresh d292f71c16131d956243cf478f594941d5b33e10 — CircleCI success: https://app.circleci.com/workflow/338bfa93-8a7b-4789-9bd0-9955f2247bea/job/ff5fb444-7abe-4951-8c39-f1d95b687a8e.
+
+The implementation source tree remains the exact-head CI-verified tree from 3f5de10a5b2cdf9f3503113b0261f2555445f31a; subsequent commits above are documentation-only. No production D1, public release, settlement, payout, or historical financial mutation occurred.
