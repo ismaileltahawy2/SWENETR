@@ -2998,3 +2998,14 @@ No production financial writer, migration, historical record, payout, or deploym
 - [ ] Keep all FX settlement, gold fallback settlement, TAHAWY settlement and SWENETR issuance disabled pending the existing independent gates.
 
 No snapshot, rate, financial record, or production data was inserted or modified.
+
+
+### P0-A task 2 — approved temporary reporting target restriction — 2026-11-06
+
+- [x] Owner approved temporarily disabling new reporting conversions to target currencies other than EGP until an authoritative, versioned currency-precision source and provenance/licensing are approved.
+- [ ] Implement the restriction in both reporting orchestration and the persistence writer, before historical retry reuse. Preserve EGP-target reporting and all immutable historical rows; read-only history remains available. A create/retry request must not use a historical non-EGP-target row to bypass the restriction.
+- [ ] Add regression coverage for EGP creation/retry, non-EGP target rejection at both boundaries, historical non-EGP row read-only lookup, and zero writes on rejected requests.
+- [ ] Re-run the configured CircleCI verification on the exact resulting branch head. No local Bun run is claimed.
+- [ ] Scope excludes product creation, order snapshots, commissions, FX snapshot ingestion, settlement, payout, wallet balances, TAHAWY issuance, historical rewrites, and deployment.
+
+This is a temporary reporting-integrity restriction, not cancellation of multi-currency support.

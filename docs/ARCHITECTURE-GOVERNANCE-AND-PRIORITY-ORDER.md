@@ -176,3 +176,12 @@ The follow-up source call-graph findings are recorded in docs/CURRENCY-PRECISION
 Migration review confirms exchange_rate_snapshots does not carry precision digits or a registry version; gold_reference_price_snapshots carries digits but no registry version or provider-approval proof; currency_conversions persists observed digits but not the metadata release that produced them. Migration 0074 validates linkage of TAHAWY FX evidence to its source currency and timestamp, not provider authenticity.
 
 The inspected application API reads a selected exchange-rate snapshot but has no snapshot ingestion writer. The source/approval path for exchange-rate and gold-reference rows remains an explicit dependency. Next, trace the trusted insertion/approval mechanism (including external jobs/manual administration) before designing any schema changes. Do not infer quote authenticity from rate_source text. No settlement or issuance activation.
+
+
+### P0-A task 2 — owner decision: temporary non-EGP reporting target block — 2026-11-06
+
+**Decision:** Approved by the project owner on 2026-11-06. New reporting conversions whose target currency is not EGP are temporarily disabled until an authoritative, versioned currency-precision source and its provenance/licensing are approved.
+
+**Implementation boundary:** enforce the target-currency restriction in both the fulfilled-order reporting orchestration and the persistence writer, before any historical-retry reuse path. Keep the existing EGP-target reporting path. Do not change source order currency rules, product creation, commission arithmetic, FX snapshot ingestion, or any settlement/issuance behavior. Existing immutable conversion rows remain stored and readable through read-only history paths; a create/retry request must not use a historical non-EGP-target row to bypass the temporary block. No historical rows are rewritten or deleted.
+
+**Acceptance evidence required:** EGP-target conversion creation and exact retry still work; non-EGP target creation is rejected at both server orchestration and writer boundaries; a non-EGP-target historical row remains readable through the read-only lookup path but cannot be returned as success by a create/retry operation; no writes occur on rejected requests. CircleCI must pass on the exact resulting head. This is a temporary reporting-integrity safeguard, not removal of multi-currency support.
