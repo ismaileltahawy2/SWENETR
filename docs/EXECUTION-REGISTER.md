@@ -3030,7 +3030,7 @@ No provider was connected, no credentials or fees were acquired, no FX/gold snap
 
 ### FX source priority correction — Frankfurter first under zero-cash policy — 2026-11-06
 
-- [x] Rechecked Frankfurter's first-party API and licence pages. Its blended daily feed is stated to be free for commercial use, requires no API key, covers 239 currencies from 108 central-bank/official sources, supports local caching, and reports 28 providers for EGP.
+- [x] Rechecked Frankfurter's first-party API and licence pages. Its blended daily feed is stated to be free for commercial use, requires no API key, covers 239 currencies from 108 central-bank/official sources, supports local caching, ; its EGP landing page currently lists 24 providers, but the displayed pair value did not match the latest bulk-rate endpoint sample retrieved on 2026-11-06, so the page metadata is treated as potentially cached.
 - [x] Recorded its limitations: rates can be late, missing or revised; the blend is Frankfurter's own calculation rather than an official rate from one institution; no warranty is provided; underlying provider terms apply to direct provider data.
 - [x] Updated the source-selection plan: Frankfurter v2 is the first EGP 0 reference/reporting evaluation candidate; Xe is a premium alternative/comparator; CBE remains the Egyptian official reference; LBMA remains licence-gated; OER free plan is not assumed suitable for business software.
 - [ ] No Frankfurter live sample has yet been fetched or benchmarked in the SWENETR runtime. Evaluate aligned pairs/dates and retain provider breakdown, raw response and digest before considering any ingestion design.
@@ -3067,3 +3067,13 @@ This is read-only preflight evidence only; it does not change current V2 fulfill
 - [ ] Documentation-only follow-up commit `4f69c41b5be6f2ba34a392d2bab7d2984a008f50` reported `ci/circleci: verify = failure`: https://circleci.com/gh/ismaileltahawy2/SWENETR/5031. Job-level logs were not available through the connected repository status; the failure cause is unknown and is not attributed to the documentation edit.
 - [ ] Do not mark the current branch head as CI-clean until a later exact-head successful run is observed. The code/test commit above remains independently verified.
 - [x] No financial writer, migration, settlement, payout, historical restatement, or deployment was included in this preflight work.
+
+
+### Frankfurter public sample check — 2026-11-06
+
+- [x] Inspected the public `/v2/rates?base=USD` response. It returned USD/EGP 54.645 dated 2026-11-05; USD/EUR 0.88873, USD/GBP 0.74227 and USD/SAR 3.75 dated 2026-11-06.
+- [x] Detected that quote rows in one response can have different observation dates; downstream storage must preserve each row's own source date and must not assign one synthetic response-wide effective date.
+- [x] Detected an EGP landing-page inconsistency: the page displayed USD/EGP 52.165 and listed 24 providers, unlike the bulk endpoint observation. The landing-page display/provider count is not accepted as synchronized source evidence.
+- [ ] Obtain provider-expanded evidence for EGP and compare aligned observations with the CBE official series and CBE Average Client Rate separately.
+- [ ] Run a bounded multi-date sample, including weekends/holidays, revisions, missing/stale rows, and provider changes; define acceptance tolerances before any ingestion implementation.
+- [ ] No rates were persisted, no provider credentials/account were created, no FX writer/schema was implemented, and the non-EGP reporting guard remains active.

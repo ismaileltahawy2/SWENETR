@@ -8,7 +8,7 @@
 
 Do not force one vendor to serve every price domain. Use separate, explicitly typed source lanes:
 
-1. **Global FX reference/reporting candidate: Frankfurter API v2.** It is the preferred first evaluation candidate under SWENETR's zero-cash constraint: the provider states that its blended rates are free for commercial use, require no API key, cover 239 currencies from 108 central banks/official sources, update daily, and permit local caching. Its EGP page currently reports 28 contributing providers. These are provider-published capabilities, not independent proof that Frankfurter is the most accurate source for SWENETR's pairs. Rates can be delayed, missing or revised; blended rates are Frankfurter's calculation, and underlying provider terms still apply. Use only for daily reference/reporting evaluation, never settlement.
+1. **Global FX reference/reporting candidate: Frankfurter API v2.** It is the preferred first evaluation candidate under SWENETR's zero-cash constraint: the provider states that its blended rates are free for commercial use, require no API key, cover 239 currencies from 108 central banks/official sources, update daily, and permit local caching. Its EGP landing page currently reports 24 providers, but the page's displayed pair value does not match the latest bulk-rate endpoint sample retrieved on 2026-11-06; treat the landing-page count/value as cached or otherwise non-synchronous until verified. These are provider-published capabilities, not independent proof that Frankfurter is the most accurate source for SWENETR's pairs. Rates can be delayed, missing or revised; blended rates are Frankfurter's calculation, and underlying provider terms still apply. Use only for daily reference/reporting evaluation, never settlement.
 2. **Egyptian-pound reference lane: Central Bank of Egypt (CBE).** Prefer the CBE's own published official exchange-rate series as the authoritative Egyptian reference when that exact rate type is required. The CBE site separately publishes official exchange rates and average client rates with buy/sell sides. Do not conflate those series. The public pages establish publication of rates and historical-data interfaces; they do not establish a supported public API, automated-ingestion permission, or a service-level guarantee. No production API integration is authorized until the endpoint, terms, access method and update schedule are verified.
 3. **Premium FX comparator: Xe Currency Data API.** Keep Xe as the higher-capability paid alternative if Frankfurter's daily reference feed proves insufficient or if approved requirements need its alternative-source, central-bank, historical or bid/ask features. Xe's free trial lasts seven days and real trial data requires an organization email; the lowest current listed plan is paid. Do not subscribe unless separately approved. Xe capabilities/pricing are vendor claims and do not prove superior accuracy for SWENETR's selected pairs.
 4. **Gold benchmark lane: LBMA Gold Price, subject to licence.** It is a benchmark administered by ICE Benchmark Administration, with intellectual-property rights held by LBMA. Usage for valuation/pricing, transactions, financial products or redistribution may require a licence. Treat it as a candidate benchmark only; do not ingest, display, store, redistribute or use it in a financial calculation until the exact SWENETR use is covered in writing and cost is approved.
@@ -105,3 +105,30 @@ The first draft preferred an Xe trial as the initial global FX evaluation. After
 Frankfurter is not proven more accurate than Xe, and its own terms warn that rates may be late, missing or revised, its blended rate is its own calculation, and provider terms apply. It remains reference/reporting only. Xe is retained as a premium comparator if actual tests show Frankfurter is insufficient and the owner separately authorizes a real-data organization trial or paid service. CBE remains the primary Egyptian official reference series; LBMA remains licence-gated; OER's free tier remains unsuitable as an assumed business-production source.
 
 This update does not resolve the currency-precision registry/licensing gate, does not establish a production ingestion source, and does not lift the non-EGP reporting restriction.
+
+
+## Public API sample check — 2026-11-06 (exploratory, not a benchmark)
+
+A public, unauthenticated request to `https://api.frankfurter.dev/v2/rates?base=USD` was inspected on 2026-11-06. The response contained:
+
+| Quote | Returned rate | Observation date in response |
+|---|---:|---|
+| EGP | 54.645 | 2026-11-05 |
+| EUR | 0.88873 | 2026-11-06 |
+| GBP | 0.74227 | 2026-11-06 |
+| SAR | 3.75 | 2026-11-06 |
+
+Important findings:
+
+- The response is not a single synchronized valuation timestamp: quote rows carry different observation dates. A consumer must persist each row's own date and must not relabel the full response with one captured date.
+- The Frankfurter EGP landing page currently displays USD/EGP 52.165 and lists 24 providers, which does not match the bulk endpoint's USD/EGP 54.645 observation dated 2026-11-05. This demonstrates that the landing-page display/provider count cannot be treated as synchronized live evidence; use the API response and per-row provider expansion/coverage for any later evaluation.
+- This was one public endpoint inspection, not a historical stability test, provider-level source audit, independent accuracy benchmark, or CBE comparison. No provider-expansion payload was obtained in this check.
+- No rates were written into SWENETR, no API integration or credentials were created, and no reporting guard was lifted.
+
+**Evaluation disposition:** Frankfurter remains the preferred EGP 0 candidate for a bounded daily-reference evaluation, but the EGP observation-date/provider lineage must be resolved before ingestion design. CBE official series comparison is still required. Do not treat a blended mid-market observation as settlement data or as proof of the legally correct rate for an Egyptian transaction.
+
+References:
+- Bulk sample endpoint: https://api.frankfurter.dev/v2/rates?base=USD
+- EGP landing page: https://frankfurter.dev/currencies/egp/
+- API documentation/provider expansion: https://frankfurter.dev/
+- Licence and source caveats: https://frankfurter.dev/license/

@@ -833,3 +833,8 @@ After checking Frankfurter's first-party API and licence terms, Frankfurter v2 i
 ## Master-plan consistency correction — 2026-11-06
 
 The earlier four-subpath referral wording above is explicitly historical and superseded by the three-path merchant-only horizontal decision. No customer horizontal attribution or sharing commission is permitted. The earlier Xe-first FX checkpoint is superseded by the Frankfurter-first zero-cash evaluation correction; see the current FX source-selection document and execution register. No runtime behavior, financial record, migration, or deployment changed in this documentation correction.
+
+
+## 2026-11-06 — Frankfurter sample observation caveat
+
+A public bulk-rate response inspected on 2026-11-06 returned USD/EGP 54.645 dated 2026-11-05, USD/EUR 0.88873 dated 2026-11-06, USD/GBP 0.74227 dated 2026-11-06, and USD/SAR 3.75 dated 2026-11-06. Quote dates differ within one response. The EGP landing page displayed USD/EGP 52.165 and a provider count of 24, inconsistent with the bulk response. Treat landing-page figures as potentially cached, preserve per-row observation dates, and require provider expansion plus CBE comparison before ingestion. This was an exploratory single sample, not an accuracy benchmark; no rates were persisted or integrated.
