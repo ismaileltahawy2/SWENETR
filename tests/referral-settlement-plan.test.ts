@@ -136,7 +136,7 @@ test("transaction-referral equal split includes original and distinct receiving 
 });
 
 
-test("customer ancestry never creates a referral entitlement and the vertical pool remains held as surplus", () => {
+test("no eligible merchant ancestry sends the vertical pool to surplus with no customer rewards", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 20,
     referralTreeShareMinor: 20,
