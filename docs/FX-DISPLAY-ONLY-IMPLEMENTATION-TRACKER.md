@@ -180,3 +180,34 @@ Current official Frankfurter terms distinguish its commercial-use statement for 
 Implementation default, once separately authorized: use only a direct provider-published pair with documented provider rights and attribution. Do not pivot silently through EUR/USD or calculate a cross-rate unless legal review clears the exact transformation and the UI labels it as derived with traceable same-date inputs. If no cleared, fresh direct pair exists, show only the merchant's original price. CBE remains blocked pending written rights clarification. No provider or quote path is active.
 
 Detailed correction: docs/P0-A-FX-QUOTE-PROVIDER-EVALUATION.md.
+
+
+## 2026-11-07 — Display-only quote contract (design artifact; not schema)
+
+This is a logical contract for future implementation, not an approved database migration or production API.
+
+### Inputs
+- Merchant's immutable product price and currency (source of truth).
+- Customer's explicitly selected display currency; never infer it from IP, country, locale, device language, or shipping address.
+- A source-approved direct provider pair and a rights-cleared source/method configuration.
+
+### Logical quote evidence
+A quote object must carry: base currency, quote currency, exact decimal rate as received, source/provider identifier, direct-pair method identifier, provider endpoint/version, observation date, fetched-at timestamp, freshness deadline, attribution text/URL, and source-response digest where retention is permitted. Do not coerce a decimal rate through binary floating-point for monetary formatting. This object is presentation evidence only and is not an order-price snapshot or ledger entry.
+
+### Output
+The display layer may derive a clearly labelled approximate equivalent from the original product amount and a fresh approved quote, using display-only rounding metadata. It must retain and show the merchant's original amount/currency as primary. It must not mutate product data, order snapshots, checkout amount, order currency, commission base, inventory, reserve, wallet, report, settlement, payout, or historical records.
+
+### Failure behavior
+No explicit display-currency preference, unsupported pair, unapproved source, missing observation date, stale quote, invalid/non-positive rate, provider error, or rights/attribution configuration gap means: omit the converted equivalent and render the original price normally. FX failure must never block browsing, adding to cart, or completing a valid original-currency transaction.
+
+### Isolation and acceptance criteria
+1. Quote retrieval is read-only and isolated from commerce write paths.
+2. No write to existing conversion, reporting, comparison, TAHAWY, or financial FX ledgers is allowed.
+3. No cross-rate or silent pivot is allowed by default; direct provider pair only.
+4. A display refresh cannot change an existing order's currency or price snapshot.
+5. Display rounding cannot flow back into arithmetic or persisted merchant prices.
+6. Every rendered equivalent exposes its source/method and observation date; stale/missing quotes fall back to original price.
+7. Tests must prove the above at formatter, storefront read model, product/order API, and database boundary before any activation.
+
+### Activation gates
+Legal source-rights clearance, explicit owner approval, display-currency preference UX, immutable source/provenance policy, freshness and cache-retention policy, precision-source classification, populated-database migration review if any persistence is proposed, and passing exact-head CI. Until those gates close, this contract remains design-only.
