@@ -114,7 +114,6 @@ async function buildExpectedSettlement(
     settlementId,
     allocationId,
     orderId: attribution.orderId,
-    customerUserId: order.customer_user_id,
     currency: attribution.currency,
     rewardRuleVersion: TREE_RULE_VERSION,
     snapshot,
