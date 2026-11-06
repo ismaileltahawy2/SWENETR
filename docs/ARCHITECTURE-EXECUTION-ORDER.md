@@ -604,3 +604,19 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 The 2026-11-05 four-subpath section above is retained as historical context only and is superseded for all new V3 design and implementation. The controlling model has exactly three paths: vertical merchant ancestry, vertical customer ancestry, and horizontal merchant order-journey attribution. There is no horizontal customer path or customer sharing commission. The horizontal 20% pool is merchant-only, equally apportioned among verified prior route merchants, excluding the final executing merchant. Verified absence routes that mechanism's amount to its own Budget Surplus destination; incomplete/unverified evidence holds it. The vertical 20% mechanism retains its separate merchant/customer registration-ancestry logic. No value moves between vertical and horizontal mechanisms.
 
 The current code/test contract is recorded in `src/lib/commerce/referral-v3-order-evidence.ts`, `src/lib/commerce/referral-v3-settlement-plan.ts`, and `tests/referral-channel-rule-version-migration.test.ts`: unsupported `horizontalCustomer` input is rejected and canonical snapshots contain only the three allowed paths. V3 persistence/writer/replay activation remains blocked; no payout, settlement, or production deployment is authorized.
+
+
+## 2026-11-06 — P0-A follow-on: foreign-currency product display, separated from deal currency
+
+The owner clarified that FX is needed only for a customer-facing indicative equivalent of a product/deal price in the customer's selected/home display currency. Commission, commission/financial reports, reserves, wallets, settlement and payout do not use FX; all commission entitlements remain in the deal currency and reports stay partitioned by currency.
+
+The ordered work is:
+
+1. Preserve the existing rule that deal currency is the legally applicable local currency for the place where the deal is concluded. Model customer display currency separately; do not infer that the buyer's home currency is the deal currency.
+2. Complete the versioned currency precision registry and licensing/reuse review for currencies actually required. No seed or non-EGP financial writer activation before approval.
+3. Extend product creation to accept only registry-approved currencies and persist immutable original price/currency/precision-release context.
+4. Extend order creation to snapshot the product/deal currency and precision release while preserving stockout route evidence, idempotency, order/commission currency equality and the current 2.5% buyer-paid commission policy.
+5. Add customer display-currency preference and an isolated indicative quote read path. It must not write `currency_conversions` or any financial ledger and must fail back to the original price when a quote is stale, missing or unsupported.
+6. Validate source licensing, timestamp/freshness, pair coverage, fallback and display rounding; then add focused and populated-database tests.
+
+The full design and the unresolved distinction between a foreign-currency display and a change to the transaction-currency policy are documented in `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`. No code/schema/financial/history/provider/deployment change is authorized by this planning entry.
