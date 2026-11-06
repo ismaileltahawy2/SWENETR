@@ -924,3 +924,16 @@ The owner clarified that exchange rates are not needed for commission or financi
 FX is required only for customer-facing product display: show an indicative equivalent of a foreign-currency product's original listed price in the customer's selected display/home currency. This is presentation data only, not a new product price, payable amount, order currency, settlement quote or financial conversion. The original product amount and currency remain canonical through checkout.
 
 A future display-rate path must be isolated from financial conversion writers/ledgers, preserve source and observation timestamp, label the converted value approximate, and fail back to the original price when a rate is missing or stale. Display rounding must not be used for financial arithmetic. No provider or ingestion route is production-approved by this decision. The prior reporting-conversion guard remains unchanged until the caller audit establishes whether any runtime code still invokes it; no source-side guard or financial behavior is authorized by this clarification.
+
+
+## Owner scope correction — FX display-only and deal-currency precision — 2026-11-06
+
+The owner has clarified that FX is needed only for a customer-facing indicative equivalent of a product/deal price in the customer's selected/home display currency. FX is not needed for commission calculation, commission/financial reporting, reserve accounting, wallet accounting, settlement or payout. All commission entitlements remain in the underlying deal currency, and financial reports must preserve separate totals per currency.
+
+This supersedes the earlier open question about blocking non-EGP-source → EGP-target **financial reporting** conversions: the fulfilled-order reporting conversion API is now disabled and cannot create new reporting conversion rows. Historical conversion records remain immutable/readable. Do not interpret this as approval to remove generic comparison conversion support; audit its actual callers separately before any change.
+
+The versioned precision registry remains necessary for any newly enabled non-EGP **financial source amount** (product/deal price, order snapshot, commission basis, ledger accrual). It is distinct from the FX rate provider. Customer display currency is a separate preference and its presentation rounding must not be reused for financial arithmetic. The current product/order path remains EGP-only until the registry, provenance schema, and writer changes are approved and tested.
+
+Repository inspection found no customer display-currency preference in the inspected storefront/API and no country or preferred-currency columns in the initial `users` table. The UI currently formats EGP with two digits and displays non-EGP raw minor units with unknown precision. A separate explicit preference/profile model is therefore required before display quotes can be personalized. Do not infer settlement currency from IP or UI locale.
+
+The approved architecture is in `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md`. No registry seed, currency expansion, display quote path, provider ingestion, or runtime/schema/financial change was made by this clarification.
