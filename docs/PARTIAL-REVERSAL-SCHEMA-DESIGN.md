@@ -583,3 +583,8 @@ Official platform documentation was checked before choosing a persistence design
 **Still mandatory before implementation:** prove that competing requests for the same source cannot both pass the cumulative-cap check; direct SQL inserts must be rejected by source-specific database guards; exact same-key replay must read back the original committed row; changed-payload replay must conflict; commit-then-lost-ack must be resolved by exact primary readback; and every source family must preserve its immutable currency-definition tuple. A D1 batch's documented sequential execution applies within that batch and is not, by itself, evidence that a read performed before a separate batch is protected against a concurrent request.
 
 No custom function, trigger, migration, production writer, or financial operation was created in this capability review. The design remains gated on executable local Worker/D1 tests and the missing source-time precision provenance.
+
+
+## 2026-11-06 — release-version mismatch test status
+
+The existing pure-validator and isolated SQLite-prototype tests both reject a same-currency/same-exponent but different-definition-version reversal (`EGP / 2 / egp-v2` against `EGP / 2 / egp-v1`). CircleCI reports success for exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51`, and the configured full Bun suite includes both test files. This is CI evidence for the validator and synthetic prototype only. The production aggregation/source schema still lacks the immutable source-time currency-definition release ID, and the PR still has no production partial-reversal table or writer. Do not count the test-only schema as production persistence or enable partial compensation.

@@ -797,3 +797,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Corrected the execution register and PR description to remove the nonexistent migration-0154 claim. This is a documentation/test-name correction; no financial behavior or historical ledger row changed.
 - The 2026-11-06 customer exclusion remains a policy update within the referral-settlement workstream, not a new priority stream. P0-A currency provenance remains active: official byte-preserving SIX artifact acquisition/authenticity, licensing/reuse review, and exhaustive writer/read-model/export/fixture reconciliation are still open.
 - No currency registry schema/seed/release/activation, product/order precision writer, backfill, payout, reserve release, production migration, deployment, merge, or money movement occurred.
+
+
+## 2026-11-06 — partial-reversal prototype verification scope clarified
+
+- Reconciled the reversal contract against the current tests. The pure BigInt validator test already rejects a same-currency/same-exponent version mismatch; the isolated SQLite prototype test independently rejects that mismatch through a synthetic database trigger.
+- CircleCI `ci/circleci: verify` is **success** for exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51`. The configured job includes the full Bun test suite, so these prototype tests are covered by the successful CI run. No direct local Bun execution is claimed.
+- This does not prove production partial-reversal persistence: the test schema is synthetic; actual TAHAWY source/claim tables still lack immutable source-time currency-definition release identity; no production partial-reversal table/writer, Worker/D1 concurrency gate, or commit-lost-ack recovery path exists.
+- Corrected the execution-order wording so the next requirement is production source/claim precision propagation and a production-shaped D1 writer/guard, not duplicating a regression test that already exists.
+- No application behavior, production schema, migration, financial row, payout, reserve release, merge, or deployment changed.

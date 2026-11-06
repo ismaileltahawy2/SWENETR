@@ -325,7 +325,7 @@ Confirmed blockers at this checkpoint: no product/order release tuple, scalar me
 
 ## 2026-11-05 — Partial reversal contract integration gate
 
-Before persistence implementation, align the pure validator and durable schema: `currencyDefinitionVersion` is mandatory in the validator's original/candidate/prior reversal context, but current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare it. Add a regression fixture for same currency and same minor digits with different definition versions, and verify rejection at both application and database boundaries. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
+Before persistence implementation, align the pure validator and durable schema: `currencyDefinitionVersion` is mandatory in the validator's original/candidate/prior reversal context, but current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare it. Existing tests already cover the same-currency/same-exponent/different-version mismatch at two prototype levels: `tests/partial-ledger-reversal.test.ts` rejects `EGP/2/egp-v2` against `EGP/2/egp-v1`, and `tests/partial-ledger-reversal-sqlite-prototype.test.ts` rejects the same mismatch in its synthetic SQLite schema. The exact-head full Bun CI suite has passed, so this prototype coverage is CI-verified; it is not a production database guard. The remaining gate is to persist and compare the source-time release ID in the actual claim/source schema and production writer before any partial reversal can be enabled. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
 
 ## 2026-11-05 — Owner correction and immutable-ledger gate
 
@@ -527,3 +527,12 @@ Additional obvious current-fixture debt: `included-price-commission-basis-migrat
 - This policy update does not supersede P0-A currency provenance. The candidate SIX List One file remains checksum-identified and structurally parsed, with normalized-row corroboration recorded separately; official raw-byte acquisition/authenticity and commercial-reuse permission remain open. The exhaustive monetary writer/reader/export/test-fixture matrix is also not yet accepted as complete.
 - Next ordered work remains P0-A Stage 0 evidence closure and full source/read-model reconciliation. Do not create or activate a registry release, add currency migrations, backfill history, or change financial writers until the source/licensing and separate owner-approval gates are satisfied.
 - No historical referral rows were rewritten. No payout, reserve release, production migration, deployment, merge, or money movement occurred.
+
+
+## 2026-11-06 — partial-reversal version mismatch coverage reconciled
+
+- The pure BigInt validator test already rejects a candidate with the same currency and exponent but a different definition version (`EGP / 2 / egp-v2` versus the original `EGP / 2 / egp-v1`).
+- The isolated SQLite prototype test independently rejects the same mismatch at its synthetic database trigger boundary.
+- Exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51` reports CircleCI `ci/circleci: verify = success`; the configured workflow includes the full Bun test suite. Therefore the pure and prototype regression tests are covered by that CI run, but they remain prototype evidence only.
+- The production TAHAWY claim/source tables still do not persist a source-time currency-definition release ID, and no production partial-reversal table or writer exists. The synthetic SQLite schema is not a substitute for a production-shaped Worker/D1 migration, writer, direct-SQL guard, retry/readback, or concurrency test.
+- Correction: the remaining task is not to add the same mismatch test again. It is to carry the already-tested release-version invariant into the actual source/claim schema and a coordinated production writer after P0-A currency provenance and owner approval gates are complete.

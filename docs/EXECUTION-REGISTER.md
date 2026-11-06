@@ -3901,3 +3901,10 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Updated planner, attribution, path-materializer, and migration regression tests, including customer ancestry ignored, customer-role merchant-chain rejection, merchant-only vertical fallback, customer path rejection, and conservation assertions.
 - Latest known exact PR #72 head at this checkpoint: d3c11dba4175a33d5f4c5db503ebbff6695d98d7; CircleCI ci/circleci: verify was pending at last check. No local Bun suite execution is claimed. Recheck the exact final head before marking verification complete.
 - This is a Draft branch implementation only. No PR merge, reserve release, payout, historical clawback, production migration, deployment, or money movement occurred.
+
+
+## 2026-11-06 — partial-reversal verification evidence refined
+
+- Existing regression coverage already checks a same-currency/same-minor-digit but different currency-definition version at both the pure validator and isolated SQLite prototype levels.
+- Exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51` has CircleCI `ci/circleci: verify = success`; the configured workflow runs the full Bun suite, so those tests are covered by CI. They are not production D1 schema/writer tests.
+- Remaining production blocker: no source-time release ID in the actual TAHAWY reward/claim tables, no production partial-reversal table/writer, and no production-shaped Worker/D1 concurrency/idempotency/readback/rollback proof. Preserve the separate legacy full-reversal guard and do not enable partial compensation.

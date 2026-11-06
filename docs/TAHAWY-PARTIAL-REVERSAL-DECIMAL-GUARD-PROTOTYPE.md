@@ -78,7 +78,7 @@ An isolated, in-memory-only Bun SQLite test prototype was added at `tests/partia
 
 The authored test cases cover: a partial row below source value; multiple rows summing exactly to source value while source status remains unchanged; one-unit overrun rejection; arithmetic beyond JavaScript safe integer range; malformed values; currency/precision/definition-version mismatch; unknown or terminal source; same-key identical replay; same-key changed payload; direct SQL over-cap rejection; and UPDATE/DELETE rejection.
 
-**Execution status:** the test file has been committed but has not been run in this environment. Therefore this is a prototype implementation and test specification, not a verified passing test. It does not yet cover concurrent D1/Worker transactions, injected rollback after append, integration with the legacy full-reversal book/terminal-state trigger, immutable production source provenance, or a production writer/readback/audit boundary. No production migration or ledger table was added.
+**Execution status:** the test file was not run directly in the interactive environment. However, exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51` reports CircleCI `ci/circleci: verify = success`, and the checked-in workflow includes the full `bun run test` suite; the prototype test is therefore covered by a passing exact-head CI run. This verifies only the isolated prototype tests. It does not prove concurrent D1/Worker transactions, production schema compatibility, immutable production source provenance, or a production writer/readback/audit boundary. No production migration or ledger table was added.
 
 
 ## Follow-up prototype coverage — rollback and legacy isolation
@@ -91,7 +91,7 @@ The isolated test schema was extended with additional cases:
 
 The legacy test is an explicitly minimal model of the contract in migrations `0072` and `0079`; it is **not** an integration test executing those production migrations against the new partial-reversal table. It proves the intended separation in the disposable prototype only. Production bridge design remains blocked pending a separately versioned, reviewed migration.
 
-The updated test file remains unexecuted in this environment. No concurrency guarantee is claimed: SQLite single-connection prototype tests cannot establish D1/Worker race behavior.
+The updated test file was not run directly in the interactive environment, but is covered by the successful exact-head full Bun CI run recorded above. No concurrency guarantee is claimed: SQLite single-connection prototype tests cannot establish D1/Worker race behavior.
 
 
 ## Source provenance immutability refinement
@@ -100,3 +100,8 @@ The disposable source table now rejects updates to its original TAHAWY amount, c
 
 
 The disposable source schema also now enforces canonical positive integer source amounts, uppercase three-letter currency codes, a bounded minor-digit value, and a non-empty trimmed currency-definition version at source creation. This prevents malformed source values from invalidating the decimal-string length/lexical comparison assumptions in the prototype.
+
+
+## 2026-11-06 — exact-head CI status correction
+
+The isolated SQLite prototype test file is included in the repository's full Bun test suite. CircleCI `ci/circleci: verify` reports success for exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51`; the configured workflow includes `bun run test`. The prototype tests are therefore CI-verified on that SHA, although no direct local Bun execution is claimed. This does not change their scope: the schema is synthetic, not a production migration, and it does not prove production Worker/D1 concurrency, production writer idempotency/readback, or source terminal-transition atomicity.
