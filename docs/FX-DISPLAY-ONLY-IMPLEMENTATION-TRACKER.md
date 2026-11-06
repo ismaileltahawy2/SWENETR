@@ -211,3 +211,13 @@ No explicit display-currency preference, unsupported pair, unapproved source, mi
 
 ### Activation gates
 Legal source-rights clearance, explicit owner approval, display-currency preference UX, immutable source/provenance policy, freshness and cache-retention policy, precision-source classification, populated-database migration review if any persistence is proposed, and passing exact-head CI. Until those gates close, this contract remains design-only.
+
+## 2026-11-07 — Owner-preference and product-support dependency clarification
+
+The controlling architecture clarification is recorded in `docs/FOREIGN-CURRENCY-PRODUCT-DISPLAY-ARCHITECTURE.md` section 14.
+
+- Display currency requires an explicit customer selection in SWENETR. Do not infer or auto-select it from country, IP, address, locale, browser/device language, or UI language. Without an explicit preference, show the canonical original price only.
+- Default quote eligibility is one direct provider-published pair with documented rights for the exact pair and intended commercial display. No default inverse, EUR/USD pivot, cross-rate, or blended multi-provider quote. Those methods require separate rights/method review and explicit owner authorization.
+- A foreign-currency product/deal capability and its immutable precision/transaction support are separate prerequisites from the optional indicative display equivalent. The display quote must not bypass the existing EGP-only product/order/commission application and SQL guards.
+- Once an original foreign price is independently precision-approved and supported, a missing/stale quote removes only the secondary equivalent; it must not hide the original amount. Until precision is approved, retain the existing fail-closed formatter.
+- This is documentation-only. No preference field, UI, schema, provider, quote cache, FX ingestion, currency activation, financial behavior, or deployment was changed.
