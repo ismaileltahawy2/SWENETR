@@ -143,6 +143,11 @@ export async function persistCurrencyConversion(
       (requested as { purpose: string }).purpose !== "comparison") {
     throw new Error("Unsupported currency conversion purpose");
   }
+  // Enforce the temporary reporting restriction before looking up an existing
+  // row, so a historical non-EGP target cannot bypass it through a retry.
+  if (requested.purpose === "reporting" && requested.targetCurrency !== "EGP") {
+    throw new Error("Reporting conversions to non-EGP target currencies are temporarily disabled");
+  }
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
 

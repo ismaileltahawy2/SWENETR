@@ -49,6 +49,13 @@ export async function resolveFulfilledOrderReportingConversion(
     throw new Error("Rate snapshot is missing or does not match the fulfilled order currency");
   }
 
+  // Temporary owner-approved reporting safeguard: keep EGP targets available,
+  // but do not create or replay conversions into other target currencies until
+  // precision metadata has an approved immutable source and release identity.
+  if (snapshot.target_currency !== "EGP") {
+    throw new Error("Reporting conversions to non-EGP target currencies are temporarily disabled");
+  }
+
   const existing = await findExistingCurrencyConversionForRetry(db, {
     purpose: "reporting",
     referenceType: "order",

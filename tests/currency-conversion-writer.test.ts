@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../src/lib/commerce/currency-conversion-writer";
+import { findExistingCurrencyConversionForRetry, persistCurrencyConversion, type CurrencyConversionDatabase } from "../src/lib/commerce/currency-conversion-writer";
 import { resolveFulfilledOrderReportingConversion } from "../src/lib/commerce/fulfilled-order-reporting-conversion";
 
 function createMigratedDatabase() {
@@ -57,6 +57,40 @@ const request = {
 };
 
 describe("persistCurrencyConversion", () => {
+  test("blocks non-EGP reporting targets before historical retry lookup", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "fx-writer-usd-usd", "USD", "USD", 100000000, 100000000,
+          "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+        );
+      sqlite.query(`INSERT INTO currency_conversions
+        (id, rate_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency,
+         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "writer-historical-usd-target", "fx-writer-usd-usd", "reporting",
+          "order", "order-writer-usd-target", "1000", "USD", "1000", "USD",
+          2, 2, "half_up", "fx-minor-units-v1",
+        );
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        referenceId: "order-writer-usd-target",
+        rateSnapshotId: "fx-writer-usd-usd",
+        targetAmountMinor: 1000n,
+        targetCurrency: "USD",
+      })).rejects.toThrow(/non-EGP target currencies are temporarily disabled/);
+
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("creates once and reuses the same immutable row for an exact retry", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
@@ -171,6 +205,48 @@ describe("persistCurrencyConversion", () => {
         targetAmountMinor: "5000",
         targetCurrency: "EGP",
       });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("reporting service blocks non-EGP targets before historical retry reuse while preserving read-only access", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "fx-writer-usd-usd", "USD", "USD", 100000000, 100000000,
+          "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+        );
+      sqlite.query(`INSERT INTO currency_conversions
+        (id, rate_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency,
+         source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "service-historical-usd-target", "fx-writer-usd-usd", "reporting",
+          "order", "fulfilled-order-service-usd-target", "1000", "USD", "1000", "USD",
+          2, 2, "half_up", "fx-minor-units-v1",
+        );
+
+      await expect(resolveFulfilledOrderReportingConversion(
+        db,
+        { id: "fulfilled-order-service-usd-target", totalMinor: 1000n, currency: "USD" },
+        "fx-writer-usd-usd",
+      )).rejects.toThrow(/non-EGP target currencies are temporarily disabled/);
+
+      const historical = await findExistingCurrencyConversionForRetry(db, {
+        purpose: "reporting",
+        referenceType: "order",
+        referenceId: "fulfilled-order-service-usd-target",
+        rateSnapshotId: "fx-writer-usd-usd",
+        sourceAmountMinor: 1000n,
+        sourceCurrency: "USD",
+        targetCurrency: "USD",
+      });
+      expect(historical?.id).toBe("service-historical-usd-target");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 1 });
     } finally {
