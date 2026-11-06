@@ -29,3 +29,15 @@ Exchange rates are not needed for commission calculations, commission reports, f
 ## Explicit non-actions
 
 This decision alone does not modify runtime code, schema, product creation, financial records, historical conversions, commissions, settlement, payouts, provider credentials, ingestion, or deployment.
+## 2026-11-06 — Reporting conversion path retirement verified
+
+The separately tested retirement has now been implemented and verified on the active SWENETR branch:
+
+- `resolveFulfilledOrderReportingConversion` is a fail-closed retired service that immediately rejects and performs no database reads or writes.
+- `persistCurrencyConversion` rejects every new `purpose="reporting"` request before database access, regardless of target currency.
+- Historical conversion rows remain immutable and available only through explicit read-only history access; no reporting workflow may replay or create a new row.
+- Regression tests use database doubles that throw on `prepare()` to prove the retired service and reporting writer reject without database access.
+
+The code retirement commit `370a0294292eb9cfd11aafd6a5c040f60a161d14` passed CircleCI. The final documentation commit on the current branch is `56e920aca0b79228bb1e8224eda83e48344bcc7a`, also verified `ci/circleci: verify` success.
+
+This closes the financial reporting FX writer retirement requirement. It does **not** authorize product-display FX. The generic `purpose="comparison"` conversion writer is not an approved display-quote path and must not be reused for product display, because it persists into the financial conversion table. Product display requires a separate read-only quote model/path and independent source/licensing/freshness approval.
