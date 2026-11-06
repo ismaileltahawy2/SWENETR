@@ -18,9 +18,9 @@ function attribution(
     allocationReferralShareMinor: 40,
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
-    rootToLeafUserIds: ["root-user", "customer-user"],
-    ancestryEdgeIdsRootToLeaf: ["edge-root", "edge-customer"],
-    ancestryRuleVersions: ["tree-v1", "tree-v1"],
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
     sellerMerchantId: "merchant-c",
     merchantAncestry: {
       userIds: ["seller-root"],
@@ -38,7 +38,7 @@ function attribution(
       { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
       { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
-    hasRegistrationAttribution: true,
+    hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: true,
     ...overrides,
@@ -56,9 +56,9 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
     reserveId: "reserve-1",
     currency: "EGP",
     ancestry: {
-      userIds: ["root-user", "customer-user"],
-      edgeIds: ["edge-root", "edge-customer"],
-      ruleVersions: ["tree-v1", "tree-v1"],
+      userIds: [],
+      edgeIds: [],
+      ruleVersions: [],
     },
     sellerMerchantId: "merchant-c",
     merchantAncestries: [
@@ -77,7 +77,7 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
     },
   });
   expect(serializeReferralSettlementAttributionSnapshot(source)).toBe(JSON.stringify(snapshot));
-  expect(source.rootToLeafUserIds).toEqual(["root-user", "customer-user"]);
+  expect(source.rootToLeafUserIds).toEqual([]);
 });
 
 
@@ -90,7 +90,7 @@ test("projects the fulfilled seller ancestry into the singular database guard sh
   });
 });
 
-test("accepts the actual ancestry resolver output with one rule version per edge", () => {
+test("rejects customer ancestry resolver output from the referral settlement snapshot", () => {
   const ancestry = resolveVerifiedReferralAncestry("customer", [
     {
       id: "edge-customer",
@@ -109,17 +109,12 @@ test("accepts the actual ancestry resolver output with one rule version per edge
   ]);
   if (!ancestry.ok) throw new Error("Expected verified ancestry fixture.");
 
-  const snapshot = buildReferralSettlementAttributionSnapshot(attribution({
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     rootToLeafUserIds: ancestry.rootToLeafUserIds,
     ancestryEdgeIdsRootToLeaf: ancestry.edgeIdsRootToLeaf,
     ancestryRuleVersions: ancestry.ruleVersions,
-  }));
-
-  expect(snapshot.ancestry).toEqual({
-    userIds: ["root", "middle"],
-    edgeIds: ["edge-middle", "edge-customer"],
-    ruleVersions: ["tree-v1", "tree-v1"],
-  });
+    hasRegistrationAttribution: true,
+  }))).toThrow("customer registration ancestry must be excluded");
 });
 
 test("allows absent attribution as explicit empty arrays", () => {
