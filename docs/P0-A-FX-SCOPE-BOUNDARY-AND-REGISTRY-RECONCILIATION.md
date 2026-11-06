@@ -926,3 +926,25 @@ The owner's display requirement is an indicative equivalent in the customer's co
 - If no display currency is known, or no approved fresh quote exists, show the original merchant price only.
 
 **Status:** dependency identified and documented. No profile field, geolocation, currency selector, FX lookup or transaction behavior changed. The exact preference/fallback UX remains an architecture decision for the later display feature phase.
+
+
+## 36. Fail-closed storefront formatting for unapproved foreign-currency prices — 2026-11-07
+
+Implemented a display-safety correction following section 34.
+
+### Change
+
+- Added `format-merchant-listed-price.ts` as the shared formatter for customer storefront product prices and merchant product-price views.
+- EGP remains formatted from its active two-decimal minor-unit convention.
+- Any non-EGP product price now renders a clear localized “price unavailable until currency precision is approved” message. The raw foreign minor-unit integer is not shown as though it were a major-unit price.
+- Invalid/non-positive/unsafe price amounts also fail closed as unavailable.
+- The merchant's stored amount and currency are not changed. Historical order amount formatting is unchanged.
+
+### Tests
+
+- Added `tests/format-merchant-listed-price.test.ts` for EGP major-unit formatting, Arabic/English foreign-currency suppression, and malformed amount rejection.
+- The formatter is presentation-only and performs no FX lookup or database access.
+
+### Scope
+
+No foreign-currency product creation, checkout, quote conversion, FX provider, customer currency preference, precision registry, order, commission, reserve, wallet or settlement behavior was enabled or changed. CircleCI verification is required for this code commit before marking the implementation tested.
