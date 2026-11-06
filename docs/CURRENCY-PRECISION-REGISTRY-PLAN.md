@@ -964,3 +964,34 @@ This section supersedes the earlier proposal wording in Sections 2, 6 and 7 that
 - No provider, quote ingestion, registry seed, currency expansion or foreign-currency transaction activation is authorized by this correction.
 
 Earlier source/code findings in this plan are retained as historical audit evidence. Treat any statement that reporting/comparison writes remain supported as superseded by the current implementation and policy records.
+
+
+
+## Official ISO/SIX reuse-rights reassessment — 2026-11-07
+
+A current review of the official publisher/maintenance-agency pages distinguishes source authority and free access from permission to redistribute or embed the dataset.
+
+### Evidence reviewed
+
+- SIX identifies itself as the official ISO 4217 Maintenance Agency and states that current and historical currency-code lists are made available online free of charge. Its page links List One XML/XLS. This establishes authoritative origin and download availability, but the reviewed page does not itself grant an explicit licence for copying the structured list into a public commercial application. Source: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- ISO's current End Customer Licence Agreement says the licence grant is limited to the selected licence type. Its codes clause says codes and collections may not be posted, published, resold, distributed, or otherwise made available on the Internet or a publicly available platform except as authorized. Its digital-integration clause identifies embedding, encoding, structuring, transformation, or operationalization in software, databases, data models, rules engines and digital platforms as acts requiring additional licence rights. Source: https://www.iso.org/terms-conditions-licence-agreement.html
+- ISO's public ISO 4217 information page separately states that ISO allows free-of-charge use of country, currency and language codes. That general statement must not be read in isolation from the current End Customer Licence Agreement, whose selected licence type and additional rights govern publication and digital integration. Source: https://www.iso.org/iso-4217-currency-codes.html
+- The third-party DataHub currency-codes dataset explicitly says its PDDL applies to its own selection/formatting and not to the underlying ISO 4217 lists, whose reuse terms it describes as unclear. This is corroborating secondary evidence only, not a legal authority or a licence grant. Source: https://datahub.io/core/currency-codes
+
+### Project conclusion
+
+1. SIX remains the preferred authoritative technical source for ISO 4217 maintenance data; this conclusion is separate from permission to use or redistribute the data.
+2. No current evidence reviewed here establishes that SWENETR may bundle the full List One dataset, publish a derived full currency registry, or expose that collection through a public API/application under the existing free-download access alone.
+3. Do not copy, vendor, seed, transform into a distributable derivative, or publish the SIX/ISO list in the repository or product until written confirmation or a suitable licence explicitly covers SWENETR's intended commercial software/database integration and third-party platform exposure.
+4. A third-party mirror or package generated from SIX/ISO data does not solve the underlying rights question unless its licence clearly covers the source data and the intended use; a repository-level permissive licence on the wrapper/format is not proof that source-data rights are cleared.
+5. The next permissible action is a rights clarification request to SIX/ISO (or an authorized distributor) describing the exact intended use: internal processing, storage of code/digit metadata, inclusion in a commercial application, customer-facing display, public API exposure, redistribution of a derived collection, update automation, and attribution requirements. Obtain written confirmation and retain it with the source-release evidence.
+6. Until that evidence and owner/legal approval exist, keep the registry design and diagnostic tools documentation-only, keep the supported transaction currency at EGP, and do not import or activate any foreign-currency precision entry.
+
+### Decision state
+
+**Source authority:** confirmed for SIX as ISO 4217 Maintenance Agency.  
+**Free access to current lists:** confirmed on SIX's page.  
+**Commercial software/database integration and public redistribution rights:** unresolved; current ISO licence text indicates additional rights may be required.  
+**SWENETR licence clearance / registry seed / activation:** not approved.
+
+This assessment is a conservative engineering/legal-risk boundary, not legal advice and not a definitive determination that every use of individual currency codes is prohibited. The exact licence scope must be confirmed with the rights holder or qualified counsel before implementation.
