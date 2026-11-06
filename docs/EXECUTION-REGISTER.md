@@ -3348,3 +3348,16 @@ Evidence and source URLs are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVAL
 The detailed evidence and exact requested clarification are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`.
 
 - [ ] Exact-head CircleCI for source-rights clarification commit `299f1d75be4383a16745a255cdcd72089342de04` is pending.
+
+
+### 2026-11-07 — ISO 4217 code-vs-dataset licence clarification
+
+- [x] Confirmed the preceding SIX-source research documentation commit `27920533cd15089e2319345c55ab4e8a206e5846` passed exact-head CircleCI: https://app.circleci.com/workflow/66a09f11-0a74-46eb-9ee7-113a6ffefe2f/job/53087287-79b7-41da-90c5-d54ef8cbcf06.
+- [x] Confirmed the SIX terms-scope source documentation commit `299f1d75be4383a16745a255cdcd72089342de04` passed exact-head CircleCI: https://app.circleci.com/workflow/091d0bde-9c5e-42d5-bc86-04628379c95d.
+- [x] Confirmed the latest execution-register commit `8ad541013ab9ff362034036dd9f61318d77bffdf` passed exact-head CircleCI: https://app.circleci.com/workflow/58d0a605-2b2f-4c15-a958-195aae4f71ca/job/b83352cb-9e3c-4956-b779-174c3741c80c.
+- [x] Reviewed ISO's current End Customer Licence Agreement and documented the distinction between free-of-charge use of currency code designations and separately licensed collection publication/digital integration of ISO publication content.
+- [x] Updated the source-rights disposition: no copied ISO/SIX registry, public code-list API, or digital integration of downloaded list/minor-unit dataset before written permission or qualified legal clearance.
+- [ ] Obtain written ISO/SIX clarification for individual codes, minor-unit metadata, current/historical lists, automated storage/versioning, and customer-facing digital integration.
+- [ ] Exact-head CircleCI for the ISO licence clarification documentation commit `31cbf562813c62e09ca05370b2aadd08ed027af3` is pending; do not mark it verified until its own status succeeds.
+
+Detailed analysis and first-party source links are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`. This was a documentation/research update only; no registry, product/order currency support, provider, schema, financial record, or deployment was changed.
