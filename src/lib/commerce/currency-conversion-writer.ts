@@ -124,12 +124,12 @@ export async function findExistingCurrencyConversionForRetry(
 }
 
 /**
- * Persist an immutable FX conversion for reporting/comparison only.
- *
- * The caller must authenticate and authorize the business reference before
- * calling this function. Settlement is intentionally excluded from this API.
+ * Persist an immutable comparison-purpose FX conversion only.
+ * Financial reporting writes are rejected below; settlement is excluded.
+ * The caller must authenticate and authorize the business reference.
  * Database uniqueness is the concurrency authority; after an insert conflict,
  * the winning row is re-read and reused only if every immutable field matches.
+ * No production product-display caller is currently approved or identified.
  */
 export async function persistCurrencyConversion(
   db: CurrencyConversionDatabase,
