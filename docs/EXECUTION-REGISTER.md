@@ -3322,3 +3322,17 @@ The implementation source tree remains the exact-head CI-verified tree from 3f5d
 The callsite audit and its documentation checkpoint are now exact-head CI-verified. This does not expand the audit beyond the explicitly inspected commerce/API/route source set.
 
 This audit did not inspect every non-commerce source file, external consumer, deployment, or remote runtime. No production code, migration, database row, FX provider, currency activation, or deployment was changed.
+
+### 2026-11-07 — First-party currency/FX reuse-rights recheck
+
+- [x] Rechecked SIX's official ISO 4217 maintenance role and free-download statement; SIX remains the technical authority, but its current page does not explicitly grant commercial redistribution/embedding rights for the complete downloadable lists and minor-unit metadata.
+- [x] Rechecked ISO's official statement allowing free-of-charge use of currency codes; this does not conclusively settle reuse rights for the complete SIX precision dataset, historical rows, or public registry distribution.
+- [x] Rechecked the CBE disclaimer: the published copyright notice describes personal use/short extracts and attribution, but does not explicitly authorize automated commercial ingestion/redistribution.
+- [x] Rechecked Frankfurter's current licence: blended-rate commercial use is described as free, but provider-specific terms remain applicable and Frankfurter cannot grant rights it does not own.
+- [ ] Obtain written SIX/ISO reuse confirmation or qualified legal determination for the exact currency-code/minor-unit registry fields and intended storage/distribution.
+- [ ] Obtain CBE written permission or qualified legal clearance before automated EGP quote ingestion/redistribution.
+- [ ] Keep all registry activation, FX ingestion/cache, and customer converted-price display disabled until rights, freshness, and explicit owner-activation gates are satisfied.
+
+Evidence and source URLs are recorded in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`. This is research/documentation only; no data, provider, schema, financial behavior, or deployment was changed.
+
+- [ ] Exact-head CircleCI for research documentation commit `8e091842839ee4a8f22e2af7e77a79bcc70a691d` is pending.
