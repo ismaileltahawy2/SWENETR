@@ -245,3 +245,15 @@ This section supersedes earlier references in this document to the former `getCu
 Until the precision source and its reuse rights, display-currency preference, pair coverage, freshness rules, and isolated quote model are approved and tested, the only supported storefront behavior is the original merchant price in its approved currency, or a clear unavailable state where precision is not approved.
 
 This is a documentation clarification; no storefront behavior or transaction policy changed.
+
+
+## 2026-11-07 — Storefront price-rendering surface audit
+
+A route-level source inspection covered all files under `src/routes` and the commerce price-formatting helpers.
+
+- The homepage route (`src/routes/index.tsx`) uses the shared `formatMerchantListedPrice` formatter for product-card and selected-product price rendering.
+- The merchant dashboard (`src/routes/dashboard.tsx`) uses the same formatter for inventory price display and product selectors.
+- The dashboard's legacy order display deliberately labels non-EGP raw minor-unit values as historical precision-unknown data; it does not present them as major-unit prices or convert them.
+- The app shell route has no product-price rendering path. No additional route-level product/store/catalog price renderer was identified in the current route directory.
+
+This audit supports the current fail-closed storefront behavior but does not establish an FX quote capability. No display currency preference, provider, quote cache, or converted price was added. If a new product surface is introduced later, it must use the shared formatter and the same currency-precision gate rather than rendering raw minor-unit values.
