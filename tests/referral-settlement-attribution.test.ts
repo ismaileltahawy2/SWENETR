@@ -275,13 +275,22 @@ test("fails closed if persisted route participants contain an attempt later than
 });
 
 
-test("snapshot rejects a beneficiary cohort that omits the original merchant", async () => {
+test("snapshot rejects a horizontal beneficiary cohort that includes the terminal executor", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
   if (!result.ok) throw new Error("Expected verified settlement attribution.");
   expect(() => buildReferralSettlementAttributionSnapshot({
     ...result,
-    eligibleMerchantIds: ["merchant-a", "merchant-b"],
-  })).toThrow(/must equal the distinct original and receiving merchants/);
+    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+  })).toThrow(/source merchants in verified route evidence, excluding the terminal executor/);
+});
+
+test("snapshot rejects a horizontal beneficiary cohort that omits a source merchant", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
+  if (!result.ok) throw new Error("Expected verified settlement attribution.");
+  expect(() => buildReferralSettlementAttributionSnapshot({
+    ...result,
+    eligibleMerchantIds: ["merchant-a"],
+  })).toThrow(/source merchants in verified route evidence, excluding the terminal executor/);
 });
 
 
