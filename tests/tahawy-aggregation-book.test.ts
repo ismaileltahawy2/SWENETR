@@ -237,6 +237,40 @@ describe("isolated TAHAWY aggregation book", () => {
       .run("source-entitlement-1")).toThrow(/reserved in TAHAWY aggregation book/);
   });
 
+  test("rejects a matching foreign-currency source entitlement at the SQL claim boundary", () => {
+    const usdClaim = claim({
+      id: "aggregation-usd-claim",
+      source_entitlement_id: "source-entitlement-usd-claim",
+      source_currency: "USD",
+      source_minor_digits: "2",
+      idempotency_key: "aggregate:usd-source",
+    });
+    seedReferralEntitlement(usdClaim);
+
+    expect(() => insertEntry(usdClaim, false)).toThrow(
+      /new TAHAWY aggregation claims require EGP source currency and two minor digits/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects EGP TAHAWY claims whose source precision is not exactly two digits", () => {
+    const threeDigitClaim = claim({
+      id: "aggregation-egp-three-digit-claim",
+      source_entitlement_id: "source-entitlement-egp-three-digit",
+      source_currency: "EGP",
+      source_minor_digits: "3",
+      idempotency_key: "aggregate:egp-three-digit",
+    });
+    seedReferralEntitlement(threeDigitClaim);
+
+    expect(() => insertEntry(threeDigitClaim, false)).toThrow(
+      /new TAHAWY aggregation claims require EGP source currency and two minor digits/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+  });
+
   test("rejects route claims while the source order is not fulfilled", () => {
     seedReferralEntitlement(claim(), "accepted");
     expect(() => insertEntry(claim(), false)).toThrow(/requires a fulfilled source order/);
