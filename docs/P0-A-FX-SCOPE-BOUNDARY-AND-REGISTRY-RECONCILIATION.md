@@ -1070,3 +1070,24 @@ Before any foreign-currency transaction activation, a future migration design mu
 Do not implement this migration until the SIX/ISO rights question or an alternative rights-cleared source is resolved, the release/activation schema is approved, and the owner confirms the legacy-history treatment. No data migration, source seeding, or activation is authorized by this audit.
 
 **Evidence status:** GitHub source and SQL migration inspection only. No local test execution or production database access was performed.
+
+
+## 42. Enforce FX-free TAHAWY aggregation claims at the SQL boundary — 2026-11-07
+
+The earlier source-ledger audit found that the aggregation-book schema still permitted a new claim to attach a complete FX snapshot, even though the current owner policy limits FX to indicative product display and excludes TAHAWY valuation/aggregation. Runtime code already rejects non-EGP source entitlements, but the database boundary did not independently reject FX metadata.
+
+### Forward-only guard added
+
+- Added migration `0159_tahawy_aggregation_new_claims_no_fx.sql`.
+- New `claim` inserts are rejected if any of the five legacy FX evidence fields is non-NULL: snapshot ID, rule version, rate source, effective timestamp, or context.
+- Existing rows are not updated, deleted, or replayed.
+- The trigger deliberately does not block `reversal` entries, so a separately validated exact compensating reversal of a historical FX-bearing claim remains possible.
+- Existing source-owner, source-amount, source-currency, held-state, fulfilled-order, idempotency, immutability and compensation guards remain in place.
+
+### Regression test change
+
+- Replaced the old test that treated a newly inserted USD/EGP reporting FX snapshot as an acceptable TAHAWY aggregation claim.
+- The replacement test checks that both a complete FX tuple and a partial FX context are rejected for new claims, and that no aggregation-book row is inserted.
+- This aligns the SQL contract with the owner's current FX-only-for-product-display decision. The test is source evidence until CircleCI reports its result; no local Bun execution is claimed.
+
+**Evidence status:** migration and test committed to the active branch; CI verification pending at the time of this entry. Historical records remain untouched.
