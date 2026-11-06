@@ -71,6 +71,17 @@ describe("persistCurrencyConversion", () => {
     })).rejects.toThrow(/Financial reporting FX conversions are disabled/);
   });
 
+  test("blocks comparison writes before any database lookup", async () => {
+    const untouchedDb = {
+      prepare() {
+        throw new Error("Database must not be accessed for legacy comparison FX");
+      },
+    } as unknown as CurrencyConversionDatabase;
+
+    await expect(persistCurrencyConversion(untouchedDb, request))
+      .rejects.toThrow(/Legacy financial FX conversions are disabled/);
+  });
+
   test("blocks non-EGP reporting targets before historical retry lookup", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
