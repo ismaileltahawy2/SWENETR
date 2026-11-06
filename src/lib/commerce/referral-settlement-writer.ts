@@ -147,12 +147,10 @@ async function buildExpectedSettlement(
     const rewardId = aggregateRewardIds.get(aggregate.userId);
     const primary = resolvedTreePaths
       .filter((row) => row.aggregate_reward_id === rewardId)
-      .sort((a, b) => {
-        const kindOrder = (kind: unknown) => kind === "customer" ? 0 : 1;
-        return kindOrder(a.path_kind) - kindOrder(b.path_kind)
-          || String(a.subject_path_key).localeCompare(String(b.subject_path_key))
-          || Number(a.depth_from_root) - Number(b.depth_from_root);
-      })[0];
+      .sort((a, b) =>
+        String(a.subject_path_key).localeCompare(String(b.subject_path_key))
+        || Number(a.depth_from_root) - Number(b.depth_from_root),
+      )[0];
     if (!rewardId || !primary) return null;
     const primaryPathSnapshot = JSON.parse(String(primary.path_snapshot_json)) as {
       subjectId?: string;

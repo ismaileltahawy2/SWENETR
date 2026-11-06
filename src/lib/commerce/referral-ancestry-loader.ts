@@ -24,25 +24,25 @@ export type ReferralEdgeReader = {
 const MAX_ANCESTRY_DEPTH = 64;
 
 /**
- * Loads only the requested customer's persisted ancestry chain, including all
- * statuses. A missing or invalid sentinel edge fails closed; this function never
- * writes rewards or enables payout.
+ * Loads only the requested subject account's persisted registration ancestry chain,
+ * including all statuses. A missing or invalid sentinel edge fails closed; this
+ * function never writes rewards or enables payout.
  */
 export async function loadVerifiedReferralAncestry(
   db: ReferralEdgeReader,
-  saleCustomerUserId: string,
+  subjectUserId: string,
 ): Promise<VerifiedReferralAncestry> {
   if (
-    typeof saleCustomerUserId !== "string"
-    || !saleCustomerUserId.trim()
-    || saleCustomerUserId !== saleCustomerUserId.trim()
+    typeof subjectUserId !== "string"
+    || !subjectUserId.trim()
+    || subjectUserId !== subjectUserId.trim()
   ) {
-    return resolveVerifiedReferralAncestry(saleCustomerUserId, []);
+    return resolveVerifiedReferralAncestry(subjectUserId, []);
   }
 
   const facts: ReferralTreeEdgeFact[] = [];
-  const visited = new Set<string>([saleCustomerUserId]);
-  let cursor = saleCustomerUserId;
+  const visited = new Set<string>([subjectUserId]);
+  let cursor = subjectUserId;
 
   // Read one final parent cursor after the 64th accepted edge so an
   // exactly-at-limit chain can prove that its root has no additional parent.
@@ -76,7 +76,7 @@ export async function loadVerifiedReferralAncestry(
     }
 
     if (rows.length === 0) {
-      return resolveVerifiedReferralAncestry(saleCustomerUserId, facts);
+      return resolveVerifiedReferralAncestry(subjectUserId, facts);
     }
     if (rows.length !== 1 || depth === MAX_ANCESTRY_DEPTH) {
       return {
@@ -130,7 +130,7 @@ export async function loadVerifiedReferralAncestry(
     });
 
     if (row.status !== "verified") {
-      return resolveVerifiedReferralAncestry(saleCustomerUserId, facts);
+      return resolveVerifiedReferralAncestry(subjectUserId, facts);
     }
     if (visited.has(row.parent_user_id)) {
       return {

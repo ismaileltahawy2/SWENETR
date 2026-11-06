@@ -38,18 +38,18 @@ const failed = (
 });
 
 /**
- * Walk from the fulfilled customer's user ID toward older ancestors, then return
- * beneficiaries in the deterministic root-to-leaf order expected by the splitter.
- * The customer themself is not a beneficiary of their own registration referral.
+ * Walk from the subject account's user ID toward older registration ancestors, then
+ * return upstream beneficiaries in deterministic root-to-leaf order. The subject
+ * account itself is never a beneficiary of its own registration referral.
  */
 export function resolveVerifiedReferralAncestry(
-  saleCustomerUserId: string,
+  subjectUserId: string,
   edgeFacts: readonly ReferralTreeEdgeFact[],
 ): VerifiedReferralAncestry {
   if (
-    typeof saleCustomerUserId !== "string"
-    || !saleCustomerUserId.trim()
-    || saleCustomerUserId !== saleCustomerUserId.trim()
+    typeof subjectUserId !== "string"
+    || !subjectUserId.trim()
+    || subjectUserId !== subjectUserId.trim()
   ) {
     return failed("invalid_ancestry");
   }
@@ -64,9 +64,9 @@ export function resolveVerifiedReferralAncestry(
     byChild.set(child, rows);
   }
 
-  const visited = new Set<string>([saleCustomerUserId]);
+  const visited = new Set<string>([subjectUserId]);
   const leafToRoot: ReferralTreeEdgeFact[] = [];
-  let cursor = saleCustomerUserId;
+  let cursor = subjectUserId;
 
   while (true) {
     const candidates = byChild.get(cursor) ?? [];

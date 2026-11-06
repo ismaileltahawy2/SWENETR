@@ -175,3 +175,61 @@ test("rejects non-merchant and non-owning actors before writing", async () => {
     sqlite.close();
   }
 });
+
+
+test("settles vertical rewards from merchant ancestry only and ignores customer ancestry", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-referrer", "Settlement Referrer", "settlement-referrer@example.invalid", "hash", "salt", "merchant");
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-customer", "Settlement Customer", "settlement-customer@example.invalid", "hash", "salt", "customer");
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-customer-referrer", "Customer Referrer", "settlement-customer-referrer@example.invalid", "hash", "salt", "customer");
+
+    sqlite.query("UPDATE orders SET customer_user_id=? WHERE id='settlement-order'").run("settlement-customer");
+    sqlite.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,verified_at)
+      VALUES ('merchant-registration-edge','settlement-referrer','settlement-merchant',
+              'merchant-referral-code','verified','tree-v1','2026-11-06T00:00:00Z')`).run();
+    sqlite.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,verified_at)
+      VALUES ('customer-registration-edge','settlement-customer-referrer','settlement-customer',
+              'customer-referral-code','verified','tree-v1','2026-11-06T00:00:00Z')`).run();
+
+    const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
+    expect(result).toMatchObject({
+      ok: true,
+      repeated: false,
+      treeRewardCount: 1,
+      transactionRewardCount: 0,
+      surplusEntryCount: 1,
+    });
+
+    expect(sqlite.query(
+      "SELECT beneficiary_user_id,amount_minor,status FROM referral_tree_rewards ORDER BY beneficiary_user_id",
+    ).all()).toEqual([
+      { beneficiary_user_id: "settlement-referrer", amount_minor: 200, status: "held" },
+    ]);
+    expect(sqlite.query(
+      "SELECT DISTINCT path_kind FROM referral_tree_reward_path_contributions",
+    ).all()).toEqual([{ path_kind: "merchant" }]);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE beneficiary_user_id IN ('settlement-customer','settlement-customer-referrer')",
+    ).get()).toEqual({ count: 0 });
+
+    const stored = sqlite.query(
+      "SELECT attribution_snapshot FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId) as { attribution_snapshot: string };
+    const snapshot = JSON.parse(stored.attribution_snapshot);
+    expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
+    expect(snapshot.merchantAncestries).toMatchObject([
+      { merchantId: "settlement-merchant", userIds: ["settlement-referrer"] },
+    ]);
+  } finally {
+    sqlite.close();
+  }
+});
