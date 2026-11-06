@@ -3888,3 +3888,16 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Added the product/order/fulfillment tuple-propagation workstream, bounded aggregate qualification, test-fixture impacts, and SIX/internal-release hard dependency to docs/ARCHITECTURE-EXECUTION-ORDER.md.
 - Updated docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md: P0-A remains partially complete; the next safe sequence is source-artifact verification, separate internal release approval, then one coordinated migration/writer/test plan. No product-only or settlement-only production patch.
 - No runtime code, migration, registry, test, financial state, merge or deployment changed.
+
+
+## 2026-11-06 — customer referral exclusion implemented on Draft PR #72
+
+- Recorded owner policy in docs/OWNER-DECISION-2026-11-06-CUSTOMER-REFERRAL-EXCLUSION.md: customers are buyers only; no customer-side referral commission; horizontal transaction referrals are merchant-only; vertical registration referrals are merchant-side only.
+- Updated referral-settlement-attribution.ts to stop reading customer ancestry, to leave the schema-v2 legacy ancestry slot empty, and to verify merchant ancestry beneficiaries have merchant-role accounts.
+- Updated referral-settlement-plan.ts to remove customer ancestry from planner inputs and allocate the full vertical component only across active merchant ancestry chains; absent eligible merchant ancestry is classified to no-attribution surplus. The customer reward output remains an empty compatibility projection.
+- Updated referral-tree-path-contributions.ts and the settlement writer so only merchant path contributions can be materialized. Buyer identity is no longer passed into path materialization.
+- Updated referral-settlement-snapshot.ts to reject non-empty customer ancestry and customer registration-attribution flags.
+- Added migrations 0153_customer_referral_entitlement_exclusion.sql and 0154_customer_ancestry_snapshot_guard_update.sql: new snapshots must have empty customer ancestry; aggregate tree beneficiaries must be present in verified merchant ancestry and have merchant role; new path-ledger inserts reject customer paths; the latest v2 route snapshot guard is retained while its customer-ancestry branch is removed. Historical rows are not rewritten.
+- Updated planner, attribution, path-materializer, and migration regression tests, including customer ancestry ignored, customer-role merchant-chain rejection, merchant-only vertical fallback, customer path rejection, and conservation assertions.
+- Latest known exact PR #72 head at this checkpoint: d3c11dba4175a33d5f4c5db503ebbff6695d98d7; CircleCI ci/circleci: verify was pending at last check. No local Bun suite execution is claimed. Recheck the exact final head before marking verification complete.
+- This is a Draft branch implementation only. No PR merge, reserve release, payout, historical clawback, production migration, deployment, or money movement occurred.
