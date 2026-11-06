@@ -22,8 +22,8 @@ export type MerchantTreePathAllocation = {
 };
 
 export type TreeBeneficiaryPathContribution = {
-  pathKind: "customer" | "merchant";
-  merchantId: string | null;
+  pathKind: "merchant";
+  merchantId: string;
   depthFromRoot: number;
   weight: bigint;
   amountMinor: number;
