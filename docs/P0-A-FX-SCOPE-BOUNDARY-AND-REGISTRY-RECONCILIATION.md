@@ -1150,3 +1150,16 @@ A focused schema review of migrations 0063, 0064, 0068, 0069, 0071, 0072, 0153 a
 5. Do not add release-ID columns, seed a registry, enable foreign-currency orders, or relax the EGP guards until source rights/legal clearance and the owner-approved precision-release contract are complete. A separate migration plan and populated-database tests are required before any schema change.
 
 **Evidence status:** schema/source inspection only; no schema or runtime behavior changed by this section. No claim is made that multi-currency precision provenance is implemented.
+
+
+## 47. Retired conversion-writer dead-code and regression-test alignment — 2026-11-07
+
+The final write guard in `persistCurrencyConversion` rejected every supported legacy purpose before database access, but the function still contained the former retry/precision/insert implementation after that unconditional rejection. That unreachable block retained a runtime `Intl` precision dependency and obscured the actual fail-closed contract.
+
+- Removed the unreachable legacy write/retry/precision/insert body and its now-unused runtime precision helper import.
+- Kept the explicit runtime rejection for reporting, comparison, settlement, and unsupported purposes.
+- Preserved `findExistingCurrencyConversionForRetry` as a read-only lookup for historical conversion evidence; it validates the immutable source identity and referenced snapshot pair without creating or updating rows.
+- Replaced stale writer tests that expected new comparison writes, retries, or inserts with tests for pre-database rejection and historical read-only lookup behavior.
+- SQL-level migration 0158 coverage remains in `tests/currency-conversion-write-guard-migration.test.ts`; this test suite does not bypass the current schema guard to authorize new writes.
+
+**Evidence status:** implementation cleanup commit `298ae6066093be15c4e787281a8135d12a519ae8` passed CircleCI. The focused test rewrite commit `fc6ec161abb5c36c6da8dbca9d8b19d5ced346f3` passed CircleCI. A follow-up fixture-completeness-only commit `c7bed336eed41d4c20bc1c9d9137b7ac1c3b2956` reported a CircleCI failure and requires diagnosis/revalidation; do not treat the fixture-only follow-up as passing. No local Bun execution is claimed.
