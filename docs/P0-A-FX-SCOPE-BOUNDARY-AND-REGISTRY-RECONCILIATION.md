@@ -1238,3 +1238,16 @@ After the retired writer was reduced to a permanent fail-closed boundary, `src/l
 Added a module-level deprecation warning: do not use these helpers for new financial conversion, settlement, or storefront display. A future display-only quote path must define its own read-only data contract and must not depend on legacy `currency_conversions` identities or writer validation.
 
 This is a scope/documentation safeguard only; no conversion rows, FX snapshots, order records, or financial behavior changed. The module deprecation commit `f911c864edb4fdcdc11dfb5ea3289a9361554140` passed CircleCI (https://app.circleci.com/workflow/a1f8de4e-14fc-4324-ba5e-c45e5b6b8ab5/job/1ae4f406-41b2-4b23-a165-7c26301d5643).
+
+
+## 54. Legacy FX helper production-callsite audit — 2026-11-07
+
+Audited the complete current src/lib/commerce/ TypeScript module set (45 files), the commerce server-function entry point, and the application route modules that call commerce APIs. The audit searched for direct references/imports to convertTahawy, convertTahawyExact, the legacy conversion-idempotency helpers, the historical retry lookup, the retired conversion writer, and the fulfilled-order reporting conversion service.
+
+- No production callsite was found for convertTahawy, convertTahawyExact, validateCurrencyConversionWrite, assertCurrencyConversionMatchesSnapshot, findExistingCurrencyConversionForRetry, persistCurrencyConversion, or resolveFulfilledOrderReportingConversion in the audited commerce/API/route source.
+- The only references found for the legacy arithmetic and idempotency helpers were their own module definitions and dedicated tests. The retired writer's type-only dependency on the idempotency module does not create a runtime write path.
+- findExistingCurrencyConversionForRetry remains a historical read-only lookup and is exercised by its dedicated tests; it is not used by the production commerce API or route modules inspected.
+- persistCurrencyConversion remains permanently fail-closed before database access. Its regression tests verify rejection of reporting/comparison and unsupported purposes with a database double that throws if touched.
+- The legacy TAHAWY FX arithmetic helpers remain deprecated and test-covered; they were not deleted because removal is unnecessary to close the production boundary and would discard useful compatibility tests.
+
+This is a source-callsite audit, not a claim that every file in the repository, external consumer, deployment, or remote runtime was inspected. No source behavior, database row, migration, provider, or deployment was changed by this audit. The branch head at audit time was 47e60b7446f9b36554241992ff75d28dda09b125; its exact-head CircleCI ci/circleci: verify status was success (https://app.circleci.com/workflow/67beb315-8a63-4869-a507-af8b371fb800/job/4b9e4bee-7df8-4fb5-badf-88204a649718).
