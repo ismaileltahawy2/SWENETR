@@ -26,8 +26,8 @@ test("V3 persistence payload preserves independent original source attribution a
       totalAccountedMinor: 100,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 70 }],
       lines: [
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountMinor: 40, depthFromRoot: null },
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", amountMinor: 60, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 40, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 60, depthFromRoot: null },
       ],
     },
     tahawyPlan: {
@@ -38,8 +38,8 @@ test("V3 persistence payload preserves independent original source attribution a
       totalAccountedTahawy: "100",
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "25" }],
       lines: [
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountTahawy: "60", depthFromRoot: null },
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", amountTahawy: "40", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "60", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "40", depthFromRoot: null },
       ],
     },
   });
@@ -85,12 +85,12 @@ test("V3 persistence payload rejects mismatched minor and TAHAWY transfer direct
     minorPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 100, totalAccountedMinor: 100,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 70 }],
-      lines: [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: 100, depthFromRoot: null }],
+      lines: [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountMinor: 100, depthFromRoot: null }],
     },
     tahawyPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "100", totalAccountedTahawy: "100",
       poolTransfers: [{ sourceMechanism: "horizontal", destinationMechanism: "vertical", amountTahawy: "75" }],
-      lines: [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountTahawy: "100", depthFromRoot: null }],
+      lines: [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: "100", depthFromRoot: null }],
     },
   })).rejects.toThrow(/transfer directions must match/);
 });
