@@ -224,3 +224,8 @@ Apply the weighting separately after the existing channel/subpath allocator has 
 **Evidence:** detailed decision and acceptance criteria are in docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md. The target branch currently contains ascending weights in both referral-distribution.ts and the V3 settlement planner; no tree-weighting version is currently stamped on the order at placement. The edge-level referral_tree_edges.rule_version and allocation-level referral_channel_rule_version are not substitutes for this new snapshot.
 
 The three-entitlement same-product stockout compensation requirement remains a separate unresolved P1 item; do not infer it from the three-route-attempt cap or Association eligibility.
+
+
+## Owner clarification — registration-referral beneficiary set — 2026-11-07
+
+A registration-referral event rewards only the actual verified ancestor chain of the newly registered account: at most one account per ancestry level, in root-to-leaf order. It does **not** distribute the event's pool across all accounts sharing a depth/level, siblings, cousins, or other accounts outside that specific chain. Apply the approved normalized geometric weights only to the verified ancestors in that chain. Missing, ambiguous, duplicate, or cyclic ancestry fails closed; do not invent peer beneficiaries. This clarifies the beneficiary set without changing the approved pool, 2:1 / 4:2:1 weighting, channel allocation, historical versioning, or payout gates.
