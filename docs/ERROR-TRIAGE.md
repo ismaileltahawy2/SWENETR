@@ -397,3 +397,5 @@ This section supersedes older status statements above only where the active bran
 
 
 | TRIAGE-019 | P1 | No authoritative merchant restock operation / stock-episode source | Current commerce API creates products with an initial stock value, decrements stock during order placement, and restores stock only when an order is cancelled. No merchant inventory-restock/update operation or append-only restock event was found. The horizontal eligibility evaluator therefore cannot safely detect a genuine replenishment, reset the three-entitlement counter, or distinguish a new stockout episode. Add an authenticated owner-only stock adjustment/restock operation and immutable inventory event/episode evidence before wiring the entitlement counter. Cancellation restoration must not be mistaken for a new replenishment. | OPEN — source-of-truth design and migration inventory required |
+
+The detailed architecture and acceptance matrix are in docs/P1-HORIZONTAL-REFERRAL-STOCKOUT-ENTITLEMENT-DESIGN.md. The owner decision is resolved; the remaining blocker is technical: no merchant restock operation, stock-episode source, or durable horizontal entitlement counter exists yet.
