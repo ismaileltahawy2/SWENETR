@@ -686,7 +686,8 @@ type HorizontalReferralEligibilitySnapshot = {
 
 async function resolveHorizontalReferralEligibilityEvidence(input: {
   db: ReturnType<typeof requireDb>;
-  order: Order & { canonical_product_id?: string | null };
+  order: { id:string; canonical_product_id:string|null };
+  executingMerchantId: string;
   expectedJourneyStatus: "order_pending" | "fulfilled";
   allocationId?: string;
   journeyHops: Array<StockoutJourneyHopAttributionInput & { id: string }>;
@@ -755,7 +756,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
       if (digest !== allocation.horizontal_referral_eligibility_snapshot_sha256
         || parsed.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
         || parsed.canonicalProductId !== (input.order.canonical_product_id ?? null)
-        || parsed.executingMerchantId !== input.order.merchant_id
+        || parsed.executingMerchantId !== input.executingMerchantId
         || !Array.isArray(parsed.decisions)
         || parsed.decisions.length !== input.referrers.length) {
         throw new Error("horizontal eligibility snapshot header mismatch");
@@ -825,7 +826,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
   const emptySnapshot: HorizontalReferralEligibilitySnapshot = {
     policyVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     canonicalProductId,
-    executingMerchantId:input.order.merchant_id ?? "",
+    executingMerchantId:input.executingMerchantId,
     decisions:[],
   };
   if (input.referrers.length===0) {
@@ -838,7 +839,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
       horizontalReferralEligibilityDecisions:[],
     };
   }
-  if (!canonicalProductId || !input.order.merchant_id
+  if (!canonicalProductId || !input.executingMerchantId
     || input.journeyHops.some((hop)=>hop.canonicalProductId!==canonicalProductId)) {
     return {
       transactionAvailable:false,evidenceVerified:false,
@@ -897,7 +898,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
   let resolved;
   try {
     resolved=resolveEligibleHorizontalRouteReferrers({
-      executingMerchantId:input.order.merchant_id,
+      executingMerchantId:input.executingMerchantId,
       routeParticipants:input.referrers,
       participantEvidence:evidence.map((item)=>({merchantId:item.merchantId,eligibility:item.eligibility})),
     });
@@ -997,13 +998,23 @@ async function loadOrderReferralChannelAvailability(
   const intents = intentResult.results ?? [];
   if (intents.length === 0) {
     const noOrphans = orphanResult?.session_count === 0 && orphanResult?.evidence_count === 0;
+    const horizontal = await resolveHorizontalReferralEligibilityEvidence({
+      db,order,executingMerchantId,expectedJourneyStatus,allocationId,journeyHops:[],referrers:[],
+    });
     return {
-      treeAvailable,transactionAvailable:false,
-      evidenceVerified:ancestryValid && noOrphans,routeValid:noOrphans,
+      treeAvailable,...horizontal,
+      evidenceVerified:ancestryValid && noOrphans && horizontal.evidenceVerified,
+      routeValid:noOrphans,
     };
   }
   if (intents.length !== 1) {
-    return {treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false};
+    return {
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
   }
   const intent = intents[0];
   const expectedEvidenceCount = expectedJourneyStatus === "fulfilled" ? 1 : 0;
@@ -1024,7 +1035,13 @@ async function loadOrderReferralChannelAvailability(
       || (allocationId && intent.evidence_allocation_id !== allocationId)
     ))
     || (expectedJourneyStatus === "order_pending" && intent.evidence_route_intent_id !== null)) {
-    return {treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false};
+    return {
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
   }
   const hopResult = await db.prepare(`SELECT id,journey_id,hop_index,route_id,predecessor_hop_id,
       original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
@@ -1065,14 +1082,36 @@ async function loadOrderReferralChannelAvailability(
     const snapshot = buildStockoutRouteJourneySnapshot(intent.resolution_policy_version,journeyHops);
     if (snapshot !== intent.path_snapshot_json || await digestHex(snapshot)!==intent.path_snapshot_sha256
       || !/^[0-9a-f]{64}$/.test(intent.path_snapshot_sha256)) {
-      return {treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false};
+      return {
+        treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+        horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+        horizontalReferralEligibilitySnapshotJson:null,
+        horizontalReferralEligibilitySnapshotSha256:null,
+        horizontalReferralEligibilityDecisions:[],
+      };
     }
+    const journeyHopRows = rows.map((hop) => ({
+      id:hop.id,hopIndex:hop.hop_index,originalProductId:hop.original_product_id,
+      originalMerchantId:hop.original_merchant_id,receivingProductId:hop.receiving_product_id,
+      receivingMerchantId:hop.receiving_merchant_id,canonicalProductId:hop.canonical_product_id,
+      manufacturingYear:hop.manufacturing_year,routeStatus:hop.route_status_snapshot,
+    }));
+    const horizontal = await resolveHorizontalReferralEligibilityEvidence({
+      db,order,executingMerchantId,expectedJourneyStatus,allocationId,journeyHops:journeyHopRows,referrers,
+    });
     return {
-      treeAvailable,transactionAvailable:referrers.length>0,
-      evidenceVerified:ancestryValid,routeValid:true,
+      treeAvailable,...horizontal,
+      evidenceVerified:ancestryValid && horizontal.evidenceVerified,
+      routeValid:true,
     };
   } catch {
-    return {treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false};
+    return {
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
   }
 }
 
