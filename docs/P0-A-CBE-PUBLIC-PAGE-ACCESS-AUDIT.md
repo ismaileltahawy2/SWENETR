@@ -60,3 +60,19 @@ Until the runtime-access spike succeeds, use original-price-only behavior. Do no
 ## 7. Non-actions
 
 No endpoint URL was guessed. No hidden API was called. No scraper, API client, worker, credential, quote cache, schema, migration, display preference, UI conversion, or financial behavior was activated. No live quote is approved by this audit. No local Bun test or production runtime test is claimed.
+
+
+## 8. SWENETR runtime target — implementation implications
+
+The active branch's `src/server.ts` is a Worker-style fetch entry point, and `src/lib/bindings.server.ts` imports `env` from `cloudflare:workers`. The root package scripts include Cloudflare build mode (`build:cloudflare`) and Bun tests. This confirms that a production retrieval spike must target the supported Cloudflare Worker runtime, not assume a desktop Node-only process.
+
+A safe implementation sequence, if/when runtime work is authorized:
+- Keep the provider adapter server-only; never expose CBE page fetching to the browser.
+- Use the Worker runtime's ordinary global `fetch` with a strict timeout/response-size bound and a single canonical CBE URL.
+- Parse only the intended official rates table; do not accept the separate Average Market Rate/Client Rate page.
+- Avoid adding an HTML parser dependency until a minimal fixture proves it is necessary. Do not parse a live page with brittle positional regexes; if a robust parser is required, compare a small maintained dependency against a Worker-compatible native parsing strategy and record the zero-cost dependency decision.
+- Keep the first implementation as a non-scheduled, manually invoked/read-only diagnostic or test-only probe if possible. Do not add a cron worker, public cache, customer preference, or production quote path before source validation and UI design are separately approved.
+- Use fixture-driven tests for table identity, date, row uniqueness, numeric parsing, and per-100-unit scaling. Live origin access should be an opt-in diagnostic outside the deterministic unit-test suite.
+- No real origin request has been run from a SWENETR Cloudflare Worker runtime in this audit. No deployment or staging environment was used.
+
+The user-local Windows 7 environment is not a reliable place to claim a Cloudflare runtime probe; do not claim such a probe or local Bun test without evidence.
