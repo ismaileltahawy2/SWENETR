@@ -108,7 +108,6 @@ END;
 CREATE TRIGGER trg_referral_v3_enrollment_requires_positive_pool
 BEFORE INSERT ON commission_referral_v3_policy_enrollments
 WHEN NEW.vertical_source_pool_minor + NEW.horizontal_source_pool_minor <= 0
-  OR (NEW.vertical_source_pool_tahawy='0' AND NEW.horizontal_source_pool_tahawy='0')
 BEGIN
   SELECT RAISE(ABORT,'V3 enrollment requires a positive referral source pool');
 END;
