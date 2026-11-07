@@ -14,7 +14,7 @@ export type ReferralV3EvidenceSnapshotWriterDb = {
 };
 
 export type ReferralV3ResolvedFulfillmentEvidence = {
-  status: "resolved";
+  status: "resolved" | "unverified";
   orderId: string;
   allocationId: string;
   merchantId: string;
