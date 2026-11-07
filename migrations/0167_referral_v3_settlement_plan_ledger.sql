@@ -40,6 +40,15 @@ WHEN NEW.idempotency_key<>'referral-v3-settlement:' || NEW.allocation_id
       AND o.status='fulfilled'
       AND json_extract(NEW.plan_json,'$.ruleVersion')=NEW.policy_version
       AND json_extract(NEW.plan_json,'$.orderId')=NEW.order_id
+      AND json_extract(NEW.plan_json,'$.allocationId')=NEW.allocation_id
+      AND json_extract(NEW.plan_json,'$.enrollmentId')=NEW.enrollment_id
+      AND json_extract(NEW.plan_json,'$.evidenceSnapshotId')=NEW.evidence_snapshot_id
+      AND json_extract(NEW.plan_json,'$.evidenceSnapshotSha256')=e.snapshot_sha256
+      AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=e.policy_version
+      AND json_extract(NEW.plan_json,'$.sourcePools.verticalMinor')=NEW.vertical_source_pool_minor
+      AND json_extract(NEW.plan_json,'$.sourcePools.horizontalMinor')=NEW.horizontal_source_pool_minor
+      AND json_extract(NEW.plan_json,'$.sourcePools.verticalTahawy')=NEW.vertical_source_pool_tahawy
+      AND json_extract(NEW.plan_json,'$.sourcePools.horizontalTahawy')=NEW.horizontal_source_pool_tahawy
   )
 BEGIN SELECT RAISE(ABORT,'V3 settlement must bind one fulfilled enrolled allocation and its immutable evidence snapshot'); END;
 
