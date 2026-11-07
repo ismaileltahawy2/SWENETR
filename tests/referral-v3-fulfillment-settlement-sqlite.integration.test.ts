@@ -239,3 +239,77 @@ test("V3 fulfillment settlement keeps transferred pools held when the remaining 
     sqlite.close();
   }
 });
+
+test("V3 fulfillment settlement resolves verified vertical beneficiaries and records reward entitlements without paying them", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('customer-a','customer'),('customer-b','customer')").run();
+    sqlite.query(`
+      INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
+      VALUES ('order-a','accepted','merchant-a','customer-a','product-a',NULL)
+    `).run();
+    const eligibilitySnapshot = JSON.stringify({
+      policyVersion: HORIZONTAL_RULE,
+      canonicalProductId: null,
+      executingMerchantId: "merchant-a",
+      decisions: [],
+    });
+    const eligibilityDigest = await sha256(eligibilitySnapshot);
+    sqlite.query(`
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES ('allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
+    `).run(TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest);
+    sqlite.query(`
+      INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES ('reserve-a','allocation-a','referral',150,'held_for_review','reserved')
+    `).run();
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_policy_enrollments(
+        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        tree_weighting_rule_version,horizontal_referral_rule_version,
+        horizontal_eligibility_snapshot_sha256,idempotency_key
+      ) VALUES ('referral-v3-enrollment:allocation-a','allocation-a','order-a',?,'EGP',
+        100,50,'1000','500',?,?,?,'referral-v3-enrollment:allocation-a')
+    `).run(POLICY, TREE_RULE, HORIZONTAL_RULE, eligibilityDigest);
+    sqlite.query(`
+      INSERT INTO referral_tree_edges(
+        id,parent_user_id,child_user_id,status,rule_version,parent_role_at_creation,child_role_at_creation
+      ) VALUES
+        ('merchant-edge','merchant-b','merchant-a','verified',?,'merchant','merchant'),
+        ('customer-edge','customer-b','customer-a','verified',?,'customer','customer')
+    `).run(TREE_RULE, TREE_RULE);
+    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+
+    const result = await prepareReferralV3FulfillmentSettlement(
+      createD1Adapter(sqlite) as never,
+      "order-a",
+      "allocation-a",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("Expected verified vertical beneficiaries to produce a V3 plan");
+    expect(result.transferCount).toBe(1);
+    expect(sqlite.query("SELECT source_mechanism,destination_mechanism,amount_minor,amount_tahawy FROM commission_referral_v3_pool_transfers WHERE settlement_id='referral-v3-settlement:allocation-a'").get())
+      .toEqual({
+        source_mechanism: "horizontal",
+        destination_mechanism: "vertical",
+        amount_minor: 50,
+        amount_tahawy: "500",
+      });
+    const rewards = sqlite.query("SELECT DISTINCT recipient_id FROM commission_referral_v3_settlement_lines WHERE disposition='reward' ORDER BY recipient_id").all();
+    expect(rewards).toEqual([{ recipient_id: "customer-b" }, { recipient_id: "merchant-b" }]);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='held'").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='reward'").get())
+      .toEqual({ count: result.lineCount });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
