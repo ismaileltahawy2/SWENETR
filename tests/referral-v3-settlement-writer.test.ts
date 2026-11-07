@@ -11,7 +11,7 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
 const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 
-function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: boolean } = {}) {
+function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: boolean; horizontalUnverified?: boolean } = {}) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
@@ -77,7 +77,14 @@ function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: b
               evidenceIds: ["hm"], beneficiaryIds: ["merchant-b"],
               snapshotDigest: "f".repeat(64), authoritativeComplete: true,
             }
-          : absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+          : options.horizontalUnverified
+            ? {
+                state: "unverified", orderId: "order-a", subjectId: "merchant-a",
+                source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+                evidenceIds: ["hm-incomplete"], beneficiaryIds: [],
+                snapshotDigest: null, authoritativeComplete: false,
+              }
+            : absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
       },
     });
     sqlite.query(`INSERT INTO commission_referral_v3_evidence_snapshots(
@@ -173,6 +180,48 @@ async function createTransferredPayload() {
     },
   });
 }
+
+
+
+async function createHeldTransferredPayload() {
+  return buildReferralV3SettlementPersistencePayload({
+    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
+    currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
+    minorPools: { vertical: 100, horizontal: 100 },
+    tahawyPools: { vertical: 1000n, horizontal: 1000n },
+    minorPlan: {
+      ruleVersion: POLICY, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
+      poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 100 }],
+      lines: [
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: 200, depthFromRoot: null },
+      ],
+    },
+    tahawyPlan: {
+      ruleVersion: POLICY, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
+      poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "1000" }],
+      lines: [
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: "2000", depthFromRoot: null },
+      ],
+    },
+  });
+}
+
+test("V3 writer transfers an absent mechanism into an unverified path and keeps the entire pool held", async () => {
+  const sqlite = createDatabase({ horizontalUnverified: true });
+  try {
+    const payload = await createHeldTransferredPayload();
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 4, transferCount: 1 });
+    expect(sqlite.query("SELECT disposition,COUNT(*) AS count FROM commission_referral_v3_settlement_lines GROUP BY disposition").all())
+      .toEqual([{ disposition: "held", count: 4 }]);
+    expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved", amount_minor: 200 });
+  } finally {
+    sqlite.close();
+  }
+});
 
 test("V3 writer persists transferred pools with independent minor and TAHAWY line boundaries", async () => {
   const sqlite = createDatabase({ horizontalPresent: true });
