@@ -263,3 +263,15 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [ ] V3 enrollment/snapshot statements are not present in that live statement array. The current enrollment and snapshot APIs still own independent batches and readbacks; they remain unsuitable for nested use.
 - [ ] No V3 statement builder was extracted in this pass. A safe extraction cannot be represented as a standalone INSERT helper alone: the caller also needs stable preallocated IDs for the route evidence/event and eligibility decision rows, an evidence payload tied to those exact IDs, source-chain revalidation at the write boundary, and a mandatory aborting guard plus result-index checks.
 - [ ] Next implementation unit is a cohesive refactor of those stable IDs and the existing statement-plan construction, preserving statement order and idempotency. Only after tests cover the statement plan and rollback boundary should the V3 enrollment/snapshot statements be added. No V1/V2 behavior, reserve, commission, or payout was changed.
+
+
+### Transaction-composable V3 insert plans — 2026-11-07 18:47 UTC
+
+- [x] Extracted `buildReferralV3EnrollmentInsertPlan`: validates allocation-scoped identity/idempotency, policy and rule versions, currency, safe minor-unit pools, canonical TAHAWY values, and returns a parameterized INSERT plan without reading or writing the database.
+- [x] Extracted `buildReferralV3EvidenceSnapshotInsertPlan`: validates the three-path snapshot and canonical digest, binds the snapshot to its allocation-scoped enrollment key, and returns a parameterized INSERT plan without reading or writing the database.
+- [x] Refactored the existing standalone writers to consume the same pure plans; their public standalone behavior remains separate-batch plus readback. The evidence writer continues to accept both resolved and unverified evidence snapshots, preserving its prior contract.
+- [x] Added `tests/referral-v3-atomic-write-plans.test.ts` covering same-transaction enrollment/order-transition/snapshot ordering, allocation-scoped idempotency, cross-allocation rejection, principal mismatch rejection, and rollback when a later mandatory statement aborts the SQLite transaction.
+- [x] CircleCI `ci/circleci: verify` passed for exact source head `8ef657c15724471462ed1083e02fd70d627321b9`.
+- [ ] These plans are not yet called by `updateOrderStatus`. The SQLite transaction test demonstrates local SQLite composition/rollback only; it does not prove the deployed D1 adapter's batch behavior, source-provenance revalidation, or concurrent fulfillment serialization. V3 remains inactive and no financial behavior was changed.
+
+**Next boundary:** refactor the live fulfillment statement builder to hoist the route evidence/event and eligibility-decision IDs once, then construct and validate a fulfilled snapshot bound to those exact IDs. Only after a batch-local source-fact guard can prove the preflight's vertical chains and horizontal journey are unchanged should these plans be appended to the existing D1 batch.
