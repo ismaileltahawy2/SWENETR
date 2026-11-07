@@ -4240,3 +4240,10 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Rejects cross-mechanism settlement lines without a matching transfer and requires transferred minor-unit lines to conserve the recorded transfer amount.
 - [x] Supports independent minor-unit and TAHAWY zero/non-zero amounts; TAHAWY is decimal text and exact conservation remains a BigInt writer responsibility.
 - [ ] CI for the latest transfer-guard and amount-unit hardening is pending at the current branch head; do not treat this increment as verified until that run completes.
+
+### V3 original source-pool attribution — 2026-11-07
+
+- [x] Added deterministic minor-unit and BigInt TAHAWY line-origin projection helpers. Native destination pool is attributed first, transferred source pool second.
+- [x] Both helpers verify exact conservation against the two original source pools and reject malformed/non-conserving plans.
+- [x] Migration 0167 stores independent `source_mechanism_minor` and `source_mechanism_tahawy` attribution columns to support different split boundaries across accounting units.
+- [ ] CI is pending for the latest source-origin helper, schema column change, and associated tests. Writer-side cross-product line materialization, exact TAHAWY aggregate verification, atomic D1 settlement, and reserve linkage remain open.
