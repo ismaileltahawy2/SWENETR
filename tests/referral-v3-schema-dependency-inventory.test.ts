@@ -1,0 +1,133 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+
+function migratedDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys=ON");
+  const migrations = readdirSync(migrationDirectory)
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .sort();
+  for (const migration of migrations) {
+    const sql = readFileSync(join(migrationDirectory, migration), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) {
+      db.transaction(() => db.exec(sql))();
+    }
+  }
+  return db;
+}
+
+function objectNames(db: Database, type: "table" | "view" | "trigger" | "index") {
+  return new Set(
+    (db.query("SELECT name FROM sqlite_master WHERE type=?").all(type) as Array<{ name: string }>)
+      .map((row) => row.name),
+  );
+}
+
+test("full migration chain preserves the V2 referral reserve contract and all V3 integration dependencies", () => {
+  const db = migratedDatabase();
+  try {
+    const tables = objectNames(db, "table");
+    const views = objectNames(db, "view");
+    const triggers = objectNames(db, "trigger");
+    const indexes = objectNames(db, "index");
+
+    for (const name of [
+      "commission_allocations",
+      "commission_reserves",
+      "commission_referral_settlements",
+      "commission_reserve_reclassifications",
+      "referral_tree_rewards",
+      "transaction_referral_rewards",
+      "budget_surplus_entries",
+      "commission_component_accruals",
+      "horizontal_referral_eligibility_decisions",
+      "merchant_product_stockout_episodes",
+      "merchant_product_restock_events",
+    ]) expect(tables.has(name)).toBe(true);
+
+    expect(views.has("commission_referral_reserve_balances")).toBe(true);
+
+    for (const name of [
+      "trg_commission_referral_settlement_source_guard",
+      "trg_commission_reserve_reclassification_valid_insert",
+      "trg_commission_reserve_reclassifications_immutable",
+      "trg_commission_reserve_reclassifications_no_delete",
+      "trg_commission_referral_settlement_commit_guard",
+      "trg_commission_referral_settlement_facts_immutable",
+      "trg_commission_referral_settlements_no_delete",
+      "trg_referral_tree_reward_requires_reclassification",
+      "trg_transaction_referral_reward_requires_reclassification",
+      "trg_budget_surplus_referral_requires_reclassification",
+      "trg_referral_tree_reward_aggregate_share_cap_insert",
+      "trg_transaction_referral_reward_aggregate_share_cap_insert",
+      "trg_referral_tree_reward_aggregate_share_cap_update",
+      "trg_transaction_referral_reward_aggregate_share_cap_update",
+      "trg_budget_surplus_referral_cap",
+      "trg_referral_tree_reward_update_requires_reclassification",
+      "trg_transaction_referral_reward_update_requires_reclassification",
+      "trg_referral_tree_reward_identity_immutable",
+      "trg_transaction_referral_reward_identity_immutable",
+      "trg_commission_referral_channel_rule_version_immutable",
+      "trg_commission_allocations_require_current_referral_channel_rule",
+      "trg_orders_registration_tree_rule_version_immutable",
+      "trg_commission_allocation_tree_rule_matches_order",
+      "trg_commission_allocation_tree_rule_version_immutable",
+      "trg_referral_tree_reward_tree_rule_matches_allocation",
+      "trg_referral_tree_reward_tree_rule_version_immutable",
+      "trg_commission_referral_settlement_tree_rule_matches_source",
+      "trg_commission_referral_settlement_tree_rule_version_immutable",
+      "trg_commission_allocation_horizontal_snapshot_insert_guard",
+      "trg_commission_allocation_horizontal_snapshot_immutable",
+      "trg_horizontal_referral_eligibility_decision_insert_guard",
+      "trg_horizontal_referral_eligibility_decision_no_update",
+      "trg_horizontal_referral_eligibility_decision_no_delete",
+    ]) expect(triggers.has(name)).toBe(true);
+
+    for (const name of [
+      "idx_referral_reserve_reclassifications_allocation",
+      "idx_referral_reserve_reclassifications_reserve",
+      "idx_horizontal_referral_eligibility_episode_count",
+      "idx_horizontal_referral_eligibility_order",
+    ]) expect(indexes.has(name)).toBe(true);
+
+    const allocationColumns = new Set(
+      (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of [
+      "referral_channel_rule_version",
+      "referral_tree_rule_version",
+      "horizontal_referral_rule_version",
+      "horizontal_referral_eligibility_snapshot",
+      "horizontal_referral_eligibility_snapshot_sha256",
+    ]) expect(allocationColumns.has(name)).toBe(true);
+
+    const settlementColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_settlements)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    expect(settlementColumns.has("referral_tree_rule_version")).toBe(true);
+    expect(settlementColumns.has("v3_policy_version")).toBe(false);
+
+    const reclassificationColumns = new Set(
+      (db.query("PRAGMA table_info(commission_reserve_reclassifications)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    expect(reclassificationColumns.has("component_key")).toBe(true);
+    expect(reclassificationColumns.has("mechanism")).toBe(false);
+    expect(reclassificationColumns.has("subpath")).toBe(false);
+
+    const reserveView = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='view' AND name='commission_referral_reserve_balances'",
+    ).get() as { sql: string };
+    expect(reserveView.sql).toContain("referral_tree_rewards");
+    expect(reserveView.sql).toContain("transaction_referral_rewards");
+    expect(reserveView.sql).toContain("pending_minor");
+  } finally {
+    db.close();
+  }
+});
