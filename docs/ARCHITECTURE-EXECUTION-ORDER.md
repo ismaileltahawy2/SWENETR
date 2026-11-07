@@ -701,3 +701,7 @@ This does not close the separate hosted D1 concurrency/transaction-isolation gat
 The built-Worker RPC harness now forces two opt-in V3 fulfillment requests to complete their accepted-order pre-read before either continues. Exactly one transition commits; the other request is rejected without duplicate or partial allocation/enrollment/evidence/reserve/component/audit writes. The 5/5 source pools and held reserve remain unchanged. Exact-head CircleCI passed on `81ac31577f4a9d2388e6f55d0186e16c92ab9f0a`.
 
 This advances only the **local Worker + local D1 emulator** gate. Do not mark hosted D1 concurrency complete. The next release gates remain the TAHAWY-only recipient/aggregation design, hosted D1 isolation/concurrency, populated-history replay/rollback, production default-off configuration verification, and explicit owner release approval.
+
+### Populated legacy V2 ownership boundary regression — 2026-11-08
+
+Migration 0168 is now tested after seeding each of its six protected V2 materialization families. Each family independently blocks V3 enrollment while preserving the pre-existing row. CircleCI passed on `5ebf9e9492c5f4041b00b5cbab1f2fc2202fdce6`. This closes the SQLite migration-trigger coverage gap for pre-existing V2 referral facts; it is not a full historical migration rehearsal or hosted D1 proof.
