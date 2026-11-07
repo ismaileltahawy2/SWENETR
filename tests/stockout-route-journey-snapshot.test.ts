@@ -38,6 +38,7 @@ test("rejects empty policy versions and invalid journey lengths", () => {
   expect(() => buildStockoutRouteJourneySnapshot("policy", [])).toThrow();
   const secondHop = { ...firstHop, hopIndex: 2, routeId: "route-b", originalProductId: "product-b", originalMerchantId: "merchant-b", receivingProductId: "product-c", receivingMerchantId: "merchant-c" };
   const thirdHop = { ...secondHop, hopIndex: 3, routeId: "route-c", originalProductId: "product-c", originalMerchantId: "merchant-c", receivingProductId: "product-d", receivingMerchantId: "merchant-d" };
-  expect(() => buildStockoutRouteJourneySnapshot("policy", [firstHop, secondHop, thirdHop, { ...thirdHop, hopIndex: 4 }])).toThrow(/one to three hops/);
-  expect(JSON.parse(buildStockoutRouteJourneySnapshot("policy", [firstHop, secondHop, thirdHop])).hops).toHaveLength(3);
+  const fourthHop = { ...thirdHop, hopIndex: 4, routeId: "route-d", originalProductId: "product-d", originalMerchantId: "merchant-d", receivingProductId: "product-e", receivingMerchantId: "merchant-e" };
+  expect(() => buildStockoutRouteJourneySnapshot("policy", [firstHop, secondHop, thirdHop, fourthHop, { ...fourthHop, hopIndex: 5 }])).toThrow(/one to four hops/);
+  expect(JSON.parse(buildStockoutRouteJourneySnapshot("policy", [firstHop, secondHop, thirdHop, fourthHop])).hops).toHaveLength(4);
 });
