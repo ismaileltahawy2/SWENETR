@@ -138,36 +138,6 @@ export function resolveReferralMechanismPoolsV3Tahawy(
  * Resolve V3 mechanism pools before splitting the vertical pool between the
  * merchant and customer registration ancestries.
  */
-export function resolveIndependentReferralMechanismMinorShares(
-  referralTreeShareMinor: number,
-  transactionReferralShareMinor: number,
-  evidenceVerified: boolean,
-) {
-  if (!Number.isSafeInteger(referralTreeShareMinor) || referralTreeShareMinor < 0
-    || !Number.isSafeInteger(transactionReferralShareMinor) || transactionReferralShareMinor < 0) {
-    throw new RangeError("referral mechanism shares must be non-negative safe integers");
-  }
-  // Keep the pools unchanged whether evidence is verified or held. The caller
-  // must block materialization on unverified evidence; this helper never treats
-  // uncertainty as an absent path or reallocates across mechanisms.
-  void evidenceVerified;
-  return { referralTreeShareMinor, transactionReferralShareMinor };
-}
-
-export function resolveIndependentReferralMechanismTahawyShares(
-  referralTreeShareTahawy: bigint,
-  transactionReferralShareTahawy: bigint,
-  evidenceVerified: boolean,
-) {
-  if (typeof referralTreeShareTahawy !== "bigint" || referralTreeShareTahawy < 0n
-    || typeof transactionReferralShareTahawy !== "bigint" || transactionReferralShareTahawy < 0n) {
-    throw new RangeError("TAHAWY referral mechanism shares must be non-negative bigints");
-  }
-  void evidenceVerified;
-  return { referralTreeShareTahawy, transactionReferralShareTahawy };
-}
-
-
 export type ReferralSubpathEvidenceState = "verified_present" | "verified_absent" | "unverified";
 
 /**
