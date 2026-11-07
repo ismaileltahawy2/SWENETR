@@ -108,6 +108,14 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_line_immutable",
       "trg_referral_v3_line_no_delete",
       "trg_referral_v3_settlement_no_delete",
+      "trg_referral_v3_blocks_legacy_settlement_insert",
+      "trg_referral_v3_blocks_legacy_reclassification_insert",
+      "trg_referral_v3_blocks_legacy_tree_reward_insert",
+      "trg_referral_v3_blocks_legacy_transaction_reward_insert",
+      "trg_referral_v3_blocks_legacy_referral_surplus_insert",
+      "trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert",
+      "trg_referral_v3_locks_legacy_referral_reserve_update",
+      "trg_referral_v3_locks_legacy_referral_reserve_delete",
     ]) expect(triggers.has(name)).toBe(true);
 
     for (const name of [
