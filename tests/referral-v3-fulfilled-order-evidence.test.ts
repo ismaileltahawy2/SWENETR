@@ -4,6 +4,11 @@ import {
   type ReferralV3FulfilledOrderEvidenceDb,
 } from "../src/lib/commerce/referral-v3-fulfilled-order-evidence";
 
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 type Statement = {
   bind(...values: unknown[]): Statement;
   all<T>(): Promise<{ results?: T[] }>;
@@ -34,6 +39,20 @@ function createFulfilledEvidenceDb(options: {
           return this;
         },
         async all<T>() {
+          if (sql.includes("SELECT horizontal_referral_rule_version")) {
+            const snapshot = JSON.stringify({
+              policyVersion: "horizontal-referral-eligibility-v1",
+              canonicalProductId: null,
+              executingMerchantId: "merchant-executor",
+              decisions: [],
+            });
+            return { results: [{
+              horizontal_referral_rule_version: "horizontal-referral-eligibility-v1",
+              horizontal_referral_eligibility_snapshot: snapshot,
+              horizontal_referral_eligibility_snapshot_sha256: await sha256Hex(snapshot),
+            }] as T[] };
+          }
+          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) return { results: [] };
           if (sql.includes("SELECT o.id,o.merchant_id,o.customer_user_id,o.status,a.id AS allocation_id")) {
             return {
               results: order.allocation_id === values[0] && order.id === values[1] ? [order] as T[] : [],
