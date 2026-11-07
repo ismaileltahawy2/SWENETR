@@ -74,6 +74,7 @@ export function buildReferralV3EnrollmentInsertPlan(
     || !/^[A-Z]{3}$/.test(expected.currency)
     || !Number.isSafeInteger(expected.vertical_source_pool_minor) || expected.vertical_source_pool_minor < 0
     || !Number.isSafeInteger(expected.horizontal_source_pool_minor) || expected.horizontal_source_pool_minor < 0
+    || !Number.isSafeInteger(expected.vertical_source_pool_minor + expected.horizontal_source_pool_minor)
     || !canonicalTahawy(expected.vertical_source_pool_tahawy)
     || !canonicalTahawy(expected.horizontal_source_pool_tahawy)
     || (expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V1
