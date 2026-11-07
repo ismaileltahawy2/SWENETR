@@ -30,6 +30,14 @@ The sale customer is excluded from their own registration-referral ancestry. The
 
 Apply this weighting independently to each eligible vertical ancestry subpath after the already-approved channel/subpath allocator has determined that subpath's pool. Do not combine merchant-vertical and customer-vertical subpath pools, and do not transfer value between them as part of the weighting algorithm. The horizontal stockout/reroute pool is a separate merchant-only mechanism and is not subject to geometric tree weights. This decision does not alter the current channel split, eligibility, or evidence rules.
 
+
+
+## Owner clarification — one beneficiary per verified ancestry level — 2026-11-07
+
+The owner clarified that registration-referral rewards are paid to **one account at each level of the specific referred user's verified registration-ancestry chain**. The beneficiary set is the ordered sequence of actual ancestors from root to leaf for that registration event—not every account at the same tree depth, not all siblings/cousins in a level-wide cohort, and not every account registered under a common parent. Each depth contributes at most the single account that is the direct ancestor on that user's chain. Accounts outside that chain receive no share from this event.
+
+The geometric weights (2^(n-1):...:2:1) apply only to those n verified ancestor accounts. If the chain is absent, ambiguous, cyclic, duplicated, or cannot be verified, do not substitute peer accounts or invent beneficiaries; fail closed and preserve the existing undistributed/held handling. This clarification defines beneficiary cardinality only; it does not change the approved pool amount, channel allocation, weights, rounding, customer exclusion, historical-versioning requirements, or payout gates.
+
 ## 2. Minor-unit and TAHAWY apportionment
 
 Live-currency allocations must use integer minor units. TAHAWY allocations must use integer TAHAWY units. For each pool:
