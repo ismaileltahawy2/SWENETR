@@ -4511,3 +4511,11 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [x] Verified exactly one successful terminal transition and one controlled rejection; persisted state contains one allocation/enrollment/evidence snapshot/reserve/four component accruals/audit event, original 5/5 source pools, and no legacy V2 referral materialization or partial duplicate writes.
 - [x] CircleCI `ci/circleci: verify` passed on exact source head `81ac31577f4a9d2388e6f55d0186e16c92ab9f0a`.
 - [ ] Hosted D1 concurrency/transaction isolation remains open; the test above uses the disposable local D1 emulator only.
+
+### Migration 0168 populated legacy-ledger ownership regression — 2026-11-08
+
+- [x] Seeded each of the six legacy V2 referral materialization families before applying migration 0168.
+- [x] Verified enrollment is rejected independently for legacy settlement, reserve reclassification, tree reward, transaction-referral reward, referral minor-unit Budget Surplus, and referral TAHAWY Budget Surplus.
+- [x] Verified each pre-existing V2 row remains intact and no V3 enrollment is created.
+- [x] CircleCI `ci/circleci: verify` passed on exact source head `5ebf9e9492c5f4041b00b5cbab1f2fc2202fdce6`.
+- [ ] Full populated historical migration rehearsal and hosted D1 concurrency remain separate open gates.
