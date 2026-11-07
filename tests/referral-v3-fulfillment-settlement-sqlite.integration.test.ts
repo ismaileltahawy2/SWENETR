@@ -685,6 +685,21 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       .toEqual({ status: "reserved" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus' AND disposition_reason='verified_absent'").get())
       .toEqual({ count: settlement.lineCount });
+
+    const replay = await prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a");
+    expect(replay).toMatchObject({
+      ok: true,
+      repeated: true,
+      evidenceRepeated: true,
+      lineCount: settlement.lineCount,
+      transferCount: 0,
+    });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE settlement_id='referral-v3-settlement:allocation-a'").get())
+      .toEqual({ count: settlement.lineCount });
   } finally {
     sqlite.close();
   }
