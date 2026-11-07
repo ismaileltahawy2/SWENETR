@@ -339,7 +339,7 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
       journeyId: routePreflight.journeyId!,
       resolutionPolicyVersion: "route-policy-v1",
       pathSnapshotSha256: routePreflight.pathSnapshotSha256!,
-      queryEvidenceId: "stockout-route-preflight:order-a",
+      queryEvidenceId: "stockout-route-query:order-a:allocation-a",
       sessionOrderId: "order-a",
       sessionStatus: "fulfilled",
       sessionStartingRouteId: routePreflight.hops[0]!.routeId,
