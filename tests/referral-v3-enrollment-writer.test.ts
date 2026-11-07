@@ -202,9 +202,8 @@ test("V3 enrollment blocks a legacy referral reserve being moved into an enrolle
       "INSERT INTO commission_allocations SELECT 'allocation-b','order-b',status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256 FROM commission_allocations WHERE id='allocation-a'",
     ).run();
     sqlite.query(
-      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('referral-reserve-a','allocation-a','referral',200,'held_for_review','reserved')",
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('referral-reserve-a','allocation-b','referral',200,'held_for_review','reserved')",
     ).run();
-    sqlite.query("UPDATE commission_reserves SET allocation_id='allocation-b' WHERE allocation_id='allocation-a' AND bucket_key='referral'").run();
     sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
       id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
       horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
@@ -215,6 +214,12 @@ test("V3 enrollment blocks a legacy referral reserve being moved into an enrolle
       100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,SNAPSHOT_SHA,
       "referral-v3-enrollment:allocation-a",
     );
+    expect(() => sqlite.query(
+      "UPDATE commission_reserves SET allocation_id='allocation-a' WHERE id='referral-reserve-a'",
+    ).run()).toThrow(/commission reserve allocation and bucket are immutable/);
+    // Isolate the V3 ownership trigger: the global immutable-identity trigger above
+    // already blocks this update in production, but V3 must independently fail closed.
+    sqlite.exec("DROP TRIGGER trg_commission_reserves_identity_immutable");
     expect(() => sqlite.query(
       "UPDATE commission_reserves SET allocation_id='allocation-a' WHERE id='referral-reserve-a'",
     ).run()).toThrow(/V3 enrollment keeps the legacy referral reserve locked/);
