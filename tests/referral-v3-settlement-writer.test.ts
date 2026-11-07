@@ -692,3 +692,31 @@ test("V3 enrollment blocks every legacy V2 referral posting family", () => {
     sqlite.close();
   }
 });
+
+
+test("V3 enrollment permits one exact referral reserve insert in the fulfillment batch and rejects a second", () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.exec("DELETE FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'");
+    sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+      100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,"a".repeat(64),
+      "referral-v3-enrollment:allocation-a",
+    );
+    sqlite.query(
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-first','allocation-a','referral',200,'held_for_review','reserved')",
+    ).run();
+    expect(() => sqlite.query(
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-second','allocation-a','referral',200,'held_for_review','reserved')",
+    ).run()).toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'").get())
+      .toEqual({ count: 1 });
+  } finally {
+    sqlite.close();
+  }
+});
