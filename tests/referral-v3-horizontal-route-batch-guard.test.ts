@@ -153,3 +153,43 @@ test("horizontal route batch guard accepts authoritative absence only when no ro
     expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({count:0});
   }finally{sqlite.close();}
 });
+
+test("horizontal route batch guard rejects evidence from a different source or malformed digest",()=>{
+  const {sqlite,adapter}=setup();
+  try{
+    for(const evidence of [
+      {...preflight().evidence,source:"unrelated-source"},
+      {...preflight().evidence,snapshotDigest:"not-a-sha256"},
+    ]){
+      expect(buildReferralV3HorizontalRouteBatchGuard(adapter,{
+        orderId:"order-1",executingMerchantId:"receiver",productId:"receiver-product",
+        canonicalProductId:"canonical",actorId:"actor",guardId:"guard-invalid-source",
+        fulfilledEventId:"fulfilled-1",fulfilledEvidenceId:"fulfilled-evidence-1",
+        allocationId:"allocation-1",preflight:{...preflight(),evidence},
+      })).toBeNull();
+    }
+  }finally{sqlite.close();}
+});
+
+test("horizontal route batch guard rejects verified absence with fabricated beneficiaries",()=>{
+  const {sqlite,adapter}=setup();
+  try{
+    const base:ReferralV3HorizontalMerchantPreflightResult={
+      evidence:{
+        state:"verified_absent",orderId:"order-1",subjectId:"receiver",
+        source:"stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds:["stockout-route-preflight:order-1"],beneficiaryIds:["origin"],
+        snapshotDigest:"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        authoritativeComplete:true,
+      },
+      journeyId:null,pathSnapshotJson:null,pathSnapshotSha256:null,
+      recipientIdsInJourneyOrder:[],hops:[],
+    };
+    expect(buildReferralV3HorizontalRouteBatchGuard(adapter,{
+      orderId:"order-1",executingMerchantId:"receiver",productId:"receiver-product",
+      canonicalProductId:"canonical",actorId:"actor",guardId:"guard-fabricated-absence",
+      fulfilledEventId:"unused-event",fulfilledEvidenceId:"unused-evidence",
+      allocationId:"allocation-1",preflight:base,
+    })).toBeNull();
+  }finally{sqlite.close();}
+});
