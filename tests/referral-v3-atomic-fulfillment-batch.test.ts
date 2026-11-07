@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
+import { buildReferralV3AtomicFulfillmentBatch, type ReferralV3AtomicFulfillmentPlanDb } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
 import type { ReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import type { ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 
@@ -34,7 +34,7 @@ function plans(){
   } as unknown as ReferralV3EvidenceSnapshotInsertPlan;
   return {enrollment,evidenceSnapshot};
 }
-function statement(db:ReturnType<typeof setup>["db"],sql:string,values:unknown[]=[]){return db.prepare(sql).bind(...values) as unknown as {sql:string;values:unknown[]};}
+function statement(db:ReturnType<typeof setup>["db"],sql:string,values:unknown[]=[]):ReturnType<ReferralV3AtomicFulfillmentPlanDb["prepare"]>{return db.prepare(sql).bind(...values);}
 function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}>){
   sqlite.transaction(()=>{
     for(const item of statements) sqlite.query(item.sql).run(...item.values as never[]);
