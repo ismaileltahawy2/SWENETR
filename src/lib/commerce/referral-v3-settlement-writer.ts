@@ -1,0 +1,261 @@
+import type { ReferralV3SettlementPersistencePayload } from "./referral-v3-settlement-persistence-payload";
+
+type D1Statement = {
+  bind(...values: unknown[]): D1Statement;
+  all<T>(): Promise<{ results?: T[] }>;
+};
+export type ReferralV3SettlementWriterDb = {
+  prepare(sql: string): D1Statement;
+  batch(statements: D1Statement[]): Promise<unknown[]>;
+};
+
+type HeaderRow = {
+  id: string; enrollment_id: string; evidence_snapshot_id: string; reserve_id: string;
+  allocation_id: string; order_id: string; policy_version: string; currency: string;
+  vertical_source_pool_minor: number; horizontal_source_pool_minor: number;
+  vertical_source_pool_tahawy: string; horizontal_source_pool_tahawy: string;
+  plan_json: string; plan_sha256: string; idempotency_key: string; status: string;
+};
+type TransferRow = {
+  id: string; settlement_id: string; source_mechanism: string; destination_mechanism: string;
+  amount_minor: number; amount_tahawy: string; idempotency_key: string;
+};
+type LineRow = {
+  id: string; settlement_id: string; source_mechanism_minor: string;
+  source_mechanism_tahawy: string; effective_mechanism: string; subpath: string | null;
+  recipient_id: string | null; disposition: string; amount_minor: number;
+  amount_tahawy: string; depth_from_root: number | null; idempotency_key: string;
+};
+
+const sha256Hex = async (value: string): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+const isClean = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.trim() === value;
+const isCanonicalInteger = (value: unknown): value is string =>
+  typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value);
+
+function validatePayload(payload: ReferralV3SettlementPersistencePayload): void {
+  const header = payload.settlement;
+  if (![header.id, header.enrollmentId, header.evidenceSnapshotId, header.reserveId,
+    header.allocationId, header.orderId, header.policyVersion, header.currency,
+    header.planJson, header.planSha256, header.idempotencyKey].every(isClean)
+    || !/^[A-Z]{3}$/.test(header.currency)
+    || header.idempotencyKey !== `referral-v3-settlement:${header.allocationId}`
+    || !Number.isSafeInteger(header.verticalSourcePoolMinor) || header.verticalSourcePoolMinor < 0
+    || !Number.isSafeInteger(header.horizontalSourcePoolMinor) || header.horizontalSourcePoolMinor < 0
+    || !Number.isSafeInteger(header.verticalSourcePoolMinor + header.horizontalSourcePoolMinor)
+    || !isCanonicalInteger(header.verticalSourcePoolTahawy)
+    || !isCanonicalInteger(header.horizontalSourcePoolTahawy)
+    || !/^[0-9a-f]{64}$/.test(header.planSha256)) {
+    throw new TypeError("V3 settlement header payload is malformed");
+  }
+  let plan: Record<string, unknown>;
+  try { plan = JSON.parse(header.planJson) as Record<string, unknown>; }
+  catch { throw new TypeError("V3 settlement plan JSON is invalid"); }
+  if (JSON.stringify(plan) !== header.planJson
+    || plan.ruleVersion !== header.policyVersion || plan.orderId !== header.orderId
+    || plan.allocationId !== header.allocationId || plan.enrollmentId !== header.enrollmentId
+    || plan.evidenceSnapshotId !== header.evidenceSnapshotId || plan.reserveId !== header.reserveId
+    || !/^[0-9a-f]{64}$/.test(String(plan.evidenceSnapshotSha256 ?? ""))
+    || awaitNever()) {
+    throw new TypeError("V3 settlement plan identity or canonical JSON does not match its header");
+  }
+  const sourcePools = plan.sourcePools as Record<string, unknown> | undefined;
+  if (!sourcePools || sourcePools.verticalMinor !== header.verticalSourcePoolMinor
+    || sourcePools.horizontalMinor !== header.horizontalSourcePoolMinor
+    || sourcePools.verticalTahawy !== header.verticalSourcePoolTahawy
+    || sourcePools.horizontalTahawy !== header.horizontalSourcePoolTahawy) {
+    throw new TypeError("V3 settlement plan source pools do not match the immutable header");
+  }
+  if (!Array.isArray(plan.lines) || plan.lines.length !== payload.lines.length) {
+    throw new TypeError("V3 settlement plan JSON lines do not match persistence rows");
+  }
+  const expectedLines = payload.lines.map(({ id, settlementId, ...line }) => line);
+  if (JSON.stringify(plan.lines) !== JSON.stringify(expectedLines)) {
+    throw new TypeError("V3 settlement plan JSON does not exactly match its immutable line rows");
+  }
+  if (payload.lines.some((line) => line.settlementId !== header.id || line.id !== line.idempotencyKey
+    || !isClean(line.id) || !isClean(line.idempotencyKey)
+    || !["vertical", "horizontal"].includes(line.sourceMechanismMinor)
+    || !["vertical", "horizontal"].includes(line.sourceMechanismTahawy)
+    || !["vertical", "horizontal"].includes(line.effectiveMechanism)
+    || !Number.isSafeInteger(line.amountMinor) || line.amountMinor < 0
+    || !isCanonicalInteger(line.amountTahawy)
+    || (line.amountMinor === 0 && line.amountTahawy === "0")
+    || !["reward", "budget_surplus", "held"].includes(line.disposition))) {
+    throw new TypeError("V3 settlement line payload is malformed");
+  }
+  if (new Set(payload.lines.map((line) => line.idempotencyKey)).size !== payload.lines.length) {
+    throw new TypeError("V3 settlement line idempotency keys must be unique");
+  }
+  const minorTotals = {
+    vertical: payload.lines.filter((line) => line.sourceMechanismMinor === "vertical").reduce((sum, line) => sum + line.amountMinor, 0),
+    horizontal: payload.lines.filter((line) => line.sourceMechanismMinor === "horizontal").reduce((sum, line) => sum + line.amountMinor, 0),
+  };
+  const tahawyTotals = {
+    vertical: payload.lines.filter((line) => line.sourceMechanismTahawy === "vertical").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n),
+    horizontal: payload.lines.filter((line) => line.sourceMechanismTahawy === "horizontal").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n),
+  };
+  if (minorTotals.vertical !== header.verticalSourcePoolMinor
+    || minorTotals.horizontal !== header.horizontalSourcePoolMinor
+    || tahawyTotals.vertical !== BigInt(header.verticalSourcePoolTahawy)
+    || tahawyTotals.horizontal !== BigInt(header.horizontalSourcePoolTahawy)) {
+    throw new Error("V3 settlement lines do not conserve all original minor and TAHAWY source pools");
+  }
+  if (payload.transfers.length > 1) throw new TypeError("V3 settlement supports at most one broad-mechanism transfer");
+  if (payload.transfers.some((transfer) => transfer.settlementId !== header.id
+    || transfer.id !== transfer.idempotencyKey || !isClean(transfer.id)
+    || !["vertical", "horizontal"].includes(transfer.sourceMechanism)
+    || !["vertical", "horizontal"].includes(transfer.destinationMechanism)
+    || transfer.sourceMechanism === transfer.destinationMechanism
+    || !Number.isSafeInteger(transfer.amountMinor) || transfer.amountMinor < 0
+    || !isCanonicalInteger(transfer.amountTahawy)
+    || (transfer.amountMinor === 0 && transfer.amountTahawy === "0"))) {
+    throw new TypeError("V3 pool transfer payload is malformed");
+  }
+  const transfer = payload.transfers[0];
+  for (const line of payload.lines) {
+    if (line.sourceMechanismMinor !== line.effectiveMechanism
+      && (!transfer || transfer.sourceMechanism !== line.sourceMechanismMinor
+        || transfer.destinationMechanism !== line.effectiveMechanism)) {
+      throw new TypeError("V3 minor-unit source origin is not backed by the recorded pool transfer");
+    }
+    if (line.sourceMechanismTahawy !== line.effectiveMechanism
+      && (!transfer || transfer.sourceMechanism !== line.sourceMechanismTahawy
+        || transfer.destinationMechanism !== line.effectiveMechanism)) {
+      throw new TypeError("V3 TAHAWY source origin is not backed by the recorded pool transfer");
+    }
+  }
+  if (transfer) {
+    const sourceMinor = transfer.sourceMechanism === "vertical"
+      ? header.verticalSourcePoolMinor : header.horizontalSourcePoolMinor;
+    const sourceTahawy = transfer.sourceMechanism === "vertical"
+      ? header.verticalSourcePoolTahawy : header.horizontalSourcePoolTahawy;
+    if (transfer.amountMinor !== sourceMinor || transfer.amountTahawy !== sourceTahawy) {
+      throw new TypeError("V3 transfer must move the complete original source pool in both accounting units");
+    }
+  }
+}
+
+function awaitNever(): boolean { return false; }
+
+async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3SettlementPersistencePayload) {
+  const header = payload.settlement;
+  const headers = await db.prepare(
+    "SELECT id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
+  ).bind(header.idempotencyKey).all<HeaderRow>();
+  if (!Array.isArray(headers.results) || headers.results.length !== 1) return null;
+  const actualHeader = headers.results[0];
+  const expectedHeader = {
+    id: header.id, enrollment_id: header.enrollmentId, evidence_snapshot_id: header.evidenceSnapshotId,
+    reserve_id: header.reserveId, allocation_id: header.allocationId, order_id: header.orderId,
+    policy_version: header.policyVersion, currency: header.currency,
+    vertical_source_pool_minor: header.verticalSourcePoolMinor,
+    horizontal_source_pool_minor: header.horizontalSourcePoolMinor,
+    vertical_source_pool_tahawy: header.verticalSourcePoolTahawy,
+    horizontal_source_pool_tahawy: header.horizontalSourcePoolTahawy,
+    plan_json: header.planJson, plan_sha256: header.planSha256,
+    idempotency_key: header.idempotencyKey, status: "committed",
+  };
+  if (!actualHeader || JSON.stringify(actualHeader) !== JSON.stringify(expectedHeader)) return null;
+
+  const transferRows = await db.prepare(
+    "SELECT id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key FROM commission_referral_v3_pool_transfers WHERE settlement_id=? ORDER BY id",
+  ).bind(header.id).all<TransferRow>();
+  const expectedTransfers = [...payload.transfers].sort((a, b) => a.id.localeCompare(b.id)).map((row) => ({
+    id: row.id, settlement_id: row.settlementId, source_mechanism: row.sourceMechanism,
+    destination_mechanism: row.destinationMechanism, amount_minor: row.amountMinor,
+    amount_tahawy: row.amountTahawy, idempotency_key: row.idempotencyKey,
+  }));
+  if (JSON.stringify(transferRows.results ?? []) !== JSON.stringify(expectedTransfers)) return null;
+
+  const lineRows = await db.prepare(
+    "SELECT id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,amount_minor,amount_tahawy,depth_from_root,idempotency_key FROM commission_referral_v3_settlement_lines WHERE settlement_id=? ORDER BY id",
+  ).bind(header.id).all<LineRow>();
+  const expectedLines = [...payload.lines].sort((a, b) => a.id.localeCompare(b.id)).map((row) => ({
+    id: row.id, settlement_id: row.settlementId,
+    source_mechanism_minor: row.sourceMechanismMinor,
+    source_mechanism_tahawy: row.sourceMechanismTahawy,
+    effective_mechanism: row.effectiveMechanism, subpath: row.subpath,
+    recipient_id: row.recipientId, disposition: row.disposition,
+    amount_minor: row.amountMinor, amount_tahawy: row.amountTahawy,
+    depth_from_root: row.depthFromRoot, idempotency_key: row.idempotencyKey,
+  }));
+  if (JSON.stringify(lineRows.results ?? []) !== JSON.stringify(expectedLines)) return null;
+  return { header: actualHeader, transfers: transferRows.results ?? [], lines: lineRows.results ?? [] };
+}
+
+export async function persistReferralV3SettlementPlan(
+  db: ReferralV3SettlementWriterDb,
+  payload: ReferralV3SettlementPersistencePayload,
+): Promise<{ ok: true; repeated: boolean; lineCount: number; transferCount: number } | { ok: false; reason: "settlement_unverified" }> {
+  try {
+    validatePayload(payload);
+    if (await sha256Hex(payload.settlement.planJson) !== payload.settlement.planSha256) {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    const existing = await readBack(db, payload);
+    if (existing) return { ok: true, repeated: true, lineCount: existing.lines.length, transferCount: existing.transfers.length };
+    const existingHeader = await db.prepare(
+      "SELECT id,status FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
+    ).bind(payload.settlement.idempotencyKey).all<{ id: string; status: string }>();
+    if (existingHeader.results?.length) return { ok: false, reason: "settlement_unverified" };
+
+    const statements: D1Statement[] = [];
+    const header = payload.settlement;
+    statements.push(db.prepare(`
+      INSERT INTO commission_referral_v3_settlements(
+        id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
+        vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
+        horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+    `).bind(
+      header.id, header.enrollmentId, header.evidenceSnapshotId, header.reserveId,
+      header.allocationId, header.orderId, header.policyVersion, header.currency,
+      header.verticalSourcePoolMinor, header.horizontalSourcePoolMinor,
+      header.verticalSourcePoolTahawy, header.horizontalSourcePoolTahawy,
+      header.planJson, header.planSha256, header.idempotencyKey,
+    ));
+    for (const transfer of payload.transfers) {
+      statements.push(db.prepare(`
+        INSERT INTO commission_referral_v3_pool_transfers(
+          id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key
+        ) VALUES (?,?,?,?,?,?,?)
+      `).bind(
+        transfer.id, transfer.settlementId, transfer.sourceMechanism, transfer.destinationMechanism,
+        transfer.amountMinor, transfer.amountTahawy, transfer.idempotencyKey,
+      ));
+    }
+    for (const line of payload.lines) {
+      statements.push(db.prepare(`
+        INSERT INTO commission_referral_v3_settlement_lines(
+          id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,
+          subpath,recipient_id,disposition,amount_minor,amount_tahawy,depth_from_root,idempotency_key
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(
+        line.id, line.settlementId, line.sourceMechanismMinor, line.sourceMechanismTahawy,
+        line.effectiveMechanism, line.subpath, line.recipientId, line.disposition,
+        line.amountMinor, line.amountTahawy, line.depthFromRoot, line.idempotencyKey,
+      ));
+    }
+    statements.push(db.prepare(
+      "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id=? AND status='preparing'",
+    ).bind(header.id));
+    await db.batch(statements);
+    const committed = await readBack(db, payload);
+    return committed
+      ? { ok: true, repeated: false, lineCount: committed.lines.length, transferCount: committed.transfers.length }
+      : { ok: false, reason: "settlement_unverified" };
+  } catch {
+    try {
+      const committed = await readBack(db, payload);
+      return committed
+        ? { ok: true, repeated: true, lineCount: committed.lines.length, transferCount: committed.transfers.length }
+        : { ok: false, reason: "settlement_unverified" };
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+  }
+}
