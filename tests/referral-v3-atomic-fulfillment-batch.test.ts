@@ -57,7 +57,7 @@ function plans(){
   return {enrollment,evidenceSnapshot};
 }
 function statement(db:ReturnType<typeof setup>["db"],sql:string,values:unknown[]=[]):ReturnType<ReferralV3AtomicFulfillmentPlanDb["prepare"]>{return db.prepare(sql).bind(...values);}
-function terminalGuard(db:ReturnType<typeof setup>["db"]):ReferralV3TerminalInvariantGuardStatement{return statement(db,"SELECT 1") as unknown as ReferralV3TerminalInvariantGuardStatement;}
+function terminalGuard(db:ReturnType<typeof setup>["db"],fail=false):ReferralV3TerminalInvariantGuardStatement{return (fail?statement(db,"INSERT INTO guards VALUES (NULL)"):statement(db,"INSERT INTO guards VALUES (?)",["terminal"])) as unknown as ReferralV3TerminalInvariantGuardStatement;}
 function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}>){
   sqlite.transaction(()=>{
     for(const item of statements) sqlite.query(item.sql).run(...item.values as never[]);
@@ -76,9 +76,7 @@ function build(db:ReturnType<typeof setup>["db"],failLast=false){
       verticalAncestry:statement(db,"INSERT INTO guards VALUES (?)",["vertical"]),
       horizontalRoute:statement(db,"INSERT INTO guards VALUES (?)",["route"]),
       horizontalEligibility:statement(db,"INSERT INTO guards VALUES (?)",["eligibility"]),
-      terminalInvariant:failLast
-        ? statement(db,"INSERT INTO guards VALUES (NULL)")
-        : statement(db,"INSERT INTO guards VALUES (?)",["terminal"]),
+      terminalInvariant:terminalGuard(db,failLast),
     },
   }) as unknown as Array<{sql:string;values:unknown[]}>;
 }
