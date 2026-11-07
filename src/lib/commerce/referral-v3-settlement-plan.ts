@@ -1,7 +1,8 @@
 import {
+  resolveReferralMechanismPoolsV3Minor,
+  resolveReferralMechanismPoolsV3Tahawy,
   resolveReferralSubpathMinorShares,
   resolveReferralSubpathTahawyShares,
-  type ReferralSubpathEvidenceState,
 } from "./referral-channel-allocation";
 import {
   validateReferralV3OrderEvidence,
@@ -223,9 +224,14 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
     throw new TypeError("V3 settlement requires a known persisted registration tree weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
+  const pools = resolveReferralMechanismPoolsV3Minor(input.verticalPoolMinor, input.horizontalPoolMinor, {
+    verticalMerchant: input.orderEvidence.verticalMerchant.state,
+    verticalCustomer: input.orderEvidence.verticalCustomer.state,
+    horizontalMerchant: input.orderEvidence.horizontalMerchant.state,
+  });
   const lines = [
-    ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
-    ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
+    ...planVerticalMinor(pools.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
+    ...planHorizontalMerchantMinor(pools.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
   ];
   const totalAccountedMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
   const totalInputMinor = input.verticalPoolMinor + input.horizontalPoolMinor;
@@ -260,8 +266,13 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     throw new TypeError("V3 TAHAWY settlement requires a known persisted registration tree weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
+  const pools = resolveReferralMechanismPoolsV3Tahawy(input.verticalPoolTahawy, input.horizontalPoolTahawy, {
+    verticalMerchant: input.orderEvidence.verticalMerchant.state,
+    verticalCustomer: input.orderEvidence.verticalCustomer.state,
+    horizontalMerchant: input.orderEvidence.horizontalMerchant.state,
+  });
   const vertical = resolveReferralSubpathTahawyShares(
-    input.verticalPoolTahawy, input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalCustomer.state,
+    pools.verticalPoolTahawy, input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalCustomer.state,
   );
   validateRecipients("vertical_merchant", input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalMerchant.subjectId, input.orderEvidence.verticalMerchant.beneficiaryIds, input.verticalMerchantRecipients);
   validateRecipients("vertical_customer", input.orderEvidence.verticalCustomer.state, input.orderEvidence.verticalCustomer.subjectId, input.orderEvidence.verticalCustomer.beneficiaryIds, input.verticalCustomerRecipients);
@@ -276,10 +287,10 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
   const horizontalLines: ReferralV3TahawyLine[] = horizontalEvidence.state === "unverified"
-    ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
+    ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
     : horizontalEvidence.state === "verified_absent"
       ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
-      : equalHorizontalRewardLinesTahawy(input.horizontalMerchantRecipients, input.horizontalPoolTahawy);
+      : equalHorizontalRewardLinesTahawy(input.horizontalMerchantRecipients, pools.horizontalPoolTahawy);
   const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
   const totalAccounted = lines.reduce((sum, line) => sum + BigInt(String(line.amountTahawy ?? 0)), 0n);
