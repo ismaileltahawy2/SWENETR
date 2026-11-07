@@ -413,3 +413,5 @@ Added `buildReferralV3TerminalInvariantBatchGuard`, a pure same-batch SQL sentin
 Added SQLite tests for the exact valid state, reserve terminal-state mutation, and cross-allocation identity rejection. These tests validate the guard SQL and rollback sentinel locally; they do not establish D1 cross-request isolation. The builder is available as the mandatory `terminalInvariant` input for a future V3 composer caller but is not wired into the live V2 handler.
 
 The guard test suite also executes the sentinel after a prior write inside one SQLite transaction and confirms that the NULL-order-ID abort rolls the earlier write back. This remains a SQLite transaction regression, not proof of D1 cross-request serializability.
+
+The reserve predicate was tightened to require exactly one referral-bucket reserve row in total, not merely one matching held row; a second malformed referral reserve can no longer coexist unnoticed. Added a duplicate-reserve regression.
