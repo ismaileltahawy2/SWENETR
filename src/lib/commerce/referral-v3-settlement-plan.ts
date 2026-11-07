@@ -171,11 +171,12 @@ function planHorizontalMerchantMinor(
   pool: number,
   evidence: ReferralV3OrderEvidence["horizontalMerchant"],
   recipients: readonly ReferralV3Recipient[],
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3SettlementLine[] {
   validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
   if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: pool, depthFromRoot: null }];
   if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: pool, depthFromRoot: null }];
-  return rewardLinesMinor("horizontal", "horizontal_merchant", recipients, BigInt(pool));
+  return rewardLinesMinor("horizontal", "horizontal_merchant", recipients, BigInt(pool), treeWeightingRuleVersion);
 }
 
 /** V3 has two vertical subpaths and exactly one horizontal subpath: merchant reroute only. */
@@ -246,7 +247,7 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
     : horizontalEvidence.state === "verified_absent"
       ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
-      : rewardLinesTahawy("horizontal", "horizontal_merchant", input.horizontalMerchantRecipients, input.horizontalPoolTahawy);
+      : rewardLinesTahawy("horizontal", "horizontal_merchant", input.horizontalMerchantRecipients, input.horizontalPoolTahawy, input.treeWeightingRuleVersion);
   const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
   const totalAccounted = lines.reduce((sum, line) => sum + BigInt(String(line.amountTahawy ?? 0)), 0n);
