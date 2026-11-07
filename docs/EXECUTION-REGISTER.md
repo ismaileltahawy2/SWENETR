@@ -4161,3 +4161,7 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Added `docs/P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md` with exact integration boundary and safe implementation sequence.
 - [ ] Next: design additive V3 allocation and ledger schema, then implement atomic evidence snapshot + V3 settlement writer with populated disposable-D1 acceptance tests. No V2 historical row reinterpretation.
 - [ ] Payout, reserve release, production migration, merge, and deployment remain disabled pending separate complete acceptance and activation gates.
+
+
+- [x] Added `tests/referral-v3-mechanism-matrix.test.ts` to exercise all nine broad vertical/horizontal evidence combinations in both minor currency units and TAHAWY, including exact transfer direction and 20-unit conservation.
+- [ ] Exact-head CircleCI verification for matrix test commit `f1edd33d9aadc8d067b8987b1cce7a587a8174b5` is pending; do not mark the new matrix test verified until the status resolves.
