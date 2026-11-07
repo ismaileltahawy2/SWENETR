@@ -100,3 +100,90 @@ export function evaluateHorizontalReferralEligibility(
 
   return { eligible: true, reason: "eligible_within_post_stockout_allowance" };
 }
+
+
+export type HorizontalReferralRouteParticipant = {
+  merchantId: string;
+  hopIndex: number;
+};
+
+export type HorizontalReferralParticipantEvidence = {
+  merchantId: string;
+  eligibility: HorizontalReferralEligibilityInput;
+};
+
+export type HorizontalReferralParticipantDecision = {
+  merchantId: string;
+  hopIndex: number;
+  eligible: boolean;
+  reason: HorizontalReferralEligibilityReason;
+};
+
+/**
+ * Apply per-merchant eligibility to the already-verified ordered prior merchants
+ * from a fulfilled journey. Missing, duplicate, reordered, or executor identities
+ * fail closed instead of silently dropping or inventing beneficiaries.
+ */
+export function resolveEligibleHorizontalRouteReferrers(input: {
+  routeParticipants: readonly HorizontalReferralRouteParticipant[];
+  participantEvidence: readonly HorizontalReferralParticipantEvidence[];
+  executingMerchantId: string;
+}): {
+  eligibleMerchantIds: string[];
+  decisions: HorizontalReferralParticipantDecision[];
+} {
+  if (!input || typeof input !== "object"
+    || typeof input.executingMerchantId !== "string"
+    || !input.executingMerchantId.trim()
+    || !Array.isArray(input.routeParticipants)
+    || !Array.isArray(input.participantEvidence)
+    || input.routeParticipants.length > 4
+    || input.participantEvidence.length !== input.routeParticipants.length) {
+    throw new TypeError("horizontal referral route and participant evidence are incomplete");
+  }
+
+  const routeIds = new Set<string>();
+  const evidenceByMerchant = new Map<string, HorizontalReferralEligibilityInput>();
+  let priorHop = 0;
+
+  for (const participant of input.routeParticipants) {
+    if (!participant.merchantId.trim()
+      || participant.merchantId === input.executingMerchantId
+      || !Number.isSafeInteger(participant.hopIndex)
+      || participant.hopIndex <= priorHop
+      || routeIds.has(participant.merchantId)) {
+      throw new TypeError("horizontal route participants are duplicated, unordered, or include the executor");
+    }
+    routeIds.add(participant.merchantId);
+    priorHop = participant.hopIndex;
+  }
+
+  for (const evidence of input.participantEvidence) {
+    if (!evidence.merchantId.trim()
+      || !routeIds.has(evidence.merchantId)
+      || evidenceByMerchant.has(evidence.merchantId)) {
+      throw new TypeError("horizontal eligibility evidence does not map one-to-one to route participants");
+    }
+    evidenceByMerchant.set(evidence.merchantId, evidence.eligibility);
+  }
+
+  const decisions = input.routeParticipants.map((participant) => {
+    const eligibility = evidenceByMerchant.get(participant.merchantId);
+    if (!eligibility) {
+      throw new TypeError("horizontal participant eligibility evidence is missing");
+    }
+    const result = evaluateHorizontalReferralEligibility(eligibility);
+    return {
+      merchantId: participant.merchantId,
+      hopIndex: participant.hopIndex,
+      eligible: result.eligible,
+      reason: result.reason,
+    };
+  });
+
+  return {
+    eligibleMerchantIds: decisions.filter((decision) => decision.eligible)
+      .map((decision) => decision.merchantId),
+    decisions,
+  };
+}
