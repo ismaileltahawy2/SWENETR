@@ -209,3 +209,14 @@ The composed preflight regression suite now also covers a valid same-role custom
 Added `tests/referral-v3-order-evidence.test.ts`. It covers the exact three approved evidence paths, verified presence/absence, rejection of accepted-preflight sources as fulfilled settlement evidence, preservation of unverified states, rejection of horizontal-customer attribution, and cross-principal/duplicate/incomplete evidence. The exact test commit `e92d28a6637aaffc4547bbafed6a1ba187b33183` passed CircleCI.
 
 The validator and tests remain pure. They do not establish durable V3 evidence persistence or connect the V3 planner to the active fulfillment/settlement API.
+
+
+### V3 independent-path allocation tests — 2026-11-07
+
+Extended `tests/referral-v3-settlement-plan.test.ts` to verify the vertical and horizontal pools remain independent when evidence is present, authoritatively absent, or unverified:
+- a sole verified vertical subpath receives the full vertical pool while an absent horizontal path sends only the horizontal pool to its own surplus;
+- an unverified vertical subpath holds the vertical pool without blocking verified horizontal rewards;
+- an unverified horizontal path holds only the horizontal pool; and
+- absence in both vertical subpaths cannot consume or transfer the horizontal pool.
+
+Exact test commit `91e9fde25b6e11ced6777c501f6f4021381207de` passed CircleCI. These tests validate the pure V3 planner only; the V3 planner remains disconnected from the active commerce API and financial writer.
