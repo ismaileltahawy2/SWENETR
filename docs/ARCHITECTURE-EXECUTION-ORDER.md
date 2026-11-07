@@ -705,3 +705,7 @@ This advances only the **local Worker + local D1 emulator** gate. Do not mark ho
 ### Populated legacy V2 ownership boundary regression — 2026-11-08
 
 Migration 0168 is now tested after seeding each of its six protected V2 materialization families. Each family independently blocks V3 enrollment while preserving the pre-existing row. CircleCI passed on `5ebf9e9492c5f4041b00b5cbab1f2fc2202fdce6`. This closes the SQLite migration-trigger coverage gap for pre-existing V2 referral facts; it is not a full historical migration rehearsal or hosted D1 proof.
+
+### Default-off tracked Worker configuration verified — 2026-11-08
+
+The feature-flag regression now asserts that every tracked non-test Wrangler configuration omits the V3 binding; only the dedicated local RPC test config sets exact `"true"` with the dummy D1 identifier. CircleCI passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`. This does not inspect platform-generated deployment variables; preserve the production default-off boundary.
