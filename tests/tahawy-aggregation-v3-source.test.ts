@@ -7,7 +7,7 @@ const v3SourceMigration = new URL("../migrations/0171_tahawy_aggregation_v3_sett
 const reserveConservationMigration = new URL("../migrations/0172_tahawy_v3_aggregation_reserve_conservation.sql", import.meta.url).pathname;
 const reserveLockMigration = new URL("../migrations/0173_tahawy_v3_aggregation_reserve_lock.sql", import.meta.url).pathname;
 
-function database() {
+function database(applyReserveGuards = true) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(`
@@ -75,8 +75,10 @@ function database() {
     .toEqual({ compensates_entry_id: 'historical-claim' });
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.query("SELECT * FROM tahawy_aggregation_book_entries ORDER BY id").all()).toEqual(historicalBookBeforeMigration);
-  db.exec(readFileSync(reserveConservationMigration, "utf8"));
-  db.exec(readFileSync(reserveLockMigration, "utf8"));
+  if (applyReserveGuards) {
+    db.exec(readFileSync(reserveConservationMigration, "utf8"));
+    db.exec(readFileSync(reserveLockMigration, "utf8"));
+  }
   return db;
 }
 
@@ -311,6 +313,34 @@ test("V3 aggregation source line is claimable only once and reversal must exactl
     `).run();
     expect(db.query("SELECT entry_kind,compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='reversal-v3'").get())
       .toEqual({ entry_kind: "reversal", compensates_entry_id: "claim-v3" });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("V3 reserve guard migrations preserve populated settlements, reward lines, held reserves, and TAHAWY claims", () => {
+  const db = database(false);
+  try {
+    seedV3Source(db);
+    insertClaim(db);
+    const before = {
+      reserves: db.query("SELECT * FROM commission_reserves ORDER BY id").all(),
+      settlements: db.query("SELECT * FROM commission_referral_v3_settlements ORDER BY id").all(),
+      lines: db.query("SELECT * FROM commission_referral_v3_settlement_lines ORDER BY id").all(),
+      book: db.query("SELECT * FROM tahawy_aggregation_book_entries ORDER BY id").all(),
+    };
+
+    db.exec(readFileSync(reserveConservationMigration, "utf8"));
+    db.exec(readFileSync(reserveLockMigration, "utf8"));
+
+    expect({
+      reserves: db.query("SELECT * FROM commission_reserves ORDER BY id").all(),
+      settlements: db.query("SELECT * FROM commission_referral_v3_settlements ORDER BY id").all(),
+      lines: db.query("SELECT * FROM commission_referral_v3_settlement_lines ORDER BY id").all(),
+      book: db.query("SELECT * FROM tahawy_aggregation_book_entries ORDER BY id").all(),
+    }).toEqual(before);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
   }
