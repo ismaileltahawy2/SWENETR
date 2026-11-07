@@ -32,6 +32,7 @@ test("V3 persistence payload preserves independent original source attribution a
     },
     tahawyPlan: {
       ruleVersion: POLICY,
+      treeWeightingRuleVersion: TREE_RULE,
       orderId: "order-a",
       totalInputTahawy: "100",
       totalAccountedTahawy: "100",
