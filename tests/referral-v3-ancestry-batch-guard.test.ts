@@ -18,7 +18,7 @@ function makePath(input: {
       orderId: input.orderId,
       subjectId: input.subjectId,
       source: `referral_tree_edges.role_bound.${input.role}.accepted_preflight`,
-      evidenceIds: edges.length ? edges.map((edge) => edge.id) : [`query:${input.subjectId}`],
+      evidenceIds: edges.length ? edges.map((edge) => edge.id) : [`query:referral_tree_edges:child=${input.subjectId}`],
       beneficiaryIds: edges.map((edge) => edge.parent),
       snapshotDigest: "a".repeat(64),
       authoritativeComplete: true,
@@ -225,6 +225,41 @@ test("batch ancestry guard aborts if a captured edge rule version changes after 
     const statement = buildGuard(adapter);
     expect(() => runGuard(sqlite, statement)).toThrow();
     expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("batch ancestry guard rejects evidence IDs or beneficiaries that diverge from captured edge facts", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    const merchant = makePath({
+      orderId: "order-a", subjectId: "merchant-leaf", role: "merchant",
+      edges: [
+        { id: "merchant-edge-1", parent: "merchant-root", child: "merchant-middle" },
+        { id: "merchant-edge-2", parent: "merchant-middle", child: "merchant-leaf" },
+      ],
+    });
+    const customer = makePath({
+      orderId: "order-a", subjectId: "customer-leaf", role: "customer",
+      edges: [{ id: "customer-edge-1", parent: "customer-root", child: "customer-leaf" }],
+    });
+    const badEvidenceIds = {
+      ...merchant,
+      evidence: { ...merchant.evidence, evidenceIds: ["substituted-edge-id", "merchant-edge-2"] },
+    };
+    const badBeneficiaries = {
+      ...merchant,
+      evidence: { ...merchant.evidence, beneficiaryIds: ["substituted-parent", "merchant-middle"] },
+    };
+    for (const result of [badEvidenceIds, badBeneficiaries]) {
+      expect(buildReferralV3RoleAncestryBatchGuard(adapter, {
+        orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",
+        actorId: "actor", guardId: "guard-inconsistent-evidence",
+        merchant: { role: "merchant", subjectId: "merchant-leaf", result },
+        customer: { role: "customer", subjectId: "customer-leaf", result: customer },
+      })).toBeNull();
+    }
   } finally {
     sqlite.close();
   }
