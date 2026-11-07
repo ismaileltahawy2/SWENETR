@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migrationPath = new URL("../migrations/0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql", import.meta.url).pathname;
 const settlementMigrationPath = new URL("../migrations/0167_referral_v3_settlement_plan_ledger.sql", import.meta.url).pathname;
+const legacyLockMigrationPath = new URL("../migrations/0168_v3_enrollment_locks_legacy_referral_writers.sql", import.meta.url).pathname;
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
@@ -133,6 +134,51 @@ function insertEvidenceSnapshot(db: Database, options: { includeHorizontalCustom
   ) VALUES ('evidence-a','enrollment-a','allocation-a','order-a','merchant-a','customer-a',?,?,?,'referral-v3-evidence:allocation-a')`)
     .run(POLICY, snapshot, "d".repeat(64));
 }
+
+test("migration 0168 rejects V3 enrollment over each pre-existing legacy V2 referral materialization family", () => {
+  const legacyCases = [
+    {
+      table: "commission_referral_settlements",
+      sql: "INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy-a','allocation-a')",
+    },
+    {
+      table: "commission_reserve_reclassifications",
+      sql: "INSERT INTO commission_reserve_reclassifications(id,allocation_id) VALUES ('legacy-a','allocation-a')",
+    },
+    {
+      table: "referral_tree_rewards",
+      sql: "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-a','allocation-a')",
+    },
+    {
+      table: "transaction_referral_rewards",
+      sql: "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy-a','allocation-a')",
+    },
+    {
+      table: "budget_surplus_entries",
+      sql: "INSERT INTO budget_surplus_entries(id,allocation_id,bucket_key) VALUES ('legacy-a','allocation-a','referral')",
+    },
+    {
+      table: "budget_surplus_tahawy_entries",
+      sql: "INSERT INTO budget_surplus_tahawy_entries(id,allocation_id,component_key) VALUES ('legacy-a','allocation-a','transaction_referral')",
+    },
+  ] as const;
+
+  for (const legacyCase of legacyCases) {
+    const db = createDatabase();
+    try {
+      db.exec(legacyCase.sql);
+      db.exec(readFileSync(legacyLockMigrationPath, "utf8"));
+      expect(() => insertEnrollment(db))
+        .toThrow(/V3 enrollment cannot take ownership of a legacy-materialized referral pool/);
+      expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+        .toEqual({ count: 0 });
+      expect(db.query("SELECT COUNT(*) AS count FROM " + legacyCase.table).get())
+        .toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  }
+});
 
 test("V3 enrollment is opt-in for a new accepted allocation and evidence snapshot is immutable", () => {
   const db = createDatabase();
