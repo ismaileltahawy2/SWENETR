@@ -13,6 +13,8 @@ type AllocationCandidate = {
   allocation_id: string;
   order_id: string;
   order_status: string;
+  order_merchant_id: string;
+  order_canonical_product_id: string;
   allocation_status: string;
   policy_version: string;
   channel_rule_version: string;
@@ -35,6 +37,10 @@ type EnrollmentRow = {
   horizontal_eligibility_snapshot_sha256: string; idempotency_key: string;
 };
 
+const sha256Hex = async (value: string): Promise<string> => {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
 const canonicalTahawy = (value: unknown): value is string =>
   typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value);
 const clean = (value: unknown): value is string =>
@@ -60,7 +66,8 @@ export async function enrollAcceptedAllocationInReferralV3(
   try {
     if (!clean(allocationId)) return { ok: false, reason: "enrollment_unverified" };
     const candidates = await db.prepare(`
-      SELECT a.id AS allocation_id,a.order_id,o.status AS order_status,a.status AS allocation_status,
+      SELECT a.id AS allocation_id,a.order_id,o.status AS order_status,o.merchant_id AS order_merchant_id,
+        o.canonical_product_id AS order_canonical_product_id,a.status AS allocation_status,
         a.rule_version AS policy_version,a.referral_channel_rule_version AS channel_rule_version,
         a.currency,a.referral_tree_share_minor AS vertical_minor,
         a.transaction_referral_share_minor AS horizontal_minor,a.referral_share_minor AS referral_minor,
@@ -78,8 +85,9 @@ export async function enrollAcceptedAllocationInReferralV3(
       return { ok: false, reason: "enrollment_unverified" };
     }
     const row = candidates.results[0];
-    if (!row || row.allocation_id !== allocationId || row.order_status !== "accepted"
-      || row.allocation_status !== "pending"
+    if (!row || row.allocation_id !== allocationId || !clean(row.order_id)
+      || !clean(row.order_merchant_id) || !clean(row.order_canonical_product_id)
+      || row.order_status !== "accepted" || row.allocation_status !== "pending"
       || row.policy_version !== "commission-split-v2-50-20-20-10"
       || row.channel_rule_version !== "referral-channel-v2-full-share-to-sole-verified-path"
       || !/^[A-Z]{3}$/.test(row.currency)
@@ -92,6 +100,17 @@ export async function enrollAcceptedAllocationInReferralV3(
       || (row.tree_rule_version !== REGISTRATION_TREE_RULE_V1 && row.tree_rule_version !== REGISTRATION_TREE_RULE_V2)
       || row.horizontal_rule_version !== "horizontal-referral-eligibility-v1"
       || !clean(row.horizontal_snapshot) || !/^[0-9a-f]{64}$/.test(row.horizontal_snapshot_sha256 ?? "")) {
+      return { ok: false, reason: "enrollment_unverified" };
+    }
+    let horizontalSnapshot: Record<string, unknown>;
+    try { horizontalSnapshot = JSON.parse(row.horizontal_snapshot) as Record<string, unknown>; }
+    catch { return { ok: false, reason: "enrollment_unverified" }; }
+    if (JSON.stringify(horizontalSnapshot) !== row.horizontal_snapshot
+      || horizontalSnapshot.policyVersion !== row.horizontal_rule_version
+      || horizontalSnapshot.canonicalProductId !== row.order_canonical_product_id
+      || horizontalSnapshot.executingMerchantId !== row.order_merchant_id
+      || !Array.isArray(horizontalSnapshot.decisions)
+      || await sha256Hex(row.horizontal_snapshot) !== row.horizontal_snapshot_sha256) {
       return { ok: false, reason: "enrollment_unverified" };
     }
     expected = {
