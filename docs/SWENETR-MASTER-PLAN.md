@@ -1083,3 +1083,7 @@ The same local Worker RPC suite now synchronizes two V3 fulfillment handlers aft
 Migration 0168 now has a populated-ledger regression: each of six pre-existing V2 referral materialization families independently blocks V3 enrollment while its historical row remains unchanged. Exact-head CircleCI passed on `5ebf9e9492c5f4041b00b5cbab1f2fc2202fdce6`. This is SQLite trigger evidence, not a full historical migration rehearsal or hosted D1 result.
 
 A tracked-config regression now proves the V3 opt-in binding exists only in the dedicated local RPC test config; all other tracked Wrangler configs remain default-off. Exact-head CircleCI passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`. Platform-generated deployment variables were not inspected and V3 remains unactivated.
+
+Owner decision 2026-11-08: horizontal merchant-referral TAHAWY enters the same account-scoped TAHAWY aggregation book as vertical registration-referral TAHAWY. Implemented V3 settlement-line source support in migration 0171 and the account claim API, with exact beneficiary/amount/currency/fulfilled-order/committed-settlement/held-reserve SQL guards. Owner-only preparation persists the V3 evidence and plan without payout. Local Worker RPC verifies claim, replay, cross-account denial, and reserve/ledger isolation; CircleCI passed on `0676954922ad2297614648bf8d392e39704dc783`.
+
+This does not authorize payout, reserve release, SWENETR issuance, FX, or live-currency movement. Hosted D1 and deployed configuration checks remain open.
