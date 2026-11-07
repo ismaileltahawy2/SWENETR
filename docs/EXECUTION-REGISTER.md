@@ -3837,3 +3837,16 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] Runtime splitters, order/allocation/reward schema, migration, settlement version dispatch, populated migration fixtures, and behavioral tests are not implemented by this documentation change.
 - [ ] Before migration authoring, inventory every actual write/replay path and inspect the complete ordered migration directory and populated fixture states. Do not guess the migration number or backfill legacy versions without evidence.
 - [ ] Payout, reserve release, production data changes, and deployment remain disabled/not authorized.
+
+
+### Referral weighting implementation audit — 2026-11-07
+
+- [x] Inspected the complete recursive target-branch Git tree and confirmed the active migration namespace and all referral settlement modules.
+- [x] Confirmed the legacy splitter uses root-to-leaf 1:2:4 for both minor currency and TAHAWY.
+- [x] Confirmed the V3 settlement planner independently repeats root-to-leaf 1:2:4 for both minor currency and TAHAWY. A change limited to the legacy splitter would be incomplete and unsafe.
+- [x] Confirmed V3 validates one contiguous, evidence-matched beneficiary per depth; it has two independent vertical registration-ancestry subpaths (merchant and customer) and a separate horizontal merchant-only stockout route.
+- [x] Confirmed referral-channel V3 versioning is not a tree-weighting algorithm version and migrations 0153–0157 do not persist a dedicated tree-weighting version across order/allocation/reward.
+- [x] Recorded migration namespace ambiguity: duplicate numeric prefixes exist and visible files omit 0137–0152; the D1 migration ledger was not inspected in this audit. A new migration number must not be guessed.
+- [ ] No runtime code, schema, migration, or test was changed. Both legacy and V3 weighting remain on the old algorithm until a complete immutable version chain is implemented.
+- [ ] Next gate: inspect migration runner ordering and disposable populated D1 ledger; enumerate all order/allocation/reward writers and all settlement/replay/read-back paths; then implement version-aware splitters and snapshot propagation across both legacy and V3 paths.
+- [ ] Payout release, reserve movement, production data changes, and deployment remain disabled/not authorized.
