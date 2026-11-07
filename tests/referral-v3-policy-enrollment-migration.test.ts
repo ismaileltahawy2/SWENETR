@@ -240,10 +240,10 @@ test("V3 settlement commit rejects an underfunded original source mechanism", ()
       100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a')`)
       .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", reserveId: "reserve-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
     db.query(`INSERT INTO commission_referral_v3_settlement_lines(
-      id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,
+      id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,disposition_reason,
       amount_minor,amount_tahawy,idempotency_key
-    ) VALUES ('line-v','settlement-a','vertical','vertical','vertical',NULL,NULL,'held',99,'1000',NULL,'line:vertical'),
-      ('line-h','settlement-a','horizontal','horizontal','horizontal',NULL,NULL,'held',100,'1000',NULL,'line:horizontal')
+    ) VALUES ('line-v','settlement-a','vertical','vertical','vertical',NULL,NULL,'held','evidence_unverified',99,'1000','line:vertical'),
+      ('line-h','settlement-a','horizontal','horizontal','horizontal',NULL,NULL,'held','evidence_unverified',100,'1000','line:horizontal')
     `).run();
     expect(() => db.query(
       "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-a'",
