@@ -149,3 +149,17 @@ Added `tests/referral-v3-settlement-plan.test.ts` covering:
 - rejection of an unknown weighting version.
 
 This is still planner-level version binding only. The V3 planner has not been connected to a database writer, and no order/allocation/reward row currently persists this version. It is not evidence that V3 is the active settlement path. Exact-head CI is pending until the latest commit is checked.
+
+
+## 12. Version dispatch in the existing V2 planning layer — 2026-11-07
+
+The active legacy settlement planning layer is now prepared for an explicit algorithm version without changing its current behavior:
+
+- `buildReferralSettlementPlan` remains a compatibility entry point pinned to historical v1.
+- `buildVersionedReferralSettlementPlan` requires an explicit persisted weighting version and returns it with the plan.
+- `buildVerifiedReferralAttributionPlan` remains pinned to v1 for existing API callers.
+- `buildVersionedVerifiedReferralAttributionPlan` accepts the explicit version, retains the same verified ancestry and horizontal journey evidence rules, and delegates to the versioned settlement planner.
+
+Tests now verify that the same three-account ancestry produces v1 `10/20/40` and v2 `40/20/10` for a 70-minor-unit pool. The active API still calls the compatibility entry point, so it continues to use v1 until the order snapshot is implemented and propagated. No caller silently switches to v2.
+
+Exact CircleCI verification succeeded for the versioned settlement-plan commit `4c8f9828d7e7a2bc60a6e82c48e1f404ee89d1d6`, attribution dispatch commit `3b89c12dbf42746e959de8e0e4b96201e8d7ae12`, and test commit `ec89b8972b1713d0251cfe2c0d094448f7654006`.
