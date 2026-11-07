@@ -54,6 +54,68 @@ async function readBack(
     && JSON.stringify(response.results[0]) === JSON.stringify(expected);
 }
 
+export type ReferralV3EvidenceSnapshotInsertPlan = {
+  sql: string;
+  values: readonly unknown[];
+  expected: SnapshotRow;
+};
+
+/**
+ * Build the immutable evidence INSERT without executing it. The live fulfillment
+ * transaction can append this prepared statement to its existing D1 batch; this
+ * helper deliberately performs no reads, writes, or nested batch calls.
+ */
+export async function buildReferralV3EvidenceSnapshotInsertPlan(
+  enrollmentId: string,
+  evidence: ReferralV3FulfillmentEvidenceSnapshot,
+): Promise<ReferralV3EvidenceSnapshotInsertPlan | null> {
+  if (!clean(enrollmentId) || evidence.status !== "resolved"
+    || !clean(evidence.orderId) || !clean(evidence.allocationId)
+    || !clean(evidence.merchantId) || !clean(evidence.customerId)
+    || !evidence.snapshot || evidence.snapshot.orderId !== evidence.orderId
+    || evidence.snapshot.ruleVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
+    || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)) return null;
+  const validatedSnapshot = validateReferralV3OrderEvidence({
+    orderId: evidence.orderId,
+    merchantId: evidence.merchantId,
+    customerId: evidence.customerId,
+    verticalMerchant: evidence.snapshot.evidence.verticalMerchant,
+    verticalCustomer: evidence.snapshot.evidence.verticalCustomer,
+    horizontalMerchant: evidence.snapshot.evidence.horizontalMerchant,
+  });
+  if (validatedSnapshot.snapshotCanonicalMaterial !== evidence.snapshot.snapshotCanonicalMaterial
+    || await digestReferralV3OrderEvidenceSnapshot(validatedSnapshot) !== evidence.snapshotDigest) return null;
+  const snapshotJson = JSON.stringify({
+    ruleVersion: validatedSnapshot.ruleVersion,
+    orderId: evidence.orderId,
+    merchantId: evidence.merchantId,
+    customerId: evidence.customerId,
+    evidence: validatedSnapshot.evidence,
+  });
+  const expected: SnapshotRow = {
+    id: `referral-v3-evidence:${evidence.allocationId}`,
+    enrollment_id: enrollmentId,
+    allocation_id: evidence.allocationId,
+    order_id: evidence.orderId,
+    merchant_id: evidence.merchantId,
+    customer_user_id: evidence.customerId,
+    policy_version: validatedSnapshot.ruleVersion,
+    snapshot_json: snapshotJson,
+    snapshot_sha256: await sha256Hex(snapshotJson),
+    idempotency_key: `referral-v3-evidence:${evidence.allocationId}`,
+  };
+  return {
+    sql: `INSERT INTO commission_referral_v3_evidence_snapshots(
+      id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,
+      policy_version,snapshot_json,snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    values: [expected.id, expected.enrollment_id, expected.allocation_id, expected.order_id,
+      expected.merchant_id, expected.customer_user_id, expected.policy_version,
+      expected.snapshot_json, expected.snapshot_sha256, expected.idempotency_key],
+    expected,
+  };
+}
+
 /** Persist one immutable, fulfilled-order evidence snapshot; this never settles or moves funds. */
 export async function persistReferralV3EvidenceSnapshot(
   db: ReferralV3EvidenceSnapshotWriterDb,
@@ -62,45 +124,9 @@ export async function persistReferralV3EvidenceSnapshot(
 ): Promise<{ ok: true; repeated: boolean; snapshotId: string; snapshotSha256: string } | { ok: false; reason: "evidence_unverified" }> {
   let expectedRow: SnapshotRow | null = null;
   try {
-    if (!clean(enrollmentId) || (evidence.status !== "resolved" && evidence.status !== "unverified")
-      || !clean(evidence.orderId) || !clean(evidence.allocationId)
-      || !clean(evidence.merchantId) || !clean(evidence.customerId)
-      || !evidence.snapshot || evidence.snapshot.orderId !== evidence.orderId
-      || evidence.snapshot.ruleVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
-      || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)) {
-      return { ok: false, reason: "evidence_unverified" };
-    }
-    const validatedSnapshot = validateReferralV3OrderEvidence({
-      orderId: evidence.orderId,
-      merchantId: evidence.merchantId,
-      customerId: evidence.customerId,
-      verticalMerchant: evidence.snapshot.evidence.verticalMerchant,
-      verticalCustomer: evidence.snapshot.evidence.verticalCustomer,
-      horizontalMerchant: evidence.snapshot.evidence.horizontalMerchant,
-    });
-    if (validatedSnapshot.snapshotCanonicalMaterial !== evidence.snapshot.snapshotCanonicalMaterial
-      || await digestReferralV3OrderEvidenceSnapshot(validatedSnapshot) !== evidence.snapshotDigest) {
-      return { ok: false, reason: "evidence_unverified" };
-    }
-    const snapshotJson = JSON.stringify({
-      ruleVersion: validatedSnapshot.ruleVersion,
-      orderId: evidence.orderId,
-      merchantId: evidence.merchantId,
-      customerId: evidence.customerId,
-      evidence: validatedSnapshot.evidence,
-    });
-    const expected: SnapshotRow = {
-      id: `referral-v3-evidence:${evidence.allocationId}`,
-      enrollment_id: enrollmentId,
-      allocation_id: evidence.allocationId,
-      order_id: evidence.orderId,
-      merchant_id: evidence.merchantId,
-      customer_user_id: evidence.customerId,
-      policy_version: validatedSnapshot.ruleVersion,
-      snapshot_json: snapshotJson,
-      snapshot_sha256: await sha256Hex(snapshotJson),
-      idempotency_key: `referral-v3-evidence:${evidence.allocationId}`,
-    };
+    const plan = await buildReferralV3EvidenceSnapshotInsertPlan(enrollmentId, evidence);
+    if (!plan) return { ok: false, reason: "evidence_unverified" };
+    const expected = plan.expected;
     expectedRow = expected;
     if (await readBack(db, expected)) {
       return { ok: true, repeated: true, snapshotId: expected.id, snapshotSha256: expected.snapshot_sha256 };
@@ -109,16 +135,7 @@ export async function persistReferralV3EvidenceSnapshot(
       "SELECT id FROM commission_referral_v3_evidence_snapshots WHERE idempotency_key=? LIMIT 2",
     ).bind(expected.idempotency_key).all<{ id: string }>();
     if (existing.results?.length) return { ok: false, reason: "evidence_unverified" };
-    await db.batch([db.prepare(`
-      INSERT INTO commission_referral_v3_evidence_snapshots(
-        id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,
-        policy_version,snapshot_json,snapshot_sha256,idempotency_key
-      ) VALUES (?,?,?,?,?,?,?,?,?,?)
-    `).bind(
-      expected.id, expected.enrollment_id, expected.allocation_id, expected.order_id,
-      expected.merchant_id, expected.customer_user_id, expected.policy_version,
-      expected.snapshot_json, expected.snapshot_sha256, expected.idempotency_key,
-    )]);
+    await db.batch([db.prepare(plan.sql).bind(...plan.values)]);
     return await readBack(db, expected)
       ? { ok: true, repeated: false, snapshotId: expected.id, snapshotSha256: expected.snapshot_sha256 }
       : { ok: false, reason: "evidence_unverified" };
