@@ -79,3 +79,14 @@ Do not overload the V2 header or reclassification table. A separately versioned 
 ## Evidence boundary and next step
 
 This document is based on inspection of migrations 0103, 0121, 0122, 0123, 0155–0157, and 0161. It does not claim a populated production D1 state was queried. The next safe step is a complete machine-generated schema/trigger inventory from a disposable database after the full ordered migration chain, followed by populated fixture design. Only then should a unique migration number and V3 schema be authored.
+
+
+## Implementation status update — migration 0162
+
+The stockout episode and explicit restock foundation is implemented. Migration 0162 creates merchant-level episodes keyed by merchant + verified canonical product, and an immutable restock-event ledger. Episodes open only when aggregate non-deleted inventory for that merchant/product transitions from positive to zero. Existing zero-stock merchant/product pairs with at least three fulfilled sales are backfilled as one rollout episode; this establishes a fresh allowance boundary without fabricating prior entitlement events.
+
+Explicit merchant restock and adding a new listing with positive stock record restock evidence and close the current episode. Cancellation stock restoration does not close the episode. Route creation, candidate discovery, and journey route selection now require an open merchant-level episode and zero aggregate inventory across the merchant's non-deleted listings for the exact canonical product.
+
+The restock API is implemented with merchant ownership, positive bounded quantities, safe-integer checks, idempotent replay, and atomic stock/event writes. D1 smoke checks include the new tables and guard triggers. Exact branch head 96354329eed255292e2742fcea3e6ab59bb4efe6 passed CircleCI verify.
+
+Still not implemented: per-order horizontal eligibility snapshots, the append-only three-entitlement counter, and integration into the V3 horizontal reward ledger. The pure eligibility evaluator and beneficiary filter are not yet wired into the fulfillment/settlement path. No reserve release, payout, production migration, merge, or deployment.
