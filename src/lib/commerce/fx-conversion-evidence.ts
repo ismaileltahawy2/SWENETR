@@ -1,3 +1,10 @@
+/**
+ * @deprecated Legacy financial FX evidence selector, including gold and cross-rate
+ * paths. It is not an approved customer-display quote contract and must not be
+ * connected to production commerce or financial flows. Current policy allows only
+ * a future isolated, rights-cleared direct provider pair for indicative product
+ * display. Retained for historical tests only.
+ */
 import { isFxQuoteFresh, type FxQuoteFreshnessInput } from "./fx-quote-freshness";
 import {
   selectFxConversionMethod,
