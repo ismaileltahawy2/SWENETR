@@ -4164,4 +4164,4 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 
 - [x] Added `tests/referral-v3-mechanism-matrix.test.ts` to exercise all nine broad vertical/horizontal evidence combinations in both minor currency units and TAHAWY, including exact transfer direction and 20-unit conservation.
-- [ ] Exact-head CircleCI verification for matrix test commit `f1edd33d9aadc8d067b8987b1cce7a587a8174b5` is pending; do not mark the new matrix test verified until the status resolves.
+- [x] CircleCI `ci/circleci: verify` passed for matrix test commit `f1edd33d9aadc8d067b8987b1cce7a587a8174b5`; this verifies the nine-case minor/TAHAWY resolver matrix. The subsequent documentation-only head is awaiting its own status.
