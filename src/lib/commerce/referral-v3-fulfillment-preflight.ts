@@ -138,12 +138,14 @@ export async function loadReferralV3FulfillmentPreflight(
           edgeIdsRootToLeaf: verticalMerchant.edgeIdsRootToLeaf,
           beneficiaryIdsRootToLeaf: verticalMerchant.beneficiaryIdsRootToLeaf,
           ruleVersions: verticalMerchant.ruleVersions,
+          edgeFactsRootToLeaf: verticalMerchant.edgeFactsRootToLeaf,
         },
         verticalCustomer: verticalCustomer ? {
           ...evidence.verticalCustomer,
           edgeIdsRootToLeaf: verticalCustomer.edgeIdsRootToLeaf,
           beneficiaryIdsRootToLeaf: verticalCustomer.beneficiaryIdsRootToLeaf,
           ruleVersions: verticalCustomer.ruleVersions,
+          edgeFactsRootToLeaf: verticalCustomer.edgeFactsRootToLeaf,
         } : evidence.verticalCustomer,
         horizontalMerchant: {
           ...evidence.horizontalMerchant,
