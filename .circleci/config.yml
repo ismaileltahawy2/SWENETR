@@ -75,8 +75,8 @@ jobs:
           path: test-results/cbe-worker-access.json
           destination: cbe-worker-access.json
       - store_artifacts:
-          path: test-results/cbe-official-page.raw.html
-          destination: cbe-official-page.raw.html
+          path: test-results/cbe-official-page.tables.html
+          destination: cbe-official-page.tables.html
       - run:
           name: Build production bundle
           command: bun run build
