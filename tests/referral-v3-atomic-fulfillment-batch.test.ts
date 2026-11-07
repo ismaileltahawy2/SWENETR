@@ -7,7 +7,7 @@ import type { ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/r
 function setup(){
   const sqlite=new Database(":memory:");
   sqlite.exec("CREATE TABLE allocations(id TEXT PRIMARY KEY); CREATE TABLE enrollments(id TEXT PRIMARY KEY); CREATE TABLE pre_writes(id TEXT); CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE post_writes(id TEXT); CREATE TABLE evidence_snapshots(id TEXT PRIMARY KEY); CREATE TABLE guards(id TEXT NOT NULL); INSERT INTO orders VALUES ('order-1','accepted');");
-  const db={prepare(sql:string){return{bind(...values:unknown[]){return{sql,values};}};}};
+  const db={prepare(sql:string){const bind=(...values:unknown[])=>({sql,values,bind});return{bind};}};
   return {sqlite,db};
 }
 function plans(){
@@ -34,7 +34,7 @@ function plans(){
   } as unknown as ReferralV3EvidenceSnapshotInsertPlan;
   return {enrollment,evidenceSnapshot};
 }
-function statement(sql:string,values:unknown[]=[]){return{sql,values};}
+function statement(db:ReturnType<typeof setup>["db"],sql:string,values:unknown[]=[]){return db.prepare(sql).bind(...values) as unknown as {sql:string;values:unknown[]};}
 function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}>){
   sqlite.transaction(()=>{
     for(const item of statements) sqlite.query(item.sql).run(...item.values as never[]);
@@ -43,19 +43,19 @@ function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}
 function build(db:ReturnType<typeof setup>["db"],failLast=false){
   const {enrollment,evidenceSnapshot}=plans();
   return buildReferralV3AtomicFulfillmentBatch(db,{
-    allocationInsert:statement("INSERT INTO allocations VALUES (?)",["allocation-1"]),
+    allocationInsert:statement(db,"INSERT INTO allocations VALUES (?)",["allocation-1"]),
     enrollment,
-    preTransitionStatements:[statement("INSERT INTO pre_writes VALUES (?)",["decision-1"])],
-    fulfillmentTransition:statement("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'",["order-1"]),
-    postTransitionStatements:[statement("INSERT INTO post_writes VALUES (?)",["route-evidence-1"])],
+    preTransitionStatements:[statement(db,"INSERT INTO pre_writes VALUES (?)",["decision-1"])],
+    fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'",["order-1"]),
+    postTransitionStatements:[statement(db,"INSERT INTO post_writes VALUES (?)",["route-evidence-1"])],
     evidenceSnapshot,
     batchGuards:{
-      verticalAncestry:statement("INSERT INTO guards VALUES (?)",["vertical"]),
-      horizontalRoute:statement("INSERT INTO guards VALUES (?)",["route"]),
-      horizontalEligibility:statement("INSERT INTO guards VALUES (?)",["eligibility"]),
+      verticalAncestry:statement(db,"INSERT INTO guards VALUES (?)",["vertical"]),
+      horizontalRoute:statement(db,"INSERT INTO guards VALUES (?)",["route"]),
+      horizontalEligibility:statement(db,"INSERT INTO guards VALUES (?)",["eligibility"]),
       terminalInvariant:failLast
-        ? statement("INSERT INTO guards VALUES (NULL)")
-        : statement("INSERT INTO guards VALUES (?)",["terminal"]),
+        ? statement(db,"INSERT INTO guards VALUES (NULL)")
+        : statement(db,"INSERT INTO guards VALUES (?)",["terminal"]),
     },
   }) as unknown as Array<{sql:string;values:unknown[]}>;
 }
@@ -88,13 +88,13 @@ test("V3 atomic composer rejects mismatched enrollment and evidence identities",
     const {enrollment,evidenceSnapshot}=plans();
     const invalid={...evidenceSnapshot,expected:{...evidenceSnapshot.expected,enrollment_id:"other-enrollment"}};
     const result=buildReferralV3AtomicFulfillmentBatch(db,{
-      allocationInsert:statement("INSERT INTO allocations VALUES (?)",["allocation-1"]),
+      allocationInsert:statement(db,"INSERT INTO allocations VALUES (?)",["allocation-1"]),
       enrollment,preTransitionStatements:[],
-      fulfillmentTransition:statement("UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
+      fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
       postTransitionStatements:[],evidenceSnapshot:invalid,
       batchGuards:{
-        verticalAncestry:statement("SELECT 1"),horizontalRoute:statement("SELECT 1"),
-        horizontalEligibility:statement("SELECT 1"),terminalInvariant:statement("SELECT 1"),
+        verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
       },
     });
     expect(result).toBeNull();
