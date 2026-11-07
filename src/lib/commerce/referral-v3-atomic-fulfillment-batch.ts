@@ -7,6 +7,9 @@ export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statem
 const cleanIdentity = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.trim() === value;
 
+const isStatement = (value: unknown): value is D1Statement =>
+  typeof value === "object" && value !== null && typeof (value as D1Statement).bind === "function";
+
 /**
  * Compose the V3 enrollment and evidence writes around the existing fulfillment
  * transition without executing the batch. Enrollment is inserted while the
@@ -37,11 +40,16 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || !cleanIdentity(allocationInsert.expected?.order_id)
     || allocationInsert.values[0] !== allocationInsert.expected.id
     || allocationInsert.values[1] !== allocationInsert.expected.order_id
-    || !fulfillmentTransition
-    || !Array.isArray(preTransitionStatements) || !Array.isArray(postTransitionStatements)
-    || !batchGuards?.verticalAncestry || !batchGuards.horizontalRoute
-    || !batchGuards.horizontalEligibility || !batchGuards.terminalInvariant
+    || !isStatement(fulfillmentTransition)
+    || !Array.isArray(preTransitionStatements) || !preTransitionStatements.every(isStatement)
+    || !Array.isArray(postTransitionStatements) || !postTransitionStatements.every(isStatement)
+    || !isStatement(batchGuards?.verticalAncestry) || !isStatement(batchGuards?.horizontalRoute)
+    || !isStatement(batchGuards?.horizontalEligibility) || !isStatement(batchGuards?.terminalInvariant)
     || !enrollment || !evidenceSnapshot
+    || !cleanIdentity(enrollment.sql) || !Array.isArray(enrollment.values)
+    || !enrollment.expected || !cleanIdentity(enrollment.expected.id)
+    || !evidenceSnapshot.expected || !cleanIdentity(evidenceSnapshot.expected.id)
+    || !cleanIdentity(evidenceSnapshot.sql) || !Array.isArray(evidenceSnapshot.values)
     || allocationInsert.expected.id !== enrollment.expected.allocation_id
     || allocationInsert.expected.order_id !== enrollment.expected.order_id
     || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
