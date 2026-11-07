@@ -3476,3 +3476,16 @@ All four changes are documentation-only. No financial logic, schema, ledger, pro
 - [x] Comment-only deprecation commits passed CircleCI `ci/circleci: verify`: `8f2debe4074b32cc7d1228b425622f98f148f240` (https://app.circleci.com/workflow/02428148-bef7-49ee-9b13-e1b94543e907/job/34e2ce60-d7f1-410d-9320-c02bea48720c), `0817e4501cc871aa9a295b2e86e32027a08e1a2d` (https://app.circleci.com/workflow/5698468f-5299-47e5-99a2-d22e095f0fa7/job/c5c160bc-0f6c-413a-b0e6-5479279b5b79), `92fa5224e5b714705e00143c24a196539a487f2d` (https://app.circleci.com/workflow/7163f397-6087-4292-bc21-09cca72c06db/job/9dafe347-eb23-4957-98d3-d1504f839d4e), `835665a81a6f11f3709f7c2ad4819fa955a00599` (https://app.circleci.com/workflow/0e4585a5-250e-41e7-a81f-651ccbaaaea2/job/834ab93a-9a5c-4430-be65-218f845ccad6), `12ef31a8e1e2687fa306c54a0212c4341409c309` (https://app.circleci.com/workflow/e8615ca1-e70a-4f13-ba33-812cb86d8628/job/b0d4cc1e-23dc-4750-98cd-6723688b380e), and corrective type-declaration restoration `ada13bacac76047135257ef717f68a9800305ca2` (https://app.circleci.com/workflow/5e0afed3-684f-425a-acd7-add47bdd2572/job/229f93fc-4e0c-44d8-afa9-606c987c6997).
 
 No runtime selector behavior was changed; no local Bun run, full-repository static audit, production D1 acceptance, or deployment is claimed.
+
+
+### CBE selected as preferred EGP display-reference source — 2026-11-07
+
+- [x] Recorded the owner's direction to prefer the Central Bank of Egypt's own Official Exchange Rates series for the EGP leg of indicative product-price display when the customer explicitly selects EGP.
+- [x] Kept Official Exchange Rates distinct from Average Client Rate in EGP; no synthetic midpoint, inverse quote, non-EGP cross-rate, EUR/USD pivot, or gold bridge is authorized. The buy/sell-side display convention remains unresolved and must be decided before showing a converted amount.
+- [x] Recorded CBE publication date separately from retrieval time and the IMF metadata's description of daily publication around 14:00 Cairo time as reference context, not an API/SLA or licence guarantee.
+- [x] Kept automated ingestion, scraping, caching, and commercial/public redistribution blocked pending written permission or qualified legal clearance and a verified permitted access method.
+- [x] Confirmed this is documentation-only: no provider client, worker, API key, cache, migration, preference field, quote, product/order capability, or financial behavior was activated. Existing EGP-only transaction guards remain.
+
+References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates ; https://www.cbe.org.eg/en/disclaimer ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
+
+No local Bun tests or production ingestion tests are claimed. The resulting documentation commits require exact-head CircleCI verification.
