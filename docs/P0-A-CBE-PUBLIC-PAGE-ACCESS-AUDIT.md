@@ -90,3 +90,16 @@ Disposition:
 - The implementation gate remains an ordinary direct GET to the canonical public CBE page from a supported Cloudflare Worker-compatible environment, with bounded response handling and strict validation. If that cannot be executed without bypassing origin controls, preserve original-price-only display and escalate the technical blocker rather than route around it.
 
 This search changed no runtime code, dependency, secret, schema, migration, cache, UI, financial path, or deployment.
+
+
+## 10. Existing local Workerd diagnostic is not a CBE network probe — 2026-11-07
+
+A source review found an existing diagnostic pair:
+- `scripts/check-currency-precision-runtime.mjs`
+- `scripts/currency-precision-worker-probe.mjs`
+
+The script starts Wrangler local dev with a dedicated probe entry and compares Bun versus local Workerd `Intl.NumberFormat` currency precision against a small regression vector. The probe handler only returns runtime version metadata and the precision cases. It does not issue an outbound request to CBE, inspect HTTP response headers, parse the CBE HTML table, or validate network reachability.
+
+Therefore, the existence of this local Workerd harness must not be reported as evidence that the CBE page is reachable from Workerd or from Cloudflare's deployed runtime. It may provide a useful execution pattern for an isolated diagnostic, but the CBE test must remain a distinct, opt-in network test with explicit origin access and no production schedule. The configured compatibility date is 2026-10-12 with `nodejs_compat`; any diagnostic must be tested against this project's actual configuration and remain server-side.
+
+No code or test was added or run in this review.
