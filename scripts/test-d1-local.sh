@@ -280,6 +280,10 @@ printf '%s' "$V3_ENROLLMENT_TRIGGER_SQL" | grep -Fq 'commission_referral_v3_poli
 
 V3_RESERVE_UPDATE_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_locks_legacy_referral_reserve_update';")"
 printf '%s\n' "$V3_RESERVE_UPDATE_TRIGGER_SQL"
+printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'OLD.allocation_id' || {
+  echo "D1 smoke check failed: referral reserve move guard does not protect the source allocation" >&2
+  exit 1
+}
 printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'NEW.allocation_id' || {
   echo "D1 smoke check failed: referral reserve move guard does not protect the destination allocation" >&2
   exit 1
