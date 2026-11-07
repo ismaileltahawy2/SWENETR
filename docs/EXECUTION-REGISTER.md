@@ -3689,3 +3689,5 @@ No payout, reserve release, production data, migration, or deployment was change
 - [ ] Production Cloudflare egress, authentic fixture/parser, source freshness, and commercial/legal interpretation remain separate gates.
 
 Audit details: `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
+
+- [x] Tightened the CBE diagnostic acceptance condition: the final redirected host must be exactly `www.cbe.org.eg`; third-party redirect destinations fail the probe.
