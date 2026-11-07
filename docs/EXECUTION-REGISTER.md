@@ -4075,3 +4075,13 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] The reader produces a validated three-path canonical snapshot/digest or remains unverified; it is read-only.
 - [x] Exact commit `6aa9659abc2accd27e1b9e8468111c24b8edf76b` passed CircleCI.
 - [ ] It is not connected to the active commerce API and does not persist the snapshot or activate V3 financial settlement.
+
+
+### V3 full-chain schema dependency inventory — 2026-11-07
+
+- [x] Added `tests/referral-v3-schema-dependency-inventory.test.ts`, which applies the complete ordered migration directory to disposable in-memory SQLite and asserts the V2 settlement/reclassification contract, reserve-balance view, reward/surplus gates, immutable referral-channel and tree-rule snapshots, and horizontal eligibility dependencies remain present.
+- [x] The test explicitly asserts that the legacy V2 settlement/reclassification tables do not already contain V3 policy/mechanism/subpath columns; V3 must be additive and separately versioned.
+- [x] Updated `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md` with the inspected dependency groups and the V3 pool-mapping acceptance gate.
+- [ ] Exact-head CircleCI result for commit `ee56342cac2b54e8bfe3ee2908d2ad3fae6b51a5` was pending at the last status poll. Do not mark this test passed until the exact-head status is successful.
+- [ ] Before any V3 writer or migration, resolve the arithmetic truth table across vertical merchant, vertical customer, and horizontal merchant evidence states. Prove the approved 10% customer-path / 10% merchant-path rule and full 20% referral conservation for all present/absent/unverified combinations; do not silently change the pure planner's current pool mapping.
+- [ ] Remaining: populated disposable-D1 fulfillment/settlement acceptance, merchant registration-edge role-at-creation provenance decision, separate V3 line ledger and net-reserve guards, atomic commit/read-back. No reserve release, payout, production migration, merge, or deployment.
