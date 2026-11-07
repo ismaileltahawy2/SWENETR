@@ -4170,3 +4170,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 ### Supersession note — broad referral mechanism transfer and V3 path model — 2026-11-07
 
 The earlier 2026-11-05 four-subpath note above is retained as historical context, not as the current V3 path contract. The current V3 contract has exactly three evidence paths: vertical merchant registration ancestry, vertical customer registration ancestry, and horizontal merchant stockout-reroute journey. There is no horizontal-customer reward path. The 2026-11-07 owner-approved broad-mechanism rule transfers the complete immutable source component of an authoritatively absent mechanism to the sole remaining mechanism; the source components remain the existing referral-tree 20% and transaction-referral 20% under the unchanged 50/20/20/10 split. Unverified remains held; both absent source components remain separately identified in Budget Surplus. See `docs/P1-REFERRAL-V3-PERSISTENCE-AND-SETTLEMENT-SCHEMA.md` and `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`.
+
+
+### Source-component percentage reconciliation — 2026-11-07
+
+- [x] Cross-checked the approved transfer behavior against the immutable commission allocation schema and V3 persistence design. The two source components are the existing referral-tree 20% and transaction-referral 20% of commission, aggregating to 40%; V3 transfers the complete absent source component rather than redefining the commission split.
+- [x] Corrected the V3 migration inventory, execution register, and V3 persistence design to remove the ambiguous 10%/20% shorthand and state the exact source-component mapping.
+- [x] Preserved the historical 2026-11-05 four-subpath note as historical context and added an explicit supersession note: current V3 has merchant/customer vertical paths and merchant-only horizontal path.
+- [x] CI passed for the matrix test commit `f1edd33d9aadc8d067b8987b1cce7a587a8174b5` and subsequent policy/inventory correction commits `71cfdd1caf566adc70be5457199d9127e6630292` and `bba91a0ea344860be0f97ce83981bc8c5e4b2c16`.
+- [ ] Latest design-wording correction commit `c641d13de0997d91c3d01ead0076640ee4de6da8` has CircleCI pending at last poll.
