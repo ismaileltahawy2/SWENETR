@@ -85,3 +85,9 @@ This remains a pure payload builder plus schema guard. It does not write to D1, 
 The V3 settlement header now requires a unique foreign-key reference to the allocation's existing referral reserve. Its insert guard accepts only the full, still-reserved held_for_review referral reserve whose amount exactly equals the two original minor-unit pools and the allocation's aggregate referral share. It also rejects an allocation already present in the legacy V2 settlement or reserve-reclassification ledgers, preventing a second settlement path from claiming a reserve already processed by V2. The plan JSON must repeat the exact reserve identity.
 
 This binds the V3 plan ledger to an untouched held reserve but does not consume, reclassify, release, or pay that reserve. Existing V2 settlement behavior remains unchanged.
+
+### Atomic V3 settlement-plan writer — 2026-11-07
+
+A dedicated V3 plan writer now persists only the isolated V3 settlement header, optional transfer row, and source-aware plan lines. It validates canonical plan JSON and SHA-256, all four original source-pool totals (safe integer minor units and exact BigInt TAHAWY), transfer direction and amount, line identity, and independent source-origin mapping before writing. It uses one D1 batch for header + transfer + lines + commit transition, then reads back and compares the exact committed header and every row. Same-key retries are idempotent; a lost batch acknowledgement is resolved only when exact committed readback succeeds. Any mismatch or incomplete write fails closed.
+
+The writer does not create V1/V2 reward rows, does not reclassify or release the held reserve, and is not called from live fulfillment. The reserve remains reserved after a V3 plan commit. Full populated production-equivalent integration, concurrent writer races, reserve reclassification, and activation remain separate gates.
