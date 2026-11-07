@@ -59,6 +59,7 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || !Number.isSafeInteger(enrollment.expected.horizontal_source_pool_minor)
     || enrollment.expected.horizontal_source_pool_minor < 0
     || !Number.isSafeInteger(enrollment.expected.vertical_source_pool_minor + enrollment.expected.horizontal_source_pool_minor)
+    || enrollment.expected.vertical_source_pool_minor + enrollment.expected.horizontal_source_pool_minor <= 0
     || !/^(0|[1-9][0-9]*)$/.test(enrollment.expected.vertical_source_pool_tahawy)
     || !/^(0|[1-9][0-9]*)$/.test(enrollment.expected.horizontal_source_pool_tahawy)
     || (enrollment.expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V1
