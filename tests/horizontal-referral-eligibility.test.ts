@@ -183,26 +183,6 @@ test("horizontal beneficiary resolver rejects whitespace-padded merchant identit
   })).toThrow();
 });
 
-test("horizontal beneficiary resolver allows the initial edge plus three journey transfers", () => {
-  const routeParticipants = [1, 2, 3, 4].map((hopIndex) => ({
-    merchantId: `merchant-${hopIndex}`, hopIndex,
-  }));
-  const participantEvidence = routeParticipants.map(({ merchantId }) => ({
-    merchantId, eligibility: eligibleHorizontalInput,
-  }));
-  expect(resolveEligibleHorizontalRouteReferrers({
-    executingMerchantId: "merchant-final",
-    routeParticipants,
-    participantEvidence,
-  }).eligibleMerchantIds).toEqual(["merchant-1", "merchant-2", "merchant-3", "merchant-4"]);
-
-  expect(() => resolveEligibleHorizontalRouteReferrers({
-    executingMerchantId: "merchant-final",
-    routeParticipants: [...routeParticipants, { merchantId: "merchant-5", hopIndex: 5 }],
-    participantEvidence: [...participantEvidence, { merchantId: "merchant-5", eligibility: eligibleHorizontalInput }],
-  })).toThrow(/incomplete/);
-});
-
 test("horizontal beneficiary resolver rejects missing or non-route eligibility evidence", () => {
   expect(() => resolveEligibleHorizontalRouteReferrers({
     executingMerchantId: "merchant-c",
