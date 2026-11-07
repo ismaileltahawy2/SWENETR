@@ -126,7 +126,7 @@ test("batch ancestry guard aborts if an edge changes after accepted-order prefli
 test("batch ancestry guard aborts if a new ancestor is attached to a captured root", () => {
   const { sqlite, adapter } = createDb();
   try {
-    sqlite.query(`
+    sqlite.exec(`
       INSERT INTO users VALUES ('late-parent','merchant');
       INSERT INTO referral_tree_edges VALUES
         ('late-edge','late-parent','merchant-root','verified','tree-v2','merchant','merchant');
@@ -151,7 +151,7 @@ test("batch ancestry guard proves absence only while the subject still has no pa
       customer: { role: "customer", subjectId: "customer-leaf", result: customer },
     })!;
     expect(() => runGuard(sqlite, statement)).not.toThrow();
-    sqlite.query(`
+    sqlite.exec(`
       INSERT INTO users VALUES ('late-parent','merchant');
       INSERT INTO referral_tree_edges VALUES
         ('late-edge','late-parent','merchant-leaf','verified','tree-v2','merchant','merchant');
