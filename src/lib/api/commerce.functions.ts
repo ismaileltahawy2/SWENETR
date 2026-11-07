@@ -1136,10 +1136,12 @@ async function loadReferralSettlementPreviewEvidence(
   const source = await db.prepare(`
     SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,o.commission_basis_minor,
+      o.referral_tree_rule_version AS order_referral_tree_rule_version,
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.idempotency_key,a.currency AS allocation_currency,
       a.gross_minor,a.commission_minor,a.project_share_minor,a.association_pool_minor,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
       a.project_share_tahawy,a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.association_share_tahawy,a.rule_version,a.commission_rate_rule_version,a.referral_channel_rule_version,
+      a.referral_tree_rule_version AS allocation_referral_tree_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count,
       (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id) AS component_accrual_count,
       (SELECT COUNT(*) FROM referral_tree_rewards rr WHERE rr.allocation_id=a.id) AS existing_tree_reward_count,
@@ -1156,13 +1158,17 @@ async function loadReferralSettlementPreviewEvidence(
     WHERE o.id=?
   `).bind(orderId).first<{
     order_id:string;order_product_id:string;order_canonical_product_id:string|null;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
-    order_currency:string;commission_basis_minor:number;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
+    order_currency:string;commission_basis_minor:number;order_referral_tree_rule_version:string;allocation_referral_tree_rule_version:string|null;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
     transaction_referral_share_tahawy:string|null;association_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;referral_channel_rule_version:string|null;allocation_count:number;component_accrual_count:number;existing_tree_reward_count:number;existing_transaction_reward_count:number;existing_referral_surplus_count:number;existing_referral_tahawy_surplus_count:number;existing_referral_settlement_count:number;existing_referral_reclassification_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
+  if (!["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(source.order_referral_tree_rule_version)
+    || source.allocation_referral_tree_rule_version !== source.order_referral_tree_rule_version) {
+    return { ok:false as const,reason:"allocation_mismatch" as const };
+  }
   if (source.allocation_count !== 1 || !source.allocation_id) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
   }
@@ -1357,11 +1363,13 @@ async function loadReferralSettlementPreviewEvidence(
     allocationReferralShareMinor:source.referral_share_minor ?? -1,
     referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
     transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
+    treeWeightingRuleVersion:source.order_referral_tree_rule_version as RegistrationTreeRuleVersion,
     ancestry,fulfilledJourneyHops,
   };
   const evidence = {
     order:{id:source.order_id,status:source.order_status,customerUserId:source.customer_user_id,
-      executingMerchantId:source.executing_merchant_id,currency:source.order_currency},
+      executingMerchantId:source.executing_merchant_id,currency:source.order_currency,
+      referralTreeRuleVersion:source.order_referral_tree_rule_version},
     allocation:{id:source.allocation_id,orderId:source.allocation_order_id ?? "",currency:source.allocation_currency ?? "",
       projectShareMinor:source.project_share_minor ?? -1,
       referralShareMinor:source.referral_share_minor ?? -1,referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
@@ -1371,7 +1379,8 @@ async function loadReferralSettlementPreviewEvidence(
       referralTreeShareTahawy:source.referral_tree_share_tahawy ?? "",
       transactionReferralShareTahawy:source.transaction_referral_share_tahawy ?? "",
       associationShareTahawy:source.association_share_tahawy ?? "",
-      ruleVersion:source.rule_version ?? ""},
+      ruleVersion:source.rule_version ?? "",
+      referralTreeRuleVersion:source.allocation_referral_tree_rule_version ?? ""},
     componentAccruals:accrualRows.map(x=>({
       componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
       status:x.status,amountTahawy:x.amount_tahawy,idempotencyKey:x.idempotency_key,ruleVersion:x.rule_version,
@@ -1393,7 +1402,7 @@ async function loadReferralSettlementPreviewEvidence(
     return { ok:false as const,reason:"unsupported_rule_version" as const };
   }
   try {
-    const plan = buildVerifiedReferralAttributionPlan(attribution);
+    const plan = buildVersionedVerifiedReferralAttributionPlan(attribution);
     // Tree weights are BigInt in the pure arithmetic layer; convert them before
     // hashing or returning the Worker RPC payload, both of which require JSON-safe values.
     const serializableTreeRewards = plan.treeRewards.map(({ weight, ...reward }) => ({
