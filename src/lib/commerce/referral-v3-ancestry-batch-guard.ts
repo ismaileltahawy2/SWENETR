@@ -45,7 +45,7 @@ export function buildReferralV3RoleAncestryBatchGuard(
     merchant: RolePath;
     customer: RolePath;
   },
-): D1Statement | null {
+): ReferralV3AncestryGuardStatement | null {
   const { orderId, merchantId, customerId, actorId, guardId, merchant, customer } = input;
   if (![orderId, merchantId, customerId, actorId, guardId,
     merchant.subjectId, customer.subjectId].every(clean)
