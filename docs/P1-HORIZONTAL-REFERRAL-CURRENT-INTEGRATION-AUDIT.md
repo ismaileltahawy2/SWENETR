@@ -72,3 +72,12 @@
 
 - Exact audited branch head: `a9c8e3c71ae3ce86663e736379a2cc6127be520d`.
 - CircleCI exact-head status: success. The first status poll reported failure; a later exact-SHA refresh reported success. The failing step log was not available, so no cause is inferred.
+
+
+## Database guard acceptance update — 2026-11-07
+
+- Added `tests/horizontal-referral-eligibility-ledger-guards.test.ts`, an isolated SQLite harness that applies migrations 0163/0164 and exercises the actual decision-table insert trigger.
+- It proves three sequential eligible episode entitlements are accepted; the fourth is persisted as ineligible with no entitlement sequence; a stale competing count cannot claim an already-consumed sequence and its order transition rolls back; replay cannot create a second decision; and a new episode restarts at sequence 1.
+- The harness is a focused migration-trigger test, not a full populated D1 integration test or proof of production concurrency behavior.
+- The new test exposed a stale `intent.session_id` reference in migration 0164; the route-intent schema uses `journey_id`. The guard now joins `session.id=intent.journey_id`.
+- Exact branch head `5eb1f6456632d0d5a2ab936c18c67a6211286fc6` passed CircleCI `ci/circleci: verify`.
