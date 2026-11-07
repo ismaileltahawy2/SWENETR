@@ -187,3 +187,47 @@ test("batch ancestry guard rejects malformed or cross-role captured paths before
     sqlite.close();
   }
 });
+
+test("batch ancestry guard aborts if a captured ancestor changes role after preflight", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.query("UPDATE users SET role='customer' WHERE id='merchant-middle'").run();
+    const statement = buildGuard(adapter);
+    expect(() => runGuard(sqlite, statement)).toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("batch ancestry guard aborts if an interior child gains a second parent edge", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec(`
+      INSERT INTO users VALUES ('alternate-parent','merchant');
+      INSERT INTO referral_tree_edges VALUES
+        ('alternate-edge','alternate-parent','merchant-middle','verified','tree-v2','merchant','merchant');
+    `);
+    const statement = buildGuard(adapter);
+    expect(() => runGuard(sqlite, statement)).toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("batch ancestry guard aborts if the captured root is no longer the terminal root", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec(`
+      INSERT INTO users VALUES ('new-root','merchant');
+      INSERT INTO referral_tree_edges VALUES
+        ('new-root-edge','new-root','merchant-root','verified','tree-v2','merchant','merchant');
+    `);
+    const statement = buildGuard(adapter);
+    expect(() => runGuard(sqlite, statement)).toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
+
