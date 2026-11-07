@@ -118,3 +118,10 @@ A source inspection of the active commerce API found:
 - no dedicated merchant restock/update operation or append-only restock event was found.
 
 Therefore the evaluator is intentionally not wired into financial settlement yet. The next implementation step is to define an immutable inventory stock-episode/restock event source, distinguish genuine replenishment from cancellation restoration, and add an idempotent merchant + canonical-product + stock-episode entitlement ledger. Only then can the settlement resolver apply this gate to each prior merchant without using current stock to reinterpret historical orders.
+
+
+### Cancellation restoration boundary — 2026-11-07
+
+The pure evaluator was tightened so a stockout episode whose three-entitlement allowance is exhausted remains ineligible even if a cancelled order restores positive stock. Positive stock inside an open, non-exhausted episode allows ordinary eligibility, but does not reset the episode counter. Only explicit verified merchant restock closes the episode and resets the next episode's allowance.
+
+Exact CircleCI status for source commit 573200122686a0323aff69983fc151f9dbc8a5f6 and test commit b28cec4ad3218adf863ae11453ea1eb11abbeb9c is success. The test commit initially returned failure before a later exact-SHA refresh returned success; the failing job log was not available, so no root cause is claimed.
