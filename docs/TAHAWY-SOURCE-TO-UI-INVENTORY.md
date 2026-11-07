@@ -35,7 +35,7 @@ File: `src/lib/api/commerce.functions.ts`.
 - `getMyTahawyAggregationLedgerStatus` is authenticated and account-scoped. It groups the aggregation book by source currency and minor digits, rejects rows with unhandled FX provenance, marks planned SWENETR arithmetic as planning-only, and hardcodes `choiceThresholdReached: false`, `issuanceEnabled: false`, `liveCurrencySettlementEnabled: false`, and `marketTradingEnabled: false`.
 - `recordMyTahawyAggregationChoice` derives source ownership and financial facts server-side, accepts only held entitlements attached to fulfilled orders, and records an append-only claim. It explicitly rejects `direct_live_currency`; it does not issue SWENETR or transfer cash.
 - The current write handler only accepts EGP and sets `sourceMinorDigits = 2`. This is fail-closed behavior, not multi-currency support. It must not be generalized until authoritative currency precision metadata is available.
-- The current aggregation schema and writer support only `association_reward_tahawy` and `referral_tree_reward` source types. They do not yet support direct claims from `commission_component_accruals` or `transaction_referral_rewards`. Whether all four commission components are eligible for future aggregation requires a source-eligibility mapping and must not be inferred from the existence of those ledgers.
+- The aggregation schema now also supports `referral_v3_settlement_line` as a source type. Claims are allowed only for immutable V3 `reward` lines linked to a committed V3 settlement, a fulfilled order, the exact beneficiary/amount/currency, and a still-reserved referral reserve. This covers V3 vertical and horizontal referral reward lines; it does not expose legacy `transaction_referral_rewards` or all commission component accruals as aggregation sources. Project and Association component accruals remain outside this source set unless separately approved.
 
 ## 4. UI and read-model inventory
 
@@ -47,7 +47,7 @@ File: `src/lib/api/commerce.functions.ts`.
 ## 5. Gaps, ordered by dependency
 
 1. **P0-A — typed currency provenance:** replace the EGP/2-digit write restriction only after the authoritative currency precision registry is approved, available in the Worker runtime, and tested. Preserve source currency and precision on every entry; do not combine unlike contexts.
-2. **P0-A — source entitlement coverage:** define which of the four commission components and which referral/Association reward ledgers are eligible for the future aggregation book. The present schema supports only Association and registration-tree reward sources. Keep project share and transaction-referral eligibility unresolved until mapped to owner-approved policy.
+2. **P0-A — source entitlement coverage:** V3 vertical and horizontal referral reward lines are now eligible through the `referral_v3_settlement_line` source type. Legacy transaction-referral reward rows and project/Association component accruals remain excluded; do not infer eligibility for them without a separate owner-approved mapping.
 3. **P0-A — FX-aware read model:** current status reader fails closed when FX provenance exists. Define how exact original-currency amounts, quote evidence, and reversals are grouped and displayed before accepting FX-bearing claims.
 4. **P0-B — mutually exclusive choice:** a source claim is unique and held, but the account-level direct-live-currency choice is explicitly rejected and no threshold-level decision record or settlement writer exists. Design a separate account-level decision/claim contract before any cash route.
 5. **P0-C — restricted backing / future SWENETR ledger:** absent. Do not add issuance, valuation, backing, redemption, conversion fee, or cash movement until denomination, FX, legal/accounting, and explicit owner activation gates are resolved.
@@ -67,3 +67,16 @@ File: `src/lib/api/commerce.functions.ts`.
 ## 7. Evidence boundary
 
 This inventory is based on repository source, migration, and test inspection. Existing unit/schema tests and successful CI do not establish production D1 behavior, live wallet availability, legal readiness, cash settlement, or issuance. No production data was changed, no deployment occurred, and no money moved during this audit.
+
+## 8. Owner decision and implementation update — 2026-11-08
+
+The owner approved that TAHAWY arising from horizontal merchant referrals enters the same account-scoped TAHAWY aggregation book as vertical registration-referral TAHAWY. Each claim retains its exact V3 settlement-line source ID, recipient, source mechanism/subpath, TAHAWY amount, minor-unit amount, original currency and precision, and idempotency key.
+
+Implemented:
+- Migration 0171 extends the existing append-only aggregation book with `referral_v3_settlement_line`, preserving historical rows and the original claim/reversal constraints.
+- SQL guards require a committed V3 settlement, a fulfilled order, a reward disposition, exact beneficiary and both accounting-unit amounts, EGP/two-digit source precision, and the still-held referral reserve.
+- The account API derives all source facts server-side; it does not trust client-supplied owner, currency, amount, or status.
+- An owner-only preparation endpoint persists the V3 settlement/evidence plan while leaving the referral reserve held. It does not release funds, post rewards, issue SWENETR, or move live currency.
+- Local Worker RPC regression covers owner preparation, beneficiary claim, idempotent replay, cross-account denial, and unchanged held reserve/component accruals.
+
+The existing EGP/two-minor-digit gate remains in force. No cross-currency aggregation, FX, cash settlement, SWENETR issuance, or payout is enabled. This is local Worker/D1-emulator evidence; hosted D1 and production deployment state remain separate gates.
