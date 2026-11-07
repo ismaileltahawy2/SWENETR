@@ -27,7 +27,7 @@ import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
-import { buildReferralV3FulfillmentBatchPlan } from "../commerce/referral-v3-fulfillment-batch-plan";
+import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -1380,7 +1380,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         ),
       };
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
-      const referralV3FulfillmentEnabled = bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED === "true";
+      const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
