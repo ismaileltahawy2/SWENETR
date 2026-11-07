@@ -661,3 +661,33 @@ test("V3 enrollment locks the referral reserve before any legacy settlement writ
     sqlite.close();
   }
 });
+
+
+test("V3 enrollment blocks every legacy V2 referral posting family", () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+      100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,"a".repeat(64),
+      "referral-v3-enrollment:allocation-a",
+    );
+    const blockedWrites = [
+      "INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy-settlement','allocation-a')",
+      "INSERT INTO commission_reserve_reclassifications(id,allocation_id) VALUES ('legacy-reclass','allocation-a')",
+      "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-tree-reward','allocation-a')",
+      "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy-transaction-reward','allocation-a')",
+      "INSERT INTO budget_surplus_entries(id,allocation_id,bucket_key) VALUES ('legacy-surplus','allocation-a','referral')",
+      "INSERT INTO budget_surplus_tahawy_entries(id,allocation_id,component_key) VALUES ('legacy-tahawy-surplus','allocation-a','referral_tree')",
+    ];
+    for (const sql of blockedWrites) expect(() => sqlite.exec(sql)).toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 1 });
+  } finally {
+    sqlite.close();
+  }
+});
