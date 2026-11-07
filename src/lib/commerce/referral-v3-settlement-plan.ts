@@ -8,6 +8,12 @@ import {
   type ReferralV3OrderEvidence,
   type ReferralV3Subpath,
 } from "./referral-v3-order-evidence";
+import {
+  distributeRegistrationReferralPool,
+  REGISTRATION_TREE_RULE_V1,
+  REGISTRATION_TREE_RULE_V2,
+  type RegistrationTreeRuleVersion,
+} from "./registration-referral-weighting";
 
 export type ReferralV3Recipient = {
   id: string;
@@ -17,6 +23,8 @@ export type ReferralV3Recipient = {
 
 export type ReferralV3SettlementInput = {
   orderEvidence: ReferralV3OrderEvidence;
+  /** Must be copied from the immutable order/allocation weighting snapshot. */
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
   verticalMerchantRecipients: readonly ReferralV3Recipient[];
   verticalCustomerRecipients: readonly ReferralV3Recipient[];
   horizontalMerchantRecipients: readonly ReferralV3Recipient[];
@@ -91,12 +99,14 @@ function rewardLinesMinor(
   subpath: ReferralV3Subpath,
   recipients: readonly ReferralV3Recipient[],
   amount: bigint,
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3SettlementLine[] {
   if (amount === 0n) return [];
-  const weights = subpath.startsWith("vertical_")
-    ? recipients.map((_, index) => 2n ** BigInt(index))
-    : recipients.map(() => 1n);
-  return allocateByWeights(amount, weights).map((value, index) => ({
+  const amounts = subpath.startsWith("vertical_")
+    ? distributeRegistrationReferralPool(amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion)
+        .shares.map((share) => share.amount)
+    : allocateByWeights(amount, recipients.map(() => 1n));
+  return amounts.map((value, index) => ({
     mechanism,
     subpath,
     recipientId: recipients[index].id,
@@ -120,12 +130,14 @@ function rewardLinesTahawy(
   subpath: ReferralV3Subpath,
   recipients: readonly ReferralV3Recipient[],
   amount: bigint,
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3TahawyLine[] {
   if (amount === 0n) return [];
-  const weights = subpath.startsWith("vertical_")
-    ? recipients.map((_, index) => 2n ** BigInt(index))
-    : recipients.map(() => 1n);
-  return allocateByWeights(amount, weights).map((value, index) => ({
+  const amounts = subpath.startsWith("vertical_")
+    ? distributeRegistrationReferralPool(amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion)
+        .shares.map((share) => share.amount)
+    : allocateByWeights(amount, recipients.map(() => 1n));
+  return amounts.map((value, index) => ({
     mechanism,
     subpath,
     recipientId: recipients[index].id,
@@ -140,6 +152,7 @@ function planVerticalMinor(
   evidence: ReferralV3OrderEvidence,
   merchantRecipients: readonly ReferralV3Recipient[],
   customerRecipients: readonly ReferralV3Recipient[],
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3SettlementLine[] {
   const merchant = evidence.verticalMerchant;
   const customer = evidence.verticalCustomer;
@@ -149,8 +162,8 @@ function planVerticalMinor(
   if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null }];
   if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: shares.surplusMinor, depthFromRoot: null }];
   return [
-    ...rewardLinesMinor("vertical", "vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor)),
-    ...rewardLinesMinor("vertical", "vertical_customer", customerRecipients, BigInt(shares.customerShareMinor)),
+    ...rewardLinesMinor("vertical", "vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), treeWeightingRuleVersion),
+    ...rewardLinesMinor("vertical", "vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), treeWeightingRuleVersion),
   ];
 }
 
@@ -172,9 +185,13 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
     || !Number.isSafeInteger(input.verticalPoolMinor + input.horizontalPoolMinor)) {
     throw new RangeError("V3 referral pools must be non-negative safe integers");
   }
+  if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1
+    && input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V2) {
+    throw new TypeError("V3 settlement requires a known persisted registration tree weighting version");
+  }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   const lines = [
-    ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients),
+    ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
     ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
   ];
   const totalAccountedMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
@@ -182,6 +199,7 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
   if (totalAccountedMinor !== totalInputMinor) throw new Error("V3 three-path settlement plan does not conserve referral pools");
   return {
     ruleVersion: snapshot.ruleVersion,
+    treeWeightingRuleVersion: input.treeWeightingRuleVersion,
     orderId: snapshot.orderId,
     snapshotCanonicalMaterial: snapshot.snapshotCanonicalMaterial,
     lines,
@@ -192,6 +210,8 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
 
 export function buildReferralV3SettlementPlanTahawy(input: {
   orderEvidence: ReferralV3OrderEvidence;
+  /** Must be copied from the immutable order/allocation weighting snapshot. */
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
   verticalMerchantRecipients: readonly ReferralV3Recipient[];
   verticalCustomerRecipients: readonly ReferralV3Recipient[];
   horizontalMerchantRecipients: readonly ReferralV3Recipient[];
@@ -201,6 +221,10 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   if (typeof input.verticalPoolTahawy !== "bigint" || input.verticalPoolTahawy < 0n
     || typeof input.horizontalPoolTahawy !== "bigint" || input.horizontalPoolTahawy < 0n) {
     throw new RangeError("V3 TAHAWY referral pools must be non-negative bigints");
+  }
+  if (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1
+    && input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V2) {
+    throw new TypeError("V3 TAHAWY settlement requires a known persisted registration tree weighting version");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   const vertical = resolveReferralSubpathTahawyShares(
@@ -213,8 +237,8 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     : vertical.surplusTahawy > 0n
       ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
       : [
-          ...rewardLinesTahawy("vertical", "vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy),
-          ...rewardLinesTahawy("vertical", "vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy),
+          ...rewardLinesTahawy("vertical", "vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, input.treeWeightingRuleVersion),
+          ...rewardLinesTahawy("vertical", "vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, input.treeWeightingRuleVersion),
         ];
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
@@ -229,6 +253,7 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   if (totalInput !== totalAccounted) throw new Error("V3 TAHAWY three-path settlement plan does not conserve referral pools");
   return {
     ruleVersion: snapshot.ruleVersion,
+    treeWeightingRuleVersion: input.treeWeightingRuleVersion,
     orderId: snapshot.orderId,
     snapshotCanonicalMaterial: snapshot.snapshotCanonicalMaterial,
     lines,
