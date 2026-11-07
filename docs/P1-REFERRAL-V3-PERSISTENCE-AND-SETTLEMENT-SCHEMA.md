@@ -8,7 +8,7 @@ V3 has exactly three evidence paths:
 
 1. `vertical_merchant`: verified registration ancestry for the fulfilled order's executing merchant.
 2. `vertical_customer`: verified registration ancestry for the fulfilled order's purchasing customer.
-3. `horizontal_merchant`: verified merchant-only stockout-rescue journey. The final executing merchant is excluded from beneficiaries.
+3. `horizontal_merchant`: verified merchant-only stockout-rescue journey, intersected with the allocation's immutable per-hop horizontal eligibility snapshot and matching persisted eligibility-decision rows. Only prior merchants whose exact-product prior fulfilled-sales count is at least three and whose stockout-episode allowance is not exhausted may be beneficiaries. The final executing merchant is excluded from beneficiaries.
 
 There is no `horizontal_customer` path, customer link-sharing attribution, product-suggestion attribution, or customer horizontal reward. Customer purchase is not a commission-generating referral event.
 
@@ -123,7 +123,7 @@ Build a populated disposable SQLite/D1-compatible database from the complete mig
 5. V3 insert accepts only V3 with the immutable 50/20/20/10 and 250bp snapshots;
 6. V3 rejects horizontal-customer evidence/lines and every unverified-as-absent downgrade;
 7. all three V3 evidence sources are bound to the exact fulfilled order and principals;
-8. vertical 1:2:4… weights and horizontal equal splits conserve each effective destination pool including indivisible minor-unit remainders;
+8. vertical 1:2:4… weights and horizontal equal splits conserve each effective destination pool including indivisible minor-unit remainders; horizontal recipients are filtered by the immutable eligibility decision snapshot, never by route membership alone;
 9. every original source pool reconciles to transfer-out plus all lines funded by that source, and every destination pool reconciles to original pool plus transfer-in, in both minor units and TAHAWY;
 10. reserve reclassification cannot exceed either mechanism cap or the aggregate reserve;
 11. duplicate/replayed writes are idempotent and cannot create duplicate rewards or release held funds;
@@ -157,7 +157,7 @@ The preflight's snapshot is not a durable financial authorization. The future at
 
 ## 11. Evidence provenance gate: preflight is not settlement evidence
 
-The V3 evidence validator now requires verified vertical paths to originate from the corresponding `referral_tree_edges.role_bound.{merchant|customer}.fulfilled_order` source, and verified horizontal attribution to originate from `stockout_route_chain_sessions.order_bound_fulfillment_evidence`. The accepted-order readers emit distinct `accepted_preflight` source identities. The validator rejects those preflight identities for any verified settlement snapshot, so a preflight read cannot be passed directly to the pure settlement planner as if fulfillment had already completed.
+The V3 evidence validator now requires verified vertical paths to originate from the corresponding `referral_tree_edges.role_bound.{merchant|customer}.fulfilled_order` source, and verified horizontal attribution to originate from `stockout_route_chain_sessions.order_bound_fulfillment_evidence`. The fulfilled-order horizontal reader also verifies the allocation's immutable `horizontal-referral-eligibility-v1` snapshot and every persisted per-hop eligibility decision, re-evaluates the three-prior-fulfilled-sales and post-stockout allowance rule, and returns only eligible merchants. A complete route with no eligible merchants is verified horizontal absence; missing or mismatched eligibility evidence is unverified. The accepted-order readers emit distinct `accepted_preflight` source identities. The validator rejects those preflight identities for any verified settlement snapshot, so a preflight read cannot be passed directly to the pure settlement planner as if fulfillment had already completed.
 
 Unverified evidence remains fail-closed and held. The future atomic fulfillment writer must persist the post-transition evidence snapshot using the fulfilled-order sources and database guards; it must not relabel preflight evidence as fulfillment proof.
 
@@ -183,7 +183,7 @@ Added `loadReferralV3FulfillmentPreflight` in `src/lib/commerce/referral-v3-fulf
 - All verified inputs carry accepted-preflight source identities. The settlement evidence validator rejects these as fulfillment proof, and the regression test explicitly proves that rejection.
 - SQLite-backed tests cover the complete three-path verified-absence case and a guest order with no customer principal failing closed.
 
-This helper is read-only and is not wired into the fulfillment writer. It does not persist an evidence snapshot, create an allocation, release a reserve, classify a reward/surplus line, settle, or pay. The future atomic fulfillment batch must independently revalidate the exact edge/hop facts and digest inside database guards. The open role-at-creation provenance decision remains unresolved.
+This helper is read-only and is not wired into the fulfillment writer. It does not persist an evidence snapshot, create an allocation, release a reserve, classify a reward/surplus line, settle, or pay. The future atomic fulfillment batch must independently revalidate the exact edge/hop facts and digest inside database guards. The role-at-creation schema/writer decision is implemented by migration 0165; legacy edges without snapshots remain unverified, and the conservative current-role check remains in force.
 
 
 
@@ -253,3 +253,14 @@ The current active fulfillment API remains on V2. Do not add V3 allocation versi
 Migration `0165_referral_tree_edge_role_at_creation_snapshots.sql` now adds immutable nullable role snapshots to registration ancestry edges. The registration API writes both snapshots in the same account/session/edge batch, with the role values read from the inserted child and verified referrer rows. The database guard rejects missing or mismatched role snapshots on new non-sentinel edges. Existing edges are intentionally left NULL and cannot be upgraded to verified V3 evidence by guessing their historical roles.
 
 The V3 ancestry reader now reads the immutable role-at-creation fields and also checks current roles. Consequently, new same-role chains can carry historical role provenance, but a role change after edge creation remains unverified. This is a conservative interim rule, not an owner-approved decision to preserve eligibility across role changes. The active fulfillment writer remains V2 and no V3 settlement/payout path is activated.
+
+
+## 15. V3 horizontal eligibility proof is mandatory — 2026-11-07
+
+The fulfilled-order horizontal evidence reader now treats route membership and reward eligibility as separate facts. It requires the exact allocation's immutable `horizontal-referral-eligibility-v1` snapshot, validates its SHA-256 digest, and matches every route participant one-to-one with a persisted `horizontal_referral_eligibility_decisions` row in hop order.
+
+Each decision is bound to the same order, allocation, merchant, route hop, and canonical product; its JSON must match the corresponding allocation snapshot decision, and its idempotency key must be deterministic. The reader independently recomputes the eligibility predicate and rejects malformed bounds, inconsistent reason/eligible flags, eligible decisions below three prior fulfilled sales, or invalid post-stockout entitlement sequencing. Only eligible route merchants become horizontal V3 beneficiaries. If a complete route has no eligible merchant, horizontal evidence is verified absent; missing or mismatched eligibility proof is unverified.
+
+Regression tests cover a qualifying merchant, a merchant with fewer than three prior fulfilled sales, an empty-route eligibility snapshot, and fail-closed behavior. Exact code/test head `288771a8d7157614c17e09a77aa268f14f68fe78` passed CircleCI. The subsequent bounds-hardening change is separately tracked on the active branch and must pass CI before it is considered verified.
+
+This is still read-only evidence integration. The active fulfillment writer remains V2; no V3 financial writer, pool-transfer ledger, reserve reclassification, payout, or activation is implemented.
