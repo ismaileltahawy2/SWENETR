@@ -195,3 +195,18 @@ The prior finding is narrowed to avoid overstating the production gap. Migration
 - `loadReferralV3FulfilledOrderEvidence` composes all three paths and only returns `resolved` when none is unverified.
 
 Therefore the SQLite test isolates the SQL trigger boundary; it does not demonstrate that the production application reader accepts fabricated IDs. The unresolved correctness risk is the read/write gap: these authoritative reads happen outside the later write batch. The next integration design must carry the exact validated identities/digests into the atomic batch and enforce that the source facts have not changed before inserting enrollment/snapshot and committing fulfillment. Do not describe the application provenance layer as absent; describe atomic revalidation/TOCTOU protection as not yet proven.
+
+
+### Live handler boundary review — 2026-11-07
+
+A direct inspection of `src/lib/api/commerce.functions.ts` confirms that the current `updateOrderStatus` fulfillment branch does **not** import or invoke the V3 preflight, fulfilled-evidence loader, preflight-consistency comparator, enrollment writer, or evidence-snapshot writer. The live path remains the existing V2 allocation and one D1 `db.batch(statements)` that writes allocation, horizontal eligibility decisions, component accruals, fulfillment transition, route fulfillment evidence/events, held reserves/rewards, and audit guard.
+
+This is a separate integration gap from provenance validation:
+
+1. V3 loader modules exist and perform application-side provenance checks.
+2. V3 enrollment and snapshot writers each issue their own independent `db.batch`; they are not currently part of the live fulfillment batch.
+3. The live handler currently commits V2 fulfillment without creating V3 enrollment or evidence snapshots. Therefore V3 is not active and no claim of V3 fulfillment integration is justified.
+4. The existing final `fulfillment_guard` is a conditional sentinel that deliberately causes an SQL constraint failure if required V2 facts are missing. Any V3 guard must follow the same fail-closed property; a conditional insert affecting zero rows is not sufficient.
+5. SQLite tests demonstrate local SQL trigger/transaction behavior only. They do not independently prove the deployed D1 adapter's batch rollback behavior or concurrent-writer serialization.
+
+No V3 integration change is made in this review. The safe next implementation unit is to extract a pure V3 statement-plan builder (no reads, no batch calls), then insert its statements into the existing fulfillment statement array in the required order, with batch-local source revalidation and a final mandatory guard. Existing V3 writer APIs must not be called from inside the live handler as-is because their nested independent batches would break atomicity.
