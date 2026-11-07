@@ -103,8 +103,8 @@ BEGIN
 END;
 
 
--- No V3 settlement ledger row is needed when the entire referral source pool
--- rounds to zero; such allocations remain on the existing V2 no-reserve path.
+-- The V3 settlement ledger requires a reserve identity; zero minor-unit pools
+-- remain on the existing V2 no-reserve path.
 CREATE TRIGGER trg_referral_v3_enrollment_requires_positive_pool
 BEFORE INSERT ON commission_referral_v3_policy_enrollments
 WHEN NEW.vertical_source_pool_minor + NEW.horizontal_source_pool_minor <= 0
