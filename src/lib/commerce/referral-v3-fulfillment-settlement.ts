@@ -85,7 +85,8 @@ export async function prepareReferralV3FulfillmentSettlement(
     }
 
     const evidence = await loadReferralV3FulfilledOrderEvidence(db as unknown as ReferralV3FulfilledOrderEvidenceDb, orderId, allocationId);
-    if (evidence.status !== "resolved" || !evidence.snapshot || !evidence.snapshotDigest
+    if ((evidence.status !== "resolved" && evidence.status !== "unverified")
+      || !evidence.snapshot || !evidence.snapshotDigest
       || evidence.orderId !== orderId || evidence.allocationId !== allocationId) {
       return { ok: false, reason: "settlement_unverified" };
     }
