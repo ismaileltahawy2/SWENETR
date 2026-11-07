@@ -88,13 +88,31 @@ CREATE INDEX idx_referral_v3_settlement_lines_settlement
 CREATE TRIGGER trg_referral_v3_transfer_insert_guard
 BEFORE INSERT ON commission_referral_v3_pool_transfers
 WHEN NOT EXISTS (
-  SELECT 1 FROM commission_referral_v3_settlements s
+  SELECT 1
+  FROM commission_referral_v3_settlements s
+  JOIN commission_referral_v3_evidence_snapshots e ON e.id=s.evidence_snapshot_id
   WHERE s.id=NEW.settlement_id AND s.status='preparing'
-    AND NEW.amount_minor<=CASE NEW.source_mechanism
+    AND NEW.amount_minor=CASE NEW.source_mechanism
       WHEN 'vertical' THEN s.vertical_source_pool_minor
       ELSE s.horizontal_source_pool_minor END
+    AND NEW.amount_tahawy=CASE NEW.source_mechanism
+      WHEN 'vertical' THEN s.vertical_source_pool_tahawy
+      ELSE s.horizontal_source_pool_tahawy END
+    AND (
+      (NEW.source_mechanism='vertical'
+        AND json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='verified_absent'
+        AND json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='verified_absent'
+        AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')<>'verified_absent')
+      OR
+      (NEW.source_mechanism='horizontal'
+        AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_absent'
+        AND (
+          json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')<>'verified_absent'
+          OR json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')<>'verified_absent'
+        ))
+    )
 )
-BEGIN SELECT RAISE(ABORT,'V3 pool transfer must fit the original source mechanism pool and an open settlement'); END;
+BEGIN SELECT RAISE(ABORT,'V3 pool transfer must move the complete original pool only when the source mechanism is authoritatively absent and the destination remains available or unresolved'); END;
 
 CREATE TRIGGER trg_referral_v3_settlement_line_insert_guard
 BEFORE INSERT ON commission_referral_v3_settlement_lines
