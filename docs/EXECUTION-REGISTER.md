@@ -4281,4 +4281,5 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added lost-acknowledgement recovery for evidence snapshot insert using exact readback.
 - [x] Added non-live orchestration: read V3 enrollment + held reserve, load fulfilled-order evidence, persist snapshot, derive recipient/depth lists, build minor + TAHAWY plans, build persistence payload, and call the V3 plan writer.
 - [x] Orchestrator is not connected to the live fulfillment handler and does not reclassify or release reserves.
-- [ ] CI pending for the newest evidence lost-acknowledgement test. Full populated D1 orchestration test and live fulfillment integration remain open.
+- [x] Exact branch head `f6ee62fd78cb4b6a231876b6699623278b350a2d` passed CircleCI `ci/circleci: verify`, including evidence snapshot lost-acknowledgement recovery and all V3 plan writer tests.
+- [ ] Full populated D1 orchestration test and live fulfillment integration remain open.
