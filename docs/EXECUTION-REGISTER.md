@@ -4103,5 +4103,8 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Unverified is not absence. Unverified pools remain held; if the opposite mechanism is verified absent, its pool transfers to the remaining mechanism and stays held there.
 - [x] Updated the pure V3 minor-unit and TAHAWY allocation planners to resolve broad-mechanism pool transfer before vertical subpath splitting and horizontal equal distribution.
 - [x] Added regression coverage for both transfer directions, both mechanisms absent, and transfer into an unverified remaining mechanism.
-- [ ] Exact-head CircleCI result and test suite must be observed before marking the implementation verified.
+- [x] CircleCI `ci/circleci: verify` passed for the complete code-bearing policy/test head `3652e60db2f48efcabf67670ac0fb454829339c5`; subsequent documentation heads `68c0c6c20d522fec62d08d1b9900371cf75a6c61` and `acd4ccda0e873d164c0f7e86b69c57c91858d365` also passed exact-head CircleCI.
 - [ ] Still blocked: populated disposable-D1 end-to-end financial settlement, merchant role-at-creation provenance, V3 ledger/reserve schema, atomic commit/read-back, payout, production migration, merge, and deployment. No financial activation or reserve release.
+
+
+- [x] Final verification refresh: exact branch head `acd4ccda0e873d164c0f7e86b69c57c91858d365` reported `ci/circleci: verify = success`. This verifies the committed pure planner, regression tests, and documentation on the branch; it does not verify or imply V3 financial writer integration, production reserve operations, payout, merge, or deployment.
