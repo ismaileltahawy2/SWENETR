@@ -156,3 +156,67 @@ for (const item of cases) {
     expect(tahawy.totalAccountedTahawy).toBe("20");
   });
 }
+
+test("V3 settlement sends the full vertical pool to the merchant subpath when the customer subpath is absent", () => {
+  const orderId = "merchant-only-vertical-order";
+  const merchantId = "merchant-executor";
+  const customerId = "customer-order";
+  const orderEvidence: ReferralV3OrderEvidence = {
+    orderId,
+    merchantId,
+    customerId,
+    verticalMerchant: pathEvidence(
+      "verified_present", orderId, merchantId,
+      "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      ["merchant-parent"], "merchant-ancestry-query",
+    ),
+    verticalCustomer: pathEvidence(
+      "verified_absent", orderId, customerId,
+      "referral_tree_edges.role_bound.customer.fulfilled_order",
+      [], "customer-ancestry-query",
+    ),
+    horizontalMerchant: pathEvidence(
+      "verified_present", orderId, merchantId,
+      "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      ["prior-merchant-a", "prior-merchant-b"], "horizontal-route-query",
+    ),
+  };
+  const minor = buildReferralV3SettlementPlan({
+    orderEvidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [{ id: "merchant-parent", depthFromRoot: 0 }],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients: [{ id: "prior-merchant-a" }, { id: "prior-merchant-b" }],
+    verticalPoolMinor: 20,
+    horizontalPoolMinor: 20,
+  });
+  expect(minor.poolTransfers).toEqual([]);
+  expect(minor.lines.filter((line) => line.mechanism === "vertical" && line.disposition === "reward"))
+    .toEqual([{
+      mechanism: "vertical", subpath: "vertical_merchant", recipientId: "merchant-parent",
+      disposition: "reward", dispositionReason: "eligible_beneficiary",
+      amountMinor: 20, depthFromRoot: 0,
+    }]);
+  expect(minor.lines.filter((line) => line.mechanism === "horizontal" && line.disposition === "reward")
+    .map((line) => [line.recipientId, line.amountMinor]))
+    .toEqual([["prior-merchant-a", 10], ["prior-merchant-b", 10]]);
+  expect(minor.totalAccountedMinor).toBe(40);
+
+  const tahawy = buildReferralV3SettlementPlanTahawy({
+    orderEvidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [{ id: "merchant-parent", depthFromRoot: 0 }],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients: [{ id: "prior-merchant-a" }, { id: "prior-merchant-b" }],
+    verticalPoolTahawy: 20n,
+    horizontalPoolTahawy: 20n,
+  });
+  expect(tahawy.poolTransfers).toEqual([]);
+  expect(tahawy.lines.filter((line) => line.mechanism === "vertical" && line.disposition === "reward")
+    .map((line) => [line.recipientId, line.amountTahawy]))
+    .toEqual([["merchant-parent", "20"]]);
+  expect(tahawy.lines.filter((line) => line.mechanism === "horizontal" && line.disposition === "reward")
+    .map((line) => [line.recipientId, line.amountTahawy]))
+    .toEqual([["prior-merchant-a", "10"], ["prior-merchant-b", "10"]]);
+  expect(tahawy.totalAccountedTahawy).toBe("40");
+});
