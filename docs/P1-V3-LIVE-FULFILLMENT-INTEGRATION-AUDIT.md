@@ -135,3 +135,7 @@ The V3 settlement header now refuses an allocation that already has any legacy V
 ### Canonical transfer-row binding — 2026-11-07
 
 The plan writer now compares the persisted transfer-row payload byte-for-byte (via canonical JSON serialization) with the `transfers` array inside the SHA-256-bound plan JSON, just as it already does for settlement lines. This prevents a caller from changing transfer amounts or direction in the database rows while leaving the hashed plan unchanged. Added a tampered-transfer regression. CircleCI is pending.
+
+### Evidence-state disposition reasons — 2026-11-07
+
+V3 settlement lines now carry an immutable `disposition_reason`: `eligible_beneficiary`, `evidence_unverified`, `verified_absent`, or `fractional_remainder`. The database insert guard checks the reason against the bound evidence state: rewards require a verified-present subpath and a beneficiary at the recorded position; held lines require the effective mechanism to be unverified; verified-absence surplus requires authoritative absence of that mechanism; fractional remainder is allowed only for a verified-present horizontal path. This prevents a caller from relabeling an unverified or present pool as earned Budget Surplus. CircleCI passed on exact source head `03b17ebc58656283b881d1fdbce5bf3c8e596d16`.
