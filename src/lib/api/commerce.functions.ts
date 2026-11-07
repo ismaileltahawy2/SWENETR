@@ -804,7 +804,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
         });
       }
       return {
-        transactionAvailable: decisions.some((decision)=>decision.eligible),
+        transactionAvailable: input.referrers.length > 0,
         evidenceVerified: true,
         horizontalReferralRuleVersion: allocation.horizontal_referral_rule_version,
         horizontalReferralEligibilitySnapshotJson: allocation.horizontal_referral_eligibility_snapshot,
@@ -938,7 +938,7 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
   };
   const snapshotJson=JSON.stringify(snapshot);
   return {
-    transactionAvailable:resolved.eligibleMerchantIds.length>0,
+    transactionAvailable:input.referrers.length>0,
     evidenceVerified:true,
     horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
     horizontalReferralEligibilitySnapshotJson:snapshotJson,
@@ -1799,7 +1799,7 @@ async function loadReferralSettlementPreviewEvidence(
   }
   const channelAvailability = {
     treeAvailable:ancestry.ok && ancestry.rootToLeafUserIds.length>0,
-    transactionAvailable:horizontalEligibility.transactionAvailable,
+    transactionAvailable:fulfilledJourneyHops.length>0,
     evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2
       && horizontalEligibility.evidenceVerified,
   };
