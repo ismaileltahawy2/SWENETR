@@ -42,7 +42,7 @@ function createFulfilledEvidenceDb(options: {
           if (sql.includes("SELECT horizontal_referral_rule_version")) {
             const snapshot = JSON.stringify({
               policyVersion: "horizontal-referral-eligibility-v1",
-              canonicalProductId: null,
+              canonicalProductId: "canonical-product",
               executingMerchantId: "merchant-executor",
               decisions: [],
             });
