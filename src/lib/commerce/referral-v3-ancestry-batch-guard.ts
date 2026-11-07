@@ -1,0 +1,165 @@
+import type {
+  ReferralV3RoleAncestryResult,
+  ReferralV3RoleAncestryEdgeFact,
+} from "./referral-v3-role-ancestry-loader";
+
+type ReferralRole = "merchant" | "customer";
+type D1Statement = {
+  bind(...values: unknown[]): D1Statement;
+};
+
+export type ReferralV3AncestryGuardDb = {
+  prepare(sql: string): D1Statement;
+};
+
+type RolePath = {
+  role: ReferralRole;
+  subjectId: string;
+  result: ReferralV3RoleAncestryResult;
+};
+
+const clean = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.trim() === value;
+
+/**
+ * Build a fail-closed guard that rechecks both registration paths against the
+ * current database state inside the caller-owned fulfillment batch.
+ *
+ * The statement inserts the existing invalid fulfillment sentinel only when
+ * any captured edge, role, order binding, or terminal-root fact has changed.
+ * It performs no database read/write of its own and never opens a nested batch.
+ */
+export function buildReferralV3RoleAncestryBatchGuard(
+  db: ReferralV3AncestryGuardDb,
+  input: {
+    orderId: string;
+    merchantId: string;
+    customerId: string;
+    actorId: string;
+    guardId: string;
+    merchant: RolePath;
+    customer: RolePath;
+  },
+): D1Statement | null {
+  const { orderId, merchantId, customerId, actorId, guardId, merchant, customer } = input;
+  if (![orderId, merchantId, customerId, actorId, guardId,
+    merchant.subjectId, customer.subjectId].every(clean)
+    || merchant.role !== "merchant" || customer.role !== "customer"
+    || merchant.subjectId !== merchantId || customer.subjectId !== customerId) return null;
+
+  const paths = [merchant, customer] as const;
+  const allEdges: Array<{ role: ReferralRole; edge: ReferralV3RoleAncestryEdgeFact }> = [];
+  const roots: Array<{ id: string; role: ReferralRole }> = [];
+  const principals = new Map<string, ReferralRole>();
+
+  for (const path of paths) {
+    const { evidence, edgeFactsRootToLeaf } = path.result;
+    if (evidence.state === "unverified" || evidence.orderId !== orderId
+      || evidence.subjectId !== path.subjectId || !evidence.authoritativeComplete
+      || !Array.isArray(edgeFactsRootToLeaf)
+      || edgeFactsRootToLeaf.length !== path.result.edgeIdsRootToLeaf.length
+      || edgeFactsRootToLeaf.length !== path.result.beneficiaryIdsRootToLeaf.length
+      || edgeFactsRootToLeaf.some((edge, index) => !edge
+        || !clean(edge.id) || !clean(edge.parentUserId) || !clean(edge.childUserId)
+        || !clean(edge.ruleVersion) || edge.parentRoleAtCreation !== path.role
+        || edge.childRoleAtCreation !== path.role
+        || edge.id !== path.result.edgeIdsRootToLeaf[index]
+        || edge.parentUserId !== path.result.beneficiaryIdsRootToLeaf[index]
+        || (index === 0 ? edge.childUserId !== path.subjectId
+          : edge.childUserId !== edgeFactsRootToLeaf[index - 1]?.parentUserId))) return null;
+
+    const rootId = edgeFactsRootToLeaf.length > 0
+      ? edgeFactsRootToLeaf[edgeFactsRootToLeaf.length - 1]!.parentUserId
+      : path.subjectId;
+    roots.push({ id: rootId, role: path.role });
+    principals.set(path.subjectId, path.role);
+    for (const edge of edgeFactsRootToLeaf) {
+      allEdges.push({ role: path.role, edge });
+      principals.set(edge.parentUserId, path.role);
+      principals.set(edge.childUserId, path.role);
+    }
+  }
+
+  const edgeRows = allEdges.map(({ role, edge }) =>
+    "SELECT ?,?,?,?,?,?,'"+role+"'",
+  );
+  const edgeValues = allEdges.flatMap(({ edge }) => [
+    edge.id, edge.parentUserId, edge.childUserId, edge.ruleVersion,
+    edge.parentRoleAtCreation, edge.childRoleAtCreation,
+  ]);
+  const edgeCte = edgeRows.length
+    ? edgeRows.join(" UNION ALL ")
+    : "SELECT NULL,NULL,NULL,NULL,NULL,NULL,NULL WHERE 0";
+
+  const rootRows = roots.map(() => "SELECT ?,?");
+  const rootCte = rootRows.join(" UNION ALL ");
+  const rootValues = roots.flatMap((root) => [root.id, root.role]);
+
+  const principalRows = [...principals.entries()].map(() => "SELECT ?,?");
+  const principalCte = principalRows.join(" UNION ALL ");
+  const principalValues = [...principals.entries()].flatMap(([id, role]) => [id, role]);
+
+  const sql = `
+    WITH expected_edges(id,parent_user_id,child_user_id,rule_version,parent_role_at_creation,child_role_at_creation,required_role) AS (
+      ${edgeCte}
+    ),
+    expected_roots(user_id,required_role) AS (
+      ${rootCte}
+    ),
+    expected_principals(user_id,required_role) AS (
+      ${principalCte}
+    )
+    INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
+    SELECT ?,NULL,'fulfillment_guard','',?
+    WHERE
+      NOT EXISTS (
+        SELECT 1 FROM orders o
+        WHERE o.id=? AND o.status='fulfilled'
+          AND o.merchant_id=? AND o.customer_user_id=?
+      )
+      OR EXISTS (
+        SELECT 1 FROM expected_principals p
+        WHERE NOT EXISTS (
+          SELECT 1 FROM users u WHERE u.id=p.user_id AND u.role=p.required_role
+        )
+      )
+      OR EXISTS (
+        SELECT 1 FROM expected_edges e
+        WHERE NOT EXISTS (
+          SELECT 1 FROM referral_tree_edges actual
+          JOIN users parent ON parent.id=actual.parent_user_id
+          JOIN users child ON child.id=actual.child_user_id
+          WHERE actual.id=e.id
+            AND actual.parent_user_id=e.parent_user_id
+            AND actual.child_user_id=e.child_user_id
+            AND actual.status='verified'
+            AND actual.rule_version=e.rule_version
+            AND actual.parent_role_at_creation=e.parent_role_at_creation
+            AND actual.child_role_at_creation=e.child_role_at_creation
+            AND parent.role=e.required_role AND child.role=e.required_role
+        )
+      )
+      OR EXISTS (
+        SELECT 1 FROM expected_edges e
+        WHERE (SELECT COUNT(*) FROM referral_tree_edges actual
+          WHERE actual.child_user_id=e.child_user_id)<>1
+      )
+      OR EXISTS (
+        SELECT 1 FROM expected_roots root
+        WHERE EXISTS (
+          SELECT 1 FROM referral_tree_edges extra
+          WHERE extra.child_user_id=root.user_id
+        )
+      )
+  `;
+  return db.prepare(sql).bind(
+    ...edgeValues,
+    ...rootValues,
+    ...principalValues,
+    guardId,
+    actorId,
+    orderId,
+    merchantId,
+    customerId,
+  );
+}
