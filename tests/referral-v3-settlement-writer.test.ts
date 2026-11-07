@@ -9,6 +9,7 @@ import {
 
 import { persistReferralV3SettlementPlan } from "../src/lib/commerce/referral-v3-settlement-writer";
 import { enrollAcceptedAllocationInReferralV3 } from "../src/lib/commerce/referral-v3-enrollment-writer";
+import { persistReferralV3TahawyOnlyHold } from "../src/lib/commerce/referral-v3-tahawy-hold-writer";
 import { persistReferralV3EvidenceSnapshot } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 
@@ -66,6 +67,7 @@ function createDatabase(options: {
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.exec(migration("0176_referral_v3_tahawy_commit_conservation.sql"));
+  sqlite.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
@@ -78,7 +80,7 @@ function createDatabase(options: {
     'referral-channel-v2-full-share-to-sole-verified-path',?,?,?,?,?,?,?,
     '{"policyVersion":"horizontal-referral-eligibility-v1","canonicalProductId":null,"executingMerchantId":"merchant-a","decisions":[]}',?
   )`).run(TREE_RULE, verticalMinor, horizontalMinor, totalMinor, verticalTahawy, horizontalTahawy, HORIZONTAL_RULE, "a".repeat(64));
-  sqlite.query("INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-a','allocation-a','referral',?,'held_for_review','reserved')").run(totalMinor);
+  if (totalMinor > 0) sqlite.query("INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-a','allocation-a','referral',?,'held_for_review','reserved')").run(totalMinor);
   sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
     id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,
     vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,
@@ -122,6 +124,48 @@ function createDatabase(options: {
   }
   return sqlite;
 }
+
+
+test("TAHAWY-only V3 pools use a separate exact append-only hold ledger", async () => {
+  const sqlite = createDatabase({ verticalMinor: 0, horizontalMinor: 0 });
+  try {
+    const db = createD1Adapter(sqlite);
+    const first = await persistReferralV3TahawyOnlyHold(db, "allocation-a");
+    expect(first).toEqual({
+      ok: true, repeated: false,
+      holdId: "referral-v3-tahawy-hold:allocation-a", lineCount: 2,
+    });
+
+    const retry = await persistReferralV3TahawyOnlyHold(db, "allocation-a");
+    expect(retry).toEqual({
+      ok: true, repeated: true,
+      holdId: "referral-v3-tahawy-hold:allocation-a", lineCount: 2,
+    });
+    expect(sqlite.query(
+      "SELECT status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({
+      status: "held", vertical_source_pool_tahawy: "1000", horizontal_source_pool_tahawy: "1000",
+    });
+    expect(sqlite.query(
+      "SELECT source_mechanism,amount_tahawy FROM commission_referral_v3_tahawy_hold_lines WHERE hold_id='referral-v3-tahawy-hold:allocation-a' ORDER BY source_mechanism",
+    ).all()).toEqual([
+      { source_mechanism: "horizontal", amount_tahawy: "1000" },
+      { source_mechanism: "vertical", amount_tahawy: "1000" },
+    ]);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'",
+    ).get()).toEqual({ count: 0 });
+
+    expect(() => sqlite.query(
+      "UPDATE commission_referral_v3_tahawy_holds SET vertical_source_pool_tahawy='999' WHERE allocation_id='allocation-a'",
+    ).run()).toThrow(/immutable/);
+    expect(() => sqlite.query(
+      "DELETE FROM commission_referral_v3_tahawy_hold_lines WHERE hold_id='referral-v3-tahawy-hold:allocation-a'",
+    ).run()).toThrow(/append-only/);
+  } finally {
+    sqlite.close();
+  }
+});
 
 function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: boolean; failLineInsert?: boolean } = {}) {
   let loseAcknowledgement = options.loseAcknowledgement ?? false;
