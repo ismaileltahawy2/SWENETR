@@ -457,3 +457,5 @@ The V3 settlement ledger requires a referral reserve row, while the live reserve
 The zero-pool rule is deliberate: the V3 settlement schema requires a reserve identity, while the reserve ledger rejects zero-value rows. A zero minor-unit referral allocation therefore remains on V2 and is not enrolled in V3, even if its TAHAWY sub-unit representation is non-zero; this avoids creating an unsupported reserve-less V3 settlement.
 
 The reserve-lock regression now covers both legacy terminal-state update and direct deletion attempts after enrollment; both are rejected and the held reserve remains intact.
+
+The first referral reserve insertion guard also requires the order to have reached `fulfilled`, matching the composer's required statement order (enrollment → fulfillment transition → reserve insert). The corresponding regression advances the fixture order before inserting the first held reserve.
