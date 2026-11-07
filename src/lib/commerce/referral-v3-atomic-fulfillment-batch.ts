@@ -33,6 +33,7 @@ export function buildReferralV3AtomicFulfillmentBatch(
     };
   },
 ): D1Statement[] | null {
+  if (!input || typeof input !== "object") return null;
   const { allocationInsert, enrollment, preTransitionStatements,
     fulfillmentTransition, postTransitionStatements, evidenceSnapshot, batchGuards } = input;
   if (!cleanIdentity(allocationInsert?.sql) || !Array.isArray(allocationInsert.values)
