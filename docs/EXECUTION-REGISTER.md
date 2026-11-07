@@ -4274,3 +4274,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] SQLite-backed tests cover atomic commit, reserve remains reserved, exact retry, lost acknowledgement after commit, rollback on injected line failure, rejection of non-conserving payloads, concurrent same-key writers converging on one committed row, and refusal when the V2 settlement ledger already owns the allocation.
 - [x] Exact latest writer/test head `6a1f0974cf0d029c82457836b10e936b98297c08` passed CircleCI `ci/circleci: verify`.
 - [ ] Still open: populated production-equivalent D1 end-to-end integration from fulfilled-order evidence reader, reserve reclassification/reward posting, production activation, and live fulfillment integration. This writer only commits the V3 plan ledger; it does not move funds.
+
+### V3 evidence snapshot writer and non-live fulfillment orchestrator — 2026-11-07
+
+- [x] Added immutable allocation-idempotent evidence snapshot persistence with canonical evidence digest validation, SHA-256 of persisted JSON, and exact readback.
+- [x] Added lost-acknowledgement recovery for evidence snapshot insert using exact readback.
+- [x] Added non-live orchestration: read V3 enrollment + held reserve, load fulfilled-order evidence, persist snapshot, derive recipient/depth lists, build minor + TAHAWY plans, build persistence payload, and call the V3 plan writer.
+- [x] Orchestrator is not connected to the live fulfillment handler and does not reclassify or release reserves.
+- [ ] CI pending for the newest evidence lost-acknowledgement test. Full populated D1 orchestration test and live fulfillment integration remain open.
