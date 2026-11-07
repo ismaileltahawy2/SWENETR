@@ -4249,3 +4249,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Exact branch head `75717937313ef519d43c4981140766306afa06e3` passed CircleCI `ci/circleci: verify`, including the source-origin helpers, migration-chain inventory, transfer-state guards, and settlement-ledger tests.
 - [x] Added cross-product line materialization so minor-unit and TAHAWY source-origin boundaries can differ without losing either unit's source attribution; exact conservation is checked across all four original pools.
 - [ ] Runtime writer invocation, persisted cross-product line insertion, exact pre-commit TAHAWY aggregate readback, atomic D1 settlement, and reserve linkage remain open.
+
+
+### V3 deterministic persistence payload builder — 2026-11-07
+
+- [x] Added pure payload builder binding order/allocation/enrollment/evidence IDs, evidence digest, policy version, tree weighting version, currency, and original minor/TAHAWY pools.
+- [x] Materializes independent source-origin line segments into durable line-row shapes; generates deterministic idempotency keys and canonical SHA-256 plan digest.
+- [x] Migration 0167 settlement insert guard verifies the plan JSON's identity, evidence digest, tree rule, and all four source-pool values against enrollment/evidence rows.
+- [ ] CI is pending for the latest payload-builder and strengthened plan-binding changes. D1 writes, reserve linkage/reclassification, atomic commit/readback, and live fulfillment integration remain unimplemented.
