@@ -434,3 +434,5 @@ Expanded migration behavior coverage to attempt all six legacy V2 referral posti
 The enrollment lock now also constrains referral-reserve insertion: it permits at most the first exact positive held reserve required by the V2 allocation's referral share (which the live fulfillment statement order may insert after enrollment), and rejects a duplicate, mismatched, or zero-pool reserve insert. Migration inventory and settlement-writer regressions cover this guard.
 
 A separate regression removes the pre-existing fixture reserve, enrolls the accepted allocation, then proves that the exact first `held_for_review` reserve can still be inserted in the same transaction phase and that a second reserve insert is rejected. This preserves the live fulfillment statement order while closing duplicate insertion.
+
+The local-only Wrangler D1 migration harness now checks all enrollment-time legacy-writer triggers and confirms the legacy settlement trigger SQL references the enrollment table. The harness remains pinned to the local test database and cannot target remote/preview D1.
