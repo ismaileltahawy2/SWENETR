@@ -4,6 +4,7 @@ CREATE TABLE commission_referral_v3_settlements (
   id TEXT PRIMARY KEY,
   enrollment_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_v3_policy_enrollments(id),
   evidence_snapshot_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_v3_evidence_snapshots(id),
+  reserve_id TEXT NOT NULL UNIQUE REFERENCES commission_reserves(id),
   allocation_id TEXT NOT NULL UNIQUE REFERENCES commission_allocations(id),
   order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
   policy_version TEXT NOT NULL CHECK(policy_version='referral-channel-v3-sole-available-mechanism-transfer'),
@@ -29,10 +30,16 @@ WHEN NEW.idempotency_key<>'referral-v3-settlement:' || NEW.allocation_id
     SELECT 1 FROM commission_referral_v3_policy_enrollments e
     JOIN commission_referral_v3_evidence_snapshots s ON s.enrollment_id=e.id
     JOIN commission_allocations a ON a.id=e.allocation_id
+    JOIN commission_reserves r ON r.id=NEW.reserve_id AND r.allocation_id=a.id
     JOIN orders o ON o.id=e.order_id
     WHERE e.id=NEW.enrollment_id AND s.id=NEW.evidence_snapshot_id
       AND e.allocation_id=NEW.allocation_id AND e.order_id=NEW.order_id
       AND e.policy_version=NEW.policy_version AND a.currency=NEW.currency
+      AND r.bucket_key='referral' AND r.reason='held_for_review' AND r.status='reserved'
+      AND r.amount_minor=NEW.vertical_source_pool_minor+NEW.horizontal_source_pool_minor
+      AND a.referral_share_minor=NEW.vertical_source_pool_minor+NEW.horizontal_source_pool_minor
+      AND NOT EXISTS (SELECT 1 FROM commission_referral_settlements legacy WHERE legacy.allocation_id=a.id)
+      AND NOT EXISTS (SELECT 1 FROM commission_reserve_reclassifications legacy WHERE legacy.allocation_id=a.id)
       AND e.vertical_source_pool_minor=NEW.vertical_source_pool_minor
       AND e.horizontal_source_pool_minor=NEW.horizontal_source_pool_minor
       AND e.vertical_source_pool_tahawy=NEW.vertical_source_pool_tahawy
@@ -197,6 +204,7 @@ BEFORE UPDATE ON commission_referral_v3_settlements
 WHEN OLD.status<>'preparing' OR NEW.status<>'committed'
  OR NEW.id IS NOT OLD.id OR NEW.enrollment_id IS NOT OLD.enrollment_id
  OR NEW.evidence_snapshot_id IS NOT OLD.evidence_snapshot_id
+ OR NEW.reserve_id IS NOT OLD.reserve_id
  OR NEW.allocation_id IS NOT OLD.allocation_id OR NEW.order_id IS NOT OLD.order_id
  OR NEW.policy_version IS NOT OLD.policy_version OR NEW.currency IS NOT OLD.currency
  OR NEW.vertical_source_pool_minor IS NOT OLD.vertical_source_pool_minor
