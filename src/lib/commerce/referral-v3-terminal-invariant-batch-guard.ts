@@ -1,5 +1,12 @@
+declare const referralV3TerminalInvariantGuardBrand: unique symbol;
+
+/**
+ * Compile-time capability token: only the terminal-invariant guard builder
+ * should produce this statement for the atomic fulfillment composer.
+ */
 export type ReferralV3TerminalInvariantGuardStatement = {
   bind(...values: unknown[]): ReferralV3TerminalInvariantGuardStatement;
+  readonly [referralV3TerminalInvariantGuardBrand]: "terminal-invariant-guard";
 };
 
 export type ReferralV3TerminalInvariantGuardDb = {
@@ -95,5 +102,5 @@ export function buildReferralV3TerminalInvariantBatchGuard(
     input.guardId, input.actorId, input.orderId, input.merchantId, input.customerId,
     input.allocationId, input.enrollmentId, input.evidenceSnapshotId,
     input.allocationId, input.allocationId,
-  );
+  ) as ReferralV3TerminalInvariantGuardStatement;
 }
