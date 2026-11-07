@@ -99,3 +99,33 @@ The horizontal eligibility mechanism is no longer pure-only. Migrations 0162–0
 The separate V3 financial path remains unimplemented. The active API still invokes `buildVersionedVerifiedReferralAttributionPlan`, not `buildReferralV3SettlementPlan`; it loads the customer's verified registration ancestry but not a separate merchant registration ancestry. The existing settlement and reserve schema remains the two-component `referral_tree` / `transaction_referral` model. Do not confuse the now-persisted horizontal eligibility counter with activation of the three-path V3 ledger.
 
 The next acceptance must prove, on a populated disposable D1 database, three distinct eligible fulfilled orders per merchant/episode, fourth rejection, idempotent replay, competing sequence claims with complete rollback and safe retry, explicit-restock reset, and independent multi-hop eligibility. After that, complete the V3 merchant/customer/horizontal evidence orchestration and separate ledger/reserve accounting. No payout or reserve release.
+
+
+## Full-chain V2 dependency inventory — 2026-11-07
+
+Added `tests/referral-v3-schema-dependency-inventory.test.ts`. It applies the complete ordered migration directory to a disposable in-memory SQLite database and asserts the V2 reserve contract remains present alongside the horizontal eligibility migrations. The test inventories the following dependency groups:
+
+- V2 settlement header lifecycle and source/commit guards from 0122.
+- Append-only reserve reclassification identity, two legacy component keys, and destination-kind restrictions from 0122.
+- Shared referral reserve balance view and reward/surplus insert/update caps from 0123.
+- Reward update reclassification gates from 0130, and attribution immutability from 0131/0132.
+- Immutable referral-channel version and current-version allocation gate from 0155–0157.
+- Independent registration-tree weighting snapshots on orders, allocations, tree rewards, and settlement headers from 0161.
+- Horizontal stockout episode/restock tables, immutable per-allocation eligibility snapshots, and per-order/per-merchant entitlement decision guards from 0162–0164.
+- The existing V2 schema is explicitly asserted not to contain V3 policy-version, mechanism, or subpath columns. This prevents a future migration from silently treating the old settlement header or reclassification ledger as a V3 ledger.
+
+### V3 pool-mapping gate — policy arithmetic must be explicit before writer integration
+
+The pure V3 planner accepts two input pools: `verticalPool` and `horizontalPool`. It then resolves the vertical pool across two subpaths (`vertical_merchant` and `vertical_customer`) and the horizontal pool across `horizontal_merchant`. The active V2 allocation, however, persists `referral_tree_share_minor` and `transaction_referral_share_minor`, each as a distinct component, and the V2 settlement source guard requires those two amounts to sum to the referral share.
+
+The source inventory does not yet prove that the current two V2 component amounts map to the intended V3 vertical and horizontal pools in a way that preserves the owner's previously stated 10% customer path / 10% merchant path rule when both vertical ancestries are present, only one is present, or a horizontal route is absent. In particular, splitting the vertical input between merchant and customer ancestries must not silently change the owner-approved aggregate entitlement of either path.
+
+**Required before V3 writer/schema activation:** publish a truth table covering all combinations of verified-present, verified-absent, and unverified merchant-vertical, customer-vertical, and horizontal-merchant paths. For each combination, show the exact percentage of gross sale value, the source V2 component consumed, held amount, Budget Surplus amount, and beneficiary class. The table must prove the 20% referral share is conserved and that an absent path transfers value only according to the already-approved policy. If the existing pure planner cannot satisfy that truth table, revise the pure planner and its tests before writing any migration. This is an owner-policy arithmetic verification gate, not permission to change the commission percentages.
+
+### Remaining V3 blockers
+
+1. The full-chain schema dependency test is a structural inventory guard, not a populated financial settlement test and not a production D1 query.
+2. The active API still does not invoke the V3 fulfilled-order evidence reader or V3 planner as its settlement writer.
+3. Merchant registration ancestry role-at-creation provenance remains an open design decision. Current-role joins are not historical role proof; do not mark legacy edges verified by inference.
+4. The V3 line ledger, reserve-balance view, destination guards, and atomic commit/read-back remain unimplemented.
+5. No V3 settlement, reserve release, payout, production migration, merge, or deployment is authorized.
