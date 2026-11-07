@@ -4290,3 +4290,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 
 - [x] Added fail-closed tests proving the non-live orchestrator does not write when no V3 enrollment exists and does not query/write on malformed order identity.
 - [ ] A successful populated-D1 orchestration fixture remains open; evidence-reader, snapshot writer, plan writer, and pure planner are currently covered in separate suites.
+
+### Opt-in V3 enrollment writer — 2026-11-07
+
+- [x] Added an idempotent writer for new accepted/pending allocations only; historical or fulfilled allocations cannot be enrolled.
+- [x] Verifies current V2 50/20/20/10 allocation, component conservation, currency, tree weighting rule, horizontal rule version, canonical snapshot JSON, exact order product/merchant binding, and SHA-256 before insert.
+- [x] Exact readback and lost-acknowledgement recovery; no changes to the order or allocation rows.
+- [x] SQLite tests cover accepted enrollment, exact retry, lost acknowledgement, fulfilled-order rejection, and bad snapshot-hash rejection.
+- [ ] CI pending for enrollment writer and tests. No live acceptance-path integration or V3 activation.
