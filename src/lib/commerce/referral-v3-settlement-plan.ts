@@ -39,6 +39,7 @@ export type ReferralV3SettlementLine = {
   subpath: ReferralV3Subpath | null;
   recipientId: string | null;
   disposition: "reward" | "budget_surplus" | "held";
+  dispositionReason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
   amountMinor: number;
   depthFromRoot: number | null;
 };
@@ -92,6 +93,7 @@ function rewardLinesMinor(
     subpath,
     recipientId: recipients[index].id,
     disposition: "reward",
+    dispositionReason: "eligible_beneficiary",
     amountMinor: Number(share.amount),
     depthFromRoot: recipients[index].depthFromRoot!,
   }));
@@ -109,6 +111,7 @@ function equalHorizontalRewardLinesMinor(
     subpath: "horizontal_merchant",
     recipientId: recipient.id,
     disposition: "reward",
+    dispositionReason: "eligible_beneficiary",
     amountMinor: Number(each),
     depthFromRoot: null,
   }));
@@ -118,6 +121,7 @@ function equalHorizontalRewardLinesMinor(
       subpath: null,
       recipientId: null,
       disposition: "budget_surplus",
+      dispositionReason: "fractional_remainder",
       amountMinor: Number(remainder),
       depthFromRoot: null,
     });
@@ -130,6 +134,7 @@ type ReferralV3TahawyLine = {
   subpath: ReferralV3Subpath | null;
   recipientId: string | null;
   disposition: "reward" | "budget_surplus" | "held";
+  dispositionReason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
   amountTahawy: string;
   depthFromRoot: number | null;
 };
@@ -149,6 +154,7 @@ function rewardLinesTahawy(
     subpath,
     recipientId: recipients[index].id,
     disposition: "reward",
+    dispositionReason: "eligible_beneficiary",
     amountTahawy: share.amount.toString(),
     depthFromRoot: recipients[index].depthFromRoot!,
   }));
@@ -166,6 +172,7 @@ function equalHorizontalRewardLinesTahawy(
     subpath: "horizontal_merchant",
     recipientId: recipient.id,
     disposition: "reward",
+    dispositionReason: "eligible_beneficiary",
     amountTahawy: each.toString(),
     depthFromRoot: null,
   }));
@@ -175,6 +182,7 @@ function equalHorizontalRewardLinesTahawy(
       subpath: null,
       recipientId: null,
       disposition: "budget_surplus",
+      dispositionReason: "fractional_remainder",
       amountTahawy: remainder.toString(),
       depthFromRoot: null,
     });
@@ -194,8 +202,8 @@ function planVerticalMinor(
   const shares = resolveReferralSubpathMinorShares(pool, merchant.state, customer.state);
   validateRecipients("vertical_merchant", merchant.state, merchant.subjectId, merchant.beneficiaryIds, merchantRecipients);
   validateRecipients("vertical_customer", customer.state, customer.subjectId, customer.beneficiaryIds, customerRecipients);
-  if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null }];
-  if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: shares.surplusMinor, depthFromRoot: null }];
+  if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountMinor: shares.heldMinor, depthFromRoot: null }];
+  if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountMinor: shares.surplusMinor, depthFromRoot: null }];
   return [
     ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), treeWeightingRuleVersion),
     ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), treeWeightingRuleVersion),
@@ -209,8 +217,8 @@ function planHorizontalMerchantMinor(
 ): ReferralV3SettlementLine[] {
   validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
   if (pool === 0) return [];
-  if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: pool, depthFromRoot: null }];
-  if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: pool, depthFromRoot: null }];
+  if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountMinor: pool, depthFromRoot: null }];
+  if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountMinor: pool, depthFromRoot: null }];
   return equalHorizontalRewardLinesMinor(recipients, BigInt(pool));
 }
 
@@ -280,9 +288,9 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   validateRecipients("vertical_merchant", input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalMerchant.subjectId, input.orderEvidence.verticalMerchant.beneficiaryIds, input.verticalMerchantRecipients);
   validateRecipients("vertical_customer", input.orderEvidence.verticalCustomer.state, input.orderEvidence.verticalCustomer.subjectId, input.orderEvidence.verticalCustomer.beneficiaryIds, input.verticalCustomerRecipients);
   const verticalLines: ReferralV3TahawyLine[] = vertical.heldTahawy > 0n
-    ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountTahawy: vertical.heldTahawy.toString(), depthFromRoot: null }]
+    ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: vertical.heldTahawy.toString(), depthFromRoot: null }]
     : vertical.surplusTahawy > 0n
-      ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
+      ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
       : [
           ...rewardLinesTahawy("vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, input.treeWeightingRuleVersion),
           ...rewardLinesTahawy("vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, input.treeWeightingRuleVersion),
@@ -290,9 +298,9 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
   const horizontalLines: ReferralV3TahawyLine[] = pools.horizontalPoolTahawy === 0n ? [] : horizontalEvidence.state === "unverified"
-    ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
+    ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
     : horizontalEvidence.state === "verified_absent"
-      ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
+      ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
       : equalHorizontalRewardLinesTahawy(input.horizontalMerchantRecipients, pools.horizontalPoolTahawy);
   const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
