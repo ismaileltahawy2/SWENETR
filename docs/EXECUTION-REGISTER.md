@@ -3795,3 +3795,14 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [x] Bounded HTML table and parsed summary artifacts were written by the run.
 - [ ] Artifact bytes have not been independently inspected or pinned as an immutable fixture. Production parser and runtime integration remain unapproved.
 
+
+
+### CBE strict parser implementation and live Workerd verification — 2026-11-07
+
+- [x] Added pure read-only `src/lib/commerce/cbe-official-rates-parser.ts`: official-series and pound-denomination guards; matching explicit rates/last-updated dates; exact table/header/18-currency contract; unique source-label-to-ISO mapping; four-decimal quote strings; exact `BigInt` Buy/Sell ordering; JPY per-100 unit metadata; fail-closed errors.
+- [x] Added `tests/fixtures/cbe-official-rates-normalized-20261107.html` and `tests/cbe-official-rates-parser.test.ts`. Fixture provenance is explicitly normalized rendered semantic HTML, not raw-origin Worker bytes. Tests cover valid 18-row parse, malformed/oversized input, wrong series/denomination, date mismatch/invalid date, table/header/row changes, unknown/duplicate currencies, precision, zero values, and inverted Buy/Sell.
+- [x] Active-branch CircleCI `ci/circleci: verify` passed on exact commit `0fd2798bae14c4356e5ef9e617a9f981e3e07888`.
+- [x] The same parser module was run against the live official CBE response inside isolated local Workerd. The diagnostic also cross-checks the parser's 18 rows against an independent table-fragment assertion. Exact diagnostic commit `c1cdd347baf98c9d1fb8efc421faf65cf606fac5` passed CircleCI.
+- [ ] Raw table artifact has not been independently inspected/pinned in the repository. Parser is not wired into a production product-display path.
+- [ ] Freshness maximum age/weekend/holiday behavior remains undecided; parser only verifies the source's two explicit date labels match. No display conversion, cache, provider, or financial FX use is active.
+
