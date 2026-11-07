@@ -288,3 +288,49 @@ printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'NEW.allocation_id' || {
   echo "D1 smoke check failed: referral reserve move guard does not protect the destination allocation" >&2
   exit 1
 }
+
+# V3 TAHAWY aggregation integration smoke checks. The full behavioral cases live
+# in Bun SQLite tests; this local D1 check confirms Wrangler actually applied
+# migrations 0171-0173 and installed their production SQL objects.
+for TABLE in tahawy_aggregation_book_entries commission_referral_v3_settlements commission_referral_v3_settlement_lines commission_reserves; do
+  V3_TAHAWY_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$V3_TAHAWY_TABLE_CHECK"
+  printf '%s' "$V3_TAHAWY_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: V3 TAHAWY source table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for COLUMN in source_entitlement_type source_entitlement_id amount_tahawy source_amount_minor source_currency source_minor_digits compensates_entry_id; do
+  V3_TAHAWY_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('tahawy_aggregation_book_entries') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$V3_TAHAWY_COLUMN_CHECK"
+  printf '%s' "$V3_TAHAWY_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: TAHAWY aggregation source column $COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete; do
+  V3_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$V3_TAHAWY_TRIGGER_CHECK"
+  printf '%s' "$V3_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: V3 TAHAWY source/reserve guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+V3_RESERVE_CONSERVATION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
+printf '%s\\n' "$V3_RESERVE_CONSERVATION_SQL"
+printf '%s' "$V3_RESERVE_CONSERVATION_SQL" | grep -Fq 'vertical_source_pool_minor+s.horizontal_source_pool_minor' || {
+  echo "D1 smoke check failed: V3 TAHAWY reserve conservation guard does not reconcile both source pools" >&2
+  exit 1
+}
+
+V3_RESERVE_LOCK_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_locks_referral_reserve_update';")"
+printf '%s\\n' "$V3_RESERVE_LOCK_SQL"
+for LOCKED_FIELD in 'NEW.status' 'NEW.bucket_key' 'NEW.reason' 'NEW.allocation_id' 'NEW.amount_minor'; do
+  printf '%s' "$V3_RESERVE_LOCK_SQL" | grep -Fq "$LOCKED_FIELD" || {
+    echo "D1 smoke check failed: V3 TAHAWY reserve lock does not protect $LOCKED_FIELD" >&2
+    exit 1
+  }
+done
