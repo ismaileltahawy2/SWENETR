@@ -4473,3 +4473,20 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Do not activate V3 or modify V1/V2 behavior until all gates pass.
 
 **Latest verification:** CircleCI `ci/circleci: verify` for commit `1c2d34defa5e44fb1727edc7e7427f5ad0e87f43` returned `failure`. The check details are available at https://circleci.com/gh/ismaileltahawy2/SWENETR/5910. This is not recorded as a passing build. No production code or financial behavior was changed in this review pass.
+
+### V3 opt-in handler adapter and fulfilled-order replay — 2026-11-08
+
+- [x] Extracted the shared fail-closed `buildReferralV3FulfillmentBatchPlan` from the live handler's statement assembly; the planner builds evidence and the atomic batch but does not execute or settle it.
+- [x] Wired the existing `updateOrderStatus` fulfillment path to that planner behind the exact protected Worker binding value `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED="true"`; absent/noncanonical values preserve the V2 batch.
+- [x] Reused one merchant/customer/route preflight bundle for the evidence snapshot and all four mandatory batch guards.
+- [x] Kept original vertical/horizontal source pools immutable in allocation and V3 enrollment; the later V3 settlement plan is the only place that records an absent-mechanism transfer.
+- [x] Verified shared-planner atomic integration for authoritative route-absent and two-hop route-present cases in the SQLite migration fixture.
+- [x] Verified whole-batch rollback after phantom-route insertion, route-status drift, and merchant-role drift; verified V3 enrollment blocks legacy V2 referral settlement/reclassification/reward/surplus writers and keeps the referral reserve locked.
+- [x] Fixed fulfilled-order retry validation to compare V3 enrollment source pools and evidence binding directly, rather than rerunning V2's single-available-path resolver. Regression contrasts V2's 20/20 → 0/40 rewrite with V3's preserved 20/20 source pools.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed on source commit `293ee1458f4d75b24487ca2bafffa4de268ebb9e`; architecture/audit documentation commits are being verified separately.
+- [ ] Exercise the opt-in server-function branch against a controlled deployed Worker/D1 environment; do not configure the binding during this verification.
+- [ ] Verify atomic rollback and true concurrent requests against hosted D1; SQLite Promise-based concurrency is not equivalent evidence.
+- [ ] Close the TAHAWY-only recipient-entitlement and aggregation-book design gap before treating every TAHAWY source pool as payout-ready.
+- [ ] Complete populated-history replay/rollback verification and obtain explicit release approval before any V3 activation, reserve release, reward posting, or payout.
+
+**Current boundary:** V2 remains the default live fulfillment path. V3 is code-integrated but opt-in and not activated. No deployed Worker/D1 result, payout, or reserve release is claimed.
