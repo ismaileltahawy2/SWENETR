@@ -1,6 +1,7 @@
 import { REFERRAL_V3_ENROLLMENT_INSERT_SQL, type ReferralV3EnrollmentInsertPlan } from "./referral-v3-enrollment-writer";
 import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
 import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
+import type { ReferralV3TerminalInvariantGuardStatement } from "./referral-v3-terminal-invariant-batch-guard";
 
 type D1Statement = { bind(...values: unknown[]): D1Statement };
 export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statement };
@@ -30,7 +31,7 @@ export function buildReferralV3AtomicFulfillmentBatch(
       verticalAncestry: D1Statement;
       horizontalRoute: D1Statement;
       horizontalEligibility: D1Statement;
-      terminalInvariant: D1Statement;
+      terminalInvariant: ReferralV3TerminalInvariantGuardStatement;
     };
   },
 ): D1Statement[] | null {
