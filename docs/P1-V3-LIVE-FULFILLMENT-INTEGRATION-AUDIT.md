@@ -515,3 +515,10 @@ The live `updateOrderStatus` path remains V2 and the V3 composer remains non-liv
 ### Stockout reroute-count semantics — owner clarification required — 2026-11-07
 
 The approved business rule limits stockout rerouting to three, but the available project decision record does not establish whether the initial reusable referral is counted as reroute one or whether three additional transfers may follow it. Keep the existing journey schema's four-hop technical ceiling unchanged for now; it is not evidence that four hops are policy-approved. Do not tighten or widen the runtime journey limit until the owner confirms the counting convention. The reusable per-origin `attempt_no` limit and the per-customer journey `hop_index` are distinct fields and must not be treated as interchangeable.
+
+
+### TAHAWY-only source-line persistence regression — 2026-11-07
+
+The prior zero-minor-unit regression exercised source-aware payload materialization. A writer-level SQLite migration integration test now carries the same boundary through the actual V3 settlement writer: vertical minor pool = 0, horizontal minor pool = 100, vertical TAHAWY pool = 9, horizontal TAHAWY pool = 0, with both evidence paths authoritatively absent. It asserts that the vertical TAHAWY-only surplus line and horizontal minor-only surplus line are both persisted, both source totals are conserved, and the original referral reserve remains reserved. No payout or reserve release is performed.
+
+CircleCI `ci/circleci: verify` passed on exact source head `ee7fe8546b925286e44e72bd10d0412e53d976e6`. This is a local SQLite migration-fixture regression executed in CI, not a live hosted-D1 concurrency verification. V3 remains non-live; the existing `updateOrderStatus` path remains V2.
