@@ -3899,3 +3899,16 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Added regression coverage proving the same 70-unit three-level chain yields v1 `10/20/40` and v2 `40/20/10`.
 - [x] Exact CircleCI verify passed for commits `4c8f9828d7e7a2bc60a6e82c48e1f404ee89d1d6`, `3b89c12dbf42746e959de8e0e4b96201e8d7ae12`, and `ec89b8972b1713d0251cfe2c0d094448f7654006`.
 - [ ] The live API remains on the v1 compatibility entry point because orders still lack an immutable weighting-version snapshot. No production v2 activation.
+
+
+### Immutable registration-tree weighting snapshots — 2026-11-07
+
+- [x] Added migration `0161_registration_tree_weighting_version_snapshots.sql`; all pre-existing orders, allocations, tree rewards, and settlement headers are backfilled to historical v1; new inserts default to approved v2.
+- [x] Added database guards freezing each version and enforcing order → allocation → tree reward / settlement version equality.
+- [x] Order placement explicitly snapshots v2; fulfillment copies the exact order version into the allocation.
+- [x] Fulfillment replay verifies order/allocation version equality and refuses to reinterpret a mismatch.
+- [x] Owner-only referral settlement preview dispatches using the stored version; reward materialization and settlement header persist it; read-back compares it.
+- [x] Added migration regression tests for historical backfill, v2 defaults, immutability, and mismatch rejection.
+- [x] Added local D1 smoke assertions for all new version columns and guard triggers.
+- [ ] Confirm CircleCI for exact current branch head after the D1 smoke-script and documentation commits.
+- [ ] No payout release, reserve release, commission percentage change, or deployment. Historical rows remain v1; v2 is limited to post-migration orders.
