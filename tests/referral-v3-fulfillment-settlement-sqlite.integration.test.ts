@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { prepareReferralV3FulfillmentSettlement } from "../src/lib/commerce/referral-v3-fulfillment-settlement";
+import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
@@ -75,7 +76,12 @@ function createDatabase() {
     );
     CREATE TABLE horizontal_referral_eligibility_decisions (
       id TEXT PRIMARY KEY, order_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
-      route_hop_id TEXT NOT NULL
+      merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL, route_hop_id TEXT NOT NULL,
+      policy_version TEXT NOT NULL, prior_fulfilled_sales INTEGER NOT NULL,
+      stock_at_decision INTEGER NOT NULL, stockout_episode_id TEXT,
+      entitlement_count_before INTEGER NOT NULL, entitlement_sequence INTEGER,
+      eligible INTEGER NOT NULL, reason TEXT NOT NULL, snapshot_json TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL
     );
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
@@ -307,6 +313,139 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
       .toEqual({ count: 0 });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='reward'").get())
       .toEqual({ count: result.lineCount });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 fulfillment settlement rewards only the verified prior merchant in a stockout route", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('customer-a','customer')").run();
+    sqlite.query(`
+      INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
+      VALUES ('order-a','accepted','merchant-a','customer-a','product-executor','canonical-product')
+    `).run();
+
+    const hop = {
+      hopIndex: 1,
+      routeId: "route-1",
+      originalProductId: "product-origin",
+      originalMerchantId: "merchant-b",
+      receivingProductId: "product-executor",
+      receivingMerchantId: "merchant-a",
+      canonicalProductId: "canonical-product",
+      manufacturingYear: "2025",
+      routeStatus: "listing_hidden" as const,
+    };
+    const pathSnapshotJson = buildStockoutRouteJourneySnapshot("route-policy-v1", [hop]);
+    const pathDigest = await sha256(pathSnapshotJson);
+    const decision = {
+      policyVersion: HORIZONTAL_RULE,
+      merchantId: "merchant-b",
+      hopIndex: 1,
+      routeHopId: "hop-1",
+      canonicalProductId: "canonical-product",
+      priorFulfilledSales: 3,
+      stockAtDecision: 1,
+      stockoutEpisodeId: null,
+      entitlementCountBefore: 0,
+      entitlementSequence: null,
+      eligible: true,
+      reason: "eligible_in_stock",
+    };
+    const eligibilitySnapshot = JSON.stringify({
+      policyVersion: HORIZONTAL_RULE,
+      canonicalProductId: "canonical-product",
+      executingMerchantId: "merchant-a",
+      decisions: [decision],
+    });
+    const eligibilityDigest = await sha256(eligibilitySnapshot);
+
+    sqlite.query(`
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES ('allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
+    `).run(TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest);
+    sqlite.query(`
+      INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES ('reserve-a','allocation-a','referral',150,'held_for_review','reserved')
+    `).run();
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_policy_enrollments(
+        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        tree_weighting_rule_version,horizontal_referral_rule_version,
+        horizontal_eligibility_snapshot_sha256,idempotency_key
+      ) VALUES ('referral-v3-enrollment:allocation-a','allocation-a','order-a',?,'EGP',
+        100,50,'1000','500',?,?,?,'referral-v3-enrollment:allocation-a')
+    `).run(POLICY, TREE_RULE, HORIZONTAL_RULE, eligibilityDigest);
+
+    sqlite.query(`
+      INSERT INTO stockout_route_chain_sessions(
+        id,order_id,status,starting_route_id,terminal_hop_id,resolution_policy_version,
+        path_snapshot_sha256,path_snapshot_json
+      ) VALUES ('journey-1','order-a','fulfilled','route-1','hop-1','route-policy-v1',?,?)
+    `).run(pathDigest, pathSnapshotJson);
+    sqlite.query(`
+      INSERT INTO stockout_route_order_intents(
+        id,order_id,route_id,journey_id,terminal_hop_id,path_snapshot_sha256,
+        canonical_product_id,receiving_product_id,receiving_merchant_id
+      ) VALUES ('intent-1','order-a','route-1','journey-1','hop-1',?,
+        'canonical-product','product-executor','merchant-a')
+    `).run(pathDigest);
+    sqlite.query(`
+      INSERT INTO stockout_route_chain_hops(
+        id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,
+        original_merchant_id,receiving_product_id,receiving_merchant_id,
+        canonical_product_id,manufacturing_year,route_status_snapshot
+      ) VALUES ('hop-1','journey-1',1,'route-1',NULL,'product-origin',
+        'merchant-b','product-executor','merchant-a','canonical-product','2025','listing_hidden')
+    `).run();
+    sqlite.query(`
+      INSERT INTO stockout_route_chain_events(id,order_id,journey_id,to_status)
+      VALUES ('event-fulfilled','order-a','journey-1','fulfilled')
+    `).run();
+    sqlite.query(`
+      INSERT INTO stockout_route_fulfilled_evidence(
+        id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256
+      ) VALUES ('fulfilled-evidence-1','order-a','allocation-a','journey-1','route-1','intent-1','hop-1',?)
+    `).run(pathDigest);
+    sqlite.query(`
+      INSERT INTO horizontal_referral_eligibility_decisions(
+        id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,
+        policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
+        entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
+      ) VALUES ('eligibility-1','order-a','allocation-a','merchant-b','canonical-product','hop-1',
+        ?,3,1,NULL,0,NULL,1,'eligible_in_stock',?,'horizontal-referral-eligibility:order-a:merchant-b')
+    `).run(HORIZONTAL_RULE, JSON.stringify(decision));
+
+    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+    const result = await prepareReferralV3FulfillmentSettlement(
+      createD1Adapter(sqlite) as never,
+      "order-a",
+      "allocation-a",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("Expected the verified horizontal merchant path to settle");
+    expect(result.transferCount).toBe(1);
+    expect(sqlite.query("SELECT source_mechanism,destination_mechanism,amount_minor,amount_tahawy FROM commission_referral_v3_pool_transfers WHERE settlement_id='referral-v3-settlement:allocation-a'").get())
+      .toEqual({
+        source_mechanism: "vertical",
+        destination_mechanism: "horizontal",
+        amount_minor: 100,
+        amount_tahawy: "1000",
+      });
+    expect(sqlite.query("SELECT DISTINCT recipient_id FROM commission_referral_v3_settlement_lines WHERE disposition='reward'").all())
+      .toEqual([{ recipient_id: "merchant-b" }]);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='held'").get())
+      .toEqual({ count: 0 });
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved" });
   } finally {
