@@ -33,7 +33,7 @@ Create a dedicated `commission_referral_v3_evidence_snapshots` table, one row pe
 Insert guard requirements:
 
 - allocation and order are fulfilled and their identities match;
-- allocation is V3 and its two 20% mechanism columns are non-negative and sum to the 40% aggregate referral share;
+- allocation has an explicit, immutable V3 enrollment row created while the order is accepted, and its two 20% source-pool columns are non-negative and sum to the 40% aggregate referral share;
 - snapshot order/principal identities match the immutable order and allocation;
 - exactly the three approved path keys exist; reject unknown keys and specifically reject `horizontal_customer`;
 - `verified_present` requires ordered, unique beneficiaries and a valid source digest;
@@ -85,24 +85,15 @@ Commit guard must reconcile each original source mechanism independently: source
 
 The reserve-balance view and all aggregate cap triggers must become version-aware. V1/V2 calculations and replay remain byte-for-byte semantically stable. V3 balances must include only V3 reclassifications for V3 rows, and V1/V2 rows must continue to use their original ledger. No cross-version aggregation or reclassification is allowed.
 
-## 5. Allocation-table migration hazard
+## 5. V3 opt-in enrollment extension — migration 0166
 
-Migration 0155 currently permits only referral-channel V1/V2, and migration 0157 requires V2 for every new allocation. Adding V3 requires an append-only table rebuild or equivalent fully tested schema replacement; merely changing the application constant is invalid.
+The V3 policy is a new evidence/subpath settlement layer over the existing immutable two-source-pool allocation. The 50/20/20/10 commission split, the two source-pool columns, and the broad sole-available-mechanism transfer rule remain unchanged. Therefore V3 does not require changing the `commission_allocations.referral_channel_rule_version` CHECK constraint or rebuilding that table.
 
-The existing allocation rebuild precedent is migration 0133. A new rebuild must preserve all allocation columns, historical values, unique constraints, indexes, foreign keys, and every attached trigger. In particular, re-inventory and preserve the financial immutability, no-delete, no-payout, accepted-order, terminal-status, split-rule, current-policy, currency/minor-unit safety, V2 referral-component, immutable channel-version, and current-channel-version guards.
+Instead, migration 0166 adds `commission_referral_v3_policy_enrollments`, an append-only one-to-one extension row that explicitly opts a new allocation into the V3 three-path evidence and subpath policy. It snapshots both source pools in minor units and TAHAWY, currency, tree-weighting version, horizontal eligibility rule version, and the immutable horizontal eligibility snapshot digest. Its insert guard requires the order to still be accepted, the allocation to still be pending, the existing V2 split/channel contract to match, and every copied source-pool/rule fact to match the allocation exactly. The deterministic enrollment key prevents duplicate opt-in. An old allocation or already fulfilled order cannot be retroactively enrolled.
 
-Also preserve external triggers on other tables that reference `commission_allocations`, including:
+Migration 0166 also adds `commission_referral_v3_evidence_snapshots`, one immutable three-path snapshot per enrollment/allocation/order. Its insert guard binds the fulfilled order and both principals, allows exactly `verticalMerchant`, `verticalCustomer`, and `horizontalMerchant`, rejects any `horizontalCustomer` or unknown path, checks each path's state/evidence/beneficiary/digest/completeness shape, and requires the approved fulfilled-order source identity for verified paths. The application remains responsible for computing and verifying the SHA-256 digest and for validating the actual edge/hop/eligibility provenance before insertion.
 
-- `trg_allocated_order_financial_basis_immutable`
-- `trg_commission_referral_settlement_source_guard`
-- `trg_commission_reserve_reclassification_valid_insert`
-- `trg_commission_referral_settlement_commit_guard`
-- `trg_commission_rate_restatement_preview_source_matches`
-- `trg_stockout_route_chain_session_update_guard`
-- `trg_stockout_route_fulfilled_evidence_journey_insert_guard`
-- `trg_fulfilled_order_requires_matching_buyer_paid_snapshot`
-
-Preserve `idx_commission_allocations_status_created`, all dependent foreign keys, and verify `PRAGMA foreign_key_check` is empty. No FK may acquire `ON DELETE CASCADE` as a side effect.
+This extension avoids destructive allocation-table replacement and preserves every V1/V2 allocation column, trigger, index, foreign key, and external trigger by leaving the existing allocation table in place. V1/V2 rows have no enrollment and cannot be settled by the V3 writer. The active fulfillment writer currently does not create an enrollment row; migration 0166 is schema-only and does not activate V3.
 
 ## 6. Existing schema compatibility constraints
 
@@ -117,10 +108,10 @@ Preserve `idx_commission_allocations_status_created`, all dependent foreign keys
 Build a populated disposable SQLite/D1-compatible database from the complete migration chain, then run the candidate migration with foreign keys enabled. The test suite must prove:
 
 1. all historical V1/V2 allocation rows and snapshots are unchanged;
-2. all allocation triggers and external referencing triggers remain attached;
+2. all allocation triggers and external referencing triggers remain attached because migration 0166 does not rebuild or rename `commission_allocations`;
 3. every foreign key still resolves and `PRAGMA foreign_key_check` returns zero rows;
 4. V1/V2 inserts, replay, reserve reclassification, aggregate caps, and historical reads retain their prior semantics;
-5. V3 insert accepts only V3 with the immutable 50/20/20/10 and 250bp snapshots;
+5. V3 enrollment accepts only a new accepted/pending allocation with the immutable 50/20/20/10 source pools, 250bp split facts, tree-weighting version, and horizontal eligibility snapshot;
 6. V3 rejects horizontal-customer evidence/lines and every unverified-as-absent downgrade;
 7. all three V3 evidence sources are bound to the exact fulfilled order and principals;
 8. vertical 1:2:4… weights and horizontal equal splits conserve each effective destination pool including indivisible minor-unit remainders; horizontal recipients are filtered by the immutable eligibility decision snapshot, never by route membership alone;
@@ -280,3 +271,12 @@ Exact code/test head `9319473f52af24f64420add7e1df999f4008dc41` passed CircleCI 
 Added plan-level coverage for all 27 combinations of vertical-merchant, vertical-customer, and horizontal evidence states. For each combination, both the minor-unit and TAHAWY planners must account for the complete original referral envelope, preserve the broad vertical state collapse, and emit a transfer only in the approved sole-available-mechanism cases. The test also verifies the exact source/destination direction and amount for every transfer.
 
 Exact test head `316308e9a450b8a7c82d647c3bc6d664c81a0bda` passed CircleCI `ci/circleci: verify`. This establishes pure-planner arithmetic and state coverage only; it does not establish durable V3 settlement, reserve reclassification, or payout.
+
+
+## 17. Additive V3 enrollment/evidence schema — 2026-11-07
+
+Migration `0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql` adds an explicit V3 opt-in extension without altering `commission_allocations`. Enrollment is only allowed while the exact order is accepted and the allocation is pending; it copies and guards the original vertical/horizontal source pools, TAHAWY source pools, currency, tree-weighting version, horizontal eligibility version, and eligibility snapshot digest. Legacy and already fulfilled allocations cannot be enrolled retroactively.
+
+The same migration adds immutable three-path evidence snapshot storage. Database guards bind the snapshot to the fulfilled order, merchant, customer, enrollment, and policy version; require exactly the three approved paths; reject horizontal-customer/unknown paths; validate the state-specific evidence, beneficiary, digest, and completeness shape; and enforce approved fulfilled-order source identities for verified paths. Application-side digest verification and exact ancestry/route/eligibility proof remain mandatory.
+
+Added migration tests for valid enrollment and evidence persistence, immutability, rejection of retroactive enrollment, source-pool/hash mismatch, horizontal-customer injection, and malformed unverified evidence. The migration adds no settlement writer, pool transfer, reserve reclassification, payout, or production activation. The full migration-chain CI result is pending at the time of this note.
