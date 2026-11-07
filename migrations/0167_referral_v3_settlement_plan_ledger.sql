@@ -76,7 +76,9 @@ CREATE TABLE commission_referral_v3_settlement_lines (
   CHECK((effective_mechanism='vertical' AND subpath IN ('vertical_merchant','vertical_customer'))
     OR (effective_mechanism='horizontal' AND subpath='horizontal_merchant')
     OR (subpath IS NULL AND disposition IN ('budget_surplus','held'))),
-  CHECK((effective_mechanism='vertical' AND depth_from_root IS NOT NULL AND subpath IN ('vertical_merchant','vertical_customer'))
+  CHECK((effective_mechanism='vertical'
+      AND ((depth_from_root IS NOT NULL AND subpath IN ('vertical_merchant','vertical_customer'))
+        OR (depth_from_root IS NULL AND subpath IS NULL AND disposition IN ('budget_surplus','held'))))
     OR (effective_mechanism='horizontal' AND depth_from_root IS NULL))
 );
 
