@@ -130,6 +130,9 @@ test("0161 preserves historical v1 snapshots and requires exact order-to-allocat
     insertOrder(db, "tree-legacy-worker-order");
     expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-legacy-worker-order'").get())
       .toEqual({ referral_tree_rule_version: legacy });
+    insertAllocation(db, "tree-legacy-worker-order", "tree-legacy-worker-allocation");
+    expect(db.query("SELECT referral_tree_rule_version FROM commission_allocations WHERE id='tree-legacy-worker-allocation'").get())
+      .toEqual({ referral_tree_rule_version: legacy });
 
     insertOrder(db, "tree-new-order", "registration-tree-v2-parent-double-child");
     expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-new-order'").get())
