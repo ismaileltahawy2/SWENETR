@@ -43,8 +43,8 @@ WHEN NEW.idempotency_key<>'referral-v3-settlement:' || NEW.allocation_id
       AND json_extract(NEW.plan_json,'$.allocationId')=NEW.allocation_id
       AND json_extract(NEW.plan_json,'$.enrollmentId')=NEW.enrollment_id
       AND json_extract(NEW.plan_json,'$.evidenceSnapshotId')=NEW.evidence_snapshot_id
-      AND json_extract(NEW.plan_json,'$.evidenceSnapshotSha256')=e.snapshot_sha256
-      AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=e.policy_version
+      AND json_extract(NEW.plan_json,'$.evidenceSnapshotSha256')=s.snapshot_sha256
+      AND json_extract(NEW.plan_json,'$.treeWeightingRuleVersion')=e.tree_weighting_rule_version
       AND json_extract(NEW.plan_json,'$.sourcePools.verticalMinor')=NEW.vertical_source_pool_minor
       AND json_extract(NEW.plan_json,'$.sourcePools.horizontalMinor')=NEW.horizontal_source_pool_minor
       AND json_extract(NEW.plan_json,'$.sourcePools.verticalTahawy')=NEW.vertical_source_pool_tahawy
