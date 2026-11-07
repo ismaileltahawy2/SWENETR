@@ -4416,3 +4416,11 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Verify canonical digests against source facts rather than accepting digest-shaped strings.
 - [ ] Replace the current gap-detector test with rejection-and-rollback assertions after hardening.
 - [ ] Keep V3 inactive until these provenance checks and live atomic integration tests pass.
+
+
+### Clarification of V3 provenance test scope — 2026-11-07
+
+- [x] Reviewed the actual application evidence loaders. Vertical ancestry verifies order role binding, complete verified edge chains, cycle/depth constraints, and canonical digest. Horizontal evidence verifies journey/intent/hops/fulfillment evidence and persisted eligibility decisions against canonical route and eligibility snapshots.
+- [x] Narrowed the SQL trigger test: it proves only that migration 0166 does not independently resolve JSON evidence IDs. It is not evidence that the application loaders accept fabricated IDs.
+- [ ] Close the remaining TOCTOU gap by revalidating the exact loader-produced source identities and digests inside the same atomic D1 fulfillment batch.
+- [ ] Add concurrency/source-mutation tests proving changed or deleted source facts abort the entire batch.
