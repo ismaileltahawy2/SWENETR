@@ -171,3 +171,35 @@ test("V3 atomic composer fails closed on malformed plans and non-statement guard
     })).toBeNull();
   }finally{sqlite.close();}
 });
+
+
+test("V3 atomic composer rejects enrollment or evidence bind values that differ from expected rows",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const common={
+      allocationInsert:{
+        sql:"INSERT INTO allocations VALUES (?, ?)",
+        values:["allocation-1","order-1"],
+        expected:{id:"allocation-1",order_id:"order-1"},
+      },
+      preTransitionStatements:[],
+      fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
+      postTransitionStatements:[],
+      batchGuards:{
+        verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+      },
+    };
+    expect(buildReferralV3AtomicFulfillmentBatch(db,{
+      ...common,
+      enrollment:{...enrollment,values:["referral-v3-enrollment:allocation-1","allocation-1","other-order",...enrollment.values.slice(3)]},
+      evidenceSnapshot,
+    })).toBeNull();
+    expect(buildReferralV3AtomicFulfillmentBatch(db,{
+      ...common,
+      enrollment,
+      evidenceSnapshot:{...evidenceSnapshot,values:[...evidenceSnapshot.values.slice(0,3),"other-order",...evidenceSnapshot.values.slice(4)]},
+    })).toBeNull();
+  }finally{sqlite.close();}
+});
