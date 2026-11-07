@@ -139,15 +139,16 @@ test("migration 0166 rejects evidence inserted before fulfillment and rolls back
 });
 
 
-test("security boundary: migration 0166 validates evidence shape but does not resolve evidence IDs against source tables", () => {
+test("migration 0166 SQL trigger alone does not resolve evidence IDs; application loaders must establish provenance before snapshot writing", () => {
   const db = createDatabase();
   try {
     db.transaction(() => {
       insertEnrollment(db);
       db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'").run();
       // The fixture intentionally uses identifiers that do not exist in referral_tree_edges
-      // or stockout-route evidence tables. Migration 0166 currently accepts them because its
-      // trigger checks JSON shape, principal binding and approved source labels, not provenance.
+      // or stockout-route evidence tables. The SQL trigger validates shape and principal binding,
+      // while the production application loaders are responsible for authoritative provenance.
+      // This test isolates the trigger boundary; it does not test or bypass those loaders.
       insertEvidenceSnapshot(db);
     })();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get())
