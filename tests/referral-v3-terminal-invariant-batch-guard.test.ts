@@ -161,3 +161,14 @@ test("V3 terminal invariant guard rejects zero minor-unit pools without a referr
     sqlite.close();
   }
 });
+
+
+test("terminal guard builder accepts an ordinary unbranded D1 prepare/bind adapter", () => {
+  const ordinaryDb = {
+    prepare(sql: string) {
+      return { bind(...values: unknown[]) { return { sql, values }; } };
+    },
+  };
+  const built = buildReferralV3TerminalInvariantBatchGuard(ordinaryDb, input);
+  expect(built).not.toBeNull();
+});
