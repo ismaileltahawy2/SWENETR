@@ -2,7 +2,7 @@
 
 **Updated:** 2026-11-07  
 **Working branch:** `fix/commission-reserve-terminal-states`  
-**Reviewed implementation head before this register update:** `ea0ab2880941d749f7a714ec27248496f83000b9`
+**Latest known green head before the documentation-only triage update:** `692805055a648dc15ba5c4558969bb2eca078208` (CircleCI success). The current documentation head `c50c0ef1993ff74041be9760387719a9d42f8739` reports CircleCI failure; its detailed job output has not been retrieved, so no root cause is assigned.
 
 This is the single current index for error triage. It supplements (does not replace) the cumulative execution register, master plan, migration history, or regression tests.
 
@@ -392,3 +392,5 @@ This section supersedes older status statements above only where the active bran
 
 | TRIAGE-016 | P1 | V3 referral financial persistence and reserve conservation | V3 role-bound ancestry loaders, horizontal journey loader, evidence validators, and pure planner exist and have regression coverage, but the active commerce API does not call them. V2 migrations 0122/0123 and their reserve-balance view only understand the two V2 components and cannot safely host the three-path V3 ledger. Complete the migration/trigger inventory and add a separate V3 ledger, net-reserve accounting, trusted evidence orchestration, and atomic held-settlement writer before any financial activation. See `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`. | OPEN — design/source audit completed; writer and schema not implemented |
 | TRIAGE-017 | P1 | Three-entitlement same-product stockout compensation semantics | Owner policy states that a merchant retains product eligibility while in stock and receives three same-product compensation entitlements after stockout, but the qualifying event, beneficiary, scope, amount/source pool, and interaction with ordinary referral/Association remain undefined. Do not infer these entitlements from the three-route cap or three-sale eligibility threshold. See `docs/REFERRAL-TREE-WEIGHTING-AND-STOCKOUT-COMPENSATION-AUDIT.md`. | BLOCKED — requires one owner clarification before implementation |
+
+| TRIAGE-018 | P0 | Latest CircleCI failure on documentation-only head | Commit `c50c0ef1993ff74041be9760387719a9d42f8739` changes only `docs/ERROR-TRIAGE.md`; GitHub combined status reports `ci/circleci: verify = failure` (run 5526). The immediately preceding commit `692805055a648dc15ba5c4558969bb2eca078208` reports success. The job's failing step/logs are not accessible through the current connected GitHub status surface; browser log inspection could not start because the connected browser-service wallet is out of funds. Do not infer a source regression or dismiss this as flaky. Retrieve the exact CircleCI job output through the owner's CircleCI account/API, identify the failing step, then rerun only after diagnosis. | OPEN — failure observed; root cause unverified |
