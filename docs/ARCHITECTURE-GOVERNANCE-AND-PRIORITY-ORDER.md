@@ -253,3 +253,10 @@ The isolated diagnostic branch now passes both basic local Workerd transport and
 ## CBE diagnostic exact-head correction — 2026-11-07
 
 The first diagnostic extractor was over-escaped and its earlier green checks do not prove table extraction; that evidence was explicitly withdrawn. The corrected extractor and runner passed exact-head CircleCI on isolated diagnostic commit `eddafd7a7534c33813b566547b9fc448a0ea5ee8`. The successful job establishes the bounded live table fragment passed strict structural assertions (one table, exact headers, 18 unique reviewed rows, four-decimal positive Buy/Sell values, exact integer ordering, publication-date presence, and JPY-100 scale). CI artifacts were generated but have not been independently reviewed or pinned as a fixture. The P0-A gate is therefore narrowed to artifact review, immutable fixture-backed parser tests, freshness policy, and production-runtime validation; no production provider/cache/display conversion is enabled.
+
+
+## P0-A parser milestone — strict CBE parser and live Workerd check — 2026-11-07
+
+A pure read-only parser now exists at `src/lib/commerce/cbe-official-rates-parser.ts`, with normalized-fixture regression tests. It validates official-series identity, explicit EGP denomination, matching publication/last-updated dates, exact 18-row table contract, known unique currencies, decimal precision, exact Buy/Sell ordering, and JPY-100 unit scale. Active-branch CircleCI passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser also ran against the live official response inside isolated local Workerd and passed the diagnostic exact-head CI on `c1cdd347baf98c9d1fb8efc421faf65cf606fac5`.
+
+Remaining P0-A gates: inspect and pin the raw table artifact; define a source-date freshness threshold that safely handles Egyptian weekends/holidays; test stale/missing dates; and separately validate production Worker egress. The parser is not wired into product display, no provider/cache/UI is active, and FX remains outside all financial systems.
