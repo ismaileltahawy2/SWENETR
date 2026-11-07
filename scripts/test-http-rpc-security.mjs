@@ -2138,6 +2138,36 @@ INSERT INTO orders (
   'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
   'commission-split-v2-50-20-20-10',25,25,0,1025,1000
 );
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-customer-v3-concurrent','RPC V3 Concurrent Customer','rpc-customer-v3-concurrent@example.invalid','unused','unused','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-referrer-v3-concurrent','RPC V3 Concurrent Referrer','rpc-referrer-v3-concurrent@example.invalid','unused','unused','customer');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-v3-concurrent','rpc-merchant-a','RPC V3 concurrent fixture',1000,'EGP',4,'active');
+INSERT INTO referral_tree_edges (
+  id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,
+  rule_version,verified_at,parent_role_at_creation,child_role_at_creation
+) VALUES (
+  'rpc-v3-concurrent-referral-edge','rpc-referrer-v3-concurrent','rpc-customer-v3-concurrent',
+  'RPC-V3-CONCURRENT-TEST-CODE','verified','{"source":"isolated_worker_rpc_concurrency_test"}',
+  'registration-tree-v2-parent-double-child',datetime('now'),'customer','customer'
+);
+INSERT INTO orders (
+  id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+  quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+  customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+  commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+  commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+  commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+  seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+) VALUES (
+  'rpc-order-v3-concurrent','rpc-product-v3-concurrent','rpc-merchant-a',
+  'RPC V3 Concurrent Customer','01000000078','Local test only',1,1000,1000,1000,'EGP',
+  'accepted','pending','rpc-customer-v3-concurrent','registration-tree-v2-parent-double-child',1,
+  'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+  'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+  'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+);
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", v3SeedSqlPath]);
 
@@ -2189,7 +2219,35 @@ INSERT INTO orders (
   if (!v3StateAfterReplay.includes(expectedV3State)) {
     throw new Error("V3 fulfilled-order retry changed the immutable source pools, evidence snapshot, reserve, or ledger counts: " + v3StateAfterReplay);
   }
-  console.log("[http-rpc-security] opt-in V3 Worker RPC fulfilled a role-bound vertical-only referral order, persisted original 5/5 source pools with the horizontal pool reserved, and accepted a lost-response replay without applying V2's 0/10 transfer.");
+
+  const concurrentV3Attempts = await Promise.allSettled([
+    postServerFunction(id, { orderId: "rpc-order-v3-concurrent", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(id, { orderId: "rpc-order-v3-concurrent", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const concurrentV3TransportErrors = concurrentV3Attempts
+    .filter((attempt) => attempt.status === "rejected")
+    .map((attempt) => String(attempt.reason));
+  if (concurrentV3TransportErrors.length) {
+    throw new Error("Concurrent V3 fulfillment requests failed at Worker transport: " + JSON.stringify(concurrentV3TransportErrors));
+  }
+  const concurrentV3Results = concurrentV3Attempts.map((attempt) => attempt.value);
+  if (concurrentV3Results.some((result) => result.response.status >= 500
+    || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))
+    || concurrentV3Results.filter((result) => result.okValue?.s === 2).length !== 1) {
+    throw new Error("Concurrent V3 fulfillment did not produce exactly one successful terminal transition: "
+      + JSON.stringify(concurrentV3Results.map((result) => ({
+        status: result.response.status, body: result.body.slice(0, 900), ok: result.okValue,
+      }))));
+  }
+  const concurrentV3State = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    v3ReplayStateQuery.replaceAll("rpc-order-v3-replay", "rpc-order-v3-concurrent"),
+  ]);
+  if (!concurrentV3State.includes(expectedV3State)) {
+    throw new Error("Concurrent V3 fulfillment duplicated or partially wrote allocation, enrollment, reserve, evidence, components, or audit rows: " + concurrentV3State);
+  }
+  console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
