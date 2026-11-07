@@ -15,7 +15,7 @@ Read-only source inspection of the registration edge writer, accepted-order pref
 4. Read-only fulfilled-order evidence exists in `referral-v3-fulfilled-order-evidence.ts`, bound to one fulfilled order and its commission allocation. It resolves the three evidence paths and produces a canonical snapshot digest. The horizontal V3 reader now additionally verifies the allocation's immutable horizontal-eligibility snapshot against every persisted per-hop eligibility decision, recomputes the 3-prior-fulfilled-sales and post-stockout allowance rule, and includes only eligible prior merchants. A verified route with zero eligible merchants is verified horizontal absence; missing/mismatched eligibility evidence is unverified. It does not write rewards, reclassifications, reserves, or payouts.
 5. The pure V3 planner now applies the owner-approved sole-available-broad-mechanism transfer rule for minor units and TAHAWY.
 6. The live `updateOrderStatus` fulfillment path in `src/lib/api/commerce.functions.ts` still uses the V2 allocation and settlement path. It creates allocations with `REFERRAL_CHANNEL_RULE_VERSION_V2`, writes the existing 10% referral-tree and 10% transaction-referral components, and performs existing V2 reserve/surplus accounting. The V3 fulfilled-order evidence reader and V3 pure planner are not invoked by that live path.
-7. Migration `0155` currently permits only the historical V1 and V2 channel-version strings, and migration `0157` requires V2 for new allocations. No V3 allocation version or additive V3 financial ledger schema has been activated.
+7. Migration `0155` and `0157` continue to enforce the unchanged V2 broad-mechanism source-pool contract on `commission_allocations`. Migration `0166` now adds a separate opt-in V3 policy-enrollment extension and immutable evidence-snapshot table without rebuilding or changing the allocation table. The active writer does not create V3 enrollment rows, and no V3 pool-transfer/settlement-line financial ledger or writer has been implemented.
 
 ## Required next implementation sequence
 
@@ -46,3 +46,10 @@ The V3 horizontal fulfilled-order reader previously derived all prior merchants 
 The regression suite covers an eligible merchant with at least three prior fulfilled sales, an ineligible merchant below the threshold, empty-route eligibility evidence, and fail-closed read behavior. CircleCI passed on code/test head `288771a8d7157614c17e09a77aa268f14f68fe78`.
 
 This closes the V3 horizontal *evidence* gap only. The live fulfillment path still uses V2; V3 durable settlement, reserve reclassification, and payout integration remain unimplemented.
+
+
+## Additive V3 enrollment/evidence schema — 2026-11-07
+
+Migration 0166 adds an opt-in V3 enrollment row and immutable three-path evidence snapshot without changing or rebuilding `commission_allocations`. Enrollment can occur only while the exact order is accepted and its allocation is pending; legacy/already-fulfilled allocations cannot be enrolled retroactively. The evidence table binds the completed snapshot to the fulfilled order and principals and guards the exact three-path structure, source identities, and verified/absent/unverified state shape.
+
+The migration and test head `2a6721647c05e75c0589aa2becd5d2f0d218d4dc` passed CircleCI. This remains additive schema only: the active `updateOrderStatus` writer still follows V2 and does not create V3 enrollment or evidence rows. V3 source-origin transfer ledger, settlement lines, atomic writer, reserve reconciliation, and payout integration remain open.
