@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { buildReferralV3SettlementPersistencePayload } from "../src/lib/commerce/referral-v3-settlement-persistence-payload";
 
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer" as const;
+const TREE_RULE = "registration-tree-v2-parent-double-child";
 
 test("V3 persistence payload preserves independent original source attribution and immutable plan digest", async () => {
   const payload = await buildReferralV3SettlementPersistencePayload({
@@ -19,6 +20,7 @@ test("V3 persistence payload preserves independent original source attribution a
     tahawyPools: { vertical: 25n, horizontal: 75n },
     minorPlan: {
       ruleVersion: POLICY,
+      treeWeightingRuleVersion: TREE_RULE,
       orderId: "order-a",
       totalInputMinor: 100,
       totalAccountedMinor: 100,
@@ -52,7 +54,7 @@ test("V3 persistence payload preserves independent original source attribution a
     amountTahawy: "25",
     idempotencyKey: "referral-v3-transfer:settlement-a:vertical",
   }]);
-  expect(payload.lines).toHaveLength(4);
+  expect(payload.lines).toHaveLength(3);
   expect(payload.lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
   expect(payload.lines.reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(100n);
   expect(payload.lines.filter((line) => line.sourceMechanismMinor === "vertical")
