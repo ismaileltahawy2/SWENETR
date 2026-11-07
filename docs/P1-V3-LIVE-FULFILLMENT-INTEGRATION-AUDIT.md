@@ -109,3 +109,9 @@ This writer is not called from the live allocation/acceptance path. Enrollment r
 The settlement-ledger tests now apply migration 0167 after the enrollment/evidence migration and provide the legacy settlement/reclassification tables referenced by its fail-closed insert guard. Added a regression for non-canonical TAHAWY source-pool strings. Migration 0167 requires canonical decimal strings (zero is exactly `"0"`; non-zero values have no leading zeroes), making its length-plus-lexicographic line cap comparison numerically sound. Source-aware row idempotency keys now encode their full tuple as JSON to avoid delimiter-based collisions.
 
 The branch CI run for this final fixture/key hardening is pending. No production settlement writer is activated.
+
+### Explicit unverified evidence snapshots remain settleable as held — 2026-11-07
+
+A policy-critical gap was found in the non-live orchestration: the evidence reader could return a structurally complete snapshot containing an explicit `unverified` subpath, and the planner correctly assigned the corresponding share to `held`, but the evidence writer/orchestrator accepted only an all-verified (`resolved`) result. That incorrectly stopped the entire V3 settlement before the held plan could be persisted.
+
+The evidence snapshot writer and non-live orchestration now accept either a fully verified snapshot or a structurally valid snapshot containing one or more explicit unverified states. The state is preserved in the immutable snapshot; no unverified beneficiary can be rewarded, and the existing planner keeps the affected mechanism pool held (including a sole-available transferred pool). Missing principal identity or an unavailable/incomplete snapshot still fails closed. Added a regression proving an explicit unverified path is snapshotted without changing the reserve.
