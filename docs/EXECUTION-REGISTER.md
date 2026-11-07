@@ -3908,7 +3908,7 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Order placement explicitly snapshots v2; fulfillment copies the exact order version into the allocation.
 - [x] Fulfillment replay verifies order/allocation version equality and refuses to reinterpret a mismatch.
 - [x] Owner-only referral settlement preview dispatches using the stored version; reward materialization and settlement header persist it; read-back compares it.
-- [x] Added migration regression tests for historical backfill, new-order v2 default, explicit v2 propagation, stale-writer rejection, immutability, and mismatch rejection.
+- [x] Added migration regression tests for historical/implicit v1 defaults, explicit v2 order/allocation/reward/settlement propagation, stale-worker rejection against v2 orders, immutability, and mismatch rejection.
 - [x] Added local D1 smoke assertions for all new version columns and guard triggers.
-- [ ] Confirm CircleCI for exact current branch head after the D1 smoke-script and documentation commits.
-- [ ] No payout release, reserve release, commission percentage change, or deployment. Historical rows remain v1; v2 is limited to post-migration orders.
+- [x] CircleCI `ci/circleci: verify` succeeded for exact branch head `1112151b1cac70243ac08449d6ed299afaad0514` (includes tests, local D1 migration smoke, Cloudflare Worker build/security checks, and production build).
+- No payout release, reserve release, commission percentage change, or deployment. Historical/legacy-worker orders remain v1; only current application-created orders explicitly snapshot v2.
