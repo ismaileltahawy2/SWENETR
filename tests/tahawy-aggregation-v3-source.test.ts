@@ -54,7 +54,25 @@ function database() {
       'referral_tree_reward','legacy-reward','900','90','EGP',2,
       '2026-10-01T00:00:00Z','tahawy-aggregation-choice-v1','historical-key')
   `).run();
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+      amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+      source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+      source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+    )
+    SELECT 'historical-reversal',account_user_id,'reversal',route_choice,source_entitlement_type,
+      source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+      source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+      source_fx_context,choice_confirmed_at,choice_policy_version,'historical-reversal-key',id
+    FROM tahawy_aggregation_book_entries WHERE id='historical-claim'
+  `).run();
   db.exec(readFileSync(v3SourceMigration, "utf8"));
+  expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE id IN ('historical-claim','historical-reversal')").get())
+    .toEqual({ count: 2 });
+  expect(db.query("SELECT compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='historical-reversal'").get())
+    .toEqual({ compensates_entry_id: 'historical-claim' });
+  expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   db.exec(readFileSync(reserveConservationMigration, "utf8"));
   db.exec(readFileSync(reserveLockMigration, "utf8"));
   return db;
