@@ -3678,3 +3678,14 @@ No payout, reserve release, production data, migration, or deployment was change
 - [x] Additional timing check: the fulfillment writer creates `commission_allocations` and stamps current commission/referral-channel versions at fulfillment. The future tree-weighting version must therefore originate in the immutable order snapshot at placement and be copied unchanged at fulfillment; allocation-only stamping would reclassify pre-existing accepted orders based on deployment timing.
 - [x] Confirmed the existing three-fulfilled-sales condition is Association/route eligibility, not evidence of the separate three-entitlement stockout compensation rule.
 - [x] Recorded this timing boundary in `docs/REFERRAL-TREE-WEIGHTING-AND-STOCKOUT-COMPENSATION-AUDIT.md`.
+
+
+### Opt-in CBE Worker transport probe — 2026-11-07
+
+- [x] Added a bounded local Workerd diagnostic that performs one ordinary GET to the official CBE Official Exchange Rates page; no proxy, browser automation, hidden endpoint, custom identity, or access-control bypass.
+- [x] Added `bun run probe:cbe:worker`, which writes a transport-only report with response status, final URL, content type, cache validators, body size/hash, page/table-label indicators, and date candidates. The probe does not parse/approve rates or enable production display.
+- [x] Kept the probe opt-in and outside the normal test/CI path.
+- [ ] Execute the opt-in diagnostic in a supported Bun/Workerd environment — not run; no origin reachability result is claimed.
+- [ ] Production Cloudflare egress, authentic fixture/parser, source freshness, and commercial/legal interpretation remain separate gates.
+
+Audit details: `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
