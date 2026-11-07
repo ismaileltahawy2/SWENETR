@@ -2,6 +2,8 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import {
   buildReferralV3TerminalInvariantBatchGuard,
+  type ReferralV3TerminalInvariantGuardDb,
+  type ReferralV3TerminalInvariantGuardStatement,
 } from "../src/lib/commerce/referral-v3-terminal-invariant-batch-guard";
 
 function createDb() {
@@ -58,9 +60,13 @@ function createDb() {
     );
     INSERT INTO commission_reserves VALUES('reserve-1','allocation-1','referral',300,'held_for_review','reserved');
   `);
-  const adapter = {
+  const adapter: ReferralV3TerminalInvariantGuardDb = {
     prepare(sql: string) {
-      return { bind(...values: unknown[]) { return { sql, values }; } };
+      return {
+        bind(...values: unknown[]) {
+          return { sql, values } as unknown as ReferralV3TerminalInvariantGuardStatement;
+        },
+      };
     },
   };
   return { sqlite, adapter };
