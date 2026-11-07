@@ -34,7 +34,7 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     allocationId: string;
     preflight: ReferralV3HorizontalMerchantPreflightResult;
   },
-): D1Statement | null {
+): ReferralV3HorizontalRouteGuardStatement | null {
   const {
     orderId, executingMerchantId, productId, canonicalProductId,
     actorId, guardId, fulfilledEventId, fulfilledEvidenceId, allocationId, preflight,
