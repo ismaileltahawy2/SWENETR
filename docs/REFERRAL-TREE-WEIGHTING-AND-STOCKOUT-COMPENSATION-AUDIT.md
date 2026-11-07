@@ -14,28 +14,25 @@ The registration-referral tree is vertical. Every lower level receives half the 
 
 Horizontal transaction referral is a separate merchant-only channel. The persisted stockout route determines prior participating merchants; the final executing merchant is excluded. Customers do not receive horizontal referral attribution.
 
-## Finding: current tree splitter conflicts with the approved direction
+## Versioned tree-weighting implementation completed — 2026-11-07
 
-The target-branch implementation in `src/lib/commerce/referral-distribution.ts` currently assigns weights `1:2:4` from root to leaf. Existing tests consequently expect a two-level pool of 20 minor units to be split 7 to the root and 13 to the nearest parent. That is the inverse of the approved parent-half-child rule.
+The implementation now keeps both algorithms as distinct immutable versions:
+- Historical v1: root-to-leaf 1:2:4 (child-double-parent), retained for all pre-existing and implicit legacy-worker orders.
+- Approved v2: root-to-leaf 4:2:1 (parent-double-child), explicitly stamped by the current order-placement writer.
 
-The current code also has a TAHAWY splitter with the same ascending-weight behavior. The mismatch affects both live-currency minor-unit apportionment and TAHAWY unit apportionment.
+The pure allocator handles minor currency and TAHAWY with integer arithmetic and deterministic largest-remainder apportionment. The V3 planner and the active verified-attribution settlement planner require an explicit version; compatibility entry points remain pinned to v1.
 
-## Why the arithmetic must not be flipped in place
+Migration 0161 adds separate version columns to orders, commission_allocations, referral_tree_rewards, and commission_referral_settlements. The order snapshot is copied unchanged at fulfillment, settlement preview selects by the stored version, and materialization/read-back persist and verify the same value. Database guards reject version mismatches and make snapshots immutable. All implicit defaults remain v1 to preserve old workers and avoid relabeling legacy arithmetic; current application-created orders explicitly use v2.
 
-The owner-only settlement preview/materialization and read-back verification rebuild the expected entitlement plan from current code. Existing reward rows and committed held settlements are checked against that recomputed plan. The persisted commission rule versions currently identify the commission split and referral-channel allocation, but the inspected evidence does not show a distinct persisted referral-tree weighting version.
+The current V3 horizontal merchant allocator is also now strictly equal-share: each prior merchant receives the same floor amount, and any indivisible minor-unit/TAHAWY remainder stays in the horizontal component as Budget Surplus. Vertical weighting is independent and unchanged.
 
-Changing the shared splitter immediately could therefore make an already materialized historical settlement fail its read-back comparison. Production D1 state has not been queried, so the existence or count of such historical materializations is unknown.
+## Historical compatibility and verification
 
-For safety, the attempted direct code/test change was reverted before handoff. The active branch retains the previous splitter behavior until a versioned rollout can preserve legacy snapshots. No production data or payout state was changed.
+The in-place arithmetic flip was avoided. Migration 0161 adds the immutable version chain without updating existing financial rows; all version columns default to v1, and the current order writer explicitly stamps v2. This lets an old worker continue v1 processing for v1 orders, while equality guards block it from processing a v2 order without the new snapshot.
 
-## Required versioned rollout before changing arithmetic
+Regression coverage includes historical orders/allocations/tree rewards/settlement headers, explicit v2 propagation, stale-worker rejection, version immutability, mismatch rejection, 2-level/3-level weights, deterministic remainder handling, and TAHAWY parity. Exact-head CircleCI verify passed for the implementation sequence through commit 9cfd6262629387eb652f049843743e09c6253b72; the branch documentation head is tracked in docs/EXECUTION-REGISTER.md.
 
-1. Add a dedicated immutable referral-tree weighting rule version to the order/allocation evidence. Do not overload `commission-split-v2-50-20-20-10` or the referral-channel version.
-2. Assign the legacy weighting version to existing orders/allocations and preserve their existing ancestry/reward snapshots. Do not recompute or rewrite historical entitlements.
-3. Stamp the new parent-half-child version on the appropriate new order snapshot, so the effective rule is fixed before fulfillment/materialization and cannot depend on deployment timing.
-4. Make settlement planning and read-back verification select the splitter strictly from the persisted version. Unknown versions must fail closed.
-5. Add populated migration tests covering legacy orders, allocations, held rewards and committed settlements before/after the migration; add new-version tests for 2-level 2:1 and 3-level 4:2:1 distribution, deterministic remainder handling, and TAHAWY parity.
-6. Verify that no payout/release path can reinterpret a legacy reward using the new weighting rule. Keep payout disabled until the existing reserve/reclassification gates are satisfied.
+No production/shared D1 migration, payout, reserve release, merge, or deployment was performed.
 
 ## Separate finding: three-entitlement stockout compensation
 
