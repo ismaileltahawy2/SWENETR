@@ -10,7 +10,6 @@ import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerc
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
 import { buildReferralV3FulfillmentBatchPlan, loadReferralV3FulfillmentPreflights } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
-import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3RoleAncestryBatchGuard } from "../src/lib/commerce/referral-v3-ancestry-batch-guard";
 import { buildReferralV3HorizontalRouteBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-route-batch-guard";
