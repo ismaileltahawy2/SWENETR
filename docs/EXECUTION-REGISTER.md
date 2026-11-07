@@ -3536,3 +3536,15 @@ Documentation commits:
 - This register update requires exact-head CircleCI verification.
 
 No runtime code, endpoint/client, ingestion worker, cache, schema, migration, preference UI, product/order behavior, financial table, commission, settlement, payout, or deployment was changed. No local Bun test or direct SWENETR runtime GET is claimed.
+
+
+### CBE retrieval spike — Worker runtime constraints — 2026-11-07
+
+- [x] Inspected active-branch `src/server.ts` and `src/lib/bindings.server.ts`: the server entry is Worker-style and server bindings come from `cloudflare:workers`; root scripts include Cloudflare build and Bun test commands.
+- [x] Updated the CBE access audit with the correct runtime target: any future direct GET probe must run in the supported Cloudflare Worker environment, remain server-only, be bounded, and use deterministic fixture tests; live origin checks stay opt-in and outside the unit-test suite.
+- [x] Kept the first pass non-scheduled and non-public; no cron, production cache, preference, customer conversion UI, or provider activation before the source adapter is validated.
+- [ ] Direct GET from a SWENETR Cloudflare Worker runtime — not run; no staging/deployment used.
+- [ ] Local Bun tests — not run in this environment.
+
+Audit-document commit: `3c85556ab73b00113c793814742201aab9ea782c`.
+This execution-register update requires exact-head CircleCI verification.
