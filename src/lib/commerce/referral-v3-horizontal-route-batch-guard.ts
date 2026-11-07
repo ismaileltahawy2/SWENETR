@@ -56,6 +56,7 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     if (!clean(preflight.journeyId) || !clean(preflight.pathSnapshotJson)
       || !clean(preflight.pathSnapshotSha256)
       || !/^[0-9a-f]{64}$/.test(preflight.pathSnapshotSha256)
+      || preflight.evidence.snapshotDigest !== preflight.pathSnapshotSha256
       || preflight.hops.length < 1 || preflight.hops.length > 4
       || preflight.recipientIdsInJourneyOrder.some((id) => !clean(id))) return null;
     const first = preflight.hops[0];
@@ -76,8 +77,10 @@ export function buildReferralV3HorizontalRouteBatchGuard(
             || hop.originalProductId !== preflight.hops[index - 1]?.receivingProductId
             || hop.originalMerchantId !== preflight.hops[index - 1]?.receivingMerchantId
             || hop.canonicalProductId !== preflight.hops[index - 1]?.canonicalProductId))
-      || preflight.recipientIdsInJourneyOrder.some((id) =>
-        !preflight.hops.some((hop) => hop.originalMerchantId === id))
+      || JSON.stringify(preflight.recipientIdsInJourneyOrder)
+        !== JSON.stringify(preflight.hops.map((hop) => hop.originalMerchantId))
+      || JSON.stringify(preflight.evidence.beneficiaryIds) !== JSON.stringify(preflight.recipientIdsInJourneyOrder)
+      || new Set(preflight.recipientIdsInJourneyOrder).size !== preflight.recipientIdsInJourneyOrder.length
       || new Set(preflight.hops.map((hop) => hop.hopId)).size !== preflight.hops.length
       || new Set(preflight.hops.map((hop) => hop.routeId)).size !== preflight.hops.length) return null;
   }
