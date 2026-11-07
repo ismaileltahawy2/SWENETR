@@ -52,6 +52,10 @@ type PreflightRow = {
 export type ReferralV3HorizontalMerchantPreflightResult = {
   evidence: ReferralV3Evidence;
   journeyId: string | null;
+  intentId: string | null;
+  resolutionPolicyVersion: string | null;
+  startingRouteId: string | null;
+  terminalHopId: string | null;
   pathSnapshotJson: string | null;
   pathSnapshotSha256: string | null;
   recipientIdsInJourneyOrder: string[];
@@ -89,7 +93,9 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       evidenceIds: [queryEvidenceId], beneficiaryIds: [],
       snapshotDigest: null, authoritativeComplete: false,
     },
-    journeyId: null, pathSnapshotJson: null, pathSnapshotSha256: null,
+    journeyId: null, intentId: null, resolutionPolicyVersion: null,
+    startingRouteId: null, terminalHopId: null,
+    pathSnapshotJson: null, pathSnapshotSha256: null,
     recipientIdsInJourneyOrder: [], hops: [],
   });
   if (!clean(orderId) || !clean(executingMerchantId)) return unverified();
@@ -164,7 +170,9 @@ export async function loadReferralV3HorizontalMerchantPreflight(
           evidenceIds: [queryEvidenceId], beneficiaryIds: [],
           snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
         },
-        journeyId: null, pathSnapshotJson: null, pathSnapshotSha256: null,
+        journeyId: null, intentId: null, resolutionPolicyVersion: null,
+        startingRouteId: null, terminalHopId: null,
+        pathSnapshotJson: null, pathSnapshotSha256: null,
         recipientIdsInJourneyOrder: [], hops: [],
       };
     }
@@ -240,8 +248,10 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         evidenceIds, beneficiaryIds: recipients.map((item) => item.merchantId),
         snapshotDigest: first.pathSnapshotSha256, authoritativeComplete: true,
       },
-      journeyId: first.journeyId, pathSnapshotJson: canonical,
-      pathSnapshotSha256: first.pathSnapshotSha256,
+      journeyId: first.journeyId, intentId: first.intentId,
+      resolutionPolicyVersion: first.resolutionPolicyVersion,
+      startingRouteId: first.startingRouteId, terminalHopId: first.terminalHopId,
+      pathSnapshotJson: canonical, pathSnapshotSha256: first.pathSnapshotSha256,
       recipientIdsInJourneyOrder: recipients.map((item) => item.merchantId), hops,
     };
   } catch {
