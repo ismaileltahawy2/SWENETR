@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const aggregationMigration = new URL("../migrations/0072_tahawy_aggregation_book.sql", import.meta.url).pathname;
 const v3SourceMigration = new URL("../migrations/0171_tahawy_aggregation_v3_settlement_line_sources.sql", import.meta.url).pathname;
+const reserveConservationMigration = new URL("../migrations/0172_tahawy_v3_aggregation_reserve_conservation.sql", import.meta.url).pathname;
 
 function database() {
   const db = new Database(":memory:");
@@ -53,6 +54,7 @@ function database() {
       '2026-10-01T00:00:00Z','tahawy-aggregation-choice-v1','historical-key')
   `).run();
   db.exec(readFileSync(v3SourceMigration, "utf8"));
+  db.exec(readFileSync(reserveConservationMigration, "utf8"));
   return db;
 }
 
@@ -66,6 +68,7 @@ function seedV3Source(db: Database, overrides: {
   reserveStatus?: string;
   disposition?: string;
   subpath?: string;
+  reserveAmountMinor?: number;
 } = {}) {
   const values = {
     recipientId: "recipient-a",
@@ -77,13 +80,14 @@ function seedV3Source(db: Database, overrides: {
     reserveStatus: "reserved",
     disposition: "reward",
     subpath: "horizontal_merchant",
+    reserveAmountMinor: 500,
     ...overrides,
   };
   db.query("INSERT INTO orders(id,status) VALUES ('order-v3',?)").run(values.orderStatus);
   db.query(`
     INSERT INTO commission_reserves(id,allocation_id,bucket_key,reason,status,amount_minor)
-    VALUES ('reserve-v3','allocation-v3','referral','held_for_review',?,500)
-  `).run(values.reserveStatus);
+    VALUES ('reserve-v3','allocation-v3','referral','held_for_review',?,?)
+  `).run(values.reserveStatus, values.reserveAmountMinor);
   db.query(`
     INSERT INTO commission_referral_v3_settlements(
       id,allocation_id,order_id,currency,reserve_id,status,
@@ -205,6 +209,18 @@ test("V3 aggregation claim requires a fulfilled committed reward and an unreleas
     } finally {
       db.close();
     }
+  }
+});
+
+test("V3 aggregation rejects a held reserve that does not conserve both original source pools", () => {
+  const db = database();
+  try {
+    seedV3Source(db, { reserveAmountMinor: 499 });
+    expect(() => insertClaim(db)).toThrow(/exact conserved referral reserve/);
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
   }
 });
 
