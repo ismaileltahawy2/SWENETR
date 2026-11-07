@@ -175,6 +175,7 @@ function insertDecision(db: Database, decision: ReturnType<typeof prepareDecisio
 test("the database accepts exactly three post-stockout entitlements and records the fourth as ineligible", () => {
   const db = createDatabase();
   try {
+    const initialEpisode = db.query("SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'").get() as { id: string };
     for (let count = 0; count < 3; count += 1) {
       const decision = prepareDecision(db, {
         orderId: `eligible-order-${count + 1}`,
@@ -199,7 +200,7 @@ test("the database accepts exactly three post-stockout entitlements and records 
 
     expect(db.query(`SELECT entitlement_sequence,eligible,reason
       FROM horizontal_referral_eligibility_decisions
-      WHERE stockout_episode_id='episode-1' ORDER BY created_at,id`).all().filter(
+      WHERE stockout_episode_id=? ORDER BY created_at,id`).all(initialEpisode.id).filter(
         (row: { entitlement_sequence: number | null }) => row.entitlement_sequence !== null,
       )).toHaveLength(3);
     expect(db.query("SELECT eligible,entitlement_sequence,reason FROM horizontal_referral_eligibility_decisions WHERE order_id='fourth-order'").get())
@@ -212,6 +213,7 @@ test("the database accepts exactly three post-stockout entitlements and records 
 test("a stale concurrent count cannot claim an already-consumed episode sequence", () => {
   const db = createDatabase();
   try {
+    const initialEpisode = db.query("SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'").get() as { id: string };
     const first = prepareDecision(db, {
       orderId: "concurrent-first",
       countBefore: 0,
@@ -235,8 +237,8 @@ test("a stale concurrent count cannot claim an already-consumed episode sequence
 
     expect(db.query("SELECT status FROM orders WHERE id='concurrent-second'").get())
       .toEqual({ status: "accepted" });
-    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-1' AND entitlement_sequence=1")
-      .get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND entitlement_sequence=1")
+      .get(initialEpisode.id)).toEqual({ count: 1 });
   } finally {
     db.close();
   }
@@ -291,8 +293,8 @@ test("explicit restock and a new episode restart the entitlement sequence at one
     });
     insertDecision(db, afterRestock);
 
-    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-2' AND entitlement_sequence=1")
-      .get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND entitlement_sequence=1")
+      .get(nextEpisode.id)).toEqual({ count: 1 });
   } finally {
     db.close();
   }
