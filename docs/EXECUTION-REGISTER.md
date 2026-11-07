@@ -4343,3 +4343,9 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Database insert guard enforces evidence-state semantics for reward, held, verified-absence surplus, and horizontal fractional-remainder surplus.
 - [x] Added a negative database regression rejecting a fractional-remainder label when the horizontal path is verified absent.
 - [x] Exact branch head `03b17ebc58656283b881d1fdbce5bf3c8e596d16` passed CircleCI `ci/circleci: verify`.
+
+### V3 fractional-remainder disposition integration — 2026-11-07
+
+- [x] Added populated SQLite writer coverage for a verified-present horizontal path with two beneficiaries and a one-unit remainder in both minor currency and TAHAWY.
+- [x] Verified that the remainder is recorded as `fractional_remainder` only under verified-present horizontal evidence, while verified-absent Budget Surplus and unverified held states remain separately guarded.
+- [x] Exact source head `f2683316bc56bcaa5a3d8b2982b8ca8e11f7b02e` passed CircleCI `ci/circleci: verify`.
