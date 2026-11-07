@@ -36,13 +36,14 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || !enrollment || !evidenceSnapshot
     || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
     || enrollment.expected.order_id !== evidenceSnapshot.expected.order_id
+    || enrollment.expected.id !== `referral-v3-enrollment:${enrollment.expected.allocation_id}`
     || enrollment.expected.id !== evidenceSnapshot.expected.enrollment_id
     || enrollment.expected.policy_version !== evidenceSnapshot.expected.policy_version
-    || enrollment.expected.horizontal_eligibility_snapshot_sha256.length !== 64
     || !/^[0-9a-f]{64}$/.test(enrollment.expected.horizontal_eligibility_snapshot_sha256)
     || !/^[0-9a-f]{64}$/.test(evidenceSnapshot.expected.snapshot_sha256)
-    || evidenceSnapshot.expected.idempotency_key !== `referral-v3-evidence:${enrollment.expected.allocation_id}`
-    || enrollment.expected.idempotency_key !== `referral-v3-enrollment:${enrollment.expected.allocation_id}`) return null;
+    || evidenceSnapshot.expected.id !== `referral-v3-evidence:${enrollment.expected.allocation_id}`
+    || evidenceSnapshot.expected.idempotency_key !== evidenceSnapshot.expected.id
+    || enrollment.expected.idempotency_key !== enrollment.expected.id) return null;
 
   const enrollmentStatement = db.prepare(enrollment.sql).bind(...enrollment.values);
   const evidenceStatement = db.prepare(evidenceSnapshot.sql).bind(...evidenceSnapshot.values);
