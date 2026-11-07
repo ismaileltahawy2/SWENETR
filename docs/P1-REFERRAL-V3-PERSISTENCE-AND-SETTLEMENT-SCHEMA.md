@@ -51,8 +51,6 @@ Each settlement line is bound to the V3 evidence snapshot and contains:
 
 - allocation ID, order ID, evidence snapshot ID and digest;
 - destination mechanism: `vertical` or `horizontal`;
-- source mechanism: `vertical` or `horizontal`; for an untransferred pool these are identical, and for a transferred pool they identify the original allocation component and receiving mechanism;
-- optional pool-transfer row ID when source and destination mechanisms differ;
 - subpath: `vertical_merchant`, `vertical_customer`, or `horizontal_merchant` only;
 - disposition: `reward`, `budget_surplus`, or `held`;
 - recipient ID for reward lines only; null for surplus/held lines;
@@ -245,6 +243,6 @@ Required source/destination reconciliation example when vertical is absent and h
 - horizontal rewards + horizontal surplus + horizontal held = effective horizontal destination pool;
 - no amount may be counted twice between source and destination equations.
 
-The reverse direction is symmetric. If both mechanisms are absent, each source pool remains separately identified in Budget Surplus. If a mechanism is unverified, its amount remains held; a transfer into that mechanism also remains held until its evidence is resolved. The pure planner currently enforces total-envelope conservation and effective destination allocation; source-origin line attribution and durable transfer rows are a mandatory pre-writer design/implementation gate.
+The reverse direction is symmetric. If both mechanisms are absent, each source pool remains separately identified in Budget Surplus. If a mechanism is unverified, its amount remains held; a transfer into that mechanism also remains held until its evidence is resolved. The pure planner now emits an explicit `poolTransfers` record (source mechanism, destination mechanism, exact amount) alongside the effective destination lines. The durable append-only transfer table and atomic source/destination reserve reconciliation remain mandatory pre-writer implementation gates; settlement lines need only identify the destination mechanism because the transfer record preserves the source component and amount.
 
 The current active fulfillment API remains on V2. Do not add V3 allocation version acceptance or write a V3 settlement row until the source-origin transfer ledger, role-at-creation provenance, populated disposable-D1 acceptance, immutable replay, reserve read-back, and all V1/V2 compatibility checks pass.
