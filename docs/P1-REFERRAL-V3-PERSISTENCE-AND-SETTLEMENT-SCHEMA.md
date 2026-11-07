@@ -273,3 +273,10 @@ The read-only V3 horizontal evidence reader now also rejects malformed persisted
 The reader also binds the allocation eligibility snapshot's canonical product identity to the exact fulfilled order's canonical product, including the no-route/empty-decision case. A snapshot for a different product remains unverified.
 
 Exact code/test head `9319473f52af24f64420add7e1df999f4008dc41` passed CircleCI `ci/circleci: verify`. This remains evidence-reader coverage only; live V3 settlement is not activated.
+
+
+## 16. Exhaustive V3 planner state matrix — 2026-11-07
+
+Added plan-level coverage for all 27 combinations of vertical-merchant, vertical-customer, and horizontal evidence states. For each combination, both the minor-unit and TAHAWY planners must account for the complete original referral envelope, preserve the broad vertical state collapse, and emit a transfer only in the approved sole-available-mechanism cases. The test also verifies the exact source/destination direction and amount for every transfer.
+
+Exact test head `316308e9a450b8a7c82d647c3bc6d664c81a0bda` passed CircleCI `ci/circleci: verify`. This establishes pure-planner arithmetic and state coverage only; it does not establish durable V3 settlement, reserve reclassification, or payout.
