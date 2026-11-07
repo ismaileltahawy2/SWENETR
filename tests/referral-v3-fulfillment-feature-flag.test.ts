@@ -60,7 +60,7 @@ test("V3 fulfillment batch planner fails closed when any authoritative preflight
   expect(result).toBeNull();
 });
 
-test("V3 keeps the merchant vertical subpath funded when only the customer vertical subpath is absent", () => {
+test("V3 settlement resolver keeps the merchant vertical subpath funded when the customer path is absent", () => {
   const evidence = {
     verticalMerchant: "verified_present" as const,
     verticalCustomer: "verified_absent" as const,
