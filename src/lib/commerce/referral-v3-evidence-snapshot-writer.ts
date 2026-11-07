@@ -1,5 +1,6 @@
 import {
   digestReferralV3OrderEvidenceSnapshot,
+  validateReferralV3OrderEvidence,
   type ReferralV3VerifiedSnapshot,
 } from "./referral-v3-order-evidence";
 
@@ -66,16 +67,27 @@ export async function persistReferralV3EvidenceSnapshot(
       || !clean(evidence.merchantId) || !clean(evidence.customerId)
       || !evidence.snapshot || evidence.snapshot.orderId !== evidence.orderId
       || evidence.snapshot.ruleVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
-      || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)
-      || await digestReferralV3OrderEvidenceSnapshot(evidence.snapshot) !== evidence.snapshotDigest) {
+      || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)) {
       return { ok: false, reason: "evidence_unverified" };
     }
-    const snapshotJson = JSON.stringify({
-      ruleVersion: evidence.snapshot.ruleVersion,
+    const validatedSnapshot = validateReferralV3OrderEvidence({
       orderId: evidence.orderId,
       merchantId: evidence.merchantId,
       customerId: evidence.customerId,
-      evidence: evidence.snapshot.evidence,
+      verticalMerchant: evidence.snapshot.evidence.verticalMerchant,
+      verticalCustomer: evidence.snapshot.evidence.verticalCustomer,
+      horizontalMerchant: evidence.snapshot.evidence.horizontalMerchant,
+    });
+    if (validatedSnapshot.snapshotCanonicalMaterial !== evidence.snapshot.snapshotCanonicalMaterial
+      || await digestReferralV3OrderEvidenceSnapshot(validatedSnapshot) !== evidence.snapshotDigest) {
+      return { ok: false, reason: "evidence_unverified" };
+    }
+    const snapshotJson = JSON.stringify({
+      ruleVersion: validatedSnapshot.ruleVersion,
+      orderId: evidence.orderId,
+      merchantId: evidence.merchantId,
+      customerId: evidence.customerId,
+      evidence: validatedSnapshot.evidence,
     });
     const expected: SnapshotRow = {
       id: `referral-v3-evidence:${evidence.allocationId}`,
@@ -84,7 +96,7 @@ export async function persistReferralV3EvidenceSnapshot(
       order_id: evidence.orderId,
       merchant_id: evidence.merchantId,
       customer_user_id: evidence.customerId,
-      policy_version: evidence.snapshot.ruleVersion,
+      policy_version: validatedSnapshot.ruleVersion,
       snapshot_json: snapshotJson,
       snapshot_sha256: await sha256Hex(snapshotJson),
       idempotency_key: `referral-v3-evidence:${evidence.allocationId}`,
