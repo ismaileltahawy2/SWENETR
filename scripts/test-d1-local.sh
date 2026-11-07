@@ -327,7 +327,7 @@ for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggre
 done
 
 V3_REVERSAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_reversal_matches_claim';")"
-printf '%s\\n' "$V3_REVERSAL_TRIGGER_SQL"
+printf '%s\n' "$V3_REVERSAL_TRIGGER_SQL"
 printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at IS NEW.choice_confirmed_at' || {
   echo "D1 smoke check failed: TAHAWY reversal does not preserve the original choice-confirmation timestamp" >&2
   exit 1
