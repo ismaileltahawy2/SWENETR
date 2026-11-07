@@ -118,7 +118,7 @@ Added `tests/referral-v3-schema-dependency-inventory.test.ts`. It applies the co
 
 The pure V3 planner accepts two input pools: `verticalPool` and `horizontalPool`. It then resolves the vertical pool across two subpaths (`vertical_merchant` and `vertical_customer`) and the horizontal pool across `horizontal_merchant`. The active V2 allocation, however, persists `referral_tree_share_minor` and `transaction_referral_share_minor`, each as a distinct component, and the V2 settlement source guard requires those two amounts to sum to the referral share.
 
-The source inventory does not yet prove that the current two V2 component amounts map to the intended V3 vertical and horizontal pools in a way that preserves the owner's previously stated 10% customer path / 10% merchant path rule when both vertical ancestries are present, only one is present, or a horizontal route is absent. In particular, splitting the vertical input between merchant and customer ancestries must not silently change the owner-approved aggregate entitlement of either path.
+The V2 allocation stores two distinct source components: `referral_tree_share_*` and `transaction_referral_share_*`. The V3 mapping is vertical registration = the complete referral-tree source component and horizontal transaction referral = the complete transaction-referral source component. Under the unchanged 50/20/20/10 commission split, each source component is 20% of commission and the aggregate referral envelope is 40% of commission. Within the vertical source component, merchant/customer registration subpaths split the effective vertical amount according to their evidence. Horizontal attribution is merchant-route-only; there is no horizontal-customer subpath in the current V3 contract.
 
 **Owner-policy arithmetic gate — resolved 2026-11-07:** the owner approved the broad-mechanism sole-available-path transfer rule. The pure V3 planner and regression tests now implement the complete present/absent/unverified truth table. The controlling policy and detailed truth table are recorded below under “Owner-approved V3 broad-mechanism transfer rule”. This resolution does not authorize changes to commission percentages or activate the V3 writer/schema.
 
@@ -126,40 +126,41 @@ The source inventory does not yet prove that the current two V2 component amount
 
 1. The full-chain schema dependency test is a structural inventory guard, not a populated financial settlement test and not a production D1 query.
 2. The active API still does not invoke the V3 fulfilled-order evidence reader or V3 planner as its settlement writer.
-3. Merchant registration ancestry role-at-creation provenance remains an open design decision. Current-role joins are not historical role proof; do not mark legacy edges verified by inference.
+3. Migration 0165 now preserves role-at-creation provenance for new registration edges. Legacy edges have NULL historical role snapshots and remain unverified; do not infer their historical roles from current account roles. Whether a role change after edge creation should preserve historical eligibility remains a separate owner-policy question.
 4. The V3 line ledger, reserve-balance view, destination guards, and atomic commit/read-back remain unimplemented.
 5. No V3 settlement, reserve release, payout, production migration, merge, or deployment is authorized.
 
 
 ### Owner-approved V3 broad-mechanism transfer rule — 2026-11-07
 
-The owner approved the fair sole-available-mechanism rule:
+The owner approved the fair sole-available-mechanism rule. The transfer operates on the **complete immutable source component amounts**, not on newly invented percentages:
 
-- The two broad referral mechanisms are **vertical registration referral** (which contains the merchant-registration and customer-registration subpaths) and **horizontal transaction referral** (prior merchants in the fulfilled order's reroute journey).
-- Each broad mechanism starts with its configured 10% share when both mechanisms are available.
-- If one broad mechanism is authoritatively verified absent, its 10% transfers to the other broad mechanism. The remaining mechanism receives the full 20%, subject to its own beneficiary rules.
-- If both broad mechanisms are authoritatively absent, each original 10% remains separately identified as Budget Surplus.
-- Unverified evidence is not absence. It remains held. If the opposite broad mechanism is verified absent, that absent mechanism's pool transfers to the remaining unverified mechanism and the full 20% remains held until evidence is resolved. If the other mechanism is present rather than absent, its own 10% can be allocated while the unverified mechanism's 10% remains held.
-- Within the vertical mechanism, if both merchant and customer registration subpaths are verified present, the vertical pool is split equally between them. If only one is verified present and the other is verified absent, the present subpath receives the full vertical pool. If either vertical subpath is unverified, the entire vertical pool is held.
-- Horizontal merchant rewards remain equal among eligible prior merchants; the final executing merchant is excluded. Existing horizontal eligibility requires at least three fulfilled sales of the exact canonical product before the merchant is eligible.
+- The vertical mechanism's original source is `referral_tree_share_minor` / `referral_tree_share_tahawy`.
+- The horizontal mechanism's original source is `transaction_referral_share_minor` / `transaction_referral_share_tahawy`.
+- Under the unchanged `50/20/20/10` commission split, each original component is 20% of the commission and together they form the 40% aggregate referral share.
+- If one broad mechanism is authoritatively verified absent, its entire original source pool transfers to the other broad mechanism. The remaining mechanism receives its own source pool plus the transferred pool (the full aggregate referral share), subject to its own beneficiary rules.
+- If both broad mechanisms are authoritatively verified absent, each original source pool remains separately identified in Budget Surplus.
+- Unverified evidence is not absence. If one mechanism is unverified and the other is present, the unverified original source pool remains held while the present mechanism receives its own source pool. If one is unverified and the other is verified absent, the absent mechanism's source pool transfers to the unverified mechanism and the combined amount remains held.
+- Within the effective vertical mechanism, if both merchant and customer registration subpaths are verified present, they split the effective vertical pool equally. If one is verified absent, the other receives the full effective vertical pool. If either is unverified, the entire effective vertical pool is held.
+- Horizontal merchant rewards remain equal among eligible prior merchants; the final executing merchant is excluded. Existing horizontal eligibility requires at least three fulfilled sales of the exact canonical product before the merchant is eligible. No horizontal-customer subpath is included.
 
 #### Broad-mechanism truth table
 
-P = verified present; A = verified absent; U = unverified. The vertical state is U if either vertical subpath is unverified; otherwise P if at least one is present; otherwise A.
+Let `V` be the original vertical source pool and `H` the original horizontal source pool. Under the current 50/20/20/10 split, `V` and `H` are each 20% of commission and `V + H` is 40% of commission. P = verified present; A = verified absent; U = unverified. The vertical state is U if either vertical subpath is unverified; otherwise P if at least one is present; otherwise A.
 
 | Vertical mechanism | Horizontal mechanism | Vertical disposition | Horizontal disposition |
 |---|---|---|---|
-| P | P | 10% to eligible vertical subpaths | 10% to eligible prior merchants |
-| P | A | 20% to eligible vertical subpaths | 0%; transferred to vertical |
-| A | P | 0%; transferred to horizontal | 20% to eligible prior merchants |
-| A | A | 10% to vertical Budget Surplus | 10% to horizontal Budget Surplus |
-| P | U | 10% to eligible vertical subpaths | 10% held |
-| U | P | 10% held | 10% to eligible prior merchants |
-| A | U | 0%; transferred to horizontal | 20% held |
-| U | A | 20% held | 0%; transferred to vertical |
-| U | U | 10% held | 10% held |
+| P | P | `V` to eligible vertical subpaths | `H` to eligible prior merchants |
+| P | A | `V + H` to eligible vertical subpaths | 0; `H` transfers to vertical |
+| A | P | 0; `V` transfers to horizontal | `V + H` to eligible prior merchants |
+| A | A | `V` to vertical Budget Surplus | `H` to horizontal Budget Surplus |
+| P | U | `V` to eligible vertical subpaths | `H` held |
+| U | P | `V` held | `H` to eligible prior merchants |
+| A | U | 0; `V` transfers to horizontal | `V + H` held |
+| U | A | `V + H` held | 0; `H` transfers to vertical |
+| U | U | `V` held | `H` held |
 
-The same rule applies in minor currency units and TAHAWY using integer-safe arithmetic. A transfer changes only the pool available to the remaining mechanism; it does not change the configured total referral share (20%) or any non-referral commission component.
+The transfer changes the effective destination pool only. It does not change the 50/20/20/10 commission split, the commission rate, or any non-referral component. The original source-pool provenance must remain visible in the durable transfer ledger and settlement lines.
 
 #### Implementation boundary
 
