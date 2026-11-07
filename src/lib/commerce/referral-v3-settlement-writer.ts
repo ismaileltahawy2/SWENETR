@@ -42,6 +42,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     header.allocationId, header.orderId, header.policyVersion, header.currency,
     header.planJson, header.planSha256, header.idempotencyKey].every(isClean)
     || !/^[A-Z]{3}$/.test(header.currency)
+    || header.id !== header.idempotencyKey
     || header.idempotencyKey !== `referral-v3-settlement:${header.allocationId}`
     || !Number.isSafeInteger(header.verticalSourcePoolMinor) || header.verticalSourcePoolMinor < 0
     || !Number.isSafeInteger(header.horizontalSourcePoolMinor) || header.horizontalSourcePoolMinor < 0
