@@ -12,9 +12,9 @@ function setup(){
 }
 function plans(){
   const enrollment={
-    sql:"INSERT INTO enrollments VALUES (?)",values:["enrollment-1"],
+    sql:"INSERT INTO enrollments VALUES (?)",values:["referral-v3-enrollment:allocation-1"],
     expected:{
-      id:"enrollment-1",allocation_id:"allocation-1",order_id:"order-1",
+      id:"referral-v3-enrollment:allocation-1",allocation_id:"allocation-1",order_id:"order-1",
       policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
       currency:"EGP",vertical_source_pool_minor:10,horizontal_source_pool_minor:5,
       vertical_source_pool_tahawy:"100",horizontal_source_pool_tahawy:"50",
@@ -24,9 +24,9 @@ function plans(){
     },
   } as unknown as ReferralV3EnrollmentInsertPlan;
   const evidenceSnapshot={
-    sql:"INSERT INTO evidence_snapshots VALUES (?)",values:["evidence-1"],
+    sql:"INSERT INTO evidence_snapshots VALUES (?)",values:["referral-v3-evidence:allocation-1"],
     expected:{
-      id:"evidence-1",enrollment_id:"enrollment-1",allocation_id:"allocation-1",
+      id:"referral-v3-evidence:allocation-1",enrollment_id:"referral-v3-enrollment:allocation-1",allocation_id:"allocation-1",
       order_id:"order-1",merchant_id:"merchant-1",customer_user_id:"customer-1",
       policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
       snapshot_json:"{}",snapshot_sha256:"b".repeat(64),idempotency_key:"referral-v3-evidence:allocation-1",
@@ -66,8 +66,8 @@ test("V3 atomic composer orders enrollment before fulfillment and evidence after
     const batch=build(db);
     runBatch(sqlite,batch);
     expect(sqlite.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"fulfilled"});
-    expect(sqlite.query("SELECT id FROM enrollments").get()).toEqual({id:"enrollment-1"});
-    expect(sqlite.query("SELECT id FROM evidence_snapshots").get()).toEqual({id:"evidence-1"});
+    expect(sqlite.query("SELECT id FROM enrollments").get()).toEqual({id:"referral-v3-enrollment:allocation-1"});
+    expect(sqlite.query("SELECT id FROM evidence_snapshots").get()).toEqual({id:"referral-v3-evidence:allocation-1"});
     expect(sqlite.query("SELECT COUNT(*) AS count FROM guards").get()).toEqual({count:4});
   }finally{sqlite.close();}
 });
