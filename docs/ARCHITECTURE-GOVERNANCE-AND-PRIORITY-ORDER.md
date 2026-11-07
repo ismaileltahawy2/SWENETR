@@ -289,3 +289,9 @@ Release order remains: settle TAHAWY-only entitlement design; run hosted D1 conc
 The prior checkpoint's phrase "complete typed V3 handler adapter" is now satisfied in code: `updateOrderStatus` delegates to the shared V3 atomic batch planner only behind the exact protected Worker binding value `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED="true"`. Missing or noncanonical values leave V2 as the default path. The planner is covered by SQLite migration integration for both route states and rollback on route/role drift; V3 fulfilled-order replay now validates immutable original source pools rather than applying V2 transfer semantics.
 
 This is an opt-in integration seam, not a release or activation. The Worker binding has not been configured, the deployed server-function/D1 branch has not been exercised, hosted D1 concurrency remains unverified, and the TAHAWY-only recipient entitlement gap remains an ordered design gate. No live V3 activation, reserve release, reward posting, or payout is authorized.
+
+### 2026-11-08 — Local Worker RPC proof added; hosted D1 gate remains separate
+
+The actual opt-in `updateOrderStatus` branch has now been exercised through the built local Cloudflare Worker RPC transport with a disposable local D1 database and a test-only exact-`"true"` binding. The scenario verifies a vertical-only registration path, preserved 5/5 V3 source pools, no legacy V2 referral materialization, and an unchanged successful fulfilled-order replay. CircleCI passed on `3058d73964f7b33984c94cec9e5f50177634e006`.
+
+This closes the local Worker integration gap only. It does not close hosted D1 concurrency/transaction isolation, production binding inspection, the TAHAWY-only recipient/aggregation design gate, or release approval. Keep the production binding unconfigured/default-off and preserve V2 as the default live path.
