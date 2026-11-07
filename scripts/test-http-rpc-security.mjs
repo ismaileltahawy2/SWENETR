@@ -2094,6 +2094,103 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] Association membership changed during allocation; fulfillment rolled back with no reward/reserve and membership state restored.");
 
+  // Exercise the exact opt-in production handler branch through a second local
+  // Worker process. This config is test-only, uses the same disposable local D1
+  // store, and is never used by preview/production deployments.
+  const v3ConfigPath = resolve(root, "wrangler.http-rpc-v3-test.jsonc");
+  const v3Config = readFileSync(v3ConfigPath, "utf8");
+  if (!v3Config.includes('"name": "swenetr-http-rpc-v3-test"')
+    || !v3Config.includes('"database_id": "' + expectedDatabaseId + '"')
+    || !v3Config.includes('"SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED": "true"')
+    || !v3Config.includes('"main": "scripts/http-rpc-race-worker.mjs"')) {
+    throw new Error("Refusing V3 Worker RPC test: opt-in config is not the expected disposable local-only binding.");
+  }
+
+  const v3SeedSqlPath = join(persistDir, "seed-v3-rpc.sql");
+  writeFileSync(v3SeedSqlPath, `
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-customer-v3','RPC V3 Customer','rpc-customer-v3@example.invalid','unused','unused','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-referrer-v3','RPC V3 Referrer','rpc-referrer-v3@example.invalid','unused','unused','customer');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-v3-replay','rpc-merchant-a','RPC V3 replay fixture',1000,'EGP',4,'active');
+INSERT INTO referral_tree_edges (
+  id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,
+  rule_version,verified_at,parent_role_at_creation,child_role_at_creation
+) VALUES (
+  'rpc-v3-referral-edge','rpc-referrer-v3','rpc-customer-v3','RPC-V3-TEST-CODE','verified',
+  '{"source":"isolated_worker_rpc_test"}','registration-tree-v2-parent-double-child',
+  datetime('now'),'customer','customer'
+);
+INSERT INTO orders (
+  id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+  quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+  customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+  commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+  commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+  commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+  seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+) VALUES (
+  'rpc-order-v3-replay','rpc-product-v3-replay','rpc-merchant-a','RPC V3 Customer',
+  '01000000077','Local test only',1,1000,1000,1000,'EGP','accepted','pending',
+  'rpc-customer-v3','registration-tree-v2-parent-double-child',1,
+  'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+  'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+  'commission-split-v2-50-20-20-10',25,25,0,1025,1000
+);
+`);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", v3SeedSqlPath]);
+
+  if (worker && worker.exitCode === null) {
+    const v2Worker = worker;
+    v2Worker.kill("SIGTERM");
+    await new Promise((resolve) => v2Worker.once("exit", resolve));
+  }
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+    cwd: root,
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
+  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
+  const v3StartedAt = Date.now();
+  let v3Ready = false;
+  while (Date.now() - v3StartedAt < 45000) {
+    if (worker.exitCode !== null) break;
+    try {
+      const response = await fetch(baseUrl + "/");
+      if (response.status === 200) { v3Ready = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!v3Ready) throw new Error("Opt-in V3 local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
+  const v3Fulfillment = await postServerFunction(id, {
+    orderId: "rpc-order-v3-replay", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (v3Fulfillment.response.status >= 500 || !(v3Fulfillment.okValue?.t === 2 && v3Fulfillment.okValue?.s === 2)) {
+    throw new Error("Opt-in V3 Worker fulfillment did not succeed: HTTP " + v3Fulfillment.response.status + " " + v3Fulfillment.body.slice(0, 1400));
+  }
+
+  const v3ReplayStateQuery = "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_policy_enrollments e WHERE e.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_v3_evidence_snapshots s WHERE s.order_id=o.id)||'|'||(SELECT referral_tree_share_minor||':'||transaction_referral_share_minor FROM commission_allocations WHERE order_id=o.id)||'|'||(SELECT vertical_source_pool_minor||':'||horizontal_source_pool_minor FROM commission_referral_v3_policy_enrollments WHERE order_id=o.id)||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='referral')||'|'||(SELECT json_extract(snapshot_json,'$.evidence.verticalMerchant.state')||':'||json_extract(snapshot_json,'$.evidence.verticalCustomer.state')||':'||json_extract(snapshot_json,'$.evidence.horizontalMerchant.state') FROM commission_referral_v3_evidence_snapshots s WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='referral')||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.component_key IN ('referral_tree','transaction_referral'))||'|'||(SELECT COUNT(*) FROM commission_referral_v3_settlements s WHERE s.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='commission_allocated') AS state FROM orders o WHERE o.id='rpc-order-v3-replay';";
+  const v3StateBeforeReplay = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", v3ReplayStateQuery]);
+  const expectedV3State = "fulfilled|1|1|1|5:5|5:5|10:reserved|verified_absent:verified_present:verified_absent|0|0|0|0|0|0|0|4|1";
+  if (!v3StateBeforeReplay.includes(expectedV3State)) {
+    throw new Error("Opt-in V3 Worker did not preserve original 5/5 source pools, role-bound evidence, single reserve, and V2/V3 ledger isolation: " + v3StateBeforeReplay);
+  }
+
+  const v3FulfillmentReplay = await postServerFunction(id, {
+    orderId: "rpc-order-v3-replay", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (v3FulfillmentReplay.response.status >= 500 || !(v3FulfillmentReplay.okValue?.t === 2 && v3FulfillmentReplay.okValue?.s === 2)) {
+    throw new Error("V3 fulfilled-order retry did not validate the original source pools: HTTP " + v3FulfillmentReplay.response.status + " " + v3FulfillmentReplay.body.slice(0, 1400));
+  }
+  const v3StateAfterReplay = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", v3ConfigPath, "--command", v3ReplayStateQuery]);
+  if (!v3StateAfterReplay.includes(expectedV3State)) {
+    throw new Error("V3 fulfilled-order retry changed the immutable source pools, evidence snapshot, reserve, or ledger counts: " + v3StateAfterReplay);
+  }
+  console.log("[http-rpc-security] opt-in V3 Worker RPC fulfilled a role-bound vertical-only referral order, persisted original 5/5 source pools with the horizontal pool reserved, and accepted a lost-response replay without applying V2's 0/10 transfer.");
+
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
