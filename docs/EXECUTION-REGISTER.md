@@ -4179,3 +4179,10 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Preserved the historical 2026-11-05 four-subpath note as historical context and added an explicit supersession note: current V3 has merchant/customer vertical paths and merchant-only horizontal path.
 - [x] CI passed for the matrix test commit `f1edd33d9aadc8d067b8987b1cce7a587a8174b5` and subsequent policy/inventory correction commits `71cfdd1caf566adc70be5457199d9127e6630292` and `bba91a0ea344860be0f97ce83981bc8c5e4b2c16`.
 - [ ] Latest design-wording correction commit `c641d13de0997d91c3d01ead0076640ee4de6da8` has CircleCI pending at last poll.
+
+
+### V3 TAHAWY transfer-matrix regression — 2026-11-07
+
+- [x] Added the complete 3×3×3 broad-mechanism evidence-state matrix for TAHAWY pools, mirroring the existing minor-unit matrix. It verifies all 27 combinations, the conservative vertical-state collapse, both transfer directions, non-transfer cases, and conservation of the full TAHAWY referral envelope.
+- [x] Exact test head `fd6feb30c645d6d03884c40d89e6198f5c4d335e` passed CircleCI `ci/circleci: verify`.
+- [ ] This is pure allocation arithmetic coverage. It does not establish V3 durable transfer provenance, atomic settlement, reserve reclassification, payout, or production activation.
