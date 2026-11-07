@@ -58,6 +58,7 @@ function createDatabase(options: {
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
+  sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
@@ -631,6 +632,31 @@ test("V3 writer rejects a settlement primary key that diverges from its idempote
     expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
       .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("V3 enrollment locks the referral reserve before any legacy settlement writer can consume it", () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+      100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,"a".repeat(64),
+      "referral-v3-enrollment:allocation-a",
+    );
+    expect(() => sqlite.query(
+      "UPDATE commission_reserves SET status='released' WHERE allocation_id='allocation-a' AND bucket_key='referral'",
+    ).run()).toThrow();
+    expect(sqlite.query(
+      "SELECT status FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'",
+    ).get()).toEqual({ status: "reserved" });
   } finally {
     sqlite.close();
   }
