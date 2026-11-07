@@ -740,19 +740,22 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     const pathSnapshotJson = buildStockoutRouteJourneySnapshot("route-policy-v1", hops);
     const pathDigest = await sha256(pathSnapshotJson);
     const decisions = [
-      { merchantId: "merchant-b", hopIndex: 1, routeHopId: "hop-1" },
-      { merchantId: "merchant-c", hopIndex: 2, routeHopId: "hop-2" },
+      {
+        merchantId: "merchant-b", hopIndex: 1, routeHopId: "hop-1",
+        priorFulfilledSales: 3, stockAtDecision: 0, stockoutEpisodeId: "episode-b",
+        entitlementCountBefore: 2, entitlementSequence: 3,
+        eligible: true, reason: "eligible_within_post_stockout_allowance",
+      },
+      {
+        merchantId: "merchant-c", hopIndex: 2, routeHopId: "hop-2",
+        priorFulfilledSales: 3, stockAtDecision: 1, stockoutEpisodeId: null,
+        entitlementCountBefore: 0, entitlementSequence: null,
+        eligible: true, reason: "eligible_in_stock",
+      },
     ].map((participant) => ({
       policyVersion: HORIZONTAL_RULE,
       ...participant,
       canonicalProductId: "canonical-product",
-      priorFulfilledSales: 3,
-      stockAtDecision: 1,
-      stockoutEpisodeId: null,
-      entitlementCountBefore: 0,
-      entitlementSequence: null,
-      eligible: true,
-      reason: "eligible_in_stock",
     }));
     const eligibilitySnapshot = JSON.stringify({
       policyVersion: HORIZONTAL_RULE,
@@ -825,10 +828,12 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
           id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,
           policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
           entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
-        ) VALUES (?,?,?,?,?,?,?,?,?,NULL,0,NULL,1,'eligible_in_stock',?,?)
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).run(
         "eligibility-" + (index + 1),"order-a","allocation-a",decision.merchantId,
-        "canonical-product",decision.routeHopId,HORIZONTAL_RULE,3,1,JSON.stringify(decision),
+        "canonical-product",decision.routeHopId,HORIZONTAL_RULE,decision.priorFulfilledSales,
+        decision.stockAtDecision,decision.stockoutEpisodeId,decision.entitlementCountBefore,
+        decision.entitlementSequence,decision.eligible ? 1 : 0,decision.reason,JSON.stringify(decision),
         "horizontal-referral-eligibility:order-a:" + decision.merchantId,
       );
     }
