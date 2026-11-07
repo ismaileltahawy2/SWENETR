@@ -712,6 +712,9 @@ test("V3 enrollment permits one exact referral reserve insert in the fulfillment
       100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,"a".repeat(64),
       "referral-v3-enrollment:allocation-a",
     );
+    expect(() => sqlite.query(
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-first','allocation-a','referral',200,'held_for_review','reserved')",
+    ).run()).toThrow();
     sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
     sqlite.query(
       "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-first','allocation-a','referral',200,'held_for_review','reserved')",
