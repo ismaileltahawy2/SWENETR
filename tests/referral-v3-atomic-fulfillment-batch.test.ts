@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { buildReferralV3AtomicFulfillmentBatch, type ReferralV3AtomicFulfillmentPlanDb } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
 import { REFERRAL_V3_ENROLLMENT_INSERT_SQL, type ReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
+import type { ReferralV3TerminalInvariantGuardStatement } from "../src/lib/commerce/referral-v3-terminal-invariant-batch-guard";
 
 function setup(){
   const sqlite=new Database(":memory:");
@@ -56,6 +57,7 @@ function plans(){
   return {enrollment,evidenceSnapshot};
 }
 function statement(db:ReturnType<typeof setup>["db"],sql:string,values:unknown[]=[]):ReturnType<ReferralV3AtomicFulfillmentPlanDb["prepare"]>{return db.prepare(sql).bind(...values);}
+function terminalGuard(db:ReturnType<typeof setup>["db"]):ReferralV3TerminalInvariantGuardStatement{return statement(db,"SELECT 1") as unknown as ReferralV3TerminalInvariantGuardStatement;}
 function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}>){
   sqlite.transaction(()=>{
     for(const item of statements) sqlite.query(item.sql).run(...item.values as never[]);
@@ -115,7 +117,7 @@ test("V3 atomic composer rejects mismatched enrollment and evidence identities",
       postTransitionStatements:[],evidenceSnapshot:invalid,
       batchGuards:{
         verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
-        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db),
       },
     });
     expect(result).toBeNull();
@@ -137,7 +139,7 @@ test("V3 atomic composer rejects an allocation identity that differs from enroll
       postTransitionStatements:[],evidenceSnapshot,
       batchGuards:{
         verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
-        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db),
       },
     });
     expect(result).toBeNull();
@@ -159,7 +161,7 @@ test("V3 atomic composer rejects allocation metadata that differs from bound SQL
       postTransitionStatements:[],evidenceSnapshot,
       batchGuards:{
         verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
-        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db),
       },
     });
     expect(result).toBeNull();
@@ -181,7 +183,7 @@ test("V3 atomic composer fails closed on malformed plans and non-statement guard
       postTransitionStatements:[],evidenceSnapshot,
       batchGuards:{
         verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
-        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db),
       },
     };
     expect(buildReferralV3AtomicFulfillmentBatch(db,{
@@ -209,7 +211,7 @@ test("V3 atomic composer rejects enrollment or evidence bind values that differ 
       postTransitionStatements:[],
       batchGuards:{
         verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
-        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db),
       },
     };
     expect(buildReferralV3AtomicFulfillmentBatch(db,{
@@ -233,7 +235,7 @@ test("V3 atomic composer rejects non-canonical enrollment and evidence INSERT SQ
     const common={
       allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},
       preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
-      postTransitionStatements:[],batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")},
+      postTransitionStatements:[],batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db)},
     };
     expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment:{...enrollment,sql:enrollment.sql+" -- altered"},evidenceSnapshot})).toBeNull();
     expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment,evidenceSnapshot:{...evidenceSnapshot,sql:evidenceSnapshot.sql.replace("INSERT INTO","INSERT OR IGNORE INTO")}})).toBeNull();
@@ -253,7 +255,7 @@ test("V3 atomic composer rejects mutated negative source pools even when bind va
   const {sqlite,db}=setup();
   try{
     const {enrollment,evidenceSnapshot}=plans();
-    const common={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],evidenceSnapshot,batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")}};
+    const common={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],evidenceSnapshot,batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db)}};
     const changedExpected={...enrollment.expected,vertical_source_pool_minor:-1};
     const changedValues=[...enrollment.values]; changedValues[5]=-1;
     expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment:{...enrollment,expected:changedExpected,values:changedValues}})).toBeNull();
@@ -270,7 +272,7 @@ test("V3 atomic composer rejects evidence JSON that is canonical but bound to an
     const snapshotJson=JSON.stringify(payload);
     const changedExpected={...evidenceSnapshot.expected,order_id:"other-order",snapshot_json:snapshotJson};
     const changedValues=[...evidenceSnapshot.values]; changedValues[3]="other-order"; changedValues[7]=snapshotJson;
-    const common={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")}};
+    const common={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db)}};
     expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment,evidenceSnapshot:{...evidenceSnapshot,expected:changedExpected,values:changedValues}})).toBeNull();
   }finally{sqlite.close();}
 });
@@ -282,7 +284,7 @@ test("V3 atomic composer rejects a zero minor-unit referral source pool",()=>{
     const {enrollment,evidenceSnapshot}=plans();
     const expected={...enrollment.expected,vertical_source_pool_minor:0,horizontal_source_pool_minor:0,vertical_source_pool_tahawy:"0",horizontal_source_pool_tahawy:"0"};
     const values=[...enrollment.values]; values[5]=0; values[6]=0; values[7]="0"; values[8]="0";
-    const input={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},enrollment:{...enrollment,expected,values},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],evidenceSnapshot,batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")}};
+    const input={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},enrollment:{...enrollment,expected,values},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],evidenceSnapshot,batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:terminalGuard(db)}};
     expect(buildReferralV3AtomicFulfillmentBatch(db,input)).toBeNull();
   }finally{sqlite.close();}
 });
