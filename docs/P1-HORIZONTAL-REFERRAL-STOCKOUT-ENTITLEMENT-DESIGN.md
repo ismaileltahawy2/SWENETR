@@ -103,3 +103,12 @@ Sales and eligibility are scoped to the exact canonical product, not the product
 ## Clarification — cancellation restoration after allowance exhaustion
 
 The stockout episode remains open until an explicit merchant restock event. If cancellation restores reserved stock during that episode, the counter is preserved. The merchant may be eligible while positive stock is available only if the three-entitlement allowance has not already been exhausted. If the counter is already three, the merchant remains ineligible even when cancellation temporarily makes stock positive; only explicit verified restock closes the exhausted episode and resets the allowance. The pure evaluator and regression tests now enforce this distinction.
+
+
+## Active source integration findings — 2026-11-07
+
+- The stockout route-creation path already requires at least three persisted fulfilled sales for the exact canonical product for each route origin merchant. In a multi-hop route, each prior merchant is the origin of its own route edge and therefore passes this route-creation gate.
+- The route record stores route-time stock and fulfilled-sales snapshots. The journey-hop table stores the ordered product/merchant/canonical identity handoff, but the current fulfillment availability loader reads the hop rows and derives prior merchants without loading a per-beneficiary stockout episode or post-stockout entitlement count.
+- The current loader returns only route-valid / transaction-available / evidence-verified booleans. The legacy settlement planner receives the derived merchant IDs as eligible recipients; it does not apply the new three-entitlement allowance.
+- Route edges are reusable across different customers. Therefore route-attempt count cannot represent horizontal entitlements: one route edge may produce many separate fulfilled orders, and each order must consume at most one entitlement for each eligible prior merchant.
+- The existing route-creation three-sales guard is necessary but not sufficient for the new settlement contract. The new immutable policy snapshot and per-order entitlement ledger must bind the three-sales evidence, episode identity, and remaining allowance to each reward decision.
