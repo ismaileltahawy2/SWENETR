@@ -14,9 +14,10 @@ function dateCandidates(html) {
 }
 
 function extractTableHtml(html) {
-  const tables = [...html.matchAll(/<table\\b[\\s\\S]*?<\\/table>/gi)].map((match) => match[0]);
-  const combined = tables.join("\\n\\n");
-  return combined.length > 256 * 1024 ? null : combined;
+  const tables = [...html.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map((match) => match[0]);
+  const combined = tables.join("\n\n");
+  const byteLength = new TextEncoder().encode(combined).byteLength;
+  return byteLength > 256 * 1024 ? null : combined;
 }
 
 async function readBoundedBody(response) {
