@@ -765,3 +765,13 @@ The reversal remains an append-only accounting fact and does not itself authoriz
 A focused review of the existing exact-reversal trigger found that it matched account, route, source identity, both amount representations, currency precision, FX evidence, and policy version, but did not bind `choice_confirmed_at` to the original claim. Migration 0175 recreates the trigger with a null-safe equality check for that timestamp. The regression first attempts a reversal with an altered choice-confirmation timestamp and confirms rejection, then accepts the exact reversal and confirms the existing unique index rejects a second reversal for the same claim. The local D1 smoke test inspects the installed trigger SQL for the timestamp comparison.
 
 No new payout or reserve-release behavior is introduced. The reserve remains locked after a claim; a reversal is an accounting correction, not release authorization. V3 remains opt-in; hosted D1 concurrency and production configuration remain separate unverified gates.
+
+### V3 TAHAWY source-pool conservation enforced at the SQL commit boundary — 2026-11-08
+
+A direct-SQL integrity gap was identified in migration 0167: its settlement commit trigger enforced exact minor-unit source-pool totals, but explicitly left exact TAHAWY source-pool conservation to the TypeScript writer. A caller bypassing that writer could therefore attempt to commit line rows whose TAHAWY totals did not equal the immutable vertical and horizontal source pools.
+
+Migration 0176 replaces the commit guard and performs exact decimal-string addition in SQLite using a recursive digit-wise CTE. It does not cast TAHAWY amounts to SQLite INTEGER or REAL, so values beyond signed 64-bit range remain exact. The guard now rejects a commit unless both TAHAWY source pools reconcile independently, in addition to the existing minor-unit conservation and transfer-origin checks. For a full-pool transfer, it also rejects any source-origin TAHAWY line left in the source mechanism.
+
+The regression seeds source pools larger than 64-bit, inserts a deliberately under-accounted TAHAWY line directly through SQL while preserving the minor-unit totals, and confirms the database itself rejects the commit while leaving the settlement preparing and the reserve held. The local Wrangler D1 smoke test checks that the installed commit trigger contains the recursive arbitrary-precision guard. Exact-head CircleCI `ci/circleci: verify` passed on `9f5fe53868cf05371f5ad0fdc9e9e41fc20534d3`.
+
+This closes the SQL commit-boundary conservation gap in the local migration/test evidence. It does not prove hosted D1 concurrency or production deployment behavior. V3 remains opt-in, V2 remains the default, and this change authorizes no payout or reserve release.
