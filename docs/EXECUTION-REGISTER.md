@@ -4436,3 +4436,13 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Extract pure SQL statement builders from the two current nested-batch writers without readback side effects.
 - [ ] Design batch-local source-fact revalidation for the loader-produced vertical edge chains and horizontal journey/eligibility records; every mismatch must raise a SQL error and abort the D1 batch, not merely produce zero inserted rows.
 - [ ] Test source mutation, deletion, duplicate identities, concurrency, idempotent retry, and rollback against the actual D1 adapter semantics before enabling the V3 path.
+
+
+### Live V3 integration status correction — 2026-11-07
+
+- [x] Inspected the actual `updateOrderStatus` fulfillment branch and its imports. It does not currently call any V3 preflight/loader/comparator/enrollment/snapshot module.
+- [x] Confirmed the live V2 fulfillment operation uses one `db.batch(statements)` with a final conditional failure guard; the current V3 enrollment and evidence snapshot writers each use separate independent batches and cannot safely be nested into that operation.
+- [x] Confirmed V3 remains inactive; no live commission, reserve, reward, or payout path was changed.
+- [ ] Extract pure V3 SQL statement builders, without nested `db.batch` or readback side effects.
+- [ ] Add their statements to the existing fulfillment batch with source-fact revalidation and a mandatory aborting guard.
+- [ ] Prove rollback/concurrency semantics against the deployed D1 adapter or its faithful integration test environment; SQLite-only coverage is not sufficient.
