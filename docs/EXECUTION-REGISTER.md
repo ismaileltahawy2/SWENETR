@@ -4330,3 +4330,9 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Once a V3 settlement exists, legacy V2 settlement/reclassification, referral reward, referral surplus, and referral-reserve mutation paths are blocked by database triggers.
 - [x] Association reserve operations remain outside the V3 referral-reserve lock.
 - [x] Exact branch head `d0dc251cb73a1d8bb6b0ee2229bdda67ded70d49` passed CircleCI `ci/circleci: verify`, including V2/V3 isolation guards and rollback regressions.
+
+### V3 canonical transfer-row binding — 2026-11-07
+
+- [x] Plan writer requires exact equality between transfer rows and the transfer array inside the canonical SHA-256-bound plan JSON.
+- [x] Added a regression proving tampered transfer amounts fail before any V3 settlement row is written.
+- [ ] CI is pending for this exact transfer-payload binding change.
