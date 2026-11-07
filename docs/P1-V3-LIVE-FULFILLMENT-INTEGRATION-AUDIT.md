@@ -428,3 +428,5 @@ A cross-stage race was identified: migration 0167 blocked legacy V2 settlement/r
 Added a database regression that creates a valid accepted-order V3 enrollment and confirms a legacy referral-reserve release is rejected while the reserve remains `reserved`. This closes the identified V2/V3 handoff window at the schema boundary; V3 is still not wired into the live fulfillment handler.
 
 The full migration-chain inventory test now inspects the replacement trigger SQL and asserts that each legacy-writer exclusion is keyed to V3 enrollment (not merely the later V3 settlement row).
+
+Expanded migration behavior coverage to attempt all six legacy V2 referral posting families after enrollment: settlement, reserve reclassification, vertical reward, horizontal reward, referral Budget Surplus, and referral TAHAWY Budget Surplus. Each must abort at the database trigger boundary.
