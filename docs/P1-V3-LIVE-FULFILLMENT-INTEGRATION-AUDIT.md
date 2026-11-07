@@ -309,3 +309,14 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [ ] The guard verifies the stock/eligibility decision rows only indirectly through the existing decision-insert triggers; a V3 atomic writer must also prove the complete decision snapshot and all decision rows are tied to the same preflight route participants before any V3 accrual can be authorized.
 
 **Safety boundary:** No V3 enrollment, evidence snapshot, or settlement plan is written by the live fulfillment path. Existing V2 financial allocations, reserve balances, rewards, and payouts were not changed.
+
+
+### Batch-local horizontal eligibility decision guard — 2026-11-07
+
+- [x] Added `buildReferralV3HorizontalEligibilityBatchGuard`, a pure statement-plan builder that binds the allocation's exact policy version, canonical JSON snapshot, digest, and ordered decision rows to the accepted-order route participants.
+- [x] The builder rejects incomplete or unverified preflight, wrong participant/hop identity, duplicate/missing decision coverage, malformed numeric facts, altered embedded snapshot facts, and mismatched idempotency keys before SQL construction. Its batch sentinel verifies the exact allocation snapshot and every decision row after the caller's inserts.
+- [x] Added SQLite tests for exact snapshot/row acceptance, post-preflight source-fact mutation, allocation snapshot mismatch, and embedded snapshot/decision mismatch.
+- [x] CircleCI `ci/circleci: verify` passed on exact commit `14d253efa9b0f82b3feee21604e15293f6a44493`.
+- [ ] This guard is not yet attached to the live fulfillment batch. It is a tested building block for the isolated V3 writer; no V2 financial or legacy order behavior was changed.
+
+**Remaining integration proof:** The next step is to compose the vertical ancestry, horizontal route, and horizontal eligibility guards with the pure enrollment/evidence insert plans inside a dedicated, version-gated V3 fulfillment path, including the D1 atomicity/rollback proof and explicit legacy-record handling. Do not enable V3 settlement until that combined proof passes.
