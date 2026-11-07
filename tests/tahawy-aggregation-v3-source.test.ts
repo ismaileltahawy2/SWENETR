@@ -67,12 +67,14 @@ function database() {
       source_fx_context,choice_confirmed_at,choice_policy_version,'historical-reversal-key',id
     FROM tahawy_aggregation_book_entries WHERE id='historical-claim'
   `).run();
+  const historicalBookBeforeMigration = db.query("SELECT * FROM tahawy_aggregation_book_entries ORDER BY id").all();
   db.exec(readFileSync(v3SourceMigration, "utf8"));
   expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE id IN ('historical-claim','historical-reversal')").get())
     .toEqual({ count: 2 });
   expect(db.query("SELECT compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='historical-reversal'").get())
     .toEqual({ compensates_entry_id: 'historical-claim' });
   expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  expect(db.query("SELECT * FROM tahawy_aggregation_book_entries ORDER BY id").all()).toEqual(historicalBookBeforeMigration);
   db.exec(readFileSync(reserveConservationMigration, "utf8"));
   db.exec(readFileSync(reserveLockMigration, "utf8"));
   return db;
