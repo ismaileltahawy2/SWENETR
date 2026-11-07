@@ -66,7 +66,7 @@ function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: b
       evidenceIds: [id], beneficiaryIds: [], snapshotDigest: "b".repeat(64), authoritativeComplete: true,
     });
     const snapshot = JSON.stringify({
-      ruleVersion: POLICY, orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
       evidence: {
         verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
         verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
@@ -134,7 +134,7 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
     minorPools: { vertical: 100, horizontal: 100 },
     tahawyPools: { vertical: 1000n, horizontal: 1000n },
     minorPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [],
       lines: [
         { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: 100, depthFromRoot: null },
@@ -142,7 +142,7 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
       ],
     },
     tahawyPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
       poolTransfers: [],
       lines: [
         { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: "1000", depthFromRoot: null },
@@ -163,7 +163,7 @@ async function createTransferredPayload() {
     minorPools: { vertical: 100, horizontal: 100 },
     tahawyPools: { vertical: 1000n, horizontal: 1000n },
     minorPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 100 }],
       lines: [
         { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountMinor: 150, depthFromRoot: null },
@@ -171,7 +171,7 @@ async function createTransferredPayload() {
       ],
     },
     tahawyPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "1000" }],
       lines: [
         { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountTahawy: "1500", depthFromRoot: null },
@@ -192,14 +192,14 @@ async function createHeldTransferredPayload() {
     minorPools: { vertical: 100, horizontal: 100 },
     tahawyPools: { vertical: 1000n, horizontal: 1000n },
     minorPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 100 }],
       lines: [
         { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: 200, depthFromRoot: null },
       ],
     },
     tahawyPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "1000" }],
       lines: [
         { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: "2000", depthFromRoot: null },
