@@ -226,3 +226,15 @@ test("V3 atomic composer returns null for a null runtime input",()=>{
     expect(buildReferralV3AtomicFulfillmentBatch(db,null as never)).toBeNull();
   }finally{sqlite.close();}
 });
+
+
+test("V3 atomic composer rejects mutated negative source pools even when bind values agree",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const common={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],evidenceSnapshot,batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")}};
+    const changedExpected={...enrollment.expected,vertical_source_pool_minor:-1};
+    const changedValues=[...enrollment.values]; changedValues[5]=-1;
+    expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment:{...enrollment,expected:changedExpected,values:changedValues}})).toBeNull();
+  }finally{sqlite.close();}
+});
