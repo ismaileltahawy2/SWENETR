@@ -1266,7 +1266,7 @@ No selector arithmetic or runtime behavior was changed in this pass; no provider
 The owner selected the Central Bank of Egypt (CBE) as the preferred source for the EGP leg of **indicative product-price display only**. This is a source preference, not authorization to ingest or redistribute CBE data commercially.
 
 - Scope is limited to a customer who explicitly selected EGP as display currency and a CBE-published direct foreign-currency/EGP row. CBE does not thereby supply arbitrary customer-currency pairs.
-- Keep CBE **Official Exchange Rates** separate from **Average Client Rate in EGP**. Do not merge series, invent a midpoint, reverse a quote, or derive a cross-rate. The buy/sell-side display convention remains an explicit unresolved design gate; until resolved, show the original product price only.
+- Keep CBE **Official Exchange Rates** separate from **Average Client Rate in EGP**. Do not merge series, invent a midpoint, reverse a quote, or derive a cross-rate. Select the quote by display-conversion direction: foreign currency → EGP uses CBE Buy; EGP → foreign currency uses CBE Sell. Determine direction from original product currency to the customer's explicit display currency. Respect source units (including per-100-unit quotations).
 - Preserve CBE publication date separately from retrieval time. Treat the table as a daily indicative reference, not a live executable quote or a transaction/settlement rate.
 - IMF metadata describes CBE official rates as based on the simple average of the interbank rate, indicative for other entities, and published on the CBE website once per business day around 14:00 Cairo time. This does not establish an API, uptime guarantee, or reuse licence.
 - CBE automated ingestion, scraping, caching, and commercial/public display remain blocked pending written permission or qualified legal clearance for the exact use and a verified permitted access method.
@@ -1275,3 +1275,15 @@ The owner selected the Central Bank of Egypt (CBE) as the preferred source for t
 References: CBE rates https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; CBE average client rates https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates ; CBE disclaimer https://www.cbe.org.eg/en/disclaimer ; IMF metadata https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
 
 This closes the source-preference question for the EGP display lane only. It does not close legal, API/access, rate-side, freshness-calendar, or precision-registry gates.
+
+
+## 57. Directional CBE buy/sell rule — owner clarification — 2026-11-07
+
+- Foreign currency → EGP: select the CBE **Buy** quote.
+- EGP → foreign currency: select the CBE **Sell** quote.
+- Determine direction from original product currency to the customer's explicitly selected display currency; do not invert quotes or calculate a midpoint.
+- Respect the source's stated unit (some currencies may be quoted per 100 units). Use only direct source-published pairs; no non-EGP cross-rate or pivot.
+- If a direct eligible quote is absent, stale, or not rights-cleared, show the original product price and currency only.
+- This resolves the directional quote-side rule only. Commercial reuse rights, permitted automated access, freshness/calendar behavior, and precision provenance remain gates. No runtime provider, conversion, or financial path is activated.
+
+References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
