@@ -741,3 +741,9 @@ This remains SQLite migration/trigger evidence. It does not establish hosted D1 
 Migration 0171 is now exercised with both a pre-existing historical claim and its matching compensating reversal seeded before the table rebuild. The test compares every persisted aggregation-book column and row before and after the migration, verifies the reversal still references the original claim, and requires `PRAGMA foreign_key_check` to return no violations. CircleCI `ci/circleci: verify` passed on exact test head `27b980dc57237c1e3c7f0f928c8dc8cfb2ea27f4` (the initial claim/reversal fixture also passed on `5a8496063d84c1d3b7de44147e03f00cbb3d2052`).
 
 This closes a focused historical-row preservation gap for the 0171 aggregation-book rebuild; it is not a full production-sized historical migration rehearsal and does not establish hosted D1 behavior. Next: extend the same populated-history approach to the V3 settlement/reserve migration chain and run migration rollback/replay plus hosted D1 concurrency validation. Keep V3 opt-in and V2 default.
+
+### Populated V3 settlement/reserve migration guard preservation — 2026-11-08
+
+The V3 reserve-guard regression now seeds a fulfilled order, committed settlement, beneficiary reward line, held referral reserve, and matching TAHAWY aggregation claim **before** applying migrations 0172 and 0173. It snapshots the complete rows in the reserve, settlement, settlement-line, and aggregation-book tables, applies both guard migrations, and asserts every row remains unchanged plus a clean foreign-key check. CircleCI `ci/circleci: verify` passed on exact test head `e0f7141cba95663b1c8ee7eff58b0b70469947fb`.
+
+This is populated SQLite migration evidence for the 0172/0173 trigger additions; it is not a production-sized D1 rehearsal, migration rollback test, or hosted D1 concurrency result. Continue with replay/rollback safety and hosted D1/adapter-faithful remote validation. Keep V3 opt-in and V2 default.
