@@ -3625,3 +3625,15 @@ No migration, schema, commerce code, test, dependency, credential, runtime provi
 
 Audit documentation commit: `682ad9935278fa7e3d5fc8f7a81f153dcd1b8143`.
 No migration, application code, test, dependency, live database, or deployment was changed.
+
+
+### Migration ordering and shared D1 safety — 2026-11-07
+
+- [x] Inspected the SQLite migration test harness: numbered SQL migrations are applied in lexical filename order.
+- [x] Recorded duplicate numeric prefixes 0116–0119 and the later numbering gaps; no runner or migration was changed.
+- [x] Confirmed repository documentation warns preview and production share one D1 database; no live migration/query/write was attempted.
+- [ ] Obtain an isolated D1 or verified backup/rollback and read-only schema/row inventory before any EGP database constraint proposal.
+- [ ] Run the actual Bun SQLite migration tests in a supported environment; source inspection alone is not test evidence.
+- [ ] Continue the CBE Worker direct-GET and official HTML fixture parser gates.
+
+Audit documentation commit: `6c13f509d6fde04c6284e66f67d6696bd1e42a79`.
