@@ -233,28 +233,28 @@ export function materializeReferralV3SourceAwareLines(input: {
       ? minorOriginSegments : [{ source: template.mechanism, amount: 0 }];
     const tahawyOrigins = tahawyOriginSegments?.length
       ? tahawyOriginSegments : [{ source: template.mechanism, amount: "0" }];
-    for (let minorIndex = 0; minorIndex < minorOrigins.length; minorIndex += 1) {
-      for (let tahawyIndex = 0; tahawyIndex < tahawyOrigins.length; tahawyIndex += 1) {
-        const minorOrigin = minorOrigins[minorIndex];
-        const tahawyOrigin = tahawyOrigins[tahawyIndex];
-        if (!minorOrigin || !tahawyOrigin) continue;
-        if (minorOrigin.amount === 0 && tahawyOrigin.amount === "0") continue;
-        const identity = JSON.stringify([
-          input.orderId, key, minorOrigin.source, tahawyOrigin.source, minorIndex, tahawyIndex,
-        ]);
-        result.push({
-          sourceMechanismMinor: minorOrigin.source,
-          sourceMechanismTahawy: tahawyOrigin.source,
-          effectiveMechanism: template.mechanism,
-          subpath: template.subpath,
-          recipientId: template.recipientId,
-          disposition: template.disposition,
-          amountMinor: minorOrigin.amount,
-          amountTahawy: tahawyOrigin.amount,
-          depthFromRoot: template.depthFromRoot,
-          idempotencyKey: `referral-v3-line:${identity}`,
-        });
-      }
+    // Pair the independently ordered native-then-transferred segments. A Cartesian
+    // product would duplicate each unit's amount once per segment of the other unit.
+    const segmentCount = Math.max(minorOrigins.length, tahawyOrigins.length);
+    for (let segmentIndex = 0; segmentIndex < segmentCount; segmentIndex += 1) {
+      const minorOrigin = minorOrigins[segmentIndex] ?? { source: template.mechanism, amount: 0 };
+      const tahawyOrigin = tahawyOrigins[segmentIndex] ?? { source: template.mechanism, amount: "0" };
+      if (minorOrigin.amount === 0 && tahawyOrigin.amount === "0") continue;
+      const identity = JSON.stringify([
+        input.orderId, key, minorOrigin.source, tahawyOrigin.source, segmentIndex,
+      ]);
+      result.push({
+        sourceMechanismMinor: minorOrigin.source,
+        sourceMechanismTahawy: tahawyOrigin.source,
+        effectiveMechanism: template.mechanism,
+        subpath: template.subpath,
+        recipientId: template.recipientId,
+        disposition: template.disposition,
+        amountMinor: minorOrigin.amount,
+        amountTahawy: tahawyOrigin.amount,
+        depthFromRoot: template.depthFromRoot,
+        idempotencyKey: `referral-v3-line:${identity}`,
+      });
     }
     if (!minorEntry && minorAmount !== 0) throw new Error("unreachable minor source projection");
     if (!tahawyEntry && tahawyAmount !== "0") throw new Error("unreachable TAHAWY source projection");
