@@ -3768,3 +3768,13 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [ ] No owner-approved freshness maximum/holiday rule exists yet. The 05 Nov publication is two calendar days old at the 07 Nov audit, but the page observation alone does not create a serving rule.
 - [ ] Raw Worker body excerpt, deterministic table parser, 18-row completeness/uniqueness checks, numeric precision, JPY-100 normalization, malformed/missing/unknown-row rejection, and stale-date fail-closed tests remain open. Until then, original-price-only display remains mandatory.
 
+
+
+### CBE live table capture and structure validation — 2026-11-07
+
+- [x] Extended the isolated diagnostic branch to retain the official CBE table fragment from the same ordinary Workerd GET, capped at 256 KiB; the full page body remains capped at 1 MiB.
+- [x] Added live-response assertions for one table, 19 rows including header, exact Currency/Buy/Sell headers, the reviewed 18 currency labels, uniqueness, three cells per row, four decimal places, positive Buy/Sell values, Buy ≤ Sell, and explicit Japanese Yen 100 unit scale. Publication date must be explicitly present.
+- [x] Stored the bounded table fragment and parsed diagnostic summary as CircleCI artifacts. Exact diagnostic commits `390c959a7a84512d0834fd663e1260c09093015f` and `ccffdfc4ca1e17f775b4dddbf9f1543b3bfc7bf1` passed CircleCI.
+- [ ] Exact-integer comparison correction (`BigInt`, avoiding floating-point quote ordering) and response-hash field-name correction are on diagnostic commit `aea4c28d8963cc7049e8a884cf3029f809a9d9fd`; its exact-head CI status is pending at this note.
+- [ ] The artifact's exact HTML bytes have not yet been independently inspected. A stable production parser, immutable fixture-backed tests, approved freshness policy, and runtime integration remain outstanding. No FX provider/cache/UI/financial integration was enabled.
+
