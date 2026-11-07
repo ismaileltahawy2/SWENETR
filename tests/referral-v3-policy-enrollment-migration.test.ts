@@ -32,6 +32,8 @@ function createDatabase() {
       horizontal_referral_eligibility_snapshot TEXT,
       horizontal_referral_eligibility_snapshot_sha256 TEXT
     );
+    CREATE TABLE commission_referral_settlements (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE commission_reserve_reclassifications (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
   `);
   db.exec(readFileSync(migrationPath, "utf8"));
   db.exec(readFileSync(settlementMigrationPath, "utf8"));
