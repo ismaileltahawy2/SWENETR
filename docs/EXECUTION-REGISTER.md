@@ -4246,4 +4246,5 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added deterministic minor-unit and BigInt TAHAWY line-origin projection helpers. Native destination pool is attributed first, transferred source pool second.
 - [x] Both helpers verify exact conservation against the two original source pools and reject malformed/non-conserving plans.
 - [x] Migration 0167 stores independent `source_mechanism_minor` and `source_mechanism_tahawy` attribution columns to support different split boundaries across accounting units.
-- [ ] CI is pending for the latest source-origin helper, schema column change, and associated tests. Writer-side cross-product line materialization, exact TAHAWY aggregate verification, atomic D1 settlement, and reserve linkage remain open.
+- [x] Exact branch head `75717937313ef519d43c4981140766306afa06e3` passed CircleCI `ci/circleci: verify`, including the source-origin helpers, migration-chain inventory, transfer-state guards, and settlement-ledger tests.
+- [ ] Writer-side cross-product line materialization, exact TAHAWY aggregate verification, atomic D1 settlement, and reserve linkage remain open.
