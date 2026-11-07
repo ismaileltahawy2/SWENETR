@@ -913,8 +913,17 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       },
     ].map((participant) => ({
       policyVersion: HORIZONTAL_RULE,
-      ...participant,
+      merchantId: participant.merchantId,
+      hopIndex: participant.hopIndex,
+      routeHopId: participant.routeHopId,
       canonicalProductId: "canonical-product",
+      priorFulfilledSales: participant.priorFulfilledSales,
+      stockAtDecision: participant.stockAtDecision,
+      stockoutEpisodeId: participant.stockoutEpisodeId,
+      entitlementCountBefore: participant.entitlementCountBefore,
+      entitlementSequence: participant.entitlementSequence,
+      eligible: participant.eligible,
+      reason: participant.reason,
     }));
     const eligibilitySnapshot = JSON.stringify({
       policyVersion: HORIZONTAL_RULE,
@@ -1114,10 +1123,10 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
         row.eligible ? 1 : 0, row.reason, row.snapshotJson, row.idempotencyKey,
       ],
     ));
-    const componentStatements = [
+    const componentStatements = ([
       ["project", "5000"], ["referral_tree", "1000"],
       ["transaction_referral", "500"], ["association", "3500"],
-    ] as const.map(([component, amount]) => statement(
+    ] as const).map(([component, amount]) => statement(
       "INSERT INTO commission_component_accruals(id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,'held',?)",
       ["accrual-" + component, "allocation-a", "order-a", component, amount,
         "EGP", "commission-split-v2-50-20-20-10", "commission:allocation-a:" + component],
