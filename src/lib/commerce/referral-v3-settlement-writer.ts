@@ -99,16 +99,40 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
   if (new Set(payload.lines.map((line) => line.idempotencyKey)).size !== payload.lines.length) {
     throw new TypeError("V3 settlement line idempotency keys must be unique");
   }
+  const semanticSegmentCounts = new Map<string, number>();
+  const semanticSourceIdentities = new Set<string>();
+  for (const line of payload.lines) {
+    const semanticKey = JSON.stringify([
+      line.effectiveMechanism, line.subpath, line.recipientId, line.disposition,
+      line.dispositionReason, line.depthFromRoot,
+    ]);
+    const semanticSourceKey = JSON.stringify([
+      semanticKey, line.sourceMechanismMinor, line.sourceMechanismTahawy,
+    ]);
+    if (semanticSourceIdentities.has(semanticSourceKey)) {
+      throw new TypeError("V3 settlement contains duplicate semantic source segments");
+    }
+    semanticSourceIdentities.add(semanticSourceKey);
+    const segmentIndex = semanticSegmentCounts.get(semanticKey) ?? 0;
+    semanticSegmentCounts.set(semanticKey, segmentIndex + 1);
+    const expectedIdempotencyKey = `referral-v3-line:${JSON.stringify([
+      header.orderId, semanticKey, line.sourceMechanismMinor,
+      line.sourceMechanismTahawy, segmentIndex,
+    ])}`;
+    if (line.idempotencyKey !== expectedIdempotencyKey) {
+      throw new TypeError("V3 settlement line idempotency key does not match its deterministic semantic identity");
+    }
+  }
   const minorTotals = {
-    vertical: payload.lines.filter((line) => line.sourceMechanismMinor === "vertical").reduce((sum, line) => sum + line.amountMinor, 0),
-    horizontal: payload.lines.filter((line) => line.sourceMechanismMinor === "horizontal").reduce((sum, line) => sum + line.amountMinor, 0),
+    vertical: payload.lines.filter((line) => line.sourceMechanismMinor === "vertical").reduce((sum, line) => sum + BigInt(line.amountMinor), 0n),
+    horizontal: payload.lines.filter((line) => line.sourceMechanismMinor === "horizontal").reduce((sum, line) => sum + BigInt(line.amountMinor), 0n),
   };
   const tahawyTotals = {
     vertical: payload.lines.filter((line) => line.sourceMechanismTahawy === "vertical").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n),
     horizontal: payload.lines.filter((line) => line.sourceMechanismTahawy === "horizontal").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n),
   };
-  if (minorTotals.vertical !== header.verticalSourcePoolMinor
-    || minorTotals.horizontal !== header.horizontalSourcePoolMinor
+  if (minorTotals.vertical !== BigInt(header.verticalSourcePoolMinor)
+    || minorTotals.horizontal !== BigInt(header.horizontalSourcePoolMinor)
     || tahawyTotals.vertical !== BigInt(header.verticalSourcePoolTahawy)
     || tahawyTotals.horizontal !== BigInt(header.horizontalSourcePoolTahawy)) {
     throw new Error("V3 settlement lines do not conserve all original minor and TAHAWY source pools");
@@ -148,12 +172,12 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     const transferredMinor = payload.lines
       .filter((line) => line.sourceMechanismMinor === transfer.sourceMechanism
         && line.effectiveMechanism === transfer.destinationMechanism)
-      .reduce((sum, line) => sum + line.amountMinor, 0);
+      .reduce((sum, line) => sum + BigInt(line.amountMinor), 0n);
     const transferredTahawy = payload.lines
       .filter((line) => line.sourceMechanismTahawy === transfer.sourceMechanism
         && line.effectiveMechanism === transfer.destinationMechanism)
       .reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n);
-    if (transferredMinor !== transfer.amountMinor || transferredTahawy !== BigInt(transfer.amountTahawy)) {
+    if (transferredMinor !== BigInt(transfer.amountMinor) || transferredTahawy !== BigInt(transfer.amountTahawy)) {
       throw new TypeError("V3 transferred source amounts must be fully represented by destination plan lines in both units");
     }
   }
