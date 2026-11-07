@@ -958,23 +958,219 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     }
     sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-resolved',NULL,'journey-1',NULL,'resolved')").run();
     sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-order-pending','order-a','journey-1','resolved','order_pending')").run();
-    for (let index = 0; index < decisions.length; index += 1) {
-      const decision = decisions[index]!;
-      sqlite.query(`
-        INSERT INTO horizontal_referral_eligibility_decisions(
-          id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,
-          policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
-          entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-      `).run(
-        "eligibility-" + (index + 1),"order-a","allocation-a",decision.merchantId,
-        "canonical-product",decision.routeHopId,HORIZONTAL_RULE,decision.priorFulfilledSales,
-        decision.stockAtDecision,decision.stockoutEpisodeId,decision.entitlementCountBefore,
-        decision.entitlementSequence,decision.eligible ? 1 : 0,decision.reason,JSON.stringify(decision),
-        "horizontal-referral-eligibility:order-a:" + decision.merchantId,
-      );
-    }
-    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+    const db = createD1Adapter(sqlite);
+    const routePreflight = await loadReferralV3HorizontalMerchantPreflight(
+      db as never, "order-a", "merchant-a",
+    );
+    expect(routePreflight.evidence.state).toBe("verified_present");
+    const decisionRows = decisions.map((decision, index) => ({
+      id: "eligibility-" + (index + 1),
+      ...decision,
+      snapshotJson: JSON.stringify(decision),
+      idempotencyKey: "horizontal-referral-eligibility:order-a:" + decision.merchantId,
+    }));
+    const merchantAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
+      db as never, "order-a", "merchant-a", "merchant",
+    );
+    const customerAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
+      db as never, "order-a", "customer-a", "customer",
+    );
+    expect(merchantAncestry.evidence.state).toBe("verified_absent");
+    expect(customerAncestry.evidence.state).toBe("verified_absent");
+    const expectedHorizontal = await buildReferralV3HorizontalMerchantEvidence({
+      state: "verified_present",
+      orderId: "order-a",
+      allocationId: "allocation-a",
+      executingMerchantId: "merchant-a",
+      journeyId: routePreflight.journeyId!,
+      resolutionPolicyVersion: "route-policy-v1",
+      pathSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      queryEvidenceId: "stockout-route-query:order-a:allocation-a",
+      sessionOrderId: "order-a",
+      sessionStatus: "fulfilled",
+      sessionStartingRouteId: routePreflight.hops[0]!.routeId,
+      sessionTerminalHopId: routePreflight.hops[routePreflight.hops.length - 1]!.hopId,
+      intentId: "intent-1",
+      intentRouteId: routePreflight.hops[routePreflight.hops.length - 1]!.routeId,
+      intentSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      fulfilledEvidenceRouteId: routePreflight.hops[routePreflight.hops.length - 1]!.routeId,
+      fulfilledEvidenceRouteIntentId: "intent-1",
+      fulfilledEvidenceTerminalHopId: routePreflight.hops[routePreflight.hops.length - 1]!.hopId,
+      orderProductId: "product-executor",
+      orderCanonicalProductId: "canonical-product",
+      routeIntentCount: 1,
+      journeyCount: 1,
+      fulfilledEvidenceId: "fulfilled-evidence-1",
+      fulfilledEvidenceOrderId: "order-a",
+      fulfilledEvidenceAllocationId: "allocation-a",
+      fulfilledEvidenceJourneyId: "journey-1",
+      fulfilledEvidenceSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      fulfilledEventCount: 1,
+      fulfilledEventId: "event-fulfilled",
+      hops: routePreflight.hops,
+      eligibilitySnapshotSha256: eligibilityDigest,
+      eligibilityEvidenceIds: decisionRows.map((row) => row.id),
+      eligibleRecipientIds: decisionRows.filter((row) => row.eligible).map((row) => row.merchantId),
+    });
+    const plannedSnapshot = validateReferralV3OrderEvidence({
+      orderId: "order-a",
+      merchantId: "merchant-a",
+      customerId: "customer-a",
+      verticalMerchant: {
+        ...merchantAncestry.evidence,
+        source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      },
+      verticalCustomer: {
+        ...customerAncestry.evidence,
+        source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+      },
+      horizontalMerchant: expectedHorizontal.evidence,
+    });
+    const plannedSnapshotDigest = await digestReferralV3OrderEvidenceSnapshot(plannedSnapshot);
+    const evidenceSnapshot = await buildReferralV3EvidenceSnapshotInsertPlan(
+      "referral-v3-enrollment:allocation-a",
+      {
+        status: "resolved", orderId: "order-a", allocationId: "allocation-a",
+        merchantId: "merchant-a", customerId: "customer-a",
+        snapshot: plannedSnapshot, snapshotDigest: plannedSnapshotDigest,
+      },
+    );
+    expect(evidenceSnapshot).not.toBeNull();
+    if (!evidenceSnapshot) throw new Error("Expected route-present V3 evidence snapshot plan");
+
+    const enrollment = buildReferralV3EnrollmentInsertPlan({
+      id: "referral-v3-enrollment:allocation-a",
+      allocation_id: "allocation-a",
+      order_id: "order-a",
+      policy_version: POLICY,
+      currency: "EGP",
+      vertical_source_pool_minor: 100,
+      horizontal_source_pool_minor: 50,
+      vertical_source_pool_tahawy: "1000",
+      horizontal_source_pool_tahawy: "500",
+      tree_weighting_rule_version: TREE_RULE,
+      horizontal_referral_rule_version: HORIZONTAL_RULE,
+      horizontal_eligibility_snapshot_sha256: eligibilityDigest,
+      idempotency_key: "referral-v3-enrollment:allocation-a",
+    });
+    expect(enrollment).not.toBeNull();
+    if (!enrollment) throw new Error("Expected route-present V3 enrollment plan");
+
+    const ancestryGuard = buildReferralV3RoleAncestryBatchGuard(db as never, {
+      orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      actorId: "merchant-a", guardId: "ancestry-guard-route-a",
+      merchant: { role: "merchant", subjectId: "merchant-a", result: merchantAncestry },
+      customer: { role: "customer", subjectId: "customer-a", result: customerAncestry },
+    });
+    const horizontalRouteGuard = buildReferralV3HorizontalRouteBatchGuard(db as never, {
+      orderId: "order-a", executingMerchantId: "merchant-a", productId: "product-executor",
+      canonicalProductId: "canonical-product", actorId: "merchant-a",
+      guardId: "horizontal-route-guard-route-a", fulfilledEventId: "event-fulfilled",
+      fulfilledEvidenceId: "fulfilled-evidence-1", allocationId: "allocation-a",
+      preflight: routePreflight,
+    });
+    const horizontalEligibilityGuard = buildReferralV3HorizontalEligibilityBatchGuard(db as never, {
+      orderId: "order-a", allocationId: "allocation-a", executingMerchantId: "merchant-a",
+      canonicalProductId: "canonical-product", actorId: "merchant-a",
+      guardId: "horizontal-eligibility-guard-route-a", snapshotJson: eligibilitySnapshot,
+      snapshotSha256: eligibilityDigest, policyVersion: HORIZONTAL_RULE,
+      preflight: routePreflight, decisions: decisionRows,
+    });
+    const terminalGuard = buildReferralV3TerminalInvariantBatchGuard(db as never, {
+      orderId: "order-a", allocationId: "allocation-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a",
+      evidenceSnapshotId: "referral-v3-evidence:allocation-a",
+      merchantId: "merchant-a", customerId: "customer-a",
+      guardId: "terminal-invariant-guard-route-a", actorId: "merchant-a",
+    });
+    expect([ancestryGuard, horizontalRouteGuard, horizontalEligibilityGuard, terminalGuard])
+      .not.toContain(null);
+
+    const allocationInsertSql = `
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
+        horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,
+        horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES (? ,?,'pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,
+        '5000','1000','500','3500',?,?,?)
+    `;
+    const allocationValues = [
+      "allocation-a", "order-a", TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest,
+    ];
+    const statement = (sql: string, values: unknown[] = []) => db.prepare(sql).bind(...values);
+    const decisionStatements = decisionRows.map((row) => statement(
+      `INSERT INTO horizontal_referral_eligibility_decisions(
+        id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,
+        policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
+        entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [
+        row.id, "order-a", "allocation-a", row.merchantId, row.canonicalProductId,
+        row.routeHopId, HORIZONTAL_RULE, row.priorFulfilledSales, row.stockAtDecision,
+        row.stockoutEpisodeId, row.entitlementCountBefore, row.entitlementSequence,
+        row.eligible ? 1 : 0, row.reason, row.snapshotJson, row.idempotencyKey,
+      ],
+    ));
+    const componentStatements = [
+      ["project", "5000"], ["referral_tree", "1000"],
+      ["transaction_referral", "500"], ["association", "3500"],
+    ] as const.map(([component, amount]) => statement(
+      "INSERT INTO commission_component_accruals(id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,'held',?)",
+      ["accrual-" + component, "allocation-a", "order-a", component, amount,
+        "EGP", "commission-split-v2-50-20-20-10", "commission:allocation-a:" + component],
+    ));
+    const batch = buildReferralV3AtomicFulfillmentBatch(db as never, {
+      allocationInsert: {
+        sql: allocationInsertSql,
+        values: allocationValues,
+        expected: { id: "allocation-a", order_id: "order-a" },
+      },
+      enrollment,
+      preTransitionStatements: [...decisionStatements, ...componentStatements],
+      fulfillmentTransition: statement(
+        "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
+      ),
+      postTransitionStatements: [
+        statement(
+          "INSERT INTO stockout_route_fulfilled_evidence(id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?)",
+          ["fulfilled-evidence-1","order-a","allocation-a","journey-1","route-2","intent-1","hop-2",pathDigest],
+        ),
+        statement(
+          "UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE id='journey-1' AND order_id='order-a' AND status='order_pending'",
+        ),
+        statement(
+          "INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-fulfilled','order-a','journey-1','order_pending','fulfilled')",
+        ),
+        statement(
+          "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
+          ["reserve-a","allocation-a","referral",150,"held_for_review","reserved"],
+        ),
+      ],
+      evidenceSnapshot,
+      batchGuards: {
+        verticalAncestry: ancestryGuard!,
+        horizontalRoute: horizontalRouteGuard!,
+        horizontalEligibility: horizontalEligibilityGuard!,
+        terminalInvariant: terminalGuard!,
+      },
+    } as never);
+    expect(batch).not.toBeNull();
+    if (!batch) throw new Error("Expected route-present V3 atomic fulfillment batch");
+    await db.batch(batch as never);
+
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get())
+      .toEqual({ status: "fulfilled" });
+    expect(sqlite.query("SELECT status FROM stockout_route_chain_sessions WHERE id='journey-1'").get())
+      .toEqual({ status: "fulfilled" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 1 });
+    const persistedHorizontal = await loadReferralV3HorizontalMerchantEvidence(
+      db as never, "order-a", "allocation-a", "merchant-a",
+    );
+    expect(persistedHorizontal.evidence).toEqual(expectedHorizontal.evidence);
 
     const result = await prepareReferralV3FulfillmentSettlement(
       createD1Adapter(sqlite) as never,
