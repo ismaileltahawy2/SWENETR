@@ -4355,3 +4355,12 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Exact readback verifies non-empty committed timestamp and the full linked referral reserve facts/status remain unchanged and reserved.
 - [x] Existing writer tests cover commit, retries, lost acknowledgement, and reserve remains held.
 - [x] Exact source head `c6e4bb42aaaaf45349e855421eb85794430cc9cd` passed CircleCI `ci/circleci: verify`.
+
+### V3 accepted-to-fulfilled evidence consistency — 2026-11-07
+
+- [x] Added a pure comparison gate for accepted preflight versus fulfilled evidence.
+- [x] Vertical ancestry must preserve edge order, beneficiary order, weighting versions, and canonical digest.
+- [x] Horizontal route must preserve journey identity and route digest; zero eligible merchants after fulfillment is allowed only when the route itself is unchanged.
+- [x] Explicitly unverified preflight evidence cannot silently become rewardable after fulfillment.
+- [x] Exact source head `a09c08cf65a4688ab58139e4e8cc6388e92ff335` passed CircleCI `ci/circleci: verify`.
+- [ ] Invoke this gate inside the atomic fulfillment transaction and persist the matched evidence snapshot in the same batch as the order transition.
