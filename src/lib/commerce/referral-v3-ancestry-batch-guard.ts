@@ -56,9 +56,15 @@ export function buildReferralV3RoleAncestryBatchGuard(
     const { evidence, edgeFactsRootToLeaf } = path.result;
     if (evidence.state === "unverified" || evidence.orderId !== orderId
       || evidence.subjectId !== path.subjectId || !evidence.authoritativeComplete
+      || evidence.source !== `referral_tree_edges.role_bound.${path.role}.accepted_preflight`
       || !Array.isArray(edgeFactsRootToLeaf)
+      || !Array.isArray(path.result.edgeIdsRootToLeaf)
+      || !Array.isArray(path.result.beneficiaryIdsRootToLeaf)
+      || !Array.isArray(path.result.ruleVersions)
       || edgeFactsRootToLeaf.length !== path.result.edgeIdsRootToLeaf.length
       || edgeFactsRootToLeaf.length !== path.result.beneficiaryIdsRootToLeaf.length
+      || (edgeFactsRootToLeaf.length === 0 ? evidence.state !== "verified_absent"
+        : evidence.state !== "verified_present")
       || edgeFactsRootToLeaf.some((edge, index) => !edge
         || !clean(edge.id) || !clean(edge.parentUserId) || !clean(edge.childUserId)
         || !clean(edge.ruleVersion) || edge.parentRoleAtCreation !== path.role
@@ -66,7 +72,11 @@ export function buildReferralV3RoleAncestryBatchGuard(
         || edge.id !== path.result.edgeIdsRootToLeaf[index]
         || edge.parentUserId !== path.result.beneficiaryIdsRootToLeaf[index]
         || (index === 0 ? edge.childUserId !== path.subjectId
-          : edge.parentUserId !== edgeFactsRootToLeaf[index - 1]?.childUserId))) return null;
+          : edge.parentUserId !== edgeFactsRootToLeaf[index - 1]?.childUserId))
+      || new Set(edgeFactsRootToLeaf.map((edge) => edge.id)).size !== edgeFactsRootToLeaf.length
+      || new Set(edgeFactsRootToLeaf.map((edge) => edge.childUserId)).size !== edgeFactsRootToLeaf.length
+      || JSON.stringify(path.result.ruleVersions)
+        !== JSON.stringify([...new Set(edgeFactsRootToLeaf.map((edge) => edge.ruleVersion))])) return null;
 
     const rootId = edgeFactsRootToLeaf.length > 0
       ? edgeFactsRootToLeaf[0]!.parentUserId
