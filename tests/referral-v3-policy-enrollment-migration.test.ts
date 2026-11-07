@@ -191,7 +191,7 @@ test("V3 settlement ledger commits only when each original mechanism pool is con
     ) VALUES (
       'settlement-a','enrollment-a','evidence-a','reserve-a','allocation-a','order-a',?,'EGP',
       100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a'
-    )`).run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
+    )`).run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", reserveId: "reserve-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
 
     db.query(`INSERT INTO commission_referral_v3_pool_transfers(
       id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key
@@ -230,7 +230,7 @@ test("V3 settlement commit rejects an underfunded original source mechanism", ()
       horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key
     ) VALUES ('settlement-a','enrollment-a','evidence-a','reserve-a','allocation-a','order-a',?,'EGP',
       100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a')`)
-      .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
+      .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", reserveId: "reserve-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
     db.query(`INSERT INTO commission_referral_v3_settlement_lines(
       id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,
       amount_minor,amount_tahawy,idempotency_key
@@ -258,7 +258,7 @@ test("V3 pool transfer is rejected when both mechanisms are authoritatively abse
       horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key
     ) VALUES ('settlement-a','enrollment-a','evidence-a','reserve-a','allocation-a','order-a',?,'EGP',
       100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a')`)
-      .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
+      .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a", allocationId: "allocation-a", enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a", reserveId: "reserve-a", evidenceSnapshotSha256: "d".repeat(64), treeWeightingRuleVersion: TREE_RULE, sourcePools: { verticalMinor: 100, horizontalMinor: 100, verticalTahawy: "1000", horizontalTahawy: "1000" } }), "e".repeat(64));
     expect(() => db.query(`INSERT INTO commission_referral_v3_pool_transfers(
       id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key
     ) VALUES ('transfer-a','settlement-a','vertical','horizontal',100,'1000',
