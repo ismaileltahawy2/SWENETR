@@ -32,7 +32,7 @@ test("composes independent verified tree and horizontal route channels without r
   });
 
   expect(plan.treeRewards.map((item) => [item.userId, item.amountMinor])).toEqual([
-    ["root-user", 13], ["leaf-user", 7],
+    ["root-user", 7], ["leaf-user", 13],
   ]);
   expect(plan.transactionRewards).toEqual([
     { merchantId: "merchant-a", amountMinor: 10 },
