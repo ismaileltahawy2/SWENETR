@@ -6,7 +6,7 @@ import type { ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/r
 
 function setup(){
   const sqlite=new Database(":memory:");
-  sqlite.exec("CREATE TABLE allocations(id TEXT PRIMARY KEY); CREATE TABLE enrollments(id TEXT PRIMARY KEY); CREATE TABLE pre_writes(id TEXT); CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE post_writes(id TEXT); CREATE TABLE evidence_snapshots(id TEXT PRIMARY KEY); CREATE TABLE guards(id TEXT NOT NULL); INSERT INTO orders VALUES ('order-1','accepted');");
+  sqlite.exec("CREATE TABLE allocations(id TEXT PRIMARY KEY); CREATE TABLE enrollments(id TEXT PRIMARY KEY); CREATE TABLE pre_writes(id TEXT); CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE post_writes(id TEXT); CREATE TABLE evidence_snapshots(id TEXT PRIMARY KEY); CREATE TABLE guards(id TEXT NOT NULL); CREATE TRIGGER enrollment_order_guard BEFORE INSERT ON enrollments WHEN (SELECT status FROM orders WHERE id='order-1')<>'accepted' OR NOT EXISTS(SELECT 1 FROM allocations WHERE id='allocation-1') BEGIN SELECT RAISE(ABORT,'enrollment must precede fulfillment'); END; CREATE TRIGGER evidence_order_guard BEFORE INSERT ON evidence_snapshots WHEN (SELECT status FROM orders WHERE id='order-1')<>'fulfilled' OR NOT EXISTS(SELECT 1 FROM enrollments WHERE id='referral-v3-enrollment:allocation-1') BEGIN SELECT RAISE(ABORT,'evidence snapshot must follow enrollment and fulfillment'); END; INSERT INTO orders VALUES ('order-1','accepted');");
   const db={prepare(sql:string){const bind=(...values:unknown[])=>({sql,values,bind});return{bind};}};
   return {sqlite,db};
 }
