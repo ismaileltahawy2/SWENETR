@@ -14,6 +14,11 @@ function createDatabase() {
       id TEXT PRIMARY KEY,
       role TEXT NOT NULL CHECK (role IN ('customer','merchant','supplier'))
     );
+    CREATE TABLE user_referral_codes (
+      user_id TEXT PRIMARY KEY REFERENCES users(id),
+      referral_code TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'active'
+    );
     CREATE TABLE referral_tree_edges (
       id TEXT PRIMARY KEY,
       parent_user_id TEXT NOT NULL REFERENCES users(id),
@@ -31,6 +36,7 @@ function createDatabase() {
       ('legacy-child','merchant'),
       ('new-parent','customer'),
       ('new-child','customer');
+    INSERT INTO user_referral_codes (user_id,referral_code,status) VALUES ('new-parent','NEW-PARENT','active');
     INSERT INTO referral_tree_edges
       (id,parent_user_id,child_user_id,referral_code_snapshot,status)
       VALUES ('legacy-edge','legacy-parent','legacy-child','LEGACY','verified');
@@ -81,6 +87,32 @@ test("role-at-creation snapshots are immutable", () => {
     expect(() => db.query("UPDATE referral_tree_edges SET parent_role_at_creation='merchant' WHERE id='new-edge'").run())
       .toThrow(/role-at-creation snapshots are immutable/);
     db.query("UPDATE users SET role='merchant' WHERE id='new-parent'").run();
+    expect(db.query("SELECT parent_role_at_creation,child_role_at_creation FROM referral_tree_edges WHERE id='new-edge'").get())
+      .toEqual({ parent_role_at_creation: "customer", child_role_at_creation: "customer" });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("registration edge insert query persists both roles from the inserted child and verified referrer", () => {
+  const db = createDatabase();
+  try {
+    db.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at,parent_role_at_creation,child_role_at_creation)
+      SELECT ?,user_referral_codes.user_id,?,user_referral_codes.referral_code,'verified',
+        json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),
+        datetime('now'),parent.role,child.role
+      FROM user_referral_codes
+      JOIN users parent ON parent.id=user_referral_codes.user_id
+      JOIN users child ON child.id=?
+      WHERE user_referral_codes.user_id=?
+        AND upper(user_referral_codes.referral_code)=upper(?)
+        AND user_referral_codes.status='active'
+        AND user_referral_codes.user_id<>?`).run(
+      "new-edge", "new-child", "session-new-child", "new-child",
+      "new-parent", "NEW-PARENT", "new-child",
+    );
     expect(db.query("SELECT parent_role_at_creation,child_role_at_creation FROM referral_tree_edges WHERE id='new-edge'").get())
       .toEqual({ parent_role_at_creation: "customer", child_role_at_creation: "customer" });
   } finally {
