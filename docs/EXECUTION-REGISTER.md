@@ -3658,3 +3658,18 @@ Status evidence: https://app.circleci.com/workflow/2df65071-ce3c-42a9-919a-2c71b
 - [ ] Direct CBE Worker-runtime GET and parser/fixture tests remain unimplemented and unrun.
 
 No product/order/commission code, migration, database, provider integration, cache, preference UI, or deployment was changed.
+
+
+### Referral weighting and stockout-compensation audit — 2026-11-07
+
+- [x] Confirmed the approved vertical rule is parent-half-child: root-to-leaf weights must descend as 2:1 for two levels and 4:2:1 for three levels.
+- [x] Found the current minor-unit and TAHAWY splitters instead use ascending 1:2:4 weights, and the existing tests encode that inverse.
+- [x] Inspected settlement preview/materialization/read-back: expected reward plans are recomputed from current code, while the persisted commission/referral-channel versions do not identify a separate tree-weighting version. A direct in-place arithmetic flip could invalidate historical held settlement read-back.
+- [x] Reverted the exploratory code/test change before handoff; no new arithmetic behavior remains on the branch.
+- [x] Documented the required versioned rollout in `docs/REFERRAL-TREE-WEIGHTING-AND-STOCKOUT-COMPENSATION-AUDIT.md`: immutable order/allocation weighting version, legacy preservation, version-selected settlement/read-back, populated migration tests, and fail-closed unknown versions.
+- [x] Confirmed source coverage for merchant-only horizontal attribution and exclusion of the final executing merchant; the sale customer is excluded from their own vertical ancestry.
+- [ ] Add an explicit immutable referral-tree weighting version and implement the parent-half-child splitter only after order/allocation snapshot and legacy-settlement compatibility are designed.
+- [ ] Implement and test the separate three-entitlement same-product stockout compensation rule. The route-attempt cap is not evidence of compensation; no synthetic fulfilled sales or duplicate referral rewards may be used.
+- [ ] Query production D1 or infer the number of historical materializations — not done; no shared/production D1 access was attempted.
+
+No payout, reserve release, production data, migration, or deployment was changed. The exploratory code/test commits were restored to the pre-exploration behavior; only the audit documentation is retained.
