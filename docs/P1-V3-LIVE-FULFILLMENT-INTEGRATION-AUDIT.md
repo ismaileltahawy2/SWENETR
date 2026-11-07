@@ -66,7 +66,7 @@ The schema does not post existing V1/V2 reward rows, reclassify or release reser
 
 Migration 0167 now constrains transfer rows to the exact complete source pool and exact TAHAWY source string, and checks the evidence snapshot: vertical may transfer only when both vertical subpaths are verified absent and horizontal is not verified absent; horizontal may transfer only when horizontal is verified absent and at least one vertical subpath is not verified absent. Thus an unverified destination receives a held pool, while two verified-absent mechanisms cannot transfer between each other. Commit-time minor-unit checks also require every cross-mechanism line to match a recorded transfer and require the transferred source's effective lines to total exactly the transfer amount.
 
-Minor-unit and TAHAWY values are independent units. The schema permits one unit's line amount to be zero while the other is positive; TAHAWY remains canonical decimal text and must be conserved using BigInt in the writer, never SQLite's signed 64-bit integer casts. These guards are still schema-level scaffolding; the writer/readback path is not implemented.
+Minor-unit and TAHAWY values are independent units. The schema permits one unit's line amount to be zero while the other is positive; TAHAWY remains canonical decimal text and is conserved using BigInt in the D1 writer, never SQLite's signed 64-bit integer casts. The writer performs atomic persistence, exact readback, and verifies that the linked reserve remains held.
 
 ### Original source-pool attribution projection — 2026-11-07
 
@@ -79,7 +79,7 @@ The payload builder and writer now materialize the independently attributed nati
 
 Added a pure payload builder that accepts the independently conserved minor-unit and TAHAWY plans, the immutable enrollment/evidence identities, and source-pool snapshots. It rejects order/policy/weighting/pool mismatches and conflicting transfer directions, pairs the independently attributed native/transfer segments without a Cartesian product, derives collision-safe idempotency identities, emits at most one broad-mechanism transfer row with independently zero-capable minor/TAHAWY amounts, and hashes the canonical plan JSON with SHA-256. Migration 0167's settlement insert guard now binds the persisted plan's order, allocation, enrollment, evidence snapshot ID/digest, tree weighting version, and all four source-pool values to the authoritative rows.
 
-This remains a pure payload builder plus schema guard. It does not write to D1, link or reclassify a reserve, or change fulfillment behavior.
+The payload builder feeds the dedicated atomic D1 plan writer, which persists the linked plan and verifies exact readback. Neither component reclassifies/releases the reserve or changes live fulfillment behavior.
 
 ### Held-reserve source binding — 2026-11-07
 
@@ -134,7 +134,7 @@ The V3 settlement header now refuses an allocation that already has any legacy V
 
 ### Canonical transfer-row binding — 2026-11-07
 
-The plan writer now compares the persisted transfer-row payload byte-for-byte (via canonical JSON serialization) with the `transfers` array inside the SHA-256-bound plan JSON, just as it already does for settlement lines. This prevents a caller from changing transfer amounts or direction in the database rows while leaving the hashed plan unchanged. Added a tampered-transfer regression. CircleCI is pending.
+The plan writer now compares the persisted transfer-row payload byte-for-byte (via canonical JSON serialization) with the `transfers` array inside the SHA-256-bound plan JSON, just as it already does for settlement lines. This prevents a caller from changing transfer amounts or direction in the database rows while leaving the hashed plan unchanged. Added a tampered-transfer regression. CircleCI passed on exact source head `bad557b950cf07d30b0686efee9d624becc6f834`.
 
 ### Evidence-state disposition reasons — 2026-11-07
 
