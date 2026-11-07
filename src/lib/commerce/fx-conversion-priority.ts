@@ -1,3 +1,12 @@
+/**
+ * @deprecated Historical financial FX method selector. The old direct → gold →
+ * cross-rate priority is not current SWENETR policy. Do not use this module for
+ * financial records, TAHAWY, commissions, reporting, settlement, wallets, or
+ * customer product display. Current display-only policy permits a future direct
+ * provider-published pair only after exact-pair rights clearance; no quote path is
+ * active. Retained solely for isolated legacy tests until a separately approved
+ * display-only implementation replaces it.
+ */
 export type FxConversionMethod = "direct" | "gold-reference" | "cross-rate" | "unavailable";
 
 export type FxConversionAvailability = {
