@@ -134,3 +134,18 @@ This remains a pure policy/beneficiary filter. It is not connected to the databa
 - [x] Extended D1 smoke checks for tables and trigger guards.
 - [x] Exact CircleCI verify passed for branch head 96354329eed255292e2742fcea3e6ab59bb4efe6.
 - [ ] Next: capture each prior merchant's eligibility snapshot at order fulfillment and append one idempotent entitlement event per eligible merchant/order/active episode; then consume only the verified eligible set in the V3 horizontal pool.
+
+
+## Current implementation reconciliation — 2026-11-07
+
+This section supersedes the earlier "pure evaluator only" and "no restock API/episode ledger" status statements above.
+
+- [x] Migration 0162 and the active `restockMerchantProduct` API provide merchant-level canonical-product stockout episodes and explicit, idempotent restock evidence.
+- [x] Migration 0163 adds `horizontal_referral_eligibility_decisions` and immutable allocation-level eligibility snapshot fields.
+- [x] Migration 0164 guards the snapshot and each decision against persisted order, allocation, verified identity, route-hop, sales, aggregate stock, open episode, count-before, and sequence evidence.
+- [x] The active fulfillment API now computes a decision for every prior merchant in the verified journey and persists the decisions/snapshot atomically with allocation and fulfillment.
+- [x] The settlement preview re-loads and verifies the persisted snapshot and decision rows; only the eligible prior merchants are passed to the attribution planner.
+- [x] Added tests for eligible-subset filtering, no eligible prior merchants, and duplicate/out-of-route identities in `tests/verified-referral-attribution-plan.test.ts`.
+- [x] Exact branch head `a9c8e3c71ae3ce86663e736379a2cc6127be520d` passed CircleCI `ci/circleci: verify`. The first status poll showed failure; a later exact-SHA refresh showed success. The failure log was unavailable, so its cause is not inferred.
+- [ ] Remaining gate is the full V3 three-path ledger/reserve integration and populated disposable-D1 concurrency/replay acceptance. The active API still uses the legacy two-component referral settlement planner; it does not yet activate separate vertical merchant, vertical customer, and horizontal V3 subpaths.
+- [ ] No payout, reserve release, production migration, merge, or deployment.
