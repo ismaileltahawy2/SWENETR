@@ -137,6 +137,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert",
       "trg_referral_v3_locks_legacy_referral_reserve_update",
       "trg_referral_v3_locks_legacy_referral_reserve_delete",
+      "trg_referral_v3_locks_component_accrual_status",
     ]) expect(triggers.has(name)).toBe(true);
 
     for (const name of [
