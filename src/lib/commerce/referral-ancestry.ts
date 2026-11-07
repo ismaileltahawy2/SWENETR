@@ -21,6 +21,9 @@ export const MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH = 32;
 /**
  * Resolves the verified ancestors of a child, oldest ancestor first and the
  * nearest referrer last. The child itself is not included in the payout list.
+ * Exactly one parent is followed at each ancestry level: only accounts on this
+ * child's actual parent chain are beneficiaries. Same-depth peers, siblings,
+ * cousins, and other branches are never included.
  * No ancestry is returned if any traversed edge is not verified.
  */
 export function resolveVerifiedReferralAncestry(
