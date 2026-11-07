@@ -163,3 +163,71 @@ test("V3 evidence snapshot rejects horizontal-customer paths and malformed unver
     db.close();
   }
 });
+
+
+test("V3 settlement ledger commits only when each original mechanism pool is conserved", () => {
+  const db = createDatabase();
+  try {
+    insertEnrollment(db);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+    insertEvidenceSnapshot(db);
+    db.query(`INSERT INTO commission_referral_v3_settlements(
+      id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+      vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
+      horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key
+    ) VALUES (
+      'settlement-a','enrollment-a','evidence-a','allocation-a','order-a',?,'EGP',
+      100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a'
+    )`).run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a" }), "e".repeat(64));
+
+    db.query(`INSERT INTO commission_referral_v3_pool_transfers(
+      id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key
+    ) VALUES ('transfer-a','settlement-a','vertical','horizontal',100,'1000',
+      'referral-v3-transfer:settlement-a:vertical')`).run();
+
+    db.query(`INSERT INTO commission_referral_v3_settlement_lines(
+      id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,disposition,
+      amount_minor,amount_tahawy,depth_from_root,idempotency_key
+    ) VALUES
+      ('line-v','settlement-a','vertical','horizontal','horizontal_merchant','merchant-a','reward',100,'1000',NULL,'line:vertical'),
+      ('line-h','settlement-a','horizontal','horizontal','horizontal_merchant','merchant-a','reward',100,'1000',NULL,'line:horizontal')
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-a'",
+    ).run()).not.toThrow();
+    expect(db.query("SELECT status FROM commission_referral_v3_settlements WHERE id='settlement-a'").get())
+      .toEqual({ status: "committed" });
+    expect(() => db.query("UPDATE commission_referral_v3_settlement_lines SET amount_minor=99 WHERE id='line-v'").run())
+      .toThrow(/V3 settlement line facts are immutable/);
+  } finally {
+    db.close();
+  }
+});
+
+test("V3 settlement commit rejects an underfunded original source mechanism", () => {
+  const db = createDatabase();
+  try {
+    insertEnrollment(db);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+    insertEvidenceSnapshot(db);
+    db.query(`INSERT INTO commission_referral_v3_settlements(
+      id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+      vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
+      horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key
+    ) VALUES ('settlement-a','enrollment-a','evidence-a','allocation-a','order-a',?,'EGP',
+      100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a')`)
+      .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a" }), "e".repeat(64));
+    db.query(`INSERT INTO commission_referral_v3_settlement_lines(
+      id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,disposition,
+      amount_minor,amount_tahawy,idempotency_key
+    ) VALUES ('line-v','settlement-a','vertical','vertical','vertical_merchant','merchant-a','reward',99,'1000','line:vertical'),
+      ('line-h','settlement-a','horizontal','horizontal','horizontal_merchant','merchant-a','reward',100,'1000','line:horizontal')
+    `).run();
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-a'",
+    ).run()).toThrow(/V3 settlement commit requires exact minor-unit source-pool conservation/);
+  } finally {
+    db.close();
+  }
+});
