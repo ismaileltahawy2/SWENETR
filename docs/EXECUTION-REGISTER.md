@@ -4057,3 +4057,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Verified unverified remains unverified; horizontal-customer attribution, wrong principals, duplicate beneficiaries, and missing digest fail closed.
 - [x] Exact test commit `e92d28a6637aaffc4547bbafed6a1ba187b33183` passed CircleCI.
 - [ ] V3 remains pure/preflight only; durable evidence snapshot, atomic fulfillment integration, V3 line ledger, and reserve reclassification remain unimplemented.
+
+
+### V3 independent mechanism availability tests — 2026-11-07
+
+- [x] Extended `tests/referral-v3-settlement-plan.test.ts` for sole-present vertical path, vertical unverified hold, horizontal unverified hold, and both-vertical-paths-absent behavior.
+- [x] Verified absence/uncertainty in one mechanism does not transfer value to the other mechanism.
+- [x] Verified each plan conserves the exact vertical and horizontal inputs independently.
+- [x] Exact test commit `91e9fde25b6e11ced6777c501f6f4021381207de` passed CircleCI.
+- [ ] Pure planner only; active V3 fulfillment/settlement persistence and reserve accounting remain gated.
