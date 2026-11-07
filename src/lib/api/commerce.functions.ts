@@ -3074,6 +3074,9 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          WHERE r.id=? AND r.route_status=?
            AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=origin.owner_id
              AND eligible.status='fulfilled' AND eligible.canonical_product_id=origin.canonical_product_id)>=3
+           AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+             WHERE episode.merchant_id=r.original_merchant_id
+               AND episode.canonical_product_id=r.canonical_product_id AND episode.status='open')
            ${terminalStockGuard}`,
       ).bind(hopIds[index],journeyId,index+1,priorHopId,route.original_product_id,route.original_merchant_id,route.receiving_product_id,route.receiving_merchant_id,route.canonical_product_id,route.manufacturing_year,appendKey,journeyId,route.id,route.route_status));
     }
