@@ -74,3 +74,30 @@ WHEN OLD.bucket_key='referral'
   WHERE v3.allocation_id=OLD.allocation_id
  )
 BEGIN SELECT RAISE(ABORT,'V3 enrollment keeps the legacy referral reserve append-only'); END;
+
+
+-- The first exact held reserve may be inserted later in the same fulfillment batch
+-- (after enrollment and order transition). Once it exists, or when the pool is zero,
+-- no additional legacy referral reserve may be appended.
+CREATE TRIGGER trg_referral_v3_enrollment_referral_reserve_insert_guard
+BEFORE INSERT ON commission_reserves
+WHEN NEW.bucket_key='referral'
+ AND EXISTS (
+   SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+   WHERE v3.allocation_id=NEW.allocation_id
+ )
+ AND NOT EXISTS (
+   SELECT 1 FROM commission_allocations a
+   WHERE a.id=NEW.allocation_id
+     AND a.referral_share_minor>0
+     AND NEW.amount_minor=a.referral_share_minor
+     AND NEW.reason='held_for_review'
+     AND NEW.status='reserved'
+     AND NOT EXISTS (
+       SELECT 1 FROM commission_reserves existing
+       WHERE existing.allocation_id=a.id AND existing.bucket_key='referral'
+     )
+ )
+BEGIN
+  SELECT RAISE(ABORT,'V3 enrollment permits only one exact held referral reserve insertion');
+END;
