@@ -522,3 +522,9 @@ The approved business rule limits stockout rerouting to three, but the available
 The prior zero-minor-unit regression exercised source-aware payload materialization. A writer-level SQLite migration integration test now carries the same boundary through the actual V3 settlement writer: vertical minor pool = 0, horizontal minor pool = 100, vertical TAHAWY pool = 9, horizontal TAHAWY pool = 0, with both evidence paths authoritatively absent. It asserts that the vertical TAHAWY-only surplus line and horizontal minor-only surplus line are both persisted, both source totals are conserved, and the original referral reserve remains reserved. No payout or reserve release is performed.
 
 CircleCI `ci/circleci: verify` passed on exact source head `ee7fe8546b925286e44e72bd10d0412e53d976e6`. This is a local SQLite migration-fixture regression executed in CI, not a live hosted-D1 concurrency verification. V3 remains non-live; the existing `updateOrderStatus` path remains V2.
+
+### V3 fulfillment orchestration rejects an unbound/non-fulfilled order — 2026-11-07
+
+Added an orchestration-level negative integration regression with an otherwise valid V3 enrollment and reserved referral pool, but where the order/allocation evidence query does not return exactly one fulfilled order bound to that allocation. The orchestrator returns `settlement_unverified` and performs zero database batches; therefore it cannot write an evidence snapshot or settlement for an unavailable, pending, mismatched, or ambiguously returned order.
+
+CircleCI `ci/circleci: verify` passed on exact source head `f65bec694fa78df5ef3be12f21204249db349d7d`. This covers a fail-closed orchestration boundary only. It does not establish a positive end-to-end `updateOrderStatus` → V3 atomic enrollment/fulfillment → evidence → settlement path. The live handler remains V2, and V3 remains non-live.
