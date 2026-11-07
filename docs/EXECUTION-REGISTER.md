@@ -3826,3 +3826,14 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 ### Follow-up exact-head verification — 2026-11-07
 
 The subsequent execution-register documentation commit `9ec61dc32c34eb28552276635baee540836d674b` passed `ci/circleci: verify`. This is the latest exact-head CI evidence for the active branch at this checkpoint and supersedes the temporary “latest head unresolved” status above. The earlier failure on `7ca6bc...` remains an unexplained historical CI result, but the current checkpoint is green; no source/test content changed in the intervening documentation-only verification update.
+
+
+### Registration-referral versioned rollout design — 2026-11-07
+
+- [x] Added `docs/REGISTRATION-REFERRAL-VERSIONED-ROLLOUT-DESIGN.md` as a design-only specification for preserving legacy root-to-leaf 1:2:4 weighting and applying the owner-approved new 4:2:1 weighting to newly placed orders.
+- [x] Explicitly separated the registration-tree weighting version from the ancestry-edge rule label in migration 0066; the edge label is not an order/allocation/reward algorithm snapshot.
+- [x] Specified the immutable evidence chain: order placement snapshot → fulfillment allocation copy/equality guard → reward version → settlement/materialization/replay/read-back dispatch. Missing, unknown, or mismatched versions must fail closed.
+- [x] Specified historical treatment for pre-rollout accepted-but-unfulfilled orders, existing rewards, and committed settlements. No historical amount is to be recalculated.
+- [ ] Runtime splitters, order/allocation/reward schema, migration, settlement version dispatch, populated migration fixtures, and behavioral tests are not implemented by this documentation change.
+- [ ] Before migration authoring, inventory every actual write/replay path and inspect the complete ordered migration directory and populated fixture states. Do not guess the migration number or backfill legacy versions without evidence.
+- [ ] Payout, reserve release, production data changes, and deployment remain disabled/not authorized.
