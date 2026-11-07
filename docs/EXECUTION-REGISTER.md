@@ -3912,3 +3912,10 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Added local D1 smoke assertions for all new version columns and guard triggers.
 - [x] CircleCI `ci/circleci: verify` succeeded for exact branch head `1112151b1cac70243ac08449d6ed299afaad0514` (includes tests, local D1 migration smoke, Cloudflare Worker build/security checks, and production build).
 - No payout release, reserve release, commission percentage change, or deployment. Historical/legacy-worker orders remain v1; only current application-created orders explicitly snapshot v2.
+
+
+### P1 follow-up — horizontal exact equal-share remainders — 2026-11-07
+
+- [x] Identified a V3 inconsistency: generic largest-remainder apportionment gives the first horizontal merchant an extra indivisible unit (e.g. 99/2 → 50/49), while the legacy transaction-referral allocator gives every merchant the same floor share and leaves the remainder undistributed.
+- [x] Documented the policy-preserving correction in docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md: equal integer shares for all verified prior merchants; remainder remains in the horizontal component and is reclassified to Budget Surplus; no transfer to vertical pools.
+- [ ] Update V3 minor and TAHAWY horizontal allocators and add remainder/conservation tests. Vertical registration-tree weighting remains unchanged.
