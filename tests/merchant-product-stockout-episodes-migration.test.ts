@@ -1,0 +1,223 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+const stockoutMigration = readFileSync(
+  join(migrationDirectory, "0162_merchant_product_stockout_episodes_and_restock_events.sql"),
+  "utf8",
+);
+
+function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const file of readdirSync(migrationDirectory)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
+    .sort()) {
+    const sql = readFileSync(join(migrationDirectory, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+  }
+  return db;
+}
+
+function insertMerchantAndIdentity(db: Database) {
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES ('merchant-a','Merchant A','merchant-a@example.test','hash','salt','merchant')",
+  ).run();
+  db.query(
+    `INSERT INTO canonical_product_identities
+      (id,brand,model,condition,canonical_key,verification_status,verified_at)
+     VALUES ('canonical-a','Brand','Model','new',?,'verified',datetime('now'))`,
+  ).run(JSON.stringify(["brand", "model", "2025", "", "", "", "", "new", "", ""]));
+}
+
+function insertProduct(db: Database, id: string, stock: number, merchantId = "merchant-a") {
+  db.query(
+    `INSERT INTO products
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+     VALUES (?,?,'Product',100,?,'active','canonical-a')`,
+  ).run(id, merchantId, stock);
+}
+
+function openEpisode(db: Database, productId = "product-a") {
+  db.query("UPDATE products SET stock=1 WHERE id=? AND stock=0").run(productId);
+  db.query("UPDATE products SET stock=0 WHERE id=? AND stock=1").run(productId);
+  return db.query(
+    "SELECT id,episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'",
+  ).get() as { id: string; episode_number: number; status: string } | null;
+}
+
+test("stock depletion opens one merchant/canonical-product episode only when aggregate inventory reaches zero", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    insertProduct(db, "product-b", 4);
+
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM merchant_product_stockout_episodes",
+    ).get()).toEqual({ count: 0 });
+
+    db.query("UPDATE products SET stock=0 WHERE id='product-b'").run();
+    expect(db.query(
+      "SELECT episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'",
+    ).get()).toEqual({ episode_number: 1, status: "open" });
+  } finally {
+    db.close();
+  }
+});
+
+test("cancellation-style stock restoration does not close or reset an open episode", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const episode = openEpisode(db);
+    expect(episode?.episode_number).toBe(1);
+
+    db.query("UPDATE products SET stock=2 WHERE id='product-a'").run();
+    expect(db.query(
+      "SELECT id,episode_number,status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({
+      id: episode?.id,
+      episode_number: 1,
+      status: "open",
+      closed_by_restock_event_id: null,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("explicit merchant restock event closes the open episode and a later depletion starts the next episode", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const first = openEpisode(db);
+    expect(first?.episode_number).toBe(1);
+
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-1','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'restock-key-1')`,
+    ).run();
+
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(first?.id)).toEqual({ status: "closed", closed_by_restock_event_id: "restock-1" });
+
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    expect(db.query(
+      "SELECT episode_number,status FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' ORDER BY episode_number",
+    ).all()).toEqual([
+      { episode_number: 1, status: "closed" },
+      { episode_number: 2, status: "open" },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test("new listing stock for the same verified canonical product closes an open episode", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 1);
+    const episode = openEpisode(db);
+    insertProduct(db, "product-b", 6);
+
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('new-listing-stock','merchant-a','product-b','canonical-a','merchant-a',
+         'new_listing_stock',6,0,6,'new-listing-key')`,
+    ).run();
+
+    expect(db.query(
+      "SELECT status,closed_by_restock_event_id FROM merchant_product_stockout_episodes WHERE id=?",
+    ).get(episode?.id)).toEqual({ status: "closed", closed_by_restock_event_id: "new-listing-stock" });
+  } finally {
+    db.close();
+  }
+});
+
+test("restock evidence is immutable and cannot be forged for another merchant or stock value", () => {
+  const db = createDatabase();
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 3);
+
+    expect(() => db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('forged','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',5,0,5,'forged-key')`,
+    ).run()).toThrow(/merchant restock event must match an applied owner stock increase/);
+
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query(
+      `INSERT INTO merchant_product_restock_events
+        (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,
+         quantity_added,stock_before,stock_after,idempotency_key)
+       VALUES ('restock-immutable','merchant-a','product-a','canonical-a','merchant-a',
+         'merchant_restock',2,3,5,'restock-immutable-key')`,
+    ).run();
+
+    expect(() => db.query(
+      "UPDATE merchant_product_restock_events SET quantity_added=3 WHERE id='restock-immutable'",
+    ).run()).toThrow(/merchant restock events are immutable/);
+    expect(() => db.query(
+      "DELETE FROM merchant_product_restock_events WHERE id='restock-immutable'",
+    ).run()).toThrow(/merchant restock events are append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+test("migration backfills a current verified stockout without fabricating historical entitlement events", () => {
+  const db = createDatabase(161);
+  try {
+    insertMerchantAndIdentity(db);
+    insertProduct(db, "product-a", 0);
+    for (let index = 1; index <= 3; index += 1) {
+      const orderId = `fulfilled-${index}`;
+      db.query(
+        `INSERT INTO orders
+          (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+           quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+           canonical_product_id,idempotency_key,status)
+         VALUES (?, 'product-a','merchant-a','Customer','01000000000','Address',
+           1,100,100,100,'EGP','canonical-a',?,'accepted')`,
+      ).run(orderId, `order-key-${index}`);
+      db.query(
+        `INSERT INTO commission_allocations
+          (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+           project_share_minor,referral_share_minor,association_pool_minor)
+         VALUES (?,? ,?,'EGP',100,10,5,4,1)`,
+      ).run(`allocation-${index}`, orderId, `allocation-key-${index}`);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    }
+
+    db.exec(stockoutMigration);
+    expect(db.query(
+      "SELECT episode_number,status,opening_reason FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'",
+    ).get()).toEqual({
+      episode_number: 1,
+      status: "open",
+      opening_reason: "legacy_backfill",
+    });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM merchant_product_restock_events",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
