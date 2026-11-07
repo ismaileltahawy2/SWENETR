@@ -236,7 +236,7 @@ export function resolveReferralPolicyV3Minor(
     pools.verticalPoolMinor, evidence.verticalMerchant, evidence.verticalCustomer,
   );
   const horizontal = evidence.horizontalMerchant === "verified_present"
-    ? { merchantShareMinor: horizontalPoolMinor, surplusMinor: 0, heldMinor: 0 }
+    ? { merchantShareMinor: pools.horizontalPoolMinor, surplusMinor: 0, heldMinor: 0 }
     : evidence.horizontalMerchant === "verified_absent"
       ? { merchantShareMinor: 0, surplusMinor: pools.horizontalPoolMinor, heldMinor: 0 }
       : evidence.horizontalMerchant === "unverified"
@@ -269,7 +269,7 @@ export function resolveReferralPolicyV3Tahawy(
     pools.verticalPoolTahawy, evidence.verticalMerchant, evidence.verticalCustomer,
   );
   const horizontal = evidence.horizontalMerchant === "verified_present"
-    ? { merchantShareTahawy: horizontalPoolTahawy, surplusTahawy: 0n, heldTahawy: 0n }
+    ? { merchantShareTahawy: pools.horizontalPoolTahawy, surplusTahawy: 0n, heldTahawy: 0n }
     : evidence.horizontalMerchant === "verified_absent"
       ? { merchantShareTahawy: 0n, surplusTahawy: pools.horizontalPoolTahawy, heldTahawy: 0n }
       : evidence.horizontalMerchant === "unverified"
