@@ -364,6 +364,15 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
       );
     }
 
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_settlement_lines(
+        id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,
+        subpath,recipient_id,disposition,disposition_reason,amount_minor,amount_tahawy,
+        depth_from_root,idempotency_key
+      ) VALUES ('extra-carry-line',?,'vertical','vertical','vertical',NULL,NULL,
+        'budget_surplus','verified_absent',0,'2',NULL,'extra-carry-line')
+    `).run(header.id);
+
     expect(() => sqlite.query(
       "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id=?",
     ).run(header.id)).toThrow(/arbitrary-precision TAHAWY source-pool conservation/);
