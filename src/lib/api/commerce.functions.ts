@@ -773,11 +773,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
         const replayAllocation = await db.prepare(
-          "SELECT id,referral_channel_rule_version FROM commission_allocations WHERE order_id=?",
-        ).bind(order.id).first<{id:string;referral_channel_rule_version:string}>();
+          "SELECT id,referral_channel_rule_version,referral_tree_rule_version FROM commission_allocations WHERE order_id=?",
+        ).bind(order.id).first<{id:string;referral_channel_rule_version:string;referral_tree_rule_version:RegistrationTreeRuleVersion}>();
         if (!replayAllocation || ![
           REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
-        ].includes(replayAllocation.referral_channel_rule_version)) {
+        ].includes(replayAllocation.referral_channel_rule_version)
+          || replayAllocation.referral_tree_rule_version !== order.referral_tree_rule_version) {
           return { ok:false as const, message:"إصدار توزيع الإحالة غير معروف؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
         }
         const channelAvailability = await loadOrderReferralChannelAvailability(
@@ -823,6 +824,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             AND a.commission_rate_rule_version=?
             AND a.rule_version=?
             AND a.referral_channel_rule_version=?
+            AND a.referral_tree_rule_version=o.referral_tree_rule_version
             AND a.commission_tahawy=?
             AND a.project_share_tahawy=?
             AND a.referral_tree_share_tahawy=?
