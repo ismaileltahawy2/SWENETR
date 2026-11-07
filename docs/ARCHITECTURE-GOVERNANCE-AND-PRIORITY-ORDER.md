@@ -228,7 +228,7 @@ Apply the weighting separately after the existing channel/subpath allocator has 
 5. Add populated migration tests for existing orders, allocations, held rewards, and committed settlements; test pre-deployment accepted orders fulfilled after rollout; test new 2:1 / 4:2:1 minor-unit and TAHAWY distributions, deterministic remainders, retries, reversals, reserve conservation, and no payout reinterpretation.
 6. Do not enable payout, release reserves, alter production data, merge, or deploy as part of this change.
 
-**Evidence:** detailed decision and acceptance criteria are in docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md. The target branch currently contains ascending weights in both referral-distribution.ts and the V3 settlement planner; no tree-weighting version is currently stamped on the order at placement. The edge-level referral_tree_edges.rule_version and allocation-level referral_channel_rule_version are not substitutes for this new snapshot.
+**Implementation status — 2026-11-07:** the versioned weighting implementation and immutable snapshot chain are now present on fix/commission-reserve-terminal-states: historical v1 remains root-to-leaf 1:2:4; current application-created orders explicitly snapshot v2 root-to-leaf 4:2:1; fulfillment copies the order version into allocations; the owner settlement preview/materializer/read-back use and persist that exact version. Migration 0161 adds guarded version columns to orders, allocations, tree rewards, and settlement headers. All implicit defaults remain v1 so older workers cannot mislabel legacy arithmetic as v2; a legacy worker attempting to process a v2 order is blocked by equality guards. The edge-level referral_tree_edges.rule_version and allocation-level referral_channel_rule_version remain separate concepts. Exact-head CircleCI validation is tracked in docs/EXECUTION-REGISTER.md.
 
 The three-entitlement same-product stockout compensation requirement remains a separate unresolved P1 item; do not infer it from the three-route-attempt cap or Association eligibility.
 
@@ -265,3 +265,16 @@ Remaining P0-A gates: inspect and pin the raw table artifact; define a source-da
 ## P0-A freshness primitive — policy still open — 2026-11-07
 
 A pure date-only freshness helper now requires an explicit maximum age and Egypt-local current date, validates calendar dates, and rejects future observations. Its focused tests passed CircleCI on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`. It intentionally has no default threshold and does not infer Friday/Saturday weekends or public holidays. Keep provider activation blocked until the owner-approved age/weekend/holiday policy is supplied and freshness is wired into the display-only path.
+
+
+## P1 follow-up — exact equal-share remainder handling for horizontal transaction referrals — 2026-11-07
+
+**Observed discrepancy:** the legacy distributeTransactionReferralPool path divides the pool by the number of eligible prior merchants using integer floor shares and leaves any indivisible remainder undistributed for Budget Surplus. The V3 planner currently routes horizontal merchants through generic largest-remainder apportionment, which awards a leftover minor unit/TAHAWY unit to the first merchant in route order (for example, 99 minor units across two merchants becomes 50/49). That is not strictly equal entitlement.
+
+**Approved policy boundary:** horizontal transaction referral remains equal-share among the verified prior participating merchants, with the final executing merchant excluded. Every eligible merchant receives the same integer amount. Any indivisible remainder stays in the horizontal transaction-referral component and is reclassified to Budget Surplus; it must not be awarded to one merchant by route-order tie-breaking or transferred into a vertical registration-referral subpath.
+
+**Next implementation sequence:**
+1. Update V3 minor-currency and TAHAWY horizontal allocators to use exact floor-equal shares; emit the remainder as the existing transaction-referral Budget Surplus disposition.
+2. Keep vertical registration-tree weighting and its largest-remainder root-to-leaf tie-break unchanged.
+3. Add tests for 99/2 minor units → 49/49 plus 1 surplus, and TAHAWY indivisible examples; test zero remainder, one recipient, and no beneficiaries.
+4. Verify conservation against the horizontal subpath pool and reserve reclassification component caps. Do not change referral percentages, beneficiary identity/path order, or payout gates.
