@@ -57,7 +57,7 @@ printf '%s' "$ORDER_COLUMNS" | grep -Fq 'customer_user_id' || {
 }
 
 # The approved buyer-paid commission snapshot must be present on the migrated orders table.
-for COLUMN in commission_snapshot_required commission_policy_version commission_transaction_kind commission_rate_rule_version commission_rate_basis_points commission_payer_rule_version commission_payer commission_split_rule_version commission_total_minor buyer_commission_minor seller_commission_minor buyer_payable_total_minor seller_net_minor; do
+for COLUMN in commission_snapshot_required commission_policy_version commission_transaction_kind commission_rate_rule_version commission_rate_basis_points commission_payer_rule_version commission_payer commission_split_rule_version commission_total_minor buyer_commission_minor seller_commission_minor buyer_payable_total_minor seller_net_minor referral_tree_rule_version; do
   printf '%s' "$ORDER_COLUMNS" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: orders.$COLUMN is missing after migrations" >&2
     exit 1
@@ -97,7 +97,7 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
 
 
 # Commission-policy schema smoke checks. These run only against the local test D1.
-for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version referral_channel_rule_version; do
+for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version referral_channel_rule_version referral_tree_rule_version; do
   COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='$COLUMN';")"
   printf '%s\n' "$COLUMN_CHECK"
   printf '%s' "$COLUMN_CHECK" | grep -Fq "$COLUMN" || {
@@ -125,6 +125,27 @@ for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_ed
   printf '%s\n' "$TABLE_CHECK"
   printf '%s' "$TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: required commission table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+
+for TABLE_COLUMN in 'referral_tree_rewards|referral_tree_rule_version' 'commission_referral_settlements|referral_tree_rule_version'; do
+  TABLE="\${TABLE_COLUMN%%|*}"
+  COLUMN="\${TABLE_COLUMN##*|}"
+  VERSION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$VERSION_COLUMN_CHECK"
+  printf '%s' "$VERSION_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: $TABLE.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_orders_registration_tree_rule_version_insert_guard trg_orders_registration_tree_rule_version_immutable trg_commission_allocation_tree_rule_matches_order trg_commission_allocation_tree_rule_version_immutable trg_referral_tree_reward_tree_rule_matches_allocation trg_referral_tree_reward_tree_rule_version_immutable trg_commission_referral_settlement_tree_rule_matches_source trg_commission_referral_settlement_tree_rule_version_immutable; do
+  TREE_VERSION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$TREE_VERSION_TRIGGER_CHECK"
+  printf '%s' "$TREE_VERSION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: registration tree weighting guard $TRIGGER is missing" >&2
     exit 1
   }
 done
