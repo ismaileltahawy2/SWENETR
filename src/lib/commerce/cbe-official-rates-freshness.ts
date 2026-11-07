@@ -1,0 +1,44 @@
+export type CbeRateDateFreshnessInput = {
+  /** CBE's published rate date, interpreted as an Egypt-local calendar date. */
+  publishedOn: string;
+  /** Current Egypt-local calendar date, supplied by the caller. */
+  todayEgyptLocalDate: string;
+  /** Explicit policy input; there is intentionally no default threshold. */
+  maxAgeDays: number;
+};
+
+function isValidIsoCalendarDate(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= days[month - 1];
+}
+
+/**
+ * Date-only freshness predicate for the CBE daily publication.
+ * The threshold is mandatory and must come from an explicit reviewed policy.
+ * This helper does not infer weekends or public holidays.
+ */
+export function isCbeRateDateFresh(input: CbeRateDateFreshnessInput): boolean {
+  try {
+    if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
+    const { publishedOn, todayEgyptLocalDate, maxAgeDays } = input;
+    if (!isValidIsoCalendarDate(publishedOn) || !isValidIsoCalendarDate(todayEgyptLocalDate)) return false;
+    if (!Number.isSafeInteger(maxAgeDays) || maxAgeDays < 0 || maxAgeDays > 30) return false;
+
+    const [publishedYear, publishedMonth, publishedDay] = publishedOn.split("-").map(Number);
+    const [todayYear, todayMonth, todayDay] = todayEgyptLocalDate.split("-").map(Number);
+    const publishedMs = Date.UTC(publishedYear, publishedMonth - 1, publishedDay);
+    const todayMs = Date.UTC(todayYear, todayMonth - 1, todayDay);
+    const ageDays = (todayMs - publishedMs) / 86_400_000;
+    return Number.isInteger(ageDays) && ageDays >= 0 && ageDays <= maxAgeDays;
+  } catch {
+    return false;
+  }
+}
