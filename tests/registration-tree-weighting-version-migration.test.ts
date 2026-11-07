@@ -42,14 +42,18 @@ function createDatabaseBeforeVersionMigration() {
   return db;
 }
 
-function insertOrder(db: Database, id: string) {
+function insertOrder(db: Database, id: string, treeRuleVersion?: string) {
   const fields = Object.keys(SNAPSHOT);
-  const values = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
+  const values: unknown[] = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
   const columns = [
     "id", "product_id", "merchant_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
     "commission_basis_minor", "currency", "status", ...fields,
   ];
+  if (treeRuleVersion) {
+    columns.push("referral_tree_rule_version");
+    values.push(treeRuleVersion);
+  }
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`)
     .run(id, "tree-product", "tree-merchant", "Tree Buyer", "01000000000", "Test address",
       2, 4_000, 8_000, 8_000, "EGP", "accepted", ...values);
@@ -123,7 +127,11 @@ test("0161 preserves historical v1 snapshots and requires exact order-to-allocat
     expect(() => db.query("UPDATE commission_referral_settlements SET referral_tree_rule_version='registration-tree-v2-parent-double-child' WHERE id='tree-historical-settlement'").run())
       .toThrow(/referral settlement weighting version is immutable/);
 
-    insertOrder(db, "tree-new-order");
+    insertOrder(db, "tree-legacy-worker-order");
+    expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-legacy-worker-order'").get())
+      .toEqual({ referral_tree_rule_version: legacy });
+
+    insertOrder(db, "tree-new-order", "registration-tree-v2-parent-double-child");
     expect(db.query("SELECT referral_tree_rule_version FROM orders WHERE id='tree-new-order'").get())
       .toEqual({ referral_tree_rule_version: "registration-tree-v2-parent-double-child" });
     // A pre-rollout worker omitting the new version field receives the v1 safety
@@ -164,7 +172,7 @@ test("0161 preserves historical v1 snapshots and requires exact order-to-allocat
       VALUES ('tree-new-v2-reward','tree-new-allocation','tree-new-order','tree-child','tree-customer',
        0,10,'EGP','commission-split-v2-50-20-20-10','{}','{}','registration-tree-v2-parent-double-child')`).run();
 
-    insertOrder(db, "tree-new-settlement-order");
+    insertOrder(db, "tree-new-settlement-order", "registration-tree-v2-parent-double-child");
     insertAllocation(db, "tree-new-settlement-order", "tree-new-settlement-allocation", true);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='tree-new-settlement-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
