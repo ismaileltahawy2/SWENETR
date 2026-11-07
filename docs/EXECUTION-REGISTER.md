@@ -4196,3 +4196,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] A complete route with no eligible prior merchant resolves to verified horizontal absence; missing or inconsistent evidence stays unverified.
 - [x] Added regression coverage for eligible and below-threshold merchants and empty-route eligibility snapshots. CircleCI passed on code/test head `288771a8d7157614c17e09a77aa268f14f68fe78`.
 - [ ] Still open: V3 settlement writer, durable transfer ledger, atomic fulfillment integration, reserve reconciliation, populated disposable-D1 integration tests, and payout/activation gates. Live fulfillment remains V2.
+
+
+### Horizontal eligibility evidence bounds and missing-row guard — 2026-11-07
+
+- [x] Hardened V3 evidence validation for safe non-negative sales/stock counts, entitlement count range 0–3, episode/count consistency, decision identity, and entitlement-sequence integrity.
+- [x] Added an explicit missing-persisted-decision regression: a route participant with no matching eligibility row remains unverified and receives no beneficiary attribution.
+- [x] Exact code/test head `08e698552c35bce93d25df3d8ab085fc3e6e05f9` passed CircleCI `ci/circleci: verify`.
+- [ ] Durable V3 evidence snapshots, source-origin transfer ledger, settlement writer, reserve reconciliation, populated disposable-D1 integration, and activation gates remain open.
