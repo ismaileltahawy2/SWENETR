@@ -41,25 +41,6 @@ export type ReferralV3SettlementLine = {
   depthFromRoot: number | null;
 };
 
-function allocateByWeights(amount: bigint, weights: readonly bigint[]): bigint[] {
-  if (weights.length === 0) {
-    if (amount !== 0n) throw new TypeError("a present referral path requires recipients");
-    return [];
-  }
-  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0n);
-  const rows = weights.map((weight, index) => {
-    const numerator = amount * weight;
-    return { index, amount: numerator / totalWeight, remainder: numerator % totalWeight };
-  });
-  let remaining = amount - rows.reduce((sum, row) => sum + row.amount, 0n);
-  rows.sort((a, b) => a.remainder === b.remainder
-    ? a.index - b.index
-    : a.remainder > b.remainder ? -1 : 1);
-  for (let i = 0; remaining > 0n; i++, remaining--) rows[i % rows.length].amount += 1n;
-  rows.sort((a, b) => a.index - b.index);
-  return rows.map((row) => row.amount);
-}
-
 function validateRecipients(
   subpath: ReferralV3Subpath,
   state: ReferralSubpathEvidenceState,
@@ -102,18 +83,43 @@ function rewardLinesMinor(
   treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3SettlementLine[] {
   if (amount === 0n) return [];
-  const amounts = subpath.startsWith("vertical_")
-    ? distributeRegistrationReferralPool(amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion)
-        .shares.map((share) => share.amount)
-    : allocateByWeights(amount, recipients.map(() => 1n));
-  return amounts.map((value, index) => ({
+  if (subpath.startsWith("vertical_")) {
+    const shares = distributeRegistrationReferralPool(
+      amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
+    ).shares;
+    return shares.map((share, index) => ({
+      mechanism,
+      subpath,
+      recipientId: recipients[index].id,
+      disposition: "reward",
+      amountMinor: Number(share.amount),
+      depthFromRoot: recipients[index].depthFromRoot!,
+    }));
+  }
+
+  // Horizontal transaction referrals are strictly equal-share. Do not give an
+  // indivisible remainder to the first merchant; retain it in this component.
+  const each = amount / BigInt(recipients.length);
+  const remainder = amount % BigInt(recipients.length);
+  const rewards = recipients.map((recipient) => ({
     mechanism,
     subpath,
-    recipientId: recipients[index].id,
-    disposition: "reward",
-    amountMinor: Number(value),
-    depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
+    recipientId: recipient.id,
+    disposition: "reward" as const,
+    amountMinor: Number(each),
+    depthFromRoot: null,
   }));
+  if (remainder > 0n) {
+    rewards.push({
+      mechanism,
+      subpath: null,
+      recipientId: null,
+      disposition: "budget_surplus",
+      amountMinor: Number(remainder),
+      depthFromRoot: null,
+    });
+  }
+  return rewards;
 }
 
 type ReferralV3TahawyLine = {
@@ -133,18 +139,43 @@ function rewardLinesTahawy(
   treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3TahawyLine[] {
   if (amount === 0n) return [];
-  const amounts = subpath.startsWith("vertical_")
-    ? distributeRegistrationReferralPool(amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion)
-        .shares.map((share) => share.amount)
-    : allocateByWeights(amount, recipients.map(() => 1n));
-  return amounts.map((value, index) => ({
+  if (subpath.startsWith("vertical_")) {
+    const shares = distributeRegistrationReferralPool(
+      amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
+    ).shares;
+    return shares.map((share, index) => ({
+      mechanism,
+      subpath,
+      recipientId: recipients[index].id,
+      disposition: "reward",
+      amountTahawy: share.amount.toString(),
+      depthFromRoot: recipients[index].depthFromRoot!,
+    }));
+  }
+
+  // TAHAWY uses exact integer division as well; the remainder is not assigned
+  // to an arbitrary route participant.
+  const each = amount / BigInt(recipients.length);
+  const remainder = amount % BigInt(recipients.length);
+  const rewards: ReferralV3TahawyLine[] = recipients.map((recipient) => ({
     mechanism,
     subpath,
-    recipientId: recipients[index].id,
+    recipientId: recipient.id,
     disposition: "reward",
-    amountTahawy: value.toString(),
-    depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
+    amountTahawy: each.toString(),
+    depthFromRoot: null,
   }));
+  if (remainder > 0n) {
+    rewards.push({
+      mechanism,
+      subpath: null,
+      recipientId: null,
+      disposition: "budget_surplus",
+      amountTahawy: remainder.toString(),
+      depthFromRoot: null,
+    });
+  }
+  return rewards;
 }
 
 function planVerticalMinor(
