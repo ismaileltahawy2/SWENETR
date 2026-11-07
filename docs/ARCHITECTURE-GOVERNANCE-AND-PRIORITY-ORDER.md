@@ -203,3 +203,24 @@ The next source-selection dependency is documented in `docs/P0-A-FX-SOURCE-SELEC
 This is evaluation-only. No provider is production-approved, no API credentials/accounts/licences are connected, and no paid spend is authorized. First obtain permitted real sample data and compare aligned pairs/series against explicit thresholds. Verify CBE ingestion permissions and LBMA licence requirements. Do not implement a snapshot writer or precision-registry seed until the source, legal terms, authentication, precision release and owner approval are evidenced.
 
 Keep the existing non-EGP reporting guard. Keep reference/reporting rates separate from settlement quotes. Preserve immutable history. The earlier deal-local → gold → cross-rate fallback policy is not superseded by this note; review it separately before any code change. P0 Worker/D1 and migration acceptance remains ahead of unrelated P2/P3 work, and no payout, settlement, issuance or deployment is authorized.
+
+
+## Owner-approved change — normalized registration-referral tree weighting — 2026-11-07
+
+**Status:** OWNER-APPROVED POLICY; implementation remains BLOCKED pending versioned historical compatibility.
+
+The owner selected normalized distribution of the complete pool assigned to each eligible vertical ancestry subpath. For n verified beneficiaries in root-to-leaf order, relative weights are 2^(n-1), 2^(n-2), ..., 2, 1. Thus two levels use 2:1; three levels use 4:2:1. The immediate lower level has half the relative weight of its parent. Largest-remainder apportionment preserves every integer minor unit / TAHAWY unit; ties are resolved deterministically root-to-leaf.
+
+Apply the weighting separately after the existing channel/subpath allocator has assigned each vertical subpath's pool. Do not combine merchant-vertical and customer-vertical subpath pools or transfer value between them in the tree splitter. Horizontal stockout/reroute remains a separate merchant-only channel with its own distribution rule. This approval does not change eligibility, pool sizes, channel allocation, or the 50/20/20/10 commission split.
+
+**P1 ordered change-impact plan (after active P0 Worker/D1 and migration acceptance, and after the referral-chain identity dependency):**
+1. Add a dedicated immutable tree-weighting version to the order snapshot at placement. Do not overload commission split, referral-channel, or referral-edge versions.
+2. Preserve the current ascending 1:2:4 root-to-leaf algorithm as the legacy interpretation for existing orders/allocations/rewards/settlements. New orders alone receive the owner-approved parent-half-child version.
+3. Copy the order version unchanged into the allocation at fulfillment and into every tree reward/settlement evidence record. Add database equality/immutability guards.
+4. Make preview, materialization, replay, and read-back select the splitter strictly by persisted version. Missing/unknown versions fail closed.
+5. Add populated migration tests for existing orders, allocations, held rewards, and committed settlements; test pre-deployment accepted orders fulfilled after rollout; test new 2:1 / 4:2:1 minor-unit and TAHAWY distributions, deterministic remainders, retries, reversals, reserve conservation, and no payout reinterpretation.
+6. Do not enable payout, release reserves, alter production data, merge, or deploy as part of this change.
+
+**Evidence:** detailed decision and acceptance criteria are in docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md. The target branch currently contains ascending weights in both referral-distribution.ts and the V3 settlement planner; no tree-weighting version is currently stamped on the order at placement. The edge-level referral_tree_edges.rule_version and allocation-level referral_channel_rule_version are not substitutes for this new snapshot.
+
+The three-entitlement same-product stockout compensation requirement remains a separate unresolved P1 item; do not infer it from the three-route-attempt cap or Association eligibility.
