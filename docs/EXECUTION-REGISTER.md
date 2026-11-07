@@ -3548,3 +3548,21 @@ No runtime code, endpoint/client, ingestion worker, cache, schema, migration, pr
 
 Audit-document commit: `3c85556ab73b00113c793814742201aab9ea782c`.
 This execution-register update requires exact-head CircleCI verification.
+
+
+### CBE official API search — 2026-11-07
+
+- [x] Searched for a first-party CBE developer API / documented machine-readable current-rate contract; none was identified in the bounded public search.
+- [x] Identified third-party API services that republish CBE-labelled data; recorded that these are intermediaries, not CBE-operated endpoints or evidence of CBE endorsement.
+- [x] Retained the owner's selected source: CBE Official Exchange Rates. No aggregator substitution, API key, external SDK, quota, recurring cost, or third-party provider was introduced.
+- [x] Kept the distinction between owner approval to use public CBE data for indicative product display and technical proof of a permitted/stable automated retrieval path.
+- [ ] Direct ordinary GET from supported Cloudflare Worker-compatible runtime — still not executed; no staging or deployment used.
+- [ ] Fixture-driven parser/validation tests — not implemented or run.
+- [ ] Local Bun test suite — not run in this environment.
+
+Documentation commits:
+- CBE API/provider search audit: `70fa20773ea453f86b3f1ddf216dba78ffd9847e`.
+- Source evaluation update: `d48f02dae4d7d82b8b1b37cff6a9a71c019ed85f`.
+- This execution-register update requires exact-head CircleCI verification.
+
+No runtime code, dependency, credential, API client, ingestion worker, cache, schema, migration, display preference, UI, product/order behavior, commission, report, wallet, reserve, settlement, payout, historical record, or deployment was changed.
