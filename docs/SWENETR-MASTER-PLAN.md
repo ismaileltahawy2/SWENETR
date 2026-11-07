@@ -1042,3 +1042,8 @@ The initial diagnostic table extractor contained an over-escaped regex; its earl
 Added a pure, read-only CBE Official Exchange Rates parser with a normalized semantic fixture and regression tests. It validates official series, explicit pound denomination, matching rates/last-updated dates, the exact 18-currency table, decimal precision, Buy/Sell ordering with integer arithmetic, and JPY per-100 unit. Active-branch CircleCI passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser passed against the live CBE response inside isolated local Workerd on diagnostic commit `c1cdd347baf98c9d1fb8efc421faf65cf606fac5`.
 
 This parser is not connected to customer product display and does not convert or persist prices. Remaining gates are raw artifact review/pinning, publication freshness policy for Egyptian weekends and holidays, stale/missing-date tests, and production Worker egress verification. Original-price-only fallback remains mandatory; no FX financial use is permitted.
+
+
+## 2026-11-07 — CBE date freshness primitive
+
+Added a date-only freshness helper with mandatory caller-supplied maximum age and Egypt-local current date. It rejects future and invalid dates and has focused passing CircleCI tests on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`. No default age is chosen, and weekend/public-holiday behavior remains a policy gate. The helper is not connected to product display; original-price-only fallback remains in force.
