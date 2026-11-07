@@ -27,6 +27,8 @@ import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
+import { loadReferralV3HorizontalMerchantPreflight } from "../commerce/referral-v3-horizontal-merchant-preflight";
+import { buildReferralV3HorizontalRouteBatchGuard } from "../commerce/referral-v3-horizontal-route-batch-guard";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -1365,6 +1367,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         || !channelAvailability.horizontalReferralEligibilitySnapshotSha256) {
         return { ok:false as const, message:"تعذر تثبيت دليل أهلية الإحالة الأفقية وقت إتمام الطلب؛ أوقفنا إنشاء القيود حتى تكتمل أدلة المخزون." };
       }
+      const horizontalRoutePreflight = await loadReferralV3HorizontalMerchantPreflight(
+        db,order.id,user.id,
+      );
+      if (!horizontalRoutePreflight.evidence.authoritativeComplete
+        || horizontalRoutePreflight.evidence.state === "unverified") {
+        return { ok:false as const, message:"تعذر إعادة إثبات مسار إحالة المخزون قبل الإتمام؛ أوقفنا إنشاء القيود حتى تكتمل أدلة المسار." };
+      }
       const allocation = {
         ...baseAllocation,
         ...resolveReferralChannelMinorShares(
@@ -1485,6 +1494,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'held_for_review' FROM commission_allocations a WHERE ?=0 AND (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,identityNeedsReview ? 1 : 0,expectedRewardCount,allocationId));
         statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),a.currency,CASE WHEN ?=0 THEN 'no_eligible_merchants' ELSE 'fractional_minor_unit_remainder' END,? FROM commission_allocations a WHERE ?=0 AND (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id)>=? AND a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,distribution.eligibleMerchantIds.length,"budget-surplus:"+allocationId+":association",identityNeedsReview ? 1 : 0,expectedRewardCount,allocationId));
       }
+      const horizontalRouteGuard = buildReferralV3HorizontalRouteBatchGuard(db,{
+        orderId:order.id,executingMerchantId:user.id,productId:order.product_id,
+        canonicalProductId:order.canonical_product_id ?? "",
+        actorId:user.id,guardId:uuid(),fulfilledEventId:routeFulfilledEventId,
+        fulfilledEvidenceId:routeFulfilledEvidenceId,allocationId,preflight:horizontalRoutePreflight,
+      });
+      if (!horizontalRouteGuard) {
+        return { ok:false as const, message:"تعذر إنشاء حارس التحقق الذري لمسار الإحالة؛ لم يتم إتمام الطلب." };
+      }
+      statements.push(horizontalRouteGuard);
       const commissionEventId = uuid();
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ الحصص المستحقة محمية، وغير المستحقة حُوّلت لفائض الميزانية، والمبالغ الملتبسة قيد المراجعة',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(commissionEventId,order.id,user.id,allocationId));
       // Component accrual statements are inserted before the fulfillment transition.
