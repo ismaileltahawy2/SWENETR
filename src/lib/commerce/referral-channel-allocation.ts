@@ -90,14 +90,17 @@ export function resolveReferralMechanismPoolsV3Minor(
   const horizontalState = evidence.horizontalMerchant;
   let vertical = verticalPoolMinor;
   let horizontal = horizontalPoolMinor;
+  let transfer: { sourceMechanism: "vertical" | "horizontal"; destinationMechanism: "vertical" | "horizontal"; amountMinor: number } | null = null;
   if (verticalState === "verified_absent" && horizontalState !== "verified_absent") {
     horizontal += vertical;
+    transfer = vertical > 0 ? { sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: vertical } : null;
     vertical = 0;
   } else if (horizontalState === "verified_absent" && verticalState !== "verified_absent") {
     vertical += horizontal;
+    transfer = horizontal > 0 ? { sourceMechanism: "horizontal", destinationMechanism: "vertical", amountMinor: horizontal } : null;
     horizontal = 0;
   }
-  return { verticalPoolMinor: vertical, horizontalPoolMinor: horizontal, verticalState, horizontalState };
+  return { verticalPoolMinor: vertical, horizontalPoolMinor: horizontal, verticalState, horizontalState, transfer };
 }
 
 export function resolveReferralMechanismPoolsV3Tahawy(
@@ -124,14 +127,17 @@ export function resolveReferralMechanismPoolsV3Tahawy(
   const horizontalState = evidence.horizontalMerchant;
   let vertical = verticalPoolTahawy;
   let horizontal = horizontalPoolTahawy;
+  let transfer: { sourceMechanism: "vertical" | "horizontal"; destinationMechanism: "vertical" | "horizontal"; amountTahawy: string } | null = null;
   if (verticalState === "verified_absent" && horizontalState !== "verified_absent") {
     horizontal += vertical;
+    transfer = vertical > 0n ? { sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: vertical.toString() } : null;
     vertical = 0n;
   } else if (horizontalState === "verified_absent" && verticalState !== "verified_absent") {
     vertical += horizontal;
+    transfer = horizontal > 0n ? { sourceMechanism: "horizontal", destinationMechanism: "vertical", amountTahawy: horizontal.toString() } : null;
     horizontal = 0n;
   }
-  return { verticalPoolTahawy: vertical, horizontalPoolTahawy: horizontal, verticalState, horizontalState };
+  return { verticalPoolTahawy: vertical, horizontalPoolTahawy: horizontal, verticalState, horizontalState, transfer };
 }
 
 /**
