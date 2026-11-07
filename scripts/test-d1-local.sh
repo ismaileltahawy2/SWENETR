@@ -311,7 +311,7 @@ for COLUMN in source_entitlement_type source_entitlement_id amount_tahawy source
 done
 
 TAHAWY_REVERSAL_INDEX_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='uq_tahawy_aggregation_single_reversal';")"
-printf '%s\\n' "$TAHAWY_REVERSAL_INDEX_CHECK"
+printf '%s\n' "$TAHAWY_REVERSAL_INDEX_CHECK"
 printf '%s' "$TAHAWY_REVERSAL_INDEX_CHECK" | grep -Fq 'uq_tahawy_aggregation_single_reversal' || {
   echo "D1 smoke check failed: TAHAWY single-reversal unique index is missing" >&2
   exit 1
