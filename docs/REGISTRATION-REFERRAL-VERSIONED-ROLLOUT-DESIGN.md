@@ -88,3 +88,27 @@ The recursive tree shows active migration files through `0160`, but the namespac
 ### Scope of this audit
 
 This is source inspection only. No runtime code, migration, test, settlement, payout, or production data was changed by this audit. The dedicated weighting version remains unimplemented. Existing v1 behavior must remain available for all historical orders and replay paths; the new 4:2:1 rule must not be activated until every writer, reader, V3 path, TAHAWY path, and migration guard is version-aware.
+
+
+## 8. Order/fulfillment/replay writer audit — 2026-11-07
+
+Direct inspection of `src/lib/api/commerce.functions.ts` confirms the following active path on this branch:
+
+1. Order placement currently has one visible `INSERT INTO orders` path in the commerce server function. It writes the buyer-paid commission snapshot, but no registration-tree weighting version.
+2. Fulfillment currently has one visible `INSERT INTO commission_allocations` path. It writes `referral_channel_rule_version` but no tree-weighting version copied from the order.
+3. Fulfillment replay reads `referral_channel_rule_version`, recomputes the current fixed commission components and referral-channel availability, and validates the allocation against those current calculations. It does not select a separate persisted tree-weighting algorithm.
+4. The settlement materializer inserts `referral_tree_rewards` with `rule_version`, ancestry snapshot, and attribution evidence, but the insert does not persist a dedicated tree-weighting version. The horizontal reward writer is a separate insert into `transaction_referral_rewards`.
+5. The current V2 materialization/replay path is the one wired into this API module. The V3 settlement planner is a separate pure planning module in the inspected source; no direct call to `buildReferralV3SettlementPlan` appears in this API file. Do not claim V3 persistence/writer is active merely because its planner and schema design exist.
+
+### Consequences for implementation
+
+- The version must be captured at order placement, not first inferred at fulfillment. An accepted pre-rollout order fulfilled after rollout must continue to use its order-bound legacy version.
+- The fulfillment insert must select/read the persisted order version and copy it into the allocation in the same atomic batch; SQL guard equality must bind the two.
+- The reward materializer must persist and validate the version against both order and allocation. The replay/preflight/read-back path must select the same version and use the matching pure splitter.
+- Both the current V2 path and the future V3 path need explicit handling. V3 must not inherit V2's default or infer a weighting algorithm from `referral-channel-v3-independent-mechanisms`.
+- Existing `rule_version` values on reward rows are already used for commission split identity and must not be repurposed as the tree-weighting version.
+- The existing order snapshot migration pattern demonstrates that legacy rows can retain a default/NULL state while new rows are guarded; however, tree-weighting migration needs its own populated fixture and explicit treatment of legacy accepted orders. Do not reuse commission-payer fields or channel-version columns.
+
+### Migration runner observation
+
+The repository's local D1 harness invokes Wrangler migrations twice with `--local` and checks every checked-in SQL filename against `d1_migrations`. It is explicitly test-only. This source review does not execute that harness or inspect a populated local D1 ledger. New migration naming and ordering must be validated by that harness and the migration-specific populated tests before claiming migration acceptance.
