@@ -141,16 +141,16 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [],
       lines: [
-        { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: 100, depthFromRoot: null },
-        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: 100, depthFromRoot: null },
+        { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountMinor: 100, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountMinor: 100, depthFromRoot: null },
       ],
     },
     tahawyPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
       poolTransfers: [],
       lines: [
-        { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: "1000", depthFromRoot: null },
-        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: "1000", depthFromRoot: null },
+        { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: "1000", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: "1000", depthFromRoot: null },
       ],
     },
   });
@@ -170,16 +170,16 @@ async function createTransferredPayload() {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 100 }],
       lines: [
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountMinor: 150, depthFromRoot: null },
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", amountMinor: 50, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 150, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 50, depthFromRoot: null },
       ],
     },
     tahawyPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "1000" }],
       lines: [
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountTahawy: "1500", depthFromRoot: null },
-        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", amountTahawy: "500", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "1500", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "500", depthFromRoot: null },
       ],
     },
   });
@@ -199,14 +199,14 @@ async function createHeldTransferredPayload() {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 100 }],
       lines: [
-        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: 200, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountMinor: 200, depthFromRoot: null },
       ],
     },
     tahawyPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "1000" }],
       lines: [
-        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: "2000", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified", amountTahawy: "2000", depthFromRoot: null },
       ],
     },
   });
@@ -219,7 +219,7 @@ test("V3 writer transfers an absent mechanism into an unverified path and keeps 
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
     expect(result).toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 1 });
     expect(sqlite.query("SELECT disposition,COUNT(*) AS count FROM commission_referral_v3_settlement_lines GROUP BY disposition").all())
-      .toEqual([{ disposition: "held", count: 4 }]);
+      .toEqual([{ disposition: "held", dispositionReason: "evidence_unverified", count: 4 }]);
     expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved", amount_minor: 200 });
   } finally {
