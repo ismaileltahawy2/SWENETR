@@ -337,3 +337,9 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [x] CircleCI `ci/circleci: verify` passed on exact commit `1b3a511de36a7b9257ed82d257a81a5d3edc1beb`.
 - [ ] The composer is not yet called by `updateOrderStatus`. It remains an isolated plan builder; the live V2 handler was intentionally left unchanged.
 
+### Vertical ancestry batch-guard race coverage — 2026-11-07
+
+A focused review of the role-bound ancestry loader and its same-batch guard confirmed that the preflight walk is bounded to 64 edges, rejects cycles and duplicate parent edges, checks both current and creation-time roles, and records ordered edge identities plus a canonical digest. The batch guard rechecks the exact captured edges, verified status, rule versions, principal roles, uniqueness of each child edge, and the terminal root inside the fulfillment transaction.
+
+Expanded SQLite guard tests now cover post-preflight role changes, an additional parent edge on an interior child, and a changed edge rule version, in addition to edge reversal, late ancestry attachment, and verified-absence races. These are SQL-plan/transaction tests only; they do not establish D1 cross-request concurrency or serializability. Live V3 integration and activation remain blocked pending the dedicated end-to-end D1 integration and concurrency gates.
+
