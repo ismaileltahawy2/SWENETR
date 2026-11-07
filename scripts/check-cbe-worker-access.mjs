@@ -156,7 +156,7 @@ try {
     rowCount: table.rowCount,
     quotes: table.quotes,
     parserValidated: false,
-    rawResponseSha256: report.bodySha256,
+    responseTextSha256: report.bodySha256,
   };
   await writeFile("test-results/cbe-official-page.parsed.json", `${JSON.stringify(validated, null, 2)}\n`);
   process.stdout.write(serialized);
