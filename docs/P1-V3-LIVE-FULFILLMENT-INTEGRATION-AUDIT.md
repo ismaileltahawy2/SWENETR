@@ -361,3 +361,10 @@ A follow-up review found two fail-closed gaps in the isolated V3 batch guards:
 Added regression coverage for over-depth ancestry, cross-role principal reuse, alternate horizontal evidence source, malformed digest, and fabricated beneficiaries on verified absence. CircleCI `ci/circleci: verify` passed on exact code/test head `5758e172c35733ba7a8a880ac4d76d431a2de656`. No local run is claimed.
 
 These remain isolated SQL-plan guards. The composer is still not called by the live `updateOrderStatus` handler; the V2 path is unchanged. The SQLite tests do not prove D1 cross-request concurrency/serializability, and V3 activation, reserve movement, payout, merge, and deployment remain gated.
+
+
+### Allocation identity binding in the V3 batch composer — 2026-11-07
+
+The pure atomic fulfillment composer previously accepted the allocation INSERT as an opaque statement, so its allocation/order identity was not compared with the enrollment and evidence identities before composition. The composer now requires the caller to provide the statement together with its structured expected allocation ID and order ID, and rejects either identity when it differs from the enrollment/evidence plan. This avoids SQL-string parsing and makes the identity contract explicit at the call boundary. Added a regression for a mismatched allocation identity.
+
+The composer still does not inspect or execute the SQL statement and is not wired into the live handler; the caller must construct the metadata from the same bound allocation values. CircleCI verification for the code/test head is pending at the time of this documentation update. V2 remains unchanged and V3 remains inactive.
