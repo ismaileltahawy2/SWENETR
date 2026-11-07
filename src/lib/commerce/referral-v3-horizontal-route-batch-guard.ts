@@ -191,8 +191,8 @@ export function buildReferralV3HorizontalRouteBatchGuard(
         preflight.pathSnapshotSha256!, preflight.journeyId!, orderId,
         preflight.hops[0]!.routeId, preflight.hops[preflight.hops.length - 1]!.hopId,
         preflight.pathSnapshotJson!, preflight.pathSnapshotSha256!, orderId, allocationId,
-        evidenceIds[3]!, preflight.journeyId!,
-        fulfilledEvidenceId, evidenceIds[4]!, preflight.journeyId!, orderId,
+        fulfilledEvidenceId, evidenceIds[3]!, preflight.journeyId!,
+        evidenceIds[4]!, preflight.journeyId!, orderId,
         fulfilledEventId, preflight.journeyId!, orderId,
         preflight.journeyId!, preflight.hops.length,
       ];
