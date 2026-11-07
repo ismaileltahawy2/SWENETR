@@ -121,3 +121,16 @@ The pure policy layer now also exposes resolveEligibleHorizontalRouteReferrers. 
 The dedicated tests are in tests/horizontal-referral-eligibility.test.ts. Exact active-branch head e21a11c404563cf766438c0cbc0c5d15b3f49424 passed CircleCI verify.
 
 This remains a pure policy/beneficiary filter. It is not connected to the database loader, V3 planner/writer, persisted stockout episodes, or entitlement counter.
+
+
+### Inventory stockout/restock foundation — 2026-11-07
+
+- [x] Added migration 0162_merchant_product_stockout_episodes_and_restock_events.sql.
+- [x] Added aggregate merchant/canonical-product stockout episodes, legacy zero-stock backfill with at least three fulfilled sales, immutable restock events, and close-only-on-explicit-restock guards.
+- [x] Added merchant restock API with ownership checks, idempotent replay, safe integer limits, and atomic stock/event write.
+- [x] New product listings with positive initial stock are recorded as stock additions and close any open episode for that verified merchant/product.
+- [x] Route creation and route discovery now require a live merchant-level stockout episode; one empty listing cannot trigger a route while another non-deleted same-identity listing has stock.
+- [x] Added migration tests for aggregate stock, cancellation restoration, explicit restock, next episode numbering, immutable event evidence, and legacy backfill.
+- [x] Extended D1 smoke checks for tables and trigger guards.
+- [x] Exact CircleCI verify passed for branch head 96354329eed255292e2742fcea3e6ab59bb4efe6.
+- [ ] Next: capture each prior merchant's eligibility snapshot at order fulfillment and append one idempotent entitlement event per eligible merchant/order/active episode; then consume only the verified eligible set in the V3 horizontal pool.
