@@ -389,7 +389,6 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
       },
       horizontalMerchant: expectedHorizontal.evidence,
     });
-    const plannedSnapshotDigest = await digestReferralV3OrderEvidenceSnapshot(plannedSnapshot);
     const plannedEvidenceInsert = await buildReferralV3EvidenceSnapshotInsertPlan(
       "referral-v3-enrollment:allocation-a",
       {
