@@ -4047,3 +4047,13 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Verified the customer beneficiary remains in `vertical_customer`, the horizontal path includes only the prior merchant, and the executing merchant is excluded.
 - [x] Exact head `306a6e7f73c93186044cde88db464c52054f7fd7` passed CircleCI after a later exact-SHA status refresh; initial failure poll had no accessible log, so no root cause is inferred.
 - [ ] Preflight remains read-only; V3 evidence persistence and active writer integration are still pending.
+
+
+### V3 evidence provenance validator regression suite — 2026-11-07
+
+- [x] Added `tests/referral-v3-order-evidence.test.ts`.
+- [x] Verified the exact three-path contract, verified presence/absence, and SHA-256 snapshot generation.
+- [x] Verified accepted-preflight sources cannot be reused as fulfilled settlement evidence.
+- [x] Verified unverified remains unverified; horizontal-customer attribution, wrong principals, duplicate beneficiaries, and missing digest fail closed.
+- [x] Exact test commit `e92d28a6637aaffc4547bbafed6a1ba187b33183` passed CircleCI.
+- [ ] V3 remains pure/preflight only; durable evidence snapshot, atomic fulfillment integration, V3 line ledger, and reserve reclassification remain unimplemented.
