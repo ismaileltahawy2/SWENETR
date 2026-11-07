@@ -185,3 +185,27 @@ test("evidence plan fails closed when its principal binding is changed", async (
     invalid,
   )).rejects.toThrow();
 });
+
+test("composable V3 plans roll back together when a later mandatory guard aborts the transaction", async () => {
+  const db = createDatabase();
+  try {
+    const enrollment = makeEnrollmentPlan();
+    const evidence = await buildReferralV3EvidenceSnapshotInsertPlan(
+      "referral-v3-enrollment:allocation-a",
+      await makeEvidence(),
+    );
+    expect(() => db.transaction(() => {
+      db.query(enrollment!.sql).run(...enrollment!.values as never[]);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'").run();
+      db.query(evidence!.sql).run(...evidence!.values as never[]);
+      db.query("INSERT INTO missing_mandatory_guard(id) VALUES ('abort')").run();
+    })()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
