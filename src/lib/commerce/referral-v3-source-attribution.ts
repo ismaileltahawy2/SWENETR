@@ -205,6 +205,20 @@ export function materializeReferralV3SourceAwareLines(input: {
     if (tahawyByKey.has(key)) throw new TypeError("V3 TAHAWY plan contains duplicate semantic settlement lines");
     tahawyByKey.set(key, { line, index });
   });
+  const minorOriginRows = attributeReferralV3MinorLineOrigins(input.minorLines, input.minorPools, input.minorTransfer);
+  const tahawyOriginRows = attributeReferralV3TahawyLineOrigins(input.tahawyLines, input.tahawyPools, input.tahawyTransfer);
+  const minorOriginsByIndex = new Map<number, Array<{ source: ReferralV3Mechanism; amount: number }>>();
+  const tahawyOriginsByIndex = new Map<number, Array<{ source: ReferralV3Mechanism; amount: string }>>();
+  for (const origin of minorOriginRows) {
+    const rows = minorOriginsByIndex.get(origin.lineIndex) ?? [];
+    rows.push({ source: origin.sourceMechanism, amount: origin.amountMinor });
+    minorOriginsByIndex.set(origin.lineIndex, rows);
+  }
+  for (const origin of tahawyOriginRows) {
+    const rows = tahawyOriginsByIndex.get(origin.lineIndex) ?? [];
+    rows.push({ source: origin.sourceMechanism, amount: origin.amountTahawy });
+    tahawyOriginsByIndex.set(origin.lineIndex, rows);
+  }
   const keys = [...new Set([...minorByKey.keys(), ...tahawyByKey.keys()])];
   const result: ReferralV3SourceAwareLine[] = [];
   for (const key of keys) {
@@ -214,12 +228,10 @@ export function materializeReferralV3SourceAwareLines(input: {
     const minorAmount = minorEntry?.line.amountMinor ?? 0;
     const tahawyAmount = tahawyEntry?.line.amountTahawy ?? "0";
     const minorOrigins = minorEntry
-      ? attributeReferralV3MinorLineOrigins([minorEntry.line], input.minorPools, input.minorTransfer)
-          .map((origin) => ({ source: origin.sourceMechanism, amount: origin.amountMinor }))
+      ? (minorOriginsByIndex.get(minorEntry.index) ?? [])
       : [{ source: template.mechanism, amount: 0 }];
     const tahawyOrigins = tahawyEntry
-      ? attributeReferralV3TahawyLineOrigins([tahawyEntry.line], input.tahawyPools, input.tahawyTransfer)
-          .map((origin) => ({ source: origin.sourceMechanism, amount: origin.amountTahawy }))
+      ? (tahawyOriginsByIndex.get(tahawyEntry.index) ?? [])
       : [{ source: template.mechanism, amount: "0" }];
     for (let minorIndex = 0; minorIndex < minorOrigins.length; minorIndex += 1) {
       for (let tahawyIndex = 0; tahawyIndex < tahawyOrigins.length; tahawyIndex += 1) {
