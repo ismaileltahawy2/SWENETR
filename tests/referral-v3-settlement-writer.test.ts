@@ -341,19 +341,21 @@ test("V3 writer rejects duplicate semantic source segments even when pool totals
       original.effectiveMechanism, original.subpath, original.recipientId,
       original.disposition, original.dispositionReason, original.depthFromRoot,
     ]);
+    const firstKey = `referral-v3-line:${JSON.stringify([
+      payload.settlement.orderId, semanticKey, original.sourceMechanismMinor,
+      original.sourceMechanismTahawy, 0,
+    ])}`;
+    const secondKey = `referral-v3-line:${JSON.stringify([
+      payload.settlement.orderId, semanticKey, original.sourceMechanismMinor,
+      original.sourceMechanismTahawy, 1,
+    ])}`;
     const first = {
-      ...original, amountMinor: 40, amountTahawy: "400",
-      idempotencyKey: `referral-v3-line:${JSON.stringify([
-        payload.settlement.orderId, semanticKey, original.sourceMechanismMinor,
-        original.sourceMechanismTahawy, 0,
-      ])}`,
+      ...original, id: firstKey, amountMinor: 40, amountTahawy: "400",
+      idempotencyKey: firstKey,
     };
     const second = {
-      ...original, amountMinor: 60, amountTahawy: "600",
-      idempotencyKey: `referral-v3-line:${JSON.stringify([
-        payload.settlement.orderId, semanticKey, original.sourceMechanismMinor,
-        original.sourceMechanismTahawy, 1,
-      ])}`,
+      ...original, id: secondKey, amountMinor: 60, amountTahawy: "600",
+      idempotencyKey: secondKey,
     };
     payload.lines = [first, second, ...payload.lines.slice(1)];
     const plan = JSON.parse(payload.settlement.planJson) as Record<string, unknown>;
