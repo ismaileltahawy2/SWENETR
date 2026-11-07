@@ -333,7 +333,7 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 
 - [x] Added `buildReferralV3AtomicFulfillmentBatch` to enforce the required statement ordering without executing the batch: existing allocation insert → V3 enrollment insert while order is accepted/allocation pending → pre-transition eligibility/component writes → fulfillment transition → post-transition route/evidence writes → V3 evidence snapshot → vertical ancestry, horizontal route, horizontal eligibility, and terminal invariant guards.
 - [x] The composer rejects enrollment/evidence plan identity mismatches and requires all four named guards; it does not call `db.batch()` or perform database reads.
-- [x] Added SQLite transaction tests for ordering, canonical enrollment/evidence identities, and full rollback when the final invariant guard fails.
+- [x] Added SQLite transaction tests for ordering, canonical enrollment/evidence identities, guards-after-evidence ordering, and full rollback when the final invariant guard fails.
+- [x] CircleCI `ci/circleci: verify` passed on exact commit `1b3a511de36a7b9257ed82d257a81a5d3edc1beb`.
 - [ ] The composer is not yet called by `updateOrderStatus`. It remains an isolated plan builder; the live V2 handler was intentionally left unchanged.
-- [ ] Exact latest CircleCI status for this composer/test addition is pending at the time of this note; do not mark this stage CI-verified until it reports success.
 
