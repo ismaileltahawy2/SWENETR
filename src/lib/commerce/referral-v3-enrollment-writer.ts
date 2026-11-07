@@ -57,6 +57,45 @@ async function readBack(
     && JSON.stringify(result.results[0]) === JSON.stringify(expected);
 }
 
+export type ReferralV3EnrollmentInsertPlan = {
+  sql: string;
+  values: readonly unknown[];
+  expected: EnrollmentRow;
+};
+
+/** Build the enrollment INSERT for composition into a caller-owned atomic D1 batch. */
+export function buildReferralV3EnrollmentInsertPlan(
+  expected: EnrollmentRow,
+): ReferralV3EnrollmentInsertPlan | null {
+  if (!clean(expected.id) || !clean(expected.allocation_id) || !clean(expected.order_id)
+    || expected.id !== `referral-v3-enrollment:${expected.allocation_id}`
+    || expected.idempotency_key !== expected.id
+    || expected.policy_version !== "referral-channel-v3-sole-available-mechanism-transfer"
+    || !/^[A-Z]{3}$/.test(expected.currency)
+    || !Number.isSafeInteger(expected.vertical_source_pool_minor) || expected.vertical_source_pool_minor < 0
+    || !Number.isSafeInteger(expected.horizontal_source_pool_minor) || expected.horizontal_source_pool_minor < 0
+    || !canonicalTahawy(expected.vertical_source_pool_tahawy)
+    || !canonicalTahawy(expected.horizontal_source_pool_tahawy)
+    || (expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V1
+      && expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V2)
+    || expected.horizontal_referral_rule_version !== "horizontal-referral-eligibility-v1"
+    || !/^[0-9a-f]{64}$/.test(expected.horizontal_eligibility_snapshot_sha256)) return null;
+  return {
+    sql: `INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    values: [expected.id, expected.allocation_id, expected.order_id, expected.policy_version,
+      expected.currency, expected.vertical_source_pool_minor, expected.horizontal_source_pool_minor,
+      expected.vertical_source_pool_tahawy, expected.horizontal_source_pool_tahawy,
+      expected.tree_weighting_rule_version, expected.horizontal_referral_rule_version,
+      expected.horizontal_eligibility_snapshot_sha256, expected.idempotency_key],
+    expected,
+  };
+}
+
 /** Opts one newly accepted V2-split allocation into V3; it does not alter the live allocation. */
 export async function enrollAcceptedAllocationInReferralV3(
   db: ReferralV3EnrollmentWriterDb,
@@ -136,20 +175,9 @@ export async function enrollAcceptedAllocationInReferralV3(
     ).bind(expected.idempotency_key).all<{ id: string }>();
     if (existing.results?.length) return { ok: false, reason: "enrollment_unverified" };
 
-    await db.batch([db.prepare(`
-      INSERT INTO commission_referral_v3_policy_enrollments(
-        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
-        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
-        tree_weighting_rule_version,horizontal_referral_rule_version,
-        horizontal_eligibility_snapshot_sha256,idempotency_key
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-    `).bind(
-      expected.id, expected.allocation_id, expected.order_id, expected.policy_version,
-      expected.currency, expected.vertical_source_pool_minor, expected.horizontal_source_pool_minor,
-      expected.vertical_source_pool_tahawy, expected.horizontal_source_pool_tahawy,
-      expected.tree_weighting_rule_version, expected.horizontal_referral_rule_version,
-      expected.horizontal_eligibility_snapshot_sha256, expected.idempotency_key,
-    )]);
+    const plan = buildReferralV3EnrollmentInsertPlan(expected);
+    if (!plan) return { ok: false, reason: "enrollment_unverified" };
+    await db.batch([db.prepare(plan.sql).bind(...plan.values)]);
     return await readBack(db, expected)
       ? { ok: true, repeated: false, enrollmentId: expected.id }
       : { ok: false, reason: "enrollment_unverified" };
