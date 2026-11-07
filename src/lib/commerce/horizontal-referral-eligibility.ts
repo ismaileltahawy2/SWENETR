@@ -5,6 +5,7 @@
  * and vertical registration referrals. It does not load evidence or persist counters.
  */
 
+export const HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION = "horizontal-referral-eligibility-v1";
 export const REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL = 3;
 export const MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS = 3;
 
