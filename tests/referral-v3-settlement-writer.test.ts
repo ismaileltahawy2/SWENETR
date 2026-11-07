@@ -223,3 +223,19 @@ test("concurrent V3 same-key writers converge on one exact committed settlement"
     sqlite.close();
   }
 });
+
+
+test("V3 writer refuses an allocation already present in the V2 settlement ledger", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy-settlement','allocation-a')").run();
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createPayload());
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
