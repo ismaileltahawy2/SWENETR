@@ -701,3 +701,10 @@ Added an owner-only `prepareOwnerReferralV3Settlement` server function that pers
 The built local Worker RPC regression now prepares a V3 settlement as the configured owner, records a beneficiary-owned V3 referral-line claim, retries it idempotently, denies a cross-account claim, and verifies that the referral reserve remains `reserved`, component accruals remain `held`, and referral Budget Surplus remains untouched. CircleCI `ci/circleci: verify` passed on `0676954922ad2297614648bf8d392e39704dc783`.
 
 This evidence is local Worker + disposable local D1 only. Hosted D1 isolation/concurrency, platform-generated production variables, and production activation remain unverified. No reserve release, reward payout, SWENETR issuance, or live-currency movement is enabled.
+
+
+### V3 TAHAWY reserve-conservation guard — 2026-11-08
+
+A second SQL-boundary check was added after the initial V3 source integration: a `referral_v3_settlement_line` claim now also requires the still-reserved referral reserve amount to equal the sum of the immutable vertical and horizontal source pools. This closes the direct-SQL/API-bypass gap; API-side checks alone are not the financial integrity boundary. Migration `0172_tahawy_v3_aggregation_reserve_conservation.sql` adds the guard, and `tests/tahawy-aggregation-v3-source.test.ts` proves that an underfunded reserve (499 against source pools totaling 500) is rejected without creating a claim. CircleCI `ci/circleci: verify` passed on exact test commit `db99f58cc510f1875caf8de307eb518c81d8be5e` (migration commit `185fae5575e8ead40fbc34286000e4e70b25d8ee` also passed).
+
+The reserve remains held; this is a claim-integrity check, not reserve release or payout. Hosted D1 concurrency/transaction isolation and deployed Worker configuration remain unverified.
