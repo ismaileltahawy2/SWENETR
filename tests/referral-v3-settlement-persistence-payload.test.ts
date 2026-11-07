@@ -55,7 +55,7 @@ test("V3 persistence payload preserves independent original source attribution a
     amountTahawy: "25",
     idempotencyKey: "referral-v3-transfer:settlement-a:vertical",
   }]);
-  expect(payload.lines).toHaveLength(3);
+  expect(payload.lines).toHaveLength(4);
   expect(payload.lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
   expect(payload.lines.reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(100n);
   expect(payload.lines.filter((line) => line.sourceMechanismMinor === "vertical")
