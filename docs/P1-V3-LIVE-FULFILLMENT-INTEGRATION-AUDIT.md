@@ -368,3 +368,10 @@ These remain isolated SQL-plan guards. The composer is still not called by the l
 The pure atomic fulfillment composer previously accepted the allocation INSERT as an opaque statement, so its allocation/order identity was not compared with the enrollment and evidence identities before composition. The composer now requires the caller to provide the statement together with its structured expected allocation ID and order ID, and rejects either identity when it differs from the enrollment/evidence plan. This avoids SQL-string parsing and makes the identity contract explicit at the call boundary. Added a regression for a mismatched allocation identity.
 
 The composer still does not inspect or execute the SQL statement and is not wired into the live handler; the caller must construct the metadata from the same bound allocation values. CircleCI verification for the code/test head is pending at the time of this documentation update. V2 remains unchanged and V3 remains inactive.
+
+
+### Allocation INSERT bound-value verification — 2026-11-07
+
+The V3 composer now accepts the allocation INSERT as SQL plus its immutable bind-value array and expected allocation/order identity, rather than accepting an opaque prepared statement plus separately supplied metadata. It verifies that bind positions 0 and 1 are exactly the declared allocation ID and order ID, then prepares the statement itself. This closes the metadata-only mismatch found in the prior composer contract. Regression coverage checks mismatched bound allocation IDs; the SQLite fixture now stores the order binding as well.
+
+This is still a typed plan-boundary check, not a SQL parser or a guarantee that arbitrary caller-supplied SQL uses those bind positions correctly. The eventual live integration must supply the existing allocation INSERT SQL unchanged and preserve its established bind order. The composer remains isolated from `updateOrderStatus`; no live V3 activation or V2 financial behavior change is made.
