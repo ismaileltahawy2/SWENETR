@@ -672,3 +672,15 @@ test("an ordinary route with no prior merchants yields no horizontal beneficiari
     participantEvidence: [],
   })).toEqual({ eligibleMerchantIds: [], decisions: [] });
 });
+
+
+test("horizontal beneficiary resolver rejects gaps in route hop indexes", () => {
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [{ merchantId: "merchant-a", hopIndex: 2 }],
+    participantEvidence: [{
+      merchantId: "merchant-a",
+      eligibility: eligibleHorizontalInput,
+    }],
+  })).toThrow();
+});
