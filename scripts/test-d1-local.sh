@@ -326,6 +326,15 @@ for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggre
   }
 done
 
+V3_SETTLEMENT_COMMIT_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_commit_guard';")"
+printf '%s\\n' "$V3_SETTLEMENT_COMMIT_GUARD_SQL"
+for REQUIRED_SQL in 'source_mechanism_tahawy' 'ROW_NUMBER() OVER' 'arbitrary-precision TAHAWY source-pool conservation'; do
+  printf '%s' "$V3_SETTLEMENT_COMMIT_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: V3 settlement commit guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
 V3_REVERSAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_reversal_matches_claim';")"
 printf '%s\n' "$V3_REVERSAL_TRIGGER_SQL"
 printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at IS NEW.choice_confirmed_at' || {
