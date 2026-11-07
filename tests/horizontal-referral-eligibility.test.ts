@@ -163,6 +163,26 @@ test("horizontal route beneficiaries are filtered independently and preserve rou
   ]);
 });
 
+test("horizontal beneficiary resolver rejects whitespace-padded merchant identities", () => {
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [{ merchantId: " merchant-a", hopIndex: 1 }],
+    participantEvidence: [{ merchantId: " merchant-a", eligibility: eligibleHorizontalInput }],
+  })).toThrow();
+
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: " merchant-c",
+    routeParticipants: [{ merchantId: "merchant-a", hopIndex: 1 }],
+    participantEvidence: [{ merchantId: "merchant-a", eligibility: eligibleHorizontalInput }],
+  })).toThrow();
+
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [{ merchantId: "merchant-a", hopIndex: 1 }],
+    participantEvidence: [{ merchantId: "merchant-a ", eligibility: eligibleHorizontalInput }],
+  })).toThrow();
+});
+
 test("horizontal beneficiary resolver rejects missing or non-route eligibility evidence", () => {
   expect(() => resolveEligibleHorizontalRouteReferrers({
     executingMerchantId: "merchant-c",
