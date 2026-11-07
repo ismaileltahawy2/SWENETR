@@ -112,6 +112,33 @@ test("product prices cannot round down to zero stored minor units", () => {
   expect(handler).toContain("majorToMinorUnits(data.price, 2)");
 });
 
+test("merchant restock is owner-authenticated, idempotent, safe-integer bounded, and recorded atomically", () => {
+  const start = api.indexOf("export const restockMerchantProduct");
+  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler).toContain('actor.role !== "merchant"');
+  expect(handler).toContain("data.idempotencyKey");
+  expect(handler).toContain("data.quantity");
+  expect(handler).toContain("Number.MAX_SAFE_INTEGER - data.quantity");
+  expect(handler).toContain("UPDATE products SET stock=stock+?");
+  expect(handler).toContain("INSERT INTO merchant_product_restock_events");
+  expect(handler).toContain("WHERE changes()=1");
+  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM merchant_product_restock_events");
+  expect(handler).toContain("repeated: true as const");
+});
+
+test("new listing stock is recorded as replenishment evidence in the product-creation batch", () => {
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const restockMerchantProduct", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("INSERT INTO products");
+  expect(handler).toContain("INSERT INTO merchant_product_restock_events");
+  expect(handler).toContain("'new_listing_stock'");
+  expect(handler).toContain("await db.batch(statements)");
+});
+
 test("fulfilled orders allocate the commission once and reserve unverified shares", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
@@ -746,6 +773,8 @@ test("stockout route creation enforces exact verified identity, three real fulfi
   expect(handler).toContain("o.status='fulfilled'");
   expect(handler).toContain("o.canonical_product_id=p.canonical_product_id");
   expect(handler).toContain("origin.fulfilled_sales < 3");
+  expect(handler).toContain("origin.merchant_product_stock !== 0");
+  expect(handler).toContain("origin.open_stockout_episode_count !== 1");
   expect(handler).toContain("origin.verification_status !== \"verified\"");
   expect(handler).toContain("receiver.stock < 1");
   expect(handler).toContain("receiver.canonical_product_id !== origin.canonical_product_id");
