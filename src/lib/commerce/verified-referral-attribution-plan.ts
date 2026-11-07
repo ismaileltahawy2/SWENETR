@@ -1,12 +1,14 @@
 import {
-  buildReferralSettlementPlan,
+  buildVersionedReferralSettlementPlan,
   type ReferralSettlementPlan,
+  type VersionedReferralSettlementPlanInput,
 } from "./referral-settlement-plan";
 import {
   deriveHorizontalRouteReferrers,
   type StockoutJourneyHopAttributionInput,
 } from "./stockout-route-referral-attribution";
 import type { VerifiedReferralAncestry } from "./referral-ancestry-resolver";
+import { REGISTRATION_TREE_RULE_V1, type RegistrationTreeRuleVersion } from "./registration-referral-weighting";
 
 export type VerifiedReferralAttributionInput = {
   allocationReferralShareMinor: number;
@@ -17,17 +19,14 @@ export type VerifiedReferralAttributionInput = {
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
 };
 
-/**
- * Compose the two independent referral channels from already verified,
- * order-bound database evidence. This is a pure planning function: it does not
- * load identity facts, write reward rows, reclassify reserves, or enable payout.
- *
- * Invalid/unverified ancestry fails closed; only a proven absence of an edge
- * is treated as no registration-referral attribution. Horizontal beneficiaries
- * are derived from the persisted journey, never caller-supplied merchant IDs.
- */
-export function buildVerifiedReferralAttributionPlan(
+export type VersionedVerifiedReferralAttributionInput = VerifiedReferralAttributionInput & {
+  /** Must be copied from the immutable order/allocation tree-weighting snapshot. */
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
+};
+
+function buildVerifiedReferralAttributionPlanForVersion(
   input: VerifiedReferralAttributionInput,
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralSettlementPlan {
   if (!input.ancestry || typeof input.ancestry !== "object" || typeof input.ancestry.ok !== "boolean") {
     throw new TypeError("verified referral ancestry result is required");
@@ -47,11 +46,27 @@ export function buildVerifiedReferralAttributionPlan(
     : deriveHorizontalRouteReferrers(input.fulfilledJourneyHops);
   const verifiedEligibleMerchantIds = horizontalReferrers.map((item) => item.merchantId);
 
-  return buildReferralSettlementPlan({
+  const versionedInput: VersionedReferralSettlementPlanInput = {
     allocationReferralShareMinor: input.allocationReferralShareMinor,
     referralTreeShareMinor: input.referralTreeShareMinor,
     transactionReferralShareMinor: input.transactionReferralShareMinor,
     verifiedRootToLeafUserIds: rootToLeafUserIds,
     verifiedEligibleMerchantIds,
-  });
+    treeWeightingRuleVersion,
+  };
+  return buildVersionedReferralSettlementPlan(versionedInput);
+}
+
+/** Historical compatibility entry point; preserves v1 until order-bound snapshots are wired. */
+export function buildVerifiedReferralAttributionPlan(
+  input: VerifiedReferralAttributionInput,
+): ReferralSettlementPlan {
+  return buildVerifiedReferralAttributionPlanForVersion(input, REGISTRATION_TREE_RULE_V1);
+}
+
+/** Version-explicit attribution planner for callers holding the immutable order/allocation version. */
+export function buildVersionedVerifiedReferralAttributionPlan(
+  input: VersionedVerifiedReferralAttributionInput,
+): ReferralSettlementPlan {
+  return buildVerifiedReferralAttributionPlanForVersion(input, input.treeWeightingRuleVersion);
 }
