@@ -1,6 +1,6 @@
 import worker from "../dist/server/index.js";
 
-const synchronizedOrderId = "rpc-order-fulfill-concurrent";
+const defaultSynchronizedOrderId = "rpc-order-fulfill-concurrent";
 let arrivals = 0;
 let releaseBarrier;
 let barrierReleased = false;
@@ -33,7 +33,7 @@ async function waitUntilBothHandlersHaveRead() {
   }
 }
 
-function wrapDatabase(database) {
+function wrapDatabase(database, synchronizedOrderId) {
   return new Proxy(database, {
     get(target, property) {
       const value = Reflect.get(target, property, target);
@@ -86,7 +86,13 @@ export default {
   fetch(request, env, context) {
     const isolatedEnv = new Proxy(env, {
       get(target, property) {
-        if (property === "DB") return wrapDatabase(target.DB);
+        if (property === "DB") {
+          const configuredOrderId = target.SWENETR_RPC_SYNCHRONIZED_ORDER_ID;
+          const synchronizedOrderId = typeof configuredOrderId === "string" && configuredOrderId.trim()
+            ? configuredOrderId
+            : defaultSynchronizedOrderId;
+          return wrapDatabase(target.DB, synchronizedOrderId);
+        }
         return Reflect.get(target, property, target);
       },
     });
