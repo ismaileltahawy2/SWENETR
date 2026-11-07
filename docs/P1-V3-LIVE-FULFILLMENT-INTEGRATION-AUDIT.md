@@ -569,3 +569,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `cf2c1e042806d76a6704
 Extended the combined V3 atomic fulfillment/settlement integration test to force a role change after accepted-order ancestry preflight but before the atomic batch executes. The actual role-ancestry guard emits its aborting sentinel; the SQLite transaction rolls back the allocation, enrollment, reserve, four component accruals, order transition, and evidence snapshot together. After restoring the expected role, the exact same prepared batch succeeds and the downstream settlement orchestrator commits. This proves rollback at the real guard boundary rather than through a synthetic failing statement.
 
 CircleCI `ci/circleci: verify` passed on exact source head `f90f20418b02f07ac2809f1cb85523ce47821c50`. This remains a SQLite integration regression, not a hosted D1 concurrency proof or production-handler integration. V3 remains non-live; no reserve release or payout occurs.
+
+### V3 combined fulfillment/settlement orchestration replay — 2026-11-07
+
+The combined real-guard atomic fulfillment integration now invokes the settlement orchestrator a second time after the first successful commit. The replay must return `repeated: true` and `evidenceRepeated: true`, with the same line count and zero additional transfers; database assertions confirm exactly one settlement header, one immutable evidence snapshot, and the original settlement-line count. The referral reserve remains reserved.
+
+CircleCI `ci/circleci: verify` passed on exact source head `092d7ee9b2d21f3cf24820790fcf310ebc19e239`. This establishes same-database orchestrator replay idempotency for the SQLite integration fixture, not hosted D1 concurrent execution or live production-handler behavior.
