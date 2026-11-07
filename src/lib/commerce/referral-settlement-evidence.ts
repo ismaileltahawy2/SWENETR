@@ -1,4 +1,4 @@
-import type { VerifiedReferralAttributionInput } from "./verified-referral-attribution-plan";
+import type { VersionedVerifiedReferralAttributionInput } from "./verified-referral-attribution-plan";
 
 export type ReferralSettlementEvidenceBundle = {
   order: {
@@ -7,6 +7,7 @@ export type ReferralSettlementEvidenceBundle = {
     customerUserId: string | null;
     executingMerchantId: string;
     currency: string;
+    referralTreeRuleVersion: string;
   };
   allocation: {
     id: string;
@@ -22,6 +23,7 @@ export type ReferralSettlementEvidenceBundle = {
     transactionReferralShareTahawy: string;
     associationShareTahawy: string;
     ruleVersion: string;
+    referralTreeRuleVersion: string;
   };
   componentAccruals: Array<{
     componentKey: "project" | "referral_tree" | "transaction_referral" | "association";
@@ -51,7 +53,7 @@ export type ReferralSettlementEvidenceBundle = {
     fulfilledEvidenceTerminalHopId: string;
     fulfilledEvidenceSnapshotSha256: string;
   } | null;
-  attribution: VerifiedReferralAttributionInput;
+  attribution: VersionedVerifiedReferralAttributionInput;
 };
 
 export type ValidatedReferralSettlementEvidence =
@@ -73,6 +75,9 @@ export function validateReferralSettlementEvidence(
   if (!order || order.status !== "fulfilled") return fail("order_not_fulfilled");
   if (!allocation || allocation.orderId !== order.id || !allocation.id) return fail("allocation_mismatch");
   if (allocation.currency !== order.currency) return fail("currency_mismatch");
+  if (!["registration-tree-v1-child-double-parent","registration-tree-v2-parent-double-child"].includes(order.referralTreeRuleVersion)
+    || allocation.referralTreeRuleVersion !== order.referralTreeRuleVersion
+    || attribution.treeWeightingRuleVersion !== order.referralTreeRuleVersion) return fail("allocation_mismatch");
 
   const expectedComponents = new Map([
     ["project", { minor: allocation.projectShareMinor, tahawy: allocation.projectShareTahawy }],
