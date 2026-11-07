@@ -283,3 +283,9 @@ The current P1 referral work remains preparation-only. Migration 0168 establishe
 An additional cross-ledger audit identified an unresolved TAHAWY-only referral entitlement gap: component-level accruals exist, but the current aggregation book does not accept horizontal transaction-referral entitlements and minor-zero reward rows cannot be created under the positive-amount guard. Keep this as a design gate; do not change recipient attribution, denomination, reserve identity, or payout behavior without the owner's explicit decision.
 
 Release order remains: settle TAHAWY-only entitlement design; run hosted D1 concurrency tests; complete typed V3 handler adapter and compatibility proof; run populated migration/replay/rollback tests; then seek explicit release approval. No deployment, V3 settlement, payout, or issuance is authorized by this checkpoint.
+
+## 2026-11-08 — P1 V3 handler integration status clarification
+
+The prior checkpoint's phrase "complete typed V3 handler adapter" is now satisfied in code: `updateOrderStatus` delegates to the shared V3 atomic batch planner only behind the exact protected Worker binding value `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED="true"`. Missing or noncanonical values leave V2 as the default path. The planner is covered by SQLite migration integration for both route states and rollback on route/role drift; V3 fulfilled-order replay now validates immutable original source pools rather than applying V2 transfer semantics.
+
+This is an opt-in integration seam, not a release or activation. The Worker binding has not been configured, the deployed server-function/D1 branch has not been exercised, hosted D1 concurrency remains unverified, and the TAHAWY-only recipient entitlement gap remains an ordered design gate. No live V3 activation, reserve release, reward posting, or payout is authorized.
