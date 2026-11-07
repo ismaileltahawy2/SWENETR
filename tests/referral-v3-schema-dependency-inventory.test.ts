@@ -47,6 +47,9 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "horizontal_referral_eligibility_decisions",
       "commission_referral_v3_policy_enrollments",
       "commission_referral_v3_evidence_snapshots",
+      "commission_referral_v3_settlements",
+      "commission_referral_v3_pool_transfers",
+      "commission_referral_v3_settlement_lines",
       "merchant_product_stockout_episodes",
       "merchant_product_restock_events",
     ]) expect(tables.has(name)).toBe(true);
@@ -95,6 +98,16 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_evidence_snapshot_insert_guard",
       "trg_referral_v3_evidence_snapshot_facts_immutable",
       "trg_referral_v3_evidence_snapshots_no_delete",
+      "trg_referral_v3_settlement_insert_guard",
+      "trg_referral_v3_transfer_insert_guard",
+      "trg_referral_v3_settlement_line_insert_guard",
+      "trg_referral_v3_settlement_commit_guard",
+      "trg_referral_v3_settlement_facts_immutable",
+      "trg_referral_v3_transfer_immutable",
+      "trg_referral_v3_transfer_no_delete",
+      "trg_referral_v3_line_immutable",
+      "trg_referral_v3_line_no_delete",
+      "trg_referral_v3_settlement_no_delete",
     ]) expect(triggers.has(name)).toBe(true);
 
     for (const name of [
@@ -147,6 +160,36 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     );
     for (const name of ["enrollment_id", "allocation_id", "order_id", "snapshot_json", "snapshot_sha256"]) {
       expect(v3EvidenceColumns.has(name)).toBe(true);
+    }
+
+
+
+    const v3SettlementColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_v3_settlements)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of [
+      "enrollment_id", "evidence_snapshot_id", "allocation_id", "order_id",
+      "vertical_source_pool_minor", "horizontal_source_pool_minor",
+      "vertical_source_pool_tahawy", "horizontal_source_pool_tahawy",
+      "plan_json", "plan_sha256", "status",
+    ]) expect(v3SettlementColumns.has(name)).toBe(true);
+
+    const v3LineColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_v3_settlement_lines)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of [
+      "source_mechanism", "effective_mechanism", "subpath", "recipient_id",
+      "disposition", "amount_minor", "amount_tahawy", "depth_from_root",
+    ]) expect(v3LineColumns.has(name)).toBe(true);
+
+    const v3TransferColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_v3_pool_transfers)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of ["source_mechanism", "destination_mechanism", "amount_minor", "amount_tahawy"]) {
+      expect(v3TransferColumns.has(name)).toBe(true);
     }
 
     const reclassificationColumns = new Set(
