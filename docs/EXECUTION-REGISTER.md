@@ -4149,3 +4149,15 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 
 - [x] CircleCI `ci/circleci: verify` passed on exact head `3030ab1887b3adbd4b8e532e084b6ef8cc201d0f`, covering migration 0165, registration role snapshot SQL, V3 loader updates, and migration/preflight tests.
+
+
+### V3 live fulfillment integration audit — 2026-11-07
+
+- [x] Confirmed the registration edge writer persists immutable parent/child role-at-creation snapshots for new referral edges; migration 0165 tests legacy preservation, required matching roles, immutability, and the actual registration INSERT projection.
+- [x] Confirmed legacy edges without role-at-creation provenance remain unverified in V3; current roles are not substituted for historical roles.
+- [x] Confirmed V3 accepted-order preflight and fulfilled-order evidence readers are read-only and produce evidence snapshots only.
+- [x] Confirmed the live `updateOrderStatus` fulfillment path still uses V2 allocation/settlement and V2's fixed 10% + 10% referral components. V3 planner and fulfilled evidence are not yet wired into live fulfillment.
+- [x] Confirmed migrations 0155–0157 still restrict new allocations to V2 channel rule; V3 allocation version and additive financial ledger schema are not active.
+- [x] Added `docs/P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md` with exact integration boundary and safe implementation sequence.
+- [ ] Next: design additive V3 allocation and ledger schema, then implement atomic evidence snapshot + V3 settlement writer with populated disposable-D1 acceptance tests. No V2 historical row reinterpretation.
+- [ ] Payout, reserve release, production migration, merge, and deployment remain disabled pending separate complete acceptance and activation gates.
