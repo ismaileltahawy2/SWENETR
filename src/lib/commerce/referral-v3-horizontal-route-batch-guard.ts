@@ -82,7 +82,12 @@ export function buildReferralV3HorizontalRouteBatchGuard(
       || JSON.stringify(preflight.evidence.beneficiaryIds) !== JSON.stringify(preflight.recipientIdsInJourneyOrder)
       || new Set(preflight.recipientIdsInJourneyOrder).size !== preflight.recipientIdsInJourneyOrder.length
       || new Set(preflight.hops.map((hop) => hop.hopId)).size !== preflight.hops.length
-      || new Set(preflight.hops.map((hop) => hop.routeId)).size !== preflight.hops.length) return null;
+      || new Set(preflight.hops.map((hop) => hop.routeId)).size !== preflight.hops.length
+      || JSON.stringify(evidenceIds) !== JSON.stringify([
+        `stockout-route-preflight:${orderId}`, preflight.journeyId,
+        evidenceIds[2], evidenceIds[3], evidenceIds[4],
+        ...preflight.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
+      ])) return null;
   }
 
   const expectedHopRows = absent ? [] : preflight.hops.map(() => "SELECT ?,?,?,?,?,?,?,?,?,?,?,?");
@@ -113,6 +118,9 @@ export function buildReferralV3HorizontalRouteBatchGuard(
          JOIN stockout_route_fulfilled_evidence fe ON fe.order_id=i.order_id
          WHERE i.id=? AND i.order_id=? AND i.route_id=? AND i.journey_id=?
            AND i.terminal_hop_id=? AND i.path_snapshot_sha256=?
+           AND i.original_product_id=? AND i.original_merchant_id=?
+           AND i.receiving_product_id=? AND i.receiving_merchant_id=?
+           AND i.canonical_product_id=? AND i.manufacturing_year=?
            AND s.id=? AND s.order_id=? AND s.status='fulfilled'
            AND s.starting_route_id=? AND s.terminal_hop_id=?
            AND s.path_snapshot_json=? AND s.path_snapshot_sha256=?
@@ -191,7 +199,12 @@ export function buildReferralV3HorizontalRouteBatchGuard(
         orderId, orderId, orderId, preflight.journeyId!,
         evidenceIds[2]!, orderId, preflight.hops[preflight.hops.length - 1]!.routeId,
         preflight.journeyId!, preflight.hops[preflight.hops.length - 1]!.hopId,
-        preflight.pathSnapshotSha256!, preflight.journeyId!, orderId,
+        preflight.pathSnapshotSha256!,
+        preflight.hops[preflight.hops.length - 1]!.originalProductId,
+        preflight.hops[preflight.hops.length - 1]!.originalMerchantId,
+        productId, executingMerchantId, canonicalProductId,
+        preflight.hops[preflight.hops.length - 1]!.manufacturingYear,
+        preflight.journeyId!, orderId,
         preflight.hops[0]!.routeId, preflight.hops[preflight.hops.length - 1]!.hopId,
         preflight.pathSnapshotJson!, preflight.pathSnapshotSha256!, orderId, allocationId,
         fulfilledEvidenceId, evidenceIds[3]!, preflight.journeyId!,
