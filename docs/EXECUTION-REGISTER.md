@@ -4406,3 +4406,13 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [x] Verified the reverse sequence is rejected by the migration trigger and rolls back the preceding enrollment and leaves the order accepted.
 - [x] CircleCI `ci/circleci: verify` passed on test commit `5d54b063ada73242336164fe742e266c8ffc6cf0`.
 - [ ] This is schema-ordering coverage only; it does not prove the live D1 handler invokes V3, does not validate the real evidence loaders against concurrent changes, and does not establish end-to-end D1 batch guard behavior.
+
+
+### V3 evidence provenance gap — 2026-11-07
+
+- [x] Added a populated SQLite security-boundary test demonstrating that migration 0166 currently accepts structurally valid evidence snapshots whose edge evidence IDs do not exist in the source referral table.
+- [x] Recorded the distinction between JSON shape validation and authoritative provenance verification.
+- [ ] Harden the evidence insert boundary to resolve vertical edge IDs/beneficiaries and horizontal journey/evidence/eligibility identities against authoritative tables.
+- [ ] Verify canonical digests against source facts rather than accepting digest-shaped strings.
+- [ ] Replace the current gap-detector test with rejection-and-rollback assertions after hardening.
+- [ ] Keep V3 inactive until these provenance checks and live atomic integration tests pass.
