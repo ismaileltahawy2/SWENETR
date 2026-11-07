@@ -499,3 +499,14 @@ Required follow-up is a separately reviewed accounting design decision: either (
 The atomic composer previously required the terminal invariant guard to use an opaque TypeScript capability, but accepted structurally compatible arbitrary statements for the role-ancestry, horizontal-route, and horizontal-eligibility slots. It now requires distinct opaque statement types produced by the corresponding guard builders for all four mandatory guard slots. Compile-time regressions prove an ordinary statement cannot satisfy any of these capabilities. The guard builders accept ordinary D1 `prepare().bind()` adapters and brand only the statement they construct. Test fixtures use explicit test-only casts; these casts are not used by the production handler, and the capability types are not runtime authorization boundaries.
 
 The reserve reassignment regression now covers both directions independently: moving a legacy referral reserve into a V3-enrolled allocation, and moving a V3-enrolled referral reserve out to a non-enrolled allocation. Each test disables the separate global immutable-identity trigger after confirming that trigger also blocks the attempted update, so the V3-specific ownership trigger is exercised directly. The local D1 smoke check asserts that the deployed trigger SQL references both `OLD.allocation_id` and `NEW.allocation_id`.
+
+
+### TAHAWY component-accrual terminal invariant — 2026-11-07
+
+A further boundary audit found that the atomic V3 terminal guard verified the allocation's TAHAWY source-pool snapshots but did not require the four immutable component-accrual rows to exist in their initial held state. The live V2 fulfillment path creates one row each for project, referral tree, transaction referral, and Association. A V3 fulfillment batch must preserve the same four component accrual facts before it can commit.
+
+The terminal guard now requires exactly four accrual rows for the allocation and independently matches each component to the exact order, allocation, currency, V2 allocation rule version, canonical TAHAWY amount, deterministic idempotency key, and `held` status. This is a commit-boundary invariant; it does not make the accruals payable or alter their status.
+
+Regression tests cover a missing component row, a component moved out of `held`, and a component amount changed from the allocation snapshot. CircleCI `ci/circleci: verify` passed on exact source head `bac984d5ac8f40dee8f4fd66d33f165ae8a9272a`.
+
+The live `updateOrderStatus` path remains V2 and the V3 composer remains non-live. No reserve release, settlement payout, V3 activation, merge, or deployment is performed.
