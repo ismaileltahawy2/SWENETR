@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const migrationPath = new URL("../migrations/0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql", import.meta.url).pathname;
+const settlementMigrationPath = new URL("../migrations/0167_referral_v3_settlement_plan_ledger.sql", import.meta.url).pathname;
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
@@ -33,6 +34,7 @@ function createDatabase() {
     );
   `);
   db.exec(readFileSync(migrationPath, "utf8"));
+  db.exec(readFileSync(settlementMigrationPath, "utf8"));
   db.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
   db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   db.query(`INSERT INTO commission_allocations(
