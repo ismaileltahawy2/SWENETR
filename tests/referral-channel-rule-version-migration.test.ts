@@ -319,7 +319,11 @@ test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:
   const verticalMerchant = plan.lines.filter((line) => line.subpath === "vertical_merchant");
   expect(verticalMerchant.map((line) => line.amountMinor)).toEqual([7, 14, 29]);
   const horizontalMerchant = plan.lines.filter((line) => line.subpath === "horizontal_merchant");
-  expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([50, 49]);
+  expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([49, 49]);
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
+    amountMinor: 1, depthFromRoot: null,
+  });
   expect(plan.lines.filter((line) => line.subpath === "vertical_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(51);
 });
 
