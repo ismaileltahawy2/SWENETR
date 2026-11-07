@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
 import {
+  buildReferralV3SettlementPlan,
+  buildReferralV3SettlementPlanTahawy,
+} from "../src/lib/commerce/referral-v3-settlement-plan";
+import { REGISTRATION_TREE_RULE_V2 } from "../src/lib/commerce/registration-referral-weighting";
+import type { ReferralV3Evidence, ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import {
   resolveReferralMechanismPoolsV3Minor,
   resolveReferralMechanismPoolsV3Tahawy,
 } from "../src/lib/commerce/referral-channel-allocation";
@@ -47,5 +53,106 @@ for (const item of cases) {
     expect(tahawy.horizontalPoolTahawy).toBe(BigInt(item.expectedHorizontal));
     expect((tahawy.transfer?.sourceMechanism ?? null)).toBe(item.transfer);
     expect(tahawy.verticalPoolTahawy + tahawy.horizontalPoolTahawy).toBe(20n);
+  });
+}
+
+
+function pathEvidence(
+  state: State,
+  orderId: string,
+  subjectId: string,
+  source: string,
+  beneficiaryIds: string[],
+  evidenceId: string,
+): ReferralV3Evidence {
+  return state === "unverified"
+    ? {
+        state, orderId, subjectId, source, evidenceIds: [evidenceId],
+        beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false,
+      }
+    : {
+        state, orderId, subjectId, source,
+        evidenceIds: [evidenceId], beneficiaryIds,
+        snapshotDigest: "a".repeat(64), authoritativeComplete: true,
+      };
+}
+
+function plannerEvidence(vertical: State, horizontal: State): ReferralV3OrderEvidence {
+  const orderId = "matrix-order";
+  const merchantId = "matrix-merchant";
+  const customerId = "matrix-customer";
+  const verticalMerchantState = vertical === "verified_present" ? "verified_present" : vertical;
+  const verticalCustomerState = vertical === "verified_present" ? "verified_present" : vertical;
+  return {
+    orderId, merchantId, customerId,
+    verticalMerchant: pathEvidence(
+      verticalMerchantState, orderId, merchantId,
+      "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      verticalMerchantState === "verified_present" ? ["merchant-parent"] : [],
+      "merchant-edge-query",
+    ),
+    verticalCustomer: pathEvidence(
+      verticalCustomerState, orderId, customerId,
+      "referral_tree_edges.role_bound.customer.fulfilled_order",
+      verticalCustomerState === "verified_present" ? ["customer-parent"] : [],
+      "customer-edge-query",
+    ),
+    horizontalMerchant: pathEvidence(
+      horizontal, orderId, merchantId,
+      "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      horizontal === "verified_present" ? ["prior-merchant-a", "prior-merchant-b"] : [],
+      "horizontal-route-query",
+    ),
+  };
+}
+
+const expectedLines: Record<string, {
+  reward: number; surplus: number; held: number; transfer: "vertical" | "horizontal" | null;
+}> = {
+  "verified_present|verified_present": { reward: 20, surplus: 0, held: 0, transfer: null },
+  "verified_present|verified_absent": { reward: 20, surplus: 0, held: 0, transfer: "horizontal" },
+  "verified_present|unverified": { reward: 10, surplus: 0, held: 10, transfer: null },
+  "verified_absent|verified_present": { reward: 20, surplus: 0, held: 0, transfer: "vertical" },
+  "verified_absent|verified_absent": { reward: 0, surplus: 20, held: 0, transfer: null },
+  "verified_absent|unverified": { reward: 0, surplus: 0, held: 20, transfer: "vertical" },
+  "unverified|verified_present": { reward: 10, surplus: 0, held: 10, transfer: null },
+  "unverified|verified_absent": { reward: 0, surplus: 0, held: 20, transfer: "horizontal" },
+  "unverified|unverified": { reward: 0, surplus: 0, held: 20, transfer: null },
+};
+
+for (const item of cases) {
+  test(`full minor and TAHAWY planner conserves dispositions for vertical=${item.vertical}, horizontal=${item.horizontal}`, () => {
+    const orderEvidence = plannerEvidence(item.vertical, item.horizontal);
+    const verticalMerchantRecipients = item.vertical === "verified_present" ? [{ id: "merchant-parent", depthFromRoot: 0 }] : [];
+    const verticalCustomerRecipients = item.vertical === "verified_present" ? [{ id: "customer-parent", depthFromRoot: 0 }] : [];
+    const horizontalMerchantRecipients = item.horizontal === "verified_present"
+      ? [{ id: "prior-merchant-a" }, { id: "prior-merchant-b" }] : [];
+    const expected = expectedLines[`${item.vertical}|${item.horizontal}`];
+    const minor = buildReferralV3SettlementPlan({
+      orderEvidence, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+      verticalMerchantRecipients, verticalCustomerRecipients, horizontalMerchantRecipients,
+      verticalPoolMinor: 10, horizontalPoolMinor: 10,
+    });
+    const sum = (disposition: "reward" | "budget_surplus" | "held") =>
+      minor.lines.filter((line) => line.disposition === disposition).reduce((total, line) => total + line.amountMinor, 0);
+    expect(sum("reward")).toBe(expected.reward);
+    expect(sum("budget_surplus")).toBe(expected.surplus);
+    expect(sum("held")).toBe(expected.held);
+    expect(minor.poolTransfers[0]?.sourceMechanism ?? null).toBe(expected.transfer);
+    expect(minor.totalAccountedMinor).toBe(20);
+
+    const tahawy = buildReferralV3SettlementPlanTahawy({
+      orderEvidence, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+      verticalMerchantRecipients, verticalCustomerRecipients, horizontalMerchantRecipients,
+      verticalPoolTahawy: 10n, horizontalPoolTahawy: 10n,
+    });
+    const sumTahawy = (disposition: "reward" | "budget_surplus" | "held") =>
+      tahawy.lines.filter((line) => line.disposition === disposition)
+        .reduce((total, line) => total + BigInt(line.amountTahawy), 0n);
+    expect(sumTahawy("reward")).toBe(BigInt(expected.reward));
+    expect(sumTahawy("budget_surplus")).toBe(BigInt(expected.surplus));
+    expect(sumTahawy("held")).toBe(BigInt(expected.held));
+    expect(tahawy.poolTransfers[0]?.sourceMechanism ?? null).toBe(expected.transfer);
+    expect(tahawy.totalAccountedTahawy).toBe("20");
   });
 }
