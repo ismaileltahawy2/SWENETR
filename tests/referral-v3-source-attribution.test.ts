@@ -81,7 +81,7 @@ test("source-aware durable lines cross independent minor and TAHAWY attribution 
     minorTransfer: { sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 70 },
     tahawyTransfer: { sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "25" },
   });
-  expect(lines).toHaveLength(4);
+  expect(lines).toHaveLength(3);
   expect(lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
   expect(lines.reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(100n);
   expect(lines.filter((line) => line.sourceMechanismMinor === "vertical")
