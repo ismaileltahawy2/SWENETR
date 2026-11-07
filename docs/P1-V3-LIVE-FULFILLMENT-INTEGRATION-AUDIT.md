@@ -643,3 +643,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `f543a8c45d6810a7fd19
 Wrapped the handler's initial shared V3 preflight load in an explicit failure boundary. An exception while reading merchant ancestry, customer ancestry, or horizontal route evidence now returns a controlled fulfillment rejection before allocation statements are executed; it cannot escape as an unhandled server-function error or silently fall back to the V2 batch while the V3 opt-in is enabled.
 
 CircleCI `ci/circleci: verify` passed on exact source head `7808c1fad48499aa1e1c7be26d7e0f95e10c999f`. The V3 binding remains optional and default-off; no environment configuration was changed.
+
+### Shared V3 planner now has end-to-end coverage for both route states — 2026-11-07
+
+The same `buildReferralV3FulfillmentBatchPlan` used by the opt-in production handler is now exercised by both atomic SQLite integration paths: an authoritative verified-absent horizontal route and a verified-present two-hop route. The tests pass the exact preflight bundle into the planner, confirming that the pool decision, evidence snapshot, and all four guards are built from one consistent set of merchant/customer/route reads rather than independently re-reading those facts. The absent-route case also injects a phantom route after preflight and confirms whole-batch rollback; the present-route case mutates a persisted hop's route status and confirms the same rollback property.
+
+CircleCI `ci/circleci: verify` passed on exact source head `60edfa3e6aa1e274aea952c2bba78c3b86d163ad`. The production server-function branch is still not exercised in a deployed Worker/D1 runtime, and the opt-in binding has not been enabled.
