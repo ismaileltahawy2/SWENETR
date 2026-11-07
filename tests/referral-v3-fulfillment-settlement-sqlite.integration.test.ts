@@ -9,6 +9,11 @@ import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/r
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { buildReferralV3RoleAncestryBatchGuard } from "../src/lib/commerce/referral-v3-ancestry-batch-guard";
+import { buildReferralV3HorizontalRouteBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-route-batch-guard";
+import { buildReferralV3HorizontalEligibilityBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-eligibility-batch-guard";
+import { buildReferralV3TerminalInvariantBatchGuard } from "../src/lib/commerce/referral-v3-terminal-invariant-batch-guard";
+import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
 
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
@@ -35,8 +40,9 @@ function createDatabase() {
       status TEXT NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
       referral_channel_rule_version TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
       referral_tree_share_minor INTEGER NOT NULL, transaction_referral_share_minor INTEGER NOT NULL,
-      referral_share_minor INTEGER NOT NULL, referral_tree_share_tahawy TEXT,
-      transaction_referral_share_tahawy TEXT, horizontal_referral_rule_version TEXT NOT NULL,
+      referral_share_minor INTEGER NOT NULL, project_share_tahawy TEXT, referral_tree_share_tahawy TEXT,
+      transaction_referral_share_tahawy TEXT, association_share_tahawy TEXT,
+      horizontal_referral_rule_version TEXT NOT NULL,
       horizontal_referral_eligibility_snapshot TEXT,
       horizontal_referral_eligibility_snapshot_sha256 TEXT
     );
@@ -68,7 +74,26 @@ function createDatabase() {
       path_snapshot_sha256 TEXT, path_snapshot_json TEXT
     );
     CREATE TABLE stockout_route_chain_events (
-      id TEXT PRIMARY KEY, order_id TEXT, journey_id TEXT, to_status TEXT
+      id TEXT PRIMARY KEY, order_id TEXT, journey_id TEXT, from_status TEXT, to_status TEXT
+    );
+    CREATE TABLE order_events (
+      id TEXT PRIMARY KEY, order_id TEXT, event_type TEXT NOT NULL, note TEXT, actor_user_id TEXT
+    );
+    CREATE TABLE products (
+      id TEXT PRIMARY KEY, owner_id TEXT, canonical_product_id TEXT
+    );
+    CREATE TABLE canonical_product_identities (
+      id TEXT PRIMARY KEY, verification_status TEXT NOT NULL
+    );
+    CREATE TABLE stockout_referral_routes (
+      id TEXT PRIMARY KEY, original_product_id TEXT, original_merchant_id TEXT,
+      receiving_product_id TEXT, receiving_merchant_id TEXT, canonical_product_id TEXT,
+      manufacturing_year TEXT, route_status TEXT
+    );
+    CREATE TABLE commission_component_accruals (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
+      component_key TEXT NOT NULL, amount_tahawy TEXT NOT NULL, currency TEXT NOT NULL,
+      rule_version TEXT NOT NULL, status TEXT NOT NULL, idempotency_key TEXT NOT NULL
     );
     CREATE TABLE stockout_route_fulfilled_evidence (
       id TEXT PRIMARY KEY, order_id TEXT, allocation_id TEXT, journey_id TEXT,
@@ -465,13 +490,13 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
     sqlite.query(`
       INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
-      VALUES ('order-a','accepted','merchant-a','customer-a','product-a',NULL)
+      VALUES ('order-a','accepted','merchant-a','customer-a','product-a','canonical-product')
     `).run();
     const db = createD1Adapter(sqlite);
 
     const eligibilitySnapshot = JSON.stringify({
       policyVersion: HORIZONTAL_RULE,
-      canonicalProductId: null,
+      canonicalProductId: "canonical-product",
       executingMerchantId: "merchant-a",
       decisions: [],
     });
@@ -480,10 +505,11 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       INSERT INTO commission_allocations(
         id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
         referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
-        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,
+        horizontal_referral_rule_version,
         horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
       ) VALUES (? ,?,'pending','EGP','commission-split-v2-50-20-20-10',
-        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'5000','1000','500','3500',?,?,?)
     `;
     const allocationValues = [
       "allocation-a", "order-a", TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest,
@@ -553,7 +579,49 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     expect(evidenceSnapshot).not.toBeNull();
     if (!evidenceSnapshot) throw new Error("Expected a valid V3 post-transition evidence snapshot plan");
 
+    const horizontalPreflight = await loadReferralV3HorizontalMerchantPreflight(
+      db as never, "order-a", "merchant-a",
+    );
+    expect(horizontalPreflight.evidence.state).toBe("verified_absent");
+    const ancestryGuard = buildReferralV3RoleAncestryBatchGuard(db as never, {
+      orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      actorId: "merchant-a", guardId: "ancestry-guard-a",
+      merchant: { role: "merchant", subjectId: "merchant-a", result: merchantAncestry },
+      customer: { role: "customer", subjectId: "customer-a", result: customerAncestry },
+    });
+    const horizontalRouteGuard = buildReferralV3HorizontalRouteBatchGuard(db as never, {
+      orderId: "order-a", executingMerchantId: "merchant-a", productId: "product-a",
+      canonicalProductId: "canonical-product", actorId: "merchant-a",
+      guardId: "horizontal-route-guard-a", fulfilledEventId: "fulfilled-event-a",
+      fulfilledEvidenceId: "fulfilled-evidence-a", allocationId: "allocation-a",
+      preflight: horizontalPreflight,
+    });
+    const horizontalEligibilityGuard = buildReferralV3HorizontalEligibilityBatchGuard(db as never, {
+      orderId: "order-a", allocationId: "allocation-a", executingMerchantId: "merchant-a",
+      canonicalProductId: "canonical-product", actorId: "merchant-a",
+      guardId: "horizontal-eligibility-guard-a", snapshotJson: eligibilitySnapshot,
+      snapshotSha256: eligibilityDigest, policyVersion: HORIZONTAL_RULE,
+      preflight: horizontalPreflight, decisions: [],
+    });
+    const terminalInvariantGuard = buildReferralV3TerminalInvariantBatchGuard(db as never, {
+      orderId: "order-a", allocationId: "allocation-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a",
+      evidenceSnapshotId: "referral-v3-evidence:allocation-a",
+      merchantId: "merchant-a", customerId: "customer-a",
+      guardId: "terminal-invariant-guard-a", actorId: "merchant-a",
+    });
+    expect([ancestryGuard, horizontalRouteGuard, horizontalEligibilityGuard, terminalInvariantGuard])
+      .not.toContain(null);
     const statement = (sql: string, values: unknown[] = []) => db.prepare(sql).bind(...values);
+    const componentRows = [
+      ["project", "5000"], ["referral_tree", "1000"],
+      ["transaction_referral", "500"], ["association", "3500"],
+    ] as const;
+    const componentStatements = componentRows.map(([component, amount]) => statement(
+      "INSERT INTO commission_component_accruals(id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,'held',?)",
+      ["accrual-" + component, "allocation-a", "order-a", component, amount,
+        "EGP", "commission-split-v2-50-20-20-10", "commission:allocation-a:" + component],
+    ));
     const batch = buildReferralV3AtomicFulfillmentBatch(db as never, {
       allocationInsert: {
         sql: allocationInsertSql,
@@ -566,6 +634,7 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
           "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
           ["reserve-a", "allocation-a", "referral", 150, "held_for_review", "reserved"],
         ),
+        ...componentStatements,
       ],
       fulfillmentTransition: statement(
         "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
@@ -573,10 +642,10 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       postTransitionStatements: [],
       evidenceSnapshot,
       batchGuards: {
-        verticalAncestry: statement("SELECT 1"),
-        horizontalRoute: statement("SELECT 1"),
-        horizontalEligibility: statement("SELECT 1"),
-        terminalInvariant: statement("SELECT 1"),
+        verticalAncestry: ancestryGuard!,
+        horizontalRoute: horizontalRouteGuard!,
+        horizontalEligibility: horizontalEligibilityGuard!,
+        terminalInvariant: terminalInvariantGuard!,
       },
     } as never);
     expect(batch).not.toBeNull();
