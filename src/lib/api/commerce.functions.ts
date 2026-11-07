@@ -1069,7 +1069,13 @@ async function loadOrderReferralChannelAvailability(
         || rows[index-1]?.receiving_merchant_id!==hop.original_merchant_id
         || rows[index-1]?.canonical_product_id!==hop.canonical_product_id
         || rows[index-1]?.manufacturing_year!==hop.manufacturing_year))) {
-    return {treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false};
+    return {
+      treeAvailable,transactionAvailable:false,evidenceVerified:false,routeValid:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
   }
   try {
     const journeyHops: StockoutJourneyHopAttributionInput[] = rows.map(hop=>({
