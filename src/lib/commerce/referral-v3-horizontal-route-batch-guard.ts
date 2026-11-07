@@ -37,7 +37,9 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     actorId, guardId, fulfilledEventId, fulfilledEvidenceId, allocationId].every(clean)
     || preflight.evidence.orderId !== orderId
     || preflight.evidence.subjectId !== executingMerchantId
+    || preflight.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
     || !preflight.evidence.authoritativeComplete
+    || !/^[0-9a-f]{64}$/.test(preflight.evidence.snapshotDigest ?? "")
     || preflight.evidence.state === "unverified") return null;
 
   const absent = preflight.evidence.state === "verified_absent";
@@ -49,6 +51,8 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     if (preflight.journeyId !== null || preflight.pathSnapshotJson !== null
       || preflight.pathSnapshotSha256 !== null || preflight.hops.length !== 0
       || preflight.recipientIdsInJourneyOrder.length !== 0
+      || !Array.isArray(preflight.evidence.beneficiaryIds)
+      || preflight.evidence.beneficiaryIds.length !== 0
       || evidenceIds.length !== 1
       || evidenceIds[0] !== `stockout-route-preflight:${orderId}`) return null;
   } else {
