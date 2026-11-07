@@ -28,6 +28,7 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontal
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
+import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -1215,8 +1216,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
         const replayAllocation = await db.prepare(
-          "SELECT id,referral_channel_rule_version,referral_tree_rule_version FROM commission_allocations WHERE order_id=?",
-        ).bind(order.id).first<{id:string;referral_channel_rule_version:string;referral_tree_rule_version:RegistrationTreeRuleVersion}>();
+          "SELECT id,referral_channel_rule_version,referral_tree_rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot_sha256 FROM commission_allocations WHERE order_id=?",
+        ).bind(order.id).first<{
+          id:string;referral_channel_rule_version:string;referral_tree_rule_version:RegistrationTreeRuleVersion;
+          referral_tree_share_minor:number;transaction_referral_share_minor:number;
+          referral_tree_share_tahawy:string;transaction_referral_share_tahawy:string;
+          horizontal_referral_rule_version:string|null;horizontal_referral_eligibility_snapshot_sha256:string|null;
+        }>();
         if (!replayAllocation || ![
           REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
         ].includes(replayAllocation.referral_channel_rule_version)
@@ -1229,24 +1235,71 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (!channelAvailability.routeValid) {
           return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
         }
-        const versionedChannelAvailability = {
-          ...channelAvailability,
-          evidenceVerified:channelAvailability.evidenceVerified
-            && replayAllocation.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2,
-        };
-        const expected = {
-          ...baseExpected,
-          ...resolveReferralChannelMinorShares(
-            baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,versionedChannelAvailability,
-          ),
-        };
         const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
-        const expectedTahawy = {
-          ...baseExpectedTahawy,
-          ...resolveReferralChannelTahawyShares(
-            baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,versionedChannelAvailability,
-          ),
-        };
+        const v3Enrollment = await db.prepare(
+          "SELECT policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256 FROM commission_referral_v3_policy_enrollments WHERE allocation_id=? AND order_id=? LIMIT 1",
+        ).bind(replayAllocation.id,order.id).first<{
+          policy_version:string;currency:string;vertical_source_pool_minor:number;horizontal_source_pool_minor:number;
+          vertical_source_pool_tahawy:string;horizontal_source_pool_tahawy:string;tree_weighting_rule_version:string;
+          horizontal_referral_rule_version:string;horizontal_eligibility_snapshot_sha256:string;
+        }>();
+        let expected: typeof baseExpected;
+        let expectedTahawy: typeof baseExpectedTahawy;
+        if (v3Enrollment) {
+          const v3Pools = resolveReferralV3ReplaySourcePools(v3Enrollment, {
+            currency: order.currency,
+            treeWeightingRuleVersion: order.referral_tree_rule_version,
+            verticalSourcePoolMinor: baseExpected.referralTreeShareMinor,
+            horizontalSourcePoolMinor: baseExpected.transactionReferralShareMinor,
+            verticalSourcePoolTahawy: baseExpectedTahawy.referralTreeTahawy.toString(),
+            horizontalSourcePoolTahawy: baseExpectedTahawy.transactionReferralTahawy.toString(),
+            horizontalReferralRuleVersion: replayAllocation.horizontal_referral_rule_version ?? "",
+            horizontalEligibilitySnapshotSha256: replayAllocation.horizontal_referral_eligibility_snapshot_sha256 ?? "",
+          });
+          if (!v3Pools
+            || replayAllocation.referral_tree_share_minor !== v3Pools.referralTreeShareMinor
+            || replayAllocation.transaction_referral_share_minor !== v3Pools.transactionReferralShareMinor
+            || replayAllocation.referral_tree_share_tahawy !== v3Pools.referralTreeShareTahawy
+            || replayAllocation.transaction_referral_share_tahawy !== v3Pools.transactionReferralShareTahawy) {
+            return { ok:false as const, message:"لقطة مصادر V3 لا تطابق توزيع العمولة الأصلي؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+          }
+          const evidenceSnapshots = await db.prepare(
+            "SELECT id FROM commission_referral_v3_evidence_snapshots WHERE enrollment_id=? AND allocation_id=? AND order_id=? LIMIT 2",
+          ).bind("referral-v3-enrollment:" + replayAllocation.id, replayAllocation.id, order.id)
+            .all<{id:string}>();
+          const evidenceRows = evidenceSnapshots.results ?? [];
+          if (evidenceRows.length !== 1 || evidenceRows[0]?.id !== "referral-v3-evidence:" + replayAllocation.id) {
+            return { ok:false as const, message:"دليل التسوية المحفوظ لمسار V3 غير مكتمل؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+          }
+          expected = {
+            ...baseExpected,
+            referralTreeShareMinor: v3Pools.referralTreeShareMinor,
+            transactionReferralShareMinor: v3Pools.transactionReferralShareMinor,
+          };
+          expectedTahawy = {
+            ...baseExpectedTahawy,
+            referralTreeTahawy: BigInt(v3Pools.referralTreeShareTahawy),
+            transactionReferralTahawy: BigInt(v3Pools.transactionReferralShareTahawy),
+          };
+        } else {
+          const versionedChannelAvailability = {
+            ...channelAvailability,
+            evidenceVerified:channelAvailability.evidenceVerified
+              && replayAllocation.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2,
+          };
+          expected = {
+            ...baseExpected,
+            ...resolveReferralChannelMinorShares(
+              baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,versionedChannelAvailability,
+            ),
+          };
+          expectedTahawy = {
+            ...baseExpectedTahawy,
+            ...resolveReferralChannelTahawyShares(
+              baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,versionedChannelAvailability,
+            ),
+          };
+        }
         const replay = await db.prepare(`
           SELECT o.id
           FROM orders o
