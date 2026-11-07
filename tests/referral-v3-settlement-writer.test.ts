@@ -128,6 +128,45 @@ function createDatabase(options: {
 
 
 
+
+test("TAHAWY-only hold SQL guard rejects incomplete source-pool reservation", () => {
+  const sqlite = createDatabase({ verticalMinor: 0, horizontalMinor: 0 });
+  try {
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_tahawy_holds(
+        id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+        vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,
+        idempotency_key,status
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,'preparing')
+    `).run(
+      "referral-v3-tahawy-hold:allocation-a","enrollment-a","evidence-a",
+      "allocation-a","order-a",POLICY,"1000","1000","d".repeat(64),
+      "referral-v3-tahawy-hold:allocation-a",
+    );
+
+    expect(() => sqlite.query(`
+      UPDATE commission_referral_v3_tahawy_holds
+      SET status='held',held_at=datetime('now')
+      WHERE id='referral-v3-tahawy-hold:allocation-a'
+    `).run()).toThrow(/exact vertical and horizontal source-pool reservation/);
+    expect(sqlite.query(
+      "SELECT status FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({ status: "preparing" });
+
+    expect(() => sqlite.query(`
+      INSERT INTO commission_referral_v3_tahawy_hold_lines(
+        id,hold_id,source_mechanism,amount_tahawy,idempotency_key
+      ) VALUES (?,?,?,?,?)
+    `).run(
+      "referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical",
+      "referral-v3-tahawy-hold:allocation-a","vertical","999",
+      "referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical",
+    )).toThrow(/exact positive immutable source pool/);
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("cash-backed mixed-unit V3 settlement references its independent TAHAWY hold", async () => {
   const sqlite = createDatabase();
   try {
