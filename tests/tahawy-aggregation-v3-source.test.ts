@@ -34,7 +34,7 @@ function database() {
     );
     CREATE TABLE commission_referral_v3_settlements (
       id TEXT PRIMARY KEY, allocation_id TEXT, order_id TEXT, currency TEXT,
-      reserve_id TEXT, status TEXT, vertical_source_pool_minor INTEGER,
+      reserve_id TEXT NOT NULL REFERENCES commission_reserves(id), status TEXT, vertical_source_pool_minor INTEGER,
       horizontal_source_pool_minor INTEGER
     );
     CREATE TABLE commission_referral_v3_settlement_lines (
@@ -248,6 +248,9 @@ test("a claimed V3 TAHAWY source locks its exact referral reserve against releas
     expect(() => db.query(
       "UPDATE commission_reserves SET allocation_id='allocation-other' WHERE id='reserve-v3'",
     ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET id='reserve-other' WHERE id='reserve-v3'",
+    ).run()).toThrow(/FOREIGN KEY constraint failed/);
     expect(() => db.query(
       "DELETE FROM commission_reserves WHERE id='reserve-v3'",
     ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
