@@ -22,6 +22,7 @@ function createEvidenceDb(options: {
   failQuery?: boolean;
   insufficientSales?: boolean;
   omitEligibilityDecision?: boolean;
+  wrongEligibilityProduct?: boolean;
 } = {}): ReferralV3HorizontalMerchantDb {
   return {
     prepare(sql: string) {
@@ -50,7 +51,7 @@ function createEvidenceDb(options: {
             }] : [];
             const snapshot = JSON.stringify({
               policyVersion: "horizontal-referral-eligibility-v1",
-              canonicalProductId: "canonical-product",
+              canonicalProductId: options.wrongEligibilityProduct ? "canonical-other" : "canonical-product",
               executingMerchantId: "merchant-executor",
               decisions,
             });
@@ -301,4 +302,14 @@ test("missing persisted horizontal eligibility decisions remain unverified", asy
     "order-fulfilled", "allocation-1", "merchant-executor",
   );
   expect(result.evidence.state).toBe("unverified");
+});
+
+
+test("horizontal eligibility snapshot for a different product remains unverified", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({ routePresent: true, wrongEligibilityProduct: true }),
+    "order-fulfilled", "allocation-1", "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.recipientIdsInJourneyOrder).toEqual([]);
 });
