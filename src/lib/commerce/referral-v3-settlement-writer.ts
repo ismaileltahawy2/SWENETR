@@ -136,6 +136,17 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     if (transfer.amountMinor !== sourceMinor || transfer.amountTahawy !== sourceTahawy) {
       throw new TypeError("V3 transfer must move the complete original source pool in both accounting units");
     }
+    const transferredMinor = payload.lines
+      .filter((line) => line.sourceMechanismMinor === transfer.sourceMechanism
+        && line.effectiveMechanism === transfer.destinationMechanism)
+      .reduce((sum, line) => sum + line.amountMinor, 0);
+    const transferredTahawy = payload.lines
+      .filter((line) => line.sourceMechanismTahawy === transfer.sourceMechanism
+        && line.effectiveMechanism === transfer.destinationMechanism)
+      .reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n);
+    if (transferredMinor !== transfer.amountMinor || transferredTahawy !== BigInt(transfer.amountTahawy)) {
+      throw new TypeError("V3 transferred source amounts must be fully represented by destination plan lines in both units");
+    }
   }
 }
 
