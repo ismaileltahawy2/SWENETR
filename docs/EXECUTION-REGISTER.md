@@ -4283,3 +4283,9 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Orchestrator is not connected to the live fulfillment handler and does not reclassify or release reserves.
 - [x] Exact branch head `f6ee62fd78cb4b6a231876b6699623278b350a2d` passed CircleCI `ci/circleci: verify`, including evidence snapshot lost-acknowledgement recovery and all V3 plan writer tests.
 - [ ] Full populated D1 orchestration test and live fulfillment integration remain open.
+
+
+### V3 fulfillment orchestrator guard tests — 2026-11-07
+
+- [x] Added fail-closed tests proving the non-live orchestrator does not write when no V3 enrollment exists and does not query/write on malformed order identity.
+- [ ] A successful populated-D1 orchestration fixture remains open; evidence-reader, snapshot writer, plan writer, and pure planner are currently covered in separate suites.
