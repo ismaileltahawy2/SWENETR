@@ -69,12 +69,12 @@ test("source-aware durable lines cross independent minor and TAHAWY attribution 
   const lines = materializeReferralV3SourceAwareLines({
     orderId: "order-cross",
     minorLines: [
-      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", depthFromRoot: null, amountMinor: 40 },
-      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", depthFromRoot: null, amountMinor: 60 },
+      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", depthFromRoot: null, amountMinor: 40 },
+      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", depthFromRoot: null, amountMinor: 60 },
     ],
     tahawyLines: [
-      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", depthFromRoot: null, amountTahawy: "60" },
-      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", depthFromRoot: null, amountTahawy: "40" },
+      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", depthFromRoot: null, amountTahawy: "60" },
+      { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", depthFromRoot: null, amountTahawy: "40" },
     ],
     minorPools: { vertical: 70, horizontal: 30 },
     tahawyPools: { vertical: 25n, horizontal: 75n },
