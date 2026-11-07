@@ -11,7 +11,7 @@ export type ReferralV3SettlementWriterDb = {
 
 type HeaderRow = {
   id: string; enrollment_id: string; evidence_snapshot_id: string; reserve_id: string;
-  allocation_id: string; order_id: string; policy_version: string; currency: string;
+  tahawy_hold_id: string | null; allocation_id: string; order_id: string; policy_version: string; currency: string;
   vertical_source_pool_minor: number; horizontal_source_pool_minor: number;
   vertical_source_pool_tahawy: string; horizontal_source_pool_tahawy: string;
   plan_json: string; plan_sha256: string; idempotency_key: string; status: string; committed_at: string | null;
@@ -49,6 +49,10 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || !Number.isSafeInteger(header.verticalSourcePoolMinor + header.horizontalSourcePoolMinor)
     || !isCanonicalInteger(header.verticalSourcePoolTahawy)
     || !isCanonicalInteger(header.horizontalSourcePoolTahawy)
+    || header.tahawyHoldId !== (
+      BigInt(header.verticalSourcePoolTahawy) + BigInt(header.horizontalSourcePoolTahawy) > 0n
+        ? `referral-v3-tahawy-hold:${header.allocationId}` : null
+    )
     || !/^[0-9a-f]{64}$/.test(header.planSha256)) {
     throw new TypeError("V3 settlement header payload is malformed");
   }
@@ -59,6 +63,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || plan.ruleVersion !== header.policyVersion || plan.orderId !== header.orderId
     || plan.allocationId !== header.allocationId || plan.enrollmentId !== header.enrollmentId
     || plan.evidenceSnapshotId !== header.evidenceSnapshotId || plan.reserveId !== header.reserveId
+    || plan.tahawyHoldId !== header.tahawyHoldId
     || !/^[0-9a-f]{64}$/.test(String(plan.evidenceSnapshotSha256 ?? ""))
     ) {
     throw new TypeError("V3 settlement plan identity or canonical JSON does not match its header");
@@ -186,13 +191,14 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
 async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3SettlementPersistencePayload) {
   const header = payload.settlement;
   const headers = await db.prepare(
-    "SELECT id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status,committed_at FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
+    "SELECT id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status,committed_at FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
   ).bind(header.idempotencyKey).all<HeaderRow>();
   if (!Array.isArray(headers.results) || headers.results.length !== 1) return null;
   const actualHeader = headers.results[0];
   const expectedHeader = {
     id: header.id, enrollment_id: header.enrollmentId, evidence_snapshot_id: header.evidenceSnapshotId,
-    reserve_id: header.reserveId, allocation_id: header.allocationId, order_id: header.orderId,
+    reserve_id: header.reserveId, tahawy_hold_id: header.tahawyHoldId,
+    allocation_id: header.allocationId, order_id: header.orderId,
     policy_version: header.policyVersion, currency: header.currency,
     vertical_source_pool_minor: header.verticalSourcePoolMinor,
     horizontal_source_pool_minor: header.horizontalSourcePoolMinor,
@@ -204,6 +210,47 @@ async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3Set
   if (!actualHeader || typeof actualHeader.committed_at !== "string" || !actualHeader.committed_at.trim()) return null;
   const { committed_at: _committedAt, ...actualHeaderFacts } = actualHeader;
   if (JSON.stringify(actualHeaderFacts) !== JSON.stringify(expectedHeader)) return null;
+
+  if (header.tahawyHoldId) {
+    const holds = await db.prepare(`
+      SELECT id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+        vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,
+        idempotency_key,status
+      FROM commission_referral_v3_tahawy_holds WHERE id=? LIMIT 2
+    `).bind(header.tahawyHoldId).all<{
+      id: string; enrollment_id: string; evidence_snapshot_id: string; allocation_id: string;
+      order_id: string; policy_version: string; vertical_source_pool_tahawy: string;
+      horizontal_source_pool_tahawy: string; evidence_snapshot_sha256: string;
+      idempotency_key: string; status: string;
+    }>();
+    const expectedHold = {
+      id: header.tahawyHoldId, enrollment_id: header.enrollmentId,
+      evidence_snapshot_id: header.evidenceSnapshotId, allocation_id: header.allocationId,
+      order_id: header.orderId, policy_version: header.policyVersion,
+      vertical_source_pool_tahawy: header.verticalSourcePoolTahawy,
+      horizontal_source_pool_tahawy: header.horizontalSourcePoolTahawy,
+      evidence_snapshot_sha256: JSON.parse(header.planJson).evidenceSnapshotSha256 as string,
+      idempotency_key: header.tahawyHoldId, status: "held",
+    };
+    if (!Array.isArray(holds.results) || holds.results.length !== 1
+      || JSON.stringify(holds.results[0]) !== JSON.stringify(expectedHold)) return null;
+    const holdLines = await db.prepare(`
+      SELECT id,hold_id,source_mechanism,amount_tahawy,idempotency_key
+      FROM commission_referral_v3_tahawy_hold_lines WHERE hold_id=? ORDER BY source_mechanism
+    `).bind(header.tahawyHoldId).all<{
+      id: string; hold_id: string; source_mechanism: string; amount_tahawy: string; idempotency_key: string;
+    }>();
+    const expectedHoldLines = ([
+      ["vertical", header.verticalSourcePoolTahawy],
+      ["horizontal", header.horizontalSourcePoolTahawy],
+    ] as const).filter(([, amount]) => amount !== "0").map(([source, amount]) => {
+      const key = `referral-v3-tahawy-hold-line:${header.tahawyHoldId}:${source}`;
+      return { id: key, hold_id: header.tahawyHoldId, source_mechanism: source, amount_tahawy: amount, idempotency_key: key };
+    }).sort((a, b) => a.source_mechanism.localeCompare(b.source_mechanism));
+    if (JSON.stringify(holdLines.results ?? []) !== JSON.stringify(expectedHoldLines)) return null;
+  } else if (header.verticalSourcePoolTahawy !== "0" || header.horizontalSourcePoolTahawy !== "0") {
+    return null;
+  }
 
   const reserves = await db.prepare(
     "SELECT id,allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id=? LIMIT 2",
@@ -262,14 +309,46 @@ export async function persistReferralV3SettlementPlan(
 
     const statements: D1Statement[] = [];
     const header = payload.settlement;
+    if (header.tahawyHoldId) {
+      statements.push(db.prepare(`
+        INSERT INTO commission_referral_v3_tahawy_holds(
+          id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+          vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,
+          idempotency_key,status
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,'preparing')
+      `).bind(
+        header.tahawyHoldId, header.enrollmentId, header.evidenceSnapshotId,
+        header.allocationId, header.orderId, header.policyVersion,
+        header.verticalSourcePoolTahawy, header.horizontalSourcePoolTahawy,
+        JSON.parse(header.planJson).evidenceSnapshotSha256,
+        header.tahawyHoldId,
+      ));
+      for (const [source, amount] of [
+        ["vertical", header.verticalSourcePoolTahawy],
+        ["horizontal", header.horizontalSourcePoolTahawy],
+      ] as const) {
+        if (amount === "0") continue;
+        const key = `referral-v3-tahawy-hold-line:${header.tahawyHoldId}:${source}`;
+        statements.push(db.prepare(`
+          INSERT INTO commission_referral_v3_tahawy_hold_lines(
+            id,hold_id,source_mechanism,amount_tahawy,idempotency_key
+          ) VALUES (?,?,?,?,?)
+        `).bind(key, header.tahawyHoldId, source, amount, key));
+      }
+      statements.push(db.prepare(`
+        UPDATE commission_referral_v3_tahawy_holds
+        SET status='held',held_at=datetime('now')
+        WHERE id=? AND status='preparing'
+      `).bind(header.tahawyHoldId));
+    }
     statements.push(db.prepare(`
       INSERT INTO commission_referral_v3_settlements(
-        id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
+        id,enrollment_id,evidence_snapshot_id,reserve_id,tahawy_hold_id,allocation_id,order_id,policy_version,currency,
         vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
         horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
     `).bind(
-      header.id, header.enrollmentId, header.evidenceSnapshotId, header.reserveId,
+      header.id, header.enrollmentId, header.evidenceSnapshotId, header.reserveId, header.tahawyHoldId,
       header.allocationId, header.orderId, header.policyVersion, header.currency,
       header.verticalSourcePoolMinor, header.horizontalSourcePoolMinor,
       header.verticalSourcePoolTahawy, header.horizontalSourcePoolTahawy,
