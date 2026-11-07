@@ -71,8 +71,10 @@ export function buildReferralV3RoleAncestryBatchGuard(
         || edge.childRoleAtCreation !== path.role
         || edge.id !== path.result.edgeIdsRootToLeaf[index]
         || edge.parentUserId !== path.result.beneficiaryIdsRootToLeaf[index]
-        || (index === 0 ? edge.childUserId !== path.subjectId
-          : edge.parentUserId !== edgeFactsRootToLeaf[index - 1]?.childUserId))
+        || (index > 0
+          && edge.parentUserId !== edgeFactsRootToLeaf[index - 1]?.childUserId))
+      || (edgeFactsRootToLeaf.length > 0
+        && edgeFactsRootToLeaf[edgeFactsRootToLeaf.length - 1]?.childUserId !== path.subjectId)
       || new Set(edgeFactsRootToLeaf.map((edge) => edge.id)).size !== edgeFactsRootToLeaf.length
       || new Set(edgeFactsRootToLeaf.map((edge) => edge.childUserId)).size !== edgeFactsRootToLeaf.length
       || JSON.stringify(path.result.ruleVersions)
