@@ -4385,3 +4385,15 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [ ] Run the full test, lint, and type-check workflow on the resulting exact source head; do not mark implementation complete before evidence exists.
 
 The V3 subsystem remains non-live for fulfillment until every unchecked item above is completed. No reserve release or payout is authorized by this work.
+
+
+### Atomic-batch feasibility review — 2026-11-07
+
+- [x] Verified migration 0166 lifecycle guards: enrollment must be inserted while the order is accepted and allocation pending; evidence snapshot must be inserted after the order becomes fulfilled.
+- [x] Verified the current live fulfillment batch already has an ordered allocation → fulfillment transition sequence where those two inserts could be placed.
+- [x] Identified that both existing V3 writers open their own batches and therefore cannot be nested into the live batch.
+- [x] Identified the TOCTOU hazard: the fulfilled-evidence reader cannot be safely used as a pre-commit read, and a post-commit mismatch cannot roll back fulfillment.
+- [ ] Extract transaction-composable statement builders and implement same-batch SQL guards that abort on missing/mismatched enrollment or evidence snapshot.
+- [ ] Prove the runtime's batch abort semantics for every fail-closed guard, then add success, mismatch rollback, retries, concurrency, and reserve-preservation tests.
+
+This is an architecture/source audit only; the live V3 fulfillment path remains unimplemented and inactive.
