@@ -3580,3 +3580,18 @@ Audit update commit: `04f603b54c29e7dfadf8277b199bf968468c9cec`.
 This execution-register update requires exact-head CircleCI verification.
 
 No code, test, dependency, secret, schema, migration, production provider, or deployment was changed.
+
+
+### Existing EGP product/order writer guard cross-check — 2026-11-07
+
+- [x] Inspected active-branch `src/lib/api/commerce.functions.ts`.
+- [x] Confirmed `createProduct` persists EGP as a literal and converts price with two minor digits.
+- [x] Confirmed `placeOrder` rejects non-EGP product currency before commission arithmetic and the stock-reservation/order-write section.
+- [x] Recorded that these are transaction-currency controls and must remain independent from any read-only display quote.
+- [ ] Database migration and populated-DB enforcement audit — not completed in this source-only pass.
+- [ ] Dedicated CBE Worker direct-GET diagnostic and fixture parser tests — not implemented or run.
+
+Audit update commit: `d1c897594052230619ab985fa6a159f75dac71a0`.
+This execution-register update requires exact-head CircleCI verification.
+
+No product/order/commission code, schema, migration, test, dependency, or deployment was changed.
