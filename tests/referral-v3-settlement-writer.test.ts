@@ -2,6 +2,11 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildReferralV3SettlementPersistencePayload } from "../src/lib/commerce/referral-v3-settlement-persistence-payload";
+import {
+  buildReferralV3SettlementPlan,
+  buildReferralV3SettlementPlanTahawy,
+} from "../src/lib/commerce/referral-v3-settlement-plan";
+
 import { persistReferralV3SettlementPlan } from "../src/lib/commerce/referral-v3-settlement-writer";
 import { enrollAcceptedAllocationInReferralV3 } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { persistReferralV3EvidenceSnapshot } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
@@ -793,6 +798,86 @@ test("zero minor-unit referral pools stay outside V3 enrollment and its reserve-
       0,0,"0","0",TREE_RULE,HORIZONTAL_RULE,"a".repeat(64),
       "referral-v3-enrollment:allocation-a",
     )).toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("V3 writer persists TAHAWY-only source lines when minor-unit pool is zero", async () => {
+  const sqlite = createDatabase({
+    verticalMinor: 0,
+    horizontalMinor: 100,
+    verticalTahawy: "9",
+    horizontalTahawy: "0",
+  });
+  try {
+    const absent = (subjectId: string, source: string, evidenceId: string) => ({
+      state: "verified_absent" as const,
+      orderId: "order-a",
+      subjectId,
+      source,
+      evidenceIds: [evidenceId],
+      beneficiaryIds: [],
+      snapshotDigest: "b".repeat(64),
+      authoritativeComplete: true as const,
+    });
+    const orderEvidence = validateReferralV3OrderEvidence({
+      orderId: "order-a",
+      merchantId: "merchant-a",
+      customerId: "customer-a",
+      verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "merchant-ancestry-query"),
+      verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "customer-ancestry-query"),
+      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "horizontal-route-query"),
+    });
+    const minorPools = { vertical: 0, horizontal: 100 };
+    const tahawyPools = { vertical: 9n, horizontal: 0n };
+    const minorPlan = buildReferralV3SettlementPlan({
+      orderEvidence,
+      treeWeightingRuleVersion: TREE_RULE,
+      verticalMerchantRecipients: [],
+      verticalCustomerRecipients: [],
+      horizontalMerchantRecipients: [],
+      verticalPoolMinor: minorPools.vertical,
+      horizontalPoolMinor: minorPools.horizontal,
+    });
+    const tahawyPlan = buildReferralV3SettlementPlanTahawy({
+      orderEvidence,
+      treeWeightingRuleVersion: TREE_RULE,
+      verticalMerchantRecipients: [],
+      verticalCustomerRecipients: [],
+      horizontalMerchantRecipients: [],
+      verticalPoolTahawy: tahawyPools.vertical,
+      horizontalPoolTahawy: tahawyPools.horizontal,
+    });
+    const payload = await buildReferralV3SettlementPersistencePayload({
+      settlementId: "referral-v3-settlement:allocation-a",
+      enrollmentId: "referral-v3-enrollment:allocation-a",
+      evidenceSnapshotId: "referral-v3-evidence:allocation-a",
+      evidenceSnapshotSha256: "d".repeat(64),
+      reserveId: "reserve-a",
+      allocationId: "allocation-a",
+      orderId: "order-a",
+      currency: "EGP",
+      policyVersion: POLICY,
+      treeWeightingRuleVersion: TREE_RULE,
+      minorPools,
+      tahawyPools,
+      minorPlan,
+      tahawyPlan,
+    });
+
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 0 });
+    const lines = sqlite.query(
+      "SELECT effective_mechanism,amount_minor,amount_tahawy FROM commission_referral_v3_settlement_lines ORDER BY effective_mechanism",
+    ).all();
+    expect(lines).toEqual([
+      { effective_mechanism: "horizontal", amount_minor: 100, amount_tahawy: "0" },
+      { effective_mechanism: "vertical", amount_minor: 0, amount_tahawy: "9" },
+    ]);
+    expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved", amount_minor: 100 });
   } finally {
     sqlite.close();
   }
