@@ -3814,3 +3814,10 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [x] Added focused tests for in-window dates, exact boundary, future/impossible dates, and invalid thresholds. Full CircleCI passed on exact commit `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`.
 - [ ] No default freshness threshold is selected. Weekend/official-holiday treatment is not inferred. The helper is not wired into any customer-facing provider or product display.
 
+
+
+### Exact-head CI anomaly after CBE freshness helper — 2026-11-07
+
+- The focused CBE freshness helper/test checkpoint `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7` passed `ci/circleci: verify`.
+- The later active-branch commit `7ca6bc786265908b9657ed74a670f0c6401ef95c` reports CircleCI failure. A GitHub commit comparison against `d289...` shows only documentation files differ; the freshness helper and test file blobs are identical. The connected status exposes no failing-step detail, and the CircleCI run page is not accessible through the current read-only connection. Do not attribute this failure to the freshness helper or declare the current branch green without inspecting the CircleCI log or obtaining a new exact-head successful run.
+- No application/runtime code or test content changed between those two checkpoints; the unresolved status is retained explicitly rather than hidden.
