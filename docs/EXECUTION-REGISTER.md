@@ -3904,7 +3904,7 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 ### Immutable registration-tree weighting snapshots — 2026-11-07
 
 - [x] Added migration `0161_registration_tree_weighting_version_snapshots.sql`; all pre-existing orders, allocations, tree rewards, and settlement headers are backfilled to historical v1; new inserts default to approved v2.
-- [x] Added database guards freezing each version and enforcing order → allocation → tree reward / settlement version equality. Allocation, reward, and settlement columns default to historical v1 so stale writers that omit the version are rejected against new v2 orders.
+- [x] Added database guards freezing each version and enforcing order → allocation → tree reward / settlement version equality. All version columns default to historical v1; current code explicitly writes v2. Legacy workers can continue v1 orders, but cannot process a v2 order without copying its version.
 - [x] Order placement explicitly snapshots v2; fulfillment copies the exact order version into the allocation.
 - [x] Fulfillment replay verifies order/allocation version equality and refuses to reinterpret a mismatch.
 - [x] Owner-only referral settlement preview dispatches using the stored version; reward materialization and settlement header persist it; read-back compares it.
