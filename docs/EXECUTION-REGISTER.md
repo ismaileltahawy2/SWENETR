@@ -3954,3 +3954,15 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Applies to any stock-exhausted merchant, whether route origin or a prior merchant in the persisted route. The final executing merchant remains excluded under the existing horizontal reward rule.
 - [ ] Implementation gate: inspect authoritative inventory-restock events and the existing horizontal beneficiary resolver; model the post-stockout counter by merchant + exact canonical product + stock episode, with order/allocation/route-bound idempotency.
 - [ ] Add tests for three-sale qualification, three post-stockout entitlements, fourth-entitlement rejection, restock reset, second stockout, shared canonical identity across listings, and fulfilled replay. Do not create synthetic sales or a separate compensation ledger.
+
+
+### Horizontal post-stockout eligibility policy evaluator — 2026-11-07
+
+- [x] Added src/lib/commerce/horizontal-referral-eligibility.ts as a pure evaluator, separate from stockout route eligibility, Association, and vertical registration referrals.
+- [x] Encoded the independent three-prior-fulfilled-sales qualification threshold.
+- [x] Encoded in-stock eligibility and the maximum of three further horizontal referral entitlements while stock is zero; the fourth is rejected.
+- [x] Added tests for 0/1/2/3 prior sales, 0/1/2/3/4 post-stockout entitlements, in-stock status, restock/new-episode input, invalid counters, and identity failures.
+- [x] Exact-head CircleCI verify passed for commit 640dfcc4da89af56c422236d7a87580159c221f2.
+- [ ] This is a pure policy function only. It is not wired to persisted route beneficiaries, fulfillment, settlement preview/materialization, or a durable entitlement ledger.
+- [ ] Source audit found no merchant stock-restock/update operation. Product creation sets initial stock; order placement decrements stock; order cancellation restores reserved stock. A dedicated append-only restock/stock-episode source is required before counter reset or production integration.
+- [ ] Existing referralCountForProduct and the maximum-three stockout route attempts are not the post-stockout commission-entitlement counter. Never reuse that counter.
