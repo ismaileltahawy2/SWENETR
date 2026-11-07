@@ -4519,3 +4519,10 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [x] Verified each pre-existing V2 row remains intact and no V3 enrollment is created.
 - [x] CircleCI `ci/circleci: verify` passed on exact source head `5ebf9e9492c5f4041b00b5cbab1f2fc2202fdce6`.
 - [ ] Full populated historical migration rehearsal and hosted D1 concurrency remain separate open gates.
+
+### Tracked V3 Worker binding remains test-only — 2026-11-08
+
+- [x] Added a regression requiring all tracked non-test Wrangler configs to omit `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED`.
+- [x] Asserted that only the dedicated local HTTP/RPC V3 config sets the exact string `"true"` and retains the dummy local D1 ID.
+- [x] CircleCI `ci/circleci: verify` passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`.
+- [ ] Platform-generated/deployed Worker variables remain uninspected; no production activation is claimed.
