@@ -11,7 +11,21 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
 const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 
-function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: boolean; horizontalUnverified?: boolean; horizontalBeneficiaries?: string[] } = {}) {
+function createDatabase(options: {
+  omitEvidence?: boolean;
+  horizontalPresent?: boolean;
+  horizontalUnverified?: boolean;
+  horizontalBeneficiaries?: string[];
+  verticalMinor?: number;
+  horizontalMinor?: number;
+  verticalTahawy?: string;
+  horizontalTahawy?: string;
+} = {}) {
+  const verticalMinor = options.verticalMinor ?? 100;
+  const horizontalMinor = options.horizontalMinor ?? 100;
+  const verticalTahawy = options.verticalTahawy ?? "1000";
+  const horizontalTahawy = options.horizontalTahawy ?? "1000";
+  const totalMinor = verticalMinor + horizontalMinor;
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
@@ -53,16 +67,16 @@ function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: b
     horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
   ) VALUES (
     'allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
-    'referral-channel-v2-full-share-to-sole-verified-path',?,100,100,200,'1000','1000',?,
+    'referral-channel-v2-full-share-to-sole-verified-path',?,?,?,?,?,?,?,
     '{"policyVersion":"horizontal-referral-eligibility-v1","canonicalProductId":null,"executingMerchantId":"merchant-a","decisions":[]}',?
-  )`).run(TREE_RULE, HORIZONTAL_RULE, "a".repeat(64));
-  sqlite.query("INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-a','allocation-a','referral',200,'held_for_review','reserved')").run();
+  )`).run(TREE_RULE, verticalMinor, horizontalMinor, totalMinor, verticalTahawy, horizontalTahawy, HORIZONTAL_RULE, "a".repeat(64));
+  sqlite.query("INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('reserve-a','allocation-a','referral',?,'held_for_review','reserved')").run(totalMinor);
   sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
     id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,
     vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tree_weighting_rule_version,
     horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256,idempotency_key
-  ) VALUES ('enrollment-a','allocation-a','order-a',?,'EGP',100,100,'1000','1000',?,?,?,'referral-v3-enrollment:allocation-a')`)
-    .run(POLICY, TREE_RULE, HORIZONTAL_RULE, "a".repeat(64));
+  ) VALUES ('enrollment-a','allocation-a','order-a',?,'EGP',?,?,?,?,?,?,?,'referral-v3-enrollment:allocation-a')`)
+    .run(POLICY, verticalMinor, horizontalMinor, verticalTahawy, horizontalTahawy, TREE_RULE, HORIZONTAL_RULE, "a".repeat(64));
   sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
   if (!options.omitEvidence) {
     const absent = (subjectId: string, source: string, id: string) => ({
