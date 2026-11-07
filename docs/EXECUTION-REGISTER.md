@@ -3918,4 +3918,6 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 - [x] Identified a V3 inconsistency: generic largest-remainder apportionment gives the first horizontal merchant an extra indivisible unit (e.g. 99/2 → 50/49), while the legacy transaction-referral allocator gives every merchant the same floor share and leaves the remainder undistributed.
 - [x] Documented the policy-preserving correction in docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md: equal integer shares for all verified prior merchants; remainder remains in the horizontal component and is reclassified to Budget Surplus; no transfer to vertical pools.
-- [ ] Update V3 minor and TAHAWY horizontal allocators and add remainder/conservation tests. Vertical registration-tree weighting remains unchanged.
+- [x] V3 minor and TAHAWY horizontal allocators now give each eligible prior merchant the same floor share and route any indivisible remainder to the horizontal Budget Surplus line. Vertical weighting remains unchanged.
+- [x] Added regression tests: 99/2 minor units → 49/49 + 1 surplus; 101 TAHAWY / 2 merchants → 50/50 + 1 surplus; conservation and existing zero-remainder/one-recipient/no-beneficiary cases.
+- [x] Exact-head CircleCI verify passed for commit 64252c668cc30face2dcd40f5a8028917d21e419.
