@@ -147,7 +147,7 @@ test("horizontal minor-unit remainder is not awarded to the first merchant", () 
   expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor))
     .toEqual([49, 49]);
   expect(plan.lines).toContainEqual({
-    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "fractional_remainder",
     amountMinor: 1, depthFromRoot: null,
   });
   expect(plan.totalAccountedMinor).toBe(99);
@@ -166,7 +166,7 @@ test("horizontal TAHAWY remainder stays in the horizontal Budget Surplus compone
   expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountTahawy))
     .toEqual(["50", "50"]);
   expect(plan.lines).toContainEqual({
-    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "fractional_remainder",
     amountTahawy: "1", depthFromRoot: null,
   });
   expect(plan.totalAccountedTahawy).toBe("101");
@@ -239,7 +239,7 @@ test("an unverified vertical path holds the vertical pool without blocking verif
     mechanism: "vertical",
     subpath: null,
     recipientId: null,
-    disposition: "held",
+    disposition: "held", dispositionReason: "evidence_unverified",
     amountMinor: 700,
     depthFromRoot: null,
   });
@@ -277,7 +277,7 @@ test("an unverified horizontal route holds only the horizontal pool", () => {
     mechanism: "horizontal",
     subpath: null,
     recipientId: null,
-    disposition: "held",
+    disposition: "held", dispositionReason: "evidence_unverified",
     amountMinor: 90,
     depthFromRoot: null,
   });
@@ -448,7 +448,7 @@ test("an absent mechanism transfers into an unverified remaining mechanism but t
     verticalPoolMinor: 10, horizontalPoolMinor: 10,
   });
   expect(plan.lines).toContainEqual({
-    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held",
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified",
     amountMinor: 20, depthFromRoot: null,
   });
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
@@ -476,7 +476,7 @@ test("a verified-absent horizontal mechanism transfers into an unverified vertic
     verticalPoolMinor: 10, horizontalPoolMinor: 10,
   });
   expect(plan.lines).toContainEqual({
-    mechanism: "vertical", subpath: null, recipientId: null, disposition: "held",
+    mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", dispositionReason: "evidence_unverified",
     amountMinor: 20, depthFromRoot: null,
   });
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
