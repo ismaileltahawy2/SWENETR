@@ -45,7 +45,7 @@ export type ReferralV3OrderEvidence = {
 };
 
 export type ReferralV3VerifiedSnapshot = {
-  ruleVersion: "referral-channel-v3-independent-mechanisms";
+  ruleVersion: "referral-channel-v3-sole-available-mechanism-transfer";
   orderId: string;
   evidence: Record<ReferralV3Subpath, ReferralV3Evidence>;
   snapshotCanonicalMaterial: string;
@@ -130,7 +130,7 @@ export function validateReferralV3OrderEvidence(
       item.evidenceIds, item.beneficiaryIds, item.snapshotDigest ?? null];
   });
   return {
-    ruleVersion: "referral-channel-v3-independent-mechanisms",
+    ruleVersion: "referral-channel-v3-sole-available-mechanism-transfer",
     orderId: input.orderId,
     evidence,
     snapshotCanonicalMaterial: JSON.stringify(digestMaterial),
@@ -141,7 +141,7 @@ export function validateReferralV3OrderEvidence(
 export async function digestReferralV3OrderEvidenceSnapshot(
   snapshot: ReferralV3VerifiedSnapshot,
 ): Promise<string> {
-  if (snapshot.ruleVersion !== "referral-channel-v3-independent-mechanisms"
+  if (snapshot.ruleVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
     || !snapshot.snapshotCanonicalMaterial) {
     throw new TypeError("V3 evidence snapshot is missing its canonical rule-version material");
   }
