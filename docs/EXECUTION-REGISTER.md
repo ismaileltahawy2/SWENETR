@@ -4125,3 +4125,13 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Extended the pure V3 mechanism resolver to return an explicit transfer fact containing source mechanism, destination mechanism, and exact amount (integer minor units or TAHAWY decimal string).
 - [x] Propagated the transfer fact into both V3 settlement-plan outputs and both policy projection outputs; added assertions for both transfer directions and TAHAWY.
 - [ ] The database transfer ledger, reserve source/destination reconciliation guards, and populated-D1 acceptance remain unimplemented. The current work is pure planning only; no financial writes.
+
+
+### Horizontal stockout/restock database-trigger acceptance expansion — 2026-11-07
+
+- [x] Extended the horizontal eligibility guard test to apply the real migration chain 0162 → 0163 → 0164, including stockout episode and restock-event tables/triggers.
+- [x] Replaced synthetic fixed episode setup with migration-0162 legacy backfill from a verified canonical product, zero aggregate stock, and three fulfilled sales.
+- [x] Replaced direct episode closure/insertion with a real positive-stock update, immutable merchant restock event, trigger-driven episode closure, subsequent stock depletion, and trigger-driven episode 2 creation.
+- [x] Replaced hardcoded episode IDs with database-generated episode identities in the assertions.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed on `13ee808cc7e16a3e45fac93f960edf0342bead65`.
+- [ ] Still not a populated D1 Worker end-to-end test; actual application concurrency/retry acceptance remains open.
