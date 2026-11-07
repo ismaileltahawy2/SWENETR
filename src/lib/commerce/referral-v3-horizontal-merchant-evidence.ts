@@ -1,6 +1,7 @@
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "./stockout-route-referral-attribution";
 import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snapshot";
 import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
+import { evaluateHorizontalReferralEligibility, HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION } from "./horizontal-referral-eligibility";
 
 export type ReferralV3PersistedMerchantJourney =
   | {
@@ -277,6 +278,93 @@ export type ReferralV3HorizontalMerchantDb = {
 };
 
 
+
+type PersistedEligibilityDecision = {
+  id: string; order_id: string; allocation_id: string; merchant_id: string;
+  canonical_product_id: string; route_hop_id: string; policy_version: string;
+  prior_fulfilled_sales: number; stock_at_decision: number; stockout_episode_id: string | null;
+  entitlement_count_before: number; entitlement_sequence: number | null; eligible: number;
+  reason: string; snapshot_json: string; idempotency_key: string; hop_index: number;
+};
+type HorizontalEligibilitySnapshot = {
+  policyVersion: string; canonicalProductId: string | null; executingMerchantId: string;
+  decisions: Array<{
+    policyVersion: string; merchantId: string; hopIndex: number; routeHopId: string;
+    canonicalProductId: string; priorFulfilledSales: number; stockAtDecision: number;
+    stockoutEpisodeId: string | null; entitlementCountBefore: number;
+    entitlementSequence: number | null; eligible: boolean; reason: string;
+  }>;
+};
+async function loadPersistedEligibility(
+  db: ReferralV3HorizontalMerchantDb, orderId: string, allocationId: string,
+  executingMerchantId: string,
+  participants: readonly { merchantId: string; hopIndex: number; routeHopId: string; canonicalProductId: string }[],
+): Promise<{ snapshotSha256: string; evidenceIds: string[]; eligibleRecipientIds: string[] } | null> {
+  const allocations = await db.prepare(
+    "SELECT horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256 FROM commission_allocations WHERE id=? AND order_id=? LIMIT 2",
+  ).bind(allocationId, orderId).all<{
+    horizontal_referral_rule_version: string; horizontal_referral_eligibility_snapshot: string | null;
+    horizontal_referral_eligibility_snapshot_sha256: string | null;
+  }>();
+  if (!Array.isArray(allocations.results) || allocations.results.length !== 1) return null;
+  const allocation = allocations.results[0];
+  if (!allocation || allocation.horizontal_referral_rule_version !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+    || !allocation.horizontal_referral_eligibility_snapshot || !allocation.horizontal_referral_eligibility_snapshot_sha256) return null;
+  const snapshotSha256 = await sha256Hex(allocation.horizontal_referral_eligibility_snapshot);
+  if (snapshotSha256 !== allocation.horizontal_referral_eligibility_snapshot_sha256) return null;
+  let snapshot: HorizontalEligibilitySnapshot;
+  try { snapshot = JSON.parse(allocation.horizontal_referral_eligibility_snapshot) as HorizontalEligibilitySnapshot; }
+  catch { return null; }
+  if (snapshot.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+    || snapshot.executingMerchantId !== executingMerchantId
+    || !Array.isArray(snapshot.decisions) || snapshot.decisions.length !== participants.length
+    || (participants.length > 0 && snapshot.canonicalProductId !== participants[0].canonicalProductId)
+    || (participants.length === 0 && snapshot.decisions.length !== 0)) return null;
+  const result = await db.prepare(`
+    SELECT decision.*,hop.hop_index FROM horizontal_referral_eligibility_decisions decision
+    JOIN stockout_route_chain_hops hop ON hop.id=decision.route_hop_id
+    WHERE decision.order_id=? AND decision.allocation_id=? ORDER BY hop.hop_index ASC
+  `).bind(orderId, allocationId).all<PersistedEligibilityDecision>();
+  if (!Array.isArray(result.results) || result.results.length !== participants.length) return null;
+  const eligibleRecipientIds: string[] = [];
+  const evidenceIds: string[] = [];
+  for (let index = 0; index < participants.length; index += 1) {
+    const participant = participants[index], decision = result.results[index], snap = snapshot.decisions[index];
+    if (!participant || !decision || !snap || decision.order_id !== orderId || decision.allocation_id !== allocationId
+      || decision.policy_version !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+      || decision.idempotency_key !== `horizontal-referral-eligibility:${orderId}:${participant.merchantId}`
+      || decision.merchant_id !== participant.merchantId || decision.hop_index !== participant.hopIndex
+      || decision.route_hop_id !== participant.routeHopId || decision.canonical_product_id !== participant.canonicalProductId
+      || decision.snapshot_json !== JSON.stringify(snap) || snap.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+      || snap.merchantId !== decision.merchant_id || snap.hopIndex !== decision.hop_index
+      || snap.routeHopId !== decision.route_hop_id || snap.canonicalProductId !== decision.canonical_product_id
+      || snap.priorFulfilledSales !== decision.prior_fulfilled_sales || snap.stockAtDecision !== decision.stock_at_decision
+      || snap.stockoutEpisodeId !== decision.stockout_episode_id
+      || snap.entitlementCountBefore !== decision.entitlement_count_before
+      || snap.entitlementSequence !== decision.entitlement_sequence || snap.eligible !== (decision.eligible === 1)
+      || snap.reason !== decision.reason || !Number.isSafeInteger(decision.prior_fulfilled_sales)
+      || !Number.isSafeInteger(decision.stock_at_decision) || !Number.isSafeInteger(decision.entitlement_count_before)
+      || ![0, 1].includes(decision.eligible)) return null;
+    const evaluated = evaluateHorizontalReferralEligibility({
+      stock: decision.stock_at_decision,
+      confirmedFulfilledSalesForExactProduct: decision.prior_fulfilled_sales,
+      stockoutEpisodeActive: decision.stockout_episode_id !== null,
+      postStockoutEntitlementsInCurrentEpisode: decision.entitlement_count_before,
+      productIdentityVerified: true, exactCanonicalProductMatch: true,
+    });
+    if (evaluated.eligible !== (decision.eligible === 1) || evaluated.reason !== decision.reason) return null;
+    if (decision.eligible === 1) {
+      if (decision.prior_fulfilled_sales < 3
+        || (decision.stockout_episode_id === null && decision.entitlement_sequence !== null)
+        || (decision.stockout_episode_id !== null
+          && decision.entitlement_sequence !== decision.entitlement_count_before + 1)) return null;
+      eligibleRecipientIds.push(decision.merchant_id);
+    } else if (decision.entitlement_sequence !== null) return null;
+    evidenceIds.push(decision.id);
+  }
+  return { snapshotSha256, evidenceIds, eligibleRecipientIds };
+}
+
 /**
  * Read the complete persisted stockout-rescue journey for one fulfilled order.
  * A single SELECT supplies the order, allocation, authoritative absence counts,
@@ -382,6 +470,8 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       if (rows.length !== 1 || first.fulfilledEventCount !== 0 || first.fulfilledEventId !== null
         || first.journeyId !== null || first.intentId !== null || first.fulfilledEvidenceId !== null
         || first.hopId !== null) return unverifiedResult();
+      const eligibility = await loadPersistedEligibility(db, orderId, allocationId, executingMerchantId, []);
+      if (!eligibility) return unverifiedResult();
       return buildReferralV3HorizontalMerchantEvidence({
         state: "verified_absent",
         orderId,
@@ -390,6 +480,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         routeIntentCount: 0,
         journeyCount: 0,
         queryEvidenceId,
+        eligibilitySnapshotSha256: eligibility.snapshotSha256,
       });
     }
 
@@ -448,6 +539,17 @@ export async function loadReferralV3HorizontalMerchantEvidence(
     })));
     if (canonicalSnapshot !== first.sessionPathSnapshotJson) return unverifiedResult();
 
+    const routeReferrers = deriveHorizontalRouteReferrers(hops);
+    const eligibility = await loadPersistedEligibility(db, orderId, allocationId, executingMerchantId,
+      routeReferrers.map((referrer) => {
+        const hop = hops[referrer.hopIndex - 1];
+        if (!hop) throw new TypeError("horizontal eligibility participant is missing its route hop");
+        return {
+          merchantId: referrer.merchantId, hopIndex: referrer.hopIndex,
+          routeHopId: hop.hopId, canonicalProductId: hop.canonicalProductId,
+        };
+      }));
+    if (!eligibility) return unverifiedResult();
     return await buildReferralV3HorizontalMerchantEvidence({
       state: "verified_present",
       orderId,
@@ -478,6 +580,9 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       fulfilledEvidenceSnapshotSha256: first.fulfilledEvidenceSnapshotSha256,
       fulfilledEventCount: 1,
       fulfilledEventId: first.fulfilledEventId,
+      eligibleRecipientIds: eligibility.eligibleRecipientIds,
+      eligibilitySnapshotSha256: eligibility.snapshotSha256,
+      eligibilityEvidenceIds: eligibility.evidenceIds,
       hops,
     });
   } catch {
