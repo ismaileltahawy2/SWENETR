@@ -4007,3 +4007,15 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] D1 smoke checks assert both new tables and all stockout/restock guard triggers.
 - [x] Exact branch head 96354329eed255292e2742fcea3e6ab59bb4efe6 passed CircleCI ci/circleci: verify.
 - [ ] Remaining: persist per-order horizontal eligibility decisions and the three-entitlement counter at fulfillment; wire the verified beneficiary set into V3 ledger settlement. No payout or reserve release.
+
+
+### Horizontal eligibility fulfillment and persisted entitlement counter — 2026-11-07
+
+- [x] Migration 0163 adds immutable per-allocation policy snapshot fields and `horizontal_referral_eligibility_decisions`, unique per order/merchant and per stockout episode/entitlement sequence.
+- [x] Migration 0164 adds DB guards that revalidate the decision against the accepted order, allocation, verified canonical identity, persisted journey hop, prior fulfilled-sales count, aggregate stock, open episode, current entitlement count, and the expected 1–3 sequence.
+- [x] The active fulfillment API now loads each prior merchant's sales/stock/episode/count evidence and persists one eligibility decision per merchant, including ineligible decisions, in the same atomic batch as the allocation and fulfillment transition.
+- [x] The settlement preview verifies the immutable allocation snapshot and decision rows, then passes only the eligible merchant IDs to the horizontal attribution planner.
+- [x] Added planner tests proving one eligible prior merchant receives the horizontal component, no eligible merchant sends only that component to its own surplus, and duplicate/out-of-route IDs fail closed.
+- [x] Exact audited branch head `a9c8e3c71ae3ce86663e736379a2cc6127be520d` passed CircleCI `ci/circleci: verify`; first status poll reported failure, later exact-SHA refresh reported success. Failure cause not inferred because step logs were unavailable.
+- [ ] Remaining: populated disposable-D1 acceptance for three distinct entitlements, fourth rejection, replay, concurrency, and restock/new-episode reset; then finish the separate V3 merchant/customer/horizontal financial ledger and reserve conservation.
+- [ ] No payout, reserve release, production migration, merge, or deployment.
