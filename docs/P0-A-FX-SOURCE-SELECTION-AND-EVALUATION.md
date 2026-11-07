@@ -2,8 +2,8 @@
 
 # P0-A — FX and gold source selection / evaluation plan
 
-**Decision checkpoint:** 2026-11-06  
-**Status:** FRANKFURTER IS THE FIRST ZERO-COST EVALUATION CANDIDATE; NOT OWNER-APPROVED FOR PRODUCTION; NO PROVIDER CONNECTED  
+**Decision checkpoint:** 2026-11-07  
+**Status:** CBE IS THE OWNER-SELECTED PREFERRED SOURCE FOR EGP PRODUCT-DISPLAY REFERENCE ONLY; NOT CLEARED FOR AUTOMATED COMMERCIAL USE; NO PROVIDER CONNECTED  
 **Budget rule:** EGP 0 until a paid dependency is proven necessary and separately approved.
 
 ## Executive recommendation
@@ -359,3 +359,22 @@ Additional provenance sources:
 - CLDR 49 official release note: https://cldr.unicode.org/downloads/cldr-49
 - CLDR 49 official archive and hashes directory: https://www.unicode.org/Public/cldr/49/
 - Signed GitHub release/tag: https://github.com/unicode-org/cldr/releases/tag/release-49
+
+
+## Owner direction — CBE preferred for Egyptian-pound display reference — 2026-11-07
+
+The owner selected the Central Bank of Egypt (CBE) as SWENETR's preferred source for the Egyptian-pound reference leg used only to show an indicative equivalent of a foreign-priced product to a customer who explicitly selected EGP as the display currency. This supersedes the earlier Frankfurter-first evaluation ordering for the EGP display use case. It does not approve Frankfurter, another aggregator, or a fallback provider.
+
+**Bounded source contract:**
+- Prefer the CBE's own published **Official Exchange Rates** table as the source series for this display-only lane. Keep the separate **Average Client Rate in EGP** series distinct; do not silently substitute or merge the two.
+- Preserve the exact published currency row, buy/sell side, publication date, source URL, retrieval timestamp, and unmodified source evidence. Do not invent a midpoint or convert a buy/sell quote into a synthetic rate. The display-side selection and user-facing label must be explicitly documented before implementation; until that is decided, no converted amount is rendered.
+- CBE publishes direct EGP-versus-foreign-currency rows. This does not authorize inverse quotes, non-EGP cross-rates, EUR/USD pivots, gold bridges, or pairs not directly published by CBE. If the customer's selected display currency cannot be served by an eligible direct CBE row, show the product's original price and currency only.
+- Treat the CBE table as a daily reference observation, not a real-time market quote, guaranteed executable rate, payment quote, or settlement instruction. Retain the bank's publication date separately from the retrieval timestamp and mark an observation stale when the publication date is not current under the approved business-day/calendar rule.
+- Do not assume that a public webpage is a supported API. No scraping, automated ingestion, caching, public redistribution, or commercial display is authorized until the exact access method and reuse rights are confirmed in writing or cleared by qualified counsel.
+- No CBE endpoint, scraper, worker, API client, credential, provider registry entry, quote cache, schema/migration, customer preference, or runtime path is activated by this decision. No FX-derived value may enter product price, checkout, orders, commissions, reporting, reserves, wallets, settlement, or payouts.
+
+**Evidence and unresolved gates:** the IMF's CBE metadata describes the official series as based on the simple average of the interbank rate, indicative for other entities, published on the CBE website once each business day around 2:00 p.m. Cairo time; it separately describes average client rates as reference/guidance and notes that some other-currency values are derived through USD. These are useful methodological facts, not a licence or API guarantee. CBE's own disclaimer remains the governing first-party terms reference for reuse. The precise commercial rights, supported machine-readable access method, buy/sell-side display convention, freshness calendar, and treatment of holidays/revisions remain open.
+
+References: CBE official rates https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; CBE average client rates https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates ; CBE disclaimer https://www.cbe.org.eg/en/disclaimer ; IMF CBE exchange-rate metadata https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
+
+This is an owner-directed source preference and documentation-only decision. It is not production approval or legal clearance. Existing EGP-only product/order guards and all FX financial boundaries remain unchanged.
