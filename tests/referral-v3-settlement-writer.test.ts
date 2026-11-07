@@ -683,6 +683,7 @@ test("V3 enrollment blocks every legacy V2 referral posting family", () => {
       "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy-transaction-reward','allocation-a')",
       "INSERT INTO budget_surplus_entries(id,allocation_id,bucket_key) VALUES ('legacy-surplus','allocation-a','referral')",
       "INSERT INTO budget_surplus_tahawy_entries(id,allocation_id,component_key) VALUES ('legacy-tahawy-surplus','allocation-a','referral_tree')",
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('duplicate-referral-reserve','allocation-a','referral',200,'held_for_review','reserved')",
     ];
     for (const sql of blockedWrites) expect(() => sqlite.exec(sql)).toThrow();
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
