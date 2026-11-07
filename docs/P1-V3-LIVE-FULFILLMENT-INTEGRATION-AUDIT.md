@@ -343,3 +343,9 @@ A focused review of the role-bound ancestry loader and its same-batch guard conf
 
 Expanded SQLite guard tests now cover post-preflight role changes, an additional parent edge on an interior child, and a changed edge rule version, in addition to edge reversal, late ancestry attachment, and verified-absence races. These are SQL-plan/transaction tests only; they do not establish D1 cross-request concurrency or serializability. Live V3 integration and activation remain blocked pending the dedicated end-to-end D1 integration and concurrency gates.
 
+### Ancestry batch-guard chain integrity correction — 2026-11-07
+
+A deeper review found that the vertical guard's in-memory path validator treated the first root-to-leaf edge as if its child had to be the leaf subject. That rejected valid paths with more than one ancestor. The validator now checks adjacency in root-to-leaf order and binds the final edge's child to the subject. It also requires the persisted evidence IDs and beneficiary IDs to match the captured edge facts exactly; verified-absence evidence must use the exact child-query sentinel.
+
+The shared test helper now asserts that a valid multi-level path actually produces a guard statement (rather than force-casting a nullable result), and tests reject substituted evidence IDs and beneficiary IDs. The latest CI run for the current head is still pending; no local execution is claimed from this remote edit. V3 remains disabled and the live V2 fulfillment path remains unchanged.
+
