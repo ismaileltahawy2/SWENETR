@@ -21,6 +21,7 @@ function createEvidenceDb(options: {
   wrongAllocation?: boolean;
   failQuery?: boolean;
   insufficientSales?: boolean;
+  omitEligibilityDecision?: boolean;
 } = {}): ReferralV3HorizontalMerchantDb {
   return {
     prepare(sql: string) {
@@ -60,7 +61,7 @@ function createEvidenceDb(options: {
             }] as T[] };
           }
           if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
-            if (!options.routePresent) return { results: [] };
+            if (!options.routePresent || options.omitEligibilityDecision) return { results: [] };
             const eligible = !options.insufficientSales;
             const snap = {
               policyVersion: "horizontal-referral-eligibility-v1",
@@ -296,7 +297,7 @@ test("horizontal V3 evidence rewards only merchants with three prior fulfilled s
 
 test("missing persisted horizontal eligibility decisions remain unverified", async () => {
   const result = await loadReferralV3HorizontalMerchantEvidence(
-    createEvidenceDb({ routePresent: true, failQuery: true }),
+    createEvidenceDb({ routePresent: true, omitEligibilityDecision: true }),
     "order-fulfilled", "allocation-1", "merchant-executor",
   );
   expect(result.evidence.state).toBe("unverified");
