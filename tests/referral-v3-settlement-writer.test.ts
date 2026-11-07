@@ -226,6 +226,55 @@ async function createHeldTransferredPayload() {
   });
 }
 
+
+
+async function createFractionalHorizontalPayload() {
+  return buildReferralV3SettlementPersistencePayload({
+    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
+    currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
+    minorPools: { vertical: 0, horizontal: 199 },
+    tahawyPools: { vertical: 0n, horizontal: 2001n },
+    minorPlan: {
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a",
+      totalInputMinor: 199, totalAccountedMinor: 199, poolTransfers: [],
+      lines: [
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 99, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountMinor: 99, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountMinor: 1, depthFromRoot: null },
+      ],
+    },
+    tahawyPlan: {
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a",
+      totalInputTahawy: "2001", totalAccountedTahawy: "2001", poolTransfers: [],
+      lines: [
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "1000", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", dispositionReason: "eligible_beneficiary", amountTahawy: "1000", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "fractional_remainder", amountTahawy: "1", depthFromRoot: null },
+      ],
+    },
+  });
+}
+
+test("V3 database permits only evidence-backed horizontal fractional remainder surplus", async () => {
+  const sqlite = createDatabase({
+    horizontalPresent: true,
+    verticalMinor: 0,
+    horizontalMinor: 199,
+    verticalTahawy: "0",
+    horizontalTahawy: "2001",
+  });
+  try {
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createFractionalHorizontalPayload());
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 3, transferCount: 0 });
+    expect(sqlite.query("SELECT disposition_reason,amount_minor,amount_tahawy FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus'").get())
+      .toEqual({ disposition_reason: "fractional_remainder", amount_minor: 1, amount_tahawy: "1" });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("V3 writer transfers an absent mechanism into an unverified path and keeps the entire pool held", async () => {
   const sqlite = createDatabase({ horizontalUnverified: true });
   try {
