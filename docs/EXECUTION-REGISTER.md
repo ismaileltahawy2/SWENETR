@@ -4335,4 +4335,4 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 
 - [x] Plan writer requires exact equality between transfer rows and the transfer array inside the canonical SHA-256-bound plan JSON.
 - [x] Added a regression proving tampered transfer amounts fail before any V3 settlement row is written.
-- [ ] CI is pending for this exact transfer-payload binding change.
+- [x] Exact branch head `293905b782ab6b53f054335456ee7a3d3460d356` passed CircleCI `ci/circleci: verify`, including transfer-row/hash binding.
