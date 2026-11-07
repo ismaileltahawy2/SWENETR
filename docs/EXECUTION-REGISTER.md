@@ -3929,3 +3929,19 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Documented the known policy: merchant retains product eligibility while in stock; after stockout, three qualifying same-product entitlements are intended as compensation.
 - [x] Documented the unresolved semantics in docs/REFERRAL-TREE-WEIGHTING-AND-STOCKOUT-COMPENSATION-AUDIT.md.
 - [ ] Owner must define the exact event counted as one compensation entitlement before any schema, ledger, or runtime implementation. Do not fabricate sales or duplicate ordinary referral rewards.
+
+
+---
+
+### V3 referral integration source audit — 2026-11-07
+
+- [x] Confirmed the V3 referral model has exactly three attribution paths: vertical merchant ancestry, vertical customer ancestry, and horizontal merchant order-journey attribution. There is no horizontal customer path.
+- [x] Confirmed role-bound database ancestry loaders exist for merchant/customer principals, including fulfilled-order binding, role checks, verified-edge traversal, cycle/depth rejection, and immutable evidence digest.
+- [x] Confirmed a database-backed horizontal merchant journey loader exists. It reads the fulfilled order, allocation, route intent, journey/session, terminal hop, fulfilled evidence, event count, and ordered persisted hops; incomplete joins/read errors return unverified rather than verified-absent.
+- [x] Confirmed pure V3 evidence validation/planning enforces evidence-bound beneficiary IDs, same-order identity, independent mechanism pools, versioned vertical weights, equal horizontal merchant shares, and minor-unit/TAHAWY conservation.
+- [x] Confirmed the active commerce API module does not call the V3 ancestry loaders, horizontal journey loader, V3 planner, or V3 persistence writer. Their presence is not financial activation.
+- [x] Confirmed V2 settlement migrations 0122/0123 model only referral_tree and transaction_referral destinations and replace reserve accounting through commission_referral_reserve_balances plus dependent triggers. They cannot be reused for three-path V3 without a separately versioned ledger/accounting design.
+- [ ] Next: complete dependency inventory for all V2 reserve/reclassification triggers and fulfillment sentinels, then design additive V3 ledger + net-reserve view + three-path conservation triggers as one migration.
+- [ ] Implement a single trusted evidence orchestration layer and idempotent atomic V3 held-settlement writer; wire preview/replay/read-back only after the schema is proven on populated disposable D1.
+- [ ] No reserve release, payout, production migration, merge, or deployment.
+
