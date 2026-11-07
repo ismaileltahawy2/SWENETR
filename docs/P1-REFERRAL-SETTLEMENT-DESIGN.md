@@ -753,3 +753,16 @@ This section supersedes conflicting historical checkpoints above. Earlier sectio
 6. Separately resolve the three-entitlement same-product stockout compensation semantics before designing its ledger. It is not part of ordinary horizontal referral attribution.
 
 No earlier historical text in this file authorizes horizontal customer rewards, 1:2:4 for new orders, customer link-sharing rewards, or V3 financial activation.
+
+### Owner clarification — horizontal merchant eligibility after stockout — 2026-11-07
+
+The prior wording "three-entitlement compensation" is superseded. This is not a compensation pool or extra reward. It is an eligibility continuation limit for ordinary horizontal referral commission.
+
+- A merchant must have at least three prior fulfilled sales of the exact canonical product to qualify for horizontal referral commission.
+- When that merchant's stock reaches zero, the merchant remains eligible for only three further qualifying horizontal referral entitlements for that product.
+- After the third entitlement, horizontal eligibility is suspended until stock is replenished. Replenishment restores eligibility; the next stockout begins a new three-entitlement allowance.
+- Apply to every merchant whose stock is exhausted, whether route origin or prior referred merchant.
+- Keep the sales qualification counter separate from the post-stockout entitlement counter. Scope the latter to merchant + canonical product + stock episode and bind each entitlement idempotently to a fulfilled order/allocation and verified route.
+- The final executing merchant remains excluded from horizontal referral rewards. This clarification does not alter vertical registration referral, the three-route-attempt cap, Association eligibility, or commission pool percentages.
+
+The inventory-restock source of truth and current horizontal beneficiary eligibility resolver must be inspected before implementation. No synthetic sales, duplicate rewards, or new compensation ledger are permitted.
