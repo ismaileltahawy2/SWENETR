@@ -257,3 +257,22 @@ printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || 
   echo "D1 smoke check failed: project-share exception must default to disabled at version zero" >&2
   exit 1
 }
+
+
+# V3 enrollment is the exclusive ownership boundary for referral funds.
+# Verify every legacy V2 posting/release trigger is present and keyed to enrollment.
+for TRIGGER in trg_referral_v3_blocks_legacy_settlement_insert trg_referral_v3_blocks_legacy_reclassification_insert trg_referral_v3_blocks_legacy_tree_reward_insert trg_referral_v3_blocks_legacy_transaction_reward_insert trg_referral_v3_blocks_legacy_referral_surplus_insert trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert trg_referral_v3_locks_legacy_referral_reserve_update trg_referral_v3_locks_legacy_referral_reserve_delete trg_referral_v3_enrollment_referral_reserve_insert_guard; do
+  V3_ENROLLMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$V3_ENROLLMENT_TRIGGER_CHECK"
+  printf '%s' "$V3_ENROLLMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: V3 enrollment legacy-writer guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+V3_ENROLLMENT_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_blocks_legacy_settlement_insert';")"
+printf '%s\\n' "$V3_ENROLLMENT_TRIGGER_SQL"
+printf '%s' "$V3_ENROLLMENT_TRIGGER_SQL" | grep -Fq 'commission_referral_v3_policy_enrollments' || {
+  echo "D1 smoke check failed: legacy referral settlement lock is not keyed to V3 enrollment" >&2
+  exit 1
+}
