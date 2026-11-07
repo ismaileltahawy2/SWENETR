@@ -4120,3 +4120,8 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 
 - [x] CircleCI refresh for policy-version, exhaustive truth-table, and source-pool design commits: exact head `edea2181efe906ca234446cfa55f8bdf36716a60` reported `ci/circleci: verify = success`. An earlier poll transiently reported failure; the refreshed exact-SHA result is success.
+
+
+- [x] Extended the pure V3 mechanism resolver to return an explicit transfer fact containing source mechanism, destination mechanism, and exact amount (integer minor units or TAHAWY decimal string).
+- [x] Propagated the transfer fact into both V3 settlement-plan outputs and both policy projection outputs; added assertions for both transfer directions and TAHAWY.
+- [ ] The database transfer ledger, reserve source/destination reconciliation guards, and populated-D1 acceptance remain unimplemented. The current work is pure planning only; no financial writes.
