@@ -22,7 +22,6 @@ import { buildReferralSettlementDestinations } from "../commerce/referral-settle
 import {
   REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
   resolveReferralChannelMinorShares,resolveReferralChannelTahawyShares,
-  resolveReferralMechanismPoolsV3Minor,resolveReferralMechanismPoolsV3Tahawy,
 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
@@ -1404,37 +1403,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           || !routePreflight.evidence.authoritativeComplete) {
           return { ok:false as const, message:"تعذر التحقق الكامل من مسارات الإحالة الرأسية والأفقية؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية." };
         }
-        const mechanismEvidence = {
-          verticalMerchant: merchantAncestry.evidence.state,
-          verticalCustomer: customerAncestry.evidence.state,
-          horizontalMerchant: routePreflight.evidence.state,
-        };
-        const v3MinorPools = resolveReferralMechanismPoolsV3Minor(
-          baseAllocation.referralTreeShareMinor,
-          baseAllocation.transactionReferralShareMinor,
-          mechanismEvidence,
-        );
-        const v3TahawyPools = resolveReferralMechanismPoolsV3Tahawy(
-          baseTahawyAllocation.referralTreeTahawy,
-          baseTahawyAllocation.transactionReferralTahawy,
-          mechanismEvidence,
-        );
+        // Keep the original broad-mechanism source pools immutable at fulfillment.
+        // V3 evidence-driven transfers are calculated and ledgered only by settlement.
         fulfillmentAllocation = {
           ...allocation,
-          referralTreeShareMinor: v3MinorPools.verticalPoolMinor,
-          transactionReferralShareMinor: v3MinorPools.horizontalPoolMinor,
+          referralTreeShareMinor: baseAllocation.referralTreeShareMinor,
+          transactionReferralShareMinor: baseAllocation.transactionReferralShareMinor,
         };
         fulfillmentTahawyAllocation = {
           ...tahawyAllocation,
-          referralTreeTahawy: v3TahawyPools.verticalPoolTahawy,
-          transactionReferralTahawy: v3TahawyPools.horizontalPoolTahawy,
+          referralTreeTahawy: baseTahawyAllocation.referralTreeTahawy,
+          transactionReferralTahawy: baseTahawyAllocation.transactionReferralTahawy,
         };
-        if (fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor
-          !== allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor
-          || fulfillmentTahawyAllocation.referralTreeTahawy + fulfillmentTahawyAllocation.transactionReferralTahawy
-            !== tahawyAllocation.referralTreeTahawy + tahawyAllocation.transactionReferralTahawy) {
-          return { ok:false as const, message:"تعذر الحفاظ على إجمالي مجمع الإحالة أثناء توزيع V3؛ لم تُنشأ قيود مالية." };
-        }
       }
       const referralShareMinor = fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
