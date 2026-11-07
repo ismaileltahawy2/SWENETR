@@ -159,8 +159,8 @@ export type ReferralV3SourceAwareLine = {
 
 /**
  * Materialize independent minor-unit and TAHAWY source-origin projections into
- * durable rows. The cross-product is necessary because each unit can cross the
- * original-destination-pool boundary at a different recipient line.
+ * durable rows. Pair each unit's native-then-transferred segments by ordinal;
+ * never take a Cartesian product, which would duplicate one unit's amounts.
  */
 export function materializeReferralV3SourceAwareLines(input: {
   orderId: string;
