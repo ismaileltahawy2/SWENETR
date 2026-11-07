@@ -151,14 +151,14 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
   return adapter as unknown as Parameters<typeof persistReferralV3SettlementPlan>[0];
 }
 
-async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
+async function createPayload(treeWeightingRuleVersion = TREE_RULE, tahawyPools = { vertical: 1000n, horizontal: 1000n }) {
   return buildReferralV3SettlementPersistencePayload({
     settlementId: "settlement-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
     currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion,
     minorPools: { vertical: 100, horizontal: 100 },
-    tahawyPools: { vertical: 1000n, horizontal: 1000n },
+    tahawyPools,
     minorPlan: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
       poolTransfers: [],
@@ -168,11 +168,11 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
       ],
     },
     tahawyPlan: {
-      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: (tahawyPools.vertical + tahawyPools.horizontal).toString(), totalAccountedTahawy: (tahawyPools.vertical + tahawyPools.horizontal).toString(),
       poolTransfers: [],
       lines: [
-        { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: "1000", depthFromRoot: null },
-        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: "1000", depthFromRoot: null },
+        { mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: tahawyPools.vertical.toString(), depthFromRoot: null },
+        { mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", dispositionReason: "verified_absent", amountTahawy: tahawyPools.horizontal.toString(), depthFromRoot: null },
       ],
     },
   });
@@ -319,6 +319,63 @@ test("V3 writer persists transferred pools with independent minor and TAHAWY lin
     sqlite.close();
   }
 });
+
+test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools independently of minor units", async () => {
+  const vertical = 999999999999999999999999999999999999n;
+  const horizontal = 123456789012345678901234567890n;
+  const sqlite = createDatabase({
+    verticalTahawy: vertical.toString(),
+    horizontalTahawy: horizontal.toString(),
+  });
+  try {
+    const payload = await createPayload(TREE_RULE, { vertical, horizontal });
+    const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
+    const horizontalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "horizontal");
+    if (!verticalLine || !horizontalLine) throw new Error("expected both TAHAWY source lines");
+
+    const header = payload.settlement;
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_settlements(
+        id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
+        vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
+        horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+    `).run(
+      header.id,header.enrollmentId,header.evidenceSnapshotId,header.reserveId,header.allocationId,
+      header.orderId,header.policyVersion,header.currency,header.verticalSourcePoolMinor,
+      header.horizontalSourcePoolMinor,header.verticalSourcePoolTahawy,header.horizontalSourcePoolTahawy,
+      header.planJson,header.planSha256,header.idempotencyKey,
+    );
+
+    for (const line of payload.lines) {
+      const amountTahawy = line.id === verticalLine.id
+        ? (vertical - 1n).toString()
+        : line.amountTahawy;
+      sqlite.query(`
+        INSERT INTO commission_referral_v3_settlement_lines(
+          id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,
+          subpath,recipient_id,disposition,disposition_reason,amount_minor,amount_tahawy,
+          depth_from_root,idempotency_key
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        line.id,line.settlementId,line.sourceMechanismMinor,line.sourceMechanismTahawy,
+        line.effectiveMechanism,line.subpath,line.recipientId,line.disposition,
+        line.dispositionReason,line.amountMinor,amountTahawy,line.depthFromRoot,line.idempotencyKey,
+      );
+    }
+
+    expect(() => sqlite.query(
+      "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id=?",
+    ).run(header.id)).toThrow(/arbitrary-precision TAHAWY source-pool conservation/);
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE id=?").get(header.id))
+      .toEqual({ status: "preparing" });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
 
 test("V3 writer atomically persists source-conserved plan and reads back exact committed facts", async () => {
   const sqlite = createDatabase();
