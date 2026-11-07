@@ -24,7 +24,7 @@ import {
   resolveReferralChannelMinorShares,resolveReferralChannelTahawyShares,
 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
-import { evaluateHorizontalReferralEligibility, HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
+import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 
@@ -862,7 +862,16 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
     };
   }
 
-  const evidence=await Promise.all(input.referrers.map(async(referrer)=>{
+  let evidence: Array<{
+    merchantId:string;
+    eligibility:{
+      stock:number;confirmedFulfilledSalesForExactProduct:number;stockoutEpisodeActive:boolean;
+      postStockoutEntitlementsInCurrentEpisode:number;productIdentityVerified:boolean;exactCanonicalProductMatch:boolean;
+    };
+    priorFulfilledSales:number;stockAtDecision:number;stockoutEpisodeId:string|null;entitlementCountBefore:number;
+  }>;
+  try {
+    evidence=await Promise.all(input.referrers.map(async(referrer)=>{
     const state=await input.db.prepare(
       \`SELECT
         (SELECT COUNT(*) FROM orders completed
@@ -879,22 +888,37 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
           "SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id=? AND eligible=1 AND entitlement_sequence IS NOT NULL",
         ).bind(stockoutEpisodeId).first<{count:number}>()
       : {count:0};
+    if (!state || !Number.isSafeInteger(state.prior_fulfilled_sales) || state.prior_fulfilled_sales < 0
+      || !Number.isSafeInteger(state.stock_at_decision) || state.stock_at_decision < 0
+      || !Number.isSafeInteger(entitlementCount?.count ?? 0)
+      || (entitlementCount?.count ?? 0) < 0 || (entitlementCount?.count ?? 0) > 3) {
+      throw new Error("horizontal eligibility source state is incomplete or outside safe bounds");
+    }
     return {
       merchantId:referrer.merchantId,
       eligibility:{
-        stock:state?.stock_at_decision ?? -1,
-        confirmedFulfilledSalesForExactProduct:state?.prior_fulfilled_sales ?? -1,
+        stock:state.stock_at_decision,
+        confirmedFulfilledSalesForExactProduct:state.prior_fulfilled_sales,
         stockoutEpisodeActive:stockoutEpisodeId!==null,
         postStockoutEntitlementsInCurrentEpisode:entitlementCount?.count ?? 0,
         productIdentityVerified:true,
         exactCanonicalProductMatch:true,
       },
-      priorFulfilledSales:state?.prior_fulfilled_sales ?? -1,
-      stockAtDecision:state?.stock_at_decision ?? -1,
+      priorFulfilledSales:state.prior_fulfilled_sales,
+      stockAtDecision:state.stock_at_decision,
       stockoutEpisodeId,
       entitlementCountBefore:entitlementCount?.count ?? 0,
     };
-  }));
+    }));
+  } catch {
+    return {
+      transactionAvailable:false,evidenceVerified:false,
+      horizontalReferralRuleVersion:HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
+      horizontalReferralEligibilitySnapshotJson:null,
+      horizontalReferralEligibilitySnapshotSha256:null,
+      horizontalReferralEligibilityDecisions:[],
+    };
+  }
   let resolved;
   try {
     resolved=resolveEligibleHorizontalRouteReferrers({
