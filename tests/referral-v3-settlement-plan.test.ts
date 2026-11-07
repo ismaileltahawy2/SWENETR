@@ -283,7 +283,7 @@ test("an unverified horizontal route holds only the horizontal pool", () => {
   expect(plan.totalAccountedMinor).toBe(790);
 });
 
-test("verified absence in both vertical paths cannot consume the horizontal pool", () => {
+test("verified absence of the vertical mechanism transfers its pool to horizontal", () => {
   const input = evidence();
   input.verticalMerchant = {
     state: "verified_absent",
