@@ -172,3 +172,11 @@ No schema or runtime behavior was changed by this audit.
 - No cross-branch cherry-pick or test copy was performed. Before claiming migration coverage, locate the actual migration tests present on this branch or add a branch-specific test after reviewing its dependencies and intended scope.
 
 No application code, migration, database, source provider, cache, or deployment was changed by this recheck.
+
+
+## Opt-in local Workerd direct-GET diagnostic added — 2026-11-07
+
+- Added `scripts/cbe-worker-access-probe.mjs`: one ordinary server-side GET to the official CBE Official Exchange Rates URL from a local Workerd Worker, with a 12-second timeout and a 1 MiB response cap. It records status, final URL, content type, cache validators, response date, body size/hash, page/table-label indicators, and date candidates. It does not emit rate values, parse or approve quotes, use a browser/proxy, or bypass access controls.
+- Added `scripts/check-cbe-worker-access.mjs` and the explicit package command `bun run probe:cbe:worker`. The runner first checks a local readiness endpoint, then triggers exactly one origin request and writes a diagnostic report to `test-results/cbe-worker-access.json`.
+- This command is opt-in and is not part of the normal test suite or CI job. It has not been executed in this environment; no direct GET success/failure is claimed.
+- A successful local Workerd result would prove only local Workerd egress and basic page transport/identity signals, not production Cloudflare egress, source licensing, HTML parser correctness, or freshness policy. Production ingestion remains blocked.
