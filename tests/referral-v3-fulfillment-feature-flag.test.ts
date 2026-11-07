@@ -1,7 +1,29 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
 import { resolveReferralChannelMinorShares, resolveReferralChannelTahawyShares, resolveReferralMechanismPoolsV3Minor, resolveReferralMechanismPoolsV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { resolveReferralV3ReplaySourcePools } from "../src/lib/commerce/referral-v3-replay-allocation";
+
+test("tracked non-test Wrangler configs do not opt into V3; only the isolated RPC config does", () => {
+  const nonOptInConfigs = [
+    "../wrangler.jsonc",
+    "../wrangler.cloudflare.jsonc",
+    "../wrangler.d1-test.jsonc",
+    "../wrangler.http-rpc-test.jsonc",
+  ];
+  for (const relativePath of nonOptInConfigs) {
+    const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
+    expect(source).not.toContain("SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED");
+  }
+
+  const isolatedV3Config = readFileSync(
+    new URL("../wrangler.http-rpc-v3-test.jsonc", import.meta.url),
+    "utf8",
+  );
+  expect(isolatedV3Config).toContain('"name": "swenetr-http-rpc-v3-test"');
+  expect(isolatedV3Config).toContain('"database_id": "00000000-0000-0000-0000-000000000001"');
+  expect(isolatedV3Config).toContain('"SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED": "true"');
+});
 
 test("V3 fulfillment replay validates and preserves the original vertical and horizontal source pools", () => {
   const enrollment = {
