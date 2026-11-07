@@ -389,3 +389,8 @@ The allocation INSERT remains caller-supplied SQL with explicit first-two-bind i
 A further boundary review found that validating the expected row and every bind value still left the plan's SQL text caller-controlled. The enrollment and evidence writers now export their canonical INSERT SQL constants, and the atomic composer accepts only exact matches to those constants. Added regression tests reject an appended SQL alteration and an `INSERT OR IGNORE` substitution. This prevents a caller from pairing correct metadata and values with a different INSERT projection or conflict policy.
 
 The allocation INSERT is intentionally still supplied by the fulfillment caller because it must preserve the existing V2 allocation semantics and bind order; the composer verifies its declared first two identity binds but does not parse arbitrary SQL. No live V3 path has been activated. D1 production concurrency/serialization and full integration remain separate release gates.
+
+
+### Malformed composer input fail-closed handling — 2026-11-07
+
+The atomic composer now rejects a null/non-object runtime input before destructuring it, returning `null` rather than throwing. Added a regression test for the null-input boundary. This is defensive validation only; no statement order, live handler, financial behavior, or activation state changed.
