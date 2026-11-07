@@ -170,3 +170,168 @@ test("horizontal TAHAWY remainder stays in the horizontal Budget Surplus compone
   });
   expect(plan.totalAccountedTahawy).toBe("101");
 });
+
+
+test("V3 sends the complete vertical pool to the sole authoritatively present vertical path", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:merchant-ancestry:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("d"),
+    authoritativeComplete: true,
+  };
+  input.horizontalMerchant = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["query:horizontal-route-absence:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("e"),
+    authoritativeComplete: true,
+  };
+
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [],
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients: [],
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  });
+
+  expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountMinor))
+    .toEqual([400, 200, 100]);
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal",
+    subpath: null,
+    recipientId: null,
+    disposition: "budget_surplus",
+    amountMinor: 90,
+    depthFromRoot: null,
+  });
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("an unverified vertical path holds the vertical pool without blocking verified horizontal rewards", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "unverified",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
+    evidenceIds: ["query:merchant-ancestry:accepted-preflight"],
+    beneficiaryIds: [],
+    snapshotDigest: null,
+    authoritativeComplete: false,
+  };
+
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [],
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  });
+
+  expect(plan.lines).toContainEqual({
+    mechanism: "vertical",
+    subpath: null,
+    recipientId: null,
+    disposition: "held",
+    amountMinor: 700,
+    depthFromRoot: null,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor))
+    .toEqual([45, 45]);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("an unverified horizontal route holds only the horizontal pool", () => {
+  const input = evidence();
+  input.horizontalMerchant = {
+    state: "unverified",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "stockout_route_order_intents.accepted_order_preflight",
+    evidenceIds: ["stockout-route-preflight:order-v3"],
+    beneficiaryIds: [],
+    snapshotDigest: null,
+    authoritativeComplete: false,
+  };
+
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients: [],
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  });
+
+  expect(plan.lines.filter((line) => line.disposition === "reward" && line.mechanism === "vertical"))
+    .toHaveLength(6);
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal",
+    subpath: null,
+    recipientId: null,
+    disposition: "held",
+    amountMinor: 90,
+    depthFromRoot: null,
+  });
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("verified absence in both vertical paths cannot consume the horizontal pool", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:merchant-ancestry:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("d"),
+    authoritativeComplete: true,
+  };
+  input.verticalCustomer = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "customer-buyer",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["query:customer-ancestry:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("e"),
+    authoritativeComplete: true,
+  };
+
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  });
+
+  expect(plan.lines).toContainEqual({
+    mechanism: "vertical",
+    subpath: null,
+    recipientId: null,
+    disposition: "budget_surplus",
+    amountMinor: 700,
+    depthFromRoot: null,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor))
+    .toEqual([45, 45]);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
