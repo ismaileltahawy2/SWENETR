@@ -1,7 +1,13 @@
 import type { ReferralV3HorizontalMerchantPreflightResult } from "./referral-v3-horizontal-merchant-preflight";
 
 type D1Statement = { bind(...values: unknown[]): D1Statement };
-export type ReferralV3HorizontalRouteGuardDb = { prepare(sql: string): D1Statement };
+declare const referralV3HorizontalRouteGuardBrand: unique symbol;
+export type ReferralV3HorizontalRouteGuardStatement = D1Statement & {
+  readonly [referralV3HorizontalRouteGuardBrand]: "horizontal-route-guard";
+};
+export type ReferralV3HorizontalRouteGuardDb = {
+  prepare(sql: string): { bind(...values: unknown[]): unknown };
+};
 
 const clean = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.trim() === value;
@@ -221,5 +227,5 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     ...absentValues,
     guardId, actorId, orderId, executingMerchantId, productId, canonicalProductId,
   ];
-  return db.prepare(sql).bind(...values);
+  return db.prepare(sql).bind(...values) as ReferralV3HorizontalRouteGuardStatement;
 }
