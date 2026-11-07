@@ -2112,6 +2112,8 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-v3','RPC V3 Customer','rpc-customer-v3@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-referrer-v3','RPC V3 Referrer','rpc-referrer-v3@example.invalid','unused','unused','customer');
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-referrer-v3','rpc-referrer-v3',datetime('now','+1 day'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-v3-replay','rpc-merchant-a','RPC V3 replay fixture',1000,'EGP',4,'active');
 INSERT INTO referral_tree_edges (
@@ -2247,6 +2249,63 @@ INSERT INTO orders (
   if (!concurrentV3State.includes(expectedV3State)) {
     throw new Error("Concurrent V3 fulfillment duplicated or partially wrote allocation, enrollment, reserve, evidence, components, or audit rows: " + concurrentV3State);
   }
+  const prepareV3SettlementId = findRpcId("prepareOwnerReferralV3Settlement");
+  const prepareV3Settlement = await postServerFunction(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-replay" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (prepareV3Settlement.response.status >= 500 || prepareV3Settlement.okValue?.s !== 2) {
+    throw new Error("Owner-only V3 settlement preparation failed: HTTP " + prepareV3Settlement.response.status + " " + prepareV3Settlement.body.slice(0, 1200));
+  }
+
+  const v3LineLookup = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT 'V3SOURCE:'||hex(l.id)||':END' FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-replay' AND l.disposition='reward' AND l.subpath='vertical_customer' AND l.recipient_id='rpc-referrer-v3' ORDER BY l.id LIMIT 1;",
+  ]);
+  const encodedV3LineId = v3LineLookup.match(/V3SOURCE:([0-9A-F]+):END/)?.[1];
+  if (!encodedV3LineId) {
+    throw new Error("Owner V3 settlement preparation did not create a claimable customer referral line: " + v3LineLookup);
+  }
+  const v3LineId = Buffer.from(encodedV3LineId, "hex").toString("utf8");
+  const v3AggregationPayload = {
+    sourceEntitlementType: "referral_v3_settlement_line",
+    sourceEntitlementId: v3LineId,
+    routeChoice: "swenetr_threshold",
+    idempotencyKey: "rpc:aggregation:v3-referral-line",
+  };
+  const v3AggregationChoice = await postServerFunction(
+    aggregationChoiceId, v3AggregationPayload,
+    { cookie: "swenetr_session=rpc-session-referrer-v3" },
+  );
+  if (v3AggregationChoice.response.status >= 500 || v3AggregationChoice.okValue?.s !== 2) {
+    throw new Error("Beneficiary V3 referral-line aggregation claim failed: HTTP " + v3AggregationChoice.response.status + " " + v3AggregationChoice.body.slice(0, 1200));
+  }
+  const v3AggregationReplay = await postServerFunction(
+    aggregationChoiceId, v3AggregationPayload,
+    { cookie: "swenetr_session=rpc-session-referrer-v3" },
+  );
+  if (v3AggregationReplay.response.status >= 500 || v3AggregationReplay.okValue?.s !== 2) {
+    throw new Error("V3 referral-line aggregation idempotent replay failed: HTTP " + v3AggregationReplay.response.status + " " + v3AggregationReplay.body.slice(0, 1200));
+  }
+  const v3AggregationIsolation = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line' AND source_entitlement_id=(SELECT id FROM commission_referral_v3_settlement_lines WHERE settlement_id=(SELECT id FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-replay') AND recipient_id='rpc-referrer-v3' AND disposition='reward' LIMIT 1))||'|'||(SELECT status FROM commission_reserves WHERE allocation_id=(SELECT allocation_id FROM commission_referral_v3_settlements WHERE order_id='rpc-order-v3-replay') AND bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-v3-replay' AND ca.status<>'held')||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-v3-replay' AND b.component_key IN ('referral_tree','transaction_referral'));",
+  ]);
+  if (!v3AggregationIsolation.includes("1|reserved|0|0")) {
+    throw new Error("V3 aggregation claim duplicated or released the referral reserve/component accruals or touched Budget Surplus: " + v3AggregationIsolation);
+  }
+  const crossAccountV3Aggregation = await postServerFunction(
+    aggregationChoiceId,
+    { ...v3AggregationPayload, idempotencyKey: "rpc:aggregation:v3-cross-account" },
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (crossAccountV3Aggregation.response.status >= 500 || crossAccountV3Aggregation.okValue?.s !== 3) {
+    throw new Error("Cross-account V3 referral-line aggregation was not denied: " + crossAccountV3Aggregation.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] owner-only V3 settlement preparation exposed an immutable held reward line; beneficiary claimed it into the same TAHAWY aggregation book, exact replay was idempotent, and cross-account access was denied without reserve release.");
+
   console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
