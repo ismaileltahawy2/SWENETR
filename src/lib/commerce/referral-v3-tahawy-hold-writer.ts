@@ -45,7 +45,7 @@ async function readBack(
   const actualHeader = headers.results[0];
   if (!actualHeader || actualHeader.status !== "held"
     || typeof actualHeader.held_at !== "string"
-    || !/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(actualHeader.held_at)) return false;
+    || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(actualHeader.held_at)) return false;
   const { held_at: _heldAt, ...actualHeaderFacts } = actualHeader;
   if (JSON.stringify(actualHeaderFacts) !== JSON.stringify({ ...expected, status: "held" })) return false;
 
