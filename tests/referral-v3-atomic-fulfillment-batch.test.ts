@@ -218,3 +218,11 @@ test("V3 atomic composer rejects non-canonical enrollment and evidence INSERT SQ
     expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment,evidenceSnapshot:{...evidenceSnapshot,sql:evidenceSnapshot.sql.replace("INSERT INTO","INSERT OR IGNORE INTO")}})).toBeNull();
   }finally{sqlite.close();}
 });
+
+
+test("V3 atomic composer returns null for a null runtime input",()=>{
+  const {sqlite,db}=setup();
+  try{
+    expect(buildReferralV3AtomicFulfillmentBatch(db,null as never)).toBeNull();
+  }finally{sqlite.close();}
+});
