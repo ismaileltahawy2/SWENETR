@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
+import { resolveReferralChannelMinorShares, resolveReferralChannelTahawyShares, resolveReferralMechanismPoolsV3Minor, resolveReferralMechanismPoolsV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 
 test("V3 fulfillment stays disabled unless the protected binding is exactly true", () => {
   expect(isReferralV3FulfillmentEnabled(undefined)).toBe(false);
@@ -57,4 +58,31 @@ test("V3 fulfillment batch planner fails closed when any authoritative preflight
     actorId: "merchant-a",
   });
   expect(result).toBeNull();
+});
+
+test("V3 keeps the merchant vertical subpath funded when only the customer vertical subpath is absent", () => {
+  const evidence = {
+    verticalMerchant: "verified_present" as const,
+    verticalCustomer: "verified_absent" as const,
+    horizontalMerchant: "verified_present" as const,
+  };
+  const v2Minor = resolveReferralChannelMinorShares(10, 10, {
+    treeAvailable: false, transactionAvailable: true, evidenceVerified: true,
+  });
+  expect(v2Minor).toEqual({ referralTreeShareMinor: 0, transactionReferralShareMinor: 20 });
+
+  const v3Minor = resolveReferralMechanismPoolsV3Minor(10, 10, evidence);
+  expect(v3Minor.verticalPoolMinor).toBe(10);
+  expect(v3Minor.horizontalPoolMinor).toBe(10);
+  expect(v3Minor.transfer).toBeNull();
+
+  const v2Tahawy = resolveReferralChannelTahawyShares(10n, 10n, {
+    treeAvailable: false, transactionAvailable: true, evidenceVerified: true,
+  });
+  expect(v2Tahawy).toEqual({ referralTreeShareTahawy: 0n, transactionReferralShareTahawy: 20n });
+
+  const v3Tahawy = resolveReferralMechanismPoolsV3Tahawy(10n, 10n, evidence);
+  expect(v3Tahawy.verticalPoolTahawy).toBe(10n);
+  expect(v3Tahawy.horizontalPoolTahawy).toBe(10n);
+  expect(v3Tahawy.transfer).toBeNull();
 });
