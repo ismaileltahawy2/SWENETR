@@ -428,3 +428,10 @@ Under the owner's existing CBE source selection, do not substitute a third-party
 No official CBE machine-readable contract is verified by this bounded search. Continue with the direct, ordinary public-page Worker-runtime access spike; do not guess hidden endpoints or bypass origin controls. Until that spike passes, original-price-only display remains the required fallback. The owner's approval of public CBE data remains the project-level authorization for the narrow indicative display purpose; this is not a legal opinion or CBE-issued licence.
 
 No production provider, external API, secret, dependency, cache, preference, schema, migration, or runtime conversion is activated.
+
+
+## Freshness recheck — 2026-11-07
+
+The latest official CBE search-index snapshot available in this recheck reports Official Exchange Rates dated 29 Oct 2026 (page last updated 29 Oct), while the audit date is 07 Nov 2026. A direct page open was rejected by the origin. This is not a live quote and must not be served as current. The earlier 05 Nov browser-backed observation remains historical evidence, not a fresh 07 Nov retrieval. Until an ordinary direct Worker-runtime GET returns a verifiable current publication date and passes the freshness rule, SWENETR must show the original product price only. No rate values are hardcoded or reused.
+
+The connected TinyFish browser task could not start because its wallet balance is negative; no payment/top-up was initiated. A paid intermediary is not part of the production source plan.
