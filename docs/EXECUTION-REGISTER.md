@@ -4329,4 +4329,4 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] V3 enrollment refuses any allocation with pre-existing V2 referral rewards or referral Budget Surplus facts, in addition to legacy settlement/reclassification records.
 - [x] Once a V3 settlement exists, legacy V2 settlement/reclassification, referral reward, referral surplus, and referral-reserve mutation paths are blocked by database triggers.
 - [x] Association reserve operations remain outside the V3 referral-reserve lock.
-- [ ] CI is pending for the new cross-version isolation guards and rollback regressions.
+- [x] Exact branch head `d0dc251cb73a1d8bb6b0ee2229bdda67ded70d49` passed CircleCI `ci/circleci: verify`, including V2/V3 isolation guards and rollback regressions.
