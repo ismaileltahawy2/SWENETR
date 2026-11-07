@@ -1,0 +1,76 @@
+-- An enrollment is the V3 ownership boundary for a referral pool.
+-- Legacy V2 settlement/reclassification/reward writers must not consume the pool
+-- in the interval between atomic fulfillment enrollment and later V3 settlement.
+DROP TRIGGER IF EXISTS trg_referral_v3_blocks_legacy_settlement_insert;
+CREATE TRIGGER trg_referral_v3_blocks_legacy_settlement_insert
+BEFORE INSERT ON commission_referral_settlements
+WHEN EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=NEW.allocation_id
+)
+BEGIN SELECT RAISE(ABORT,'V3 enrolled referral pool cannot enter the legacy V2 settlement ledger'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_blocks_legacy_reclassification_insert;
+CREATE TRIGGER trg_referral_v3_blocks_legacy_reclassification_insert
+BEFORE INSERT ON commission_reserve_reclassifications
+WHEN EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=NEW.allocation_id
+)
+BEGIN SELECT RAISE(ABORT,'V3 enrolled referral pool cannot use legacy V2 reserve reclassification'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_blocks_legacy_tree_reward_insert;
+CREATE TRIGGER trg_referral_v3_blocks_legacy_tree_reward_insert
+BEFORE INSERT ON referral_tree_rewards
+WHEN EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=NEW.allocation_id
+)
+BEGIN SELECT RAISE(ABORT,'V3 enrolled referral pool cannot post a legacy V2 tree reward'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_blocks_legacy_transaction_reward_insert;
+CREATE TRIGGER trg_referral_v3_blocks_legacy_transaction_reward_insert
+BEFORE INSERT ON transaction_referral_rewards
+WHEN EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=NEW.allocation_id
+)
+BEGIN SELECT RAISE(ABORT,'V3 enrolled referral pool cannot post a legacy V2 transaction reward'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_blocks_legacy_referral_surplus_insert;
+CREATE TRIGGER trg_referral_v3_blocks_legacy_referral_surplus_insert
+BEFORE INSERT ON budget_surplus_entries
+WHEN NEW.bucket_key='referral' AND EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=NEW.allocation_id
+)
+BEGIN SELECT RAISE(ABORT,'V3 enrolled referral pool cannot post legacy V2 referral surplus'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert;
+CREATE TRIGGER trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert
+BEFORE INSERT ON budget_surplus_tahawy_entries
+WHEN NEW.component_key IN ('referral_tree','transaction_referral') AND EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=NEW.allocation_id
+)
+BEGIN SELECT RAISE(ABORT,'V3 enrolled referral pool cannot post legacy V2 TAHAWY referral surplus'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_locks_legacy_referral_reserve_update;
+CREATE TRIGGER trg_referral_v3_locks_legacy_referral_reserve_update
+BEFORE UPDATE ON commission_reserves
+WHEN (OLD.bucket_key='referral' OR NEW.bucket_key='referral')
+ AND EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=OLD.allocation_id
+ )
+BEGIN SELECT RAISE(ABORT,'V3 enrollment keeps the legacy referral reserve locked'); END;
+
+DROP TRIGGER IF EXISTS trg_referral_v3_locks_legacy_referral_reserve_delete;
+CREATE TRIGGER trg_referral_v3_locks_legacy_referral_reserve_delete
+BEFORE DELETE ON commission_reserves
+WHEN OLD.bucket_key='referral'
+ AND EXISTS (
+  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+  WHERE v3.allocation_id=OLD.allocation_id
+ )
+BEGIN SELECT RAISE(ABORT,'V3 enrollment keeps the legacy referral reserve append-only'); END;
