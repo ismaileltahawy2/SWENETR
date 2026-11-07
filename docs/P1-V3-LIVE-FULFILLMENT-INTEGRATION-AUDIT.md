@@ -382,3 +382,10 @@ This is still a typed plan-boundary check, not a SQL parser or a guarantee that 
 The atomic composer previously checked that the enrollment/evidence plan metadata agreed, but did not independently compare each prepared bind value with its corresponding expected row field. A malformed or altered plan could therefore carry correct expected metadata alongside different SQL values. The composer now validates the complete ordered bind arrays (13 enrollment fields and 10 evidence-snapshot fields) against the expected row before preparing either statement. Regression coverage rejects a changed enrollment order ID and a changed evidence-snapshot order ID.
 
 The allocation INSERT remains caller-supplied SQL with explicit first-two-bind identity checks; this composer does not parse arbitrary SQL to prove its column/projection semantics. The live handler's existing allocation statement still needs to be passed through unchanged with its actual bind order during a future integration. V3 remains isolated and inactive; V2 fulfillment, reserves, and payouts remain unchanged.
+
+
+### Canonical SQL enforcement for V3 insert plans — 2026-11-07
+
+A further boundary review found that validating the expected row and every bind value still left the plan's SQL text caller-controlled. The enrollment and evidence writers now export their canonical INSERT SQL constants, and the atomic composer accepts only exact matches to those constants. Added regression tests reject an appended SQL alteration and an `INSERT OR IGNORE` substitution. This prevents a caller from pairing correct metadata and values with a different INSERT projection or conflict policy.
+
+The allocation INSERT is intentionally still supplied by the fulfillment caller because it must preserve the existing V2 allocation semantics and bind order; the composer verifies its declared first two identity binds but does not parse arbitrary SQL. No live V3 path has been activated. D1 production concurrency/serialization and full integration remain separate release gates.
