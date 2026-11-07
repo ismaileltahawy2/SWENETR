@@ -209,3 +209,11 @@ test("composable V3 plans roll back together when a later mandatory guard aborts
     db.close();
   }
 });
+
+test("evidence plan rejects an enrollment key belonging to another allocation", async () => {
+  const plan = await buildReferralV3EvidenceSnapshotInsertPlan(
+    "referral-v3-enrollment:other-allocation",
+    await makeEvidence(),
+  );
+  expect(plan).toBeNull();
+});
