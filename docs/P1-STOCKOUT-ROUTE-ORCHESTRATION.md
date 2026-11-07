@@ -182,3 +182,17 @@ The suite is part of the branch's CircleCI Worker/RPC security job. These cases 
 5. Keep financial attribution separate: route/journey evidence does not create horizontal referral rewards. V3 loader/planner and the atomic V3 reserve settlement writer remain unintegrated.
 
 No production D1 operation, payout, reserve release, or deployment is authorized.
+
+
+## Migration 0162 — merchant stockout episode and restock foundation
+
+Migration 0162 adds:
+- merchant_product_stockout_episodes, one open episode per merchant + verified canonical product, immutable identity/sequence, close-only-through-restock guard;
+- merchant_product_restock_events, append-only explicit replenishment evidence with owner, product, canonical identity, quantity, before/after stock, idempotency key and actor;
+- automatic episode opening on a positive-to-zero stock transition when aggregate non-deleted inventory for the merchant/canonical product reaches zero;
+- conservative rollout backfill for verified canonical products with zero aggregate stock and at least three fulfilled sales;
+- route insert guard requiring an open episode and zero aggregate inventory.
+
+The application adds a merchant-owned restock API and records positive initial stock for newly created listings. Cancellation stock restoration does not close an episode. The migration and D1 smoke checks passed at branch head 96354329eed255292e2742fcea3e6ab59bb4efe6.
+
+This migration is inventory/episode infrastructure only. It does not create the horizontal entitlement counter or V3 financial reward lines.
