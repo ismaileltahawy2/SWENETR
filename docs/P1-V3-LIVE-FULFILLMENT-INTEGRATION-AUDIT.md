@@ -245,3 +245,11 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - The final snapshot insert must occur after the fulfillment transition and route evidence/event statements, but before the final guard. Its own trigger is not a substitute for the batch-local provenance guard because it checks shape and binding rather than source-row existence/digest recomputation.
 
 **Implementation decision for this pass:** no live-handler refactor was made. The safe refactor requires hoisting stable IDs and introducing tested SQL statement builders plus a batch-local provenance guard in one cohesive change. Extracting only the two plain INSERT strings would create a misleading partial abstraction: it would not solve source-fact revalidation, zero-row conditional insert detection, or retry behavior. Existing V1/V2 statement order and behavior remain untouched.
+
+
+### Verification follow-up — 2026-11-07 20:44 local
+
+- [x] Re-resolved the target branch head: `fix/commission-reserve-terminal-states` is exactly `fc6e35bf5c6e575afad429d9079abfa15d3b330e` (confirmed by a zero-ahead/zero-behind comparison against the branch ref).
+- [x] Rechecked the combined status for that exact SHA: CircleCI `ci/circleci: verify` is `success`.
+- [x] The earlier failure recorded above belongs to commit `1c2d34defa5e44fb1727edc7e7427f5ad0e87f43`; it is not the status of the current branch head.
+- [ ] The V3 live fulfillment integration remains open. The passing CI verifies the current codebase, not the unimplemented atomic V3 integration, and does not authorize activation or financial movement.
