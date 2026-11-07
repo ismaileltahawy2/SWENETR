@@ -3673,3 +3673,8 @@ No product/order/commission code, migration, database, provider integration, cac
 - [ ] Query production D1 or infer the number of historical materializations — not done; no shared/production D1 access was attempted.
 
 No payout, reserve release, production data, migration, or deployment was changed. The exploratory code/test commits were restored to the pre-exploration behavior; only the audit documentation is retained.
+
+
+- [x] Additional timing check: the fulfillment writer creates `commission_allocations` and stamps current commission/referral-channel versions at fulfillment. The future tree-weighting version must therefore originate in the immutable order snapshot at placement and be copied unchanged at fulfillment; allocation-only stamping would reclassify pre-existing accepted orders based on deployment timing.
+- [x] Confirmed the existing three-fulfilled-sales condition is Association/route eligibility, not evidence of the separate three-entitlement stockout compensation rule.
+- [x] Recorded this timing boundary in `docs/REFERRAL-TREE-WEIGHTING-AND-STOCKOUT-COMPENSATION-AUDIT.md`.
