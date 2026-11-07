@@ -637,3 +637,9 @@ A handler review found a source-pool attribution edge case: the legacy V2 channe
 The V3 opt-in branch now loads the merchant ancestry, customer ancestry, and horizontal route preflights once, resolves the two broad mechanism pools from all three evidence states using the V3 mechanism resolver, and passes those same preflight results into the atomic planner/guards. It preserves the full source-pool total in both minor units and TAHAWY. The legacy V2 branch continues to use its original customer-only channel allocation. Added a regression comparing the old V2 result with the V3 merchant-only vertical result: V2 would place the combined 40% in horizontal, while V3 correctly retains the vertical 20% and horizontal 20% when the merchant vertical path and horizontal path are present but the customer vertical path is absent.
 
 CircleCI `ci/circleci: verify` passed on exact source head `f543a8c45d6810a7fd196adb42f6aff53cd0e553`. The V3 activation binding remains unset/default-off.
+
+### V3 handler preflight read failures now return a fail-closed result — 2026-11-07
+
+Wrapped the handler's initial shared V3 preflight load in an explicit failure boundary. An exception while reading merchant ancestry, customer ancestry, or horizontal route evidence now returns a controlled fulfillment rejection before allocation statements are executed; it cannot escape as an unhandled server-function error or silently fall back to the V2 batch while the V3 opt-in is enabled.
+
+CircleCI `ci/circleci: verify` passed on exact source head `7808c1fad48499aa1e1c7be26d7e0f95e10c999f`. The V3 binding remains optional and default-off; no environment configuration was changed.
