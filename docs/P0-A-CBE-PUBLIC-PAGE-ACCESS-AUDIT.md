@@ -224,3 +224,8 @@ This is a live-source diagnostic check, not a production parser or an immutable 
 ### Evidence correction — diagnostic table extractor regex — 2026-11-07
 
 A post-pass source review found that the first version of the diagnostic-only `extractTableHtml` regex was over-escaped. Therefore the earlier green diagnostic commits must **not** be cited as proof that a raw table fragment was extracted or structurally validated; they prove only the checks actually exercised by that run, and the previous table-validation claim is withdrawn. The extraction regex and UTF-8 byte cap were corrected on isolated diagnostic branch commit `9578a10fcca8fd65d78792b088b0ccfc7f55f9f0`; the response digest label was corrected on `eddafd7a7534c33813b566547b9fc448a0ea5ee8`. Exact-head CircleCI for the runner commit is pending at this note. The live table parser/fixture gate remains open until the corrected run passes and the stored artifact is reviewed.
+
+
+### Corrected extractor run result — 2026-11-07
+
+The corrected diagnostic exact-head run completed successfully: `ci/circleci: verify` passed for `eddafd7a7534c33813b566547b9fc448a0ea5ee8` on the isolated diagnostic branch. Because the corrected runner fails the job if no table fragment is captured, and then checks the exact table count/header/row set/precision/ordering/date conditions, this run is evidence that the live response passed those diagnostic assertions. It also writes the bounded HTML table fragment and parsed summary as CI artifacts. The artifacts have not been independently inspected byte-for-byte in this review, so source fixture approval remains open. This corrects the previous note that the result was pending; the earlier over-escaped implementation remains withdrawn as evidence.
