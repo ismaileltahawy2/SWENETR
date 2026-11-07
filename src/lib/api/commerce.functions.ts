@@ -192,6 +192,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
          ON c.id=r.canonical_product_id
         AND c.verification_status='verified'
        WHERE r.route_status IN ('restock_notified','listing_hidden')
+         AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+                     WHERE episode.merchant_id=r.original_merchant_id
+                       AND episode.canonical_product_id=r.canonical_product_id
+                       AND episode.status='open')
          AND (
            r.route_status='listing_hidden'
            OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
@@ -226,6 +230,10 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
         AND source.status='active'
         AND source.deleted_at IS NULL
         AND source.stock=0
+        AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+                    WHERE episode.merchant_id=next.original_merchant_id
+                      AND episode.canonical_product_id=next.canonical_product_id
+                      AND episode.status='open')
        JOIN products next_receiving
          ON next_receiving.id=next.receiving_product_id
         AND next_receiving.owner_id=next.receiving_merchant_id
@@ -2942,6 +2950,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN canonical_product_identities c ON c.id=r.canonical_product_id
            AND c.verification_status='verified'
          WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
+           AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+                       WHERE episode.merchant_id=r.original_merchant_id
+                         AND episode.canonical_product_id=r.canonical_product_id
+                         AND episode.status='open')
            AND (r.route_status='listing_hidden'
              OR (origin.owner_id=r.original_merchant_id AND origin.status='active'
                AND origin.deleted_at IS NULL AND origin.stock=0))
@@ -2961,6 +2973,10 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
           AND source.owner_id=next.original_merchant_id
           AND source.stock=0 AND source.status='active' AND source.deleted_at IS NULL
           AND source.canonical_product_id=next.canonical_product_id
+          AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode
+            WHERE episode.merchant_id=next.original_merchant_id
+              AND episode.canonical_product_id=next.canonical_product_id
+              AND episode.status='open')
          JOIN canonical_product_identities identity
            ON identity.id=source.canonical_product_id
           AND identity.verification_status='verified'
