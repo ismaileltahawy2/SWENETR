@@ -5,7 +5,7 @@ if (!process.versions.bun) {
   throw new Error("Run this opt-in diagnostic with the repository's pinned Bun runtime.");
 }
 
-const configPath = "wrangler.cloudflare.jsonc";
+const configPath = "wrangler.cbe-probe.jsonc";
 const workerEntry = "scripts/cbe-worker-access-probe.mjs";
 const port = 8801;
 const worker = spawn(
