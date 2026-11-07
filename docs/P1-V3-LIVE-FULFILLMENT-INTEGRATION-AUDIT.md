@@ -297,3 +297,15 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [ ] The existing `prepareReferralV3FulfillmentSettlement` orchestration persists evidence and settlement plans using separate writer batches. It remains a post-fulfillment preparation path, not an atomic fulfillment writer, and is not called from the live order handler.
 
 **Safety boundary:** No V3 enrollment, evidence snapshot, or V3 settlement was inserted into the live fulfillment batch. V2 financial behavior, reserves, rewards, and payouts remain unchanged.
+
+
+### Batch-local horizontal route revalidation plan — 2026-11-07
+
+- [x] Added `buildReferralV3HorizontalRouteBatchGuard` as a pure statement-plan builder. It consumes the accepted-order preflight and compares the exact route intent, session, path snapshot JSON/digest, ordered hop IDs and fields, source route rows, merchant roles, product ownership/canonical identity, fulfillment evidence row, allocation binding, and the three journey transition events against the caller-owned batch's post-write state.
+- [x] The guard also supports authoritative route absence and rejects incomplete/unverified preflight. It does not open its own batch or perform database reads.
+- [x] Added SQLite tests for exact-route acceptance, changed-hop rejection, fulfilled-evidence identity mismatch, and unverified-preflight rejection.
+- [x] CircleCI `ci/circleci: verify` passed on commit `bdee52fab9f34e619ac06fc9615639ad81b2213d`, which includes the horizontal guard, tests, and restoration of the legacy order handler.
+- [ ] Neither vertical nor horizontal guard is wired into the live order handler. The attempted handler wiring was reverted to avoid changing legacy fulfillment semantics for pre-existing route-intent records. The guards remain tested building blocks pending a versioned V3 integration path that explicitly handles legacy records.
+- [ ] The guard verifies the stock/eligibility decision rows only indirectly through the existing decision-insert triggers; a V3 atomic writer must also prove the complete decision snapshot and all decision rows are tied to the same preflight route participants before any V3 accrual can be authorized.
+
+**Safety boundary:** No V3 enrollment, evidence snapshot, or settlement plan is written by the live fulfillment path. Existing V2 financial allocations, reserve balances, rewards, and payouts were not changed.
