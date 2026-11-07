@@ -3637,3 +3637,12 @@ No migration, application code, test, dependency, live database, or deployment w
 - [ ] Continue the CBE Worker direct-GET and official HTML fixture parser gates.
 
 Audit documentation commit: `6c13f509d6fde04c6284e66f67d6696bd1e42a79`.
+
+
+### Exact-head CircleCI confirmation — 2026-11-07
+
+- [x] Rechecked the combined commit status for `d2dfc2ec6bcc84e209297a66205b3d579950f4e2`: `ci/circleci: verify` reports **success**. This closes the pending status observation for that exact documentation checkpoint only.
+- [ ] This result does not establish local Bun execution, populated-D1 migration compatibility, CBE origin reachability from Worker runtime, or parser acceptance. Those gates remain open as recorded above.
+- [ ] Continue with read-only migration-test coverage inspection and the isolated CBE direct-GET feasibility gate; do not run against the shared preview/production D1 binding.
+
+Status evidence: https://app.circleci.com/workflow/2df65071-ce3c-42a9-919a-2c71b05bf6e0/job/2ad7c93d-a8a2-4c75-966e-c933edfbdba0
