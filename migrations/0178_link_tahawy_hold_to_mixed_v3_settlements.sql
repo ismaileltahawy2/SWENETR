@@ -93,6 +93,9 @@ OR (
   AND NEW.horizontal_source_pool_tahawy='0'
   AND NEW.tahawy_hold_id IS NOT NULL
 )
+OR COALESCE(json_type(NEW.plan_json,'$.tahawyHoldId'),'missing')
+  <> CASE WHEN NEW.tahawy_hold_id IS NULL THEN 'null' ELSE 'text' END
+OR json_extract(NEW.plan_json,'$.tahawyHoldId') IS NOT NEW.tahawy_hold_id
 BEGIN
   SELECT RAISE(ABORT,'V3 settlement must reference the exact held TAHAWY source pools when TAHAWY is positive');
 END;
