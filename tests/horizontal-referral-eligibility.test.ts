@@ -183,8 +183,8 @@ test("horizontal beneficiary resolver rejects whitespace-padded merchant identit
   })).toThrow();
 });
 
-test("horizontal beneficiary resolver enforces the three-reroute journey ceiling", () => {
-  const routeParticipants = [1, 2, 3].map((hopIndex) => ({
+test("horizontal beneficiary resolver allows the initial edge plus three journey transfers", () => {
+  const routeParticipants = [1, 2, 3, 4].map((hopIndex) => ({
     merchantId: `merchant-${hopIndex}`, hopIndex,
   }));
   const participantEvidence = routeParticipants.map(({ merchantId }) => ({
@@ -194,12 +194,12 @@ test("horizontal beneficiary resolver enforces the three-reroute journey ceiling
     executingMerchantId: "merchant-final",
     routeParticipants,
     participantEvidence,
-  }).eligibleMerchantIds).toEqual(["merchant-1", "merchant-2", "merchant-3"]);
+  }).eligibleMerchantIds).toEqual(["merchant-1", "merchant-2", "merchant-3", "merchant-4"]);
 
   expect(() => resolveEligibleHorizontalRouteReferrers({
     executingMerchantId: "merchant-final",
-    routeParticipants: [...routeParticipants, { merchantId: "merchant-4", hopIndex: 4 }],
-    participantEvidence: [...participantEvidence, { merchantId: "merchant-4", eligibility: eligibleHorizontalInput }],
+    routeParticipants: [...routeParticipants, { merchantId: "merchant-5", hopIndex: 5 }],
+    participantEvidence: [...participantEvidence, { merchantId: "merchant-5", eligibility: eligibleHorizontalInput }],
   })).toThrow(/incomplete/);
 });
 
