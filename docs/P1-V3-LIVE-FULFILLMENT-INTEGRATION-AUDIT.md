@@ -349,3 +349,15 @@ A deeper review found that the vertical guard's in-memory path validator treated
 
 The shared test helper now asserts that a valid multi-level path actually produces a guard statement (rather than force-casting a nullable result), and tests reject substituted evidence IDs and beneficiary IDs. The latest CI run for the current head is still pending; no local execution is claimed from this remote edit. V3 remains disabled and the live V2 fulfillment path remains unchanged.
 
+
+
+### Batch-guard provenance and bounded-path hardening — 2026-11-07
+
+A follow-up review found two fail-closed gaps in the isolated V3 batch guards:
+
+- The vertical guard now enforces the loader's 64-edge maximum at plan construction and rejects a principal that appears in both merchant and customer ancestry paths with conflicting required roles. Its regression suite also verifies that the verified-absence guard statement is non-null before executing it.
+- The horizontal route guard now requires the exact accepted-preflight evidence source, a canonical SHA-256 snapshot digest, and an empty beneficiary list for verified absence. This prevents a structurally plausible but differently sourced or beneficiary-contaminated absence record from being accepted.
+
+Added regression coverage for over-depth ancestry, cross-role principal reuse, alternate horizontal evidence source, malformed digest, and fabricated beneficiaries on verified absence. CircleCI `ci/circleci: verify` passed on exact code/test head `5758e172c35733ba7a8a880ac4d76d431a2de656`. No local run is claimed.
+
+These remain isolated SQL-plan guards. The composer is still not called by the live `updateOrderStatus` handler; the V2 path is unchanged. The SQLite tests do not prove D1 cross-request concurrency/serializability, and V3 activation, reserve movement, payout, merge, and deployment remain gated.
