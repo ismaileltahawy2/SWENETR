@@ -55,3 +55,16 @@ No compensation rule is inferred from the route-attempt cap; these are different
 The inspected fulfillment path creates `commission_allocations` when an accepted order is fulfilled and stamps the current commission and referral-channel versions at that point. Therefore, storing the new tree-weighting version only on the allocation would be too late to protect an order placed before the rule change but fulfilled afterward. The immutable order snapshot must carry the tree-weighting version at order placement; fulfillment must copy it unchanged into the allocation and every downstream reward/settlement evidence record.
 
 The existing three-fulfilled-sales check is an eligibility threshold for Association membership/rewards and is also used when validating a stockout route origin. It is not proof that the separate three-entitlement stockout-compensation rule exists. The latter still needs its own source-of-truth definition, exact-product scope, entitlement event semantics, and idempotent ledger representation.
+
+### Concrete schema and writer implications for the versioned rollout
+
+The inspected order snapshot already has a separate immutable `commission_split_rule_version`; the allocation is created later in the fulfillment writer. The tree-weighting version must remain a separate field and must not replace or overload that commission-split version.
+
+Proposed evidence chain for the implementation plan:
+
+- `orders.referral_tree_rule_version`: set when the order is placed; immutable with the other commercial snapshot fields.
+- `commission_allocations.referral_tree_rule_version`: copied from the order at fulfillment and guarded by a database trigger requiring exact equality.
+- `referral_tree_rewards.tree_rule_version`: records the exact splitter version used for each held beneficiary reward.
+- Settlement attribution snapshots and read-back verification: include the persisted version and select the matching live-currency and TAHAWY splitter from that version.
+
+Migration default/backfill must preserve the current legacy ascending-weight rule for every already-created order/allocation, including accepted orders fulfilled after deployment. New orders alone receive the parent-half-child version. Legacy rows without a complete immutable order snapshot remain subject to their existing reconciliation/fulfillment guards. Unknown or missing versions must fail closed; never silently choose the newest algorithm.
