@@ -3,6 +3,7 @@ import {
   resolveReferralMechanismPoolsV3Tahawy,
   resolveReferralSubpathMinorShares,
   resolveReferralSubpathTahawyShares,
+  type ReferralSubpathEvidenceState,
 } from "./referral-channel-allocation";
 import {
   validateReferralV3OrderEvidence,
@@ -207,6 +208,7 @@ function planHorizontalMerchantMinor(
   recipients: readonly ReferralV3Recipient[],
 ): ReferralV3SettlementLine[] {
   validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
+  if (pool === 0) return [];
   if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: pool, depthFromRoot: null }];
   if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: pool, depthFromRoot: null }];
   return equalHorizontalRewardLinesMinor(recipients, BigInt(pool));
@@ -286,10 +288,10 @@ export function buildReferralV3SettlementPlanTahawy(input: {
         ];
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
-  const horizontalLines: ReferralV3TahawyLine[] = horizontalEvidence.state === "unverified"
+  const horizontalLines: ReferralV3TahawyLine[] = pools.horizontalPoolTahawy === 0n ? [] : horizontalEvidence.state === "unverified"
     ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
     : horizontalEvidence.state === "verified_absent"
-      ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
+      ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: pools.horizontalPoolTahawy.toString(), depthFromRoot: null }]
       : equalHorizontalRewardLinesTahawy(input.horizontalMerchantRecipients, pools.horizontalPoolTahawy);
   const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
