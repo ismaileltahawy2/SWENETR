@@ -139,7 +139,7 @@ export function resolveEligibleHorizontalRouteReferrers(input: {
     || input.executingMerchantId !== input.executingMerchantId.trim()
     || !Array.isArray(input.routeParticipants)
     || !Array.isArray(input.participantEvidence)
-    || input.routeParticipants.length > 4
+    || input.routeParticipants.length > 3
     || input.participantEvidence.length !== input.routeParticipants.length) {
     throw new TypeError("horizontal referral route and participant evidence are incomplete");
   }
