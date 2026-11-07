@@ -66,10 +66,10 @@ export function buildReferralV3RoleAncestryBatchGuard(
         || edge.id !== path.result.edgeIdsRootToLeaf[index]
         || edge.parentUserId !== path.result.beneficiaryIdsRootToLeaf[index]
         || (index === 0 ? edge.childUserId !== path.subjectId
-          : edge.childUserId !== edgeFactsRootToLeaf[index - 1]?.parentUserId))) return null;
+          : edge.parentUserId !== edgeFactsRootToLeaf[index - 1]?.childUserId))) return null;
 
     const rootId = edgeFactsRootToLeaf.length > 0
-      ? edgeFactsRootToLeaf[edgeFactsRootToLeaf.length - 1]!.parentUserId
+      ? edgeFactsRootToLeaf[0]!.parentUserId
       : path.subjectId;
     roots.push({ id: rootId, role: path.role });
     principals.set(path.subjectId, path.role);
