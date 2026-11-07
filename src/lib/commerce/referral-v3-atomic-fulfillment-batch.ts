@@ -80,6 +80,22 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || evidenceSnapshot.expected.idempotency_key !== evidenceSnapshot.expected.id
     || enrollment.expected.idempotency_key !== enrollment.expected.id) return null;
 
+  let evidencePayload: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(evidenceSnapshot.expected.snapshot_json);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    evidencePayload = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (JSON.stringify(evidencePayload) !== evidenceSnapshot.expected.snapshot_json
+    || evidencePayload.ruleVersion !== evidenceSnapshot.expected.policy_version
+    || evidencePayload.orderId !== evidenceSnapshot.expected.order_id
+    || evidencePayload.merchantId !== evidenceSnapshot.expected.merchant_id
+    || evidencePayload.customerId !== evidenceSnapshot.expected.customer_user_id
+    || !evidencePayload.evidence || typeof evidencePayload.evidence !== "object"
+    || Array.isArray(evidencePayload.evidence)) return null;
+
   const enrollmentExpectedValues = [
     enrollment.expected.id, enrollment.expected.allocation_id, enrollment.expected.order_id,
     enrollment.expected.policy_version, enrollment.expected.currency,
