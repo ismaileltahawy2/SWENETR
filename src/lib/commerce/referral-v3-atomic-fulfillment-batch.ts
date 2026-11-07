@@ -4,6 +4,9 @@ import type { ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidenc
 type D1Statement = { bind(...values: unknown[]): D1Statement };
 export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statement };
 
+const cleanIdentity = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.trim() === value;
+
 /**
  * Compose the V3 enrollment and evidence writes around the existing fulfillment
  * transition without executing the batch. Enrollment is inserted while the
@@ -13,7 +16,7 @@ export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statem
 export function buildReferralV3AtomicFulfillmentBatch(
   db: ReferralV3AtomicFulfillmentPlanDb,
   input: {
-    allocationInsert: D1Statement;
+    allocationInsert: { statement: D1Statement; expected: { id: string; order_id: string } };
     enrollment: ReferralV3EnrollmentInsertPlan;
     preTransitionStatements: readonly D1Statement[];
     fulfillmentTransition: D1Statement;
@@ -29,11 +32,14 @@ export function buildReferralV3AtomicFulfillmentBatch(
 ): D1Statement[] | null {
   const { allocationInsert, enrollment, preTransitionStatements,
     fulfillmentTransition, postTransitionStatements, evidenceSnapshot, batchGuards } = input;
-  if (!allocationInsert || !fulfillmentTransition
+  if (!allocationInsert?.statement || !cleanIdentity(allocationInsert.expected?.id)
+    || !cleanIdentity(allocationInsert.expected?.order_id) || !fulfillmentTransition
     || !Array.isArray(preTransitionStatements) || !Array.isArray(postTransitionStatements)
     || !batchGuards?.verticalAncestry || !batchGuards.horizontalRoute
     || !batchGuards.horizontalEligibility || !batchGuards.terminalInvariant
     || !enrollment || !evidenceSnapshot
+    || allocationInsert.expected.id !== enrollment.expected.allocation_id
+    || allocationInsert.expected.order_id !== enrollment.expected.order_id
     || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
     || enrollment.expected.order_id !== evidenceSnapshot.expected.order_id
     || enrollment.expected.id !== `referral-v3-enrollment:${enrollment.expected.allocation_id}`
@@ -48,7 +54,7 @@ export function buildReferralV3AtomicFulfillmentBatch(
   const enrollmentStatement = db.prepare(enrollment.sql).bind(...enrollment.values);
   const evidenceStatement = db.prepare(evidenceSnapshot.sql).bind(...evidenceSnapshot.values);
   return [
-    allocationInsert,
+    allocationInsert.statement,
     enrollmentStatement,
     ...preTransitionStatements,
     fulfillmentTransition,
