@@ -40,7 +40,8 @@ CREATE TABLE commission_referral_v3_tahawy_holds (
 
 CREATE TRIGGER trg_referral_v3_tahawy_hold_insert_guard
 BEFORE INSERT ON commission_referral_v3_tahawy_holds
-WHEN NEW.idempotency_key<>'referral-v3-tahawy-hold:' || NEW.allocation_id
+WHEN NEW.id<>'referral-v3-tahawy-hold:' || NEW.allocation_id
+  OR NEW.idempotency_key<>'referral-v3-tahawy-hold:' || NEW.allocation_id
   OR NEW.status<>'preparing' OR NEW.held_at IS NOT NULL
   OR NOT EXISTS (
     SELECT 1
@@ -113,7 +114,8 @@ CREATE TABLE commission_referral_v3_tahawy_hold_lines (
 
 CREATE TRIGGER trg_referral_v3_tahawy_hold_line_insert_guard
 BEFORE INSERT ON commission_referral_v3_tahawy_hold_lines
-WHEN NOT EXISTS (
+WHEN NEW.id<>'referral-v3-tahawy-hold-line:' || NEW.hold_id || ':' || NEW.source_mechanism
+ OR NOT EXISTS (
   SELECT 1 FROM commission_referral_v3_tahawy_holds h
   WHERE h.id=NEW.hold_id AND h.status='preparing'
     AND NEW.amount_tahawy=CASE NEW.source_mechanism
@@ -131,6 +133,9 @@ BEFORE UPDATE OF status ON commission_referral_v3_tahawy_holds
 WHEN OLD.status='preparing' AND NEW.status='held'
  AND (
    NEW.held_at IS NULL
+   OR length(NEW.held_at)<>19
+   OR datetime(NEW.held_at) IS NULL
+   OR datetime(NEW.held_at)<>NEW.held_at
    OR (
      NEW.vertical_source_pool_tahawy<>'0'
      AND NOT EXISTS (
