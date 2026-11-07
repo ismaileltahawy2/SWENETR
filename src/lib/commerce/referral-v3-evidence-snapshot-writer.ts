@@ -69,7 +69,7 @@ export async function buildReferralV3EvidenceSnapshotInsertPlan(
   enrollmentId: string,
   evidence: ReferralV3FulfillmentEvidenceSnapshot,
 ): Promise<ReferralV3EvidenceSnapshotInsertPlan | null> {
-  if (!clean(enrollmentId) || evidence.status !== "resolved"
+  if (!clean(enrollmentId) || (evidence.status !== "resolved" && evidence.status !== "unverified")
     || !clean(evidence.orderId) || !clean(evidence.allocationId)
     || !clean(evidence.merchantId) || !clean(evidence.customerId)
     || !evidence.snapshot || evidence.snapshot.orderId !== evidence.orderId
