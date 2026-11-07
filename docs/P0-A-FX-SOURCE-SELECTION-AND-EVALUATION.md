@@ -460,3 +460,7 @@ The isolated Workerd diagnostic now captures only the official page's bounded `<
 Exact diagnostic commits `390c959a7a84512d0834fd663e1260c09093015f` and `ccffdfc4ca1e17f775b4dddbf9f1543b3bfc7bf1` passed `ci/circleci: verify`. A subsequent change replaced floating-point quote ordering with scaled `BigInt` comparison and corrected the response-hash field name; diagnostic commit `aea4c28d8963cc7049e8a884cf3029f809a9d9fd` passed exact-head CircleCI.
 
 This diagnostic does not constitute a production parser or fixture-backed unit test. The stored HTML artifact has not yet been independently reviewed. Do not enable customer-facing converted prices until a reviewed fixture, stable parser contract, freshness policy, and fail-closed runtime integration tests exist. FX remains display-only and excluded from all financial ledgers.
+
+### Correction to prior live-table validation claim — 2026-11-07
+
+A source-level review discovered an over-escaped regex in the first diagnostic table-extraction helper. Consequently, prior green CircleCI statuses do not establish successful raw-table extraction or row-level validation; that earlier conclusion is withdrawn. The regex and UTF-8 byte cap are fixed on diagnostic commit `9578a10fcca8fd65d78792b088b0ccfc7f55f9f0`, with the decoded response-text hash field corrected on `eddafd7a7534c33813b566547b9fc448a0ea5ee8`. Exact-head CI is pending. Do not treat the table parser gate as passed until the corrected diagnostic has a green exact-head status and its artifact is reviewed.
