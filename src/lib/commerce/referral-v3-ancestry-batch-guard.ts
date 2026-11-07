@@ -8,8 +8,13 @@ type D1Statement = {
   bind(...values: unknown[]): D1Statement;
 };
 
+declare const referralV3AncestryGuardBrand: unique symbol;
+export type ReferralV3AncestryGuardStatement = D1Statement & {
+  readonly [referralV3AncestryGuardBrand]: "role-ancestry-guard";
+};
+
 export type ReferralV3AncestryGuardDb = {
-  prepare(sql: string): D1Statement;
+  prepare(sql: string): { bind(...values: unknown[]): unknown };
 };
 
 type RolePath = {
@@ -189,5 +194,5 @@ export function buildReferralV3RoleAncestryBatchGuard(
     orderId,
     merchantId,
     customerId,
-  );
+  ) as ReferralV3AncestryGuardStatement;
 }
