@@ -653,8 +653,22 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     } as never);
     expect(batch).not.toBeNull();
     if (!batch) throw new Error("Expected a valid V3 atomic fulfillment batch");
+    // Simulate a stockout route being attached after the authoritative absent-route
+    // preflight. The real route guard must detect the phantom path and abort all writes.
+    sqlite.query("INSERT INTO stockout_route_order_intents(id,order_id) VALUES ('late-intent','order-a')").run();
+    let routeRejected = false;
+    try { await db.batch(batch as never); } catch { routeRejected = true; }
+    expect(routeRejected).toBe(true);
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "accepted" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_allocations").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_component_accruals").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get()).toEqual({ count: 0 });
+    sqlite.query("DELETE FROM stockout_route_order_intents WHERE id='late-intent'").run();
+
     // Simulate a role change racing the accepted-order preflight. The real
-    // ancestry guard must abort the caller-owned batch and roll back every write.
+    // ancestry guard must also abort the caller-owned batch and roll back every write.
     sqlite.query("UPDATE users SET role='customer' WHERE id='merchant-a'").run();
     let guardRejected = false;
     try { await db.batch(batch as never); } catch { guardRejected = true; }
