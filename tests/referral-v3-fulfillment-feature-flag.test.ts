@@ -25,6 +25,12 @@ test("V3 fulfillment replay validates and preserves the original vertical and ho
     horizontalReferralRuleVersion: "horizontal-referral-eligibility-v1",
     horizontalEligibilitySnapshotSha256: "a".repeat(64),
   };
+  const legacyV2Replay = resolveReferralChannelMinorShares(20, 20, {
+    treeAvailable: false, transactionAvailable: true, evidenceVerified: true,
+  });
+  expect(legacyV2Replay).toEqual({ referralTreeShareMinor: 0, transactionReferralShareMinor: 40 });
+  // V3 must retain the original 20/20 source pools; the later transfer belongs
+  // in the V3 settlement ledger, not in the fulfillment replay calculation.
   expect(resolveReferralV3ReplaySourcePools(enrollment, expected)).toEqual({
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
