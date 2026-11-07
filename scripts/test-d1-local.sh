@@ -44,7 +44,7 @@ done
 
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
-ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor');")"
+ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
 printf '%s\n' "$ORDER_COLUMNS"
 printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
   echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
