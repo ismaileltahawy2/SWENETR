@@ -111,3 +111,23 @@ test("V3 terminal invariant guard rejects cross-allocation identity before SQL c
     sqlite.close();
   }
 });
+
+
+test("V3 terminal invariant sentinel rolls back earlier same-transaction writes",()=>{
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec("UPDATE commission_reserves SET status='released' WHERE id='reserve-1'");
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    sqlite.exec("BEGIN");
+    try {
+      sqlite.query("INSERT INTO order_events VALUES('prior-write','order-1','prior_write','','admin-1')").run();
+      sqlite.query(statement.sql).run(...statement.values);
+      sqlite.exec("COMMIT");
+    } catch (error) {
+      sqlite.exec("ROLLBACK");
+    }
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
