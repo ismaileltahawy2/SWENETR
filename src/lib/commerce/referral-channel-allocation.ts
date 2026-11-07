@@ -1,6 +1,6 @@
 export const REFERRAL_CHANNEL_RULE_VERSION_V1 = "referral-channel-v1-fixed-10-10";
 export const REFERRAL_CHANNEL_RULE_VERSION_V2 = "referral-channel-v2-full-share-to-sole-verified-path";
-/** Current owner-approved rule: vertical and horizontal 20% pools remain independent. */
+/** Current owner-approved rule: transfer an authoritatively absent broad-path pool to the sole remaining mechanism. */
 export const REFERRAL_CHANNEL_RULE_VERSION_V3 = "referral-channel-v3-sole-available-mechanism-transfer";
 
 export type ReferralChannelAvailability = {
