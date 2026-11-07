@@ -1,4 +1,10 @@
-export type FxQuoteFreshnessInput = {
+/**
+ * @deprecated Legacy financial FX freshness predicate. Freshness alone does not
+ * establish provider authenticity, commercial reuse rights, or display eligibility.
+ * Do not wire this helper into production financial flows or a product-display
+ * quote path; the latter requires a separately approved read-only contract.
+ */
+ = {
   /** Timestamp supplied by the quote provider, not the time this function runs. */
   asOf: string;
   /** Name or identifier of the documented quote source. */
