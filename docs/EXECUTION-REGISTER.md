@@ -4083,7 +4083,7 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] The test explicitly asserts that the legacy V2 settlement/reclassification tables do not already contain V3 policy/mechanism/subpath columns; V3 must be additive and separately versioned.
 - [x] Updated `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md` with the inspected dependency groups and the V3 pool-mapping acceptance gate.
 - [ ] Exact-head CircleCI result for commit `ee56342cac2b54e8bfe3ee2908d2ad3fae6b51a5` was pending at the last status poll. Do not mark this test passed until the exact-head status is successful.
-- [x] Owner-approved broad-mechanism arithmetic truth table completed and implemented in the V3 pure planner: vertical registration (merchant + customer subpaths) and horizontal transaction referral transfer the absent 10% to the sole remaining mechanism; uncertainty is held; both absent remain separate surplus lines. See `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`.
+- [x] Owner-approved broad-mechanism arithmetic truth table completed and implemented in the V3 pure planner: vertical registration and horizontal merchant transaction referral transfer the entire authoritatively absent source component to the sole remaining mechanism; uncertainty is held; both absent remain separate source-pool surplus lines. Under the unchanged 50/20/20/10 split, the two source components are each 20% of commission and aggregate to 40%. See `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`.
 - [ ] Remaining: populated disposable-D1 fulfillment/settlement acceptance, merchant registration-edge role-at-creation provenance decision, separate V3 line ledger and net-reserve guards, atomic commit/read-back. No reserve release, payout, production migration, merge, or deployment.
 
 
@@ -4097,9 +4097,9 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 ### Owner decision implemented — sole available referral mechanism transfer — 2026-11-07
 
-- [x] Owner approved transferring the absent broad mechanism's 10% pool to the other broad mechanism when absence is authoritatively verified.
+- [x] Owner approved transferring the entire original source pool of an authoritatively absent broad mechanism to the sole remaining mechanism; the transfer does not alter the commission split or source-pool provenance.
 - [x] Vertical is the registration mechanism, containing merchant and customer registration ancestry subpaths; horizontal is the transaction reroute mechanism.
-- [x] Both broad mechanisms present: 10% vertical / 10% horizontal. Vertical present + horizontal absent: 20% vertical. Vertical absent + horizontal present: 20% horizontal. Both absent: each original 10% remains separately accounted to its own Budget Surplus identity.
+- [x] Both broad mechanisms present: each receives its own immutable source component (20% of commission each under 50/20/20/10). If one is absent, the other receives both source components (aggregate 40% of commission); if both are absent, each original component remains separately accounted to its own Budget Surplus identity.
 - [x] Unverified is not absence. Unverified pools remain held; if the opposite mechanism is verified absent, its pool transfers to the remaining mechanism and stays held there.
 - [x] Updated the pure V3 minor-unit and TAHAWY allocation planners to resolve broad-mechanism pool transfer before vertical subpath splitting and horizontal equal distribution.
 - [x] Added regression coverage for both transfer directions, both mechanisms absent, and transfer into an unverified remaining mechanism.
@@ -4165,3 +4165,8 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 - [x] Added `tests/referral-v3-mechanism-matrix.test.ts` to exercise all nine broad vertical/horizontal evidence combinations in both minor currency units and TAHAWY, including exact transfer direction and 20-unit conservation.
 - [x] CircleCI `ci/circleci: verify` passed for matrix test commit `f1edd33d9aadc8d067b8987b1cce7a587a8174b5`; this verifies the nine-case minor/TAHAWY resolver matrix. The subsequent documentation-only head is awaiting its own status.
+
+
+### Supersession note — broad referral mechanism transfer and V3 path model — 2026-11-07
+
+The earlier 2026-11-05 four-subpath note above is retained as historical context, not as the current V3 path contract. The current V3 contract has exactly three evidence paths: vertical merchant registration ancestry, vertical customer registration ancestry, and horizontal merchant stockout-reroute journey. There is no horizontal-customer reward path. The 2026-11-07 owner-approved broad-mechanism rule transfers the complete immutable source component of an authoritatively absent mechanism to the sole remaining mechanism; the source components remain the existing referral-tree 20% and transaction-referral 20% under the unchanged 50/20/20/10 split. Unverified remains held; both absent source components remain separately identified in Budget Surplus. See `docs/P1-REFERRAL-V3-PERSISTENCE-AND-SETTLEMENT-SCHEMA.md` and `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`.
