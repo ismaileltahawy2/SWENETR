@@ -386,6 +386,68 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
 });
 
 
+test("V3 SQL commit guard accepts exact multi-line TAHAWY sums with carry beyond 64-bit", async () => {
+  const vertical = 999999999999999999999999999999999999n;
+  const horizontal = 123456789012345678901234567890n;
+  const sqlite = createDatabase({
+    verticalTahawy: vertical.toString(),
+    horizontalTahawy: horizontal.toString(),
+  });
+  try {
+    const payload = await createPayload(TREE_RULE, { vertical, horizontal });
+    const verticalLine = payload.lines.find((line) => line.sourceMechanismTahawy === "vertical");
+    if (!verticalLine) throw new Error("expected vertical TAHAWY source line");
+    const header = payload.settlement;
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_settlements(
+        id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,
+        vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
+        horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'preparing')
+    `).run(
+      header.id,header.enrollmentId,header.evidenceSnapshotId,header.reserveId,header.allocationId,
+      header.orderId,header.policyVersion,header.currency,header.verticalSourcePoolMinor,
+      header.horizontalSourcePoolMinor,header.verticalSourcePoolTahawy,header.horizontalSourcePoolTahawy,
+      header.planJson,header.planSha256,header.idempotencyKey,
+    );
+    for (const line of payload.lines) {
+      const amountTahawy = line.id === verticalLine.id
+        ? (vertical - 1n).toString()
+        : line.amountTahawy;
+      sqlite.query(`
+        INSERT INTO commission_referral_v3_settlement_lines(
+          id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,
+          subpath,recipient_id,disposition,disposition_reason,amount_minor,amount_tahawy,
+          depth_from_root,idempotency_key
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+      `).run(
+        line.id,line.settlementId,line.sourceMechanismMinor,line.sourceMechanismTahawy,
+        line.effectiveMechanism,line.subpath,line.recipientId,line.disposition,
+        line.dispositionReason,line.amountMinor,amountTahawy,line.depthFromRoot,line.idempotencyKey,
+      );
+    }
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_settlement_lines(
+        id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,
+        subpath,recipient_id,disposition,disposition_reason,amount_minor,amount_tahawy,
+        depth_from_root,idempotency_key
+      ) VALUES ('extra-carry-line',?,'vertical','vertical','vertical',NULL,NULL,
+        'budget_surplus','verified_absent',0,'1',NULL,'extra-carry-line')
+    `).run(header.id);
+
+    sqlite.query(
+      "UPDATE commission_referral_v3_settlements SET status='committed',committed_at=datetime('now') WHERE id=?",
+    ).run(header.id);
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE id=?").get(header.id))
+      .toEqual({ status: "committed" });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
 test("V3 writer atomically persists source-conserved plan and reads back exact committed facts", async () => {
   const sqlite = createDatabase();
   try {
