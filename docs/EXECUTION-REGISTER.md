@@ -4490,3 +4490,16 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Complete populated-history replay/rollback verification and obtain explicit release approval before any V3 activation, reserve release, reward posting, or payout.
 
 **Current boundary:** V2 remains the default live fulfillment path. V3 is code-integrated but opt-in and not activated. No deployed Worker/D1 result, payout, or reserve release is claimed.
+
+### Actual V3 handler through local Worker RPC — 2026-11-08
+
+- [x] Added a test-only Wrangler config with the exact V3 opt-in binding and the disposable dummy D1 identifier; no preview/production config was changed.
+- [x] Extended the built-Worker HTTP/RPC suite to restart a local Worker with that test-only binding and invoke the real `updateOrderStatus` RPC.
+- [x] Verified a customer-vertical-only referral case: original V3 source pools remain 5/5 minor units, evidence binds vertical merchant absent / vertical customer present / horizontal merchant absent, one held referral reserve remains 10, and no legacy V2 referral settlement/reclassification/reward/surplus rows are written.
+- [x] Retried the same fulfilled order through the real Worker RPC; retry succeeded and the complete persisted state remained unchanged.
+- [x] CircleCI `ci/circleci: verify` passed on exact source head `3058d73964f7b33984c94cec9e5f50177634e006`.
+- [ ] Hosted D1 transaction isolation, concurrent fulfillment requests, and rollback semantics remain unverified; local SQLite/D1-emulator evidence is not a substitute.
+- [ ] TAHAWY-only referral recipient/aggregation-book design remains an owner-policy gate.
+- [ ] Keep the production V3 binding unconfigured/default-off; no activation, reserve release, or payout until hosted evidence and explicit release approval.
+
+**Evidence boundary:** the V3 production server-function branch is now covered through the built local Worker and disposable local D1. It has not been exercised against hosted/production D1.
