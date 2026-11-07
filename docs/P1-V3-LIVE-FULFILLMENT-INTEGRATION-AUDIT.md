@@ -623,3 +623,9 @@ Added `buildReferralV3FulfillmentBatchPlan` as the shared preflight-to-atomic-ba
 When the binding is absent or any value other than exact `"true"`, `updateOrderStatus` continues to execute the pre-existing V2 statement batch and result indexes. No Worker binding or deployment configuration was changed in this work; V3 has not been activated. CircleCI `ci/circleci: verify` passed on exact source head `f45e22f5831035fa33d17bab78c60ec8611e90b5`.
 
 The planner is covered by the route-present multi-hop SQLite atomic integration. The production server-function branch itself has not yet been exercised through a deployed Worker/D1 runtime; hosted D1 concurrency and live activation remain unverified and disabled.
+
+### Default-off activation and preflight fail-closed regression — 2026-11-07
+
+Extracted the V3 activation predicate and added a regression proving that absent, null, boolean, uppercase, numeric, and other truthy-looking values all keep V3 disabled; only the exact string `"true"` opts in. Added a planner failure-path test that simulates an unavailable authoritative D1 evidence source and confirms the V3 batch planner returns no batch rather than treating the missing evidence as verified absence or falling back silently.
+
+CircleCI `ci/circleci: verify` passed on exact source head `c5d532810b26cca8b1fdcc82a4368e4c92ac03bd`. The V3 binding remains optional and was not set or changed in any Worker environment.
