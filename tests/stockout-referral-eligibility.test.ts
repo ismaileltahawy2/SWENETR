@@ -451,6 +451,7 @@ test("exact product match rejects duplicate specification keys after normalizati
 
 import {
   evaluateHorizontalReferralEligibility,
+  HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION,
   resolveEligibleHorizontalRouteReferrers,
   MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS,
   REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL,
@@ -465,7 +466,8 @@ const eligibleHorizontalInput = {
   exactCanonicalProductMatch: true,
 };
 
-test("horizontal referral policy uses an independent three-sale qualification threshold", () => {
+test("horizontal referral policy uses a versioned independent three-sale qualification threshold", () => {
+  expect(HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION).toBe("horizontal-referral-eligibility-v1");
   expect(REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL).toBe(3);
   expect(MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS).toBe(3);
   for (const sales of [0, 1, 2]) {
