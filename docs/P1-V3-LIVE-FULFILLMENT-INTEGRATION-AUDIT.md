@@ -184,3 +184,14 @@ A focused SQLite regression now exposes an additional integration blocker in mig
 The finding is recorded by `tests/referral-v3-atomic-ordering.test.ts` as a passing security-boundary test that documents the current gap. Before V3 can be activated, the write boundary must bind vertical evidence IDs and beneficiary order to the actual role-bound referral edges, and horizontal evidence to the exact immutable journey/fulfilled-evidence records and eligibility snapshot. The digest values also need to be recomputed or independently verified against canonical source material; a 64-character hexadecimal value alone is insufficient.
 
 This test is intentionally a detector for the current weakness, not acceptance criteria for production. When provenance guards are hardened, invert/update this test so fabricated IDs are rejected and the surrounding transaction rolls back. No production behavior, financial allocation, reserve, or payout was changed.
+
+
+### Clarification: SQL trigger boundary versus application provenance loaders — 2026-11-07
+
+The prior finding is narrowed to avoid overstating the production gap. Migration 0166's evidence-snapshot trigger alone validates snapshot shape, order/principal binding, source labels, and digest format; it does not independently join every evidence ID to its authoritative source table. However, the application evidence readers do perform authoritative reads and consistency checks before constructing the snapshot:
+
+- `loadVerifiedReferralV3RoleAncestry` checks the fulfilled order/principal role, follows the complete parent chain, requires verified role-bound edges, rejects cycles/depth overflow and hashes canonical edge facts.
+- `loadReferralV3HorizontalMerchantEvidence` binds the exact order/allocation to route intent, journey, hops, fulfillment event/evidence, canonical route snapshot and persisted eligibility decisions; it recomputes the route and eligibility snapshot digests.
+- `loadReferralV3FulfilledOrderEvidence` composes all three paths and only returns `resolved` when none is unverified.
+
+Therefore the SQLite test isolates the SQL trigger boundary; it does not demonstrate that the production application reader accepts fabricated IDs. The unresolved correctness risk is the read/write gap: these authoritative reads happen outside the later write batch. The next integration design must carry the exact validated identities/digests into the atomic batch and enforce that the source facts have not changed before inserting enrollment/snapshot and committing fulfillment. Do not describe the application provenance layer as absent; describe atomic revalidation/TOCTOU protection as not yet proven.
