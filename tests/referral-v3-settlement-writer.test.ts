@@ -332,6 +332,49 @@ test("V3 writer atomically persists source-conserved plan and reads back exact c
   }
 });
 
+test("V3 writer rejects duplicate semantic source segments even when pool totals and row keys are rewritten", async () => {
+  const sqlite = createDatabase();
+  try {
+    const payload = await createPayload();
+    const original = payload.lines[0];
+    const semanticKey = JSON.stringify([
+      original.effectiveMechanism, original.subpath, original.recipientId,
+      original.disposition, original.dispositionReason, original.depthFromRoot,
+    ]);
+    const first = {
+      ...original, amountMinor: 40, amountTahawy: "400",
+      idempotencyKey: `referral-v3-line:${JSON.stringify([
+        payload.settlement.orderId, semanticKey, original.sourceMechanismMinor,
+        original.sourceMechanismTahawy, 0,
+      ])}`,
+    };
+    const second = {
+      ...original, amountMinor: 60, amountTahawy: "600",
+      idempotencyKey: `referral-v3-line:${JSON.stringify([
+        payload.settlement.orderId, semanticKey, original.sourceMechanismMinor,
+        original.sourceMechanismTahawy, 1,
+      ])}`,
+    };
+    payload.lines = [first, second, ...payload.lines.slice(1)];
+    const plan = JSON.parse(payload.settlement.planJson) as Record<string, unknown>;
+    plan.lines = payload.lines.map(({ id: _id, settlementId: _settlementId, ...line }) => line);
+    payload.settlement.planJson = JSON.stringify(plan);
+    const digest = await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(payload.settlement.planJson),
+    );
+    payload.settlement.planSha256 = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("V3 writer resolves lost batch acknowledgement and exact same-key retry idempotently", async () => {
   const sqlite = createDatabase();
   try {
