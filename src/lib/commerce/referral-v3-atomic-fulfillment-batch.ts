@@ -19,14 +19,20 @@ export function buildReferralV3AtomicFulfillmentBatch(
     fulfillmentTransition: D1Statement;
     postTransitionStatements: readonly D1Statement[];
     evidenceSnapshot: ReferralV3EvidenceSnapshotInsertPlan;
-    batchGuards: readonly D1Statement[];
+    batchGuards: {
+      verticalAncestry: D1Statement;
+      horizontalRoute: D1Statement;
+      horizontalEligibility: D1Statement;
+      terminalInvariant: D1Statement;
+    };
   },
 ): D1Statement[] | null {
   const { allocationInsert, enrollment, preTransitionStatements,
     fulfillmentTransition, postTransitionStatements, evidenceSnapshot, batchGuards } = input;
   if (!allocationInsert || !fulfillmentTransition
     || !Array.isArray(preTransitionStatements) || !Array.isArray(postTransitionStatements)
-    || !Array.isArray(batchGuards) || batchGuards.length < 3
+    || !batchGuards?.verticalAncestry || !batchGuards.horizontalRoute
+    || !batchGuards.horizontalEligibility || !batchGuards.terminalInvariant
     || !enrollment || !evidenceSnapshot
     || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
     || enrollment.expected.order_id !== evidenceSnapshot.expected.order_id
@@ -47,6 +53,9 @@ export function buildReferralV3AtomicFulfillmentBatch(
     fulfillmentTransition,
     ...postTransitionStatements,
     evidenceStatement,
-    ...batchGuards,
+    batchGuards.verticalAncestry,
+    batchGuards.horizontalRoute,
+    batchGuards.horizontalEligibility,
+    batchGuards.terminalInvariant,
   ];
 }
