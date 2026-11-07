@@ -40,6 +40,8 @@ const failed = (
 /**
  * Walk from the fulfilled customer's user ID toward older ancestors, then return
  * beneficiaries in the deterministic root-to-leaf order expected by the splitter.
+ * Exactly one parent account is followed at each level. Same-depth peers,
+ * siblings, cousins, and accounts on other branches are not beneficiaries.
  * The customer themself is not a beneficiary of their own registration referral.
  */
 export function resolveVerifiedReferralAncestry(
