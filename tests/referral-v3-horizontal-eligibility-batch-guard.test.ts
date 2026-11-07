@@ -97,3 +97,33 @@ test("horizontal eligibility guard rejects embedded facts that do not match the 
     })).toBeNull();
   }finally{sqlite.close();}
 });
+
+test("horizontal eligibility guard accepts an authoritative no-route snapshot without canonical identity",()=>{
+  const {sqlite,adapter}=setup();
+  try{
+    sqlite.query("DELETE FROM horizontal_referral_eligibility_decisions").run();
+    const emptySnapshot=JSON.stringify({
+      policyVersion,canonicalProductId:null,executingMerchantId:"receiver",decisions:[],
+    });
+    sqlite.query("UPDATE commission_allocations SET horizontal_referral_eligibility_snapshot=?,horizontal_referral_eligibility_snapshot_sha256=?")
+      .run(emptySnapshot,hash);
+    const absent:ReferralV3HorizontalMerchantPreflightResult={
+      evidence:{
+        state:"verified_absent",orderId:"order-1",subjectId:"receiver",
+        source:"stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds:["stockout-route-preflight:order-1"],beneficiaryIds:[],
+        snapshotDigest:hash,authoritativeComplete:true,
+      },
+      journeyId:null,pathSnapshotJson:null,pathSnapshotSha256:null,
+      recipientIdsInJourneyOrder:[],hops:[],
+    };
+    const bound=buildReferralV3HorizontalEligibilityBatchGuard(adapter,{
+      orderId:"order-1",allocationId:"allocation-1",executingMerchantId:"receiver",
+      canonicalProductId:null,actorId:"actor",guardId:"guard-no-route",
+      snapshotJson:emptySnapshot,snapshotSha256:hash,policyVersion,
+      preflight:absent,decisions:[],
+    }) as unknown as {sql:string;values:unknown[]};
+    run(sqlite,bound);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({count:0});
+  }finally{sqlite.close();}
+});
