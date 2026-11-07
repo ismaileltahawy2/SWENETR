@@ -3136,14 +3136,22 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
       `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id,
               c.verification_status,json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o WHERE o.merchant_id=p.owner_id
-                AND o.status='fulfilled' AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales
+                AND o.status='fulfilled' AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
+              (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+               WHERE inventory.owner_id=p.owner_id AND inventory.canonical_product_id=p.canonical_product_id
+                 AND inventory.deleted_at IS NULL) AS merchant_product_stock,
+              (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
+               WHERE episode.merchant_id=p.owner_id AND episode.canonical_product_id=p.canonical_product_id
+                 AND episode.status='open') AS open_stockout_episode_count
        FROM products p JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
     ).bind(predecessor.receiving_product_id).first<{
       id:string;owner_id:string|null;stock:number;status:string;deleted_at:string|null;
       canonical_product_id:string|null;verification_status:string;manufacturing_year:string|null;fulfilled_sales:number;
+      merchant_product_stock:number;open_stockout_episode_count:number;
     }>();
     if (!source || source.owner_id !== actor.id || source.stock !== 0
+      || source.merchant_product_stock !== 0 || source.open_stockout_episode_count !== 1
       || source.status !== "active" || source.deleted_at !== null
       || source.verification_status !== "verified"
       || source.canonical_product_id !== predecessor.canonical_product_id
@@ -3180,7 +3188,7 @@ export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
     try {
       await db.batch([
         db.prepare(
-          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' AND s.order_id IS NULL JOIN stockout_route_chain_hops prior ON prior.id=? AND prior.journey_id=s.id JOIN products source ON source.id=prior.receiving_product_id AND source.owner_id=? AND source.stock=0 AND source.status='active' AND source.deleted_at IS NULL AND source.canonical_product_id=prior.canonical_product_id JOIN canonical_product_identities identity ON identity.id=source.canonical_product_id AND identity.verification_status='verified' JOIN products receiving ON receiving.id=r.receiving_product_id AND receiving.owner_id=r.receiving_merchant_id AND receiving.stock>0 AND receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.canonical_product_id=r.canonical_product_id WHERE r.id=? AND r.route_status=? AND prior.hop_index=? AND prior.receiving_product_id=r.original_product_id AND prior.receiving_merchant_id=r.original_merchant_id AND r.original_merchant_id=? AND r.canonical_product_id=prior.canonical_product_id AND r.manufacturing_year=prior.manufacturing_year AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=source.owner_id AND eligible.status='fulfilled' AND eligible.canonical_product_id=source.canonical_product_id)>=3",
+          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' AND s.order_id IS NULL JOIN stockout_route_chain_hops prior ON prior.id=? AND prior.journey_id=s.id JOIN products source ON source.id=prior.receiving_product_id AND source.owner_id=? AND source.stock=0 AND source.status='active' AND source.deleted_at IS NULL AND source.canonical_product_id=prior.canonical_product_id JOIN canonical_product_identities identity ON identity.id=source.canonical_product_id AND identity.verification_status='verified' JOIN products receiving ON receiving.id=r.receiving_product_id AND receiving.owner_id=r.receiving_merchant_id AND receiving.stock>0 AND receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.canonical_product_id=r.canonical_product_id WHERE r.id=? AND r.route_status=? AND prior.hop_index=? AND prior.receiving_product_id=r.original_product_id AND prior.receiving_merchant_id=r.original_merchant_id AND r.original_merchant_id=? AND r.canonical_product_id=prior.canonical_product_id AND r.manufacturing_year=prior.manufacturing_year AND EXISTS (SELECT 1 FROM merchant_product_stockout_episodes episode WHERE episode.merchant_id=r.original_merchant_id AND episode.canonical_product_id=r.canonical_product_id AND episode.status='open') AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=source.owner_id AND eligible.status='fulfilled' AND eligible.canonical_product_id=source.canonical_product_id)>=3",
         ).bind(hopId,data.journeyId,last.hop_index + 1,data.predecessorHopId,appendKey,data.journeyId,data.predecessorHopId,actor.id,data.routeId,route.route_status,last.hop_index,actor.id),
         db.prepare(
           "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey hop append fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?)",
@@ -3213,16 +3221,26 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
                WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
                  AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
               (SELECT COUNT(*) FROM stockout_referral_routes r
-               WHERE r.original_product_id=p.id) AS route_count
+               WHERE r.original_product_id=p.id) AS route_count,
+              (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+               WHERE inventory.owner_id=p.owner_id
+                 AND inventory.canonical_product_id=p.canonical_product_id
+                 AND inventory.deleted_at IS NULL) AS merchant_product_stock,
+              (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
+               WHERE episode.merchant_id=p.owner_id
+                 AND episode.canonical_product_id=p.canonical_product_id
+                 AND episode.status='open') AS open_stockout_episode_count
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? AND p.owner_id=? LIMIT 1`,
     ).bind(data.originalProductId,actor.id).first<{
       id:string; canonical_product_id:string|null; stock:number; status:string;
       deleted_at:string|null; verification_status:string; manufacturing_year:string|null;
-      fulfilled_sales:number; route_count:number;
+      fulfilled_sales:number; route_count:number; merchant_product_stock:number;
+      open_stockout_episode_count:number;
     }>();
     if (!origin || !origin.canonical_product_id || origin.stock !== 0
+      || origin.merchant_product_stock !== 0 || origin.open_stockout_episode_count !== 1
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
