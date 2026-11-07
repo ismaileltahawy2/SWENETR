@@ -56,6 +56,7 @@ export type ReferralV3FulfilledOrderEvidenceResult =
         evidence: ReferralV3Evidence;
         recipientIdsInJourneyOrder: string[];
         journeyId: string | null;
+        pathSnapshotSha256: string | null;
       };
       snapshot: ReferralV3VerifiedSnapshot | null;
       snapshotDigest: string | null;
@@ -72,6 +73,7 @@ export type ReferralV3FulfilledOrderEvidenceResult =
         evidence: ReferralV3Evidence;
         recipientIdsInJourneyOrder: string[];
         journeyId: string | null;
+        pathSnapshotSha256: string | null;
       };
       snapshot: ReferralV3VerifiedSnapshot;
       snapshotDigest: string;
