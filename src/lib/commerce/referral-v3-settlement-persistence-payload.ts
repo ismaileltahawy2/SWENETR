@@ -43,6 +43,7 @@ export type ReferralV3SettlementPersistencePayload = {
     enrollmentId: string;
     evidenceSnapshotId: string;
     reserveId: string;
+    tahawyHoldId: string | null;
     allocationId: string;
     orderId: string;
     policyVersion: string;
@@ -157,6 +158,8 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
     enrollmentId: input.enrollmentId,
     evidenceSnapshotId: input.evidenceSnapshotId,
     reserveId: input.reserveId,
+    tahawyHoldId: input.tahawyPools.vertical + input.tahawyPools.horizontal > 0n
+      ? `referral-v3-tahawy-hold:${input.allocationId}` : null,
     evidenceSnapshotSha256: input.evidenceSnapshotSha256,
     treeWeightingRuleVersion: input.treeWeightingRuleVersion,
     sourcePools: {
@@ -176,6 +179,8 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
       enrollmentId: input.enrollmentId,
       evidenceSnapshotId: input.evidenceSnapshotId,
       reserveId: input.reserveId,
+      tahawyHoldId: input.tahawyPools.vertical + input.tahawyPools.horizontal > 0n
+        ? `referral-v3-tahawy-hold:${input.allocationId}` : null,
       allocationId: input.allocationId,
       orderId: input.orderId,
       policyVersion: input.policyVersion,
