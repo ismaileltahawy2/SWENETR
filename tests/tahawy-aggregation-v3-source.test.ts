@@ -6,6 +6,7 @@ const aggregationMigration = new URL("../migrations/0072_tahawy_aggregation_book
 const v3SourceMigration = new URL("../migrations/0171_tahawy_aggregation_v3_settlement_line_sources.sql", import.meta.url).pathname;
 const reserveConservationMigration = new URL("../migrations/0172_tahawy_v3_aggregation_reserve_conservation.sql", import.meta.url).pathname;
 const reserveLockMigration = new URL("../migrations/0173_tahawy_v3_aggregation_reserve_lock.sql", import.meta.url).pathname;
+const singleReversalMigration = new URL("../migrations/0174_tahawy_aggregation_single_reversal.sql", import.meta.url).pathname;
 
 function database(applyReserveGuards = true) {
   const db = new Database(":memory:");
@@ -78,6 +79,7 @@ function database(applyReserveGuards = true) {
   if (applyReserveGuards) {
     db.exec(readFileSync(reserveConservationMigration, "utf8"));
     db.exec(readFileSync(reserveLockMigration, "utf8"));
+    db.exec(readFileSync(singleReversalMigration, "utf8"));
   }
   return db;
 }
@@ -313,6 +315,20 @@ test("V3 aggregation source line is claimable only once and reversal must exactl
     `).run();
     expect(db.query("SELECT entry_kind,compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='reversal-v3'").get())
       .toEqual({ entry_kind: "reversal", compensates_entry_id: "claim-v3" });
+
+    expect(() => db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      )
+      SELECT 'reversal-v3-duplicate',account_user_id,'reversal',route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,'reverse:v3-line-horizontal-a:duplicate',id
+      FROM tahawy_aggregation_book_entries WHERE id='claim-v3'
+    `).run()).toThrow(/already has a compensating reversal/);
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='claim-v3'").get())
+      .toEqual({ count: 1 });
   } finally {
     db.close();
   }
