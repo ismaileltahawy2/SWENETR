@@ -4247,8 +4247,8 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Both helpers verify exact conservation against the two original source pools and reject malformed/non-conserving plans.
 - [x] Migration 0167 stores independent `source_mechanism_minor` and `source_mechanism_tahawy` attribution columns to support different split boundaries across accounting units.
 - [x] Exact branch head `75717937313ef519d43c4981140766306afa06e3` passed CircleCI `ci/circleci: verify`, including the source-origin helpers, migration-chain inventory, transfer-state guards, and settlement-ledger tests.
-- [x] Added cross-product line materialization so minor-unit and TAHAWY source-origin boundaries can differ without losing either unit's source attribution; exact conservation is checked across all four original pools.
-- [ ] Runtime writer invocation, persisted cross-product line insertion, exact pre-commit TAHAWY aggregate readback, atomic D1 settlement, and reserve linkage remain open.
+- [x] Added paired native-then-transferred line materialization so minor-unit and TAHAWY source-origin boundaries can differ without duplicating either unit; exact conservation is checked across all four original pools.
+- [x] The D1 plan writer persists source-aware lines, verifies exact BigInt TAHAWY totals, commits atomically, and performs exact readback; reserve remains reserved.
 
 
 ### V3 deterministic persistence payload builder — 2026-11-07
@@ -4256,7 +4256,7 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added pure payload builder binding order/allocation/enrollment/evidence IDs, evidence digest, policy version, tree weighting version, currency, and original minor/TAHAWY pools.
 - [x] Materializes independent source-origin line segments into durable line-row shapes; generates deterministic idempotency keys and canonical SHA-256 plan digest.
 - [x] Migration 0167 settlement insert guard verifies the plan JSON's identity, evidence digest, tree rule, and all four source-pool values against enrollment/evidence rows.
-- [ ] CI is pending for the latest payload-builder and strengthened plan-binding changes. D1 writes, reserve linkage/reclassification, atomic commit/readback, and live fulfillment integration remain unimplemented.
+- [x] D1 writes, reserve linkage, atomic commit/readback, and writer tests are implemented and CI-verified. Reserve reclassification/payout and live fulfillment integration remain unimplemented.
 
 ### V3 held-reserve binding — 2026-11-07
 
@@ -4264,7 +4264,7 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Insert guard requires a full held_for_review reserve still in reserved state; reserve amount must equal both original minor-unit source pools and the aggregate allocation referral share.
 - [x] Rejects allocations already settled or reclassified through V2; plan JSON must bind the reserve ID.
 - [x] Added a regression proving a released reserve cannot be enrolled in V3 settlement.
-- [ ] CI pending for reserve-linkage schema, payload, and test changes. No reserve consumption/reclassification/release/payout has been enabled.
+- [x] Reserve-linkage schema, payload, and tests passed CircleCI on exact source head `d0dc251cb73a1d8bb6b0ee2229bdda67ded70d49`. No reserve consumption/reclassification/release/payout has been enabled.
 
 ### Atomic V3 settlement-plan writer — 2026-11-07
 
@@ -4305,14 +4305,14 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Settlement-ledger test database applies migration 0167 in sequence and includes the legacy settlement/reclassification tables needed by the migration's insert guard.
 - [x] Added regression coverage rejecting leading-zero TAHAWY pool strings.
 - [x] Source-aware line idempotency keys now serialize their complete identity tuple without delimiter ambiguity.
-- [ ] CI for this exact fixture/key hardening is pending. Do not mark this increment tested until CircleCI reports success.
+- [x] Exact source head `d0dc251cb73a1d8bb6b0ee2229bdda67ded70d49` passed CircleCI `ci/circleci: verify` for this fixture/key hardening.
 
 ### Unverified V3 evidence preservation — 2026-11-07
 
 - [x] Fixed non-live orchestration so a structurally complete evidence snapshot with explicit `unverified` states is not rejected solely because the path is unresolved.
 - [x] Evidence writer persists the immutable unverified state; the existing planner keeps the affected share held and never invents a beneficiary.
 - [x] Added regression coverage for persisting unverified evidence while the referral reserve remains reserved.
-- [ ] CircleCI is pending for the unverified-evidence path and transferred settlement persistence tests. Live fulfillment remains V2 and has not been switched to V3.
+- [x] Exact source head `d0dc251cb73a1d8bb6b0ee2229bdda67ded70d49` passed CircleCI `ci/circleci: verify` for the unverified-evidence path and transferred settlement persistence tests. Live fulfillment remains V2.
 
 
 ### V3 evidence-bound reward rows and cross-unit transfer verification — 2026-11-07
