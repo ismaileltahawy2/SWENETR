@@ -57,10 +57,86 @@ export function resolveReferralChannelTahawyShares(
 
 
 /**
- * V3 keeps the vertical registration-tree pool and horizontal order-journey
- * pool independent. Absence inside either pool is handled by that component's
- * own planner/surplus accounting; it must never be transferred to the other
- * mechanism. Unverified evidence is not absence and must remain held.
+ * V3 owner policy: vertical registration referral and horizontal transaction
+ * referral are the two broad mechanisms. Each receives 10% when both are
+ * available. If one is authoritatively absent, its 10% moves to the other
+ * mechanism, including when that remaining mechanism is unverified (the
+ * combined amount is then held, never paid). If both are absent, each
+ * mechanism's original pool remains separately attributable to Budget
+ * Surplus. Unverified is never treated as absent.
+ */
+export function resolveReferralMechanismPoolsV3Minor(
+  verticalPoolMinor: number,
+  horizontalPoolMinor: number,
+  evidence: {
+    verticalMerchant: ReferralSubpathEvidenceState;
+    verticalCustomer: ReferralSubpathEvidenceState;
+    horizontalMerchant: ReferralSubpathEvidenceState;
+  },
+) {
+  if (!Number.isSafeInteger(verticalPoolMinor) || verticalPoolMinor < 0
+    || !Number.isSafeInteger(horizontalPoolMinor) || horizontalPoolMinor < 0
+    || !Number.isSafeInteger(verticalPoolMinor + horizontalPoolMinor)) {
+    throw new RangeError("V3 referral mechanism pools must be non-negative safe integers");
+  }
+  const verticalStates = [evidence.verticalMerchant, evidence.verticalCustomer];
+  if (verticalStates.some((state) => !["verified_present", "verified_absent", "unverified"].includes(state))
+    || !["verified_present", "verified_absent", "unverified"].includes(evidence.horizontalMerchant)) {
+    throw new TypeError("V3 referral mechanism evidence state is invalid");
+  }
+  const verticalState: ReferralSubpathEvidenceState = verticalStates.includes("unverified")
+    ? "unverified"
+    : verticalStates.includes("verified_present") ? "verified_present" : "verified_absent";
+  const horizontalState = evidence.horizontalMerchant;
+  let vertical = verticalPoolMinor;
+  let horizontal = horizontalPoolMinor;
+  if (verticalState === "verified_absent" && horizontalState !== "verified_absent") {
+    horizontal += vertical;
+    vertical = 0;
+  } else if (horizontalState === "verified_absent" && verticalState !== "verified_absent") {
+    vertical += horizontal;
+    horizontal = 0;
+  }
+  return { verticalPoolMinor: vertical, horizontalPoolMinor: horizontal, verticalState, horizontalState };
+}
+
+export function resolveReferralMechanismPoolsV3Tahawy(
+  verticalPoolTahawy: bigint,
+  horizontalPoolTahawy: bigint,
+  evidence: {
+    verticalMerchant: ReferralSubpathEvidenceState;
+    verticalCustomer: ReferralSubpathEvidenceState;
+    horizontalMerchant: ReferralSubpathEvidenceState;
+  },
+) {
+  if (typeof verticalPoolTahawy !== "bigint" || verticalPoolTahawy < 0n
+    || typeof horizontalPoolTahawy !== "bigint" || horizontalPoolTahawy < 0n) {
+    throw new RangeError("V3 TAHAWY referral mechanism pools must be non-negative bigints");
+  }
+  const verticalStates = [evidence.verticalMerchant, evidence.verticalCustomer];
+  if (verticalStates.some((state) => !["verified_present", "verified_absent", "unverified"].includes(state))
+    || !["verified_present", "verified_absent", "unverified"].includes(evidence.horizontalMerchant)) {
+    throw new TypeError("V3 TAHAWY referral mechanism evidence state is invalid");
+  }
+  const verticalState: ReferralSubpathEvidenceState = verticalStates.includes("unverified")
+    ? "unverified"
+    : verticalStates.includes("verified_present") ? "verified_present" : "verified_absent";
+  const horizontalState = evidence.horizontalMerchant;
+  let vertical = verticalPoolTahawy;
+  let horizontal = horizontalPoolTahawy;
+  if (verticalState === "verified_absent" && horizontalState !== "verified_absent") {
+    horizontal += vertical;
+    vertical = 0n;
+  } else if (horizontalState === "verified_absent" && verticalState !== "verified_absent") {
+    vertical += horizontal;
+    horizontal = 0n;
+  }
+  return { verticalPoolTahawy: vertical, horizontalPoolTahawy: horizontal, verticalState, horizontalState };
+}
+
+/**
+ * Resolve V3 mechanism pools before splitting the vertical pool between the
+ * merchant and customer registration ancestries.
  */
 export function resolveIndependentReferralMechanismMinorShares(
   referralTreeShareMinor: number,
@@ -185,15 +261,16 @@ export function resolveReferralPolicyV3Minor(
   if (!Number.isSafeInteger(horizontalPoolMinor) || horizontalPoolMinor < 0) {
     throw new RangeError("horizontalPoolMinor must be a non-negative safe integer");
   }
+  const pools = resolveReferralMechanismPoolsV3Minor(verticalPoolMinor, horizontalPoolMinor, evidence);
   const vertical = resolveReferralSubpathMinorShares(
-    verticalPoolMinor, evidence.verticalMerchant, evidence.verticalCustomer,
+    pools.verticalPoolMinor, evidence.verticalMerchant, evidence.verticalCustomer,
   );
   const horizontal = evidence.horizontalMerchant === "verified_present"
     ? { merchantShareMinor: horizontalPoolMinor, surplusMinor: 0, heldMinor: 0 }
     : evidence.horizontalMerchant === "verified_absent"
-      ? { merchantShareMinor: 0, surplusMinor: horizontalPoolMinor, heldMinor: 0 }
+      ? { merchantShareMinor: 0, surplusMinor: pools.horizontalPoolMinor, heldMinor: 0 }
       : evidence.horizontalMerchant === "unverified"
-        ? { merchantShareMinor: 0, surplusMinor: 0, heldMinor: horizontalPoolMinor }
+        ? { merchantShareMinor: 0, surplusMinor: 0, heldMinor: pools.horizontalPoolMinor }
         : (() => { throw new TypeError("horizontal merchant evidence state is invalid"); })();
   const totalInput = verticalPoolMinor + horizontalPoolMinor;
   const totalAccounted = vertical.merchantShareMinor + vertical.customerShareMinor
@@ -217,15 +294,16 @@ export function resolveReferralPolicyV3Tahawy(
   if (typeof horizontalPoolTahawy !== "bigint" || horizontalPoolTahawy < 0n) {
     throw new RangeError("horizontalPoolTahawy must be a non-negative bigint");
   }
+  const pools = resolveReferralMechanismPoolsV3Tahawy(verticalPoolTahawy, horizontalPoolTahawy, evidence);
   const vertical = resolveReferralSubpathTahawyShares(
-    verticalPoolTahawy, evidence.verticalMerchant, evidence.verticalCustomer,
+    pools.verticalPoolTahawy, evidence.verticalMerchant, evidence.verticalCustomer,
   );
   const horizontal = evidence.horizontalMerchant === "verified_present"
     ? { merchantShareTahawy: horizontalPoolTahawy, surplusTahawy: 0n, heldTahawy: 0n }
     : evidence.horizontalMerchant === "verified_absent"
-      ? { merchantShareTahawy: 0n, surplusTahawy: horizontalPoolTahawy, heldTahawy: 0n }
+      ? { merchantShareTahawy: 0n, surplusTahawy: pools.horizontalPoolTahawy, heldTahawy: 0n }
       : evidence.horizontalMerchant === "unverified"
-        ? { merchantShareTahawy: 0n, surplusTahawy: 0n, heldTahawy: horizontalPoolTahawy }
+        ? { merchantShareTahawy: 0n, surplusTahawy: 0n, heldTahawy: pools.horizontalPoolTahawy }
         : (() => { throw new TypeError("horizontal merchant evidence state is invalid"); })();
   const totalInput = verticalPoolTahawy + horizontalPoolTahawy;
   const totalAccounted = vertical.merchantShareTahawy + vertical.customerShareTahawy
