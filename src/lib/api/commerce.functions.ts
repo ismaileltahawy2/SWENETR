@@ -3134,8 +3134,8 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
  */
 export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" })
   .validator(z.object({
-    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward"]),
-    sourceEntitlementId: z.string().trim().min(1).max(120),
+    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line"]),
+    sourceEntitlementId: z.string().trim().min(1).max(512),
     routeChoice: z.enum(["swenetr_threshold", "direct_live_currency"]),
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
@@ -3181,9 +3181,16 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       source = await db.prepare(
         "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
-    } else {
+    } else if (data.sourceEntitlementType === "association_reward_tahawy") {
       source = await db.prepare(
         "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+      ).bind(data.sourceEntitlementId).first<Source>();
+    } else {
+      // V3 reward lines are the authoritative source for both vertical and
+      // horizontal referrals. A claim is accepted only while the committed V3
+      // settlement still has its exact referral reserve held for review.
+      source = await db.prepare(
+        "SELECT l.id,l.recipient_id AS beneficiary_user_id,l.amount_tahawy,s.currency,CASE WHEN l.disposition='reward' AND l.subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') AND s.status='committed' AND o.status='fulfilled' THEN 'held' ELSE 'not_held' END AS status,CAST(l.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id JOIN commission_reserves r ON r.id=s.reserve_id AND r.allocation_id=s.allocation_id AND r.bucket_key='referral' AND r.reason='held_for_review' AND r.status='reserved' AND r.amount_minor=s.vertical_source_pool_minor+s.horizontal_source_pool_minor JOIN orders o ON o.id=s.order_id WHERE l.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     }
 
