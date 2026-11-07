@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { buildVerifiedReferralAttributionPlan } from "../src/lib/commerce/verified-referral-attribution-plan";
+import {
+  buildVerifiedReferralAttributionPlan,
+  buildVersionedVerifiedReferralAttributionPlan,
+} from "../src/lib/commerce/verified-referral-attribution-plan";
+import {
+  REGISTRATION_TREE_RULE_V1,
+  REGISTRATION_TREE_RULE_V2,
+} from "../src/lib/commerce/registration-referral-weighting";
 import type { StockoutJourneyHopAttributionInput } from "../src/lib/commerce/stockout-route-referral-attribution";
 
 const journey: StockoutJourneyHopAttributionInput[] = [
@@ -103,4 +110,32 @@ test("ordinary fulfilled order without a stockout journey keeps the transaction-
   expect(plan.treeSurplusMinor).toBe(20);
   expect(plan.transactionSurplusMinor).toBe(20);
   expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
+
+test("verified attribution planner dispatches the exact persisted tree algorithm", () => {
+  const base = {
+    allocationReferralShareMinor: 70,
+    referralTreeShareMinor: 70,
+    transactionReferralShareMinor: 0,
+    ancestry: {
+      ok: true as const,
+      rootToLeafUserIds: ["root", "middle", "nearest"],
+      edgeIdsRootToLeaf: ["edge-1", "edge-2", "edge-3"],
+      ruleVersions: ["referral-tree-edge-v1"],
+    },
+    fulfilledJourneyHops: [],
+  };
+  const historical = buildVersionedVerifiedReferralAttributionPlan({
+    ...base, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+  });
+  const approved = buildVersionedVerifiedReferralAttributionPlan({
+    ...base, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+  });
+
+  expect(historical.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V1);
+  expect(historical.treeRewards.map((item) => item.amountMinor)).toEqual([10, 20, 40]);
+  expect(approved.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V2);
+  expect(approved.treeRewards.map((item) => item.amountMinor)).toEqual([40, 20, 10]);
+  expect(approved.totalReclassifiedMinor).toBe(70);
 });
