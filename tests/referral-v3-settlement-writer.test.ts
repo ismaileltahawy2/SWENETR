@@ -68,6 +68,7 @@ function createDatabase(options: {
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.exec(migration("0176_referral_v3_tahawy_commit_conservation.sql"));
   sqlite.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
+  sqlite.exec(migration("0178_link_tahawy_hold_to_mixed_v3_settlements.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
@@ -125,6 +126,30 @@ function createDatabase(options: {
   return sqlite;
 }
 
+
+
+test("cash-backed mixed-unit V3 settlement references its independent TAHAWY hold", async () => {
+  const sqlite = createDatabase();
+  try {
+    const payload = await createPayload();
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result.ok).toBe(true);
+    expect(sqlite.query(
+      "SELECT reserve_id,tahawy_hold_id,status FROM commission_referral_v3_settlements WHERE id='settlement-a'",
+    ).get()).toEqual({
+      reserve_id: "reserve-a",
+      tahawy_hold_id: "referral-v3-tahawy-hold:allocation-a",
+      status: "committed",
+    });
+    expect(sqlite.query(
+      "SELECT status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({
+      status: "held", vertical_source_pool_tahawy: "1000", horizontal_source_pool_tahawy: "1000",
+    });
+  } finally {
+    sqlite.close();
+  }
+});
 
 test("TAHAWY-only V3 pools use a separate exact append-only hold ledger", async () => {
   const sqlite = createDatabase({ verticalMinor: 0, horizontalMinor: 0 });
