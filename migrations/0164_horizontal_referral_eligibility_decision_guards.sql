@@ -45,7 +45,7 @@ WHEN NEW.idempotency_key<>'horizontal-referral-eligibility:' || NEW.order_id || 
       ON identity.id=NEW.canonical_product_id AND identity.verification_status='verified'
     JOIN stockout_route_order_intents intent ON intent.order_id=o.id
     JOIN stockout_route_chain_sessions session
-      ON session.id=intent.session_id AND session.order_id=o.id AND session.status='order_pending'
+      ON session.id=intent.journey_id AND session.order_id=o.id AND session.status='order_pending'
     JOIN stockout_route_chain_hops hop
       ON hop.id=NEW.route_hop_id AND hop.journey_id=session.id
     WHERE o.id=NEW.order_id AND o.status='accepted'
