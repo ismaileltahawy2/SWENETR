@@ -57,6 +57,13 @@ async function readBack(
     && JSON.stringify(result.results[0]) === JSON.stringify(expected);
 }
 
+export const REFERRAL_V3_ENROLLMENT_INSERT_SQL = `INSERT INTO commission_referral_v3_policy_enrollments(
+  id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+  horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+  tree_weighting_rule_version,horizontal_referral_rule_version,
+  horizontal_eligibility_snapshot_sha256,idempotency_key
+) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+
 export type ReferralV3EnrollmentInsertPlan = {
   sql: string;
   values: readonly unknown[];
@@ -82,12 +89,7 @@ export function buildReferralV3EnrollmentInsertPlan(
     || expected.horizontal_referral_rule_version !== "horizontal-referral-eligibility-v1"
     || !/^[0-9a-f]{64}$/.test(expected.horizontal_eligibility_snapshot_sha256)) return null;
   return {
-    sql: `INSERT INTO commission_referral_v3_policy_enrollments(
-      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
-      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
-      tree_weighting_rule_version,horizontal_referral_rule_version,
-      horizontal_eligibility_snapshot_sha256,idempotency_key
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    sql: REFERRAL_V3_ENROLLMENT_INSERT_SQL,
     values: [expected.id, expected.allocation_id, expected.order_id, expected.policy_version,
       expected.currency, expected.vertical_source_pool_minor, expected.horizontal_source_pool_minor,
       expected.vertical_source_pool_tahawy, expected.horizontal_source_pool_tahawy,
