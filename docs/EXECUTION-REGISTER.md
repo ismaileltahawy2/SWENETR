@@ -4186,3 +4186,13 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added the complete 3×3×3 broad-mechanism evidence-state matrix for TAHAWY pools, mirroring the existing minor-unit matrix. It verifies all 27 combinations, the conservative vertical-state collapse, both transfer directions, non-transfer cases, and conservation of the full TAHAWY referral envelope.
 - [x] Exact test head `fd6feb30c645d6d03884c40d89e6198f5c4d335e` passed CircleCI `ci/circleci: verify`.
 - [ ] This is pure allocation arithmetic coverage. It does not establish V3 durable transfer provenance, atomic settlement, reserve reclassification, payout, or production activation.
+
+
+### V3 horizontal merchant eligibility evidence — 2026-11-07
+
+- [x] Closed a material evidence gap: V3 horizontal route attribution now requires the allocation's immutable `horizontal-referral-eligibility-v1` snapshot and every matching persisted per-hop eligibility decision.
+- [x] Verifies snapshot SHA-256, order/allocation/merchant/hop/canonical-product binding, decision JSON, deterministic idempotency keys, policy version, and eligibility reason/flag consistency.
+- [x] Re-evaluates the eligibility predicate, including the minimum three prior fulfilled sales and the maximum three post-stockout entitlements per episode. Ineligible route participants are excluded from V3 horizontal beneficiaries.
+- [x] A complete route with no eligible prior merchant resolves to verified horizontal absence; missing or inconsistent evidence stays unverified.
+- [x] Added regression coverage for eligible and below-threshold merchants and empty-route eligibility snapshots. CircleCI passed on code/test head `288771a8d7157614c17e09a77aa268f14f68fe78`.
+- [ ] Still open: V3 settlement writer, durable transfer ledger, atomic fulfillment integration, reserve reconciliation, populated disposable-D1 integration tests, and payout/activation gates. Live fulfillment remains V2.
