@@ -320,3 +320,10 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [ ] This guard is not yet attached to the live fulfillment batch. It is a tested building block for the isolated V3 writer; no V2 financial or legacy order behavior was changed.
 
 **Remaining integration proof:** The next step is to compose the vertical ancestry, horizontal route, and horizontal eligibility guards with the pure enrollment/evidence insert plans inside a dedicated, version-gated V3 fulfillment path, including the D1 atomicity/rollback proof and explicit legacy-record handling. Do not enable V3 settlement until that combined proof passes.
+
+
+### D1 batch semantics evidence — 2026-11-07
+
+- Cloudflare's official D1 Worker API documentation states that `D1Database.batch()` executes statements sequentially and non-concurrently, treats the batch as a SQL transaction, and aborts/rolls back the entire sequence if any statement fails: https://developers.cloudflare.com/d1/worker-api/d1-database/ (Batch section; page updated 2026-06-22).
+- This supports the rollback model for a single Worker `DB.batch()`; it does not by itself establish the cross-request concurrency/isolation guarantee required for all TOCTOU cases. Keep concurrent production-D1 verification as a separate release gate.
+- Do not substitute the D1 REST API's multi-statement query endpoint or third-party `@cloudflare/d1` semantics for the Worker binding used by this application.
