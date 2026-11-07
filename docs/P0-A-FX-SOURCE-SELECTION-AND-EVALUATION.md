@@ -417,3 +417,14 @@ The historical-data page exposed date-range controls but no populated result, do
 **Disposition:** The owner's public-government-data assumption remains the project authorization for the narrow indicative display use. The separate written-permission request is not a project prerequisite. However, stable technical retrieval is not yet established. Before building/activating a provider, perform a bounded server-runtime GET spike against the official page and validate response identity, date, table headers/rows, source units, duplicate/missing values, freshness, and fail-closed behavior. Do not guess or reverse-engineer hidden endpoint URLs; do not bypass access controls. Do not use TinyFish or another paid intermediary as the production rate provider. Until the direct runtime spike passes, preserve original-price-only display.
 
 Detailed evidence and the seven-point runtime spike checklist are recorded in `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
+
+
+## Third-party CBE-labelled API search — 2026-11-07
+
+A follow-up search for a first-party CBE API did not identify an official developer specification or supported machine-readable contract. It did identify third-party services that offer API access to CBE-labelled rates sourced from the bank's public page. These services are independent intermediaries; an API that republishes CBE data is not itself a CBE endpoint and does not establish CBE endorsement or source-level authorization.
+
+Under the owner's existing CBE source selection, do not substitute a third-party aggregator or add its credentials, SDK, quota, or recurring cost. Any future proposal to use such a service must be separately evaluated and explicitly approved, including provenance, exact source-series mapping, rate-side/unit fidelity, publication timestamp, corrections, outage behavior, terms, and total cost. The current source choice remains the official CBE Official Exchange Rates publication.
+
+No official CBE machine-readable contract is verified by this bounded search. Continue with the direct, ordinary public-page Worker-runtime access spike; do not guess hidden endpoints or bypass origin controls. Until that spike passes, original-price-only display remains the required fallback. The owner's approval of public CBE data remains the project-level authorization for the narrow indicative display purpose; this is not a legal opinion or CBE-issued licence.
+
+No production provider, external API, secret, dependency, cache, preference, schema, migration, or runtime conversion is activated.
