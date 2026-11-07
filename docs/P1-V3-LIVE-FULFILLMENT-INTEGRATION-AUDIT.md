@@ -120,3 +120,8 @@ The evidence snapshot writer and non-live orchestration now accept either a full
 ### Independent source-segment materialization correction — 2026-11-07
 
 A deeper transfer integration test exposed a critical accounting defect in the new source-aware row materializer: taking the Cartesian product of minor-unit and TAHAWY origin segments duplicated both amounts when the two units crossed their native-pool boundaries independently. Replaced that with deterministic native-then-transferred segment pairing, padding a missing unit segment with a zero amount attributed to the effective mechanism. Each minor and TAHAWY amount now appears exactly once per semantic plan line, while retaining independent source attribution. Added end-to-end writer tests for transferred, differently segmented units and for an absent source mechanism transferring into an unverified destination that must remain entirely held. CI is pending for this correction.
+
+
+### Reward beneficiary binding at the database boundary — 2026-11-07
+
+Migration 0167's settlement-line insert guard now joins the immutable evidence snapshot and requires every `reward` recipient to be present in the exact subpath's beneficiary array. For vertical merchant/customer paths, the stored depth must also match that beneficiary's zero-based root-to-leaf position; for horizontal merchant referrals, the recipient must occur in the recorded journey order. Held and Budget Surplus rows remain beneficiary-free. This protects the ledger even if a future caller bypasses the pure planner or supplies a forged beneficiary list. Added positive and negative database-writer regressions. CI is pending.
