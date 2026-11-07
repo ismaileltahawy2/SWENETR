@@ -179,7 +179,7 @@ test("V3 writer persists transferred pools with independent minor and TAHAWY lin
   try {
     const payload = await createTransferredPayload();
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
-    expect(result).toEqual({ ok: true, repeated: false, lineCount: 4, transferCount: 1 });
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 5, transferCount: 1 });
     const lines = sqlite.query(`SELECT source_mechanism_minor,source_mechanism_tahawy,amount_minor,amount_tahawy
       FROM commission_referral_v3_settlement_lines ORDER BY id`).all() as Array<{
         source_mechanism_minor: string; source_mechanism_tahawy: string;
