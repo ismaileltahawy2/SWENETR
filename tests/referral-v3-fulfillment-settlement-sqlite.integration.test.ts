@@ -8,7 +8,7 @@ import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referra
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
-import { buildReferralV3FulfillmentBatchPlan, loadReferralV3FulfillmentPreflights } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
+import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3RoleAncestryBatchGuard } from "../src/lib/commerce/referral-v3-ancestry-batch-guard";
@@ -16,6 +16,17 @@ import { buildReferralV3HorizontalRouteBatchGuard } from "../src/lib/commerce/re
 import { buildReferralV3HorizontalEligibilityBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-eligibility-batch-guard";
 import { buildReferralV3TerminalInvariantBatchGuard } from "../src/lib/commerce/referral-v3-terminal-invariant-batch-guard";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
+
+test("V3 fulfillment feature gate is closed unless the protected binding is exactly true", () => {
+  expect(isReferralV3FulfillmentEnabled(undefined)).toBe(false);
+  expect(isReferralV3FulfillmentEnabled(null)).toBe(false);
+  expect(isReferralV3FulfillmentEnabled("")).toBe(false);
+  expect(isReferralV3FulfillmentEnabled("false")).toBe(false);
+  expect(isReferralV3FulfillmentEnabled("TRUE")).toBe(false);
+  expect(isReferralV3FulfillmentEnabled("1")).toBe(false);
+  expect(isReferralV3FulfillmentEnabled(true)).toBe(false);
+  expect(isReferralV3FulfillmentEnabled("true")).toBe(true);
+});
 
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
