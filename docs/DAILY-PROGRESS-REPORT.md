@@ -791,3 +791,17 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The progress-report documentation commit `6d7776b1a598a88a6881489a1108c10ec58b31fa` also now reports CircleCI **success**: https://app.circleci.com/workflow/390ea032-e9fa-4fb0-929f-5e0dd5adc658/job/dfbdbc0d-5570-4c2a-98d7-9b75d2cd0727.
 - The timestamp trigger and regression test now enforce exact 19-character canonical values, including rejection of fractional-second suffixes. Evidence remains configured CI plus a focused in-memory SQLite trigger simulation; no local Bun suite is claimed.
 - PR #39/#40 statuses remain separately reported as failing in the latest recorded check, with inaccessible logs and unknown root cause. PR #42 remains draft/open and unmerged; no payout, live settlement writer, or deployment occurred. No new hours claimed.
+
+
+## 2026-11-08 — TAHAWY-only V3 referral hold ledger (owner approved)
+
+- **Owner decision:** approved a dedicated append-only TAHAWY hold ledger, separate from the cash reserve ledger. No fabricated minor unit, FX conversion, payout, or cash-reserve substitution is allowed.
+- **Branch:** `fix/commission-reserve-terminal-states`
+- **Latest code/documentation commit at this checkpoint:** `09329c50bda7a01f04d93318d075ef7df559346e`
+- **Implemented in source:** migration 0177 creates TAHAWY hold headers and source-specific hold lines; SQL guards bind each hold to the exact V3 enrollment, fulfilled order, evidence snapshot/hash, and allocation. Positive vertical/horizontal TAHAWY pools require one exact line each; zero pools require none. Held facts are append-only and the held transition requires a canonical timestamp.
+- **Implemented in source:** V3 enrollment writer now accepts cashless allocations only when at least one TAHAWY source pool is positive. The dedicated hold writer persists the TAHAWY-only hold and lines in one D1 batch and resolves exact retries/lost acknowledgements by readback.
+- **Regression coverage added:** cashless TAHAWY enrollment through the writer and direct SQL; exact two-source hold persistence; retry idempotency; no cash reserve creation; immutable header and append-only line protections. The local D1 smoke script checks the new tables and triggers.
+- **CI:** CircleCI `ci/circleci: verify` for exact head `09329c50bda7a01f04d93318d075ef7df559346e` was **pending** at the time of this entry: https://app.circleci.com/workflow/eceaee20-6a75-4503-be18-6b29aca280d5/job/919214c5-5461-4aed-8f01-98a15beb52f2. Do not mark the tests as passing until this exact head reports success.
+- **Scope still open:** integration of a TAHAWY hold reference into cash-backed mixed-unit V3 settlement headers; TAHAWY claim/reversal linkage; hosted D1 concurrency and production configuration. The current increment handles TAHAWY-only source pools; it does not activate V3, claims, payouts, conversion, or cash release. V2 remains the default.
+- **Evidence boundary:** code and regression tests have been committed; CircleCI was pending. No local Bun run, hosted D1 test, production migration, payout, merge, or deployment is claimed.
+- **Hours:** no measured elapsed-hours figure is available; do not add an invented increment to the historical 312-hour baseline.
