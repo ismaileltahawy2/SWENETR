@@ -802,6 +802,17 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Implemented in source:** V3 enrollment writer now accepts cashless allocations only when at least one TAHAWY source pool is positive. The dedicated hold writer persists the TAHAWY-only hold and lines in one D1 batch and resolves exact retries/lost acknowledgements by readback.
 - **Regression coverage added:** cashless TAHAWY enrollment through the writer and direct SQL; exact two-source hold persistence; retry idempotency; no cash reserve creation; immutable header and append-only line protections. The local D1 smoke script checks the new tables and triggers.
 - **CI:** CircleCI `ci/circleci: verify` for exact head `09329c50bda7a01f04d93318d075ef7df559346e` was **pending** at the time of this entry: https://app.circleci.com/workflow/eceaee20-6a75-4503-be18-6b29aca280d5/job/919214c5-5461-4aed-8f01-98a15beb52f2. Do not mark the tests as passing until this exact head reports success.
-- **Scope still open:** integration of a TAHAWY hold reference into cash-backed mixed-unit V3 settlement headers; TAHAWY claim/reversal linkage; hosted D1 concurrency and production configuration. The current increment handles TAHAWY-only source pools; it does not activate V3, claims, payouts, conversion, or cash release. V2 remains the default.
+- **Scope at this checkpoint:** TAHAWY-only hold persistence was implemented first; a follow-up increment now links the independent hold to cash-backed mixed-unit V3 settlements in the same D1 batch. TAHAWY claim/reversal linkage, hosted D1 concurrency, and production configuration remain open. No V3 activation, claim, payout, conversion, or cash release is authorized. V2 remains the default.
 - **Evidence boundary:** code and regression tests have been committed; CircleCI was pending. No local Bun run, hosted D1 test, production migration, payout, merge, or deployment is claimed.
 - **Hours:** no measured elapsed-hours figure is available; do not add an invented increment to the historical 312-hour baseline.
+
+
+## 2026-11-08 — mixed-unit V3 settlement linked to independent TAHAWY hold
+
+- **Latest code/documentation commit:** `ccb340166dc02014db77381fadc46c98e5057bcb` (branch `fix/commission-reserve-terminal-states`).
+- **Implemented in source:** migration 0178 adds nullable `tahawy_hold_id` to cash-backed V3 settlement headers. A database trigger requires the exact held TAHAWY ledger record whenever either TAHAWY source pool is positive and rejects a hold reference when both TAHAWY pools are zero.
+- **Implemented in source:** mixed-unit settlement persistence now inserts the TAHAWY hold header, source-specific lines, and held transition before the settlement header within the same D1 batch. The settlement references the hold, and readback verifies the hold identity, evidence hash, source amounts, and exact lines. The cash reserve and TAHAWY hold remain separate records.
+- **Regression coverage added:** a mixed-unit test checks the committed settlement's hold reference and the independent held source pools. Existing TAHAWY-only tests continue to exercise the cashless hold path. The local D1 smoke test checks the new settlement column and hold-reference triggers.
+- **CI:** exact-head CircleCI status must be refreshed for this latest commit before tests can be marked passing. No local Bun execution is claimed.
+- **Remaining:** TAHAWY-only claim/disposition lines and claim/reversal linkage; complete hosted D1 concurrency/adapter-faithful validation; production configuration. No payout or conversion behavior is introduced.
+- **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
