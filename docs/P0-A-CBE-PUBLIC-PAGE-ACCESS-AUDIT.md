@@ -76,3 +76,17 @@ A safe implementation sequence, if/when runtime work is authorized:
 - No real origin request has been run from a SWENETR Cloudflare Worker runtime in this audit. No deployment or staging environment was used.
 
 The user-local Windows 7 environment is not a reliable place to claim a Cloudflare runtime probe; do not claim such a probe or local Bun test without evidence.
+
+
+## 9. Additional public API/provider search — 2026-11-07
+
+A follow-up search for a documented CBE developer API or official machine-readable feed did not identify a first-party CBE API specification, developer portal, public JSON contract, or downloadable current-rate dataset. Search results did surface third-party services that expose CBE-labelled rates through their own APIs and describe ingestion from CBE's published table. Those are intermediary services, not CBE-operated endpoints; their existence does not establish CBE endorsement, source authorization, exact fidelity, update guarantees, or suitability as the authoritative SWENETR source.
+
+Disposition:
+- Keep the Central Bank of Egypt's own Official Exchange Rates page as the selected publisher/source.
+- Do not silently substitute AllRatesToday, Fexant, GlobalExchangeRates, or another aggregator for CBE. A third-party feed would require a separate owner decision covering provider identity, provenance, terms, costs/quotas, failure modes, and reconciliation against the official CBE page.
+- Do not add API keys, credentials, paid quotas, third-party SDKs, or external provider dependencies under the current CBE-only decision.
+- No official CBE API contract has been verified by this search. This is a bounded search result, not proof that no private, unpublished, or newly introduced official interface exists.
+- The implementation gate remains an ordinary direct GET to the canonical public CBE page from a supported Cloudflare Worker-compatible environment, with bounded response handling and strict validation. If that cannot be executed without bypassing origin controls, preserve original-price-only display and escalate the technical blocker rather than route around it.
+
+This search changed no runtime code, dependency, secret, schema, migration, cache, UI, financial path, or deployment.
