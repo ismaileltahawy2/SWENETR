@@ -3500,3 +3500,19 @@ No local Bun tests or production ingestion tests are claimed. The resulting docu
 - [x] If no direct eligible quote exists, retain original price/currency display only. Commercial rights and permitted access remain blocking gates; no provider integration/runtime conversion was activated.
 
 References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
+
+
+### Owner approval assumption — officially public CBE data for product display — 2026-11-07
+
+- [x] Recorded the owner's explicit direction to treat CBE's officially published public exchange-rate data as approved for SWENETR's narrowly scoped indicative product-price display use; no separate bespoke written-permission request is required as an owner-approval prerequisite.
+- [x] Preserved the distinction that this is the owner's project-level operational assumption/risk acceptance, not a legal opinion or proof that CBE issued a specific licence or that an undocumented API/scraping method is authorized.
+- [x] Kept CBE Official Exchange Rates distinct from Average Client Rate in EGP; foreign currency → EGP uses Buy, EGP → foreign currency uses Sell; direct source-published pairs only; preserve units, publication date, retrieval time, source evidence and attribution.
+- [x] Kept technical gates: verify an official public access route, respect access controls/technical limits, document freshness and fail-closed behavior; if no stable official machine-readable route exists, do not invent or bypass one and retain original-price-only behavior.
+- [x] Kept all financial exclusions and EGP-only product/order guards unchanged.
+
+Documentation-only commits:
+- Source-selection record: `271dc7ab2a6f970ee91bbb6c8d717c51f038e8a8`.
+- Scope-boundary record: `4739d43f48a6108c6cbf8a567c68656b8ca579a8`.
+- This execution-register update requires its own exact-head CircleCI verification.
+
+No provider integration, ingestion worker, quote cache, preference field, schema/migration, runtime conversion, product/order behavior, commission, report, wallet, reserve, settlement, payout, historical record, or deployment was changed. No local Bun test is claimed.
