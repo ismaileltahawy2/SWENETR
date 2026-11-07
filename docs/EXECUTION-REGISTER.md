@@ -3945,3 +3945,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] Implement a single trusted evidence orchestration layer and idempotent atomic V3 held-settlement writer; wire preview/replay/read-back only after the schema is proven on populated disposable D1.
 - [ ] No reserve release, payout, production migration, merge, or deployment.
 
+### Owner decision resolved — horizontal stockout eligibility allowance — 2026-11-07
+
+- [x] Owner clarified that the former "three-entitlement compensation" label was incorrect; the rule governs eligibility for ordinary horizontal referral commission, not a compensation reward.
+- [x] Eligibility requires at least three prior fulfilled sales of the exact canonical product.
+- [x] After a merchant's stock reaches zero, the merchant remains horizontally eligible for exactly three further qualifying referral entitlements for that product, then becomes ineligible until stock is replenished.
+- [x] Replenishment restores eligibility and a subsequent stockout starts a fresh three-entitlement allowance.
+- [x] Applies to any stock-exhausted merchant, whether route origin or a prior merchant in the persisted route. The final executing merchant remains excluded under the existing horizontal reward rule.
+- [ ] Implementation gate: inspect authoritative inventory-restock events and the existing horizontal beneficiary resolver; model the post-stockout counter by merchant + exact canonical product + stock episode, with order/allocation/route-bound idempotency.
+- [ ] Add tests for three-sale qualification, three post-stockout entitlements, fourth-entitlement rejection, restock reset, second stockout, shared canonical identity across listings, and fulfilled replay. Do not create synthetic sales or a separate compensation ledger.
