@@ -83,9 +83,15 @@ try {
     throw new Error("Worker returned an unexpected CBE probe report.");
   }
 
-  const serialized = `${JSON.stringify(report, null, 2)}\n`;
+  const { rawHtml, ...summary } = report;
+  const serialized = `${JSON.stringify(summary, null, 2)}\n`;
   await mkdir("test-results", { recursive: true });
   await writeFile("test-results/cbe-worker-access.json", serialized);
+  if (typeof rawHtml === "string" && rawHtml.length > 0 && report.bodyTooLarge === false) {
+    await writeFile("test-results/cbe-official-page.raw.html", rawHtml);
+  } else {
+    throw new Error("Bounded raw CBE HTML capture is missing; refusing to mark the diagnostic complete.");
+  }
   process.stdout.write(serialized);
 
   const acceptable = report.originOk === true
