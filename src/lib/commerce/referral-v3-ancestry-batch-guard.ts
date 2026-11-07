@@ -51,6 +51,12 @@ export function buildReferralV3RoleAncestryBatchGuard(
   const allEdges: Array<{ role: ReferralRole; edge: ReferralV3RoleAncestryEdgeFact }> = [];
   const roots: Array<{ id: string; role: ReferralRole }> = [];
   const principals = new Map<string, ReferralRole>();
+  const addPrincipal = (id: string, role: ReferralRole): boolean => {
+    const existing = principals.get(id);
+    if (existing !== undefined && existing !== role) return false;
+    principals.set(id, role);
+    return true;
+  };
 
   for (const path of paths) {
     const { evidence, edgeFactsRootToLeaf } = path.result;
@@ -65,6 +71,7 @@ export function buildReferralV3RoleAncestryBatchGuard(
       || !Array.isArray(evidence.beneficiaryIds)
       || edgeFactsRootToLeaf.length !== path.result.edgeIdsRootToLeaf.length
       || edgeFactsRootToLeaf.length !== path.result.beneficiaryIdsRootToLeaf.length
+      || edgeFactsRootToLeaf.length > 64
       || evidence.snapshotDigest === null
       || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)
       || (edgeFactsRootToLeaf.length === 0
@@ -93,11 +100,11 @@ export function buildReferralV3RoleAncestryBatchGuard(
       ? edgeFactsRootToLeaf[0]!.parentUserId
       : path.subjectId;
     roots.push({ id: rootId, role: path.role });
-    principals.set(path.subjectId, path.role);
+    if (!addPrincipal(path.subjectId, path.role)) return null;
     for (const edge of edgeFactsRootToLeaf) {
       allEdges.push({ role: path.role, edge });
-      principals.set(edge.parentUserId, path.role);
-      principals.set(edge.childUserId, path.role);
+      if (!addPrincipal(edge.parentUserId, path.role)
+        || !addPrincipal(edge.childUserId, path.role)) return null;
     }
   }
 
