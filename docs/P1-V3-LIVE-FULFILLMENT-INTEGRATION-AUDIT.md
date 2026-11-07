@@ -630,13 +630,13 @@ Extracted the V3 activation predicate and added a regression proving that absent
 
 CircleCI `ci/circleci: verify` passed on exact source head `c5d532810b26cca8b1fdcc82a4368e4c92ac03bd`. The V3 binding remains optional and was not set or changed in any Worker environment.
 
-### V3 source pools now derive from both vertical subpaths, not the legacy customer-only preflight — 2026-11-07
+### V3 source pools remain immutable until the settlement transfer is ledgered — correction, 2026-11-07
 
-A handler review found a source-pool attribution edge case: the legacy V2 channel preflight marks the broad vertical path available from the customer's registration ancestry alone. Reusing those already-adjusted pools for V3 could move the entire vertical 20% into the horizontal pool when the customer path is absent, even if the merchant's own vertical registration path is present. That would starve the merchant vertical subpath.
+A handler review identified that source-pool transfers must not be pre-applied during fulfillment. If the handler moved the vertical pool into the horizontal pool before settlement, the later V3 planner would see a zero vertical source and could not record the actual transfer in `commission_referral_v3_pool_transfers`. That would lose the audit trail.
 
-The V3 opt-in branch now loads the merchant ancestry, customer ancestry, and horizontal route preflights once, resolves the two broad mechanism pools from all three evidence states using the V3 mechanism resolver, and passes those same preflight results into the atomic planner/guards. It preserves the full source-pool total in both minor units and TAHAWY. The legacy V2 branch continues to use its original customer-only channel allocation. Added a regression comparing the old V2 result with the V3 merchant-only vertical result: V2 would place the combined 40% in horizontal, while V3 correctly retains the vertical 20% and horizontal 20% when the merchant vertical path and horizontal path are present but the customer vertical path is absent.
+The V3 opt-in branch therefore preserves the original base vertical and horizontal source pools from `calculateFixedCommissionComponents` in both minor units and TAHAWY. It still loads merchant ancestry, customer ancestry, and horizontal route preflights once, then builds the immutable evidence snapshot and guards from that same preflight bundle. The V3 settlement planner alone resolves absent mechanisms, transfers the source pool, and writes the transfer ledger. The legacy V2 branch continues to use its original customer-only channel allocation. A settlement regression now proves that when the merchant vertical subpath is present, the customer vertical subpath is absent, and the horizontal path is present, the full vertical pool goes to the merchant ancestry while the horizontal pool is split among prior route merchants.
 
-CircleCI `ci/circleci: verify` passed on exact source head `f543a8c45d6810a7fd196adb42f6aff53cd0e553`. The V3 activation binding remains unset/default-off.
+CircleCI `ci/circleci: verify` passed on the handler correction commit `a6bd78d6699ba7dc46de78ab695eb956d7c2a070`; the additional merchant-only vertical settlement regression is pending verification on its own source head. The V3 activation binding remains unset/default-off.
 
 ### V3 handler preflight read failures now return a fail-closed result — 2026-11-07
 
