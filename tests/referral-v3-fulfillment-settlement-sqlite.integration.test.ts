@@ -43,10 +43,7 @@ function createDatabase() {
       referral_channel_rule_version TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
       referral_tree_share_minor INTEGER NOT NULL, transaction_referral_share_minor INTEGER NOT NULL,
       referral_share_minor INTEGER NOT NULL, project_share_tahawy TEXT, referral_tree_share_tahawy TEXT,
-      transaction_referral_share_tahawy TEXT, association_share_tahawy TEXT,
-      horizontal_referral_rule_version TEXT NOT NULL,
-      horizontal_referral_eligibility_snapshot TEXT,
-      horizontal_referral_eligibility_snapshot_sha256 TEXT
+      transaction_referral_share_tahawy TEXT, association_share_tahawy TEXT
     );
     CREATE TABLE commission_reserves (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
@@ -86,7 +83,8 @@ function createDatabase() {
     BEFORE INSERT ON order_events WHEN NEW.order_id IS NULL
     BEGIN SELECT RAISE(ABORT, 'fulfillment guard sentinel'); END;
     CREATE TABLE products (
-      id TEXT PRIMARY KEY, owner_id TEXT, canonical_product_id TEXT
+      id TEXT PRIMARY KEY, owner_id TEXT, canonical_product_id TEXT,
+      stock INTEGER NOT NULL DEFAULT 0, deleted_at TEXT
     );
     CREATE TABLE canonical_product_identities (
       id TEXT PRIMARY KEY, verification_status TEXT NOT NULL
@@ -111,16 +109,9 @@ function createDatabase() {
       original_merchant_id TEXT, receiving_product_id TEXT, receiving_merchant_id TEXT,
       canonical_product_id TEXT, manufacturing_year TEXT, route_status_snapshot TEXT
     );
-    CREATE TABLE horizontal_referral_eligibility_decisions (
-      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
-      merchant_id TEXT NOT NULL, canonical_product_id TEXT NOT NULL, route_hop_id TEXT NOT NULL,
-      policy_version TEXT NOT NULL, prior_fulfilled_sales INTEGER NOT NULL,
-      stock_at_decision INTEGER NOT NULL, stockout_episode_id TEXT,
-      entitlement_count_before INTEGER NOT NULL, entitlement_sequence INTEGER,
-      eligible INTEGER NOT NULL, reason TEXT NOT NULL, snapshot_json TEXT NOT NULL,
-      idempotency_key TEXT NOT NULL
-    );
   `);
+  sqlite.exec(migration("0162_merchant_product_stockout_episodes_and_restock_events.sql"));
+  sqlite.exec(migration("0163_horizontal_referral_eligibility_decisions.sql"));
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
