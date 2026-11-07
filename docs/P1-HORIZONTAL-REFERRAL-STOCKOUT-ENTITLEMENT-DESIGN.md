@@ -50,7 +50,7 @@ Therefore the policy cannot yet be integrated safely. The implementation needs:
 - a restock event that closes the prior episode and starts the next episode sequence; and
 - a horizontal entitlement record bound to the exact episode and the fulfilled order/allocation.
 
-Cancellation stock restoration is a reversal of a reservation, not merchant replenishment. It must not close the stockout episode or reset the three-entitlement allowance. If cancellation temporarily restores positive available stock, the merchant is eligible while stock is positive, but the episode counter remains preserved; if stock reaches zero again without explicit replenishment, the same episode allowance resumes.
+Cancellation stock restoration is a reversal of a reservation, not merchant replenishment. It must not close the stockout episode or reset the three-entitlement allowance. If cancellation temporarily restores positive available stock, the merchant may be eligible while stock is positive only if the episode allowance has not already been exhausted. If the count is already three, the merchant remains ineligible even with positive restored stock until explicit verified replenishment closes the episode. If stock reaches zero again without explicit replenishment, the same episode allowance resumes.
 
 ## Exact-product inventory scope
 
