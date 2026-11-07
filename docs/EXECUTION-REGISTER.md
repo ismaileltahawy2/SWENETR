@@ -4205,3 +4205,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Bound the allocation eligibility snapshot's canonical product identity to the exact fulfilled order, including empty-route snapshots; added regression coverage for a mismatched product snapshot.
 - [x] Exact code/test head `9319473f52af24f64420add7e1df999f4008dc41` passed CircleCI `ci/circleci: verify`.
 - [ ] Durable V3 evidence snapshots, source-origin transfer ledger, settlement writer, reserve reconciliation, populated disposable-D1 integration, and activation gates remain open.
+
+
+### Exhaustive V3 planner evidence-state matrix — 2026-11-07
+
+- [x] Added plan-level 3×3×3 state coverage for vertical merchant, vertical customer, and horizontal merchant evidence.
+- [x] Both minor-unit and TAHAWY planners are checked for full-envelope conservation across all 27 combinations and exact transfer direction/amount.
+- [x] Exact test head `316308e9a450b8a7c82d647c3bc6d664c81a0bda` passed CircleCI `ci/circleci: verify`.
+- [ ] Durable V3 evidence snapshots, source-origin transfer ledger, settlement writer, reserve reconciliation, populated disposable-D1 integration, and activation gates remain open.
