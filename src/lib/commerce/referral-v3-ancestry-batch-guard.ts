@@ -61,10 +61,19 @@ export function buildReferralV3RoleAncestryBatchGuard(
       || !Array.isArray(path.result.edgeIdsRootToLeaf)
       || !Array.isArray(path.result.beneficiaryIdsRootToLeaf)
       || !Array.isArray(path.result.ruleVersions)
+      || !Array.isArray(evidence.evidenceIds)
+      || !Array.isArray(evidence.beneficiaryIds)
       || edgeFactsRootToLeaf.length !== path.result.edgeIdsRootToLeaf.length
       || edgeFactsRootToLeaf.length !== path.result.beneficiaryIdsRootToLeaf.length
-      || (edgeFactsRootToLeaf.length === 0 ? evidence.state !== "verified_absent"
-        : evidence.state !== "verified_present")
+      || evidence.snapshotDigest === null
+      || !/^[0-9a-f]{64}$/.test(evidence.snapshotDigest)
+      || (edgeFactsRootToLeaf.length === 0
+        ? evidence.state !== "verified_absent"
+          || JSON.stringify(evidence.evidenceIds) !== JSON.stringify(["query:referral_tree_edges:child=" + path.subjectId])
+          || evidence.beneficiaryIds.length !== 0
+        : evidence.state !== "verified_present"
+          || JSON.stringify(evidence.evidenceIds) !== JSON.stringify(path.result.edgeIdsRootToLeaf)
+          || JSON.stringify(evidence.beneficiaryIds) !== JSON.stringify(path.result.beneficiaryIdsRootToLeaf))
       || edgeFactsRootToLeaf.some((edge, index) => !edge
         || !clean(edge.id) || !clean(edge.parentUserId) || !clean(edge.childUserId)
         || !clean(edge.ruleVersion) || edge.parentRoleAtCreation !== path.role
