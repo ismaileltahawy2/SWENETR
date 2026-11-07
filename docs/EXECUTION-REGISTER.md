@@ -4526,3 +4526,16 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [x] Asserted that only the dedicated local HTTP/RPC V3 config sets the exact string `"true"` and retains the dummy local D1 ID.
 - [x] CircleCI `ci/circleci: verify` passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`.
 - [ ] Platform-generated/deployed Worker variables remain uninspected; no production activation is claimed.
+
+### V3 referral-line TAHAWY aggregation — owner-approved 2026-11-08
+
+- [x] Owner approved horizontal merchant-referral TAHAWY entering the same account-scoped aggregation book as vertical registration-referral TAHAWY.
+- [x] Migration 0171 extends the existing book with `referral_v3_settlement_line` while preserving historical claims/reversals and existing append-only constraints.
+- [x] SQL guards bind V3 claims to a committed settlement, fulfilled order, immutable reward line, exact beneficiary, exact TAHAWY/minor amounts and currency, and the still-reserved referral reserve.
+- [x] Both horizontal merchant and vertical merchant/customer V3 reward subpaths are supported; held/unverified and Budget Surplus lines are not claimable.
+- [x] Added owner-only V3 settlement preparation; it persists evidence/plan only and never releases reserves or pays rewards.
+- [x] Extended account aggregation API to derive V3 source facts server-side; exact replay is idempotent and cross-account claims are denied.
+- [x] Built local Worker RPC verifies owner preparation, beneficiary claim, replay, cross-account denial, held reserve/component accruals, and untouched referral Budget Surplus.
+- [x] CircleCI `ci/circleci: verify` passed on `0676954922ad2297614648bf8d392e39704dc783`.
+- [ ] Hosted D1 concurrency/transaction isolation and platform-generated production binding inspection remain open.
+- [ ] No reserve release, reward payout, SWENETR issuance, or live-currency movement is enabled.
