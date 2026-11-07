@@ -1,0 +1,33 @@
+# P1 V3 Referral Live-Fulfillment Integration Audit
+
+Date: 2026-11-07
+Branch: `fix/commission-reserve-terminal-states`
+
+## Scope
+
+Read-only source inspection of the registration edge writer, accepted-order preflight, fulfilled-order evidence reader, V3 pure settlement planner, and the existing `updateOrderStatus` fulfillment transaction. This audit does not change runtime settlement behavior.
+
+## Confirmed facts
+
+1. Registration edge creation in `src/lib/api/commerce.functions.ts` writes `parent_role_at_creation` and `child_role_at_creation` from the joined parent/child user rows. Migration `0165_referral_tree_edge_role_at_creation_snapshots.sql` requires these values for new non-root edges and makes them immutable. The migration test covers legacy NULL preservation, rejected missing/mismatched role snapshots, immutability, and the registration INSERT projection.
+2. Legacy referral edges remain NULL for historical role provenance. The V3 role ancestry loader correctly treats these edges as unverified rather than inferring historical roles from current account roles.
+3. Read-only accepted-order preflight exists in `referral-v3-fulfillment-preflight.ts`; it captures merchant/customer vertical ancestry and horizontal stockout-route evidence. It is explicitly not settlement evidence. A future fulfillment writer must revalidate the evidence inside its atomic D1 batch.
+4. Read-only fulfilled-order evidence exists in `referral-v3-fulfilled-order-evidence.ts`, bound to one fulfilled order and its commission allocation. It resolves the three evidence paths and produces a canonical snapshot digest. It does not write rewards, reclassifications, reserves, or payouts.
+5. The pure V3 planner now applies the owner-approved sole-available-broad-mechanism transfer rule for minor units and TAHAWY.
+6. The live `updateOrderStatus` fulfillment path in `src/lib/api/commerce.functions.ts` still uses the V2 allocation and settlement path. It creates allocations with `REFERRAL_CHANNEL_RULE_VERSION_V2`, writes the existing 10% referral-tree and 10% transaction-referral components, and performs existing V2 reserve/surplus accounting. The V3 fulfilled-order evidence reader and V3 pure planner are not invoked by that live path.
+7. Migration `0155` currently permits only the historical V1 and V2 channel-version strings, and migration `0157` requires V2 for new allocations. No V3 allocation version or additive V3 financial ledger schema has been activated.
+
+## Required next implementation sequence
+
+1. Define an additive V3 allocation/settlement schema and immutable policy-version snapshot. Do not rewrite V1/V2 rows or reinterpret their historical allocations.
+2. Build an atomic fulfillment writer that captures/revalidates accepted preflight facts and persists the fulfilled-order evidence snapshot in the same D1 transaction/batch as the order fulfillment transition.
+3. Feed only the persisted, allocation-bound fulfilled-order snapshot into the V3 pure planner.
+4. Persist per-mechanism and per-beneficiary reward/held/surplus lines with append-only idempotency, exact integer conservation, reserve linkage, and commit/read-back verification.
+5. Add populated disposable-D1 integration tests for both referral mechanisms present/absent/unverified, both transfer directions, the three vertical/horizontal subpaths, role-at-creation provenance, duplicate/retry fulfillment, concurrent fulfillment, and rollback on any missing guard.
+6. Keep payout, reserve release, production migrations, merge, and deployment disabled until those acceptance tests and a separate owner-approved activation gate pass.
+
+## Explicit non-claims
+
+- The V3 rule is implemented in pure planners and regression tests, not live financial settlement.
+- CI success for the pure planner does not establish populated D1 end-to-end settlement.
+- No V3 writer, V3 financial schema, payout, reserve release, production migration, merge, or deployment is claimed by this audit.
