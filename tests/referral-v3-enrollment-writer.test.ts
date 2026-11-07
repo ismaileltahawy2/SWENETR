@@ -47,6 +47,7 @@ function createDatabase(orderStatus = "accepted", options: { badSnapshotHash?: b
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
+  sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id,canonical_product_id) VALUES ('order-a',?,'merchant-a','customer-a','canonical-a')").run(orderStatus);
   sqlite.query(`INSERT INTO commission_allocations(
