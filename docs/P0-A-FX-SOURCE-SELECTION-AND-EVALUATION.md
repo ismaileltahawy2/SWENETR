@@ -451,3 +451,12 @@ The current rendered official page reports `Rates for Date: 05/11/2026` and `Las
 The page publication date is two calendar days before the 07 Nov audit and matches the latest business-day date visible in this extraction. No owner-approved maximum-age/holiday freshness rule exists yet, so this observation is not itself a runtime freshness decision. The extraction is browser-normalized semantic HTML, not raw origin response bytes; do not treat it as the final raw Worker parser fixture.
 
 The next gate is a controlled raw-body excerpt from local Workerd and deterministic parser tests for exact headers, row completeness/uniqueness, currency mapping, decimal scale, JPY-100 handling, date extraction, malformed/missing/unknown values, and freshness. Original-price-only fallback remains mandatory until that gate passes.
+
+
+### Live official-table diagnostic — 2026-11-07
+
+The isolated Workerd diagnostic now captures only the official page's bounded `<table>` fragment and checks it before passing: one table, 18 expected currency labels, exact `Currency | Buy | Sell` columns, unique labels, three cells per row, four fractional decimal digits, positive Buy/Sell values, Buy no greater than Sell, and explicit `Japanese Yen 100` unit metadata. The publication-date candidate must be explicitly present in the raw response. The table HTML and parsed summary are retained as CI artifacts for review.
+
+Exact diagnostic commits `390c959a7a84512d0834fd663e1260c09093015f` and `ccffdfc4ca1e17f775b4dddbf9f1543b3bfc7bf1` passed `ci/circleci: verify`. A subsequent change replaces floating-point quote ordering with scaled `BigInt` comparison and corrects the response-hash field name; commit `aea4c28d8963cc7049e8a884cf3029f809a9d9fd` is awaiting its exact-head CI result at the time of this entry.
+
+This diagnostic does not constitute a production parser or fixture-backed unit test. The stored HTML artifact has not yet been independently reviewed. Do not enable customer-facing converted prices until a reviewed fixture, stable parser contract, freshness policy, and fail-closed runtime integration tests exist. FX remains display-only and excluded from all financial ledgers.
