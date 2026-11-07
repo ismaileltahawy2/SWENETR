@@ -3786,3 +3786,12 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [x] Corrected the extraction regex and enforce the 256 KiB limit by UTF-8 byte length on diagnostic commit `9578a10fcca8fd65d78792b088b0ccfc7f55f9f0`; corrected the digest field label on `eddafd7a7534c33813b566547b9fc448a0ea5ee8`.
 - [ ] Exact-head CircleCI for `eddafd7a7534c33813b566547b9fc448a0ea5ee8` is pending. Do not mark raw table extraction/validation complete until it passes and the artifact is inspected.
 
+
+
+### Corrected CBE extractor exact-head result — 2026-11-07
+
+- [x] Corrected table extractor and byte cap passed `ci/circleci: verify` on exact diagnostic commit `eddafd7a7534c33813b566547b9fc448a0ea5ee8`.
+- [x] The runner fails closed if no table fragment is captured; the successful run therefore confirms the live Workerd response passed the strict diagnostic assertions for one table, exact Currency/Buy/Sell headers, 18 unique expected rows, four-decimal positive Buy/Sell values, exact integer ordering, publication-date presence, and JPY-100 unit.
+- [x] Bounded HTML table and parsed summary artifacts were written by the run.
+- [ ] Artifact bytes have not been independently inspected or pinned as an immutable fixture. Production parser and runtime integration remain unapproved.
+
