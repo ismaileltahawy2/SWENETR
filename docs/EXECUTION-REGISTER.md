@@ -4257,3 +4257,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Materializes independent source-origin line segments into durable line-row shapes; generates deterministic idempotency keys and canonical SHA-256 plan digest.
 - [x] Migration 0167 settlement insert guard verifies the plan JSON's identity, evidence digest, tree rule, and all four source-pool values against enrollment/evidence rows.
 - [ ] CI is pending for the latest payload-builder and strengthened plan-binding changes. D1 writes, reserve linkage/reclassification, atomic commit/readback, and live fulfillment integration remain unimplemented.
+
+### V3 held-reserve binding — 2026-11-07
+
+- [x] V3 settlement header requires a unique FK to the exact referral reserve.
+- [x] Insert guard requires a full held_for_review reserve still in reserved state; reserve amount must equal both original minor-unit source pools and the aggregate allocation referral share.
+- [x] Rejects allocations already settled or reclassified through V2; plan JSON must bind the reserve ID.
+- [x] Added a regression proving a released reserve cannot be enrolled in V3 settlement.
+- [ ] CI pending for reserve-linkage schema, payload, and test changes. No reserve consumption/reclassification/release/payout has been enabled.
