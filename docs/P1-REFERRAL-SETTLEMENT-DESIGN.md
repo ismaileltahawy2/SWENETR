@@ -711,3 +711,45 @@ For a registration event, the vertical reward beneficiaries are the actual verif
 Apply the approved normalized geometric weights only to this ordered root-to-leaf ancestor list. If the chain is missing, ambiguous, cyclic, duplicated, or otherwise unverifiable, fail closed; do not replace missing ancestors with peers or create a level-wide distribution. Preserve the existing undistributed/held or truthful-surplus handling for an unqualified component.
 
 Required regression: construct a branching tree in which two accounts occupy the same depth, then register a child under only one branch. Assert that only the actual ancestors on that child's chain receive the vertical share and that the same-depth sibling branch receives zero. Also assert that a missing/ambiguous parent edge produces no invented beneficiary. This clarification does not alter pool amounts, channel allocation, weighting ratios, integer apportionment, historical versioning, or payout gates.
+
+
+---
+
+## Controlling reconciliation — current branch state as of 2026-11-07
+
+This section supersedes conflicting historical checkpoints above. Earlier sections are retained as audit history, not as statements of current implementation.
+
+### Current owner-approved referral policy
+
+- Registration referral is vertical. It rewards only the actual verified ancestor chain of the newly registered account, one account per level; peers/siblings at the same depth are never beneficiaries.
+- Current new-order tree weighting is v2 root-to-leaf 4:2:1 for three levels (each lower level receives half the immediately higher level). Historical v1 root-to-leaf 1:2:4 remains immutable for pre-rollout orders and records.
+- Horizontal transaction referral is merchant-only and derives from the exact persisted order journey. Every eligible prior merchant receives an equal integer share; the final executing merchant is excluded. Indivisible minor-unit/TAHAWY remainder stays in the horizontal component as Budget Surplus, not as an extra reward to the first merchant.
+- There is no horizontal customer-referral path. Customer referral entitlement exists only through the independently verified vertical customer registration ancestry.
+- Vertical merchant ancestry, vertical customer ancestry, and horizontal merchant journey are independent evidence paths. No pool value may move between the vertical and horizontal mechanisms.
+
+### Implemented on the active branch
+
+1. Migration 0161 adds immutable algorithm-version snapshots to orders, allocations, registration-tree rewards, and referral settlement headers. Current order placement explicitly stamps v2; legacy defaults remain v1; fulfillment copies the order version; settlement preview/materialization/read-back bind to the stored version.
+2. The versioned pure tree allocator and V3 planner use the persisted version for vertical ancestry and exact integer arithmetic for both minor currency and TAHAWY.
+3. V3 horizontal merchant allocation is now exact equal-share with any indivisible remainder emitted as a horizontal Budget Surplus line.
+4. Route-to-order intent and fulfilled-sale evidence exist (migration 0120), and per-checkout journey sessions/hops/events plus multi-hop resolver/checkout/fulfillment integration exist (migration 0136 and subsequent code checkpoints). The horizontal attribution helper and V3 horizontal evidence adapter are pure attribution components.
+5. CircleCI verify passed on the active branch through the versioned-tree and horizontal equal-share implementation. The latest documentation-only branch head must be checked separately after each documentation update.
+
+### Still not implemented or not proven — do not activate financial writes
+
+1. The V3 evidence loaders are not yet integrated as one trusted server-side settlement resolver for all three paths. The V3 planner and adapters are pure components; their presence does not prove a trusted DB evidence snapshot is loaded and hashed within the settlement transaction.
+2. No V3 persistence line ledger, V3-aware reserve-balance/reclassification accounting, or V3 financial writer/replay path has been activated. Existing V2 reserve guards count the existing V2 destination tables; inserting V3 lines beside the full immutable referral reserve would double-count the pool.
+3. The existing owner settlement preview/materializer/read-back is version-aware for the registration-tree algorithm, but that alone does not constitute activation of the full three-path V3 allocation contract or release of held reserves.
+4. Full Worker/D1 financial acceptance remains required: populated migration, three evidence paths, order/principal/role binding, retry/idempotency, concurrency, rollback, replay across historical V1/V2 and new V3, exact pool conservation in minor units and TAHAWY, and no payout reinterpretation. The acceptance inventory must use three paths only.
+5. Payout, reserve release, production migration, merge, and deployment remain disabled/not authorized.
+
+### Current execution order
+
+1. Finish source/schema inventory for V3 persistence and reserve conservation, including all triggers/views that count reserves, V2 reward rows, and Budget Surplus.
+2. Design and test the additive V3 ledger and reserve reclassification migration on a populated disposable D1 database. Preserve V1/V2 replay and all immutable historical rows.
+3. Implement trusted database evidence loaders for vertical merchant ancestry, vertical customer ancestry, and horizontal merchant journey; bind each to the same order/allocation and persist one canonical combined evidence digest.
+4. Add one idempotent atomic V3 settlement operation that creates held lines, consumes/reclassifies only reward + surplus amounts, leaves held value in reserve, and reconciles each mechanism independently.
+5. Wire preview, materialization, replay, read-back, and Worker RPC tests to the same persisted version/evidence snapshot. No payout state transition in this phase.
+6. Separately resolve the three-entitlement same-product stockout compensation semantics before designing its ledger. It is not part of ordinary horizontal referral attribution.
+
+No earlier historical text in this file authorizes horizontal customer rewards, 1:2:4 for new orders, customer link-sharing rewards, or V3 financial activation.
