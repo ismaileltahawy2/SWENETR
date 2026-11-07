@@ -4247,4 +4247,5 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Both helpers verify exact conservation against the two original source pools and reject malformed/non-conserving plans.
 - [x] Migration 0167 stores independent `source_mechanism_minor` and `source_mechanism_tahawy` attribution columns to support different split boundaries across accounting units.
 - [x] Exact branch head `75717937313ef519d43c4981140766306afa06e3` passed CircleCI `ci/circleci: verify`, including the source-origin helpers, migration-chain inventory, transfer-state guards, and settlement-ledger tests.
-- [ ] Writer-side cross-product line materialization, exact TAHAWY aggregate verification, atomic D1 settlement, and reserve linkage remain open.
+- [x] Added cross-product line materialization so minor-unit and TAHAWY source-origin boundaries can differ without losing either unit's source attribution; exact conservation is checked across all four original pools.
+- [ ] Runtime writer invocation, persisted cross-product line insertion, exact pre-commit TAHAWY aggregate readback, atomic D1 settlement, and reserve linkage remain open.
