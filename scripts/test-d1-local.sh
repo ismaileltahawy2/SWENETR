@@ -261,7 +261,7 @@ printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || 
 
 # V3 enrollment is the exclusive ownership boundary for referral funds.
 # Verify every legacy V2 posting/release trigger is present and keyed to enrollment.
-for TRIGGER in trg_referral_v3_blocks_legacy_settlement_insert trg_referral_v3_blocks_legacy_reclassification_insert trg_referral_v3_blocks_legacy_tree_reward_insert trg_referral_v3_blocks_legacy_transaction_reward_insert trg_referral_v3_blocks_legacy_referral_surplus_insert trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert trg_referral_v3_locks_legacy_referral_reserve_update trg_referral_v3_locks_legacy_referral_reserve_delete trg_referral_v3_enrollment_referral_reserve_insert_guard trg_referral_v3_enrollment_requires_positive_pool; do
+for TRIGGER in trg_referral_v3_blocks_legacy_settlement_insert trg_referral_v3_blocks_legacy_reclassification_insert trg_referral_v3_blocks_legacy_tree_reward_insert trg_referral_v3_blocks_legacy_transaction_reward_insert trg_referral_v3_blocks_legacy_referral_surplus_insert trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert trg_referral_v3_locks_legacy_referral_reserve_update trg_referral_v3_locks_legacy_referral_reserve_delete trg_referral_v3_enrollment_referral_reserve_insert_guard trg_referral_v3_enrollment_requires_positive_pool trg_referral_v3_enrollment_rejects_legacy_materialization; do
   V3_ENROLLMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$V3_ENROLLMENT_TRIGGER_CHECK"
   printf '%s' "$V3_ENROLLMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
