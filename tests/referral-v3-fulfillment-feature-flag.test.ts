@@ -1,6 +1,46 @@
 import { expect, test } from "bun:test";
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
 import { resolveReferralChannelMinorShares, resolveReferralChannelTahawyShares, resolveReferralMechanismPoolsV3Minor, resolveReferralMechanismPoolsV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
+import { resolveReferralV3ReplaySourcePools } from "../src/lib/commerce/referral-v3-replay-allocation";
+
+test("V3 fulfillment replay validates and preserves the original vertical and horizontal source pools", () => {
+  const enrollment = {
+    policy_version: "referral-channel-v3-sole-available-mechanism-transfer",
+    currency: "EGP",
+    vertical_source_pool_minor: 20,
+    horizontal_source_pool_minor: 20,
+    vertical_source_pool_tahawy: "20000000",
+    horizontal_source_pool_tahawy: "20000000",
+    tree_weighting_rule_version: "registration-tree-v2-parent-double-child",
+    horizontal_referral_rule_version: "horizontal-referral-eligibility-v1",
+    horizontal_eligibility_snapshot_sha256: "a".repeat(64),
+  };
+  const expected = {
+    currency: "EGP",
+    treeWeightingRuleVersion: "registration-tree-v2-parent-double-child",
+    verticalSourcePoolMinor: 20,
+    horizontalSourcePoolMinor: 20,
+    verticalSourcePoolTahawy: "20000000",
+    horizontalSourcePoolTahawy: "20000000",
+    horizontalReferralRuleVersion: "horizontal-referral-eligibility-v1",
+    horizontalEligibilitySnapshotSha256: "a".repeat(64),
+  };
+  expect(resolveReferralV3ReplaySourcePools(enrollment, expected)).toEqual({
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    referralTreeShareTahawy: "20000000",
+    transactionReferralShareTahawy: "20000000",
+  });
+  expect(resolveReferralV3ReplaySourcePools({
+    ...enrollment, vertical_source_pool_minor: 0, horizontal_source_pool_minor: 40,
+  }, expected)).toBeNull();
+  expect(resolveReferralV3ReplaySourcePools({
+    ...enrollment, horizontal_eligibility_snapshot_sha256: "b".repeat(64),
+  }, expected)).toBeNull();
+  expect(resolveReferralV3ReplaySourcePools({
+    ...enrollment, vertical_source_pool_tahawy: "020000000",
+  }, expected)).toBeNull();
+});
 
 test("V3 fulfillment stays disabled unless the protected binding is exactly true", () => {
   expect(isReferralV3FulfillmentEnabled(undefined)).toBe(false);
