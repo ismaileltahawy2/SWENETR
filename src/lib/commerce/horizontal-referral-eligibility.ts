@@ -144,18 +144,16 @@ export function resolveEligibleHorizontalRouteReferrers(input: {
 
   const routeIds = new Set<string>();
   const evidenceByMerchant = new Map<string, HorizontalReferralEligibilityInput>();
-  let priorHop = 0;
-
-  for (const participant of input.routeParticipants) {
+  for (let index = 0; index < input.routeParticipants.length; index += 1) {
+    const participant = input.routeParticipants[index];
     if (!participant.merchantId.trim()
       || participant.merchantId === input.executingMerchantId
       || !Number.isSafeInteger(participant.hopIndex)
-      || participant.hopIndex <= priorHop
+      || participant.hopIndex !== index + 1
       || routeIds.has(participant.merchantId)) {
       throw new TypeError("horizontal route participants are duplicated, unordered, or include the executor");
     }
     routeIds.add(participant.merchantId);
-    priorHop = participant.hopIndex;
   }
 
   for (const evidence of input.participantEvidence) {
