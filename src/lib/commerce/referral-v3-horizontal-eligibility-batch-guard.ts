@@ -50,7 +50,7 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
     preflight: ReferralV3HorizontalMerchantPreflightResult;
     decisions: readonly (EligibilityDecision & { idempotencyKey: string })[];
   },
-): D1Statement | null {
+): ReferralV3HorizontalEligibilityGuardStatement | null {
   const {
     orderId, allocationId, executingMerchantId, canonicalProductId,
     actorId, guardId, snapshotJson, snapshotSha256, policyVersion,
