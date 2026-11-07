@@ -227,12 +227,12 @@ export function materializeReferralV3SourceAwareLines(input: {
     const template = minorEntry?.line ?? tahawyEntry!.line;
     const minorAmount = minorEntry?.line.amountMinor ?? 0;
     const tahawyAmount = tahawyEntry?.line.amountTahawy ?? "0";
-    const minorOrigins = minorEntry
-      ? (minorOriginsByIndex.get(minorEntry.index) ?? [])
-      : [{ source: template.mechanism, amount: 0 }];
-    const tahawyOrigins = tahawyEntry
-      ? (tahawyOriginsByIndex.get(tahawyEntry.index) ?? [])
-      : [{ source: template.mechanism, amount: "0" }];
+    const minorOriginSegments = minorEntry ? minorOriginsByIndex.get(minorEntry.index) : undefined;
+    const tahawyOriginSegments = tahawyEntry ? tahawyOriginsByIndex.get(tahawyEntry.index) : undefined;
+    const minorOrigins = minorOriginSegments?.length
+      ? minorOriginSegments : [{ source: template.mechanism, amount: 0 }];
+    const tahawyOrigins = tahawyOriginSegments?.length
+      ? tahawyOriginSegments : [{ source: template.mechanism, amount: "0" }];
     for (let minorIndex = 0; minorIndex < minorOrigins.length; minorIndex += 1) {
       for (let tahawyIndex = 0; tahawyIndex < tahawyOrigins.length; tahawyIndex += 1) {
         const minorOrigin = minorOrigins[minorIndex];
