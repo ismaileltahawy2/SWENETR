@@ -280,3 +280,20 @@ Migration `0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql` adds a
 The same migration adds immutable three-path evidence snapshot storage. Database guards bind the snapshot to the fulfilled order, merchant, customer, enrollment, and policy version; require exactly the three approved paths; reject horizontal-customer/unknown paths; validate the state-specific evidence, beneficiary, digest, and completeness shape; and enforce approved fulfilled-order source identities for verified paths. Application-side digest verification and exact ancestry/route/eligibility proof remain mandatory.
 
 Added migration tests for valid enrollment and evidence persistence, immutability, rejection of retroactive enrollment, source-pool/hash mismatch, horizontal-customer injection, and malformed unverified evidence. The migration adds no settlement writer, pool transfer, reserve reclassification, payout, or production activation. The migration and migration-test head `2a6721647c05e75c0589aa2becd5d2f0d218d4dc` passed CircleCI `ci/circleci: verify`, including the full migration-chain dependency inventory.
+
+## 2026-11-08 — TAHAWY aggregation source linkage for V3 referral reward lines
+
+Owner decision: horizontal merchant referral TAHAWY belongs in the same account-scoped TAHAWY aggregation book as vertical registration-referral TAHAWY.
+
+Migration 0171 extends `tahawy_aggregation_book_entries.source_entitlement_type` with `referral_v3_settlement_line`. The table is rebuilt while preserving historical claim and reversal facts; source uniqueness, immutable rows, exact compensating reversals, currency provenance, EGP/two-digit current claim gate, and existing V2 source guards are retained.
+
+V3 claim source contract:
+- Source ID is the immutable V3 settlement line ID.
+- Eligible subpaths: `horizontal_merchant`, `vertical_merchant`, and `vertical_customer`.
+- Only `disposition='reward'` with a non-null recipient and positive exact TAHAWY amount is claimable.
+- The settlement must be committed, the order fulfilled, and the exact referral reserve must remain `held_for_review` / `reserved`.
+- Account ID, TAHAWY amount, minor-unit source amount, and currency are checked against the settlement line and settlement header at the SQL boundary.
+- Claim/replay is account-scoped and idempotent. The claim does not alter the V3 line, reserve, component accruals, or Budget Surplus.
+- The owner-only preparation API persists evidence and the V3 plan; it does not release funds or pay rewards.
+
+Local Worker RPC proof on `0676954922ad2297614648bf8d392e39704dc783`: owner preparation, beneficiary claim, same-key replay, cross-account denial, held-reserve preservation, held component-accrual preservation, and no referral Budget Surplus writes. CircleCI passed. This is not hosted D1 or production deployment evidence.
