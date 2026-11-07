@@ -66,23 +66,23 @@ test("V3 keeps the merchant vertical subpath funded when only the customer verti
     verticalCustomer: "verified_absent" as const,
     horizontalMerchant: "verified_present" as const,
   };
-  const v2Minor = resolveReferralChannelMinorShares(10, 10, {
+  const v2Minor = resolveReferralChannelMinorShares(20, 20, {
     treeAvailable: false, transactionAvailable: true, evidenceVerified: true,
   });
-  expect(v2Minor).toEqual({ referralTreeShareMinor: 0, transactionReferralShareMinor: 20 });
+  expect(v2Minor).toEqual({ referralTreeShareMinor: 0, transactionReferralShareMinor: 40 });
 
-  const v3Minor = resolveReferralMechanismPoolsV3Minor(10, 10, evidence);
-  expect(v3Minor.verticalPoolMinor).toBe(10);
-  expect(v3Minor.horizontalPoolMinor).toBe(10);
+  const v3Minor = resolveReferralMechanismPoolsV3Minor(20, 20, evidence);
+  expect(v3Minor.verticalPoolMinor).toBe(20);
+  expect(v3Minor.horizontalPoolMinor).toBe(20);
   expect(v3Minor.transfer).toBeNull();
 
-  const v2Tahawy = resolveReferralChannelTahawyShares(10n, 10n, {
+  const v2Tahawy = resolveReferralChannelTahawyShares(20n, 20n, {
     treeAvailable: false, transactionAvailable: true, evidenceVerified: true,
   });
-  expect(v2Tahawy).toEqual({ referralTreeShareTahawy: 0n, transactionReferralShareTahawy: 20n });
+  expect(v2Tahawy).toEqual({ referralTreeShareTahawy: 0n, transactionReferralShareTahawy: 40n });
 
-  const v3Tahawy = resolveReferralMechanismPoolsV3Tahawy(10n, 10n, evidence);
-  expect(v3Tahawy.verticalPoolTahawy).toBe(10n);
-  expect(v3Tahawy.horizontalPoolTahawy).toBe(10n);
+  const v3Tahawy = resolveReferralMechanismPoolsV3Tahawy(20n, 20n, evidence);
+  expect(v3Tahawy.verticalPoolTahawy).toBe(20n);
+  expect(v3Tahawy.horizontalPoolTahawy).toBe(20n);
   expect(v3Tahawy.transfer).toBeNull();
 });
