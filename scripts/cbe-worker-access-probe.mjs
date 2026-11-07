@@ -13,6 +13,12 @@ function dateCandidates(html) {
   return [...found].slice(0, 12);
 }
 
+function extractTableHtml(html) {
+  const tables = [...html.matchAll(/<table\\b[\\s\\S]*?<\\/table>/gi)].map((match) => match[0]);
+  const combined = tables.join("\\n\\n");
+  return combined.length > 256 * 1024 ? null : combined;
+}
+
 async function readBoundedBody(response) {
   if (!response.body) return { html: "", bytes: 0, tooLarge: false };
   const reader = response.body.getReader();
@@ -100,8 +106,8 @@ export default {
         hasBuyHeader,
         hasSellHeader,
         publicationDateCandidates: body.tooLarge ? [] : dateCandidates(body.html),
-        // Diagnostic-only capture: bounded to the same 1 MiB response limit.
-        rawHtml: body.tooLarge ? null : body.html,
+        // Diagnostic-only capture: retain semantic table fragments only.
+        rawTableHtml: body.tooLarge ? null : extractTableHtml(body.html),
         parserValidated: false,
         productionRuntimeClaim: false,
       });
