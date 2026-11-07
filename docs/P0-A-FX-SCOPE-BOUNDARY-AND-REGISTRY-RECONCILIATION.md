@@ -1259,3 +1259,19 @@ A focused import/reference audit covered all 45 current `src/lib/commerce/*.ts` 
 The following retained helpers are now explicitly marked `@deprecated` as historical/test-only: `fx-conversion-priority.ts`, `fx-conversion-evidence.ts`, `fx-trusted-conversion-evidence.ts`, `fx-source-registry.ts`, and `fx-quote-freshness.ts`. Their old gold-reference/cross-rate selection behavior has not been approved for current product display or financial use. Source-name allowlisting and freshness checks do not authenticate a provider or establish commercial reuse rights. The separate `tahawy-fx-conversion.ts` module was already deprecated under the current owner policy.
 
 No selector arithmetic or runtime behavior was changed in this pass; no provider, quote ingestion, cache, display preference, product/order capability, financial ledger, migration, or deployment was activated. The deprecation is a guardrail against future accidental reuse, not a replacement implementation. Any future product-display quote path must be separately designed, direct-pair-only by default, rights-cleared for the exact pair, explicitly selected by the customer, and read-only with respect to all financial state.
+
+
+## 56. CBE preferred source for EGP product-display reference — owner direction — 2026-11-07
+
+The owner selected the Central Bank of Egypt (CBE) as the preferred source for the EGP leg of **indicative product-price display only**. This is a source preference, not authorization to ingest or redistribute CBE data commercially.
+
+- Scope is limited to a customer who explicitly selected EGP as display currency and a CBE-published direct foreign-currency/EGP row. CBE does not thereby supply arbitrary customer-currency pairs.
+- Keep CBE **Official Exchange Rates** separate from **Average Client Rate in EGP**. Do not merge series, invent a midpoint, reverse a quote, or derive a cross-rate. The buy/sell-side display convention remains an explicit unresolved design gate; until resolved, show the original product price only.
+- Preserve CBE publication date separately from retrieval time. Treat the table as a daily indicative reference, not a live executable quote or a transaction/settlement rate.
+- IMF metadata describes CBE official rates as based on the simple average of the interbank rate, indicative for other entities, and published on the CBE website once per business day around 14:00 Cairo time. This does not establish an API, uptime guarantee, or reuse licence.
+- CBE automated ingestion, scraping, caching, and commercial/public display remain blocked pending written permission or qualified legal clearance for the exact use and a verified permitted access method.
+- No provider code, ingestion, cache, migration, preference field, display conversion, foreign-currency commerce, or financial behavior was activated. If the direct eligible pair is absent, stale, or not rights-cleared, the UI must display the original price and currency only.
+
+References: CBE rates https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; CBE average client rates https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates ; CBE disclaimer https://www.cbe.org.eg/en/disclaimer ; IMF metadata https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
+
+This closes the source-preference question for the EGP display lane only. It does not close legal, API/access, rate-side, freshness-calendar, or precision-registry gates.
