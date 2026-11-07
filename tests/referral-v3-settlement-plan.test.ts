@@ -445,3 +445,58 @@ test("an absent mechanism transfers into an unverified remaining mechanism but t
   });
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
 });
+
+
+test("a verified-absent horizontal mechanism transfers into an unverified vertical mechanism and stays held", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "unverified", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
+    evidenceIds: ["query:merchant-ancestry:accepted-preflight"], beneficiaryIds: [],
+    snapshotDigest: null, authoritativeComplete: false,
+  };
+  input.horizontalMerchant = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["query:horizontal-route-absence:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("d"), authoritativeComplete: true,
+  };
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [], verticalCustomerRecipients, horizontalMerchantRecipients: [],
+    verticalPoolMinor: 10, horizontalPoolMinor: 10,
+  });
+  expect(plan.lines).toContainEqual({
+    mechanism: "vertical", subpath: null, recipientId: null, disposition: "held",
+    amountMinor: 20, depthFromRoot: null,
+  });
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
+  expect(plan.totalAccountedMinor).toBe(20);
+});
+
+test("TAHAWY settlement transfers an absent vertical pool to the sole horizontal mechanism", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:merchant-ancestry:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("d"), authoritativeComplete: true,
+  };
+  input.verticalCustomer = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "customer-buyer",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["query:customer-ancestry:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("e"), authoritativeComplete: true,
+  };
+  const plan = buildReferralV3SettlementPlanTahawy({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [], verticalCustomerRecipients: [], horizontalMerchantRecipients,
+    verticalPoolTahawy: 100n, horizontalPoolTahawy: 100n,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountTahawy))
+    .toEqual(["100", "100"]);
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
+  expect(plan.totalAccountedTahawy).toBe("200");
+});
