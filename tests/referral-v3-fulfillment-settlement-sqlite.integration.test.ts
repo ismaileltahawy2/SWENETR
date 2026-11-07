@@ -1168,6 +1168,24 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     } as never);
     expect(batch).not.toBeNull();
     if (!batch) throw new Error("Expected route-present V3 atomic fulfillment batch");
+
+    // A route mutation after accepted-order preflight must invalidate the exact
+    // persisted journey and roll back every allocation/enrollment/fulfillment write.
+    sqlite.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-2'").run();
+    let routeMutationRejected = false;
+    try { await db.batch(batch as never); } catch { routeMutationRejected = true; }
+    expect(routeMutationRejected).toBe(true);
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "accepted" });
+    expect(sqlite.query("SELECT status FROM stockout_route_chain_sessions WHERE id='journey-1'").get()).toEqual({ status: "order_pending" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_allocations").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_component_accruals").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM stockout_route_fulfilled_evidence").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get()).toEqual({ count: 0 });
+
+    sqlite.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-2'").run();
     await db.batch(batch as never);
 
     expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get())
