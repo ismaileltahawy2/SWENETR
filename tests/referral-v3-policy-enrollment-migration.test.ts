@@ -37,7 +37,7 @@ function createDatabase() {
   `);
   db.exec(readFileSync(migrationPath, "utf8"));
   db.exec(readFileSync(settlementMigrationPath, "utf8"));
-  db.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
+  db.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('customer-a','customer')").run();
   db.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   db.query(`INSERT INTO commission_allocations(
     id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
