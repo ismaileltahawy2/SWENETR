@@ -534,3 +534,14 @@ CircleCI `ci/circleci: verify` passed on exact source head `f65bec694fa78df5ef3b
 Added a positive integration test that seeds the accepted V2 allocation, exact referral reserve, and V3 enrollment under the real 0166/0167 migration guards; transitions the order to fulfilled; then invokes `prepareReferralV3FulfillmentSettlement` through the actual evidence loaders, immutable evidence snapshot writer, settlement-plan builder, and settlement writer using a transactional SQLite D1 adapter. The fixture proves all three evidence paths as authoritatively absent, persists the committed V3 plan and its source lines, verifies the line count and evidence snapshot, and confirms the original referral reserve remains `reserved`. The test asserts that no reward lines are created when every path is verified absent.
 
 CircleCI `ci/circleci: verify` passed on exact source head `b70b9d018d0c47046345bba8bc08b9673eaaad49`. This is an end-to-end orchestration/writer integration using SQLite migration fixtures; it is not a hosted D1 test, does not execute the live `updateOrderStatus` handler, and does not release reserves or pay rewards. The handler remains V2 and V3 remains non-live.
+
+### V3 settlement orchestration evidence-state integration matrix — 2026-11-07
+
+Extended the SQLite migration integration fixture with two additional end-to-end orchestration cases:
+
+- **Verified vertical beneficiaries + verified-absent horizontal path:** the real role-bound ancestry loaders resolve one merchant referrer and one customer referrer. The plan transfers the complete horizontal source pools into the available vertical mechanism and records reward-disposition lines for exactly those two snapshot beneficiaries. These are settlement-plan entitlements only; no reward posting or payout occurs.
+- **Unverified vertical evidence + verified-absent horizontal path:** an unavailable ancestry source remains explicitly unverified. The horizontal source pools transfer into the remaining vertical mechanism, but every resulting line remains held with `evidence_unverified`; no reward or Budget Surplus line is created.
+
+The earlier all-paths-verified-absent case remains covered and records verified-absence surplus lines. Additional fail-closed orchestration regressions reject an order that cannot be authoritatively bound as fulfilled and reject duplicate/ambiguous referral reserve identity before evidence or settlement writes.
+
+CircleCI `ci/circleci: verify` passed on exact source head `5a7e5b66e768405e897ccbc0542e8df693083f52`. These are SQLite migration-fixture integrations of the V3 evidence/orchestration/writer layers, not hosted D1 or production-handler tests. The live `updateOrderStatus` path remains V2; V3 remains non-live; reserve balances remain reserved and no payouts are executed.
