@@ -48,7 +48,7 @@ function baseEvidence(): ReferralV3OrderEvidence {
 test("V3 accepts exactly the three independently sourced order-bound paths", async () => {
   const snapshot = validateReferralV3OrderEvidence(baseEvidence());
 
-  expect(snapshot.ruleVersion).toBe("referral-channel-v3-independent-mechanisms");
+  expect(snapshot.ruleVersion).toBe("referral-channel-v3-sole-available-mechanism-transfer");
   expect(Object.keys(snapshot.evidence).sort()).toEqual([
     "horizontalMerchant",
     "verticalCustomer",
