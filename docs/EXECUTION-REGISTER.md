@@ -3724,10 +3724,12 @@ Decision detail: docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md
 
 ### Registration-referral beneficiary cardinality regression — 2026-11-07
 
-- [x] Clarified the owner-approved rule in the referral weighting decision, architecture priority document, and P1 settlement design: exactly one verified ancestor account per level on the new account's actual parent chain; same-depth peers, siblings, cousins, and other branches are excluded.
-- [x] Added a focused regression to `tests/referral-ancestry.test.ts` proving the resolver returns only the root-to-leaf ancestors for the target child and excludes same-depth peer branches and the target's sibling.
-- [x] Clarified the resolver contract in `src/lib/commerce/referral-ancestry.ts` without changing its runtime behavior.
-- [x] CircleCI `ci/circleci: verify` reported **success** for the test commit `73c1da96b127d3acb272de32c1e10a6a7a7bd340` and the subsequent source-comment commit `ad9214396d51bbaf209dd9cf0587ff07ee3b0be5`. The configured CI pipeline includes the full Bun test suite and local-only D1 migration smoke test; this is CI evidence, not a separate local run or production D1/Worker acceptance.
+- [x] Clarified the owner-approved rule in the referral weighting decision, architecture priority document, P1 settlement design, and Master Plan: exactly one verified ancestor account per level on the referred account's actual parent chain; same-depth peers, siblings, cousins, and other branches are excluded.
+- [x] Added the focused regression to the **active production resolver's** test file, `tests/referral-ancestry-resolver.test.ts`, not the unused legacy helper: the returned root-to-leaf beneficiaries contain only the target account's actual ancestors and exclude same-depth peer and sibling branches.
+- [x] Clarified the active resolver contract in `src/lib/commerce/referral-ancestry-resolver.ts`. No resolver algorithm or financial distribution behavior changed.
+- [x] Exact resolver-test commit `973405917f4e50f818654efcf699d9f04c044278` passed CircleCI `ci/circleci: verify`; subsequent resolver-comment commit `d56582909d788bb7bcdb6e4f3db8a87f6a0e1c76` also passed. The configured pipeline includes the full Bun test suite, local-only D1 migration smoke test, Cloudflare Worker build, and RPC/security harness. This is CI evidence, not remote/production D1 acceptance.
 - [ ] Referral-tree weighting implementation remains blocked on immutable algorithm versioning and historical settlement compatibility. No financial splitter, migration, reward writer, payout, or reserve-release behavior changed.
 - [ ] CBE ordinary GET from local Workerd remains unexecuted; the opt-in probe remains diagnostic-only, with no production provider/parser enabled.
 
+Decision detail: `docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md`  
+Test: `tests/referral-ancestry-resolver.test.ts`  
