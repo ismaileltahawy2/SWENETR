@@ -153,7 +153,36 @@ WHEN NOT EXISTS (
       )
     )
 )
-BEGIN SELECT RAISE(ABORT,'V3 settlement line must belong to an open settlement and stay within its source pool'); END;
+ OR (
+   NEW.disposition='reward' AND NOT EXISTS (
+     SELECT 1
+     FROM commission_referral_v3_settlements s
+     JOIN commission_referral_v3_evidence_snapshots e ON e.id=s.evidence_snapshot_id
+     WHERE s.id=NEW.settlement_id AND (
+       (NEW.subpath='vertical_merchant'
+         AND json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='verified_present'
+         AND EXISTS (
+           SELECT 1 FROM json_each(e.snapshot_json,'$.evidence.verticalMerchant.beneficiaryIds') b
+           WHERE b.value=NEW.recipient_id AND CAST(b.key AS INTEGER)=NEW.depth_from_root
+         ))
+       OR
+       (NEW.subpath='vertical_customer'
+         AND json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='verified_present'
+         AND EXISTS (
+           SELECT 1 FROM json_each(e.snapshot_json,'$.evidence.verticalCustomer.beneficiaryIds') b
+           WHERE b.value=NEW.recipient_id AND CAST(b.key AS INTEGER)=NEW.depth_from_root
+         ))
+       OR
+       (NEW.subpath='horizontal_merchant'
+         AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_present'
+         AND EXISTS (
+           SELECT 1 FROM json_each(e.snapshot_json,'$.evidence.horizontalMerchant.beneficiaryIds') b
+           WHERE b.value=NEW.recipient_id
+         ))
+     )
+   )
+ )
+BEGIN SELECT RAISE(ABORT,'V3 settlement line must belong to an open settlement, stay within its source pool, and reward only a beneficiary proven by the bound evidence snapshot'); END;
 
 CREATE TRIGGER trg_referral_v3_settlement_commit_guard
 BEFORE UPDATE OF status ON commission_referral_v3_settlements
