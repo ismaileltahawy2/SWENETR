@@ -7,8 +7,10 @@ type ReferralV3AncestryRow = {
   child_user_id: string;
   status: "held" | "verified" | "rejected" | "reversed";
   rule_version: string;
-  parent_role: string | null;
-  child_role: string | null;
+  parent_role_at_creation: string | null;
+  child_role_at_creation: string | null;
+  current_parent_role: string | null;
+  current_child_role: string | null;
 };
 type D1Rows<T> = { results?: T[] };
 type D1Statement = {
@@ -102,7 +104,7 @@ export async function loadVerifiedReferralV3RoleAncestry(
     let completed = false;
     for (let depth = 0; depth < MAX_DEPTH; depth += 1) {
       const response = await db.prepare(
-        "SELECT e.id,e.parent_user_id,e.child_user_id,e.status,e.rule_version,p.role AS parent_role,c.role AS child_role FROM referral_tree_edges e LEFT JOIN users p ON p.id=e.parent_user_id JOIN users c ON c.id=e.child_user_id WHERE e.child_user_id=? LIMIT 2",
+        "SELECT e.id,e.parent_user_id,e.child_user_id,e.status,e.rule_version,e.parent_role_at_creation,e.child_role_at_creation,p.role AS current_parent_role,c.role AS current_child_role FROM referral_tree_edges e LEFT JOIN users p ON p.id=e.parent_user_id JOIN users c ON c.id=e.child_user_id WHERE e.child_user_id=? LIMIT 2",
       ).bind(cursor).all<ReferralV3AncestryRow>();
       if (!Array.isArray(response.results)) return unverified(orderId, subjectUserId, requiredRole);
       if (response.results.length === 0) {
@@ -112,8 +114,9 @@ export async function loadVerifiedReferralV3RoleAncestry(
       if (response.results.length !== 1) return unverified(orderId, subjectUserId, requiredRole);
       const row = response.results[0];
       if (!row || !isCleanId(row.id) || !isCleanId(row.parent_user_id)
-        || row.child_user_id !== cursor || row.child_role !== requiredRole
-        || row.parent_role !== requiredRole || !isCleanId(row.rule_version)
+        || row.child_user_id !== cursor || row.child_role_at_creation !== requiredRole
+        || row.parent_role_at_creation !== requiredRole || row.current_child_role !== requiredRole
+        || row.current_parent_role !== requiredRole || !isCleanId(row.rule_version)
         || !["held", "verified", "rejected", "reversed"].includes(row.status)) {
         return unverified(orderId, subjectUserId, requiredRole, leafToRoot.map((edge) => edge.id));
       }
@@ -140,7 +143,10 @@ export async function loadVerifiedReferralV3RoleAncestry(
         id: edge.id, parentUserId: edge.parent_user_id,
         childUserId: edge.child_user_id, status: edge.status,
         ruleVersion: edge.rule_version,
-        parentRole: edge.parent_role, childRole: edge.child_role,
+        parentRoleAtCreation: edge.parent_role_at_creation,
+        childRoleAtCreation: edge.child_role_at_creation,
+        currentParentRole: edge.current_parent_role,
+        currentChildRole: edge.current_child_role,
       })),
       terminalCursor: cursor,
       terminalQuery: "referral_tree_edges-by-child-complete",
