@@ -175,7 +175,7 @@ The migration adds a dedicated `referral_tree_rule_version` field to:
 - `referral_tree_rewards`;
 - `commission_referral_settlements`.
 
-The migration backfills every pre-existing row to historical v1, while the column default for post-migration inserts is approved v2. This distinction is deliberate: SQLite's `ADD COLUMN ... DEFAULT v2` initially presents v2 for existing rows, so the migration explicitly updates all pre-existing rows to v1 before the migration is recorded complete. New orders default to v2, and the application order writer explicitly supplies v2.
+The migration backfills every pre-existing row to historical v1. New orders default to approved v2. Allocation, tree-reward, and settlement columns deliberately default to v1 as a compatibility fail-safe: an older application instance that omits the new field cannot label v1-computed amounts as v2. The new application explicitly copies v2 at every financial boundary, and the database rejects stale writers when their implicit v1 does not match a post-migration v2 order.
 
 Database guards now:
 - reject a newly inserted order that attempts to select historical v1;
