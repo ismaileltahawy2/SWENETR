@@ -97,3 +97,9 @@ The writer does not create V1/V2 reward rows, does not reclassify or release the
 Added an immutable evidence-snapshot writer. It recomputes the canonical evidence digest, serializes exactly the three approved order-bound paths, hashes the persisted JSON, inserts one allocation-idempotent snapshot, and accepts retries or lost acknowledgements only after exact readback. Added a non-live orchestration function that reads the opt-in enrollment and held reserve, invokes the read-only fulfilled-order evidence loader, persists its verified snapshot, builds both minor and TAHAWY V3 plans from the same evidence and persisted weighting rule, creates the source-aware persistence payload, and invokes the plan writer.
 
 The orchestrator is not called by the live fulfillment handler. It fails closed when enrollment, reserve, order-bound evidence, role provenance, or horizontal eligibility proof is missing or unverified. It persists only evidence and the V3 plan ledger; the reserve remains held.
+
+### Opt-in V3 enrollment writer — 2026-11-07
+
+Added a dedicated enrollment writer for newly accepted allocations only. It reads the exact pending allocation/order snapshot, requires the current 50/20/20/10 split and V2 channel rule, verifies source-pool conservation, currency, registration-tree rule version, and the canonical horizontal eligibility snapshot (including its SHA-256, exact canonical product, and executing merchant). It writes an immutable V3 enrollment with deterministic idempotency and exact readback/lost-ack recovery. It refuses fulfilled orders, unsupported/historical policy rows, or malformed eligibility snapshots.
+
+This writer is not called from the live allocation/acceptance path. Enrollment remains an explicit opt-in schema operation until the full end-to-end D1 acceptance suite and separate owner activation.
