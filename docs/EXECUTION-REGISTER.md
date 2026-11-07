@@ -4313,3 +4313,12 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Evidence writer persists the immutable unverified state; the existing planner keeps the affected share held and never invents a beneficiary.
 - [x] Added regression coverage for persisting unverified evidence while the referral reserve remains reserved.
 - [ ] CircleCI is pending for the unverified-evidence path and transferred settlement persistence tests. Live fulfillment remains V2 and has not been switched to V3.
+
+
+### V3 evidence-bound reward rows and cross-unit transfer verification — 2026-11-07
+
+- [x] CI passed on exact source head `0ef56acc9b8ca514008bdc4d6d7b35c40b7db22b` (`ci/circleci: verify`).
+- [x] The source-attribution materializer pairs independent native/transfer segments without Cartesian duplication; tests cover distinct minor/TAHAWY split boundaries and exact conservation.
+- [x] The non-live orchestrator and evidence writer preserve complete snapshots containing explicit unverified paths so affected pools remain held.
+- [x] Migration 0167 binds reward beneficiaries and vertical depth positions to the immutable evidence snapshot; tests cover unauthorized recipient rejection and transaction rollback.
+- [ ] Live order fulfillment still executes V2. Atomic V3 preflight revalidation + enrollment/evidence snapshot + fulfillment transition integration remains unimplemented; V3 ledger persistence remains non-live and does not post rewards or reclassify/release reserves.
