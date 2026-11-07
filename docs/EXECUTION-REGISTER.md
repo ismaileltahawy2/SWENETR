@@ -4446,3 +4446,16 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Extract pure V3 SQL statement builders, without nested `db.batch` or readback side effects.
 - [ ] Add their statements to the existing fulfillment batch with source-fact revalidation and a mandatory aborting guard.
 - [ ] Prove rollback/concurrency semantics against the deployed D1 adapter or its faithful integration test environment; SQLite-only coverage is not sufficient.
+
+
+### Detailed V3 atomic integration sequencing — 2026-11-07
+
+- [x] Reviewed enrollment writer, snapshot writer, accepted-order preflight, fulfilled-order evidence reader, evidence validator, and migration 0166 triggers.
+- [x] Confirmed migration 0166 enrollment trigger revalidates accepted order + pending allocation + exact immutable commission pools at insert time; this can guard an enrollment statement placed before fulfillment in the existing batch.
+- [x] Confirmed the snapshot trigger checks fulfilled order/principal/enrollment binding and JSON structure/source labels, but does not resolve every evidence ID against source rows or recompute the canonical digest from those rows.
+- [x] Confirmed post-fulfillment evidence reader cannot run before the live batch, and current preflight evidence must not be relabeled as fulfilled evidence.
+- [ ] Build deterministic post-fulfillment snapshot payload from captured preflight plus exact route and eligibility facts written by the same batch.
+- [ ] Add batch-local SQL guard for vertical edge identities/order/roles and horizontal journey/hops/route intent/fulfilled evidence/events/path digest.
+- [ ] Place enrollment before the order status transition and snapshot after fulfillment evidence, all in the existing single batch.
+- [ ] Assert mandatory statement row counts and add failure-injection tests for every stage.
+- [ ] Verify D1 rollback and concurrent source mutation behavior in an adapter-faithful environment before activation.
