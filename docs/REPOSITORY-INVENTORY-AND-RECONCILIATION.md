@@ -532,3 +532,20 @@ The active branch contains six repeated numeric prefixes. These are **distinct m
 - The 0118/0119 notification-trigger dependency is order-sensitive and has been explicitly recorded above. A future migration should use a new unique numeric prefix and should not rewrite these historical files.
 - The current branch includes migrations through 0136 and 0153–0160. Migrations 0137–0152 are not present on this branch; related candidates exist on the separate open PR stack described above. Their absence is not to be papered over by importing individual SQL files or renumbering without a reviewed dependency/port plan.
 - This is a source and CI-ledger audit. It is not a claim that production/remote D1 has been inspected, backed up, migrated, or accepted.
+
+
+### Additional cross-stack migration-number collisions discovered in PR #72 — 2026-11-07
+
+A file-level patch audit of PR #72 shows that the conflict is broader than the 0150/0151 collisions already listed above. PR #72 adds three more migrations whose numeric prefixes are already occupied by different active-branch migrations:
+
+| Prefix | Active working-branch migration | PR #72 migration | Conflict / required handling |
+|---|---|---|---|
+| 0153 | `0153_buyer_paid_commission_order_snapshot.sql` | `0153_customer_referral_entitlement_exclusion.sql` | Different schema/trigger purpose. Active migration defines the immutable buyer-paid 250bp order snapshot; PR migration imposes customer-ancestry exclusion and merchant-only reward/path guards. Both cannot be treated as the same migration version. The customer-exclusion policy is not assumed approved merely because it appears in a PR. |
+| 0154 | `0154_commission_allocation_order_snapshot_guard.sql` | `0154_customer_ancestry_snapshot_guard_update.sql` | Different guard contracts. Active migration binds allocations/fulfillment to buyer-paid order snapshots; PR migration replaces referral-settlement attribution validation to accept the alternate v2 route-snapshot schema. It depends on the #64–#65 chain/route-hop schema and cannot be copied alone. |
+| 0155 | `0155_referral_channel_rule_version.sql` | `0155_transaction_referral_excludes_terminal_executor.sql` | Different purpose. Active migration versions the referral-channel allocation policy; PR migration adds horizontal reward terminal-executor exclusion. Both are separate schema changes and need unique new migration numbers in a reconciled port, not silent replacement or renumbering of applied files. |
+
+PR #72 also adds `0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql`, which is a new migration on that branch but must be reviewed against active 0116/0119/0159–0160 TAHAWY guards before porting. Its 0153–0155 changes assume the PR branch's own earlier 0146–0151 schemas. They are not drop-in additions to the active branch.
+
+**Owner-policy boundary:** PR #72's migration 0153 rejects customer ancestry and requires merchant-only ancestry. The owner explicitly rejected customer participation in *horizontal transaction referral*. That decision does not, by itself, settle whether a customer account may be a registration-referral ancestor in the *vertical registration tree*. Keep the two channels separate; do not merge this PR migration or change vertical eligibility until that distinct policy is explicitly resolved. The approved beneficiary-cardinality rule remains one actual verified ancestor per level on the target account's chain.
+
+**Disposition:** the active branch's migrations 0153–0157 remain authoritative for their existing full filenames and historical behavior. Any selected PR-stack functionality must be ported as new uniquely numbered migrations after a dependency review, with populated-database tests covering both existing active migrations and the imported feature. Do not rewrite or renumber existing migrations.
