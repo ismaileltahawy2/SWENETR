@@ -98,3 +98,8 @@ Sales and eligibility are scoped to the exact canonical product, not the product
 - Exact-head CircleCI verify passed for implementation commit `640dfcc4da89af56c422236d7a87580159c221f2`.
 - The evaluator is not wired into the active horizontal attribution or settlement writer.
 - No restock API, inventory event ledger, stockout episode ledger, or post-stockout entitlement ledger exists in the inspected active API/schema.
+
+
+## Clarification — cancellation restoration after allowance exhaustion
+
+The stockout episode remains open until an explicit merchant restock event. If cancellation restores reserved stock during that episode, the counter is preserved. The merchant may be eligible while positive stock is available only if the three-entitlement allowance has not already been exhausted. If the counter is already three, the merchant remains ineligible even when cancellation temporarily makes stock positive; only explicit verified restock closes the exhausted episode and resets the allowance. The pure evaluator and regression tests now enforce this distinction.
