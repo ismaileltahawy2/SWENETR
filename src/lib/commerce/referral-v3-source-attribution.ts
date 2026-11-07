@@ -151,6 +151,7 @@ export type ReferralV3SourceAwareLine = {
   subpath: "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | null;
   recipientId: string | null;
   disposition: "reward" | "budget_surplus" | "held";
+  dispositionReason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
   amountMinor: number;
   amountTahawy: string;
   depthFromRoot: number | null;
@@ -168,6 +169,7 @@ export function materializeReferralV3SourceAwareLines(input: {
     subpath: ReferralV3SourceAwareLine["subpath"];
     recipientId: string | null;
     disposition: ReferralV3SourceAwareLine["disposition"];
+    dispositionReason: ReferralV3SourceAwareLine["dispositionReason"];
     depthFromRoot: number | null;
   })[];
   tahawyLines: readonly (ReferralV3TahawyPlanLine & {
@@ -191,7 +193,7 @@ export function materializeReferralV3SourceAwareLines(input: {
     disposition: ReferralV3SourceAwareLine["disposition"];
     depthFromRoot: number | null;
   }) => JSON.stringify([
-    line.mechanism, line.subpath, line.recipientId, line.disposition, line.depthFromRoot,
+    line.mechanism, line.subpath, line.recipientId, line.disposition, line.dispositionReason, line.depthFromRoot,
   ]);
   const minorByKey = new Map<string, { line: typeof input.minorLines[number]; index: number }>();
   const tahawyByKey = new Map<string, { line: typeof input.tahawyLines[number]; index: number }>();
@@ -250,6 +252,7 @@ export function materializeReferralV3SourceAwareLines(input: {
         subpath: template.subpath,
         recipientId: template.recipientId,
         disposition: template.disposition,
+        dispositionReason: template.dispositionReason,
         amountMinor: minorOrigin.amount,
         amountTahawy: tahawyOrigin.amount,
         depthFromRoot: template.depthFromRoot,
