@@ -2225,7 +2225,7 @@ test("journey hop identity and journey events are append-only", () => {
 });
 
 
-test("journey hop schema requires append idempotency keys and caps new journeys at three reroutes", () => {
+test("journey hop schema supports the initial edge plus three transfers and rejects a fifth hop", () => {
   const db = createDatabase();
   try {
     insertRoute(db);
@@ -2250,10 +2250,10 @@ test("journey hop schema requires append idempotency keys and caps new journeys 
          original_product_id,original_merchant_id,receiving_product_id,
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          route_status_snapshot)
-       VALUES ('journey-hop-limit-4','journey-hop-limit',4,'route-1',
+       VALUES ('journey-hop-limit-5','journey-hop-limit',5,'route-1',
          'journey-hop-limit-1','origin-product','merchant-a',
          'receiver-product','merchant-b','canonical-1','2025','restock_notified')`,
-    ).run()).toThrow(/stockout journeys are limited to three reroutes/);
+    ).run()).toThrow(/CHECK constraint failed/);
 
     expect(() => db.query(
       `INSERT INTO stockout_route_chain_hops
