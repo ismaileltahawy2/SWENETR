@@ -50,7 +50,7 @@ function createEvidenceDb(options: {
             }] : [];
             const snapshot = JSON.stringify({
               policyVersion: "horizontal-referral-eligibility-v1",
-              canonicalProductId: options.routePresent ? "canonical-product" : null,
+              canonicalProductId: "canonical-product",
               executingMerchantId: "merchant-executor",
               decisions,
             });
