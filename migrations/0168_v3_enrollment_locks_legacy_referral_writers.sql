@@ -93,6 +93,9 @@ WHEN NEW.bucket_key='referral'
      AND NEW.amount_minor=a.referral_share_minor
      AND NEW.reason='held_for_review'
      AND NEW.status='reserved'
+     AND EXISTS (
+       SELECT 1 FROM orders o WHERE o.id=a.order_id AND o.status='fulfilled'
+     )
      AND NOT EXISTS (
        SELECT 1 FROM commission_reserves existing
        WHERE existing.allocation_id=a.id AND existing.bucket_key='referral'
