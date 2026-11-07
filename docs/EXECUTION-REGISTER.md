@@ -3747,3 +3747,14 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [ ] CBE direct ordinary GET through local Workerd remains unexecuted. The diagnostic is opt-in and no production provider/parser/cache has been enabled.
 - [ ] No PR was merged, rebased, retargeted, cherry-picked, closed, or deleted. No production migration, reserve release, payout, or deployment was performed.
 
+
+
+### CBE local Workerd transport probe — 2026-11-07
+
+- [x] Created isolated diagnostic branch `diagnostic/cbe-worker-access-20261107` from the active working branch; no merge or active-branch runtime change.
+- [x] Added a minimal diagnostic-only Wrangler config with no production assets or D1 binding, and a CircleCI step gated strictly to that diagnostic branch.
+- [x] CircleCI `ci/circleci: verify` passed for `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46`, which executes `bun run probe:cbe:worker`. The probe's success criteria establish one ordinary local-Workerd GET returned HTTP 200/OK, ended at `www.cbe.org.eg`, returned HTML under 1 MiB, included Currency/Buy/Sell and Official Exchange Rates markers, and excluded the Average Market/Client marker.
+- [x] Updated the CBE access audit and source evaluation. Basic local Workerd transport/series identity is now passed; the previous “probe unexecuted” status is superseded.
+- [ ] Detailed report publication-date candidates, cache validators, response headers, and body hash were not independently inspected. The probe does not parse rates and reports `parserValidated: false`; publication freshness, exact row/table structure, quote values/units, and deterministic parser tests remain open.
+- [ ] Production Cloudflare Worker egress and runtime conversion remain unverified/disabled. Original-price-only fallback remains mandatory until date/row/parser validation passes.
+
