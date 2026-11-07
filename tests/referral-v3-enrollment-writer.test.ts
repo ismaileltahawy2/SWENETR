@@ -157,3 +157,35 @@ test("V3 enrollment refuses allocations with any pre-existing legacy referral po
     }
   }
 });
+
+
+test("database enrollment trigger rejects legacy referral materialization even when preflight is bypassed", () => {
+  const cases = [
+    "INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy','allocation-a')",
+    "INSERT INTO commission_reserve_reclassifications(id,allocation_id) VALUES ('legacy','allocation-a')",
+    "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy','allocation-a')",
+    "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy','allocation-a')",
+    "INSERT INTO budget_surplus_entries(id,allocation_id,bucket_key) VALUES ('legacy','allocation-a','referral')",
+    "INSERT INTO budget_surplus_tahawy_entries(id,allocation_id,component_key) VALUES ('legacy','allocation-a','referral_tree')",
+  ];
+  for (const legacyInsert of cases) {
+    const sqlite = createDatabase();
+    try {
+      sqlite.exec(legacyInsert);
+      expect(() => sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        tree_weighting_rule_version,horizontal_referral_rule_version,
+        horizontal_eligibility_snapshot_sha256,idempotency_key
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+        100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,SNAPSHOT_SHA,
+        "referral-v3-enrollment:allocation-a",
+      )).toThrow(/legacy-materialized referral pool/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  }
+});
