@@ -125,3 +125,8 @@ Therefore the evaluator is intentionally not wired into financial settlement yet
 The pure evaluator was tightened so a stockout episode whose three-entitlement allowance is exhausted remains ineligible even if a cancelled order restores positive stock. Positive stock inside an open, non-exhausted episode allows ordinary eligibility, but does not reset the episode counter. Only explicit verified merchant restock closes the episode and resets the next episode's allowance.
 
 Exact CircleCI status for source commit 573200122686a0323aff69983fc151f9dbc8a5f6 and test commit b28cec4ad3218adf863ae11453ea1eb11abbeb9c is success. The test commit initially returned failure before a later exact-SHA refresh returned success; the failing job log was not available, so no root cause is claimed.
+
+
+### Pure beneficiary filter — 2026-11-07
+
+A separate horizontal beneficiary resolver now filters each verified prior route merchant against the versioned eligibility policy, preserves route order, and rejects missing/duplicate/out-of-route evidence or the final executing merchant. Its isolated regression suite is tests/horizontal-referral-eligibility.test.ts. Exact branch head e21a11c404563cf766438c0cbc0c5d15b3f49424 passed CircleCI verify. The resolver remains unwired until persisted episode and entitlement evidence exists.
