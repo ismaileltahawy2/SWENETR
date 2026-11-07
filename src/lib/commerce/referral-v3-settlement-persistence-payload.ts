@@ -108,8 +108,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
     || (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1
       && input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V2)
     || input.minorPlan.totalInputMinor !== input.minorPools.vertical + input.minorPools.horizontal
-    || BigInt(input.tahawyPlan.totalInputTahawy) !== input.tahawyPools.vertical + input.tahawyPools.horizontal
-    || input.minorPlan.totalInputMinor !== input.minorPools.vertical + input.minorPools.horizontal) {
+    || BigInt(input.tahawyPlan.totalInputTahawy) !== input.tahawyPools.vertical + input.tahawyPools.horizontal) {
     throw new TypeError("V3 persistence payload inputs are not bound to one conserved order plan");
   }
   if (input.minorPlan.poolTransfers.length > 1 || input.tahawyPlan.poolTransfers.length > 1) {
