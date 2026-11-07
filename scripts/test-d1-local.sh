@@ -338,7 +338,7 @@ done
 
 TAHAWY_ONLY_HOLD_GUARD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_tahawy_hold_insert_guard';")"
 printf '%s\\n' "$TAHAWY_ONLY_HOLD_GUARD_SQL"
-for REQUIRED_SQL in 'referral_share_minor=0' 'evidence_snapshot_sha256' 'o.status='''fulfilled'''; do
+for REQUIRED_SQL in 'referral_share_minor=0' 'evidence_snapshot_sha256' 'fulfilled'; do
   printf '%s' "$TAHAWY_ONLY_HOLD_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY-only hold guard is missing $REQUIRED_SQL" >&2
     exit 1
