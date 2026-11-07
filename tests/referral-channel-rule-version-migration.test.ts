@@ -537,8 +537,10 @@ function fakeV3AncestryDb(
               return {
                 results: edges.filter((edge) => edge.child_user_id === childId).map((edge) => ({
                   ...edge,
-                  parent_role: edge.parent_user_id ? roles[edge.parent_user_id] ?? null : null,
-                  child_role: roles[edge.child_user_id] ?? null,
+                  parent_role_at_creation: edge.parent_user_id ? roles[edge.parent_user_id] ?? null : null,
+                  child_role_at_creation: roles[edge.child_user_id] ?? null,
+                  current_parent_role: edge.parent_user_id ? roles[edge.parent_user_id] ?? null : null,
+                  current_child_role: roles[edge.child_user_id] ?? null,
                 } as T)),
               };
             },
