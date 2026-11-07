@@ -59,9 +59,15 @@ DROP TRIGGER IF EXISTS trg_referral_v3_locks_legacy_referral_reserve_update;
 CREATE TRIGGER trg_referral_v3_locks_legacy_referral_reserve_update
 BEFORE UPDATE ON commission_reserves
 WHEN (OLD.bucket_key='referral' OR NEW.bucket_key='referral')
- AND EXISTS (
-  SELECT 1 FROM commission_referral_v3_policy_enrollments v3
-  WHERE v3.allocation_id=OLD.allocation_id
+ AND (
+  EXISTS (
+    SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+    WHERE v3.allocation_id=OLD.allocation_id
+  )
+  OR EXISTS (
+    SELECT 1 FROM commission_referral_v3_policy_enrollments v3
+    WHERE v3.allocation_id=NEW.allocation_id
+  )
  )
 BEGIN SELECT RAISE(ABORT,'V3 enrollment keeps the legacy referral reserve locked'); END;
 
