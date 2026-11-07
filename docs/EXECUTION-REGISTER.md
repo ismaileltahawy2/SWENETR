@@ -4322,3 +4322,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] The non-live orchestrator and evidence writer preserve complete snapshots containing explicit unverified paths so affected pools remain held.
 - [x] Migration 0167 binds reward beneficiaries and vertical depth positions to the immutable evidence snapshot; tests cover unauthorized recipient rejection and transaction rollback.
 - [ ] Live order fulfillment still executes V2. Atomic V3 preflight revalidation + enrollment/evidence snapshot + fulfillment transition integration remains unimplemented; V3 ledger persistence remains non-live and does not post rewards or reclassify/release reserves.
+
+
+### V3/V2 referral-pool isolation — 2026-11-07
+
+- [x] V3 enrollment refuses any allocation with pre-existing V2 referral rewards or referral Budget Surplus facts, in addition to legacy settlement/reclassification records.
+- [x] Once a V3 settlement exists, legacy V2 settlement/reclassification, referral reward, referral surplus, and referral-reserve mutation paths are blocked by database triggers.
+- [x] Association reserve operations remain outside the V3 referral-reserve lock.
+- [ ] CI is pending for the new cross-version isolation guards and rollback regressions.
