@@ -6,7 +6,6 @@ const aggregationMigration = new URL("../migrations/0072_tahawy_aggregation_book
 const v3SourceMigration = new URL("../migrations/0171_tahawy_aggregation_v3_settlement_line_sources.sql", import.meta.url).pathname;
 const reserveConservationMigration = new URL("../migrations/0172_tahawy_v3_aggregation_reserve_conservation.sql", import.meta.url).pathname;
 const reserveLockMigration = new URL("../migrations/0173_tahawy_v3_aggregation_reserve_lock.sql", import.meta.url).pathname;
-const singleReversalMigration = new URL("../migrations/0174_tahawy_aggregation_single_reversal.sql", import.meta.url).pathname;
 
 function database(applyReserveGuards = true) {
   const db = new Database(":memory:");
@@ -79,7 +78,6 @@ function database(applyReserveGuards = true) {
   if (applyReserveGuards) {
     db.exec(readFileSync(reserveConservationMigration, "utf8"));
     db.exec(readFileSync(reserveLockMigration, "utf8"));
-    db.exec(readFileSync(singleReversalMigration, "utf8"));
   }
   return db;
 }
@@ -326,7 +324,7 @@ test("V3 aggregation source line is claimable only once and reversal must exactl
         source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
         choice_confirmed_at,choice_policy_version,'reverse:v3-line-horizontal-a:duplicate',id
       FROM tahawy_aggregation_book_entries WHERE id='claim-v3'
-    `).run()).toThrow(/already has a compensating reversal/);
+    `).run()).toThrow(/UNIQUE constraint failed: tahawy_aggregation_book_entries.compensates_entry_id/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='claim-v3'").get())
       .toEqual({ count: 1 });
   } finally {
