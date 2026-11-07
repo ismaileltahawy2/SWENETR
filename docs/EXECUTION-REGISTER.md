@@ -4066,3 +4066,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Verified each plan conserves the exact vertical and horizontal inputs independently.
 - [x] Exact test commit `91e9fde25b6e11ced6777c501f6f4021381207de` passed CircleCI.
 - [ ] Pure planner only; active V3 fulfillment/settlement persistence and reserve accounting remain gated.
+
+
+### Composed fulfilled-order V3 evidence reader — 2026-11-07
+
+- [x] Added `src/lib/commerce/referral-v3-fulfilled-order-evidence.ts` to bind a fulfilled order to its exact allocation and compose merchant ancestry, customer ancestry, and horizontal merchant journey evidence.
+- [x] Added tests for verified absence, role mismatch, missing customer principal, allocation mismatch, and failed horizontal evidence reads.
+- [x] The reader produces a validated three-path canonical snapshot/digest or remains unverified; it is read-only.
+- [x] Exact commit `6aa9659abc2accd27e1b9e8468111c24b8edf76b` passed CircleCI.
+- [ ] It is not connected to the active commerce API and does not persist the snapshot or activate V3 financial settlement.
