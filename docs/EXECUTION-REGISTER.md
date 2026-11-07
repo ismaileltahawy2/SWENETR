@@ -4282,7 +4282,8 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added non-live orchestration: read V3 enrollment + held reserve, load fulfilled-order evidence, persist snapshot, derive recipient/depth lists, build minor + TAHAWY plans, build persistence payload, and call the V3 plan writer.
 - [x] Orchestrator is not connected to the live fulfillment handler and does not reclassify or release reserves.
 - [x] Exact branch head `f6ee62fd78cb4b6a231876b6699623278b350a2d` passed CircleCI `ci/circleci: verify`, including evidence snapshot lost-acknowledgement recovery and all V3 plan writer tests.
-- [ ] Full populated D1 orchestration test and live fulfillment integration remain open.
+- [x] Evidence snapshot writer revalidates the three-path evidence object against the canonical validator before persistence; exact latest code/test head `f0f57e8576f082859a2bfee14b56abb78a72cb21` passed CircleCI `ci/circleci: verify`.
+- [ ] Full successful populated-D1 orchestration test and live fulfillment integration remain open.
 
 
 ### V3 fulfillment orchestrator guard tests — 2026-11-07
