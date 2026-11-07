@@ -238,3 +238,18 @@ test("V3 atomic composer rejects mutated negative source pools even when bind va
     expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment:{...enrollment,expected:changedExpected,values:changedValues}})).toBeNull();
   }finally{sqlite.close();}
 });
+
+
+test("V3 atomic composer rejects evidence JSON that is canonical but bound to another order",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const payload=JSON.parse(evidenceSnapshot.expected.snapshot_json) as Record<string,unknown>;
+    payload.orderId="other-order";
+    const snapshotJson=JSON.stringify(payload);
+    const changedExpected={...evidenceSnapshot.expected,order_id:"other-order",snapshot_json:snapshotJson};
+    const changedValues=[...evidenceSnapshot.values]; changedValues[3]="other-order"; changedValues[7]=snapshotJson;
+    const common={allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),postTransitionStatements:[],batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")}};
+    expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment,evidenceSnapshot:{...evidenceSnapshot,expected:changedExpected,values:changedValues}})).toBeNull();
+  }finally{sqlite.close();}
+});
