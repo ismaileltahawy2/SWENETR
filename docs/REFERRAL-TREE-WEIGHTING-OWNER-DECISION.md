@@ -1,0 +1,97 @@
+# Registration-referral tree weighting — owner decision and change-impact note
+
+**Decision date:** 2026-11-07  
+**Repository:** ismaileltahawy2/SWENETR  
+**Target branch:** fix/commission-reserve-terminal-states  
+**Status:** OWNER-APPROVED POLICY; IMPLEMENTATION BLOCKED ON VERSIONED HISTORICAL COMPATIBILITY  
+**Authority:** Explicit owner confirmation: “الطريقة الاولى طبعا” — normalize the complete vertical referral pool across eligible levels using relative geometric weights.
+
+## 1. Approved rule
+
+The entire amount assigned to the registration-referral vertical tree is distributed among all eligible beneficiaries in the verified root-to-leaf ancestry snapshot. The immediate lower level receives half the relative weight of its immediate parent. Therefore, weights descend from root to leaf:
+
+| Eligible levels | Root-to-leaf relative weights |
+|---|---:|
+| 1 | 1 |
+| 2 | 2 : 1 |
+| 3 | 4 : 2 : 1 |
+| 4 | 8 : 4 : 2 : 1 |
+| n | 2^(n-1) : ... : 4 : 2 : 1 |
+
+For n eligible levels, the root-to-leaf weight at index i (zero-based) is 2^(n-1-i). Each beneficiary's exact rational entitlement is:
+
+vertical_pool × beneficiary_weight / sum(all eligible weights)
+
+This is a normalized distribution: the complete vertical pool is allocated. It is not a recursive payment in which a parent receives an amount and passes half of that amount to a child. No eligible ancestry means no beneficiary is invented; the full pool remains undistributed and follows the existing explicit surplus/review handling.
+
+The sale customer is excluded from their own registration-referral ancestry. The horizontal transaction-referral channel remains separate and merchant-only; it must never be mixed into this vertical weighting function.
+
+## 2. Minor-unit and TAHAWY apportionment
+
+Live-currency allocations must use integer minor units. TAHAWY allocations must use integer TAHAWY units. For each pool:
+
+1. Calculate each exact rational share using integer arithmetic.
+2. Assign each beneficiary the floor of that share.
+3. Distribute remaining indivisible units by largest fractional remainder.
+4. Resolve equal remainders deterministically using root-to-leaf order.
+5. Assert that beneficiary shares plus any explicitly undistributed amount equal the input pool exactly.
+
+Example: a 5.00 EGP vertical pool (500 piastres) across three levels has weights 4:2:1. The exact shares are 285.714..., 142.857..., and 71.428... piastres. Largest-remainder apportionment produces 286, 143, and 71 piastres: **2.86 EGP, 1.43 EGP, and 0.71 EGP**, conserving exactly 5.00 EGP. The fractional display values are not payable ledger amounts.
+
+TAHAWY must use the same weights and deterministic largest-remainder rule with bigint arithmetic; do not convert TAHAWY into fiat or use floating-point arithmetic.
+
+## 3. Historical compatibility — mandatory before code change
+
+The target branch currently uses the inverse root-to-leaf weights 1:2:4 in both the live-currency and TAHAWY splitters. Existing tests encode that legacy behavior. The earlier audit also found that settlement preview/materialization/read-back recomputes expected rewards from current code, while current persisted versions do not identify a separate referral-tree weighting algorithm.
+
+Do not flip the shared splitter in place. A versioned rollout is required:
+
+- Add a dedicated immutable tree-weighting version to the order snapshot at order placement.
+- Existing orders and allocations must retain a legacy version representing the current 1:2:4 root-to-leaf algorithm. Preserve existing reward and settlement evidence; do not recalculate historical amounts.
+- New orders receive the owner-approved normalized parent-half-child version.
+- At fulfillment, copy the order's tree-weighting version unchanged into the commission allocation. Enforce exact order/allocation version equality in the database.
+- Each registration-tree reward records the exact version used.
+- Settlement planning, materialization, and read-back verification select the algorithm strictly from the persisted version.
+- Unknown or missing versions fail closed. Never infer a version from deployment date or silently use the newest algorithm.
+- Existing accepted orders fulfilled after deployment must retain the version captured when they were placed.
+- Do not release held rewards or enable payout as part of this change.
+
+The proposed evidence chain is:
+- orders.referral_tree_rule_version — immutable at placement.
+- commission_allocations.referral_tree_rule_version — copied from the order at fulfillment and guarded for equality.
+- referral_tree_rewards.tree_rule_version — identifies the applied tree splitter.
+- Settlement attribution snapshots/read-back — persist and validate the same version.
+
+The exact migration default/backfill must be designed from actual schema and populated-row evidence. Do not assume production row counts or rewrite incomplete legacy snapshots.
+
+## 4. Required acceptance tests
+
+- Two levels: normalized 2:1 distribution.
+- Three levels: normalized 4:2:1 distribution.
+- Four or more levels: weights continue geometrically, with bounded safe implementation.
+- Single beneficiary receives the complete pool.
+- Empty ancestry leaves the complete pool undistributed.
+- Odd minor units and equal fractional remainders are deterministic and conserved.
+- TAHAWY bigint apportionment matches the same weights and conserves exactly.
+- Legacy-version rows continue to reproduce the prior 1:2:4 behavior after migration.
+- New-version rows use the approved 2:1 / 4:2:1 behavior.
+- Pre-deployment accepted orders retain their legacy version when fulfilled after deployment.
+- Allocation version mismatch, missing version, unknown version, and reward/settlement version mismatch fail closed.
+- Populated migration tests cover existing orders, allocations, held rewards, and committed settlements without rewriting historical entitlements.
+- Retry, concurrency, reversal, reserve conservation, and read-back tests prove no double credit or reinterpretation.
+
+## 5. Ordering and non-goals
+
+This is a P1 financial-correctness change, not authorization to bypass the currently ordered P0 Worker/D1 and migration acceptance work or the preceding referral-chain identity dependency. Prepare the versioned design and test plan, then implement only when its dependencies and populated-upgrade evidence are ready.
+
+This decision does not change:
+- the 50/20/20/10 commission component policy;
+- the amount assigned to the registration-referral pool;
+- the separate merchant-only horizontal transaction-referral channel;
+- customer eligibility (the sale customer is not a beneficiary of their own tree);
+- the three-entitlement same-product stockout compensation requirement;
+- payout, reserve release, settlement activation, production data, or deployment authorization.
+
+## 6. Verification boundary
+
+This document records the owner's policy choice and implementation constraints. It does not claim that the splitter, schema, migration, settlement version selection, or tests have been changed or executed. Existing branch behavior remains legacy until the versioned rollout is implemented and verified.
