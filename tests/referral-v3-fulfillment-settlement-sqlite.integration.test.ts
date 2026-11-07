@@ -3,6 +3,12 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { prepareReferralV3FulfillmentSettlement } from "../src/lib/commerce/referral-v3-fulfillment-settlement";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
+import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
+import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
+import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
@@ -448,6 +454,151 @@ test("V3 fulfillment settlement rewards only the verified prior merchant in a st
       .toEqual({ count: 0 });
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 atomic fulfillment composer and settlement orchestrator execute as one SQLite integration pipeline", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
+    sqlite.query(`
+      INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
+      VALUES ('order-a','accepted','merchant-a','customer-a','product-a',NULL)
+    `).run();
+    const db = createD1Adapter(sqlite);
+
+    const eligibilitySnapshot = JSON.stringify({
+      policyVersion: HORIZONTAL_RULE,
+      canonicalProductId: null,
+      executingMerchantId: "merchant-a",
+      decisions: [],
+    });
+    const eligibilityDigest = await sha256(eligibilitySnapshot);
+    const allocationInsertSql = `
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES (? ,?,'pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
+    `;
+    const allocationValues = [
+      "allocation-a", "order-a", TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest,
+    ];
+    const enrollment = buildReferralV3EnrollmentInsertPlan({
+      id: "referral-v3-enrollment:allocation-a",
+      allocation_id: "allocation-a",
+      order_id: "order-a",
+      policy_version: POLICY,
+      currency: "EGP",
+      vertical_source_pool_minor: 100,
+      horizontal_source_pool_minor: 50,
+      vertical_source_pool_tahawy: "1000",
+      horizontal_source_pool_tahawy: "500",
+      tree_weighting_rule_version: TREE_RULE,
+      horizontal_referral_rule_version: HORIZONTAL_RULE,
+      horizontal_eligibility_snapshot_sha256: eligibilityDigest,
+      idempotency_key: "referral-v3-enrollment:allocation-a",
+    });
+    expect(enrollment).not.toBeNull();
+    if (!enrollment) throw new Error("Expected a valid V3 enrollment insert plan");
+
+    const merchantAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
+      db as never, "order-a", "merchant-a", "merchant",
+    );
+    const customerAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
+      db as never, "order-a", "customer-a", "customer",
+    );
+    expect(merchantAncestry.evidence.state).toBe("verified_absent");
+    expect(customerAncestry.evidence.state).toBe("verified_absent");
+    const horizontal = await buildReferralV3HorizontalMerchantEvidence({
+      state: "verified_absent",
+      orderId: "order-a",
+      allocationId: "allocation-a",
+      executingMerchantId: "merchant-a",
+      routeIntentCount: 0,
+      journeyCount: 0,
+      queryEvidenceId: "stockout-route-query:order-a:allocation-a",
+    });
+    const snapshot = validateReferralV3OrderEvidence({
+      orderId: "order-a",
+      merchantId: "merchant-a",
+      customerId: "customer-a",
+      verticalMerchant: {
+        ...merchantAncestry.evidence,
+        source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      },
+      verticalCustomer: {
+        ...customerAncestry.evidence,
+        source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+      },
+      horizontalMerchant: horizontal.evidence,
+    });
+    const snapshotDigest = await digestReferralV3OrderEvidenceSnapshot(snapshot);
+    const evidenceSnapshot = await buildReferralV3EvidenceSnapshotInsertPlan(
+      enrollment.expected.id,
+      {
+        status: "resolved",
+        orderId: "order-a",
+        allocationId: "allocation-a",
+        merchantId: "merchant-a",
+        customerId: "customer-a",
+        snapshot,
+        snapshotDigest,
+      },
+    );
+    expect(evidenceSnapshot).not.toBeNull();
+    if (!evidenceSnapshot) throw new Error("Expected a valid V3 post-transition evidence snapshot plan");
+
+    const statement = (sql: string, values: unknown[] = []) => db.prepare(sql).bind(...values);
+    const batch = buildReferralV3AtomicFulfillmentBatch(db as never, {
+      allocationInsert: {
+        sql: allocationInsertSql,
+        values: allocationValues,
+        expected: { id: "allocation-a", order_id: "order-a" },
+      },
+      enrollment,
+      preTransitionStatements: [
+        statement(
+          "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
+          ["reserve-a", "allocation-a", "referral", 150, "held_for_review", "reserved"],
+        ),
+      ],
+      fulfillmentTransition: statement(
+        "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
+      ),
+      postTransitionStatements: [],
+      evidenceSnapshot,
+      batchGuards: {
+        verticalAncestry: statement("SELECT 1"),
+        horizontalRoute: statement("SELECT 1"),
+        horizontalEligibility: statement("SELECT 1"),
+        terminalInvariant: statement("SELECT 1"),
+      },
+    } as never);
+    expect(batch).not.toBeNull();
+    if (!batch) throw new Error("Expected a valid V3 atomic fulfillment batch");
+    await db.batch(batch as never);
+
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "fulfilled" });
+    expect(sqlite.query("SELECT id FROM commission_referral_v3_policy_enrollments WHERE allocation_id='allocation-a'").get())
+      .toEqual({ id: "referral-v3-enrollment:allocation-a" });
+    expect(sqlite.query("SELECT id FROM commission_referral_v3_evidence_snapshots WHERE allocation_id='allocation-a'").get())
+      .toEqual({ id: "referral-v3-evidence:allocation-a" });
+
+    const settlement = await prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a");
+    expect(settlement.ok).toBe(true);
+    if (!settlement.ok) throw new Error("Expected the atomic V3 fulfillment facts to settle");
+    expect(settlement.transferCount).toBe(0);
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE allocation_id='allocation-a'").get())
+      .toEqual({ status: "committed" });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus' AND disposition_reason='verified_absent'").get())
+      .toEqual({ count: settlement.lineCount });
   } finally {
     sqlite.close();
   }
