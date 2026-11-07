@@ -1444,6 +1444,7 @@ async function loadReferralSettlementPreviewEvidence(
 
 type ReferralSettlementMaterialization = {
   settlementId: string;
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
   idempotencyKey: string;
   attributionSnapshot: string;
   reclassifications: Array<{
@@ -1454,6 +1455,7 @@ type ReferralSettlementMaterialization = {
   treeRewards: Array<{
     id: string; beneficiaryUserId: string; childUserId: string; depthFromRoot: number;
     amountMinor: number; currency: string; ruleVersion: string;
+    referralTreeRuleVersion: RegistrationTreeRuleVersion;
     ancestrySnapshot: string; attributionEvidence: string;
   }>;
   transactionRewards: Array<{
@@ -1507,6 +1509,7 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
       childUserId: reward.childUserId,
       depthFromRoot: reward.depthFromRoot,
       amountMinor: reward.amountMinor,
+      referralTreeRuleVersion: reward.referralTreeRuleVersion,
       currency,
       ruleVersion,
       ancestrySnapshot: reward.ancestrySnapshot,
@@ -1580,7 +1583,8 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
     },
   });
   return {
-    settlementId, idempotencyKey, attributionSnapshot, reclassifications,
+    settlementId, treeWeightingRuleVersion:internal.plan.treeWeightingRuleVersion,
+    idempotencyKey, attributionSnapshot, reclassifications,
     treeRewards, transactionRewards, surplusDestinations,
   } satisfies ReferralSettlementMaterialization;
 }
@@ -1591,20 +1595,20 @@ async function verifyReferralSettlementMaterialization(
   expected: ReferralSettlementMaterialization,
 ) {
   const [header, reclassResult, treeResult, transactionResult, surplusResult] = await Promise.all([
-    db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status
+    db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,referral_tree_rule_version
       FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
         id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
-        currency:string;attribution_snapshot:string;status:string;
+        currency:string;attribution_snapshot:string;status:string;referral_tree_rule_version:string;
       }>(),
     db.prepare(`SELECT id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
       FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
         id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
         destination_id:string;amount_minor:number;currency:string;idempotency_key:string;
       }>(),
-    db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status
+    db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,referral_tree_rule_version,ancestry_snapshot,attribution_evidence,status
       FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
         id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;amount_minor:number;currency:string;
-        rule_version:string;ancestry_snapshot:string;attribution_evidence:string;status:string;
+        rule_version:string;referral_tree_rule_version:string;ancestry_snapshot:string;attribution_evidence:string;status:string;
       }>(),
     db.prepare(`SELECT id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status
       FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
@@ -1622,6 +1626,7 @@ async function verifyReferralSettlementMaterialization(
     reserve_id:preview.reserveId, idempotency_key:expected.idempotencyKey,
     currency:preview.internal.source.allocation_currency ?? "",
     attribution_snapshot:expected.attributionSnapshot, status:"committed",
+    referral_tree_rule_version:expected.treeWeightingRuleVersion,
   };
   const expectedReclassifications = expected.reclassifications.map((item) => ({
     id:item.id,component_key:item.componentKey,destination_kind:item.destinationKind,
@@ -1631,7 +1636,7 @@ async function verifyReferralSettlementMaterialization(
   const expectedTreeRewards = expected.treeRewards.map((item) => ({
     id:item.id,beneficiary_user_id:item.beneficiaryUserId,child_user_id:item.childUserId,
     depth_from_root:item.depthFromRoot,amount_minor:item.amountMinor,currency:item.currency,
-    rule_version:item.ruleVersion,ancestry_snapshot:item.ancestrySnapshot,
+    rule_version:item.ruleVersion,referral_tree_rule_version:item.referralTreeRuleVersion,ancestry_snapshot:item.ancestrySnapshot,
     attribution_evidence:item.attributionEvidence,status:"held",
   })).sort((a,b)=>a.id.localeCompare(b.id));
   const expectedTransactionRewards = expected.transactionRewards.map((item) => ({
@@ -1696,11 +1701,11 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
 
   const statements = [
     db.prepare(`INSERT INTO commission_referral_settlements
-      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
-      VALUES (?,?,?,?,?,?,?,'preparing',NULL)`).bind(
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at,referral_tree_rule_version)
+      VALUES (?,?,?,?,?,?,?,'preparing',NULL,?)`).bind(
         materialization.settlementId,preview.allocationId,preview.orderId,preview.reserveId,
         materialization.idempotencyKey,preview.internal.source.allocation_currency,
-        materialization.attributionSnapshot,
+        materialization.attributionSnapshot,materialization.treeWeightingRuleVersion,
       ),
     ...materialization.reclassifications.map((item) => db.prepare(`INSERT INTO commission_reserve_reclassifications
       (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
@@ -1709,10 +1714,10 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
         item.componentKey,item.destinationKind,item.destinationId,item.amountMinor,item.currency,item.idempotencyKey,
       )),
     ...materialization.treeRewards.map((item) => db.prepare(`INSERT INTO referral_tree_rewards
-      (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(
+      (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,referral_tree_rule_version)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(
         item.id,preview.allocationId,preview.orderId,item.beneficiaryUserId,item.childUserId,
-        item.depthFromRoot,item.amountMinor,item.currency,item.ruleVersion,item.ancestrySnapshot,item.attributionEvidence,
+        item.depthFromRoot,item.amountMinor,item.currency,item.ruleVersion,item.ancestrySnapshot,item.attributionEvidence,item.referralTreeRuleVersion,
       )),
     ...materialization.transactionRewards.map((item) => db.prepare(`INSERT INTO transaction_referral_rewards
       (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot)
