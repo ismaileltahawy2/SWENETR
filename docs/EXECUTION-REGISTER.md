@@ -3489,3 +3489,14 @@ No runtime selector behavior was changed; no local Bun run, full-repository stat
 References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates ; https://www.cbe.org.eg/en/disclaimer ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
 
 No local Bun tests or production ingestion tests are claimed. The resulting documentation commits require exact-head CircleCI verification.
+
+
+### Directional CBE buy/sell selection — owner clarification — 2026-11-07
+
+- [x] Foreign currency → EGP display uses the CBE Buy quote.
+- [x] EGP → foreign currency display uses the CBE Sell quote.
+- [x] Direction is determined from original product currency to the customer's explicit display currency; no quote inversion or synthetic midpoint.
+- [x] Source quotation units must be preserved, including per-100-unit currencies; only direct source-published pairs are eligible.
+- [x] If no direct eligible quote exists, retain original price/currency display only. Commercial rights and permitted access remain blocking gates; no provider integration/runtime conversion was activated.
+
+References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
