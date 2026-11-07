@@ -48,6 +48,7 @@ function createDatabase(orderStatus = "accepted", options: { badSnapshotHash?: b
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
+  sqlite.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id,canonical_product_id) VALUES ('order-a',?,'merchant-a','customer-a','canonical-a')").run(orderStatus);
   sqlite.query(`INSERT INTO commission_allocations(
@@ -105,22 +106,27 @@ test("V3 enrollment writer snapshots an eligible accepted allocation and exact r
   }
 });
 
-test("V3 enrollment fails closed for TAHAWY-only pools without a positive minor-unit reserve", async () => {
+test("V3 enrollment accepts TAHAWY-only source pools without inventing a cash reserve", async () => {
   const sqlite = createDatabase();
+  const directSqlite = createDatabase();
   try {
-    sqlite.query(`
-      UPDATE commission_allocations
-      SET referral_tree_share_minor=0,transaction_referral_share_minor=0,referral_share_minor=0,
-          referral_tree_share_tahawy='1000',transaction_referral_share_tahawy='2000'
-      WHERE id='allocation-a'
-    `).run();
+    for (const db of [sqlite, directSqlite]) {
+      db.query(`
+        UPDATE commission_allocations
+        SET referral_tree_share_minor=0,transaction_referral_share_minor=0,referral_share_minor=0,
+            referral_tree_share_tahawy='1000',transaction_referral_share_tahawy='2000'
+        WHERE id='allocation-a'
+      `).run();
+    }
 
     expect(await enrollAcceptedAllocationInReferralV3(createD1Adapter(sqlite), "allocation-a"))
-      .toEqual({ ok: false, reason: "enrollment_unverified" });
+      .toEqual({ ok: true, repeated: false, enrollmentId: "referral-v3-enrollment:allocation-a" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE bucket_key='referral'").get())
       .toEqual({ count: 0 });
 
-    expect(() => sqlite.query(`
+    expect(() => directSqlite.query(`
       INSERT INTO commission_referral_v3_policy_enrollments(
         id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
         horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
@@ -131,14 +137,14 @@ test("V3 enrollment fails closed for TAHAWY-only pools without a positive minor-
       "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
       0,0,"1000","2000",TREE_RULE,HORIZONTAL_RULE,SNAPSHOT_SHA,
       "referral-v3-enrollment:allocation-a",
-    )).toThrow(/requires a positive referral source pool/);
-    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
-      .toEqual({ count: 0 });
+    )).not.toThrow();
+    expect(directSqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 1 });
   } finally {
     sqlite.close();
+    directSqlite.close();
   }
 });
-
 
 test("V3 enrollment writer resolves lost acknowledgement through exact readback", async () => {
   const sqlite = createDatabase();
