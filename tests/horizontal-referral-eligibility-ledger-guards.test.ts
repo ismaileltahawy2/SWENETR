@@ -9,7 +9,7 @@ function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   db.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
       status TEXT NOT NULL,
@@ -31,11 +31,10 @@ function createDatabase() {
       deleted_at TEXT,
       stock INTEGER NOT NULL
     );
-    CREATE TABLE merchant_product_stockout_episodes (
+    CREATE TABLE stockout_referral_routes (
       id TEXT PRIMARY KEY,
-      merchant_id TEXT NOT NULL REFERENCES users(id),
-      canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
-      status TEXT NOT NULL
+      original_merchant_id TEXT NOT NULL REFERENCES users(id),
+      canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id)
     );
     CREATE TABLE stockout_route_chain_sessions (
       id TEXT PRIMARY KEY,
@@ -55,10 +54,9 @@ function createDatabase() {
     );
   `);
 
-  db.query("INSERT INTO users (id) VALUES ('merchant-a'),('merchant-b')").run();
+  db.query("INSERT INTO users (id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant')").run();
   db.query("INSERT INTO canonical_product_identities (id,verification_status) VALUES ('canonical-a','verified')").run();
   db.query("INSERT INTO products (id,owner_id,canonical_product_id,stock) VALUES ('product-a','merchant-a','canonical-a',0)").run();
-  db.query("INSERT INTO merchant_product_stockout_episodes (id,merchant_id,canonical_product_id,status) VALUES ('episode-1','merchant-a','canonical-a','open')").run();
 
   for (let index = 1; index <= 3; index += 1) {
     db.query("INSERT INTO orders (id,status,merchant_id,canonical_product_id) VALUES (?,'fulfilled','merchant-a','canonical-a')")
@@ -66,6 +64,7 @@ function createDatabase() {
   }
 
   for (const migration of [
+    "0162_merchant_product_stockout_episodes_and_restock_events.sql",
     "0163_horizontal_referral_eligibility_decisions.sql",
     "0164_horizontal_referral_eligibility_decision_guards.sql",
   ]) {
@@ -87,7 +86,9 @@ function prepareDecision(
   },
 ) {
   const merchantId = input.merchantId ?? "merchant-a";
-  const episodeId = input.episodeId === undefined ? "episode-1" : input.episodeId;
+  const episodeId = input.episodeId === undefined
+    ? (db.query("SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'").get() as { id: string } | undefined)?.id ?? null
+    : input.episodeId;
   const journeyId = `journey-${input.orderId}`;
   const hopId = `hop-${input.orderId}`;
   const allocationId = `allocation-${input.orderId}`;
@@ -274,8 +275,11 @@ test("explicit restock and a new episode restart the entitlement sequence at one
       insertDecision(db, decision);
     }
 
-    db.query("UPDATE merchant_product_stockout_episodes SET status='closed' WHERE id='episode-1'").run();
-    db.query("INSERT INTO merchant_product_stockout_episodes (id,merchant_id,canonical_product_id,status) VALUES ('episode-2','merchant-a','canonical-a','open')").run();
+    db.query("UPDATE products SET stock=5 WHERE id='product-a'").run();
+    db.query("INSERT INTO merchant_product_restock_events (id,merchant_id,product_id,canonical_product_id,actor_user_id,event_kind,quantity_added,stock_before,stock_after,idempotency_key) VALUES ('restock-event-1','merchant-a','product-a','canonical-a','merchant-a','merchant_restock',5,0,5,'restock:merchant-a:product-a:1')").run();
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    const nextEpisode = db.query("SELECT id,episode_number FROM merchant_product_stockout_episodes WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a' AND status='open'").get() as { id: string; episode_number: number };
+    expect(nextEpisode.episode_number).toBe(2);
 
     const afterRestock = prepareDecision(db, {
       orderId: "new-episode-order",
@@ -283,7 +287,7 @@ test("explicit restock and a new episode restart the entitlement sequence at one
       eligible: true,
       reason: "eligible_within_post_stockout_allowance",
       sequence: 1,
-      episodeId: "episode-2",
+      episodeId: nextEpisode.id,
     });
     insertDecision(db, afterRestock);
 
