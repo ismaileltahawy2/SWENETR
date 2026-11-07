@@ -183,3 +183,17 @@ Added `loadReferralV3FulfillmentPreflight` in `src/lib/commerce/referral-v3-fulf
 - SQLite-backed tests cover the complete three-path verified-absence case and a guest order with no customer principal failing closed.
 
 This helper is read-only and is not wired into the fulfillment writer. It does not persist an evidence snapshot, create an allocation, release a reserve, classify a reward/surplus line, settle, or pay. The future atomic fulfillment batch must independently revalidate the exact edge/hop facts and digest inside database guards. The open role-at-creation provenance decision remains unresolved.
+
+
+
+## 14. Composed V3 fulfillment preflight regression coverage — 2026-11-07
+
+Added `tests/referral-v3-fulfillment-preflight.test.ts` for the composed accepted-order preflight. The suite proves:
+- all three paths can be authoritatively absent and still produce a resolved preflight with a canonical digest;
+- a role-mismatched historical registration edge makes the relevant vertical path unverified and keeps the overall preflight unverified;
+- a missing customer principal cannot be converted into verified vertical absence; and
+- database read failures do not become verified absence.
+
+Exact branch head `28edb0025133e6e569007ac5c7eb5e4db34eebae` passed CircleCI `ci/circleci: verify`.
+
+This is reader/preflight test coverage only. It does not create a V3 persistence snapshot, does not integrate the preflight into the active fulfillment writer, and does not activate V3 settlement or reserve release.
