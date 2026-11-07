@@ -1,7 +1,13 @@
 import type { ReferralV3HorizontalMerchantPreflightResult } from "./referral-v3-horizontal-merchant-preflight";
 
 type D1Statement = { bind(...values: unknown[]): D1Statement };
-export type ReferralV3HorizontalEligibilityGuardDb = { prepare(sql: string): D1Statement };
+declare const referralV3HorizontalEligibilityGuardBrand: unique symbol;
+export type ReferralV3HorizontalEligibilityGuardStatement = D1Statement & {
+  readonly [referralV3HorizontalEligibilityGuardBrand]: "horizontal-eligibility-guard";
+};
+export type ReferralV3HorizontalEligibilityGuardDb = {
+  prepare(sql: string): { bind(...values: unknown[]): unknown };
+};
 
 type EligibilityDecision = {
   id: string;
@@ -170,5 +176,5 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
     snapshotJson, snapshotSha256, decisions.length,
     orderId, allocationId, orderId, allocationId,
   );
-  return db.prepare(sql).bind(...values);
+  return db.prepare(sql).bind(...values) as ReferralV3HorizontalEligibilityGuardStatement;
 }
