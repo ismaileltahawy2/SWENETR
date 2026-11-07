@@ -1,0 +1,168 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { prepareReferralV3FulfillmentSettlement } from "../src/lib/commerce/referral-v3-fulfillment-settlement";
+
+const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
+const TREE_RULE = "registration-tree-v2-parent-double-child";
+const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
+const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
+
+async function sha256(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function createDatabase() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  sqlite.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL REFERENCES users(id),
+      customer_user_id TEXT NOT NULL REFERENCES users(id), product_id TEXT NOT NULL,
+      canonical_product_id TEXT
+    );
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+      status TEXT NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
+      referral_channel_rule_version TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
+      referral_tree_share_minor INTEGER NOT NULL, transaction_referral_share_minor INTEGER NOT NULL,
+      referral_share_minor INTEGER NOT NULL, referral_tree_share_tahawy TEXT,
+      transaction_referral_share_tahawy TEXT, horizontal_referral_rule_version TEXT NOT NULL,
+      horizontal_referral_eligibility_snapshot TEXT,
+      horizontal_referral_eligibility_snapshot_sha256 TEXT
+    );
+    CREATE TABLE commission_reserves (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+      bucket_key TEXT NOT NULL, amount_minor INTEGER NOT NULL, reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'reserved'
+    );
+    CREATE TABLE commission_referral_settlements (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE commission_reserve_reclassifications (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE budget_surplus_entries (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL);
+    CREATE TABLE budget_surplus_tahawy_entries (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, component_key TEXT NOT NULL);
+
+    CREATE TABLE referral_tree_edges (
+      id TEXT PRIMARY KEY, parent_user_id TEXT, child_user_id TEXT NOT NULL,
+      status TEXT NOT NULL, rule_version TEXT NOT NULL,
+      parent_role_at_creation TEXT, child_role_at_creation TEXT
+    );
+    CREATE TABLE stockout_route_order_intents (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, route_id TEXT, journey_id TEXT,
+      terminal_hop_id TEXT, path_snapshot_sha256 TEXT, canonical_product_id TEXT,
+      receiving_product_id TEXT, receiving_merchant_id TEXT
+    );
+    CREATE TABLE stockout_route_chain_sessions (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, status TEXT NOT NULL,
+      starting_route_id TEXT, terminal_hop_id TEXT, resolution_policy_version TEXT,
+      path_snapshot_sha256 TEXT, path_snapshot_json TEXT
+    );
+    CREATE TABLE stockout_route_chain_events (
+      id TEXT PRIMARY KEY, order_id TEXT, journey_id TEXT, to_status TEXT
+    );
+    CREATE TABLE stockout_route_fulfilled_evidence (
+      id TEXT PRIMARY KEY, order_id TEXT, allocation_id TEXT, journey_id TEXT,
+      route_id TEXT, route_intent_id TEXT, terminal_hop_id TEXT, path_snapshot_sha256 TEXT
+    );
+    CREATE TABLE stockout_route_chain_hops (
+      id TEXT PRIMARY KEY, journey_id TEXT NOT NULL, hop_index INTEGER NOT NULL
+    );
+    CREATE TABLE horizontal_referral_eligibility_decisions (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
+      route_hop_id TEXT NOT NULL
+    );
+  `);
+  sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
+  sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
+  return sqlite;
+}
+
+function createD1Adapter(sqlite: Database) {
+  return {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        async all<T>() { return { results: sqlite.query(sql).all(...values) as T[] }; },
+        async first<T>() { return (sqlite.query(sql).get(...values) as T | undefined) ?? null; },
+        run() { return sqlite.query(sql).run(...values); },
+      };
+    },
+    async batch(statements: Array<{ run(): unknown }>) {
+      return sqlite.transaction(() => statements.map((statement) => statement.run()))();
+    },
+  };
+}
+
+test("V3 fulfillment settlement orchestrator persists one verified absent-path plan end to end", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
+    sqlite.query(`
+      INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
+      VALUES ('order-a','accepted','merchant-a','customer-a','product-a',NULL)
+    `).run();
+
+    const eligibilitySnapshot = JSON.stringify({
+      policyVersion: HORIZONTAL_RULE,
+      canonicalProductId: null,
+      executingMerchantId: "merchant-a",
+      decisions: [],
+    });
+    const eligibilityDigest = await sha256(eligibilitySnapshot);
+    sqlite.query(`
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES ('allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
+    `).run(TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest);
+    sqlite.query(`
+      INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES ('reserve-a','allocation-a','referral',150,'held_for_review','reserved')
+    `).run();
+
+    // Enrollment is inserted while the order/allocation are accepted/pending,
+    // matching the V3 migration's production insert guard.
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_policy_enrollments(
+        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        tree_weighting_rule_version,horizontal_referral_rule_version,
+        horizontal_eligibility_snapshot_sha256,idempotency_key
+      ) VALUES ('referral-v3-enrollment:allocation-a','allocation-a','order-a',?,'EGP',
+        100,50,'1000','500',?,?,?,'referral-v3-enrollment:allocation-a')
+    `).run(POLICY, TREE_RULE, HORIZONTAL_RULE, eligibilityDigest);
+    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+
+    const db = createD1Adapter(sqlite);
+    const result = await prepareReferralV3FulfillmentSettlement(
+      db as never,
+      "order-a",
+      "allocation-a",
+    );
+
+    expect(result).toMatchObject({ ok: true, repeated: false, evidenceRepeated: false, transferCount: 0 });
+    if (!result.ok) throw new Error("Expected V3 settlement to commit");
+    expect(result.lineCount).toBeGreaterThan(0);
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE allocation_id='allocation-a'").get())
+      .toEqual({ status: "committed" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE settlement_id='referral-v3-settlement:allocation-a'").get())
+      .toEqual({ count: result.lineCount });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='budget_surplus' AND disposition_reason='verified_absent'").get())
+      .toEqual({ count: result.lineCount });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='reward'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
