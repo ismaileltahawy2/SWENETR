@@ -80,12 +80,12 @@ test("V3 persistence payload rejects mismatched minor and TAHAWY transfer direct
     minorPools: { vertical: 70, horizontal: 30 },
     tahawyPools: { vertical: 25n, horizontal: 75n },
     minorPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputMinor: 100, totalAccountedMinor: 100,
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputMinor: 100, totalAccountedMinor: 100,
       poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 70 }],
       lines: [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: 100, depthFromRoot: null }],
     },
     tahawyPlan: {
-      ruleVersion: POLICY, orderId: "order-a", totalInputTahawy: "100", totalAccountedTahawy: "100",
+      ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", totalInputTahawy: "100", totalAccountedTahawy: "100",
       poolTransfers: [{ sourceMechanism: "horizontal", destinationMechanism: "vertical", amountTahawy: "75" }],
       lines: [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountTahawy: "100", depthFromRoot: null }],
     },
