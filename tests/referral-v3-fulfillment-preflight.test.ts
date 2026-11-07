@@ -3,6 +3,7 @@ import {
   loadReferralV3FulfillmentPreflight,
   type ReferralV3FulfillmentPreflightDb,
 } from "../src/lib/commerce/referral-v3-fulfillment-preflight";
+import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
 type Statement = {
   bind(...values: unknown[]): Statement;
@@ -16,6 +17,7 @@ function createPreflightDb(options: {
   customerRole?: string;
   edgeForRole?: "merchant" | "customer" | null;
   failQuery?: boolean;
+  routePresent?: boolean;
 } = {}): ReferralV3FulfillmentPreflightDb {
   const order = {
     id: "order-accepted",
@@ -70,6 +72,66 @@ function createPreflightDb(options: {
             return { results: [] };
           }
           if (sql.includes("FROM orders o") && sql.includes("stockout_route_chain_sessions")) {
+            if (options.routePresent) {
+              const hop = {
+                hopIndex: 1,
+                routeId: "route-a-b",
+                originalProductId: "product-origin",
+                originalMerchantId: "merchant-a",
+                receivingProductId: "product-executor",
+                receivingMerchantId: "merchant-executor",
+                canonicalProductId: "canonical-product",
+                manufacturingYear: "2025",
+                routeStatus: "listing_hidden" as const,
+              };
+              const pathSnapshotJson = buildStockoutRouteJourneySnapshot("route-policy-v1", [hop]);
+              const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pathSnapshotJson));
+              const pathSnapshotSha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+              return {
+                results: [{
+                  orderId: order.id,
+                  orderStatus: "accepted",
+                  orderMerchantId: order.merchant_id,
+                  orderProductId: "product-executor",
+                  orderCanonicalProductId: "canonical-product",
+                  routeIntentCount: 1,
+                  journeyCount: 1,
+                  fulfilledEvidenceCount: 0,
+                  resolvedEventCount: 1,
+                  orderPendingEventCount: 1,
+                  journeyEventCount: 2,
+                  resolvedEventId: "event-resolved",
+                  orderPendingEventId: "event-order-pending",
+                  journeyId: "journey-route",
+                  sessionOrderId: order.id,
+                  sessionStatus: "order_pending",
+                  resolutionPolicyVersion: "route-policy-v1",
+                  startingRouteId: "route-a-b",
+                  terminalHopId: "hop-a-b",
+                  pathSnapshotJson,
+                  pathSnapshotSha256,
+                  intentId: "intent-a-b",
+                  intentOrderId: order.id,
+                  intentRouteId: "route-a-b",
+                  intentJourneyId: "journey-route",
+                  intentTerminalHopId: "hop-a-b",
+                  intentSnapshotSha256: pathSnapshotSha256,
+                  hopId: "hop-a-b",
+                  hopIndex: 1,
+                  routeId: "route-a-b",
+                  predecessorHopId: null,
+                  originalProductId: "product-origin",
+                  originalMerchantId: "merchant-a",
+                  originalMerchantRole: "merchant",
+                  receivingProductId: "product-executor",
+                  receivingMerchantId: "merchant-executor",
+                  receivingMerchantRole: "merchant",
+                  canonicalProductId: "canonical-product",
+                  manufacturingYear: "2025",
+                  routeStatus: "listing_hidden",
+                }] as T[],
+              };
+            }
             return {
               results: [{
                 orderId: order.id,
@@ -174,4 +236,20 @@ test("failed database reads do not become verified absence", async () => {
   );
 
   expect(result.status).toBe("order_unavailable");
+});
+
+
+test("a present V3 horizontal preflight binds the complete journey and excludes the executor", async () => {
+  const result = await loadReferralV3FulfillmentPreflight(
+    createPreflightDb({ routePresent: true }),
+    "order-accepted",
+  );
+
+  expect(result.status).toBe("resolved");
+  if (result.status !== "resolved") throw new Error("expected resolved preflight");
+  expect(result.horizontalMerchant.evidence.state).toBe("verified_present");
+  expect(result.horizontalMerchant.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
+  expect(result.horizontalMerchant.evidence.beneficiaryIds).toEqual(["merchant-a"]);
+  expect(result.horizontalMerchant.evidence.beneficiaryIds).not.toContain("merchant-executor");
+  expect(result.horizontalMerchant.pathSnapshotSha256).toMatch(/^[0-9a-f]{64}$/);
 });
