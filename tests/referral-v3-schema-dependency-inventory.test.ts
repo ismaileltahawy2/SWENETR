@@ -169,7 +169,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
         .map((row) => row.name),
     );
     for (const name of [
-      "enrollment_id", "evidence_snapshot_id", "allocation_id", "order_id",
+      "enrollment_id", "evidence_snapshot_id", "reserve_id", "allocation_id", "order_id",
       "vertical_source_pool_minor", "horizontal_source_pool_minor",
       "vertical_source_pool_tahawy", "horizontal_source_pool_tahawy",
       "plan_json", "plan_sha256", "status",
