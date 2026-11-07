@@ -24,6 +24,7 @@ import {
   resolveReferralChannelMinorShares,resolveReferralChannelTahawyShares,
 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
+import { evaluateHorizontalReferralEligibility, HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 
@@ -651,11 +652,29 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   ]);
   return { user, products: products.results ?? [], orders: (orders.results ?? []).map(({ total_minor_text, ...order }) => ({ ...order, total_minor: total_minor_text })), stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, fulfilledOrders: stats?.fulfilledOrders ?? 0 } };
 });
+type HorizontalReferralEligibilityDecision = {
+  merchantId: string;
+  hopIndex: number;
+  routeHopId: string;
+  canonicalProductId: string;
+  priorFulfilledSales: number;
+  stockAtDecision: number;
+  stockoutEpisodeId: string | null;
+  entitlementCountBefore: number;
+  entitlementSequence: number | null;
+  eligible: boolean;
+  reason: HorizontalReferralEligibilityReason;
+  snapshotJson: string;
+};
 type ReferralChannelAvailabilityEvidence = {
   treeAvailable: boolean;
   transactionAvailable: boolean;
   evidenceVerified: boolean;
   routeValid: boolean;
+  horizontalReferralRuleVersion: string;
+  horizontalReferralEligibilitySnapshotJson: string | null;
+  horizontalReferralEligibilitySnapshotSha256: string | null;
+  horizontalReferralEligibilityDecisions: HorizontalReferralEligibilityDecision[];
 };
 
 async function loadOrderReferralChannelAvailability(
