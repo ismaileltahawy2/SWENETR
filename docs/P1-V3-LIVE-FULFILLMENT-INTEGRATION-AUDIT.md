@@ -649,3 +649,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `7808c1fad48499aa1e1c
 The same `buildReferralV3FulfillmentBatchPlan` used by the opt-in production handler is now exercised by both atomic SQLite integration paths: an authoritative verified-absent horizontal route and a verified-present two-hop route. The tests pass the exact preflight bundle into the planner, confirming that the pool decision, evidence snapshot, and all four guards are built from one consistent set of merchant/customer/route reads rather than independently re-reading those facts. The absent-route case also injects a phantom route after preflight and confirms whole-batch rollback; the present-route case mutates a persisted hop's route status and confirms the same rollback property.
 
 CircleCI `ci/circleci: verify` passed on exact source head `60edfa3e6aa1e274aea952c2bba78c3b86d163ad`. The production server-function branch is still not exercised in a deployed Worker/D1 runtime, and the opt-in binding has not been enabled.
+
+### Exact opt-in predicate is regression-tested against absent and noncanonical values — 2026-11-08
+
+Added a focused regression for `isReferralV3FulfillmentEnabled`: `undefined`, `null`, empty string, `"false"`, uppercase `"TRUE"`, numeric-looking `"1"`, and boolean `true` all remain disabled. Only the exact string `"true"` enables the V3 branch. This guards against accidental activation from truthy coercion or an incorrectly typed Worker binding.
+
+CircleCI `ci/circleci: verify` passed on exact source head `0767721af09c819798d9c9921675ee27e91bf943`. No Worker binding or deployment setting was modified. The production handler's V3 branch remains opt-in; deployed Worker/D1 execution and hosted concurrency are still unverified.
