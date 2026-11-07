@@ -691,3 +691,13 @@ This proves the migration-0168 ownership trigger against populated legacy rows i
 Added a configuration regression that inspects tracked Wrangler configs: `wrangler.jsonc`, `wrangler.cloudflare.jsonc`, `wrangler.d1-test.jsonc`, and the default `wrangler.http-rpc-test.jsonc` must not contain the V3 opt-in binding. Only `wrangler.http-rpc-v3-test.jsonc` may set the exact `"true"` value, and that file must retain the dummy local D1 identifier and test-only Worker name. CircleCI passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`.
 
 This proves the tracked repository configurations remain default-off. It does not inspect platform-generated deployment variables or the state of any deployed Worker; production configuration remains unverified and must stay disabled.
+
+### Owner-approved V3 referral-line TAHAWY aggregation — 2026-11-08
+
+The owner approved that horizontal merchant-referral TAHAWY enters the same account-scoped TAHAWY aggregation book as vertical registration-referral TAHAWY. Implemented migration 0171 to extend the existing append-only book with `referral_v3_settlement_line`, preserving historical claims/reversals. The SQL source guards bind a claim to an immutable V3 reward line, committed settlement, fulfilled order, exact recipient, exact TAHAWY and minor-unit amounts, original currency, and a still-reserved referral reserve. Both `horizontal_merchant` and the two vertical subpaths are accepted; held/unverified and Budget Surplus lines are rejected.
+
+Added an owner-only `prepareOwnerReferralV3Settlement` server function that persists the immutable V3 evidence/settlement plan but never releases the referral reserve or posts a payout. Extended `recordMyTahawyAggregationChoice` to derive V3 source facts server-side and record claims in the same aggregation book. The source identifier limit was raised to accommodate deterministic V3 settlement-line IDs.
+
+The built local Worker RPC regression now prepares a V3 settlement as the configured owner, records a beneficiary-owned V3 referral-line claim, retries it idempotently, denies a cross-account claim, and verifies that the referral reserve remains `reserved`, component accruals remain `held`, and referral Budget Surplus remains untouched. CircleCI `ci/circleci: verify` passed on `0676954922ad2297614648bf8d392e39704dc783`.
+
+This evidence is local Worker + disposable local D1 only. Hosted D1 isolation/concurrency, platform-generated production variables, and production activation remain unverified. No reserve release, reward payout, SWENETR issuance, or live-currency movement is enabled.
