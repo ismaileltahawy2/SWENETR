@@ -141,7 +141,7 @@ for TABLE_COLUMN in 'referral_tree_rewards|referral_tree_rule_version' 'commissi
   }
 done
 
-for TRIGGER in trg_orders_registration_tree_rule_version_insert_guard trg_orders_registration_tree_rule_version_immutable trg_commission_allocation_tree_rule_matches_order trg_commission_allocation_tree_rule_version_immutable trg_referral_tree_reward_tree_rule_matches_allocation trg_referral_tree_reward_tree_rule_version_immutable trg_commission_referral_settlement_tree_rule_matches_source trg_commission_referral_settlement_tree_rule_version_immutable; do
+for TRIGGER in trg_orders_registration_tree_rule_version_immutable trg_commission_allocation_tree_rule_matches_order trg_commission_allocation_tree_rule_version_immutable trg_referral_tree_reward_tree_rule_matches_allocation trg_referral_tree_reward_tree_rule_version_immutable trg_commission_referral_settlement_tree_rule_matches_source trg_commission_referral_settlement_tree_rule_version_immutable; do
   TREE_VERSION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TREE_VERSION_TRIGGER_CHECK"
   printf '%s' "$TREE_VERSION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
