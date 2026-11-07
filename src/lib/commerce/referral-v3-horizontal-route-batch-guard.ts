@@ -40,12 +40,11 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     || !preflight.evidence.authoritativeComplete
     || preflight.evidence.state === "unverified") return null;
 
+  const absent = preflight.evidence.state === "verified_absent";
   const evidenceIds = preflight.evidence.evidenceIds;
   if (!Array.isArray(evidenceIds) || evidenceIds.some((id) => !clean(id))
     || new Set(evidenceIds).size !== evidenceIds.length
     || (!absent && evidenceIds.length < 5)) return null;
-
-  const absent = preflight.evidence.state === "verified_absent";
   if (absent) {
     if (preflight.journeyId !== null || preflight.pathSnapshotJson !== null
       || preflight.pathSnapshotSha256 !== null || preflight.hops.length !== 0
