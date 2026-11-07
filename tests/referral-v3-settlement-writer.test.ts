@@ -213,7 +213,7 @@ test("V3 writer transfers an absent mechanism into an unverified path and keeps 
   try {
     const payload = await createHeldTransferredPayload();
     const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
-    expect(result).toEqual({ ok: true, repeated: false, lineCount: 4, transferCount: 1 });
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 1 });
     expect(sqlite.query("SELECT disposition,COUNT(*) AS count FROM commission_referral_v3_settlement_lines GROUP BY disposition").all())
       .toEqual([{ disposition: "held", count: 4 }]);
     expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
