@@ -164,22 +164,58 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
     || referrers.some((item) => item.merchantId === input.executingMerchantId)) {
     throw new TypeError("V3 horizontal merchant journey does not terminate at the executing merchant or includes self-referral");
   }
+  if (!/^[0-9a-f]{64}$/.test(input.eligibilitySnapshotSha256)
+    || !Array.isArray(input.eligibilityEvidenceIds)
+    || input.eligibilityEvidenceIds.length !== input.hops.length
+    || input.eligibilityEvidenceIds.some((id) => typeof id !== "string" || !id || id.trim() !== id)
+    || new Set(input.eligibilityEvidenceIds).size !== input.eligibilityEvidenceIds.length
+    || !Array.isArray(input.eligibleRecipientIds)
+    || input.eligibleRecipientIds.some((id) => typeof id !== "string" || !id || id.trim() !== id)
+    || new Set(input.eligibleRecipientIds).size !== input.eligibleRecipientIds.length) {
+    throw new TypeError("V3 horizontal evidence requires complete persisted eligibility decisions");
+  }
+  const eligibleSet = new Set(input.eligibleRecipientIds);
+  if (input.eligibleRecipientIds.some((id) => !referrers.some((item) => item.merchantId === id))) {
+    throw new TypeError("V3 eligible horizontal recipients must belong to the persisted route");
+  }
+  const eligibleReferrers = referrers.filter((item) => eligibleSet.has(item.merchantId));
+  if (eligibleReferrers.length !== input.eligibleRecipientIds.length) {
+    throw new TypeError("V3 eligible horizontal recipients must be unique route participants");
+  }
   const evidenceIds = [
     input.queryEvidenceId, input.journeyId, input.fulfilledEvidenceId, input.fulfilledEventId, input.intentId,
+    ...input.eligibilityEvidenceIds,
     ...input.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
   ];
   if (evidenceIds.some((value) => typeof value !== "string" || value.length === 0 || value.trim() !== value)
     || new Set(evidenceIds).size !== evidenceIds.length) {
     throw new TypeError("V3 horizontal merchant evidence identifiers must be non-empty and unique");
   }
+  const combinedDigest = await sha256Hex(JSON.stringify({
+    routeSnapshotSha256: input.pathSnapshotSha256,
+    eligibilitySnapshotSha256: input.eligibilitySnapshotSha256,
+    eligibilityEvidenceIds: input.eligibilityEvidenceIds,
+    eligibleRecipientIds: eligibleReferrers.map((item) => item.merchantId),
+  }));
+  if (eligibleReferrers.length === 0) {
+    return {
+      evidence: {
+        state: "verified_absent", orderId: input.orderId, subjectId: input.executingMerchantId,
+        source, evidenceIds, beneficiaryIds: [], snapshotDigest: combinedDigest,
+        authoritativeComplete: true,
+      },
+      recipientIdsInJourneyOrder: [],
+      journeyId: input.journeyId,
+    };
+  }
   return {
     evidence: {
       state: "verified_present", orderId: input.orderId, subjectId: input.executingMerchantId,
-      source, evidenceIds, beneficiaryIds: referrers.map((item) => item.merchantId),
-      snapshotDigest: input.pathSnapshotSha256,
+      source, evidenceIds, beneficiaryIds: eligibleReferrers.map((item) => item.merchantId),
+      snapshotDigest: combinedDigest,
       authoritativeComplete: true,
     },
-    recipientIdsInJourneyOrder: referrers.map((item) => item.merchantId),
+    recipientIdsInJourneyOrder: eligibleReferrers.map((item) => item.merchantId),
     journeyId: input.journeyId,
   };
 }
