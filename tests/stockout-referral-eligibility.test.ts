@@ -447,3 +447,94 @@ test("exact product match rejects duplicate specification keys after normalizati
   expect(hasExactProductMatch(ambiguousSpecifications, exactProduct)).toBe(false);
   expect(hasExactProductMatch(exactProduct, ambiguousSpecifications)).toBe(false);
 });
+
+
+import {
+  evaluateHorizontalReferralEligibility,
+  MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS,
+  REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL,
+} from "../src/lib/commerce/horizontal-referral-eligibility";
+
+const eligibleHorizontalInput = {
+  stock: 0,
+  confirmedFulfilledSalesForExactProduct: 3,
+  postStockoutEntitlementsInCurrentEpisode: 0,
+  productIdentityVerified: true,
+  exactCanonicalProductMatch: true,
+};
+
+test("horizontal referral policy uses an independent three-sale qualification threshold", () => {
+  expect(REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL).toBe(3);
+  expect(MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS).toBe(3);
+  for (const sales of [0, 1, 2]) {
+    expect(evaluateHorizontalReferralEligibility({
+      ...eligibleHorizontalInput,
+      confirmedFulfilledSalesForExactProduct: sales,
+    })).toEqual({ eligible: false, reason: "insufficient_sales" });
+  }
+  expect(evaluateHorizontalReferralEligibility(eligibleHorizontalInput)).toEqual({
+    eligible: true,
+    reason: "eligible_within_post_stockout_allowance",
+  });
+});
+
+test("an in-stock merchant remains eligible after the three-sale threshold", () => {
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: 7,
+    postStockoutEntitlementsInCurrentEpisode: 3,
+  })).toEqual({ eligible: true, reason: "eligible_in_stock" });
+});
+
+test("a stockout merchant receives only three post-stockout horizontal entitlements", () => {
+  for (const count of [0, 1, 2]) {
+    expect(evaluateHorizontalReferralEligibility({
+      ...eligibleHorizontalInput,
+      postStockoutEntitlementsInCurrentEpisode: count,
+    }).eligible).toBe(true);
+  }
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    postStockoutEntitlementsInCurrentEpisode: 3,
+  })).toEqual({ eligible: false, reason: "post_stockout_allowance_exhausted" });
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    postStockoutEntitlementsInCurrentEpisode: 4,
+  }).eligible).toBe(false);
+});
+
+test("restock reactivates eligibility when the caller supplies the new episode counter", () => {
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: 1,
+    postStockoutEntitlementsInCurrentEpisode: 0,
+  })).toEqual({ eligible: true, reason: "eligible_in_stock" });
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: 0,
+    postStockoutEntitlementsInCurrentEpisode: 0,
+  })).toEqual({ eligible: true, reason: "eligible_within_post_stockout_allowance" });
+});
+
+test("horizontal referral eligibility fails closed for invalid stock, counters, or identity", () => {
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: -1,
+  }).reason).toBe("stock_invalid");
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    postStockoutEntitlementsInCurrentEpisode: -1,
+  }).reason).toBe("entitlement_count_invalid");
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    postStockoutEntitlementsInCurrentEpisode: 1.5,
+  }).reason).toBe("entitlement_count_invalid");
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    productIdentityVerified: false,
+  }).reason).toBe("product_identity_unverified");
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    exactCanonicalProductMatch: false,
+  }).reason).toBe("product_identity_mismatch");
+});
