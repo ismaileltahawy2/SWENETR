@@ -3,15 +3,17 @@ import {
   validateReferralSettlementEvidence,
   type ReferralSettlementEvidenceBundle,
 } from "../src/lib/commerce/referral-settlement-evidence";
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "../src/lib/commerce/registration-referral-weighting";
 
 const base: ReferralSettlementEvidenceBundle = {
-  order: { id: "order-1", status: "fulfilled", customerUserId: "customer-1", executingMerchantId: "merchant-c", currency: "EGP" },
+  order: { id: "order-1", status: "fulfilled", customerUserId: "customer-1", executingMerchantId: "merchant-c", currency: "EGP", referralTreeRuleVersion: REGISTRATION_TREE_RULE_V1 },
   allocation: {
     id: "allocation-1", orderId: "order-1", currency: "EGP",
     projectShareMinor: 100, referralShareMinor: 40, referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20, associationShareMinor: 10,
     projectShareTahawy: "10000000000", referralTreeShareTahawy: "2000000000",
     transactionReferralShareTahawy: "2000000000", associationShareTahawy: "1000000000", ruleVersion: "commission-split-v2-50-20-20-10",
+    referralTreeRuleVersion: REGISTRATION_TREE_RULE_V1,
   },
   componentAccruals: [
     { componentKey: "project", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "10000000000", idempotencyKey: "commission:allocation-1:project", ruleVersion: "commission-split-v2-50-20-20-10" },
@@ -29,6 +31,7 @@ const base: ReferralSettlementEvidenceBundle = {
   },
   attribution: {
     allocationReferralShareMinor: 40, referralTreeShareMinor: 20, transactionReferralShareMinor: 20,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
     fulfilledJourneyHops: [
       { hopIndex: 1, originalProductId: "p1", originalMerchantId: "m1", receivingProductId: "p2", receivingMerchantId: "m2", canonicalProductId: "c1", manufacturingYear: "2024", routeStatus: "restock_notified" },
@@ -159,4 +162,20 @@ test("rejects project or association accruals that differ from their allocation 
       ),
     })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
   }
+});
+
+
+test("requires matching immutable order, allocation, and algorithm versions", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    order: { ...base.order, referralTreeRuleVersion: "unknown" },
+  })).toEqual({ ok: false, reason: "allocation_mismatch" });
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    allocation: { ...base.allocation, referralTreeRuleVersion: REGISTRATION_TREE_RULE_V2 },
+  })).toEqual({ ok: false, reason: "allocation_mismatch" });
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    attribution: { ...base.attribution, treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2 },
+  })).toEqual({ ok: false, reason: "allocation_mismatch" });
 });
