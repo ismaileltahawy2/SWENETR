@@ -112,3 +112,12 @@ The stockout episode remains open until an explicit merchant restock event. If c
 - The current loader returns only route-valid / transaction-available / evidence-verified booleans. The legacy settlement planner receives the derived merchant IDs as eligible recipients; it does not apply the new three-entitlement allowance.
 - Route edges are reusable across different customers. Therefore route-attempt count cannot represent horizontal entitlements: one route edge may produce many separate fulfilled orders, and each order must consume at most one entitlement for each eligible prior merchant.
 - The existing route-creation three-sales guard is necessary but not sufficient for the new settlement contract. The new immutable policy snapshot and per-order entitlement ledger must bind the three-sales evidence, episode identity, and remaining allowance to each reward decision.
+
+
+## Pure beneficiary resolver checkpoint — 2026-11-07
+
+The pure policy layer now also exposes resolveEligibleHorizontalRouteReferrers. It accepts only the already-verified ordered prior merchants and a one-to-one evidence record for each participant, rejects the executing merchant, duplicate or non-route identities, missing evidence, and non-contiguous hop indexes, and returns the eligible merchant IDs in route order with a reason for every decision. The policy version constant is horizontal-referral-eligibility-v1.
+
+The dedicated tests are in tests/horizontal-referral-eligibility.test.ts. Exact active-branch head e21a11c404563cf766438c0cbc0c5d15b3f49424 passed CircleCI verify.
+
+This remains a pure policy/beneficiary filter. It is not connected to the database loader, V3 planner/writer, persisted stockout episodes, or entitlement counter.
