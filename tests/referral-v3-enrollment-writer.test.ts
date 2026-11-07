@@ -229,3 +229,31 @@ test("V3 enrollment blocks a legacy referral reserve being moved into an enrolle
     sqlite.close();
   }
 });
+
+
+test("V3 enrollment blocks a referral reserve being moved out of an enrolled allocation", () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('referral-reserve-a','allocation-a','referral',200,'held_for_review','reserved')",
+    ).run();
+    sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+      100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,SNAPSHOT_SHA,
+      "referral-v3-enrollment:allocation-a",
+    );
+    sqlite.exec("DROP TRIGGER trg_commission_reserves_identity_immutable");
+    expect(() => sqlite.query(
+      "UPDATE commission_reserves SET allocation_id='allocation-b' WHERE id='referral-reserve-a'",
+    ).run()).toThrow(/V3 enrollment keeps the legacy referral reserve locked/);
+    expect(sqlite.query("SELECT allocation_id,status FROM commission_reserves WHERE id='referral-reserve-a'").get())
+      .toEqual({ allocation_id: "allocation-a", status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
