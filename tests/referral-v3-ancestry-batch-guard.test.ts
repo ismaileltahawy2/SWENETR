@@ -76,7 +76,9 @@ function createDb() {
   return { sqlite, adapter };
 }
 
-function buildGuard(adapter: ReturnType<typeof createDb>["adapter"]) {
+type BoundStatement = { sql: string; values: unknown[] };
+
+function buildGuard(adapter: ReturnType<typeof createDb>["adapter"]): BoundStatement {
   const merchant = makePath({
     orderId: "order-a", subjectId: "merchant-leaf", role: "merchant",
     edges: [
@@ -93,10 +95,10 @@ function buildGuard(adapter: ReturnType<typeof createDb>["adapter"]) {
     actorId: "actor", guardId: "guard-a",
     merchant: { role: "merchant", subjectId: "merchant-leaf", result: merchant },
     customer: { role: "customer", subjectId: "customer-leaf", result: customer },
-  })!;
+  }) as unknown as BoundStatement;
 }
 
-function runGuard(sqlite: Database, statement: { sql: string; values: unknown[] }) {
+function runGuard(sqlite: Database, statement: BoundStatement) {
   sqlite.query(statement.sql).run(...statement.values as never[]);
 }
 
@@ -149,7 +151,7 @@ test("batch ancestry guard proves absence only while the subject still has no pa
       actorId: "actor", guardId: "guard-absent",
       merchant: { role: "merchant", subjectId: "merchant-leaf", result: merchant },
       customer: { role: "customer", subjectId: "customer-leaf", result: customer },
-    })!;
+    }) as unknown as BoundStatement;
     expect(() => runGuard(sqlite, statement)).not.toThrow();
     sqlite.exec(`
       INSERT INTO users VALUES ('late-parent','merchant');
