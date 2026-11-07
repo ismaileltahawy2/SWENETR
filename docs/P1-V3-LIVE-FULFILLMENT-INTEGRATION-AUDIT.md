@@ -404,3 +404,10 @@ The composer now independently rechecks enrollment policy version, ISO-style cur
 ### Evidence snapshot JSON identity binding — 2026-11-07
 
 The composer now parses the evidence snapshot JSON and requires canonical serialization plus exact agreement between its rule version, order ID, merchant ID, and customer ID and the immutable expected row. It also requires an object-valued evidence payload. Added a regression in which both expected metadata and bind values are changed to a different order while the JSON remains valid/canonical; composition correctly fails closed. This complements the source-specific batch guards and does not replace digest/provenance verification.
+
+
+### Dedicated V3 fulfillment terminal-invariant guard — 2026-11-07
+
+Added `buildReferralV3TerminalInvariantBatchGuard`, a pure same-batch SQL sentinel that requires one exact fulfilled order, pending V2 allocation, allocation-matched V3 enrollment, order/merchant/customer-bound evidence snapshot, and the unchanged referral reserve (`held_for_review` / `reserved`) when the referral pool is positive. It also requires no referral reserve row for a zero referral pool, rejects duplicate/missing enrollment or evidence rows, and prevents this fulfillment boundary from coexisting with an early V3 settlement or legacy referral settlement/reclassification/reward/surplus postings. On any violation it attempts an `order_events` row with a NULL `order_id`; the schema's NOT NULL constraint makes the statement abort and therefore rolls back the enclosing D1 batch.
+
+Added SQLite tests for the exact valid state, reserve terminal-state mutation, and cross-allocation identity rejection. These tests validate the guard SQL and rollback sentinel locally; they do not establish D1 cross-request isolation. The builder is available as the mandatory `terminalInvariant` input for a future V3 composer caller but is not wired into the live V2 handler.
