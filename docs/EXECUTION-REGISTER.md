@@ -4094,3 +4094,15 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 
 - [ ] Exact-head CI refresh after the documentation-only arithmetic matrix update: `0ea4f8f1378b3b42ea7c324cf4c470eecfacff27` reported `ci/circleci: verify = failure`. The connected repository status exposes the CircleCI run URL but not its step logs; direct run retrieval requires CircleCI authentication not available in this session. The identical code/test tree had passed exact-head CI at `a519223114ac5572d746391e1bbe79cfa8d2fb85`; therefore the later failure's cause is unknown and is not attributed to the new test or assumed to be infrastructure. Recheck exact-head CI and inspect the CircleCI job log before changing code.
+
+
+### Owner decision implemented — sole available referral mechanism transfer — 2026-11-07
+
+- [x] Owner approved transferring the absent broad mechanism's 10% pool to the other broad mechanism when absence is authoritatively verified.
+- [x] Vertical is the registration mechanism, containing merchant and customer registration ancestry subpaths; horizontal is the transaction reroute mechanism.
+- [x] Both broad mechanisms present: 10% vertical / 10% horizontal. Vertical present + horizontal absent: 20% vertical. Vertical absent + horizontal present: 20% horizontal. Both absent: each original 10% remains separately accounted to its own Budget Surplus identity.
+- [x] Unverified is not absence. Unverified pools remain held; if the opposite mechanism is verified absent, its pool transfers to the remaining mechanism and stays held there.
+- [x] Updated the pure V3 minor-unit and TAHAWY allocation planners to resolve broad-mechanism pool transfer before vertical subpath splitting and horizontal equal distribution.
+- [x] Added regression coverage for both transfer directions, both mechanisms absent, and transfer into an unverified remaining mechanism.
+- [ ] Exact-head CircleCI result and test suite must be observed before marking the implementation verified.
+- [ ] Still blocked: populated disposable-D1 end-to-end financial settlement, merchant role-at-creation provenance, V3 ledger/reserve schema, atomic commit/read-back, payout, production migration, merge, and deployment. No financial activation or reserve release.
