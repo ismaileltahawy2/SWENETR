@@ -60,7 +60,8 @@ CREATE TABLE commission_referral_v3_pool_transfers (
 CREATE TABLE commission_referral_v3_settlement_lines (
   id TEXT PRIMARY KEY,
   settlement_id TEXT NOT NULL REFERENCES commission_referral_v3_settlements(id),
-  source_mechanism TEXT NOT NULL CHECK(source_mechanism IN ('vertical','horizontal')),
+  source_mechanism_minor TEXT NOT NULL CHECK(source_mechanism_minor IN ('vertical','horizontal')),
+  source_mechanism_tahawy TEXT NOT NULL CHECK(source_mechanism_tahawy IN ('vertical','horizontal')),
   effective_mechanism TEXT NOT NULL CHECK(effective_mechanism IN ('vertical','horizontal')),
   subpath TEXT CHECK(subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') OR subpath IS NULL),
   recipient_id TEXT REFERENCES users(id),
@@ -85,7 +86,7 @@ CREATE TABLE commission_referral_v3_settlement_lines (
 );
 
 CREATE INDEX idx_referral_v3_settlement_lines_settlement
-  ON commission_referral_v3_settlement_lines(settlement_id,source_mechanism,effective_mechanism);
+  ON commission_referral_v3_settlement_lines(settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism);
 
 CREATE TRIGGER trg_referral_v3_transfer_insert_guard
 BEFORE INSERT ON commission_referral_v3_pool_transfers
@@ -132,8 +133,8 @@ BEFORE UPDATE OF status ON commission_referral_v3_settlements
 WHEN OLD.status='preparing' AND NEW.status='committed'
  AND (
    NEW.committed_at IS NULL
-   OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='vertical'),0)<>NEW.vertical_source_pool_minor
-   OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='horizontal'),0)<>NEW.horizontal_source_pool_minor
+   OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism_minor='vertical'),0)<>NEW.vertical_source_pool_minor
+   OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism_minor='horizontal'),0)<>NEW.horizontal_source_pool_minor
    OR EXISTS (
      SELECT 1 FROM commission_referral_v3_pool_transfers t
      WHERE t.settlement_id=NEW.id
@@ -142,7 +143,7 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
          OR COALESCE((
            SELECT SUM(line.amount_minor) FROM commission_referral_v3_settlement_lines line
            WHERE line.settlement_id=NEW.id
-             AND line.source_mechanism=t.source_mechanism
+             AND line.source_mechanism_minor=t.source_mechanism
              AND line.effective_mechanism=t.destination_mechanism
          ),0)<>t.amount_minor
        )
@@ -150,16 +151,27 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
    OR EXISTS (
      SELECT 1 FROM commission_referral_v3_settlement_lines line
      WHERE line.settlement_id=NEW.id
-       AND line.source_mechanism<>line.effective_mechanism
+       AND line.source_mechanism_tahawy<>line.effective_mechanism
        AND NOT EXISTS (
          SELECT 1 FROM commission_referral_v3_pool_transfers t
          WHERE t.settlement_id=NEW.id
-           AND t.source_mechanism=line.source_mechanism
+           AND t.source_mechanism=line.source_mechanism_tahawy
+           AND t.destination_mechanism=line.effective_mechanism
+       )
+   )
+   OR EXISTS (
+     SELECT 1 FROM commission_referral_v3_settlement_lines line
+     WHERE line.settlement_id=NEW.id
+       AND line.source_mechanism_minor<>line.effective_mechanism
+       AND NOT EXISTS (
+         SELECT 1 FROM commission_referral_v3_pool_transfers t
+         WHERE t.settlement_id=NEW.id
+           AND t.source_mechanism=line.source_mechanism_minor
            AND t.destination_mechanism=line.effective_mechanism
        )
    )
  )
-BEGIN SELECT RAISE(ABORT,'V3 settlement commit requires exact minor-unit source-pool conservation and valid transfer amounts; TAHAWY exact conservation is verified by the writer before commit'); END;
+BEGIN SELECT RAISE(ABORT,'V3 settlement commit requires exact minor-unit source-pool conservation and transfer-origin consistency; TAHAWY transfer-origin consistency is checked against the same transfer record, while exact TAHAWY conservation is verified by the writer before commit'); END;
 
 CREATE TRIGGER trg_referral_v3_settlement_facts_immutable
 BEFORE UPDATE ON commission_referral_v3_settlements
