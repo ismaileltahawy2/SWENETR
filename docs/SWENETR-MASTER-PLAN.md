@@ -1035,3 +1035,10 @@ The isolated CBE Workerd diagnostic now validates the live official table struct
 ## 2026-11-07 — Corrected CBE table extractor passed
 
 The initial diagnostic table extractor contained an over-escaped regex; its earlier green checks were withdrawn as evidence of table extraction. The corrected extractor passed exact-head CircleCI on diagnostic commit `eddafd7a7534c33813b566547b9fc448a0ea5ee8`. The run's fail-closed assertions confirm the live Workerd response contained one table with exact Currency/Buy/Sell headers, 18 unique reviewed rows, four-decimal positive Buy/Sell values, valid integer ordering, an explicit publication date, and JPY per-100 scale. Bounded HTML and parsed summary artifacts were generated but not independently inspected or pinned as a fixture. Remaining gates: artifact review, deterministic fixture-backed production parser tests, freshness policy, and production runtime validation. FX remains display-only and disabled.
+
+
+## 2026-11-07 — CBE strict parser and live Workerd milestone
+
+Added a pure, read-only CBE Official Exchange Rates parser with a normalized semantic fixture and regression tests. It validates official series, explicit pound denomination, matching rates/last-updated dates, the exact 18-currency table, decimal precision, Buy/Sell ordering with integer arithmetic, and JPY per-100 unit. Active-branch CircleCI passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser passed against the live CBE response inside isolated local Workerd on diagnostic commit `c1cdd347baf98c9d1fb8efc421faf65cf606fac5`.
+
+This parser is not connected to customer product display and does not convert or persist prices. Remaining gates are raw artifact review/pinning, publication freshness policy for Egyptian weekends and holidays, stale/missing-date tests, and production Worker egress verification. Original-price-only fallback remains mandatory; no FX financial use is permitted.
