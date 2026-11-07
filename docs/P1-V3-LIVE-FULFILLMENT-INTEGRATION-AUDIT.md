@@ -79,3 +79,9 @@ This is pure attribution logic and schema only. The live writer still must cross
 Added a pure payload builder that accepts the independently conserved minor-unit and TAHAWY plans, the immutable enrollment/evidence identities, and source-pool snapshots. It rejects order/policy/pool mismatches and conflicting transfer directions, materializes the cross-product of independently attributed line segments, derives deterministic idempotency identities, emits at most one broad-mechanism transfer row with independently zero-capable minor/TAHAWY amounts, and hashes the canonical plan JSON with SHA-256. Migration 0167's settlement insert guard now binds the persisted plan's order, allocation, enrollment, evidence snapshot ID/digest, tree weighting version, and all four source-pool values to the authoritative rows.
 
 This remains a pure payload builder plus schema guard. It does not write to D1, link or reclassify a reserve, or change fulfillment behavior.
+
+### Held-reserve source binding — 2026-11-07
+
+The V3 settlement header now requires a unique foreign-key reference to the allocation's existing referral reserve. Its insert guard accepts only the full, still-reserved held_for_review referral reserve whose amount exactly equals the two original minor-unit pools and the allocation's aggregate referral share. It also rejects an allocation already present in the legacy V2 settlement or reserve-reclassification ledgers, preventing a second settlement path from claiming a reserve already processed by V2. The plan JSON must repeat the exact reserve identity.
+
+This binds the V3 plan ledger to an untouched held reserve but does not consume, reclassify, release, or pay that reserve. Existing V2 settlement behavior remains unchanged.
