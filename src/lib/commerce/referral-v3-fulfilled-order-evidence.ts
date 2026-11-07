@@ -80,19 +80,6 @@ export type ReferralV3FulfilledOrderEvidenceResult =
 const clean = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.trim() === value;
 
-function unverifiedCustomerEvidence(orderId: string): ReferralV3Evidence {
-  return {
-    state: "unverified",
-    orderId,
-    subjectId: `missing-customer-principal:${orderId}`,
-    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
-    evidenceIds: [`query:referral-tree-customer-principal:${orderId}`],
-    beneficiaryIds: [],
-    snapshotDigest: null,
-    authoritativeComplete: false,
-  };
-}
-
 /**
  * Compose the three post-fulfillment evidence paths for one exact allocation.
  * This is a read-only settlement-evidence reader; it never creates a reward,
@@ -168,8 +155,22 @@ export async function loadReferralV3FulfilledOrderEvidence(
       ? "resolved"
       : "unverified";
 
+    if (status === "resolved") {
+      return {
+        status: "resolved",
+        orderId,
+        allocationId,
+        merchantId,
+        customerId,
+        verticalMerchant,
+        verticalCustomer,
+        horizontalMerchant,
+        snapshot,
+        snapshotDigest,
+      };
+    }
     return {
-      status,
+      status: "unverified",
       orderId,
       allocationId,
       merchantId,
@@ -179,7 +180,7 @@ export async function loadReferralV3FulfilledOrderEvidence(
       horizontalMerchant,
       snapshot,
       snapshotDigest,
-    } as ReferralV3FulfilledOrderEvidenceResult;
+    };
   } catch {
     return unavailable();
   }
