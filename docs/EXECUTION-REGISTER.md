@@ -3516,3 +3516,23 @@ Documentation-only commits:
 - This execution-register update requires its own exact-head CircleCI verification.
 
 No provider integration, ingestion worker, quote cache, preference field, schema/migration, runtime conversion, product/order behavior, commission, report, wallet, reserve, settlement, payout, historical record, or deployment was changed. No local Bun test is claimed.
+
+
+### CBE official public-page access audit — 2026-11-07
+
+- [x] Inspected the official CBE Official Exchange Rates page: it publishes a dated HTML table with Currency/Buy/Sell rows; the observed publication was 05 Nov 2026. USD and JPY-per-100-unit examples were captured as dated evidence only, not runtime values.
+- [x] Inspected the separate CBE Average Market Rate in EGP page and confirmed it is a different series with different values; do not substitute or merge it with Official Exchange Rates.
+- [x] Inspected the official historical-data interface; it exposed date controls but no populated table, CSV/XLSX download link, or explicit public API endpoint in the bounded inspection.
+- [x] Recorded that browser-backed extraction could read the current table while ordinary web opening was rejected by the origin. This does not prove direct Bun/edge runtime access or a documented API.
+- [x] Reconciled previous CBE written-permission wording: the owner's explicit public-government-data assumption is accepted as project authorization for this narrow display use; remaining gate is technical access validation, not a pending owner permission request.
+- [x] Recorded the next safe step: one ordinary direct GET from supported server runtime, strict source/table/date/unit validation, fail-closed behavior, and no paid browser proxy or guessed hidden endpoint.
+
+Evidence document: `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
+
+Documentation commits:
+- CBE access audit: `8e11ae63ab090fe0fb80eb4e4bb00b5779ce8916`.
+- Source-selection update: `4ef54857d199a86079669391307549d143bbf761`.
+- Scope-boundary reconciliation: `cf52c29a439e0352db42dfefeac2b54a937ab700`.
+- This register update requires exact-head CircleCI verification.
+
+No runtime code, endpoint/client, ingestion worker, cache, schema, migration, preference UI, product/order behavior, financial table, commission, settlement, payout, or deployment was changed. No local Bun test or direct SWENETR runtime GET is claimed.
