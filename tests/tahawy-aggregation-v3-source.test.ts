@@ -243,6 +243,12 @@ test("a claimed V3 TAHAWY source locks its exact referral reserve against releas
       "UPDATE commission_reserves SET bucket_key='project' WHERE id='reserve-v3'",
     ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
     expect(() => db.query(
+      "UPDATE commission_reserves SET reason='manual_release' WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET allocation_id='allocation-other' WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
       "DELETE FROM commission_reserves WHERE id='reserve-v3'",
     ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
 
