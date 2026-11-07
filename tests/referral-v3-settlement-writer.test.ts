@@ -542,3 +542,18 @@ test("V3 settlement refuses an allocation with pre-existing legacy referral rewa
     sqlite.close();
   }
 });
+
+
+test("V3 writer rejects transfer rows that differ from the canonical hashed plan", async () => {
+  const sqlite = createDatabase({ horizontalPresent: true });
+  try {
+    const payload = await createTransferredPayload();
+    payload.transfers[0].amountMinor = 99;
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
