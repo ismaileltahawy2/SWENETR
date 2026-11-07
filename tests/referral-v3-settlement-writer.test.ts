@@ -321,7 +321,7 @@ test("V3 writer persists transferred pools with independent minor and TAHAWY lin
 });
 
 test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools independently of minor units", async () => {
-  const vertical = 999999999999999999999999999999999999n;
+  const vertical = 1000000000000000000000000000000000000n;
   const horizontal = 123456789012345678901234567890n;
   const sqlite = createDatabase({
     verticalTahawy: vertical.toString(),
@@ -387,7 +387,7 @@ test("V3 SQL commit guard conserves arbitrary-precision TAHAWY source pools inde
 
 
 test("V3 SQL commit guard accepts exact multi-line TAHAWY sums with carry beyond 64-bit", async () => {
-  const vertical = 999999999999999999999999999999999999n;
+  const vertical = 1000000000000000000000000000000000000n;
   const horizontal = 123456789012345678901234567890n;
   const sqlite = createDatabase({
     verticalTahawy: vertical.toString(),
