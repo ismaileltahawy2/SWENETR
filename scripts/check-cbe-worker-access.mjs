@@ -18,12 +18,12 @@ function decodeCellHtml(value) {
 
 function validateOfficialRateTable(rawTableHtml) {
   const tables = [...rawTableHtml.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map((match) => match[0]);
-  if (tables.length !== 1) throw new Error(\`Expected exactly one official rate table; received \${tables.length}.\`);
+  if (tables.length !== 1) throw new Error(`Expected exactly one official rate table; received ${tables.length}.`);
   const rowHtml = [...tables[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((match) => match[1]);
-  if (rowHtml.length !== 19) throw new Error(\`Expected one header plus 18 currency rows; received \${rowHtml.length} rows.\`);
+  if (rowHtml.length !== 19) throw new Error(`Expected one header plus 18 currency rows; received ${rowHtml.length} rows.`);
   const rows = rowHtml.map((row) => [...row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((cell) => decodeCellHtml(cell[1])));
   const headers = rows[0].map((value) => value.toLowerCase());
-  if (headers.join("|") !== "currency|buy|sell") throw new Error(\`Unexpected official rate headers: \${headers.join("|")}.\`);
+  if (headers.join("|") !== "currency|buy|sell") throw new Error(`Unexpected official rate headers: ${headers.join("|")}.`);
   const expectedNames = [
     "US Dollar", "Euro", "Pound Sterling", "Canadian Dollar", "Danish Krone",
     "Norwegian Krone", "Swedish Krona", "Swiss Franc", "Japanese Yen 100",
@@ -32,15 +32,15 @@ function validateOfficialRateTable(rawTableHtml) {
   ];
   const seen = new Set();
   const quotes = rows.slice(1).map((cells) => {
-    if (cells.length !== 3) throw new Error(\`Currency row must contain exactly three cells: \${cells.join("|")}.\`);
+    if (cells.length !== 3) throw new Error(`Currency row must contain exactly three cells: ${cells.join("|")}.`);
     const [currency, buy, sell] = cells;
-    if (!currency || seen.has(currency)) throw new Error(\`Missing or duplicate currency label: \${currency}.\`);
+    if (!currency || seen.has(currency)) throw new Error(`Missing or duplicate currency label: ${currency}.`);
     seen.add(currency);
     for (const [side, value] of [["buy", buy], ["sell", sell]]) {
-      if (!/^\d+\.\d{4}$/.test(value)) throw new Error(\`Malformed \${side} quote for \${currency}: \${value}.\`);
+      if (!/^\d+\.\d{4}$/.test(value)) throw new Error(`Malformed ${side} quote for ${currency}: ${value}.`);
     }
     if (Number(buy) <= 0 || Number(sell) <= 0 || Number(buy) > Number(sell)) {
-      throw new Error(\`Invalid buy/sell ordering for \${currency}.\`);
+      throw new Error(`Invalid buy/sell ordering for ${currency}.`);
     }
     return { currency, buy, sell, quoteUnits: currency === "Japanese Yen 100" ? 100 : 1 };
   });
@@ -142,7 +142,7 @@ try {
     throw new Error("Bounded raw CBE table capture is missing or exceeds 256 KiB; refusing to mark the diagnostic complete.");
   }
   const table = validateOfficialRateTable(rawTableHtml);
-  const publicationDate = report.publicationDateCandidates?.find((value) => /^\d{1,2}\\s+[A-Za-z]{3,9}\\s+\d{4}$/.test(value));
+  const publicationDate = report.publicationDateCandidates?.find((value) => /^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}$/.test(value));
   if (!publicationDate) {
     throw new Error("No explicit English publication date candidate was found in the raw CBE response.");
   }
