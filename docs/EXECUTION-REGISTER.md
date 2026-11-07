@@ -3850,3 +3850,15 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] No runtime code, schema, migration, or test was changed. Both legacy and V3 weighting remain on the old algorithm until a complete immutable version chain is implemented.
 - [ ] Next gate: inspect migration runner ordering and disposable populated D1 ledger; enumerate all order/allocation/reward writers and all settlement/replay/read-back paths; then implement version-aware splitters and snapshot propagation across both legacy and V3 paths.
 - [ ] Payout release, reserve movement, production data changes, and deployment remain disabled/not authorized.
+
+
+### Order and fulfillment weighting-version propagation audit — 2026-11-07
+
+- [x] Confirmed one visible order insert in `src/lib/api/commerce.functions.ts`; it persists buyer-paid commission fields but no tree-weighting version.
+- [x] Confirmed one visible fulfillment allocation insert; it persists the referral-channel version but does not copy a tree-weighting version from the order.
+- [x] Confirmed fulfillment replay currently reads the channel version and recomputes the current referral allocation; it has no independent tree-weighting version dispatch.
+- [x] Confirmed reward materialization persists generic commission `rule_version`, ancestry snapshot, and attribution evidence, but no dedicated weighting version. Do not repurpose generic `rule_version`.
+- [x] Confirmed V3 settlement planner is currently a separate pure planner with its own old geometric splitter; no direct V3 planner invocation was found in the inspected commerce API module. V3 planner/schema design is not evidence of an active V3 writer.
+- [ ] Version propagation must be order-placement → fulfillment allocation → reward → settlement/replay/read-back, with SQL equality guards and fail-closed handling for missing/unknown versions.
+- [ ] The local D1 migration harness is test-only and was inspected but not executed in this session; no populated local D1 ledger or migration test was run.
+- [ ] No code/schema/test changes were made during this audit; implementation remains pending the complete versioned change and populated fixtures.
