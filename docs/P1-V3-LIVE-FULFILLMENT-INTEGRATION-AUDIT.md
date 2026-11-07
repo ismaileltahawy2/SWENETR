@@ -417,3 +417,5 @@ The guard test suite also executes the sentinel after a prior write inside one S
 The reserve predicate was tightened to require exactly one referral-bucket reserve row in total, not merely one matching held row; a second malformed referral reserve can no longer coexist unnoticed. Added a duplicate-reserve regression.
 
 The terminal guard now exposes a D1-statement-compatible return type, so its result can be passed directly as the composer's `batchGuards.terminalInvariant` without an unsafe production cast. The test adapter is explicitly cast only to represent the in-memory bound-statement harness.
+
+Added the complementary zero-pool case: a zero referral source pool is accepted only when no referral reserve row exists. This prevents zero-value reserve artifacts from being treated as a valid held pool.
