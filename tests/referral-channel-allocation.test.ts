@@ -8,6 +8,8 @@ import {
   resolveReferralChannelTahawyShares,
   resolveReferralMechanismPoolsV3Minor,
   resolveReferralMechanismPoolsV3Tahawy,
+  resolveReferralPolicyV3Minor,
+  resolveReferralPolicyV3Tahawy,
   resolveReferralSubpathMinorShares,
   resolveReferralSubpathTahawyShares,
 } from "../src/lib/commerce/referral-channel-allocation";
@@ -133,6 +135,16 @@ describe("V3 broad-mechanism sole-available-path transfer", () => {
     expect(resolveReferralMechanismPoolsV3Minor(10, 10, {
       ...present, horizontalMerchant: "unverified",
     })).toMatchObject({ verticalPoolMinor: 10, horizontalPoolMinor: 10 });
+  });
+
+  test("policy projections use the full transferred pool for present horizontal recipients", () => {
+    const absentVertical = {
+      verticalMerchant: "verified_absent" as const,
+      verticalCustomer: "verified_absent" as const,
+      horizontalMerchant: "verified_present" as const,
+    };
+    expect(resolveReferralPolicyV3Minor(10, 10, absentVertical).horizontal.merchantShareMinor).toBe(20);
+    expect(resolveReferralPolicyV3Tahawy(10n, 10n, absentVertical).horizontal.merchantShareTahawy).toBe(20n);
   });
 
   test("applies the same exact transfer rule to TAHAWY", () => {
