@@ -478,3 +478,9 @@ A pure parser was added at `src/lib/commerce/cbe-official-rates-parser.ts`. It r
 The active-branch full CircleCI job passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser was then run inside isolated local Workerd against the live official page; diagnostic commit `c1cdd347baf98c9d1fb8efc421faf65cf606fac5` passed its exact-head CircleCI job, including independent row-output cross-check. This establishes a live diagnostic parse in local Workerd, not production runtime availability or a customer-facing provider.
 
 Still open: inspect/pin the raw table artifact, decide a maximum publication-date age that accounts for Egyptian weekends/holidays, add freshness tests, and integrate only after a separately reviewed display-only provider contract. No FX rate has entered orders, commissions, ledgers, settlement, payout, wallets, or reporting.
+
+### Explicit date-only freshness primitive — 2026-11-07
+
+A pure `isCbeRateDateFresh` helper now compares the CBE publication date with an explicitly supplied Egypt-local date using a mandatory caller-supplied `maxAgeDays`. It rejects future/invalid dates and does not guess a default or infer weekends/public holidays. Focused regression tests passed exact-head CircleCI on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`.
+
+No age threshold has been selected or connected to product display. A policy decision is still required for the maximum age and treatment of Friday/Saturday weekends and public holidays. Original-price-only fallback remains mandatory.
