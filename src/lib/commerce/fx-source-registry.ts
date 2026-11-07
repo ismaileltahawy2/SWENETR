@@ -1,4 +1,9 @@
 /**
+ * @deprecated Legacy financial FX source-name allowlist. Membership is not provider
+ * authentication or legal rights clearance, and this registry is not a source of
+ * approved product-display providers. No provider is currently approved or active.
+ * Retained for isolated historical tests only.
+ *
  * Checks a quote source identifier against a server-controlled allowlist.
  *
  * This is a registry membership check only: it does not authenticate a provider,
