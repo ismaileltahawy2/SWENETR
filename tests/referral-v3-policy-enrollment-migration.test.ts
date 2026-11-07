@@ -226,7 +226,7 @@ test("V3 settlement commit rejects an underfunded original source mechanism", ()
       100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a')`)
       .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a" }), "e".repeat(64));
     db.query(`INSERT INTO commission_referral_v3_settlement_lines(
-      id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,disposition,
+      id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,
       amount_minor,amount_tahawy,idempotency_key
     ) VALUES ('line-v','settlement-a','vertical','vertical','vertical','vertical_merchant','merchant-a','reward',99,'1000','line:vertical'),
       ('line-h','settlement-a','horizontal','horizontal','horizontal','horizontal_merchant','merchant-a','reward',100,'1000','line:horizontal')
