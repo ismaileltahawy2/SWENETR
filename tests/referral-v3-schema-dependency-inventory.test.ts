@@ -68,7 +68,6 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_enrollment_referral_reserve_insert_guard",
       "trg_referral_v3_enrollment_requires_positive_pool",
       "trg_referral_v3_enrollment_rejects_legacy_materialization",
-      "trg_stockout_route_chain_hop_three_reroute_limit",
     ]) {
       const trigger = db.query(
         "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
@@ -129,6 +128,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_line_immutable",
       "trg_referral_v3_line_no_delete",
       "trg_referral_v3_settlement_no_delete",
+      "trg_stockout_route_chain_hop_three_reroute_limit",
       "trg_referral_v3_blocks_legacy_settlement_insert",
       "trg_referral_v3_blocks_legacy_reclassification_insert",
       "trg_referral_v3_blocks_legacy_tree_reward_insert",
