@@ -3890,3 +3890,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Added V3 tests for v1/v2, merchant/customer subpath separation, horizontal equal shares, TAHAWY conservation, and unknown-version rejection.
 - [ ] Confirm exact-head CircleCI for commit `3007eb234c4889d136c3be3e435e3c739300bae0` and the subsequent documentation commit before marking validation complete.
 - [ ] V3 remains a pure planner, not a database writer. Order/allocation/reward/settlement persistence and replay dispatch remain unimplemented.
+
+
+### Version dispatch across legacy settlement planning — 2026-11-07
+
+- [x] Added `buildVersionedReferralSettlementPlan`; the existing `buildReferralSettlementPlan` compatibility entry point remains pinned to historical v1.
+- [x] Added `buildVersionedVerifiedReferralAttributionPlan`; the existing API-facing compatibility entry point remains pinned to v1.
+- [x] Added regression coverage proving the same 70-unit three-level chain yields v1 `10/20/40` and v2 `40/20/10`.
+- [x] Exact CircleCI verify passed for commits `4c8f9828d7e7a2bc60a6e82c48e1f404ee89d1d6`, `3b89c12dbf42746e959de8e0e4b96201e8d7ae12`, and `ec89b8972b1713d0251cfe2c0d094448f7654006`.
+- [ ] The live API remains on the v1 compatibility entry point because orders still lack an immutable weighting-version snapshot. No production v2 activation.
