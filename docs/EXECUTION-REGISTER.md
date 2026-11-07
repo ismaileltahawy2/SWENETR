@@ -3994,3 +3994,16 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Moved horizontal eligibility coverage into tests/horizontal-referral-eligibility.test.ts, separate from route-creation/Association tests.
 - [x] Exact active-branch head e21a11c404563cf766438c0cbc0c5d15b3f49424 passed CircleCI ci/circleci: verify.
 - [ ] Still pure only: no database evidence loader, stockout episode, entitlement counter, settlement writer, or financial activation is connected.
+
+
+### Merchant stockout episode and restock source-of-truth — 2026-11-07
+
+- [x] Migration 0162 adds merchant_product_stockout_episodes and append-only merchant_product_restock_events.
+- [x] Verified merchant/canonical-product stockout episodes open when aggregate non-deleted listing inventory transitions from positive to zero.
+- [x] Existing verified merchant/product stockouts with at least three fulfilled sales and zero aggregate stock are conservatively backfilled as one open rollout episode. No historical horizontal entitlement is fabricated.
+- [x] Explicit merchant restock and positive-stock new-listing creation record immutable events and close the open episode. Cancellation stock restoration does not close/reset an episode.
+- [x] Restock API enforces merchant ownership, positive bounded quantity, safe-integer stock, idempotency, and atomic stock/event persistence.
+- [x] Route creation requires an open episode and zero aggregate stock across the merchant's non-deleted listings for the exact canonical product. Candidate and journey route discovery now require an active episode.
+- [x] D1 smoke checks assert both new tables and all stockout/restock guard triggers.
+- [x] Exact branch head 96354329eed255292e2742fcea3e6ab59bb4efe6 passed CircleCI ci/circleci: verify.
+- [ ] Remaining: persist per-order horizontal eligibility decisions and the three-entitlement counter at fulfillment; wire the verified beneficiary set into V3 ledger settlement. No payout or reserve release.
