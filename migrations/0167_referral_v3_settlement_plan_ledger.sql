@@ -95,7 +95,7 @@ WHEN NOT EXISTS (
   FROM commission_referral_v3_settlements s
   JOIN commission_referral_v3_evidence_snapshots e ON e.id=s.evidence_snapshot_id
   WHERE s.id=NEW.settlement_id AND s.status='preparing'
-    AND NEW.amount_minor=CASE NEW.source_mechanism
+    AND NEW.amount_minor=CASE NEW.source_mechanism_minor
       WHEN 'vertical' THEN s.vertical_source_pool_minor
       ELSE s.horizontal_source_pool_minor END
     AND NEW.amount_tahawy=CASE NEW.source_mechanism
