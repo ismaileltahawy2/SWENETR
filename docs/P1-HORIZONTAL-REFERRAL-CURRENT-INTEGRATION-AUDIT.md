@@ -81,3 +81,13 @@
 - The harness is a focused migration-trigger test, not a full populated D1 integration test or proof of production concurrency behavior.
 - The new test exposed a stale `intent.session_id` reference in migration 0164; the route-intent schema uses `journey_id`. The guard now joins `session.id=intent.journey_id`.
 - Exact branch head `5eb1f6456632d0d5a2ab936c18c67a6211286fc6` passed CircleCI `ci/circleci: verify`.
+
+
+## Full stockout/restock migration-trigger harness update — 2026-11-07
+
+- Expanded `tests/horizontal-referral-eligibility-ledger-guards.test.ts` to apply migrations 0162, 0163, and 0164 in sequence rather than manually pre-creating the stockout episode table.
+- The fixture now proves the real migration-0162 legacy backfill opens an episode only for a verified canonical product with three fulfilled sales and zero aggregate stock.
+- The replenishment test now performs a positive stock update, inserts a valid immutable merchant restock event, lets the migration trigger close the prior episode, then depletes stock and verifies the database creates episode number 2. The next eligibility decision uses the generated database episode identity and starts at entitlement sequence 1.
+- Test assertions no longer assume fixed episode IDs; they read generated identities from the database.
+- Exact branch head `13ee808cc7e16a3e45fac93f960edf0342bead65` passed CircleCI `ci/circleci: verify`.
+- This remains an in-memory SQLite migration-trigger harness, not a populated D1 Worker integration or proof of production concurrency behavior.
