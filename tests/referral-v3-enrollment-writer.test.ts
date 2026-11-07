@@ -36,6 +36,14 @@ function createDatabase(orderStatus = "accepted", options: { badSnapshotHash?: b
     );
     CREATE TABLE commission_referral_settlements (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
     CREATE TABLE commission_reserve_reclassifications (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE transaction_referral_rewards (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE budget_surplus_entries (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, bucket_key TEXT NOT NULL
+    );
+    CREATE TABLE budget_surplus_tahawy_entries (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, component_key TEXT NOT NULL
+    );
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
@@ -123,5 +131,29 @@ test("V3 enrollment writer rejects fulfilled or non-canonical eligibility snapsh
   } finally {
     fulfilledDb.close();
     badHashDb.close();
+  }
+});
+
+
+test("V3 enrollment refuses allocations with any pre-existing legacy referral posting", async () => {
+  const cases = [
+    ["commission_referral_settlements", "INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy','allocation-a')"],
+    ["commission_reserve_reclassifications", "INSERT INTO commission_reserve_reclassifications(id,allocation_id) VALUES ('legacy','allocation-a')"],
+    ["referral_tree_rewards", "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy','allocation-a')"],
+    ["transaction_referral_rewards", "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy','allocation-a')"],
+    ["budget_surplus_entries", "INSERT INTO budget_surplus_entries(id,allocation_id,bucket_key) VALUES ('legacy','allocation-a','referral')"],
+    ["budget_surplus_tahawy_entries", "INSERT INTO budget_surplus_tahawy_entries(id,allocation_id,component_key) VALUES ('legacy','allocation-a','referral_tree')"],
+  ] as const;
+  for (const [table, insert] of cases) {
+    const sqlite = createDatabase();
+    try {
+      sqlite.exec(insert);
+      const result = await enrollAcceptedAllocationInReferralV3(createD1Adapter(sqlite), "allocation-a");
+      expect(result, table).toEqual({ ok: false, reason: "enrollment_unverified" });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
   }
 });
