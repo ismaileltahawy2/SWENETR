@@ -3862,3 +3862,13 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] Version propagation must be order-placement → fulfillment allocation → reward → settlement/replay/read-back, with SQL equality guards and fail-closed handling for missing/unknown versions.
 - [ ] The local D1 migration harness is test-only and was inspected but not executed in this session; no populated local D1 ledger or migration test was run.
 - [ ] No code/schema/test changes were made during this audit; implementation remains pending the complete versioned change and populated fixtures.
+
+
+### Versioned registration-referral weighting primitive — 2026-11-07
+
+- [x] Added a pure, explicit-version weighting module for historical v1 (1:2:4) and approved v2 (4:2:1).
+- [x] Added exact bigint core allocation, safe-integer minor-unit adapter, and bigint TAHAWY adapter; deterministic largest-remainder tie handling is root-to-leaf.
+- [x] Added tests for v1/v2 vectors, v2 500-unit result (286/143/71), 1/2/3 beneficiaries, TAHAWY conservation, empty chain, and invalid inputs.
+- [ ] CircleCI validation for commit `7f2e756a6fb9c3ec37c93781bb9dab0076d6409f` was pending at the time of the implementation note; recheck the exact commit before marking validation complete.
+- [ ] This primitive is not yet wired into the active legacy splitter, V3 planner, order snapshot, allocation, reward writer, settlement/replay/read-back, or database schema.
+- [ ] No migration, payout, reserve, historical record, or deployment was changed. Do not treat the approved v2 policy as active until the full version chain is implemented and verified.
