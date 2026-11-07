@@ -238,3 +238,27 @@ test("V3 settlement commit rejects an underfunded original source mechanism", ()
     db.close();
   }
 });
+
+
+test("V3 pool transfer is rejected when both mechanisms are authoritatively absent", () => {
+  const db = createDatabase();
+  try {
+    insertEnrollment(db);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+    insertEvidenceSnapshot(db);
+    db.query(`INSERT INTO commission_referral_v3_settlements(
+      id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+      vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
+      horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key
+    ) VALUES ('settlement-a','enrollment-a','evidence-a','allocation-a','order-a',?,'EGP',
+      100,100,'1000','1000',?,?, 'referral-v3-settlement:allocation-a')`)
+      .run(POLICY, JSON.stringify({ ruleVersion: POLICY, orderId: "order-a" }), "e".repeat(64));
+    expect(() => db.query(`INSERT INTO commission_referral_v3_pool_transfers(
+      id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key
+    ) VALUES ('transfer-a','settlement-a','vertical','horizontal',100,'1000',
+      'referral-v3-transfer:settlement-a:vertical')`).run())
+      .toThrow(/V3 pool transfer must move the complete original pool/);
+  } finally {
+    db.close();
+  }
+});
