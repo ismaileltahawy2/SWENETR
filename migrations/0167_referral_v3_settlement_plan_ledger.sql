@@ -1,5 +1,5 @@
 -- Append-only V3 settlement-plan ledger. No reward posting, reserve release, or payout.
--- Source mechanism records which original 10% pool funds a line, even after a pool transfer.
+-- Separate source-mechanism columns preserve minor-unit and TAHAWY origin independently after a pool transfer.
 CREATE TABLE commission_referral_v3_settlements (
   id TEXT PRIMARY KEY,
   enrollment_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_v3_policy_enrollments(id),
