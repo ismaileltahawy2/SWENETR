@@ -155,3 +155,20 @@ No schema or runtime behavior was changed by this audit.
 - Repository deployment documentation warns that Higgsfield preview and production share one D1 database; a preview migration can affect production data. No live D1 query, migration apply, seed, or write was attempted.
 - Existing SQLite tests apply all migrations to an in-memory database, which validates migration compatibility only if those tests are actually run. A source inspection is not a test result.
 - Before any database-level EGP constraint is considered, require a separately provisioned isolated D1 database or verified backup/rollback path, then inspect schema and row distributions read-only. Do not run exploratory migration commands against the shared preview/production binding.
+
+
+## 15. Recheck of source freshness and target-branch migration-test presence — 2026-11-07
+
+### CBE freshness observation
+- A fresh web search result for the official CBE Official Exchange Rates page reports the latest visible rate date as 29 Oct 2026 and labels the page last updated 29 Oct 2026. The official page result is therefore at least nine calendar days behind the current audit date (07 Nov 2026) in the available indexed snapshot.
+- A direct ordinary open of the official page was rejected by the CBE origin with the generic administrator rejection response. This is not evidence that all clients or Worker runtime GETs are blocked, but it prevents treating the search-index result as a live page fetch.
+- The prior browser-backed extraction that observed 05 Nov 2026 remains historical evidence only. It does not establish the current page freshness on 07 Nov.
+- Disposition: do not publish a CBE-derived amount as a current indicative quote when the source publication date is outside the eventual freshness threshold. Until direct runtime retrieval and freshness validation pass, display original product price only. Do not silently reuse the 29 Oct indexed values.
+- A TinyFish browser attempt could not start because the connected TinyFish wallet balance is negative. No top-up was made; paid browser automation remains excluded from the free-tools-first path.
+
+### Target-branch test presence correction
+- A direct GitHub Contents lookup for `tests/referral-settlement-writer-sqlite.test.ts` at `fix/commission-reserve-terminal-states` returned 404, including at the inspected branch head. Therefore the previously recorded migration-harness description must not be treated as verified test coverage on this target branch.
+- GitHub code search finds that test file on the repository's other/default-branch side (commit `5fc316ca80eec539a3a59c37047f6916a1680c9a`). A compare between that commit and the target branch reports divergent histories. The test must not be assumed to exist on or validate this target branch.
+- No cross-branch cherry-pick or test copy was performed. Before claiming migration coverage, locate the actual migration tests present on this branch or add a branch-specific test after reviewing its dependencies and intended scope.
+
+No application code, migration, database, source provider, cache, or deployment was changed by this recheck.
