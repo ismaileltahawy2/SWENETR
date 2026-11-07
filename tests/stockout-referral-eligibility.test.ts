@@ -458,6 +458,7 @@ import {
 const eligibleHorizontalInput = {
   stock: 0,
   confirmedFulfilledSalesForExactProduct: 3,
+  stockoutEpisodeActive: true,
   postStockoutEntitlementsInCurrentEpisode: 0,
   productIdentityVerified: true,
   exactCanonicalProductMatch: true,
@@ -482,7 +483,8 @@ test("an in-stock merchant remains eligible after the three-sale threshold", () 
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 7,
-    postStockoutEntitlementsInCurrentEpisode: 3,
+    stockoutEpisodeActive: false,
+    postStockoutEntitlementsInCurrentEpisode: 0,
   })).toEqual({ eligible: true, reason: "eligible_in_stock" });
 });
 
@@ -507,6 +509,7 @@ test("restock reactivates eligibility when the caller supplies the new episode c
   expect(evaluateHorizontalReferralEligibility({
     ...eligibleHorizontalInput,
     stock: 1,
+    stockoutEpisodeActive: false,
     postStockoutEntitlementsInCurrentEpisode: 0,
   })).toEqual({ eligible: true, reason: "eligible_in_stock" });
   expect(evaluateHorizontalReferralEligibility({
@@ -537,4 +540,38 @@ test("horizontal referral eligibility fails closed for invalid stock, counters, 
     ...eligibleHorizontalInput,
     exactCanonicalProductMatch: false,
   }).reason).toBe("product_identity_mismatch");
+});
+
+
+test("cancellation stock restoration does not reset an open exhausted stockout episode", () => {
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: 2,
+    stockoutEpisodeActive: true,
+    postStockoutEntitlementsInCurrentEpisode: 3,
+  })).toEqual({ eligible: false, reason: "post_stockout_allowance_exhausted" });
+
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: 2,
+    stockoutEpisodeActive: true,
+    postStockoutEntitlementsInCurrentEpisode: 2,
+  })).toEqual({ eligible: true, reason: "eligible_in_stock" });
+});
+
+test("zero stock without a persisted stockout episode fails closed", () => {
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stockoutEpisodeActive: false,
+    postStockoutEntitlementsInCurrentEpisode: 0,
+  })).toEqual({ eligible: false, reason: "stockout_episode_missing" });
+});
+
+test("a closed episode must not carry a stale entitlement counter", () => {
+  expect(evaluateHorizontalReferralEligibility({
+    ...eligibleHorizontalInput,
+    stock: 5,
+    stockoutEpisodeActive: false,
+    postStockoutEntitlementsInCurrentEpisode: 1,
+  })).toEqual({ eligible: false, reason: "stockout_episode_missing" });
 });
