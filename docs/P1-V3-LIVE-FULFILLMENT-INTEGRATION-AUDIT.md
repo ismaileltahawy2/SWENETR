@@ -125,3 +125,8 @@ A deeper transfer integration test exposed a critical accounting defect in the n
 ### Reward beneficiary binding at the database boundary — 2026-11-07
 
 Migration 0167's settlement-line insert guard now joins the immutable evidence snapshot and requires every `reward` recipient to be present in the exact subpath's beneficiary array. For vertical merchant/customer paths, the stored depth must also match that beneficiary's zero-based root-to-leaf position; for horizontal merchant referrals, the recipient must occur in the recorded journey order. Held and Budget Surplus rows remain beneficiary-free. This protects the ledger even if a future caller bypasses the pure planner or supplies a forged beneficiary list. Added positive and negative database-writer regressions. CI is pending.
+
+
+### Cross-version reserve and reward isolation — 2026-11-07
+
+The V3 settlement header now refuses an allocation that already has any legacy V2 referral reward or referral Budget Surplus fact, not only a V2 settlement/reclassification header. After a V3 header exists, database triggers prevent the legacy V2 settlement/reclassification writers, V2 referral reward inserts, referral surplus inserts, and referral-reserve release/update/delete from consuming that same allocation's pool. Association reserves remain outside this lock. This closes the reverse-order race where a V2 writer could otherwise consume a pool after a V3 plan had been committed. Added regressions for pre-existing V2 reward facts and post-V3 legacy write/release rejection. CI is pending.
