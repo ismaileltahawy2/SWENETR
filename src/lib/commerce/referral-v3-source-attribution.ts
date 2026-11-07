@@ -239,9 +239,9 @@ export function materializeReferralV3SourceAwareLines(input: {
         const tahawyOrigin = tahawyOrigins[tahawyIndex];
         if (!minorOrigin || !tahawyOrigin) continue;
         if (minorOrigin.amount === 0 && tahawyOrigin.amount === "0") continue;
-        const identity = [
+        const identity = JSON.stringify([
           input.orderId, key, minorOrigin.source, tahawyOrigin.source, minorIndex, tahawyIndex,
-        ].join(":");
+        ]);
         result.push({
           sourceMechanismMinor: minorOrigin.source,
           sourceMechanismTahawy: tahawyOrigin.source,
