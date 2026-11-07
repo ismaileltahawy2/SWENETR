@@ -620,3 +620,18 @@ test("V3 writer rejects transfer rows that differ from the canonical hashed plan
     sqlite.close();
   }
 });
+
+
+test("V3 writer rejects a settlement primary key that diverges from its idempotency key", async () => {
+  const sqlite = createDatabase();
+  try {
+    const payload = await createPayload();
+    payload.settlement.id = "settlement-alias";
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
