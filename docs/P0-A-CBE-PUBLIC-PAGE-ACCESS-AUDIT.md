@@ -146,3 +146,12 @@ Remaining database-level gap:
 - The complete directory listing shows migration numbering gaps and parallel 0116–0119 names; never infer migration application order solely from filename lexical sort without reviewing the migration runner's ordering semantics.
 
 No schema or runtime behavior was changed by this audit.
+
+
+## 14. Migration ordering and production-data safety — 2026-11-07
+
+- The repository's SQLite migration test harness enumerates `migrations/`, filters numbered SQL files, and applies them using JavaScript lexical `.sort()`. This is an observed test-harness convention, not proof of the exact production D1 migration state.
+- The branch's migration directory has repeated numeric prefixes (0116, 0117, 0118, 0119) with distinct filenames, and later gaps before 0153. The test harness therefore orders same-prefix migrations lexically by the full filename. No migration runner change is proposed in this audit.
+- Repository deployment documentation warns that Higgsfield preview and production share one D1 database; a preview migration can affect production data. No live D1 query, migration apply, seed, or write was attempted.
+- Existing SQLite tests apply all migrations to an in-memory database, which validates migration compatibility only if those tests are actually run. A source inspection is not a test result.
+- Before any database-level EGP constraint is considered, require a separately provisioned isolated D1 database or verified backup/rollback path, then inspect schema and row distributions read-only. Do not run exploratory migration commands against the shared preview/production binding.
