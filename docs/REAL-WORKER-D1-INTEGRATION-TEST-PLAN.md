@@ -54,9 +54,9 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 
 ## Next sequential checkpoint — stockout referral lifecycle
 
-**Status:** Database migration tests and source-contract tests exist; the full stockout referral lifecycle through the built Worker RPC is still **not verified**. Do not infer end-to-end coverage from migration-only tests or from the general order/commission RPC suite.
+**Status:** Partially verified through the built Worker RPC on the working branch. The isolated local Worker/D1 suite exercises eligible route creation and paired notifications, idempotent replay and payload-mismatch rejection, route-aware checkout, reusable route edges across independent customer journeys, A→B→C journey resolution, multi-hop order binding, and terminal C fulfillment with immutable route evidence. The latest exact branch head `f1e92f5daef2f8804a30a10904706d7933094836` passed CircleCI, including the full Bun suite, local D1 migration smoke, Worker build, and HTTP/RPC integration script.
 
-Add this as the next isolated local Worker/D1 integration slice, reusing the existing temporary D1 harness and dynamically derived RPC IDs. Do not use preview/production databases, deploy, release reserves, or pay rewards.
+**Still not verified end-to-end through Worker RPC:** a full journey containing the initial reusable route plus all three permitted appended transfers (four persisted hops), and rejection of a fifth hop through the live RPC path. The four-hop ceiling is covered by pure helper and migration tests. Do not overstate that as full Worker/D1 lifecycle coverage.
 
 1. **Eligibility setup:** Seed verified canonical identity, an origin merchant with an active origin listing at stock zero, a distinct receiving merchant with an active matching listing and positive stock, and three persisted fulfilled orders belonging to the origin merchant for the exact canonical product. Confirm the setup is local-only.
 2. **Fail-closed cases:** Through actual RPC requests, reject fewer than three fulfilled sales, sales by another merchant, a different canonical identity, unverified identity, invalid/out-of-stock receiver, self-routing, and attempt number four. Verify no route or notification rows persist after rejection.
