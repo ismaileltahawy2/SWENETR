@@ -54,6 +54,11 @@ export type ReferralV3FulfillmentEligibilityDecision = {
 const clean = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.trim() === value;
 
+/** V3 remains opt-in; only the exact protected Worker variable value enables it. */
+export function isReferralV3FulfillmentEnabled(value: unknown): boolean {
+  return value === "true";
+}
+
 /**
  * Build the complete V3 atomic fulfillment batch from accepted-order preflights.
  * This function performs reads and constructs immutable plans only; the caller
