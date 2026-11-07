@@ -115,3 +115,14 @@ Read-only inspection of the active branch's `src/lib/api/commerce.functions.ts` 
 - The CBE display quote path must remain read-only and separate from these writers. It must not supply a currency value to `createProduct` or `placeOrder`, nor alter product/order currency snapshots.
 
 This is a source inspection only. It does not establish database migration coverage, test coverage, or runtime behavior; those require separate migration/test inspection. No commerce code or database object was changed.
+
+
+## 12. Initial commerce schema constraint boundary — 2026-11-07
+
+Read-only inspection of `migrations/0002_commerce_core.sql` confirms the original `products.currency` and `orders.currency` columns are text columns with `DEFAULT 'EGP'`; this initial migration does not declare a currency allow-list CHECK constraint on either column. The active `createProduct` and `placeOrder` application handlers provide EGP-only write/transaction guards, but the initial schema alone is not a database-level proof that every possible writer or historical row is EGP.
+
+Scope limitation:
+- This finding is specifically about migration `0002_commerce_core.sql`; it does not establish the complete current migration chain or whether a later additive migration adds stronger constraints.
+- The previously referenced migration filenames `0153_buyer_paid_commission_snapshot_egp_gate.sql` and `0154_order_allocation_currency_equality.sql` were not found at those exact paths on the inspected branch. Do not cite those names as verified migration evidence until the actual migration paths are located.
+- No migration was changed. Do not add a CHECK constraint or rebuild a populated table based only on this partial inspection; first locate and audit the full ordered migration set, current schema, existing rows, all writers, and compatibility implications.
+- The display FX design remains read-only and must not weaken the existing application guards or write FX-derived values into commerce records.
