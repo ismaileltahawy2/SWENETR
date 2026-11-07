@@ -478,3 +478,18 @@ The atomic fulfillment composer previously accepted any structurally D1-compatib
 Review found that the enrollment-time reserve UPDATE trigger checked only `OLD.allocation_id`. An UPDATE that moved a referral reserve from a non-enrolled allocation into an enrolled allocation could therefore evade the ownership lock. Migration 0168 now checks both the source and destination allocation IDs whenever either side is a referral reserve. A regression seeds a reserve on an unenrolled allocation, attempts to move it into an enrolled allocation, and verifies the update aborts without changing the original reserve. The local D1 smoke script also verifies the trigger SQL references `NEW.allocation_id`.
 
 The opaque terminal-guard capability originally leaked into the guard builder's database input type, requiring `prepare()` itself to return an already-branded statement. A real D1 database cannot satisfy that input contract. The builder now accepts an ordinary `prepare().bind()` adapter and brands only the statement it constructs; a compile-time regression verifies an unbranded adapter is accepted while the composer still requires the opaque capability.
+
+### TAHAWY-only referral entitlement coverage — unresolved accounting gate (2026-11-07)
+
+A cross-ledger review found that zero-minor-unit referral pools are intentionally excluded from V3 enrollment because the current V3 settlement header requires a positive minor-unit referral reserve. That exclusion is safe for the reserve-backed V3 writer, but it does not by itself prove that the existing V2 path can distribute or expose the corresponding exact TAHAWY entitlement.
+
+Evidence from the current schema:
+- `commission_component_accruals` records exact `referral_tree` and `transaction_referral` TAHAWY component amounts at fulfillment, but these are component-level held accruals, not recipient entitlements.
+- `referral_tree_rewards` has an exact `amount_tahawy` column, but migration 0095 rejects new reward rows with `amount_minor <= 0`; therefore it cannot represent a TAHAWY-positive/minor-zero recipient line.
+- `transaction_referral_rewards` has no `amount_tahawy` column in migration 0064.
+- `tahawy_aggregation_book_entries` accepts only `referral_tree_reward` and `association_reward_tahawy` source types. It has no source type for `transaction_referral_reward` or `commission_component_accrual`.
+- The current V2 fulfillment handler writes the four component accruals but its referral distribution/replay checks conserve the referral reserve in minor units; it does not create horizontal TAHAWY recipient entitlements.
+
+Consequently, do not describe the V2 zero-minor fallback as proven to preserve recipient-level TAHAWY claimability. The exact TAHAWY accrual is recorded, but referral-recipient attribution/aggregation for a TAHAWY-only pool is not demonstrated by the current source contracts. V3's dual-unit settlement-line schema is designed to carry both amounts, but V3 currently rejects a zero-minor aggregate pool and remains non-live.
+
+Required follow-up is a separately reviewed accounting design decision: either (a) support zero-minor TAHAWY-only settlement lines and reserve identity without inventing a spendable minor-unit amount, or (b) explicitly retain those amounts as held component-level TAHAWY until a supported recipient entitlement path exists. Any implementation must also extend the aggregation source contract to horizontal merchant entitlements if the owner intends transaction-referral TAHAWY to be claimable. No payout, reserve, or existing entitlement behavior was changed by this audit.
