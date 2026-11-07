@@ -26,8 +26,8 @@ export type HorizontalRouteReferrer = {
 export function deriveHorizontalRouteReferrers(
   orderedHops: readonly StockoutJourneyHopAttributionInput[],
 ): HorizontalRouteReferrer[] {
-  if (!Array.isArray(orderedHops) || orderedHops.length === 0 || orderedHops.length > 3) {
-    throw new RangeError("journey must contain between one and three persisted hops");
+  if (!Array.isArray(orderedHops) || orderedHops.length === 0 || orderedHops.length > 4) {
+    throw new RangeError("journey must contain between one and four persisted hops");
   }
 
   const products = new Set<string>();
