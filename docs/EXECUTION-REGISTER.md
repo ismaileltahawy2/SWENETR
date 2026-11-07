@@ -4117,3 +4117,6 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Revised the V3 persistence design to supersede the obsolete “no value crosses” rule and require immutable source-pool transfer records plus source/destination reconciliation before any V3 writer.
 - [ ] Remaining design/implementation gate: the pure planner resolves effective destination pools, but does not yet emit source-origin line attribution or durable transfer rows. Those are required to audit the original vertical/horizontal allocation components after a transfer.
 - [ ] Active API remains V2; role-at-creation provenance and populated disposable-D1 end-to-end financial acceptance remain open. No V3 activation, reserve reclassification, payout, merge, or deployment.
+
+
+- [x] CircleCI refresh for policy-version, exhaustive truth-table, and source-pool design commits: exact head `edea2181efe906ca234446cfa55f8bdf36716a60` reported `ci/circleci: verify = success`. An earlier poll transiently reported failure; the refreshed exact-SHA result is success.
