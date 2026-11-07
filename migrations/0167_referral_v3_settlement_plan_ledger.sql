@@ -1,0 +1,157 @@
+-- Append-only V3 settlement-plan ledger. No reward posting, reserve release, or payout.
+-- Source mechanism records which original 10% pool funds a line, even after a pool transfer.
+CREATE TABLE commission_referral_v3_settlements (
+  id TEXT PRIMARY KEY,
+  enrollment_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_v3_policy_enrollments(id),
+  evidence_snapshot_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_v3_evidence_snapshots(id),
+  allocation_id TEXT NOT NULL UNIQUE REFERENCES commission_allocations(id),
+  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+  policy_version TEXT NOT NULL CHECK(policy_version='referral-channel-v3-sole-available-mechanism-transfer'),
+  currency TEXT NOT NULL CHECK(length(currency)=3 AND currency NOT GLOB '*[^A-Z]*'),
+  vertical_source_pool_minor INTEGER NOT NULL CHECK(typeof(vertical_source_pool_minor)='integer' AND vertical_source_pool_minor BETWEEN 0 AND 9007199254740991),
+  horizontal_source_pool_minor INTEGER NOT NULL CHECK(typeof(horizontal_source_pool_minor)='integer' AND horizontal_source_pool_minor BETWEEN 0 AND 9007199254740991),
+  vertical_source_pool_tahawy TEXT NOT NULL CHECK(length(vertical_source_pool_tahawy)>0 AND vertical_source_pool_tahawy NOT GLOB '*[^0-9]*'),
+  horizontal_source_pool_tahawy TEXT NOT NULL CHECK(length(horizontal_source_pool_tahawy)>0 AND horizontal_source_pool_tahawy NOT GLOB '*[^0-9]*'),
+  plan_json TEXT NOT NULL CHECK(json_valid(plan_json)),
+  plan_sha256 TEXT NOT NULL CHECK(length(plan_sha256)=64 AND plan_sha256 NOT GLOB '*[^0-9a-f]*'),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'preparing' CHECK(status IN ('preparing','committed')),
+  created_at TEXT NOT NULL DEFAULT(datetime('now')),
+  committed_at TEXT,
+  CHECK(vertical_source_pool_minor+horizontal_source_pool_minor<=9007199254740991)
+);
+
+CREATE TRIGGER trg_referral_v3_settlement_insert_guard
+BEFORE INSERT ON commission_referral_v3_settlements
+WHEN NEW.idempotency_key<>'referral-v3-settlement:' || NEW.allocation_id
+  OR NEW.status<>'preparing' OR NEW.committed_at IS NOT NULL
+  OR NOT EXISTS (
+    SELECT 1 FROM commission_referral_v3_policy_enrollments e
+    JOIN commission_referral_v3_evidence_snapshots s ON s.enrollment_id=e.id
+    JOIN commission_allocations a ON a.id=e.allocation_id
+    JOIN orders o ON o.id=e.order_id
+    WHERE e.id=NEW.enrollment_id AND s.id=NEW.evidence_snapshot_id
+      AND e.allocation_id=NEW.allocation_id AND e.order_id=NEW.order_id
+      AND e.policy_version=NEW.policy_version AND a.currency=NEW.currency
+      AND e.vertical_source_pool_minor=NEW.vertical_source_pool_minor
+      AND e.horizontal_source_pool_minor=NEW.horizontal_source_pool_minor
+      AND e.vertical_source_pool_tahawy=NEW.vertical_source_pool_tahawy
+      AND e.horizontal_source_pool_tahawy=NEW.horizontal_source_pool_tahawy
+      AND o.status='fulfilled'
+      AND json_extract(NEW.plan_json,'$.ruleVersion')=NEW.policy_version
+      AND json_extract(NEW.plan_json,'$.orderId')=NEW.order_id
+  )
+BEGIN SELECT RAISE(ABORT,'V3 settlement must bind one fulfilled enrolled allocation and its immutable evidence snapshot'); END;
+
+CREATE TABLE commission_referral_v3_pool_transfers (
+  id TEXT PRIMARY KEY,
+  settlement_id TEXT NOT NULL REFERENCES commission_referral_v3_settlements(id),
+  source_mechanism TEXT NOT NULL CHECK(source_mechanism IN ('vertical','horizontal')),
+  destination_mechanism TEXT NOT NULL CHECK(destination_mechanism IN ('vertical','horizontal') AND destination_mechanism<>source_mechanism),
+  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0 AND amount_minor<=9007199254740991),
+  amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*'),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT(datetime('now')),
+  UNIQUE(settlement_id,source_mechanism),
+  CHECK(idempotency_key='referral-v3-transfer:' || settlement_id || ':' || source_mechanism)
+);
+
+CREATE TABLE commission_referral_v3_settlement_lines (
+  id TEXT PRIMARY KEY,
+  settlement_id TEXT NOT NULL REFERENCES commission_referral_v3_settlements(id),
+  source_mechanism TEXT NOT NULL CHECK(source_mechanism IN ('vertical','horizontal')),
+  effective_mechanism TEXT NOT NULL CHECK(effective_mechanism IN ('vertical','horizontal')),
+  subpath TEXT CHECK(subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') OR subpath IS NULL),
+  recipient_id TEXT REFERENCES users(id),
+  disposition TEXT NOT NULL CHECK(disposition IN ('reward','budget_surplus','held')),
+  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>=0 AND amount_minor<=9007199254740991),
+  amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*'),
+  depth_from_root INTEGER CHECK(depth_from_root IS NULL OR depth_from_root BETWEEN 0 AND 64),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT(datetime('now')),
+  UNIQUE(settlement_id,idempotency_key),
+  CHECK(length(trim(idempotency_key))>0),
+  CHECK((disposition='reward' AND recipient_id IS NOT NULL)
+    OR (disposition IN ('budget_surplus','held') AND recipient_id IS NULL)),
+  CHECK((effective_mechanism='vertical' AND subpath IN ('vertical_merchant','vertical_customer'))
+    OR (effective_mechanism='horizontal' AND subpath='horizontal_merchant')
+    OR (subpath IS NULL AND disposition IN ('budget_surplus','held'))),
+  CHECK((effective_mechanism='vertical' AND depth_from_root IS NOT NULL AND subpath IN ('vertical_merchant','vertical_customer'))
+    OR (effective_mechanism='horizontal' AND depth_from_root IS NULL))
+);
+
+CREATE INDEX idx_referral_v3_settlement_lines_settlement
+  ON commission_referral_v3_settlement_lines(settlement_id,source_mechanism,effective_mechanism);
+
+CREATE TRIGGER trg_referral_v3_transfer_insert_guard
+BEFORE INSERT ON commission_referral_v3_pool_transfers
+WHEN NOT EXISTS (
+  SELECT 1 FROM commission_referral_v3_settlements s
+  WHERE s.id=NEW.settlement_id AND s.status='preparing'
+    AND NEW.amount_minor<=CASE NEW.source_mechanism
+      WHEN 'vertical' THEN s.vertical_source_pool_minor
+      ELSE s.horizontal_source_pool_minor END
+)
+BEGIN SELECT RAISE(ABORT,'V3 pool transfer must fit the original source mechanism pool and an open settlement'); END;
+
+CREATE TRIGGER trg_referral_v3_settlement_line_insert_guard
+BEFORE INSERT ON commission_referral_v3_settlement_lines
+WHEN NOT EXISTS (
+  SELECT 1 FROM commission_referral_v3_settlements s
+  WHERE s.id=NEW.settlement_id AND s.status='preparing'
+    AND NEW.amount_minor<=CASE NEW.source_mechanism
+      WHEN 'vertical' THEN s.vertical_source_pool_minor
+      ELSE s.horizontal_source_pool_minor END
+    AND CAST(NEW.amount_tahawy AS INTEGER)>=0
+)
+BEGIN SELECT RAISE(ABORT,'V3 settlement line must belong to an open settlement and stay within its source pool'); END;
+
+CREATE TRIGGER trg_referral_v3_settlement_commit_guard
+BEFORE UPDATE OF status ON commission_referral_v3_settlements
+WHEN OLD.status='preparing' AND NEW.status='committed'
+ AND (
+   NEW.committed_at IS NULL
+   OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='vertical'),0)<>NEW.vertical_source_pool_minor
+   OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='horizontal'),0)<>NEW.horizontal_source_pool_minor
+   OR COALESCE((SELECT SUM(CAST(amount_tahawy AS INTEGER)) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='vertical'),0)<>CAST(NEW.vertical_source_pool_tahawy AS INTEGER)
+   OR COALESCE((SELECT SUM(CAST(amount_tahawy AS INTEGER)) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='horizontal'),0)<>CAST(NEW.horizontal_source_pool_tahawy AS INTEGER)
+   OR EXISTS (
+     SELECT 1 FROM commission_referral_v3_pool_transfers t
+     WHERE t.settlement_id=NEW.id
+       AND (t.amount_minor > CASE t.source_mechanism WHEN 'vertical' THEN NEW.vertical_source_pool_minor ELSE NEW.horizontal_source_pool_minor END
+         OR t.amount_tahawy <> CAST(t.amount_tahawy AS INTEGER) || '')
+   )
+ )
+BEGIN SELECT RAISE(ABORT,'V3 settlement commit requires exact source-pool conservation and valid transfer amounts'); END;
+
+CREATE TRIGGER trg_referral_v3_settlement_facts_immutable
+BEFORE UPDATE ON commission_referral_v3_settlements
+WHEN OLD.status<>'preparing' OR NEW.status<>'committed'
+ OR NEW.id IS NOT OLD.id OR NEW.enrollment_id IS NOT OLD.enrollment_id
+ OR NEW.evidence_snapshot_id IS NOT OLD.evidence_snapshot_id
+ OR NEW.allocation_id IS NOT OLD.allocation_id OR NEW.order_id IS NOT OLD.order_id
+ OR NEW.policy_version IS NOT OLD.policy_version OR NEW.currency IS NOT OLD.currency
+ OR NEW.vertical_source_pool_minor IS NOT OLD.vertical_source_pool_minor
+ OR NEW.horizontal_source_pool_minor IS NOT OLD.horizontal_source_pool_minor
+ OR NEW.vertical_source_pool_tahawy IS NOT OLD.vertical_source_pool_tahawy
+ OR NEW.horizontal_source_pool_tahawy IS NOT OLD.horizontal_source_pool_tahawy
+ OR NEW.plan_json IS NOT OLD.plan_json OR NEW.plan_sha256 IS NOT OLD.plan_sha256
+ OR NEW.idempotency_key IS NOT OLD.idempotency_key OR NEW.created_at IS NOT OLD.created_at
+ OR NEW.committed_at IS NULL
+BEGIN SELECT RAISE(ABORT,'V3 settlement header facts are immutable'); END;
+
+CREATE TRIGGER trg_referral_v3_transfer_immutable
+BEFORE UPDATE ON commission_referral_v3_pool_transfers
+BEGIN SELECT RAISE(ABORT,'V3 pool transfer facts are immutable'); END;
+CREATE TRIGGER trg_referral_v3_transfer_no_delete
+BEFORE DELETE ON commission_referral_v3_pool_transfers
+BEGIN SELECT RAISE(ABORT,'V3 pool transfers are append-only'); END;
+CREATE TRIGGER trg_referral_v3_line_immutable
+BEFORE UPDATE ON commission_referral_v3_settlement_lines
+BEGIN SELECT RAISE(ABORT,'V3 settlement line facts are immutable'); END;
+CREATE TRIGGER trg_referral_v3_line_no_delete
+BEFORE DELETE ON commission_referral_v3_settlement_lines
+BEGIN SELECT RAISE(ABORT,'V3 settlement lines are append-only'); END;
+CREATE TRIGGER trg_referral_v3_settlement_no_delete
+BEFORE DELETE ON commission_referral_v3_settlements
+BEGIN SELECT RAISE(ABORT,'V3 settlements are append-only'); END;
