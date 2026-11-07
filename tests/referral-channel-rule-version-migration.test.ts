@@ -396,10 +396,10 @@ test("V3 verified absence of a horizontal merchant route sends only the horizont
 test("V3 TAHAWY settlement conserves bigint pools across the three approved paths", () => {
   const plan = buildReferralV3SettlementPlanTahawy({
     orderEvidence: allPresentV3Evidence({
-    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
       verticalMerchant: ["vm-root", "vm-child"], verticalCustomer: ["vc-root"],
       horizontalMerchant: ["hm-one"],
     }),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolTahawy: 101n,
     horizontalPoolTahawy: 99n,
     verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }, { id: "vm-child", depthFromRoot: 1 }],
@@ -1074,10 +1074,10 @@ test("V3 settlement planner rejects incomplete, duplicate, or misordered benefic
 test("V3 settlement planner rejects a beneficiary equal to the order principal", () => {
   expect(() => buildReferralV3SettlementPlan({
     orderEvidence: allPresentV3Evidence({
-    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
       verticalMerchant: ["v3-merchant"], verticalCustomer: ["v3-customer"],
       horizontalMerchant: ["horizontal-merchant"],
     }),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 10,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
