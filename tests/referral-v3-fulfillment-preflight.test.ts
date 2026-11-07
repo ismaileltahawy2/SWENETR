@@ -269,6 +269,14 @@ test("a same-role verified customer ancestry is retained as its own vertical pat
   expect(result.verticalMerchant.evidence.state).toBe("verified_absent");
   expect(result.verticalCustomer?.evidence.state).toBe("verified_present");
   expect(result.verticalCustomer?.beneficiaryIdsRootToLeaf).toEqual(["parent-user"]);
+  expect(result.verticalCustomer?.edgeFactsRootToLeaf).toEqual([{
+    id: "edge-unverified",
+    parentUserId: "parent-user",
+    childUserId: "customer-buyer",
+    ruleVersion: "referral-tree-v1",
+    parentRoleAtCreation: "customer",
+    childRoleAtCreation: "customer",
+  }]);
   expect(result.horizontalMerchant.evidence.state).toBe("verified_absent");
 });
 
