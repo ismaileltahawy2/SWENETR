@@ -288,3 +288,14 @@ test("V3 atomic composer rejects a zero minor-unit referral source pool",()=>{
     expect(buildReferralV3AtomicFulfillmentBatch(db,input)).toBeNull();
   }finally{sqlite.close();}
 });
+
+
+test("terminal invariant guard capability is not assignable from an arbitrary statement",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const arbitrary=statement(db,"SELECT 1");
+    // @ts-expect-error An arbitrary D1 statement must not satisfy the terminal guard capability.
+    const required:ReferralV3TerminalInvariantGuardStatement=arbitrary;
+    expect(required).toBeDefined();
+  }finally{sqlite.close();}
+});
