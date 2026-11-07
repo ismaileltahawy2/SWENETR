@@ -44,7 +44,7 @@ function createDatabaseBeforeVersionMigration() {
 
 function insertOrder(db: Database, id: string, treeRuleVersion?: string) {
   const fields = Object.keys(SNAPSHOT);
-  const values: unknown[] = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
+  const values: (string | number)[] = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
   const columns = [
     "id", "product_id", "merchant_id", "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
