@@ -3778,3 +3778,11 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [x] Exact-integer comparison correction (`BigInt`, avoiding floating-point quote ordering) and response-hash field-name correction passed CircleCI on diagnostic commit `aea4c28d8963cc7049e8a884cf3029f809a9d9fd`.
 - [ ] The artifact's exact HTML bytes have not yet been independently inspected. A stable production parser, immutable fixture-backed tests, approved freshness policy, and runtime integration remain outstanding. No FX provider/cache/UI/financial integration was enabled.
 
+
+
+### Correction — CBE diagnostic table extraction evidence — 2026-11-07
+
+- [x] Source review found an over-escaped regex in the initial diagnostic table extractor; the earlier green CI results are not evidence of raw-table extraction or row-level validation. The prior claim of a passed live-table parser check is withdrawn.
+- [x] Corrected the extraction regex and enforce the 256 KiB limit by UTF-8 byte length on diagnostic commit `9578a10fcca8fd65d78792b088b0ccfc7f55f9f0`; corrected the digest field label on `eddafd7a7534c33813b566547b9fc448a0ea5ee8`.
+- [ ] Exact-head CircleCI for `eddafd7a7534c33813b566547b9fc448a0ea5ee8` is pending. Do not mark raw table extraction/validation complete until it passes and the artifact is inspected.
+
