@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { buildReferralV3AtomicFulfillmentBatch, type ReferralV3AtomicFulfillmentPlanDb } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
-import type { ReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
-import type { ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
+import { REFERRAL_V3_ENROLLMENT_INSERT_SQL, type ReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
+import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 
 function setup(){
   const sqlite=new Database(":memory:");
@@ -11,27 +11,48 @@ function setup(){
   return {sqlite,db};
 }
 function plans(){
-  const enrollment={
-    sql:"INSERT INTO enrollments VALUES (?)",values:["referral-v3-enrollment:allocation-1"],
-    expected:{
-      id:"referral-v3-enrollment:allocation-1",allocation_id:"allocation-1",order_id:"order-1",
-      policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
-      currency:"EGP",vertical_source_pool_minor:10,horizontal_source_pool_minor:5,
-      vertical_source_pool_tahawy:"100",horizontal_source_pool_tahawy:"50",
-      tree_weighting_rule_version:"registration-tree-v2-parent-double-child",
-      horizontal_referral_rule_version:"horizontal-referral-eligibility-v1",
-      horizontal_eligibility_snapshot_sha256:"a".repeat(64),idempotency_key:"referral-v3-enrollment:allocation-1",
-    },
-  } as unknown as ReferralV3EnrollmentInsertPlan;
-  const evidenceSnapshot={
-    sql:"INSERT INTO evidence_snapshots VALUES (?)",values:["referral-v3-evidence:allocation-1"],
-    expected:{
-      id:"referral-v3-evidence:allocation-1",enrollment_id:"referral-v3-enrollment:allocation-1",allocation_id:"allocation-1",
-      order_id:"order-1",merchant_id:"merchant-1",customer_user_id:"customer-1",
-      policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
-      snapshot_json:"{}",snapshot_sha256:"b".repeat(64),idempotency_key:"referral-v3-evidence:allocation-1",
-    },
-  } as unknown as ReferralV3EvidenceSnapshotInsertPlan;
+  const enrollmentExpected = {
+    id:"referral-v3-enrollment:allocation-1",allocation_id:"allocation-1",order_id:"order-1",
+    policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
+    currency:"EGP",vertical_source_pool_minor:10,horizontal_source_pool_minor:5,
+    vertical_source_pool_tahawy:"100",horizontal_source_pool_tahawy:"50",
+    tree_weighting_rule_version:"registration-tree-v2-parent-double-child",
+    horizontal_referral_rule_version:"horizontal-referral-eligibility-v1",
+    horizontal_eligibility_snapshot_sha256:"a".repeat(64),idempotency_key:"referral-v3-enrollment:allocation-1",
+  };
+  const enrollment = {
+    sql:REFERRAL_V3_ENROLLMENT_INSERT_SQL,
+    values:[
+      enrollmentExpected.id,enrollmentExpected.allocation_id,enrollmentExpected.order_id,
+      enrollmentExpected.policy_version,enrollmentExpected.currency,
+      enrollmentExpected.vertical_source_pool_minor,enrollmentExpected.horizontal_source_pool_minor,
+      enrollmentExpected.vertical_source_pool_tahawy,enrollmentExpected.horizontal_source_pool_tahawy,
+      enrollmentExpected.tree_weighting_rule_version,enrollmentExpected.horizontal_referral_rule_version,
+      enrollmentExpected.horizontal_eligibility_snapshot_sha256,enrollmentExpected.idempotency_key,
+    ],
+    expected:enrollmentExpected,
+  } as ReferralV3EnrollmentInsertPlan;
+  const snapshotJson=JSON.stringify({
+    ruleVersion:"referral-channel-v3-sole-available-mechanism-transfer",
+    orderId:"order-1",merchantId:"merchant-1",customerId:"customer-1",evidence:{},
+  });
+  const evidenceExpected = {
+    id:"referral-v3-evidence:allocation-1",enrollment_id:"referral-v3-enrollment:allocation-1",
+    allocation_id:"allocation-1",order_id:"order-1",merchant_id:"merchant-1",customer_user_id:"customer-1",
+    policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
+    snapshot_json:snapshotJson,snapshot_sha256:"b".repeat(64),
+    idempotency_key:"referral-v3-evidence:allocation-1",
+  };
+  const evidenceSnapshot = {
+    sql:REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL,
+    values:[
+      evidenceExpected.id,evidenceExpected.enrollment_id,evidenceExpected.allocation_id,
+      evidenceExpected.order_id,evidenceExpected.merchant_id,evidenceExpected.customer_user_id,
+      evidenceExpected.policy_version,evidenceExpected.snapshot_json,evidenceExpected.snapshot_sha256,
+      evidenceExpected.idempotency_key,
+    ],
+    expected:evidenceExpected,
+  } as ReferralV3EvidenceSnapshotInsertPlan;
   return {enrollment,evidenceSnapshot};
 }
 function statement(db:ReturnType<typeof setup>["db"],sql:string,values:unknown[]=[]):ReturnType<ReferralV3AtomicFulfillmentPlanDb["prepare"]>{return db.prepare(sql).bind(...values);}
