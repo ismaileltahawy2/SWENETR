@@ -80,6 +80,9 @@ test("role-at-creation snapshots are immutable", () => {
 
     expect(() => db.query("UPDATE referral_tree_edges SET parent_role_at_creation='merchant' WHERE id='new-edge'").run())
       .toThrow(/role-at-creation snapshots are immutable/);
+    db.query("UPDATE users SET role='merchant' WHERE id='new-parent'").run();
+    expect(db.query("SELECT parent_role_at_creation,child_role_at_creation FROM referral_tree_edges WHERE id='new-edge'").get())
+      .toEqual({ parent_role_at_creation: "customer", child_role_at_creation: "customer" });
   } finally {
     db.close();
   }
