@@ -1,0 +1,133 @@
+import { expect, test } from "bun:test";
+import {
+  buildReferralV3SettlementPlan,
+  buildReferralV3SettlementPlanTahawy,
+} from "../src/lib/commerce/referral-v3-settlement-plan";
+import {
+  REGISTRATION_TREE_RULE_V1,
+  REGISTRATION_TREE_RULE_V2,
+} from "../src/lib/commerce/registration-referral-weighting";
+
+const digest = (char: string) => char.repeat(64);
+
+function evidence() {
+  return {
+    orderId: "order-v3",
+    merchantId: "merchant-executor",
+    customerId: "customer-buyer",
+    verticalMerchant: {
+      state: "verified_present" as const,
+      orderId: "order-v3",
+      subjectId: "merchant-executor",
+      source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      evidenceIds: ["merchant-edge-1", "merchant-edge-2", "merchant-edge-3"],
+      beneficiaryIds: ["m-root", "m-middle", "m-nearest"],
+      snapshotDigest: digest("a"),
+      authoritativeComplete: true as const,
+    },
+    verticalCustomer: {
+      state: "verified_present" as const,
+      orderId: "order-v3",
+      subjectId: "customer-buyer",
+      source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+      evidenceIds: ["customer-edge-1", "customer-edge-2", "customer-edge-3"],
+      beneficiaryIds: ["c-root", "c-middle", "c-nearest"],
+      snapshotDigest: digest("b"),
+      authoritativeComplete: true as const,
+    },
+    horizontalMerchant: {
+      state: "verified_present" as const,
+      orderId: "order-v3",
+      subjectId: "merchant-executor",
+      source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+      evidenceIds: ["route-hop-1", "route-hop-2"],
+      beneficiaryIds: ["prior-merchant-a", "prior-merchant-b"],
+      snapshotDigest: digest("c"),
+      authoritativeComplete: true as const,
+    },
+  };
+}
+
+const verticalMerchantRecipients = [
+  { id: "m-root", depthFromRoot: 0 },
+  { id: "m-middle", depthFromRoot: 1 },
+  { id: "m-nearest", depthFromRoot: 2 },
+];
+const verticalCustomerRecipients = [
+  { id: "c-root", depthFromRoot: 0 },
+  { id: "c-middle", depthFromRoot: 1 },
+  { id: "c-nearest", depthFromRoot: 2 },
+];
+const horizontalMerchantRecipients = [
+  { id: "prior-merchant-a" },
+  { id: "prior-merchant-b" },
+];
+
+test("V3 minor settlement uses persisted v2 weights independently on both vertical chains", () => {
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  });
+
+  expect(plan.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V2);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").map((line) => line.amountMinor))
+    .toEqual([200, 100, 50]);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountMinor))
+    .toEqual([200, 100, 50]);
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor))
+    .toEqual([45, 45]);
+  expect(plan.totalAccountedMinor).toBe(790);
+});
+
+test("V3 minor settlement preserves v1 for historical snapshots", () => {
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").map((line) => line.amountMinor))
+    .toEqual([50, 100, 200]);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountMinor))
+    .toEqual([50, 100, 200]);
+});
+
+test("V3 TAHAWY settlement uses exact versioned weights and leaves horizontal shares equal", () => {
+  const plan = buildReferralV3SettlementPlanTahawy({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolTahawy: 700n,
+    horizontalPoolTahawy: 90n,
+  });
+  expect(plan.treeWeightingRuleVersion).toBe(REGISTRATION_TREE_RULE_V2);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").map((line) => line.amountTahawy))
+    .toEqual(["200", "100", "50"]);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountTahawy))
+    .toEqual(["200", "100", "50"]);
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountTahawy))
+    .toEqual(["45", "45"]);
+  expect(plan.totalAccountedTahawy).toBe("790");
+});
+
+test("V3 rejects missing or unknown tree weighting versions before planning", () => {
+  expect(() => buildReferralV3SettlementPlan({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: "unknown" as never,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 700,
+    horizontalPoolMinor: 90,
+  })).toThrow(/known persisted registration tree weighting version/);
+});
