@@ -419,3 +419,10 @@ The reserve predicate was tightened to require exactly one referral-bucket reser
 The terminal guard now exposes a D1-statement-compatible return type, so its result can be passed directly as the composer's `batchGuards.terminalInvariant` without an unsafe production cast. The test adapter is explicitly cast only to represent the in-memory bound-statement harness.
 
 Added the complementary zero-pool case: a zero referral source pool is accepted only when no referral reserve row exists. This prevents zero-value reserve artifacts from being treated as a valid held pool.
+
+
+### Enrollment-time exclusion of legacy V2 referral writers — 2026-11-07
+
+A cross-stage race was identified: migration 0167 blocked legacy V2 settlement/reclassification/reward/surplus writes only after a V3 settlement row existed. Between atomic V3 enrollment/evidence creation and the later V3 settlement-plan write, a legacy V2 worker could therefore consume the same referral pool. Added migration `0168_v3_enrollment_locks_legacy_referral_writers.sql`, which replaces those guards so the exclusion begins as soon as the immutable V3 enrollment exists. It also locks the legacy referral reserve against update/delete from enrollment onward. The V3 settlement writer continues to use its own append-only plan ledger and does not release or reclassify the legacy reserve.
+
+Added a database regression that creates a valid accepted-order V3 enrollment and confirms a legacy referral-reserve release is rejected while the reserve remains `reserved`. This closes the identified V2/V3 handoff window at the schema boundary; V3 is still not wired into the live fulfillment handler.
