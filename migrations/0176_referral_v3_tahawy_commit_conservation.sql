@@ -25,8 +25,8 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN rn ELSE rn+1 END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN pos+1 ELSE 0 END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN CAST((
-           CAST(COALESCE(NULLIF(substr(total,length(total)-pos,1),''),'0') AS INTEGER)
-           + CAST(COALESCE(NULLIF(substr(addend,length(addend)-pos,1),''),'0') AS INTEGER)
+           CASE WHEN pos<length(total) THEN CAST(substr(total,length(total)-pos,1) AS INTEGER) ELSE 0 END
+           + CASE WHEN pos<length(addend) THEN CAST(substr(addend,length(addend)-pos,1) AS INTEGER) ELSE 0 END
            + carry
          )/10 AS INTEGER) ELSE 0 END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN total
@@ -35,8 +35,8 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
            ELSE COALESCE((SELECT amount_tahawy FROM ordered next
              WHERE next.mechanism=calc.mechanism AND next.rn=calc.rn+1),'0') END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN CAST((
-           CAST(COALESCE(NULLIF(substr(total,length(total)-pos,1),''),'0') AS INTEGER)
-           + CAST(COALESCE(NULLIF(substr(addend,length(addend)-pos,1),''),'0') AS INTEGER)
+           CASE WHEN pos<length(total) THEN CAST(substr(total,length(total)-pos,1) AS INTEGER) ELSE 0 END
+           + CASE WHEN pos<length(addend) THEN CAST(substr(addend,length(addend)-pos,1) AS INTEGER) ELSE 0 END
            + carry
          )%10 AS TEXT)||result ELSE '' END,
          n
@@ -58,8 +58,8 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN rn ELSE rn+1 END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN pos+1 ELSE 0 END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN CAST((
-           CAST(COALESCE(NULLIF(substr(total,length(total)-pos,1),''),'0') AS INTEGER)
-           + CAST(COALESCE(NULLIF(substr(addend,length(addend)-pos,1),''),'0') AS INTEGER)
+           CASE WHEN pos<length(total) THEN CAST(substr(total,length(total)-pos,1) AS INTEGER) ELSE 0 END
+           + CASE WHEN pos<length(addend) THEN CAST(substr(addend,length(addend)-pos,1) AS INTEGER) ELSE 0 END
            + carry
          )/10 AS INTEGER) ELSE 0 END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN total
@@ -68,8 +68,8 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
            ELSE COALESCE((SELECT amount_tahawy FROM ordered next
              WHERE next.mechanism=calc.mechanism AND next.rn=calc.rn+1),'0') END,
          CASE WHEN pos<MAX(length(total),length(addend)) OR carry>0 THEN CAST((
-           CAST(COALESCE(NULLIF(substr(total,length(total)-pos,1),''),'0') AS INTEGER)
-           + CAST(COALESCE(NULLIF(substr(addend,length(addend)-pos,1),''),'0') AS INTEGER)
+           CASE WHEN pos<length(total) THEN CAST(substr(total,length(total)-pos,1) AS INTEGER) ELSE 0 END
+           + CASE WHEN pos<length(addend) THEN CAST(substr(addend,length(addend)-pos,1) AS INTEGER) ELSE 0 END
            + carry
          )%10 AS TEXT)||result ELSE '' END,
          n
