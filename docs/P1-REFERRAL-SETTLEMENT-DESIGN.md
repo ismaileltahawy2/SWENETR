@@ -777,3 +777,30 @@ Source audit found that current horizontal attribution maps every prior route-ho
 The current API has no merchant restock operation. It only creates listings with initial stock, reserves stock at order placement, and restores stock on cancellation. A new immutable restock event/stock-episode record is required to reset the entitlement allowance safely. Do not treat cancellation stock restoration as replenishment and do not reuse the route-attempt count.
 
 Next: inspect the full product/order stock mutation schema and migration runner, then design a unique additive inventory episode/entitlement migration on a populated disposable D1 database. No financial writer integration or payout activation in this checkpoint.
+
+
+## 13. Final broad-mechanism transfer amendment — 2026-11-07
+
+**This section is the latest controlling owner-approved broad-mechanism rule for V3 and supersedes the earlier statements in this document that prohibited transfer between the vertical and horizontal mechanisms.** The earlier four-subpath design is also superseded as to horizontal customer attribution: current V3 has exactly three evidence paths—vertical merchant registration ancestry, vertical customer registration ancestry, and horizontal merchant stockout-rescue journey. There is no horizontal-customer reward path.
+
+The existing commission split is unchanged: 50% project, 20% registration-referral tree, 20% transaction referral/reroute, and 10% Association. The two original referral source pools are therefore:
+- Vertical source pool: the immutable `referral_tree_share_minor` / TAHAWY allocation component (20% of commission).
+- Horizontal source pool: the immutable `transaction_referral_share_minor` / TAHAWY allocation component (20% of commission).
+
+The aggregate referral envelope remains 40% of commission. The owner-approved transfer changes only which broad mechanism may receive an absent source pool; it does not change the total commission, split, or source-pool provenance.
+
+| Vertical mechanism evidence | Horizontal mechanism evidence | Required disposition |
+|---|---|---|
+| Verified present | Verified present | Each mechanism receives its own original 20%-of-commission source pool |
+| Verified present | Verified absent | Transfer the complete horizontal source pool to vertical; vertical receives the aggregate 40%-of-commission referral envelope |
+| Verified absent | Verified present | Transfer the complete vertical source pool to horizontal; horizontal receives the aggregate 40%-of-commission referral envelope |
+| Verified absent | Verified absent | Each original source pool remains separately identified in Budget Surplus |
+| Verified present | Unverified | Vertical original pool may be allocated; horizontal original pool remains held |
+| Unverified | Verified present | Horizontal original pool may be allocated; vertical original pool remains held |
+| Verified absent | Unverified | Transfer the absent vertical source pool to horizontal; the combined amount remains held |
+| Unverified | Verified absent | Transfer the absent horizontal source pool to vertical; the combined amount remains held |
+| Unverified | Unverified | Both original source pools remain held separately |
+
+Vertical subpath allocation remains merchant/customer registration ancestry only. If both are verified present, they split the effective vertical pool equally; if one is authoritatively absent, the other receives the complete effective vertical pool; if either is unverified, the effective vertical pool is held. Horizontal rewards remain equal among eligible prior merchants in the persisted stockout route, excluding the final executing merchant. The existing minimum of three fulfilled sales of the exact canonical product remains part of merchant eligibility.
+
+A transfer must be an immutable, separately persisted source-to-destination fact. The settlement ledger must reconcile each original source pool independently to transfer-out plus lines funded from that source, and each destination mechanism to its original pool plus transfer-in. A transfer into an unverified mechanism remains held. The pure V3 minor-unit and TAHAWY planners implement this rule; the live fulfillment writer and V3 financial ledger remain inactive until the populated disposable-D1, atomic evidence, idempotency, concurrency, rollback, reserve read-back, and V1/V2 compatibility acceptance gates pass.
