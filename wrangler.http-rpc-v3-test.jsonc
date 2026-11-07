@@ -21,6 +21,7 @@
   ],
   "vars": {
     "SWENETR_OWNER_USER_ID": "rpc-owner-policy",
-    "SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED": "true"
+    "SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED": "true",
+    "SWENETR_RPC_SYNCHRONIZED_ORDER_ID": "rpc-order-v3-concurrent"
   }
 }
