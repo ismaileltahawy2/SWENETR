@@ -4135,3 +4135,14 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Replaced hardcoded episode IDs with database-generated episode identities in the assertions.
 - [x] Exact-head CircleCI `ci/circleci: verify` passed on `13ee808cc7e16a3e45fac93f960edf0342bead65`.
 - [ ] Still not a populated D1 Worker end-to-end test; actual application concurrency/retry acceptance remains open.
+
+
+### Registration-edge role provenance — migration 0165 — 2026-11-07
+
+- [x] Added nullable immutable `parent_role_at_creation` and `child_role_at_creation` columns; legacy rows remain NULL and are not backfilled with inferred roles.
+- [x] New registration edge creation writes the parent and child role snapshots in the same atomic account/session/edge batch.
+- [x] Added DB insert guards requiring both role snapshots to match the users' roles at edge creation, plus an immutability guard.
+- [x] Updated V3 role ancestry loading to use the immutable snapshots and still require current roles to match, preserving fail-closed behavior on role changes.
+- [x] Added migration tests for legacy NULL preservation, missing/mismatched snapshot rejection, and immutable snapshots; added preflight coverage for legacy edges remaining unverified.
+- [ ] Owner policy on whether a referrer who later changes role should retain attribution under the original role remains unresolved. Current code conservatively marks such ancestry unverified.
+- [ ] Full registration API integration test and V3 populated-D1 settlement acceptance remain open. Active writer remains V2; no financial activation or payout.
