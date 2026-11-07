@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildReferralV3SettlementPersistencePayload } from "../src/lib/commerce/referral-v3-settlement-persistence-payload";
 import { persistReferralV3SettlementPlan } from "../src/lib/commerce/referral-v3-settlement-writer";
+import { enrollAcceptedAllocationInReferralV3 } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { persistReferralV3EvidenceSnapshot } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 
@@ -716,6 +717,30 @@ test("V3 enrollment permits one exact referral reserve insert in the fulfillment
     ).run()).toThrow();
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'").get())
       .toEqual({ count: 1 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("zero minor-unit referral pools stay outside V3 enrollment and its reserve-backed settlement ledger", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.exec("DELETE FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'; UPDATE commission_allocations SET referral_tree_share_minor=0,transaction_referral_share_minor=0,referral_share_minor=0,referral_tree_share_tahawy='0',transaction_referral_share_tahawy='0' WHERE id='allocation-a'");
+    const result = await enrollAcceptedAllocationInReferralV3(createD1Adapter(sqlite), "allocation-a");
+    expect(result).toEqual({ ok: false, reason: "enrollment_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 0 });
+    expect(() => sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+      0,0,"0","0",TREE_RULE,HORIZONTAL_RULE,"a".repeat(64),
+      "referral-v3-enrollment:allocation-a",
+    )).toThrow();
   } finally {
     sqlite.close();
   }
