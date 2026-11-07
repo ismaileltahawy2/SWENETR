@@ -50,7 +50,7 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
     actorId, guardId, snapshotJson, snapshotSha256, policyVersion,
     preflight, decisions,
   } = input;
-  if (![orderId, allocationId, executingMerchantId, canonicalProductId,
+  if (![orderId, allocationId, executingMerchantId,
     actorId, guardId, snapshotJson, snapshotSha256, policyVersion].every(clean)
     || !/^[0-9a-f]{64}$/.test(snapshotSha256)
     || policyVersion !== "horizontal-referral-eligibility-v1"
@@ -92,6 +92,7 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
       || !clean(decision.canonicalProductId) || decision.canonicalProductId !== canonicalProductId
       || !Number.isSafeInteger(decision.priorFulfilledSales) || decision.priorFulfilledSales < 0
       || !Number.isSafeInteger(decision.stockAtDecision) || decision.stockAtDecision < 0
+      || !(decision.stockoutEpisodeId === null || clean(decision.stockoutEpisodeId))
       || !Number.isSafeInteger(decision.entitlementCountBefore)
       || decision.entitlementCountBefore < 0 || decision.entitlementCountBefore > 3
       || !Number.isSafeInteger(decision.entitlementSequence ?? 0)
