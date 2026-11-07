@@ -689,6 +689,19 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     expect(sqlite.query("SELECT id FROM commission_referral_v3_evidence_snapshots WHERE allocation_id='allocation-a'").get())
       .toEqual({ id: "referral-v3-evidence:allocation-a" });
 
+    // Enrollment is the exclusive ownership boundary: legacy V2 referral writers
+    // must not consume this allocation after the atomic V3 batch commits.
+    expect(() => sqlite.query(
+      "INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy-settlement','allocation-a')",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-tree-reward','allocation-a')",
+    ).run()).toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 0 });
+
     const [settlementA, settlementB] = await Promise.all([
       prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
       prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
