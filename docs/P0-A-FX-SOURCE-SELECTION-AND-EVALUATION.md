@@ -373,8 +373,22 @@ The owner selected the Central Bank of Egypt (CBE) as SWENETR's preferred source
 - Do not assume that a public webpage is a supported API. No scraping, automated ingestion, caching, public redistribution, or commercial display is authorized until the exact access method and reuse rights are confirmed in writing or cleared by qualified counsel.
 - No CBE endpoint, scraper, worker, API client, credential, provider registry entry, quote cache, schema/migration, customer preference, or runtime path is activated by this decision. No FX-derived value may enter product price, checkout, orders, commissions, reporting, reserves, wallets, settlement, or payouts.
 
-**Evidence and unresolved gates:** the IMF's CBE metadata describes the official series as based on the simple average of the interbank rate, indicative for other entities, published on the CBE website once each business day around 2:00 p.m. Cairo time; it separately describes average client rates as reference/guidance and notes that some other-currency values are derived through USD. These are useful methodological facts, not a licence or API guarantee. CBE's own disclaimer remains the governing first-party terms reference for reuse. The precise commercial rights, supported machine-readable access method, buy/sell-side display convention, freshness calendar, and treatment of holidays/revisions remain open.
+**Evidence and unresolved gates:** the IMF's CBE metadata describes the official series as based on the simple average of the interbank rate, indicative for other entities, published on the CBE website once each business day around 2:00 p.m. Cairo time; it separately describes average client rates as reference/guidance and notes that some other-currency values are derived through USD. These are useful methodological facts, not a licence or API guarantee. CBE's own disclaimer remains the governing first-party terms reference for reuse. The precise commercial rights, supported machine-readable access method, freshness calendar, and treatment of holidays/revisions remain open. The directional buy/sell convention was subsequently resolved by the owner: use CBE Buy for foreign-currency-to-EGP display and CBE Sell for EGP-to-foreign-currency display.
 
 References: CBE official rates https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; CBE average client rates https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates ; CBE disclaimer https://www.cbe.org.eg/en/disclaimer ; IMF CBE exchange-rate metadata https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
 
 This is an owner-directed source preference and documentation-only decision. It is not production approval or legal clearance. Existing EGP-only product/order guards and all FX financial boundaries remain unchanged.
+
+
+## Directional buy/sell selection — owner clarification — 2026-11-07
+
+The owner clarified that the applicable CBE side is selected from the **direction of the displayed conversion**, not by using one fixed side for every direction:
+
+- Foreign currency → EGP (for example USD → EGP): use the CBE **Buy** quote for that foreign currency, expressed as EGP per one unit of foreign currency (respect the CBE unit convention for currencies quoted per 100 units).
+- EGP → foreign currency (for example EGP → USD): use the CBE **Sell** quote for that foreign currency, expressed as EGP per one unit (or the published per-100-unit convention).
+
+For product display, determine direction from the product's stored/original price currency to the customer's explicitly selected display currency. Thus a USD-priced product displayed in EGP uses Buy; an EGP-priced product displayed in USD uses Sell. Do not invert the quote and do not calculate a synthetic midpoint. For a currency other than EGP, use only a direct pair actually published by the approved source; CBE's EGP table does not authorize arbitrary non-EGP pairs or cross-rates. If no direct eligible quote exists, show original price and currency only.
+
+This directional rule governs indicative display only. It does not authorize FX in checkout, order snapshots, commissions, reports, wallets, reserves, settlement, or payouts. Commercial reuse rights and a verified permitted access method remain blocking gates; no automated ingestion or runtime conversion is activated.
+
+CBE labels its table columns Buy and Sell and expresses rates as EGP against foreign-currency units; the IMF metadata describes the CBE series and its publication/methodology. The source's own published values and units must be preserved verbatim. References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
