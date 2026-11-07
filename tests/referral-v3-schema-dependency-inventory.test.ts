@@ -85,6 +85,8 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_horizontal_referral_eligibility_decision_insert_guard",
       "trg_horizontal_referral_eligibility_decision_no_update",
       "trg_horizontal_referral_eligibility_decision_no_delete",
+      "trg_referral_tree_edge_role_snapshot_insert_guard",
+      "trg_referral_tree_edge_role_snapshot_immutable",
     ]) expect(triggers.has(name)).toBe(true);
 
     for (const name of [
@@ -93,6 +95,13 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "idx_horizontal_referral_eligibility_episode_count",
       "idx_horizontal_referral_eligibility_order",
     ]) expect(indexes.has(name)).toBe(true);
+
+    const referralEdgeColumns = new Set(
+      (db.query("PRAGMA table_info(referral_tree_edges)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    expect(referralEdgeColumns.has("parent_role_at_creation")).toBe(true);
+    expect(referralEdgeColumns.has("child_role_at_creation")).toBe(true);
 
     const allocationColumns = new Set(
       (db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name: string }>)
