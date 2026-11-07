@@ -201,6 +201,9 @@ test("V3 enrollment blocks a legacy referral reserve being moved into an enrolle
     sqlite.query(
       "INSERT INTO commission_allocations SELECT 'allocation-b','order-b',status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256 FROM commission_allocations WHERE id='allocation-a'",
     ).run();
+    sqlite.query(
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('referral-reserve-a','allocation-a','referral',200,'held_for_review','reserved')",
+    ).run();
     sqlite.query("UPDATE commission_reserves SET allocation_id='allocation-b' WHERE allocation_id='allocation-a' AND bucket_key='referral'").run();
     sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
       id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
