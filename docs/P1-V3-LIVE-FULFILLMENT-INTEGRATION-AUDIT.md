@@ -629,3 +629,11 @@ The planner is covered by the route-present multi-hop SQLite atomic integration.
 Extracted the V3 activation predicate and added a regression proving that absent, null, boolean, uppercase, numeric, and other truthy-looking values all keep V3 disabled; only the exact string `"true"` opts in. Added a planner failure-path test that simulates an unavailable authoritative D1 evidence source and confirms the V3 batch planner returns no batch rather than treating the missing evidence as verified absence or falling back silently.
 
 CircleCI `ci/circleci: verify` passed on exact source head `c5d532810b26cca8b1fdcc82a4368e4c92ac03bd`. The V3 binding remains optional and was not set or changed in any Worker environment.
+
+### V3 source pools now derive from both vertical subpaths, not the legacy customer-only preflight — 2026-11-07
+
+A handler review found a source-pool attribution edge case: the legacy V2 channel preflight marks the broad vertical path available from the customer's registration ancestry alone. Reusing those already-adjusted pools for V3 could move the entire vertical 20% into the horizontal pool when the customer path is absent, even if the merchant's own vertical registration path is present. That would starve the merchant vertical subpath.
+
+The V3 opt-in branch now loads the merchant ancestry, customer ancestry, and horizontal route preflights once, resolves the two broad mechanism pools from all three evidence states using the V3 mechanism resolver, and passes those same preflight results into the atomic planner/guards. It preserves the full source-pool total in both minor units and TAHAWY. The legacy V2 branch continues to use its original customer-only channel allocation. Added a regression comparing the old V2 result with the V3 merchant-only vertical result: V2 would place the combined 40% in horizontal, while V3 correctly retains the vertical 20% and horizontal 20% when the merchant vertical path and horizontal path are present but the customer vertical path is absent.
+
+CircleCI `ci/circleci: verify` passed on exact source head `f543a8c45d6810a7fd196adb42f6aff53cd0e553`. The V3 activation binding remains unset/default-off.
