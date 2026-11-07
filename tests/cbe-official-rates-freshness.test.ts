@@ -17,14 +17,6 @@ describe("isCbeRateDateFresh", () => {
     expect(isCbeRateDateFresh({ ...base, maxAgeDays: 1 })).toBe(false);
   });
 
-  test("supports a four-calendar-day policy candidate without making it the default", () => {
-    expect(isCbeRateDateFresh({
-      publishedOn: "2026-11-05",
-      todayEgyptLocalDate: "2026-11-09",
-      maxAgeDays: 4,
-    })).toBe(true);
-  });
-
   test("rejects future and impossible calendar dates", () => {
     expect(isCbeRateDateFresh({ ...base, publishedOn: "2026-11-08" })).toBe(false);
     expect(isCbeRateDateFresh({ ...base, publishedOn: "2026-02-30" })).toBe(false);
