@@ -6,6 +6,7 @@ import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-
 import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
 import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
+import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -325,7 +326,93 @@ test("V3 fulfillment settlement resolves verified vertical beneficiaries and rec
         ('merchant-edge','merchant-b','merchant-a','verified',?,'merchant','merchant'),
         ('customer-edge','customer-b','customer-a','verified',?,'customer','customer')
     `).run(TREE_RULE, TREE_RULE);
+    const routePreflight = await loadReferralV3HorizontalMerchantPreflight(
+      createD1Adapter(sqlite) as never, "order-a", "merchant-a",
+    );
+    expect(routePreflight.evidence.state).toBe("verified_present");
+    const routeEligibilityEvidenceIds = ["eligibility-1", "eligibility-2"];
+    const expectedHorizontal = await buildReferralV3HorizontalMerchantEvidence({
+      state: "verified_present",
+      orderId: "order-a",
+      allocationId: "allocation-a",
+      executingMerchantId: "merchant-a",
+      journeyId: routePreflight.journeyId!,
+      resolutionPolicyVersion: "route-policy-v1",
+      pathSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      queryEvidenceId: "stockout-route-preflight:order-a",
+      sessionOrderId: "order-a",
+      sessionStatus: "fulfilled",
+      sessionStartingRouteId: routePreflight.hops[0]!.routeId,
+      sessionTerminalHopId: routePreflight.hops[routePreflight.hops.length - 1]!.hopId,
+      intentId: "intent-1",
+      intentRouteId: routePreflight.hops[routePreflight.hops.length - 1]!.routeId,
+      intentSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      fulfilledEvidenceRouteId: routePreflight.hops[routePreflight.hops.length - 1]!.routeId,
+      fulfilledEvidenceRouteIntentId: "intent-1",
+      fulfilledEvidenceTerminalHopId: routePreflight.hops[routePreflight.hops.length - 1]!.hopId,
+      orderProductId: "product-executor",
+      orderCanonicalProductId: "canonical-product",
+      routeIntentCount: 1,
+      journeyCount: 1,
+      fulfilledEvidenceId: "fulfilled-evidence-1",
+      fulfilledEvidenceOrderId: "order-a",
+      fulfilledEvidenceAllocationId: "allocation-a",
+      fulfilledEvidenceJourneyId: "journey-1",
+      fulfilledEvidenceSnapshotSha256: routePreflight.pathSnapshotSha256!,
+      fulfilledEventCount: 1,
+      fulfilledEventId: "event-fulfilled",
+      hops: routePreflight.hops,
+      eligibilitySnapshotSha256: eligibilityDigest,
+      eligibilityEvidenceIds: routeEligibilityEvidenceIds,
+      eligibleRecipientIds: ["merchant-b", "merchant-c"],
+    });
+    const merchantAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
+      createD1Adapter(sqlite) as never, "order-a", "merchant-a", "merchant",
+    );
+    const customerAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
+      createD1Adapter(sqlite) as never, "order-a", "customer-a", "customer",
+    );
+    const plannedSnapshot = validateReferralV3OrderEvidence({
+      orderId: "order-a",
+      merchantId: "merchant-a",
+      customerId: "customer-a",
+      verticalMerchant: {
+        ...merchantAncestry.evidence,
+        source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+      },
+      verticalCustomer: {
+        ...customerAncestry.evidence,
+        source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+      },
+      horizontalMerchant: expectedHorizontal.evidence,
+    });
+    const plannedSnapshotDigest = await digestReferralV3OrderEvidenceSnapshot(plannedSnapshot);
+    const plannedEvidenceInsert = await buildReferralV3EvidenceSnapshotInsertPlan(
+      "referral-v3-enrollment:allocation-a",
+      {
+        status: "resolved", orderId: "order-a", allocationId: "allocation-a",
+        merchantId: "merchant-a", customerId: "customer-a",
+        snapshot: plannedSnapshot, snapshotDigest: plannedSnapshotDigest,
+      },
+    );
+    expect(plannedEvidenceInsert).not.toBeNull();
+    if (!plannedEvidenceInsert) throw new Error("Expected route-present evidence to be plannable before fulfillment");
+
     sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+    sqlite.query("UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE id='journey-1'").run();
+    sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-fulfilled','order-a','journey-1','order_pending','fulfilled')").run();
+    sqlite.query(`
+      INSERT INTO stockout_route_fulfilled_evidence(
+        id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256
+      ) VALUES ('fulfilled-evidence-1','order-a','allocation-a','journey-1','route-2','intent-1','hop-2',?)
+    `).run(pathDigest);
+    const persistedHorizontal = await loadReferralV3HorizontalMerchantEvidence(
+      createD1Adapter(sqlite) as never, "order-a", "allocation-a", "merchant-a",
+    );
+    expect(persistedHorizontal.evidence).toEqual(expectedHorizontal.evidence);
+    await createD1Adapter(sqlite).batch([
+      createD1Adapter(sqlite).prepare(plannedEvidenceInsert.sql).bind(...plannedEvidenceInsert.values),
+    ]);
 
     const result = await prepareReferralV3FulfillmentSettlement(
       createD1Adapter(sqlite) as never,
@@ -851,7 +938,7 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       INSERT INTO stockout_route_chain_sessions(
         id,order_id,status,starting_route_id,terminal_hop_id,resolution_policy_version,
         path_snapshot_sha256,path_snapshot_json
-      ) VALUES ('journey-1','order-a','fulfilled','route-1','hop-2','route-policy-v1',?,?)
+      ) VALUES ('journey-1','order-a','order_pending','route-1','hop-2','route-policy-v1',?,?)
     `).run(pathDigest, pathSnapshotJson);
     sqlite.query(`
       INSERT INTO stockout_route_order_intents(
@@ -875,12 +962,8 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
         hop.canonicalProductId,hop.manufacturingYear,hop.routeStatus,
       );
     }
-    sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,to_status) VALUES ('event-fulfilled','order-a','journey-1','fulfilled')").run();
-    sqlite.query(`
-      INSERT INTO stockout_route_fulfilled_evidence(
-        id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256
-      ) VALUES ('fulfilled-evidence-1','order-a','allocation-a','journey-1','route-2','intent-1','hop-2',?)
-    `).run(pathDigest);
+    sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-resolved',NULL,'journey-1',NULL,'resolved')").run();
+    sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-order-pending','order-a','journey-1','resolved','order_pending')").run();
     for (let index = 0; index < decisions.length; index += 1) {
       const decision = decisions[index]!;
       sqlite.query(`
