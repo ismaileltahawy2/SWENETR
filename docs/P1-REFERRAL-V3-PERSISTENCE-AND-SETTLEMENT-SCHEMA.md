@@ -270,4 +270,6 @@ This is still read-only evidence integration. The active fulfillment writer rema
 
 The read-only V3 horizontal evidence reader now also rejects malformed persisted bounds: negative or unsafe stock/sales counts, entitlement counts outside 0–3, non-zero episode entitlement counts without an active episode, malformed decision identities, and inconsistent eligibility/sequence fields. Added an explicit regression case proving that a present route with a missing persisted eligibility-decision row remains unverified rather than paying the route participant or becoming verified absence.
 
-Exact code/test head `08e698552c35bce93d25df3d8ab085fc3e6e05f9` passed CircleCI `ci/circleci: verify`. This remains evidence-reader coverage only; live V3 settlement is not activated.
+The reader also binds the allocation eligibility snapshot's canonical product identity to the exact fulfilled order's canonical product, including the no-route/empty-decision case. A snapshot for a different product remains unverified.
+
+Exact code/test head `9319473f52af24f64420add7e1df999f4008dc41` passed CircleCI `ci/circleci: verify`. This remains evidence-reader coverage only; live V3 settlement is not activated.
