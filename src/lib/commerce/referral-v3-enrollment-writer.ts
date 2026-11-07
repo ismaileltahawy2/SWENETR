@@ -82,6 +82,7 @@ export function buildReferralV3EnrollmentInsertPlan(
     || !Number.isSafeInteger(expected.vertical_source_pool_minor) || expected.vertical_source_pool_minor < 0
     || !Number.isSafeInteger(expected.horizontal_source_pool_minor) || expected.horizontal_source_pool_minor < 0
     || !Number.isSafeInteger(expected.vertical_source_pool_minor + expected.horizontal_source_pool_minor)
+    || expected.vertical_source_pool_minor + expected.horizontal_source_pool_minor <= 0
     || !canonicalTahawy(expected.vertical_source_pool_tahawy)
     || !canonicalTahawy(expected.horizontal_source_pool_tahawy)
     || (expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V1
@@ -135,7 +136,7 @@ export async function enrollAcceptedAllocationInReferralV3(
       || !/^[A-Z]{3}$/.test(row.currency)
       || !Number.isSafeInteger(row.vertical_minor) || row.vertical_minor < 0
       || !Number.isSafeInteger(row.horizontal_minor) || row.horizontal_minor < 0
-      || !Number.isSafeInteger(row.referral_minor)
+      || !Number.isSafeInteger(row.referral_minor) || row.referral_minor <= 0
       || row.vertical_minor + row.horizontal_minor !== row.referral_minor
       || !Number.isSafeInteger(row.vertical_minor + row.horizontal_minor)
       || !canonicalTahawy(row.vertical_tahawy) || !canonicalTahawy(row.horizontal_tahawy)
