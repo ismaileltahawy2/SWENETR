@@ -144,23 +144,33 @@ try {
     throw new Error("Bounded raw CBE table capture is missing or exceeds 256 KiB; refusing to mark the diagnostic complete.");
   }
   const table = validateOfficialRateTable(rawTableHtml);
-  const publicationDate = report.publicationDateCandidates?.find((value) => /^\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}$/.test(value));
-  if (!publicationDate) {
-    throw new Error("No explicit English publication date candidate was found in the raw CBE response.");
+  const snapshot = report.parsedSnapshot;
+  if (report.parserValidated !== true || !snapshot || snapshot.rowCount !== 18 || snapshot.rates?.length !== 18) {
+    throw new Error("The strict CBE parser did not validate the live response in Workerd: " + JSON.stringify(report.parserError));
+  }
+  const parsedRows = snapshot.rates.map((rate) => ({
+    currency: rate.currencyName,
+    buy: rate.buyEgpPerQuoteUnit,
+    sell: rate.sellEgpPerQuoteUnit,
+    quoteUnits: rate.quoteUnits,
+  }));
+  if (JSON.stringify(parsedRows) !== JSON.stringify(table.quotes)) {
+    throw new Error("Workerd parser output differs from the independent diagnostic table assertions.");
   }
   const validated = {
     diagnosticOnly: true,
     source: "CBE Official Exchange Rates",
-    publicationDate,
+    publicationDate: snapshot.publishedOn,
     headers: table.headers,
     rowCount: table.rowCount,
     quotes: table.quotes,
-    parserValidated: false,
+    parserValidated: true,
+    parserRuntime: "local-workerd",
     responseTextSha256: report.bodySha256,
   };
   await writeFile("test-results/cbe-official-page.parsed.json", `${JSON.stringify(validated, null, 2)}\n`);
   process.stdout.write(serialized);
-  process.stdout.write(`${JSON.stringify({ rawTableValidation: "passed", publicationDate, rowCount: table.rowCount, currencies: table.quotes.map((quote) => quote.currency) }, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify({ rawTableValidation: "passed", workerdParserValidation: "passed", publicationDate: snapshot.publishedOn, rowCount: table.rowCount, currencies: table.quotes.map((quote) => quote.currency) }, null, 2)}\n`);
 
   const acceptable = report.originOk === true
     && report.finalHostIsCbe === true
@@ -171,7 +181,10 @@ try {
     && report.hasBuyHeader === true
     && report.hasSellHeader === true
     && report.hasOfficialSeriesLabel === true
-    && report.hasAverageMarketSeriesLabel === false;
+    && report.hasAverageMarketSeriesLabel === false
+    && report.parserValidated === true
+    && report.parsedSnapshot?.sourceSeries === "cbe-official-exchange-rates"
+    && report.parsedSnapshot?.rowCount === 18;
   if (!acceptable) {
     process.exitCode = 1;
     process.stderr.write("CBE direct GET did not satisfy the basic official-page transport checks. No parser/provider was enabled.\n");
