@@ -111,12 +111,12 @@ function createD1Adapter(sqlite: Database, options: { loseAcknowledgement?: bool
   return adapter as unknown as Parameters<typeof persistReferralV3SettlementPlan>[0];
 }
 
-async function createPayload() {
+async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
   return buildReferralV3SettlementPersistencePayload({
     settlementId: "settlement-a", enrollmentId: "enrollment-a",
     evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
     reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
-    currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
+    currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion,
     minorPools: { vertical: 100, horizontal: 100 },
     tahawyPools: { vertical: 1000n, horizontal: 1000n },
     minorPlan: {
@@ -331,4 +331,11 @@ test("V3 evidence snapshot writer resolves a lost insert acknowledgement by exac
   } finally {
     sqlite.close();
   }
+});
+
+
+test("V3 persistence payload rejects unknown registration weighting rule versions", async () => {
+  await expect(createPayload("registration-tree-unknown")).rejects.toThrow(
+    /not bound to one conserved order plan/,
+  );
 });
