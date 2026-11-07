@@ -1,0 +1,218 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const aggregationMigration = new URL("../migrations/0072_tahawy_aggregation_book.sql", import.meta.url).pathname;
+const v3SourceMigration = new URL("../migrations/0171_tahawy_aggregation_v3_settlement_line_sources.sql", import.meta.url).pathname;
+
+function database() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys=ON");
+  db.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE exchange_rate_snapshots (
+      id TEXT PRIMARY KEY, source_currency TEXT, rate_source TEXT, effective_at TEXT
+    );
+    CREATE TABLE orders (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+    CREATE TABLE referral_tree_rewards (
+      id TEXT PRIMARY KEY, beneficiary_user_id TEXT, amount_tahawy TEXT, currency TEXT,
+      amount_minor INTEGER, status TEXT, order_id TEXT
+    );
+    CREATE TABLE association_reward_tahawy (
+      id TEXT PRIMARY KEY, merchant_id TEXT, amount_tahawy TEXT, currency TEXT,
+      status TEXT, order_id TEXT, allocation_id TEXT
+    );
+    CREATE TABLE association_pool_rewards (
+      id TEXT PRIMARY KEY, allocation_id TEXT, order_id TEXT, merchant_id TEXT,
+      currency TEXT, amount_minor INTEGER
+    );
+    CREATE TABLE commission_reserves (
+      id TEXT PRIMARY KEY, allocation_id TEXT, bucket_key TEXT, reason TEXT,
+      status TEXT, amount_minor INTEGER
+    );
+    CREATE TABLE commission_referral_v3_settlements (
+      id TEXT PRIMARY KEY, allocation_id TEXT, order_id TEXT, currency TEXT,
+      reserve_id TEXT, status TEXT, vertical_source_pool_minor INTEGER,
+      horizontal_source_pool_minor INTEGER
+    );
+    CREATE TABLE commission_referral_v3_settlement_lines (
+      id TEXT PRIMARY KEY, settlement_id TEXT, recipient_id TEXT,
+      disposition TEXT, subpath TEXT, amount_tahawy TEXT, amount_minor INTEGER
+    );
+  `);
+  db.exec(readFileSync(aggregationMigration, "utf8"));
+  db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b')").run();
+  // Historical claims must survive the table rebuild unchanged.
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+      amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+      choice_confirmed_at,choice_policy_version,idempotency_key
+    ) VALUES ('historical-claim','recipient-a','claim','swenetr_threshold',
+      'referral_tree_reward','legacy-reward','900','90','EGP',2,
+      '2026-10-01T00:00:00Z','tahawy-aggregation-choice-v1','historical-key')
+  `).run();
+  db.exec(readFileSync(v3SourceMigration, "utf8"));
+  return db;
+}
+
+function seedV3Source(db: Database, overrides: {
+  recipientId?: string;
+  amountTahawy?: string;
+  amountMinor?: number;
+  currency?: string;
+  orderStatus?: string;
+  settlementStatus?: string;
+  reserveStatus?: string;
+  disposition?: string;
+  subpath?: string;
+} = {}) {
+  const values = {
+    recipientId: "recipient-a",
+    amountTahawy: "1250",
+    amountMinor: 250,
+    currency: "EGP",
+    orderStatus: "fulfilled",
+    settlementStatus: "committed",
+    reserveStatus: "reserved",
+    disposition: "reward",
+    subpath: "horizontal_merchant",
+    ...overrides,
+  };
+  db.query("INSERT INTO orders(id,status) VALUES ('order-v3',?)").run(values.orderStatus);
+  db.query(`
+    INSERT INTO commission_reserves(id,allocation_id,bucket_key,reason,status,amount_minor)
+    VALUES ('reserve-v3','allocation-v3','referral','held_for_review',?,500)
+  `).run(values.reserveStatus);
+  db.query(`
+    INSERT INTO commission_referral_v3_settlements(
+      id,allocation_id,order_id,currency,reserve_id,status,
+      vertical_source_pool_minor,horizontal_source_pool_minor
+    ) VALUES ('settlement-v3','allocation-v3','order-v3',?,'reserve-v3',?,0,500)
+  `).run(values.currency, values.settlementStatus);
+  db.query(`
+    INSERT INTO commission_referral_v3_settlement_lines(
+      id,settlement_id,recipient_id,disposition,subpath,amount_tahawy,amount_minor
+    ) VALUES ('v3-line-horizontal-a','settlement-v3',?,?,?,?,?)
+  `).run(
+    values.recipientId, values.disposition, values.subpath, values.amountTahawy, values.amountMinor,
+  );
+}
+
+function insertClaim(db: Database, overrides: Record<string, string> = {}) {
+  const row = {
+    id: "claim-v3",
+    accountUserId: "recipient-a",
+    sourceId: "v3-line-horizontal-a",
+    amountTahawy: "1250",
+    sourceAmountMinor: "250",
+    currency: "EGP",
+    minorDigits: "2",
+    idempotencyKey: "aggregate:v3-line-horizontal-a",
+    ...overrides,
+  };
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+      amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+      source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+      source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+    ) VALUES (?,?,'claim','swenetr_threshold','referral_v3_settlement_line',?,?,?,?,?,
+      NULL,NULL,NULL,NULL,NULL,'2026-11-08T00:00:00Z','tahawy-aggregation-choice-v1',?,NULL)
+  `).run(
+    row.id, row.accountUserId, row.sourceId, row.amountTahawy,
+    row.sourceAmountMinor, row.currency, Number(row.minorDigits), row.idempotencyKey,
+  );
+}
+
+test("V3 vertical and horizontal reward lines can be claimed into the existing TAHAWY aggregation book", () => {
+  const db = database();
+  try {
+    seedV3Source(db);
+    insertClaim(db);
+    expect(db.query(`
+      SELECT account_user_id,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits
+      FROM tahawy_aggregation_book_entries WHERE id='claim-v3'
+    `).get()).toEqual({
+      account_user_id: "recipient-a",
+      source_entitlement_type: "referral_v3_settlement_line",
+      source_entitlement_id: "v3-line-horizontal-a",
+      amount_tahawy: "1250",
+      source_amount_minor: "250",
+      source_currency: "EGP",
+      source_minor_digits: 2,
+    });
+    expect(db.query("SELECT amount_tahawy,source_entitlement_type FROM tahawy_aggregation_book_entries WHERE id='historical-claim'").get())
+      .toEqual({ amount_tahawy: "900", source_entitlement_type: "referral_tree_reward" });
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='claim'").get())
+      .toEqual({ count: 2 });
+  } finally {
+    db.close();
+  }
+});
+
+test("V3 aggregation claim rejects another account and altered source amounts", () => {
+  for (const overrides of [
+    { accountUserId: "recipient-b" },
+    { amountTahawy: "1251" },
+    { sourceAmountMinor: "251" },
+  ]) {
+    const db = database();
+    try {
+      seedV3Source(db);
+      expect(() => insertClaim(db, overrides)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line'").get())
+        .toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
+
+test("V3 aggregation claim requires a fulfilled committed reward and an unreleased referral reserve", () => {
+  for (const overrides of [
+    { orderStatus: "accepted" },
+    { settlementStatus: "preparing" },
+    { reserveStatus: "released" },
+    { disposition: "budget_surplus" },
+  ]) {
+    const db = database();
+    try {
+      seedV3Source(db, overrides);
+      expect(() => insertClaim(db)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line'").get())
+        .toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
+
+test("V3 aggregation source line is claimable only once and reversal must exactly compensate", () => {
+  const db = database();
+  try {
+    seedV3Source(db);
+    insertClaim(db);
+    expect(() => insertClaim(db, {
+      id: "claim-v3-duplicate",
+      idempotencyKey: "aggregate:v3-line-horizontal-duplicate",
+    })).toThrow();
+
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      )
+      SELECT 'reversal-v3',account_user_id,'reversal',route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,'reverse:v3-line-horizontal-a',id
+      FROM tahawy_aggregation_book_entries WHERE id='claim-v3'
+    `).run();
+    expect(db.query("SELECT entry_kind,compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='reversal-v3'").get())
+      .toEqual({ entry_kind: "reversal", compensates_entry_id: "claim-v3" });
+  } finally {
+    db.close();
+  }
+});
