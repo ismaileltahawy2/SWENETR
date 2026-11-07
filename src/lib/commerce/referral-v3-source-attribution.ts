@@ -142,3 +142,122 @@ export function attributeReferralV3TahawyLineOrigins(
   }
   return result;
 }
+
+
+export type ReferralV3SourceAwareLine = {
+  sourceMechanismMinor: ReferralV3Mechanism;
+  sourceMechanismTahawy: ReferralV3Mechanism;
+  effectiveMechanism: ReferralV3Mechanism;
+  subpath: "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | null;
+  recipientId: string | null;
+  disposition: "reward" | "budget_surplus" | "held";
+  amountMinor: number;
+  amountTahawy: string;
+  depthFromRoot: number | null;
+  idempotencyKey: string;
+};
+
+/**
+ * Materialize independent minor-unit and TAHAWY source-origin projections into
+ * durable rows. The cross-product is necessary because each unit can cross the
+ * original-destination-pool boundary at a different recipient line.
+ */
+export function materializeReferralV3SourceAwareLines(input: {
+  orderId: string;
+  minorLines: readonly (ReferralV3MinorPlanLine & {
+    subpath: ReferralV3SourceAwareLine["subpath"];
+    recipientId: string | null;
+    disposition: ReferralV3SourceAwareLine["disposition"];
+    depthFromRoot: number | null;
+  })[];
+  tahawyLines: readonly (ReferralV3TahawyPlanLine & {
+    subpath: ReferralV3SourceAwareLine["subpath"];
+    recipientId: string | null;
+    disposition: ReferralV3SourceAwareLine["disposition"];
+    depthFromRoot: number | null;
+  })[];
+  minorPools: { vertical: number; horizontal: number };
+  tahawyPools: { vertical: bigint; horizontal: bigint };
+  minorTransfer: ReferralV3TransferMinor;
+  tahawyTransfer: ReferralV3TransferTahawy;
+}): ReferralV3SourceAwareLine[] {
+  if (!input.orderId || input.orderId.trim() !== input.orderId) {
+    throw new TypeError("V3 source-aware lines require a canonical order identity");
+  }
+  const semanticKey = (line: {
+    mechanism: ReferralV3Mechanism;
+    subpath: ReferralV3SourceAwareLine["subpath"];
+    recipientId: string | null;
+    disposition: ReferralV3SourceAwareLine["disposition"];
+    depthFromRoot: number | null;
+  }) => JSON.stringify([
+    line.mechanism, line.subpath, line.recipientId, line.disposition, line.depthFromRoot,
+  ]);
+  const minorByKey = new Map<string, { line: typeof input.minorLines[number]; index: number }>();
+  const tahawyByKey = new Map<string, { line: typeof input.tahawyLines[number]; index: number }>();
+  input.minorLines.forEach((line, index) => {
+    const key = semanticKey(line);
+    if (minorByKey.has(key)) throw new TypeError("V3 minor plan contains duplicate semantic settlement lines");
+    minorByKey.set(key, { line, index });
+  });
+  input.tahawyLines.forEach((line, index) => {
+    const key = semanticKey(line);
+    if (tahawyByKey.has(key)) throw new TypeError("V3 TAHAWY plan contains duplicate semantic settlement lines");
+    tahawyByKey.set(key, { line, index });
+  });
+  const keys = [...new Set([...minorByKey.keys(), ...tahawyByKey.keys()])];
+  const result: ReferralV3SourceAwareLine[] = [];
+  for (const key of keys) {
+    const minorEntry = minorByKey.get(key);
+    const tahawyEntry = tahawyByKey.get(key);
+    const template = minorEntry?.line ?? tahawyEntry!.line;
+    const minorAmount = minorEntry?.line.amountMinor ?? 0;
+    const tahawyAmount = tahawyEntry?.line.amountTahawy ?? "0";
+    const minorOrigins = minorEntry
+      ? attributeReferralV3MinorLineOrigins([minorEntry.line], input.minorPools, input.minorTransfer)
+          .map((origin) => ({ source: origin.sourceMechanism, amount: origin.amountMinor }))
+      : [{ source: template.mechanism, amount: 0 }];
+    const tahawyOrigins = tahawyEntry
+      ? attributeReferralV3TahawyLineOrigins([tahawyEntry.line], input.tahawyPools, input.tahawyTransfer)
+          .map((origin) => ({ source: origin.sourceMechanism, amount: origin.amountTahawy }))
+      : [{ source: template.mechanism, amount: "0" }];
+    for (let minorIndex = 0; minorIndex < minorOrigins.length; minorIndex += 1) {
+      for (let tahawyIndex = 0; tahawyIndex < tahawyOrigins.length; tahawyIndex += 1) {
+        const minorOrigin = minorOrigins[minorIndex];
+        const tahawyOrigin = tahawyOrigins[tahawyIndex];
+        if (!minorOrigin || !tahawyOrigin) continue;
+        if (minorOrigin.amount === 0 && tahawyOrigin.amount === "0") continue;
+        const identity = [
+          input.orderId, key, minorOrigin.source, tahawyOrigin.source, minorIndex, tahawyIndex,
+        ].join(":");
+        result.push({
+          sourceMechanismMinor: minorOrigin.source,
+          sourceMechanismTahawy: tahawyOrigin.source,
+          effectiveMechanism: template.mechanism,
+          subpath: template.subpath,
+          recipientId: template.recipientId,
+          disposition: template.disposition,
+          amountMinor: minorOrigin.amount,
+          amountTahawy: tahawyOrigin.amount,
+          depthFromRoot: template.depthFromRoot,
+          idempotencyKey: `referral-v3-line:${identity}`,
+        });
+      }
+    }
+    if (!minorEntry && minorAmount !== 0) throw new Error("unreachable minor source projection");
+    if (!tahawyEntry && tahawyAmount !== "0") throw new Error("unreachable TAHAWY source projection");
+  }
+  const minorTotals = {
+    vertical: result.filter((line) => line.sourceMechanismMinor === "vertical").reduce((sum, line) => sum + line.amountMinor, 0),
+    horizontal: result.filter((line) => line.sourceMechanismMinor === "horizontal").reduce((sum, line) => sum + line.amountMinor, 0),
+  };
+  const tahawyTotals = {
+    vertical: result.filter((line) => line.sourceMechanismTahawy === "vertical").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n),
+    horizontal: result.filter((line) => line.sourceMechanismTahawy === "horizontal").reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n),
+  };
+  if (minorTotals.vertical !== input.minorPools.vertical || minorTotals.horizontal !== input.minorPools.horizontal
+    || tahawyTotals.vertical !== input.tahawyPools.vertical || tahawyTotals.horizontal !== input.tahawyPools.horizontal) {
+    throw new Error("V3 source-aware settlement rows do not conserve all four original source pools");
+  }
+  return result;
+}
