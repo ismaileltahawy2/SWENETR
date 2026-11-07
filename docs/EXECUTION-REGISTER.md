@@ -4213,3 +4213,14 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Both minor-unit and TAHAWY planners are checked for full-envelope conservation across all 27 combinations and exact transfer direction/amount.
 - [x] Exact test head `316308e9a450b8a7c82d647c3bc6d664c81a0bda` passed CircleCI `ci/circleci: verify`.
 - [ ] Durable V3 evidence snapshots, source-origin transfer ledger, settlement writer, reserve reconciliation, populated disposable-D1 integration, and activation gates remain open.
+
+
+### V3 opt-in enrollment and immutable evidence schema — 2026-11-07
+
+- [x] Added migration `0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql` as an additive extension; the existing `commission_allocations` table was not rebuilt or renamed.
+- [x] New V3 enrollment is only accepted while the exact order is accepted and its allocation is pending; source pools, currency, tree weighting, horizontal eligibility version, and eligibility snapshot digest must match the immutable allocation.
+- [x] Legacy/already fulfilled allocations cannot be retroactively enrolled.
+- [x] Added immutable evidence snapshot storage bound to the fulfilled order, merchant, customer, enrollment, and V3 policy; database guards require exactly the three approved evidence paths and reject horizontal-customer/unknown paths and malformed state evidence.
+- [x] Added migration tests for valid enrollment/evidence persistence, immutability, retroactive-enrollment rejection, source-pool/hash mismatch, horizontal-customer injection, and malformed unverified evidence.
+- [x] Exact migration/test head `2a6721647c05e75c0589aa2becd5d2f0d218d4dc` passed CircleCI `ci/circleci: verify`, including the full migration-chain dependency inventory.
+- [ ] No live writer creates V3 enrollment yet. V3 pool-transfer ledger, settlement lines, atomic fulfillment integration, reserve reconciliation, populated D1 end-to-end settlement, and payout gates remain open.
