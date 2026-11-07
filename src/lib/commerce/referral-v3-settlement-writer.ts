@@ -23,7 +23,7 @@ type TransferRow = {
 type LineRow = {
   id: string; settlement_id: string; source_mechanism_minor: string;
   source_mechanism_tahawy: string; effective_mechanism: string; subpath: string | null;
-  recipient_id: string | null; disposition: string; amount_minor: number;
+  recipient_id: string | null; disposition: string; disposition_reason: string; amount_minor: number;
   amount_tahawy: string; depth_from_root: number | null; idempotency_key: string;
 };
 
@@ -88,7 +88,11 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || !Number.isSafeInteger(line.amountMinor) || line.amountMinor < 0
     || !isCanonicalInteger(line.amountTahawy)
     || (line.amountMinor === 0 && line.amountTahawy === "0")
-    || !["reward", "budget_surplus", "held"].includes(line.disposition))) {
+    || !["reward", "budget_surplus", "held"].includes(line.disposition)
+    || !["eligible_beneficiary", "verified_absent", "fractional_remainder", "evidence_unverified"].includes(line.dispositionReason)
+    || (line.disposition === "reward" && line.dispositionReason !== "eligible_beneficiary")
+    || (line.disposition === "held" && line.dispositionReason !== "evidence_unverified")
+    || (line.disposition === "budget_surplus" && !["verified_absent", "fractional_remainder"].includes(line.dispositionReason)))) {
     throw new TypeError("V3 settlement line payload is malformed");
   }
   if (new Set(payload.lines.map((line) => line.idempotencyKey)).size !== payload.lines.length) {
@@ -185,7 +189,7 @@ async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3Set
   if (JSON.stringify(transferRows.results ?? []) !== JSON.stringify(expectedTransfers)) return null;
 
   const lineRows = await db.prepare(
-    "SELECT id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,amount_minor,amount_tahawy,depth_from_root,idempotency_key FROM commission_referral_v3_settlement_lines WHERE settlement_id=? ORDER BY id",
+    "SELECT id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,disposition_reason,amount_minor,amount_tahawy,depth_from_root,idempotency_key FROM commission_referral_v3_settlement_lines WHERE settlement_id=? ORDER BY id",
   ).bind(header.id).all<LineRow>();
   const expectedLines = [...payload.lines].sort((a, b) => a.id.localeCompare(b.id)).map((row) => ({
     id: row.id, settlement_id: row.settlementId,
@@ -193,6 +197,7 @@ async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3Set
     source_mechanism_tahawy: row.sourceMechanismTahawy,
     effective_mechanism: row.effectiveMechanism, subpath: row.subpath,
     recipient_id: row.recipientId, disposition: row.disposition,
+    disposition_reason: row.dispositionReason,
     amount_minor: row.amountMinor, amount_tahawy: row.amountTahawy,
     depth_from_root: row.depthFromRoot, idempotency_key: row.idempotencyKey,
   }));
@@ -245,12 +250,12 @@ export async function persistReferralV3SettlementPlan(
       statements.push(db.prepare(`
         INSERT INTO commission_referral_v3_settlement_lines(
           id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,
-          subpath,recipient_id,disposition,amount_minor,amount_tahawy,depth_from_root,idempotency_key
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+          subpath,recipient_id,disposition,disposition_reason,amount_minor,amount_tahawy,depth_from_root,idempotency_key
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
       `).bind(
         line.id, line.settlementId, line.sourceMechanismMinor, line.sourceMechanismTahawy,
         line.effectiveMechanism, line.subpath, line.recipientId, line.disposition,
-        line.amountMinor, line.amountTahawy, line.depthFromRoot, line.idempotencyKey,
+        line.dispositionReason, line.amountMinor, line.amountTahawy, line.depthFromRoot, line.idempotencyKey,
       ));
     }
     statements.push(db.prepare(
