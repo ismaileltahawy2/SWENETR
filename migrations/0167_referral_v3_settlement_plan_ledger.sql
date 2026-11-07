@@ -49,7 +49,7 @@ CREATE TABLE commission_referral_v3_pool_transfers (
   source_mechanism TEXT NOT NULL CHECK(source_mechanism IN ('vertical','horizontal')),
   destination_mechanism TEXT NOT NULL CHECK(destination_mechanism IN ('vertical','horizontal') AND destination_mechanism<>source_mechanism),
   amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0 AND amount_minor<=9007199254740991),
-  amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*'),
+  amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*' AND (amount_tahawy='0' OR substr(amount_tahawy,1,1)<>'0')),
   idempotency_key TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   UNIQUE(settlement_id,source_mechanism),
@@ -64,8 +64,8 @@ CREATE TABLE commission_referral_v3_settlement_lines (
   subpath TEXT CHECK(subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') OR subpath IS NULL),
   recipient_id TEXT REFERENCES users(id),
   disposition TEXT NOT NULL CHECK(disposition IN ('reward','budget_surplus','held')),
-  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>=0 AND amount_minor<=9007199254740991),
-  amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*'),
+  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0 AND amount_minor<=9007199254740991),
+  amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*' AND (amount_tahawy='0' OR substr(amount_tahawy,1,1)<>'0')),
   depth_from_root INTEGER CHECK(depth_from_root IS NULL OR depth_from_root BETWEEN 0 AND 64),
   idempotency_key TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
@@ -102,7 +102,6 @@ WHEN NOT EXISTS (
     AND NEW.amount_minor<=CASE NEW.source_mechanism
       WHEN 'vertical' THEN s.vertical_source_pool_minor
       ELSE s.horizontal_source_pool_minor END
-    AND CAST(NEW.amount_tahawy AS INTEGER)>=0
 )
 BEGIN SELECT RAISE(ABORT,'V3 settlement line must belong to an open settlement and stay within its source pool'); END;
 
@@ -113,16 +112,13 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
    NEW.committed_at IS NULL
    OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='vertical'),0)<>NEW.vertical_source_pool_minor
    OR COALESCE((SELECT SUM(amount_minor) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='horizontal'),0)<>NEW.horizontal_source_pool_minor
-   OR COALESCE((SELECT SUM(CAST(amount_tahawy AS INTEGER)) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='vertical'),0)<>CAST(NEW.vertical_source_pool_tahawy AS INTEGER)
-   OR COALESCE((SELECT SUM(CAST(amount_tahawy AS INTEGER)) FROM commission_referral_v3_settlement_lines WHERE settlement_id=NEW.id AND source_mechanism='horizontal'),0)<>CAST(NEW.horizontal_source_pool_tahawy AS INTEGER)
    OR EXISTS (
      SELECT 1 FROM commission_referral_v3_pool_transfers t
      WHERE t.settlement_id=NEW.id
-       AND (t.amount_minor > CASE t.source_mechanism WHEN 'vertical' THEN NEW.vertical_source_pool_minor ELSE NEW.horizontal_source_pool_minor END
-         OR t.amount_tahawy <> CAST(t.amount_tahawy AS INTEGER) || '')
+       AND t.amount_minor > CASE t.source_mechanism WHEN 'vertical' THEN NEW.vertical_source_pool_minor ELSE NEW.horizontal_source_pool_minor END
    )
  )
-BEGIN SELECT RAISE(ABORT,'V3 settlement commit requires exact source-pool conservation and valid transfer amounts'); END;
+BEGIN SELECT RAISE(ABORT,'V3 settlement commit requires exact minor-unit source-pool conservation and valid transfer amounts; TAHAWY exact conservation is verified by the writer before commit'); END;
 
 CREATE TRIGGER trg_referral_v3_settlement_facts_immutable
 BEFORE UPDATE ON commission_referral_v3_settlements
