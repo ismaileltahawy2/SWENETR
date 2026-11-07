@@ -103,3 +103,15 @@ The script starts Wrangler local dev with a dedicated probe entry and compares B
 Therefore, the existence of this local Workerd harness must not be reported as evidence that the CBE page is reachable from Workerd or from Cloudflare's deployed runtime. It may provide a useful execution pattern for an isolated diagnostic, but the CBE test must remain a distinct, opt-in network test with explicit origin access and no production schedule. The configured compatibility date is 2026-10-12 with `nodejs_compat`; any diagnostic must be tested against this project's actual configuration and remain server-side.
 
 No code or test was added or run in this review.
+
+
+## 11. Existing commerce guard source cross-check — 2026-11-07
+
+Read-only inspection of the active branch's `src/lib/api/commerce.functions.ts` confirms:
+
+- `createProduct` validates the entered major-unit price with two minor digits and inserts the product currency as the SQL literal `'EGP'`; no caller-supplied currency can enter through this writer.
+- `placeOrder` loads the product's persisted currency and explicitly rejects any value other than `EGP`. This rejection occurs before the merchant-listed price calculation, buyer-paid commission calculation, and the subsequent stock-reservation update / order insertion.
+- The currency guard is an existing transaction/commerce restriction, not a display-currency restriction. It must remain intact while CBE display-source work proceeds.
+- The CBE display quote path must remain read-only and separate from these writers. It must not supply a currency value to `createProduct` or `placeOrder`, nor alter product/order currency snapshots.
+
+This is a source inspection only. It does not establish database migration coverage, test coverage, or runtime behavior; those require separate migration/test inspection. No commerce code or database object was changed.
