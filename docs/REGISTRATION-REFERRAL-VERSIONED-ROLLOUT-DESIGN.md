@@ -64,3 +64,27 @@ For a 500-minor-unit v2 pool, largest-remainder apportionment is 286 / 143 / 71 
 ## 6. Explicit non-goals
 
 This design does not change the 50/20/20/10 commission component policy, the pool amount, the vertical-vs-horizontal channel boundary, the customer exclusion from their own ancestry, Association eligibility, stockout reroute limits, the separate three-entitlement stockout compensation requirement, FX display behavior, settlement activation, payout, deployment, or production data.
+
+
+## 7. Target-branch source audit — 2026-11-07
+
+The active branch was inspected directly, including the complete recursive Git tree (966 tracked blobs; tree response not truncated), relevant TypeScript modules, and migrations.
+
+### Confirmed implementation findings
+
+- `src/lib/commerce/referral-distribution.ts` implements legacy ascending root-to-leaf weights `1:2:4` for both safe-integer minor units and bigint TAHAWY.
+- `src/lib/commerce/referral-v3-settlement-plan.ts` independently implements the same ascending `2^depth` weighting in both minor-unit and TAHAWY reward-line builders. Updating only the older splitter would therefore leave V3 settlement using the old behavior.
+- V3 recipient validation requires one ordered beneficiary at each contiguous depth and checks exact identity equality against the evidence snapshot. It does not intentionally fan out to same-depth peers.
+- `referral-channel-v3-independent-mechanisms` versions the evidence/channel structure, not the geometric tree-weighting algorithm. It cannot substitute for the dedicated weighting version specified above.
+- V3 currently models two separate vertical ancestry subjects (merchant registration ancestry and customer registration ancestry) and one horizontal merchant-only stockout route. The geometric weighting must be applied independently to each verified vertical ancestry after the vertical subpath allocator has determined its pool; do not merge the two chains or move value between their pools.
+- The V3 plan currently derives weights from recipient array position. Its versioned replacement must use validated `depthFromRoot` with contiguous root-to-leaf ordering and must bind the selected algorithm to the immutable order/allocation/reward version. Horizontal allocation remains equal-share and must not pass through tree weights.
+- Migration 0153 snapshots commission terms, 0154 binds allocation to that snapshot, and 0155–0157 version the referral-channel allocation only. None persists a dedicated geometric weighting version on the order, allocation, or tree reward.
+- Migration 0066's `referral_tree_edges.rule_version` is an edge-policy label and is not the economic allocation algorithm snapshot.
+
+### Migration namespace constraint
+
+The recursive tree shows active migration files through `0160`, but the namespace is not a clean sequential series: there are duplicate numeric prefixes at 0116–0119 and 0122–0123, and the visible numbered set has no 0137–0152 files. The D1 migration ledger is a separate runtime fact and was not read in this GitHub tree inspection. Do not select a new migration prefix merely by assuming the highest visible number is authoritative; first inspect the exact migration runner ordering, `d1_migrations` contents in a disposable populated test database, and the branch's migration filename checks. Preserve all existing duplicate-prefix files and ordering.
+
+### Scope of this audit
+
+This is source inspection only. No runtime code, migration, test, settlement, payout, or production data was changed by this audit. The dedicated weighting version remains unimplemented. Existing v1 behavior must remain available for all historical orders and replay paths; the new 4:2:1 rule must not be activated until every writer, reader, V3 path, TAHAWY path, and migration guard is version-aware.
