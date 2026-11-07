@@ -74,14 +74,14 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
 done
 
 REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
-printf '%s\\n' "$REFERRAL_VERSION_GUARD_CHECK"
+printf '%s\n' "$REFERRAL_VERSION_GUARD_CHECK"
 printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
   echo "D1 smoke check failed: referral channel rule version is not immutable" >&2
   exit 1
 }
 
 CURRENT_REFERRAL_INSERT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_require_current_referral_channel_rule';")"
-printf '%s\\n' "$CURRENT_REFERRAL_INSERT_GUARD_CHECK"
+printf '%s\n' "$CURRENT_REFERRAL_INSERT_GUARD_CHECK"
 printf '%s' "$CURRENT_REFERRAL_INSERT_GUARD_CHECK" | grep -Fq "trg_commission_allocations_require_current_referral_channel_rule" || {
   echo "D1 smoke check failed: new allocations are not restricted to the current referral channel rule" >&2
   exit 1
@@ -107,7 +107,7 @@ for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction
 done
 
 REFERRAL_CHANNEL_DEFAULT_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT dflt_value FROM pragma_table_info('commission_allocations') WHERE name='referral_channel_rule_version';")"
-printf '%s\\n' "$REFERRAL_CHANNEL_DEFAULT_CHECK"
+printf '%s\n' "$REFERRAL_CHANNEL_DEFAULT_CHECK"
 printf '%s' "$REFERRAL_CHANNEL_DEFAULT_CHECK" | grep -Fq "referral-channel-v1-fixed-10-10" || {
   echo "D1 smoke check failed: pre-existing allocations do not default to the immutable legacy 10% + 10% rule" >&2
   exit 1
@@ -131,10 +131,10 @@ done
 
 
 for TABLE_COLUMN in 'referral_tree_rewards|referral_tree_rule_version' 'commission_referral_settlements|referral_tree_rule_version'; do
-  TABLE="\${TABLE_COLUMN%%|*}"
-  COLUMN="\${TABLE_COLUMN##*|}"
+  TABLE="${TABLE_COLUMN%%|*}"
+  COLUMN="${TABLE_COLUMN##*|}"
   VERSION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='$COLUMN';")"
-  printf '%s\\n' "$VERSION_COLUMN_CHECK"
+  printf '%s\n' "$VERSION_COLUMN_CHECK"
   printf '%s' "$VERSION_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: $TABLE.$COLUMN is missing" >&2
     exit 1
@@ -143,7 +143,7 @@ done
 
 for TRIGGER in trg_orders_registration_tree_rule_version_insert_guard trg_orders_registration_tree_rule_version_immutable trg_commission_allocation_tree_rule_matches_order trg_commission_allocation_tree_rule_version_immutable trg_referral_tree_reward_tree_rule_matches_allocation trg_referral_tree_reward_tree_rule_version_immutable trg_commission_referral_settlement_tree_rule_matches_source trg_commission_referral_settlement_tree_rule_version_immutable; do
   TREE_VERSION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$TREE_VERSION_TRIGGER_CHECK"
+  printf '%s\n' "$TREE_VERSION_TRIGGER_CHECK"
   printf '%s' "$TREE_VERSION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: registration tree weighting guard $TRIGGER is missing" >&2
     exit 1
