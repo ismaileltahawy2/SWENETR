@@ -685,3 +685,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `81ac31577f4a9d2388e6
 Added a populated-ledger migration regression that seeds each legacy V2 family before applying migration 0168, then attempts V3 enrollment. The migration rejects enrollment independently for: legacy referral settlements, reserve reclassifications, registration-tree rewards, transaction-referral rewards, referral Budget Surplus entries, and referral TAHAWY Budget Surplus entries. Each pre-existing legacy row remains intact and no V3 enrollment is created. CircleCI `ci/circleci: verify` passed on exact source head `5ebf9e9492c5f4041b00b5cbab1f2fc2202fdce6`.
 
 This proves the migration-0168 ownership trigger against populated legacy rows in SQLite. It does not constitute a complete historical-data migration rehearsal or hosted D1 concurrency test.
+
+### Tracked Worker configuration default-off regression — 2026-11-08
+
+Added a configuration regression that inspects tracked Wrangler configs: `wrangler.jsonc`, `wrangler.cloudflare.jsonc`, `wrangler.d1-test.jsonc`, and the default `wrangler.http-rpc-test.jsonc` must not contain the V3 opt-in binding. Only `wrangler.http-rpc-v3-test.jsonc` may set the exact `"true"` value, and that file must retain the dummy local D1 identifier and test-only Worker name. CircleCI passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`.
+
+This proves the tracked repository configurations remain default-off. It does not inspect platform-generated deployment variables or the state of any deployed Worker; production configuration remains unverified and must stay disabled.
