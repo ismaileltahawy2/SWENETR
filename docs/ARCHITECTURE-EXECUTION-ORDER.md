@@ -709,3 +709,11 @@ Migration 0168 is now tested after seeding each of its six protected V2 material
 ### Default-off tracked Worker configuration verified — 2026-11-08
 
 The feature-flag regression now asserts that every tracked non-test Wrangler configuration omits the V3 binding; only the dedicated local RPC test config sets exact `"true"` with the dummy D1 identifier. CircleCI passed on `a549978b5a77e575e42b10ea08962f34c4e2b481`. This does not inspect platform-generated deployment variables; preserve the production default-off boundary.
+
+### Owner decision and implementation — V3 referral-line TAHAWY aggregation — 2026-11-08
+
+Horizontal merchant-referral TAHAWY is approved for the same account-scoped TAHAWY aggregation book as vertical registration-referral TAHAWY. Migration 0171 extends the book with an immutable V3 settlement-line source identity and preserves historical claims/reversals. SQL guards require a committed V3 settlement, fulfilled order, reward disposition, exact recipient and exact dual-unit/currency facts, and an unreleased referral reserve. The account API derives these facts server-side. An owner-only preparation endpoint persists the settlement/evidence plan without paying or releasing anything.
+
+The built local Worker RPC regression proves owner preparation, beneficiary claim, idempotent replay, cross-account denial, and preservation of the held referral reserve/component accruals and untouched referral Budget Surplus. CircleCI passed on `0676954922ad2297614648bf8d392e39704dc783`.
+
+Next gates: hosted D1 concurrency/transaction-isolation evidence, platform-generated production variable inspection, and separate owner/legal/accounting approval before any reserve release, payout, issuance, or cash movement. Keep V3 non-live.
