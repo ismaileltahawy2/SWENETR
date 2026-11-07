@@ -203,3 +203,18 @@ test("V3 atomic composer rejects enrollment or evidence bind values that differ 
     })).toBeNull();
   }finally{sqlite.close();}
 });
+
+
+test("V3 atomic composer rejects non-canonical enrollment and evidence INSERT SQL",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const common={
+      allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},
+      preTransitionStatements:[],fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
+      postTransitionStatements:[],batchGuards:{verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1")},
+    };
+    expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment:{...enrollment,sql:enrollment.sql+" -- altered"},evidenceSnapshot})).toBeNull();
+    expect(buildReferralV3AtomicFulfillmentBatch(db,{...common,enrollment,evidenceSnapshot:{...evidenceSnapshot,sql:evidenceSnapshot.sql.replace("INSERT INTO","INSERT OR IGNORE INTO")}})).toBeNull();
+  }finally{sqlite.close();}
+});
