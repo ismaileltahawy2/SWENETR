@@ -430,3 +430,5 @@ Added a database regression that creates a valid accepted-order V3 enrollment an
 The full migration-chain inventory test now inspects the replacement trigger SQL and asserts that each legacy-writer exclusion is keyed to V3 enrollment (not merely the later V3 settlement row).
 
 Expanded migration behavior coverage to attempt all six legacy V2 referral posting families after enrollment: settlement, reserve reclassification, vertical reward, horizontal reward, referral Budget Surplus, and referral TAHAWY Budget Surplus. Each must abort at the database trigger boundary.
+
+The enrollment lock now also constrains referral-reserve insertion: it permits at most the first exact positive held reserve required by the V2 allocation's referral share (which the live fulfillment statement order may insert after enrollment), and rejects a duplicate, mismatched, or zero-pool reserve insert. Migration inventory and settlement-writer regressions cover this guard.
