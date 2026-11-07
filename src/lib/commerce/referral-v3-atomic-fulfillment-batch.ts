@@ -1,4 +1,5 @@
 import { REFERRAL_V3_ENROLLMENT_INSERT_SQL, type ReferralV3EnrollmentInsertPlan } from "./referral-v3-enrollment-writer";
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
 import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
 
 type D1Statement = { bind(...values: unknown[]): D1Statement };
@@ -51,6 +52,21 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || !enrollment.expected || !cleanIdentity(enrollment.expected.id)
     || !evidenceSnapshot.expected || !cleanIdentity(evidenceSnapshot.expected.id)
     || evidenceSnapshot.sql !== REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL || !Array.isArray(evidenceSnapshot.values)
+    || enrollment.expected.policy_version !== "referral-channel-v3-sole-available-mechanism-transfer"
+    || !/^[A-Z]{3}$/.test(enrollment.expected.currency)
+    || !Number.isSafeInteger(enrollment.expected.vertical_source_pool_minor)
+    || enrollment.expected.vertical_source_pool_minor < 0
+    || !Number.isSafeInteger(enrollment.expected.horizontal_source_pool_minor)
+    || enrollment.expected.horizontal_source_pool_minor < 0
+    || !Number.isSafeInteger(enrollment.expected.vertical_source_pool_minor + enrollment.expected.horizontal_source_pool_minor)
+    || !/^(0|[1-9][0-9]*)$/.test(enrollment.expected.vertical_source_pool_tahawy)
+    || !/^(0|[1-9][0-9]*)$/.test(enrollment.expected.horizontal_source_pool_tahawy)
+    || (enrollment.expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V1
+      && enrollment.expected.tree_weighting_rule_version !== REGISTRATION_TREE_RULE_V2)
+    || enrollment.expected.horizontal_referral_rule_version !== "horizontal-referral-eligibility-v1"
+    || !cleanIdentity(evidenceSnapshot.expected.merchant_id)
+    || !cleanIdentity(evidenceSnapshot.expected.customer_user_id)
+    || !cleanIdentity(evidenceSnapshot.expected.snapshot_json)
     || allocationInsert.expected.id !== enrollment.expected.allocation_id
     || allocationInsert.expected.order_id !== enrollment.expected.order_id
     || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
