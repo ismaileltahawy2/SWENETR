@@ -43,7 +43,7 @@ function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}
 function build(db:ReturnType<typeof setup>["db"],failLast=false){
   const {enrollment,evidenceSnapshot}=plans();
   return buildReferralV3AtomicFulfillmentBatch(db,{
-    allocationInsert:statement(db,"INSERT INTO allocations VALUES (?)",["allocation-1"]),
+    allocationInsert:{statement:statement(db,"INSERT INTO allocations VALUES (?)",["allocation-1"]),expected:{id:"allocation-1",order_id:"order-1"}},
     enrollment,
     preTransitionStatements:[statement(db,"INSERT INTO pre_writes VALUES (?)",["decision-1"])],
     fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'",["order-1"]),
@@ -88,10 +88,31 @@ test("V3 atomic composer rejects mismatched enrollment and evidence identities",
     const {enrollment,evidenceSnapshot}=plans();
     const invalid={...evidenceSnapshot,expected:{...evidenceSnapshot.expected,enrollment_id:"other-enrollment"}};
     const result=buildReferralV3AtomicFulfillmentBatch(db,{
-      allocationInsert:statement(db,"INSERT INTO allocations VALUES (?)",["allocation-1"]),
+      allocationInsert:{statement:statement(db,"INSERT INTO allocations VALUES (?)",["allocation-1"]),expected:{id:"allocation-1",order_id:"order-1"}},
       enrollment,preTransitionStatements:[],
       fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
       postTransitionStatements:[],evidenceSnapshot:invalid,
+      batchGuards:{
+        verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
+        horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
+      },
+    });
+    expect(result).toBeNull();
+  }finally{sqlite.close();}
+});
+
+test("V3 atomic composer rejects an allocation identity that differs from enrollment",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const result=buildReferralV3AtomicFulfillmentBatch(db,{
+      allocationInsert:{
+        statement:statement(db,"INSERT INTO allocations VALUES (?)",["another-allocation"]),
+        expected:{id:"another-allocation",order_id:"order-1"},
+      },
+      enrollment,preTransitionStatements:[],
+      fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
+      postTransitionStatements:[],evidenceSnapshot,
       batchGuards:{
         verticalAncestry:statement(db,"SELECT 1"),horizontalRoute:statement(db,"SELECT 1"),
         horizontalEligibility:statement(db,"SELECT 1"),terminalInvariant:statement(db,"SELECT 1"),
