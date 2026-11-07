@@ -131,3 +131,42 @@ test("V3 rejects missing or unknown tree weighting versions before planning", ()
     horizontalPoolMinor: 90,
   })).toThrow(/known persisted registration tree weighting version/);
 });
+
+
+test("horizontal minor-unit remainder is not awarded to the first merchant", () => {
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 0,
+    horizontalPoolMinor: 99,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor))
+    .toEqual([49, 49]);
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
+    amountMinor: 1, depthFromRoot: null,
+  });
+  expect(plan.totalAccountedMinor).toBe(99);
+});
+
+test("horizontal TAHAWY remainder stays in the horizontal Budget Surplus component", () => {
+  const plan = buildReferralV3SettlementPlanTahawy({
+    orderEvidence: evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients,
+    verticalPoolTahawy: 0n,
+    horizontalPoolTahawy: 101n,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountTahawy))
+    .toEqual(["50", "50"]);
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
+    amountTahawy: "1", depthFromRoot: null,
+  });
+  expect(plan.totalAccountedTahawy).toBe("101");
+});
