@@ -1,5 +1,9 @@
+export type ReferralV3TerminalInvariantGuardStatement = {
+  bind(...values: unknown[]): ReferralV3TerminalInvariantGuardStatement;
+};
+
 export type ReferralV3TerminalInvariantGuardDb = {
-  prepare(sql: string): { bind(...values: unknown[]): unknown };
+  prepare(sql: string): ReferralV3TerminalInvariantGuardStatement;
 };
 
 const clean = (value: unknown): value is string =>
@@ -22,7 +26,7 @@ export function buildReferralV3TerminalInvariantBatchGuard(
     guardId: string;
     actorId: string;
   },
-): unknown | null {
+): ReferralV3TerminalInvariantGuardStatement | null {
   if (!input || ![
     input.orderId, input.allocationId, input.enrollmentId,
     input.evidenceSnapshotId, input.merchantId, input.customerId,
