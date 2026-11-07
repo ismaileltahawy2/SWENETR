@@ -1,3 +1,9 @@
+/**
+ * @deprecated Legacy financial FX evidence allowlist/selector. Source-name
+ * allowlisting does not authenticate provider responses or grant reuse rights;
+ * this selector also retains prohibited gold/cross-rate fallbacks. Do not use it
+ * for financial operations or product display. Retained for historical tests only.
+ */
 import {
   selectFxConversionMethodFromEvidence,
   type FxConversionEvidence,
