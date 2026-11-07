@@ -472,3 +472,7 @@ A composer-fixture review found that the atomic batch tests were using abbreviat
 ### Mandatory terminal-guard capability typing — 2026-11-07
 
 The atomic fulfillment composer previously accepted any structurally D1-compatible statement in its `terminalInvariant` slot. It now requires the opaque `ReferralV3TerminalInvariantGuardStatement` capability type exported by the terminal guard module; the guard builder is the production constructor. A compile-time regression confirms that an arbitrary statement is not assignable. This prevents accidental omission/replacement of the terminal invariant in ordinary typed callers. It is a TypeScript construction guard, not a runtime security boundary against deliberate casts or `any`; runtime validation and database sentinel enforcement remain necessary. The composer still does not activate V3 in the live handler.
+
+### Referral reserve reassignment guard — 2026-11-07
+
+Review found that the enrollment-time reserve UPDATE trigger checked only `OLD.allocation_id`. An UPDATE that moved a referral reserve from a non-enrolled allocation into an enrolled allocation could therefore evade the ownership lock. Migration 0168 now checks both the source and destination allocation IDs whenever either side is a referral reserve. A regression seeds a reserve on an unenrolled allocation, attempts to move it into an enrolled allocation, and verifies the update aborts without changing the original reserve. The local D1 smoke script also verifies the trigger SQL references `NEW.allocation_id`.
