@@ -499,3 +499,46 @@ test("V3 database line guard rejects a reward beneficiary absent from the bound 
     sqlite.close();
   }
 });
+
+
+test("a committed V3 plan blocks legacy V2 rewards, reclassification, settlement, and reserve release", async () => {
+  const sqlite = createDatabase();
+  try {
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createPayload());
+    expect(result).toMatchObject({ ok: true, repeated: false });
+    expect(() => sqlite.query(
+      "INSERT INTO commission_referral_settlements(id,allocation_id) VALUES ('legacy-after-v3','allocation-a')",
+    ).run()).toThrow(/V3 enrolled referral pool cannot enter the legacy V2 settlement ledger/);
+    expect(() => sqlite.query(
+      "INSERT INTO commission_reserve_reclassifications(id,allocation_id) VALUES ('legacy-reclass-after-v3','allocation-a')",
+    ).run()).toThrow(/V3 enrolled referral pool cannot use legacy V2 reserve reclassification/);
+    expect(() => sqlite.query(
+      "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-tree-after-v3','allocation-a')",
+    ).run()).toThrow(/V3 enrolled referral pool cannot post a legacy V2 tree reward/);
+    expect(() => sqlite.query(
+      "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy-transaction-after-v3','allocation-a')",
+    ).run()).toThrow(/V3 enrolled referral pool cannot post a legacy V2 transaction reward/);
+    expect(() => sqlite.query(
+      "UPDATE commission_reserves SET status='released' WHERE id='reserve-a'",
+    ).run()).toThrow(/V3 referral settlement keeps the legacy referral reserve locked/);
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 settlement refuses an allocation with pre-existing legacy referral reward facts", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-tree-before-v3','allocation-a')").run();
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createPayload());
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
