@@ -510,3 +510,8 @@ The terminal guard now requires exactly four accrual rows for the allocation and
 Regression tests cover a missing component row, a component moved out of `held`, and a component amount changed from the allocation snapshot. CircleCI `ci/circleci: verify` passed on exact source head `bac984d5ac8f40dee8f4fd66d33f165ae8a9272a`.
 
 The live `updateOrderStatus` path remains V2 and the V3 composer remains non-live. No reserve release, settlement payout, V3 activation, merge, or deployment is performed.
+
+
+### Stockout journey reroute limit alignment — 2026-11-07
+
+The owner-approved route policy allows at most three reroutes. A schema/code review found that the journey-hop schema and two pure attribution/snapshot helpers accepted four hops, which could represent a fourth reroute. Added migration 0169 to reject any newly inserted journey hop above index 3. The snapshot builder and horizontal attribution helper now accept at most three hops; tests cover exactly three as valid and a fourth as rejected. Existing immutable journey rows are not rewritten. This does not change the per-origin route-attempt ledger or its existing historical records.
