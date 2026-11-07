@@ -11,10 +11,11 @@ function createDb() {
   sqlite.exec(`
     CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT NOT NULL,merchant_id TEXT NOT NULL,customer_user_id TEXT NOT NULL);
     CREATE TABLE commission_allocations(
-      id TEXT PRIMARY KEY,order_id TEXT NOT NULL,status TEXT NOT NULL,currency TEXT NOT NULL,
-      referral_tree_share_minor INTEGER NOT NULL,transaction_referral_share_minor INTEGER NOT NULL,
+      id TEXT PRIMARY KEY,order_id TEXT NOT NULL,status TEXT NOT NULL,currency TEXT NOT NULL,rule_version TEXT NOT NULL,
+      project_share_tahawy TEXT NOT NULL,referral_tree_share_minor INTEGER NOT NULL,transaction_referral_share_minor INTEGER NOT NULL,
       referral_share_minor INTEGER NOT NULL,referral_tree_share_tahawy TEXT NOT NULL,
-      transaction_referral_share_tahawy TEXT NOT NULL,referral_tree_rule_version TEXT NOT NULL,
+      transaction_referral_share_tahawy TEXT NOT NULL,association_share_tahawy TEXT NOT NULL,association_pool_minor INTEGER NOT NULL,
+      referral_tree_rule_version TEXT NOT NULL,
       horizontal_referral_rule_version TEXT NOT NULL,horizontal_referral_eligibility_snapshot_sha256 TEXT NOT NULL
     );
     CREATE TABLE commission_referral_v3_policy_enrollments(
@@ -33,6 +34,11 @@ function createDb() {
       id TEXT PRIMARY KEY,allocation_id TEXT NOT NULL,bucket_key TEXT NOT NULL,
       amount_minor INTEGER NOT NULL,reason TEXT NOT NULL,status TEXT NOT NULL
     );
+    CREATE TABLE commission_component_accruals(
+      id TEXT PRIMARY KEY,allocation_id TEXT NOT NULL,order_id TEXT NOT NULL,component_key TEXT NOT NULL,
+      amount_tahawy TEXT NOT NULL,currency TEXT NOT NULL,rule_version TEXT NOT NULL,
+      status TEXT NOT NULL,idempotency_key TEXT NOT NULL
+    );
     CREATE TABLE commission_referral_v3_settlements(allocation_id TEXT NOT NULL);
     CREATE TABLE commission_referral_settlements(allocation_id TEXT NOT NULL);
     CREATE TABLE commission_reserve_reclassifications(allocation_id TEXT NOT NULL);
@@ -43,7 +49,8 @@ function createDb() {
     CREATE TABLE order_events(id TEXT PRIMARY KEY,order_id TEXT NOT NULL,event_type TEXT NOT NULL,note TEXT NOT NULL,actor_user_id TEXT NOT NULL);
     INSERT INTO orders VALUES('order-1','fulfilled','merchant-1','customer-1');
     INSERT INTO commission_allocations VALUES(
-      'allocation-1','order-1','pending','USD',100,200,300,'1000','2000',
+      'allocation-1','order-1','pending','USD','commission-split-v2-50-20-20-10',
+      '5000',100,200,300,'1000','2000','3000',4000,
       'registration-tree-v2-parent-double-child','horizontal-referral-eligibility-v1','${"a".repeat(64)}'
     );
     INSERT INTO commission_referral_v3_policy_enrollments VALUES(
@@ -59,6 +66,11 @@ function createDb() {
       '${"b".repeat(64)}','referral-v3-evidence:allocation-1'
     );
     INSERT INTO commission_reserves VALUES('reserve-1','allocation-1','referral',300,'held_for_review','reserved');
+    INSERT INTO commission_component_accruals VALUES
+      ('accrual-project','allocation-1','order-1','project','5000','USD','commission-split-v2-50-20-20-10','held','commission:allocation-1:project'),
+      ('accrual-tree','allocation-1','order-1','referral_tree','1000','USD','commission-split-v2-50-20-20-10','held','commission:allocation-1:referral_tree'),
+      ('accrual-transaction','allocation-1','order-1','transaction_referral','2000','USD','commission-split-v2-50-20-20-10','held','commission:allocation-1:transaction_referral'),
+      ('accrual-association','allocation-1','order-1','association','3000','USD','commission-split-v2-50-20-20-10','held','commission:allocation-1:association');
   `);
   const adapter: ReferralV3TerminalInvariantGuardDb = {
     prepare(sql: string) {
@@ -90,6 +102,39 @@ test("V3 terminal invariant guard accepts exact fulfilled enrollment, evidence, 
     const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
     sqlite.query(statement.sql).run(...statement.values);
     expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 terminal invariant guard rejects missing TAHAWY component accruals", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec("DELETE FROM commission_component_accruals WHERE component_key='transaction_referral'");
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    expect(() => sqlite.query(statement.sql).run(...statement.values)).toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 terminal invariant guard rejects a TAHAWY component accrual that is no longer held", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec("UPDATE commission_component_accruals SET status='payable' WHERE component_key='referral_tree'");
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    expect(() => sqlite.query(statement.sql).run(...statement.values)).toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 terminal invariant guard rejects a TAHAWY component accrual with altered amount", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec("UPDATE commission_component_accruals SET amount_tahawy='9999' WHERE component_key='association'");
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    expect(() => sqlite.query(statement.sql).run(...statement.values)).toThrow();
   } finally {
     sqlite.close();
   }
