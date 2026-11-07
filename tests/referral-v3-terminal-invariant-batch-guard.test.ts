@@ -123,7 +123,7 @@ test("V3 terminal invariant sentinel rolls back earlier same-transaction writes"
       sqlite.query("INSERT INTO order_events VALUES('prior-write','order-1','prior_write','','admin-1')").run();
       sqlite.query(statement.sql).run(...statement.values);
       sqlite.exec("COMMIT");
-    } catch (error) {
+    } catch {
       sqlite.exec("ROLLBACK");
     }
     expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
