@@ -39,7 +39,9 @@ function validateOfficialRateTable(rawTableHtml) {
     for (const [side, value] of [["buy", buy], ["sell", sell]]) {
       if (!/^\d+\.\d{4}$/.test(value)) throw new Error(`Malformed ${side} quote for ${currency}: ${value}.`);
     }
-    if (Number(buy) <= 0 || Number(sell) <= 0 || Number(buy) > Number(sell)) {
+    const buyScaled = BigInt(buy.replace(".", ""));
+    const sellScaled = BigInt(sell.replace(".", ""));
+    if (buyScaled <= 0n || sellScaled <= 0n || buyScaled > sellScaled) {
       throw new Error(`Invalid buy/sell ordering for ${currency}.`);
     }
     return { currency, buy, sell, quoteUnits: currency === "Japanese Yen 100" ? 100 : 1 };
@@ -154,7 +156,7 @@ try {
     rowCount: table.rowCount,
     quotes: table.quotes,
     parserValidated: false,
-    rawTableSha256: report.bodySha256,
+    rawResponseSha256: report.bodySha256,
   };
   await writeFile("test-results/cbe-official-page.parsed.json", `${JSON.stringify(validated, null, 2)}\n`);
   process.stdout.write(serialized);
