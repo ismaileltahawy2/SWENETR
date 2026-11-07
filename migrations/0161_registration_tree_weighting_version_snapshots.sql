@@ -1,6 +1,10 @@
 -- Immutable algorithm-version snapshots for registration-referral weighting.
 -- Historical rows retain the algorithm that was active before this rollout (v1).
--- New orders/allocations/rewards/settlements default to the approved v2 algorithm.
+-- New orders default to approved v2. Allocation/reward/settlement rows
+-- deliberately default to v1 so an older application instance that omits the
+-- new field cannot mislabel v1-computed amounts as v2. The new application must
+-- explicitly copy v2 at every financial boundary; a stale writer then fails the
+-- order/allocation/source equality triggers instead of committing mislabeled data.
 -- Horizontal transaction-referral rows deliberately have no tree-weighting version.
 
 ALTER TABLE orders
@@ -16,7 +20,7 @@ SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
 
 ALTER TABLE commission_allocations
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
-  DEFAULT 'registration-tree-v2-parent-double-child'
+  DEFAULT 'registration-tree-v1-child-double-parent'
   CHECK (referral_tree_rule_version IN (
     'registration-tree-v1-child-double-parent',
     'registration-tree-v2-parent-double-child'
@@ -27,7 +31,7 @@ SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
 
 ALTER TABLE referral_tree_rewards
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
-  DEFAULT 'registration-tree-v2-parent-double-child'
+  DEFAULT 'registration-tree-v1-child-double-parent'
   CHECK (referral_tree_rule_version IN (
     'registration-tree-v1-child-double-parent',
     'registration-tree-v2-parent-double-child'
@@ -38,7 +42,7 @@ SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
 
 ALTER TABLE commission_referral_settlements
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
-  DEFAULT 'registration-tree-v2-parent-double-child'
+  DEFAULT 'registration-tree-v1-child-double-parent'
   CHECK (referral_tree_rule_version IN (
     'registration-tree-v1-child-double-parent',
     'registration-tree-v2-parent-double-child'
