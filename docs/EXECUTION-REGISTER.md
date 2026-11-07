@@ -4349,3 +4349,9 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added populated SQLite writer coverage for a verified-present horizontal path with two beneficiaries and a one-unit remainder in both minor currency and TAHAWY.
 - [x] Verified that the remainder is recorded as `fractional_remainder` only under verified-present horizontal evidence, while verified-absent Budget Surplus and unverified held states remain separately guarded.
 - [x] Exact source head `f2683316bc56bcaa5a3d8b2982b8ca8e11f7b02e` passed CircleCI `ci/circleci: verify`.
+
+### V3 commit/readback reserve verification — 2026-11-07
+
+- [x] Exact readback verifies non-empty committed timestamp and the full linked referral reserve facts/status remain unchanged and reserved.
+- [x] Existing writer tests cover commit, retries, lost acknowledgement, and reserve remains held.
+- [x] Exact source head `c6e4bb42aaaaf45349e855421eb85794430cc9cd` passed CircleCI `ci/circleci: verify`.
