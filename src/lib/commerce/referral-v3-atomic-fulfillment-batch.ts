@@ -1,0 +1,52 @@
+import type { ReferralV3EnrollmentInsertPlan } from "./referral-v3-enrollment-writer";
+import type { ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
+
+type D1Statement = { bind(...values: unknown[]): D1Statement };
+export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statement };
+
+/**
+ * Compose the V3 enrollment and evidence writes around the existing fulfillment
+ * transition without executing the batch. Enrollment is inserted while the
+ * order/allocation are still accepted/pending; the evidence snapshot is inserted
+ * only after the order and route evidence transition to fulfilled; guards run last.
+ */
+export function buildReferralV3AtomicFulfillmentBatch(
+  db: ReferralV3AtomicFulfillmentPlanDb,
+  input: {
+    allocationInsert: D1Statement;
+    enrollment: ReferralV3EnrollmentInsertPlan;
+    preTransitionStatements: readonly D1Statement[];
+    fulfillmentTransition: D1Statement;
+    postTransitionStatements: readonly D1Statement[];
+    evidenceSnapshot: ReferralV3EvidenceSnapshotInsertPlan;
+    batchGuards: readonly D1Statement[];
+  },
+): D1Statement[] | null {
+  const { allocationInsert, enrollment, preTransitionStatements,
+    fulfillmentTransition, postTransitionStatements, evidenceSnapshot, batchGuards } = input;
+  if (!allocationInsert || !fulfillmentTransition
+    || !Array.isArray(preTransitionStatements) || !Array.isArray(postTransitionStatements)
+    || !Array.isArray(batchGuards) || batchGuards.length < 3
+    || !enrollment || !evidenceSnapshot
+    || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
+    || enrollment.expected.order_id !== evidenceSnapshot.expected.order_id
+    || enrollment.expected.id !== evidenceSnapshot.expected.enrollment_id
+    || enrollment.expected.policy_version !== evidenceSnapshot.expected.policy_version
+    || enrollment.expected.horizontal_eligibility_snapshot_sha256.length !== 64
+    || !/^[0-9a-f]{64}$/.test(enrollment.expected.horizontal_eligibility_snapshot_sha256)
+    || !/^[0-9a-f]{64}$/.test(evidenceSnapshot.expected.snapshot_sha256)
+    || evidenceSnapshot.expected.idempotency_key !== `referral-v3-evidence:${enrollment.expected.allocation_id}`
+    || enrollment.expected.idempotency_key !== `referral-v3-enrollment:${enrollment.expected.allocation_id}`) return null;
+
+  const enrollmentStatement = db.prepare(enrollment.sql).bind(...enrollment.values);
+  const evidenceStatement = db.prepare(evidenceSnapshot.sql).bind(...evidenceSnapshot.values);
+  return [
+    allocationInsert,
+    enrollmentStatement,
+    ...preTransitionStatements,
+    fulfillmentTransition,
+    ...postTransitionStatements,
+    evidenceStatement,
+    ...batchGuards,
+  ];
+}
