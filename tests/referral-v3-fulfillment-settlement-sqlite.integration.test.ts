@@ -79,6 +79,9 @@ function createDatabase() {
     CREATE TABLE order_events (
       id TEXT PRIMARY KEY, order_id TEXT, event_type TEXT NOT NULL, note TEXT, actor_user_id TEXT
     );
+    CREATE TRIGGER reject_fulfillment_guard_sentinel
+    BEFORE INSERT ON order_events WHEN NEW.order_id IS NULL
+    BEGIN SELECT RAISE(ABORT, 'fulfillment guard sentinel'); END;
     CREATE TABLE products (
       id TEXT PRIMARY KEY, owner_id TEXT, canonical_product_id TEXT
     );
@@ -650,6 +653,20 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     } as never);
     expect(batch).not.toBeNull();
     if (!batch) throw new Error("Expected a valid V3 atomic fulfillment batch");
+    // Simulate a role change racing the accepted-order preflight. The real
+    // ancestry guard must abort the caller-owned batch and roll back every write.
+    sqlite.query("UPDATE users SET role='customer' WHERE id='merchant-a'").run();
+    let guardRejected = false;
+    try { await db.batch(batch as never); } catch { guardRejected = true; }
+    expect(guardRejected).toBe(true);
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "accepted" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_allocations").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_component_accruals").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get()).toEqual({ count: 0 });
+
+    sqlite.query("UPDATE users SET role='merchant' WHERE id='merchant-a'").run();
     await db.batch(batch as never);
 
     expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "fulfilled" });
