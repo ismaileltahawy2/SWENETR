@@ -264,3 +264,10 @@ Each decision is bound to the same order, allocation, merchant, route hop, and c
 Regression tests cover a qualifying merchant, a merchant with fewer than three prior fulfilled sales, an empty-route eligibility snapshot, and fail-closed behavior. Exact code/test head `288771a8d7157614c17e09a77aa268f14f68fe78` passed CircleCI. The subsequent bounds-hardening change is separately tracked on the active branch and must pass CI before it is considered verified.
 
 This is still read-only evidence integration. The active fulfillment writer remains V2; no V3 financial writer, pool-transfer ledger, reserve reclassification, payout, or activation is implemented.
+
+
+### Horizontal eligibility evidence hardening — 2026-11-07
+
+The read-only V3 horizontal evidence reader now also rejects malformed persisted bounds: negative or unsafe stock/sales counts, entitlement counts outside 0–3, non-zero episode entitlement counts without an active episode, malformed decision identities, and inconsistent eligibility/sequence fields. Added an explicit regression case proving that a present route with a missing persisted eligibility-decision row remains unverified rather than paying the route participant or becoming verified absence.
+
+Exact code/test head `08e698552c35bce93d25df3d8ab085fc3e6e05f9` passed CircleCI `ci/circleci: verify`. This remains evidence-reader coverage only; live V3 settlement is not activated.
