@@ -3566,3 +3566,17 @@ Documentation commits:
 - This execution-register update requires exact-head CircleCI verification.
 
 No runtime code, dependency, credential, API client, ingestion worker, cache, schema, migration, display preference, UI, product/order behavior, commission, report, wallet, reserve, settlement, payout, historical record, or deployment was changed.
+
+
+### Existing Workerd precision probe scope check — 2026-11-07
+
+- [x] Inspected `scripts/check-currency-precision-runtime.mjs` and `scripts/currency-precision-worker-probe.mjs`.
+- [x] Confirmed the existing Wrangler local Workerd diagnostic compares Intl currency precision only; it does not perform CBE network fetches or parse/validate the official rate table.
+- [x] Recorded that this existing harness is not evidence of CBE origin reachability and must not be represented as a successful CBE runtime probe.
+- [ ] Dedicated opt-in CBE direct-GET diagnostic — not implemented or run.
+- [ ] Fixture-driven CBE table parser/validation tests — not implemented or run.
+
+Audit update commit: `04f603b54c29e7dfadf8277b199bf968468c9cec`.
+This execution-register update requires exact-head CircleCI verification.
+
+No code, test, dependency, secret, schema, migration, production provider, or deployment was changed.
