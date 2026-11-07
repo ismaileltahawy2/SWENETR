@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
+import { REGISTRATION_TREE_RULE_V1 } from "../src/lib/commerce/registration-referral-weighting";
 import { loadVerifiedReferralV3RoleAncestry, loadVerifiedReferralV3RoleAncestryPreflight, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence, type ReferralV3HorizontalMerchantDb } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
@@ -299,6 +300,7 @@ function allPresentV3Evidence(
 test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:4 weights", () => {
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: allPresentV3Evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 101,
     horizontalPoolMinor: 99,
     verticalMerchantRecipients: [
@@ -330,6 +332,7 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 100,
     horizontalPoolMinor: 200,
     verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }],
@@ -353,6 +356,7 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 71,
     horizontalPoolMinor: 29,
     verticalMerchantRecipients: [],
@@ -374,6 +378,7 @@ test("V3 verified absence of a horizontal merchant route sends only the horizont
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 0,
     horizontalPoolMinor: 30,
     verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }],
@@ -391,6 +396,7 @@ test("V3 verified absence of a horizontal merchant route sends only the horizont
 test("V3 TAHAWY settlement conserves bigint pools across the three approved paths", () => {
   const plan = buildReferralV3SettlementPlanTahawy({
     orderEvidence: allPresentV3Evidence({
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
       verticalMerchant: ["vm-root", "vm-child"], verticalCustomer: ["vc-root"],
       horizontalMerchant: ["hm-one"],
     }),
@@ -1046,6 +1052,7 @@ test("V3 settlement planner rejects incomplete, duplicate, or misordered benefic
       verticalMerchant: ["root", "leaf"], verticalCustomer: ["customer-root"],
       horizontalMerchant: ["horizontal-merchant"],
     }),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 100,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "root", depthFromRoot: 0 }, { id: "leaf", depthFromRoot: 2 }],
@@ -1067,6 +1074,7 @@ test("V3 settlement planner rejects incomplete, duplicate, or misordered benefic
 test("V3 settlement planner rejects a beneficiary equal to the order principal", () => {
   expect(() => buildReferralV3SettlementPlan({
     orderEvidence: allPresentV3Evidence({
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
       verticalMerchant: ["v3-merchant"], verticalCustomer: ["v3-customer"],
       horizontalMerchant: ["horizontal-merchant"],
     }),
@@ -1082,6 +1090,7 @@ test("V3 settlement planner rejects a beneficiary equal to the order principal",
 test("V3 settlement planner rejects recipient lists that differ from evidence-bound beneficiaries", () => {
   expect(() => buildReferralV3SettlementPlan({
     orderEvidence: allPresentV3Evidence(),
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
     verticalPoolMinor: 10,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "forged-beneficiary", depthFromRoot: 0 }],
