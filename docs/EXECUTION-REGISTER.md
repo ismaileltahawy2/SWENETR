@@ -4397,3 +4397,12 @@ The V3 subsystem remains non-live for fulfillment until every unchecked item abo
 - [ ] Prove the runtime's batch abort semantics for every fail-closed guard, then add success, mismatch rollback, retries, concurrency, and reserve-preservation tests.
 
 This is an architecture/source audit only; the live V3 fulfillment path remains unimplemented and inactive.
+
+
+### V3 atomic ordering schema test — 2026-11-07
+
+- [x] Added `tests/referral-v3-atomic-ordering.test.ts` to exercise migration 0166 with a populated minimal SQLite schema.
+- [x] Verified the permitted sequence in one SQLite transaction: accepted/pending enrollment insert → order transition to fulfilled → immutable evidence snapshot insert.
+- [x] Verified the reverse sequence is rejected by the migration trigger and rolls back the preceding enrollment and leaves the order accepted.
+- [x] CircleCI `ci/circleci: verify` passed on test commit `5d54b063ada73242336164fe742e266c8ffc6cf0`.
+- [ ] This is schema-ordering coverage only; it does not prove the live D1 handler invokes V3, does not validate the real evidence loaders against concurrent changes, and does not establish end-to-end D1 batch guard behavior.
