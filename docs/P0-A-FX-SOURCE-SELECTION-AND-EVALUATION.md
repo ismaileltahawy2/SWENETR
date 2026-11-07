@@ -442,3 +442,12 @@ The connected TinyFish browser task could not start because its wallet balance i
 The bounded direct-GET probe now passes in local Workerd under CircleCI. On isolated diagnostic branch `diagnostic/cbe-worker-access-20261107`, commit `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46` completed `bun run probe:cbe:worker` successfully. The script's acceptance conditions establish HTTP 200/OK, final host `www.cbe.org.eg`, HTML response under 1 MiB, Currency/Buy/Sell header markers, presence of the Official Exchange Rates label, and absence of the Average Market/Client label.
 
 This clears only the basic local Workerd transport/series-identity gate. It does not validate the date, freshness, table structure, currency rows, numeric quote values, source units, or a production parser/runtime. The diagnostic does not parse or return rates (`parserValidated: false`). Keep original-price-only display until a genuine official-page fixture, deterministic parser tests, and date/row/side/unit validation pass. Do not activate FX conversion or financial use.
+
+
+## Official CBE rendered-table contract rechecked — 2026-11-07
+
+The current rendered official page reports `Rates for Date: 05/11/2026` and `Last Updated: 05 Nov 2026`. Its visible series text says rates are expressed in pounds. The table has exactly three headers — Currency, Buy, Sell — and 18 visible rows: USD, EUR, GBP, CAD, DKK, NOK, SEK, CHF, JPY 100, SAR, KWD, AED, AUD, BHD, OMR, QAR, JOD, and CNY (source labels retained in the detailed access audit). JPY is explicitly a 100-unit quote; preserve that scale as source metadata.
+
+The page publication date is two calendar days before the 07 Nov audit and matches the latest business-day date visible in this extraction. No owner-approved maximum-age/holiday freshness rule exists yet, so this observation is not itself a runtime freshness decision. The extraction is browser-normalized semantic HTML, not raw origin response bytes; do not treat it as the final raw Worker parser fixture.
+
+The next gate is a controlled raw-body excerpt from local Workerd and deterministic parser tests for exact headers, row completeness/uniqueness, currency mapping, decimal scale, JPY-100 handling, date extraction, malformed/missing/unknown values, and freshness. Original-price-only fallback remains mandatory until that gate passes.
