@@ -180,3 +180,5 @@ No application code, migration, database, source provider, cache, or deployment 
 - Added `scripts/check-cbe-worker-access.mjs` and the explicit package command `bun run probe:cbe:worker`. The runner first checks a local readiness endpoint, then triggers exactly one origin request and writes a diagnostic report to `test-results/cbe-worker-access.json`.
 - This command is opt-in and is not part of the normal test suite or CI job. It has not been executed in this environment; no direct GET success/failure is claimed.
 - A successful local Workerd result would prove only local Workerd egress and basic page transport/identity signals, not production Cloudflare egress, source licensing, HTML parser correctness, or freshness policy. Production ingestion remains blocked.
+
+- The transport gate also requires the final redirected host to be exactly `www.cbe.org.eg`; a redirect to a third-party host cannot pass the probe's acceptance condition.
