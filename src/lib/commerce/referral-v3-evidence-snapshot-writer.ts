@@ -54,6 +54,11 @@ async function readBack(
     && JSON.stringify(response.results[0]) === JSON.stringify(expected);
 }
 
+export const REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL = `INSERT INTO commission_referral_v3_evidence_snapshots(
+  id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,
+  policy_version,snapshot_json,snapshot_sha256,idempotency_key
+) VALUES (?,?,?,?,?,?,?,?,?,?)`;
+
 export type ReferralV3EvidenceSnapshotInsertPlan = {
   sql: string;
   values: readonly unknown[];
@@ -106,10 +111,7 @@ export async function buildReferralV3EvidenceSnapshotInsertPlan(
     idempotency_key: `referral-v3-evidence:${evidence.allocationId}`,
   };
   return {
-    sql: `INSERT INTO commission_referral_v3_evidence_snapshots(
-      id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,
-      policy_version,snapshot_json,snapshot_sha256,idempotency_key
-    ) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    sql: REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL,
     values: [expected.id, expected.enrollment_id, expected.allocation_id, expected.order_id,
       expected.merchant_id, expected.customer_user_id, expected.policy_version,
       expected.snapshot_json, expected.snapshot_sha256, expected.idempotency_key],
