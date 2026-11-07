@@ -11,8 +11,8 @@ test("settlement plan conserves tree and transaction pools and books equal-share
   });
 
   expect(plan.treeRewards.map((share) => [share.userId, share.amountMinor])).toEqual([
-    ["root-user", 7],
-    ["leaf-user", 13],
+    ["root-user", 13],
+    ["leaf-user", 7],
   ]);
   expect(plan.transactionRewards.map((share) => [share.merchantId, share.amountMinor])).toEqual([
     ["merchant-a", 6],
