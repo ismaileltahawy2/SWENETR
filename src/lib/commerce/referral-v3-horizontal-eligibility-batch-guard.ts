@@ -35,7 +35,7 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
     orderId: string;
     allocationId: string;
     executingMerchantId: string;
-    canonicalProductId: string;
+    canonicalProductId: string | null;
     actorId: string;
     guardId: string;
     snapshotJson: string;
@@ -58,8 +58,8 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
     || !preflight.evidence.authoritativeComplete
     || preflight.evidence.orderId !== orderId
     || preflight.evidence.subjectId !== executingMerchantId
-    || preflight.evidence.state === "verified_present"
-      && preflight.hops.some((hop) => hop.canonicalProductId !== canonicalProductId)) return null;
+    || (preflight.evidence.state === "verified_present"
+      && (!clean(canonicalProductId) || preflight.hops.some((hop) => hop.canonicalProductId !== canonicalProductId)))) return null;
 
   let snapshot: {
     policyVersion?: string;
@@ -89,7 +89,7 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
       || decision.merchantId !== hop.originalMerchantId
       || decision.hopIndex !== hop.hopIndex
       || decision.routeHopId !== hop.hopId
-      || decision.canonicalProductId !== canonicalProductId
+      || !clean(decision.canonicalProductId) || decision.canonicalProductId !== canonicalProductId
       || !Number.isSafeInteger(decision.priorFulfilledSales) || decision.priorFulfilledSales < 0
       || !Number.isSafeInteger(decision.stockAtDecision) || decision.stockAtDecision < 0
       || !Number.isSafeInteger(decision.entitlementCountBefore)
@@ -97,8 +97,18 @@ export function buildReferralV3HorizontalEligibilityBatchGuard(
       || !Number.isSafeInteger(decision.entitlementSequence ?? 0)
       || decision.entitlementSequence !== null
         && (decision.entitlementSequence < 1 || decision.entitlementSequence > 3)
-      || typeof decision.eligible !== "boolean"
-      || JSON.stringify(snapshotDecision) !== decision.snapshotJson) return null;
+      || typeof decision.eligible !== "boolean") return null;
+    const expectedSnapshotDecision = {
+      policyVersion, merchantId: decision.merchantId, hopIndex: decision.hopIndex,
+      routeHopId: decision.routeHopId, canonicalProductId: decision.canonicalProductId,
+      priorFulfilledSales: decision.priorFulfilledSales, stockAtDecision: decision.stockAtDecision,
+      stockoutEpisodeId: decision.stockoutEpisodeId,
+      entitlementCountBefore: decision.entitlementCountBefore,
+      entitlementSequence: decision.entitlementSequence,
+      eligible: decision.eligible, reason: decision.reason,
+    };
+    if (JSON.stringify(snapshotDecision) !== decision.snapshotJson
+      || JSON.stringify(expectedSnapshotDecision) !== decision.snapshotJson) return null;
     expectedRows.push("SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?");
     values.push(
       decision.id, decision.merchantId, decision.routeHopId, decision.hopIndex,
