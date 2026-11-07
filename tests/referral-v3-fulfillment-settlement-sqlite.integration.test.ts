@@ -68,7 +68,10 @@ function createDatabase() {
       route_id TEXT, route_intent_id TEXT, terminal_hop_id TEXT, path_snapshot_sha256 TEXT
     );
     CREATE TABLE stockout_route_chain_hops (
-      id TEXT PRIMARY KEY, journey_id TEXT NOT NULL, hop_index INTEGER NOT NULL
+      id TEXT PRIMARY KEY, journey_id TEXT NOT NULL, hop_index INTEGER NOT NULL,
+      route_id TEXT, predecessor_hop_id TEXT, original_product_id TEXT,
+      original_merchant_id TEXT, receiving_product_id TEXT, receiving_merchant_id TEXT,
+      canonical_product_id TEXT, manufacturing_year TEXT, route_status_snapshot TEXT
     );
     CREATE TABLE horizontal_referral_eligibility_decisions (
       id TEXT PRIMARY KEY, order_id TEXT NOT NULL, allocation_id TEXT NOT NULL,
