@@ -16,6 +16,7 @@ function createPreflightDb(options: {
   merchantRole?: string;
   customerRole?: string;
   edgeForRole?: "merchant" | "customer" | null;
+  legacyEdge?: boolean;
   failQuery?: boolean;
   routePresent?: boolean;
 } = {}): ReferralV3FulfillmentPreflightDb {
@@ -64,8 +65,10 @@ function createPreflightDb(options: {
                   child_user_id: values[0],
                   status: "verified",
                   rule_version: "referral-tree-v1",
-                  parent_role: role === "merchant" ? "customer" : "customer",
-                  child_role: role,
+                  parent_role_at_creation: options.legacyEdge ? null : "customer",
+                  child_role_at_creation: options.legacyEdge ? null : role,
+                  current_parent_role: "customer",
+                  current_child_role: role,
                 }] as T[],
               };
             }
@@ -267,4 +270,16 @@ test("a same-role verified customer ancestry is retained as its own vertical pat
   expect(result.verticalCustomer?.evidence.state).toBe("verified_present");
   expect(result.verticalCustomer?.beneficiaryIdsRootToLeaf).toEqual(["parent-user"]);
   expect(result.horizontalMerchant.evidence.state).toBe("verified_absent");
+});
+
+
+test("legacy referral edges without role-at-creation snapshots remain unverified", async () => {
+  const result = await loadReferralV3FulfillmentPreflight(
+    createPreflightDb({ edgeForRole: "customer", legacyEdge: true }),
+    "order-accepted",
+  );
+
+  expect(result.status).toBe("unverified");
+  if (result.status !== "unverified") throw new Error("expected legacy role provenance to remain unverified");
+  expect(result.verticalCustomer?.evidence.state).toBe("unverified");
 });
