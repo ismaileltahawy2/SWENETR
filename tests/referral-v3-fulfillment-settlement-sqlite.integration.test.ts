@@ -675,10 +675,19 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     expect(sqlite.query("SELECT id FROM commission_referral_v3_evidence_snapshots WHERE allocation_id='allocation-a'").get())
       .toEqual({ id: "referral-v3-evidence:allocation-a" });
 
-    const settlement = await prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a");
-    expect(settlement.ok).toBe(true);
-    if (!settlement.ok) throw new Error("Expected the atomic V3 fulfillment facts to settle");
-    expect(settlement.transferCount).toBe(0);
+    const [settlementA, settlementB] = await Promise.all([
+      prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
+      prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
+    ]);
+    expect(settlementA.ok).toBe(true);
+    expect(settlementB.ok).toBe(true);
+    if (!settlementA.ok || !settlementB.ok) {
+      throw new Error("Concurrent V3 orchestration calls must converge on one committed settlement");
+    }
+    expect(settlementA.lineCount).toBe(settlementB.lineCount);
+    expect(settlementA.transferCount).toBe(0);
+    expect(settlementB.transferCount).toBe(0);
+    const settlement = settlementA;
     expect(sqlite.query("SELECT status FROM commission_referral_v3_settlements WHERE allocation_id='allocation-a'").get())
       .toEqual({ status: "committed" });
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
