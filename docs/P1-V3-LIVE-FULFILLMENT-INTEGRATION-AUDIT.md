@@ -284,3 +284,16 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [x] The SQL text, bind order, idempotency keys, statement ordering, and V2 fulfillment decisions are otherwise unchanged. This is identity preparation only; it does not enroll an allocation or persist a V3 snapshot.
 - [x] CircleCI `ci/circleci: verify` passed for exact source head `bc803482cea7685184cbddb520c59dc6d7679406`.
 - [ ] The live batch still lacks V3 source-fact revalidation and a mandatory snapshot guard. Hoisted IDs alone do not close the TOCTOU gap and do not authorize V3 activation.
+
+
+### Batch-local vertical ancestry revalidation foundation — 2026-11-07 18:51 UTC
+
+- [x] Extended the role-ancestry reader result with ordered, canonical edge facts (edge ID, parent, child, rule version, and immutable parent/child roles at creation).
+- [x] Included those exact edge facts in the accepted-order preflight canonical material and digest.
+- [x] Added `buildReferralV3RoleAncestryBatchGuard`, a pure prepared-statement builder for the caller-owned fulfillment batch. It rechecks both merchant and customer chains against current edge rows and current account roles, requires exactly one parent edge for every captured child, and requires no new parent edge above either captured root. It also rechecks the fulfilled order's merchant/customer binding.
+- [x] Added SQLite tests for exact-path acceptance, edge status mutation, late ancestor insertion, verified-absence invalidation, and malformed/cross-role preflight rejection.
+- [x] CircleCI `ci/circleci: verify` passed for exact source head `e3c4ba742548700740291991c5c7b7f6fb22aca9`.
+- [ ] The ancestry guard is not yet appended to `updateOrderStatus`; the horizontal route/eligibility path still needs an equivalent batch-local guard. Do not treat the vertical guard alone as V3 readiness.
+- [ ] The existing `prepareReferralV3FulfillmentSettlement` orchestration persists evidence and settlement plans using separate writer batches. It remains a post-fulfillment preparation path, not an atomic fulfillment writer, and is not called from the live order handler.
+
+**Safety boundary:** No V3 enrollment, evidence snapshot, or V3 settlement was inserted into the live fulfillment batch. V2 financial behavior, reserves, rewards, and payouts remain unchanged.
