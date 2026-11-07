@@ -436,3 +436,15 @@ The enrollment lock now also constrains referral-reserve insertion: it permits a
 A separate regression removes the pre-existing fixture reserve, enrolls the accepted allocation, then proves that the exact first `held_for_review` reserve can still be inserted in the same transaction phase and that a second reserve insert is rejected. This preserves the live fulfillment statement order while closing duplicate insertion.
 
 The local-only Wrangler D1 migration harness now checks all enrollment-time legacy-writer triggers and confirms the legacy settlement trigger SQL references the enrollment table. The harness remains pinned to the local test database and cannot target remote/preview D1.
+
+
+### Updated D1 concurrency evidence — 2026-11-07
+
+A fresh review of the current Cloudflare D1 documentation adds an important guarantee to the earlier batch-only analysis:
+
+- The D1 FAQ (last updated 2026-04-21) states that each individual D1 database is inherently single-threaded and processes queries one at a time; concurrent requests are queued, with overload reported if the queue fills: https://developers.cloudflare.com/d1/reference/faq/.
+- The Worker Binding API (last updated 2026-08-31) states that `batch()` executes statements sequentially and non-concurrently as one SQL transaction, rolling back the entire batch if any statement fails: https://developers.cloudflare.com/d1/worker-api/d1-database/.
+
+Together these documented properties support a serialized-primary execution model: a competing request should not interleave statements inside a fulfillment batch, and the batch-local ancestry/route/eligibility/terminal guards revalidate preflight facts at the write boundary. The 0168 enrollment triggers also prevent a later legacy V2 request from consuming the enrolled referral pool after that batch commits.
+
+The wording does not publish a formal isolation-level/serializability specification for every adapter and deployment mode. Therefore the audit retains a hosted-D1 concurrent-request test as a final release gate rather than claiming that SQLite tests or documentation alone constitute empirical production proof. Any future adoption of D1 read replication must separately review preflight read consistency; the write-boundary guards remain mandatory.
