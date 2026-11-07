@@ -1063,3 +1063,11 @@ Added a date-only freshness helper with mandatory caller-supplied maximum age an
 **Exact-head verification:** `fix/commission-reserve-terminal-states` at `853ae05f557860567fb7ee932e99c634a7221c4e`; CircleCI `ci/circleci: verify` = **success**. No local Bun run, hosted D1 concurrency test, production deployment, V3 live-handler integration, reserve mutation, payout, or issuance is claimed.
 
 **Next ordered gates:** (1) close the TAHAWY-only referral entitlement design without inventing minor-unit reserve value; (2) complete hosted D1 concurrent-request validation; (3) build the production integration adapter around the existing `updateOrderStatus` SQL while preserving V2 compatibility; (4) run populated-migration and end-to-end rollback/replay tests; (5) only after all evidence and explicit release approval, consider V3 activation. Keep V2 live until these gates pass.
+
+## 2026-11-08 — P1 referral V3 opt-in integration and replay checkpoint
+
+The shared V3 fulfillment batch planner is now wired into `updateOrderStatus` behind the protected Worker binding `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED`, enabled only by the exact string `"true"`. With the binding absent or noncanonical, V2 remains the default. V3 planner/preflight failures reject the operation before writes rather than silently falling back to V2.
+
+SQLite migration integration now covers both verified-absent and verified-present horizontal routes through the shared planner, all four mandatory guards, route/role mutation rollback, the migration-0168 V2-writer ownership boundary, and downstream V3 settlement planning. Fulfilled-order retry now recognizes V3 enrollment and validates the immutable original vertical/horizontal minor and TAHAWY source pools plus the bound evidence snapshot; it does not reapply V2's single-available-path transfer. CircleCI passed on the exact code/test head `293ee1458f4d75b24487ca2bafffa4de268ebb9e`.
+
+**Remaining gates:** hosted D1 rollback/concurrency, controlled Worker execution with the V3 binding still disabled, populated-history replay testing, and the unresolved TAHAWY-only referral recipient/aggregation-book design. No Worker binding was configured; V3 has not been activated; no reserve release, reward payout, or issuance occurred. Preserve V2 as the default until every gate is evidenced and the owner explicitly approves release.
