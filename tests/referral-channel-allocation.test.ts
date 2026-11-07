@@ -143,8 +143,16 @@ describe("V3 broad-mechanism sole-available-path transfer", () => {
       verticalCustomer: "verified_absent" as const,
       horizontalMerchant: "verified_present" as const,
     };
-    expect(resolveReferralPolicyV3Minor(10, 10, absentVertical).horizontal.merchantShareMinor).toBe(20);
-    expect(resolveReferralPolicyV3Tahawy(10n, 10n, absentVertical).horizontal.merchantShareTahawy).toBe(20n);
+    const minor = resolveReferralPolicyV3Minor(10, 10, absentVertical);
+    expect(minor.horizontal.merchantShareMinor).toBe(20);
+    expect(minor.poolTransfers).toEqual([{
+      sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 10,
+    }]);
+    const tahawy = resolveReferralPolicyV3Tahawy(10n, 10n, absentVertical);
+    expect(tahawy.horizontal.merchantShareTahawy).toBe(20n);
+    expect(tahawy.poolTransfers).toEqual([{
+      sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "10",
+    }]);
   });
 
   test("applies the same exact transfer rule to TAHAWY", () => {
