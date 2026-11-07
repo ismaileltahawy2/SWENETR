@@ -101,7 +101,7 @@ function rewardLinesMinor(
   // indivisible remainder to the first merchant; retain it in this component.
   const each = amount / BigInt(recipients.length);
   const remainder = amount % BigInt(recipients.length);
-  const rewards = recipients.map((recipient) => ({
+  const rewards: ReferralV3SettlementLine[] = recipients.map((recipient) => ({
     mechanism,
     subpath,
     recipientId: recipient.id,
