@@ -113,8 +113,8 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   ];
   if (referrerUserId) {
     const edgeId = uuid();
-    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at) SELECT ?,user_id,?,referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now') FROM user_referral_codes WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?")
-      .bind(edgeId,id,token,referrerUserId,suppliedReferralCode,id));
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at,parent_role_at_creation,child_role_at_creation) SELECT ?,user_referral_codes.user_id,?,user_referral_codes.referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now'),parent.role,child.role FROM user_referral_codes JOIN users parent ON parent.id=user_referral_codes.user_id JOIN users child ON child.id=? WHERE user_referral_codes.user_id=? AND upper(user_referral_codes.referral_code)=upper(?) AND user_referral_codes.status='active' AND user_referral_codes.user_id<>?")
+      .bind(edgeId,id,token,id,referrerUserId,suppliedReferralCode,id));
     // If the code was disabled or the edge could not be recorded during the batch,
     // force a NOT NULL failure so account, session and ancestry all roll back together.
     statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard' WHERE NOT EXISTS (SELECT 1 FROM referral_tree_edges WHERE child_user_id=?)")
