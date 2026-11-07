@@ -3733,3 +3733,17 @@ Decision detail: docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md
 
 Decision detail: `docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md`  
 Test: `tests/referral-ancestry-resolver.test.ts`  
+
+
+### Active D1 migration ordering and referral PR collision audit — 2026-11-07
+
+- [x] Enumerated every numbered migration filename on the active branch and identified repeated numeric prefixes 0116, 0117, 0118, 0119, 0122, and 0123. Confirmed all complete migration filenames are unique; repeated numeric prefixes are distinct D1 migration names, not duplicate ledger identities.
+- [x] Verified the current local D1 harness applies migrations twice and checks every checked-in full migration basename against the D1 migration ledger. CI success on exact commits `749eab7dc224f8f4d7d30cfdb4bc1f76042e4b7b` and `fb0c694fbae868069dc8d7a9bedb64ce64669c45` supports the configured local migration smoke path.
+- [x] Recorded the order-sensitive 0118/0119 stockout-notification trigger correction: both 0118 files initially define the same trigger name with different bodies; 0119 explicitly drops/recreates the scoped trigger pair. Do not rewrite historical migration files.
+- [x] Audited exact PR #72 migration patches and found additional numeric-prefix collisions: PR migrations 0153, 0154, and 0155 conflict with active branch migrations of the same prefixes. Together with the already recorded 0146/0147 versus 0136, 0150 alternatives, and 0151 route-guard versus 250bp-rate alternatives, this confirms the PR stack cannot be bulk-merged or imported as raw SQL.
+- [x] Flagged that PR #72's customer-ancestry exclusion goes beyond the owner's explicit exclusion of customers from horizontal transaction referrals. Vertical registration-referral eligibility remains a separate policy; do not import this exclusion without a distinct owner decision.
+- [x] Added the refreshed dependency gate to `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` and `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`.
+- [x] CircleCI `ci/circleci: verify` passed for the latest architecture gate commit `13dcf8e32a11bee4272ed6042ad7aef4df97eec8`. The earlier migration inventory commits `749eab7...` and `fb0c694...` also passed. These checks are exact-commit CI evidence; they do not establish remote/production D1 acceptance.
+- [ ] CBE direct ordinary GET through local Workerd remains unexecuted. The diagnostic is opt-in and no production provider/parser/cache has been enabled.
+- [ ] No PR was merged, rebased, retargeted, cherry-picked, closed, or deleted. No production migration, reserve release, payout, or deployment was performed.
+
