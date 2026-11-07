@@ -210,3 +210,23 @@ This is a separate integration gap from provenance validation:
 5. SQLite tests demonstrate local SQL trigger/transaction behavior only. They do not independently prove the deployed D1 adapter's batch rollback behavior or concurrent-writer serialization.
 
 No V3 integration change is made in this review. The safe next implementation unit is to extract a pure V3 statement-plan builder (no reads, no batch calls), then insert its statements into the existing fulfillment statement array in the required order, with batch-local source revalidation and a final mandatory guard. Existing V3 writer APIs must not be called from inside the live handler as-is because their nested independent batches would break atomicity.
+
+
+### Writer and migration statement-level review — 2026-11-07
+
+The existing writers were inspected line-by-line; their current contracts impose a strict ordering constraint:
+
+- `enrollAcceptedAllocationInReferralV3` performs a pre-read of one accepted order and pending V2 allocation, validates the source pools and horizontal eligibility JSON/digest, then inserts the enrollment using a plain `VALUES` statement in its own batch. Migration 0166's enrollment trigger independently rechecks accepted status, pending allocation, order/allocation identity, exact V2 pool values, TAHAWY values, and eligibility digest. This trigger can serve as the enrollment guard when its insert is moved into the live fulfillment batch before the order status update.
+- `loadReferralV3FulfillmentPreflight` reads accepted-order vertical merchant/customer ancestry and horizontal route facts. Its canonical payload includes ordered vertical edge/beneficiary/rule identities and horizontal journey/hop/path snapshot identities. It is read-only.
+- `loadReferralV3FulfilledOrderEvidence` reads only after the order is fulfilled and composes the final snapshot from post-fulfillment vertical ancestry plus the inserted route fulfillment evidence and events.
+- `persistReferralV3EvidenceSnapshot` validates the application snapshot and canonical digest, then inserts using plain `VALUES` in its own batch. Migration 0166 rechecks fulfilled order, merchant/customer identity, enrollment linkage, JSON shape, source labels, and digest format, but does not resolve the evidence IDs to their source rows or recompute the canonical digest from those source facts.
+
+A safe single-batch integration cannot simply call the two current writers. Nor can it run the post-fulfillment evidence reader before the batch. It must:
+1. Capture the accepted preflight before constructing the batch.
+2. Put the existing enrollment insert into the live statement array before the fulfillment transition, relying on the migration's accepted/pending trigger guard.
+3. Keep existing fulfillment, route evidence, journey events, and eligibility decision statements in their established order.
+4. Build the final snapshot deterministically from the captured preflight plus the exact route/eligibility facts that the same batch is about to persist; do not label preflight-only query markers as fulfilled evidence.
+5. Insert the snapshot after the fulfillment and route evidence statements, with a mandatory final SQL guard that revalidates the captured vertical edge chain and horizontal journey/hops/fulfillment evidence against current source rows and aborts on any mismatch.
+6. Make the handler check every mandatory statement's affected-row count, because a conditional `INSERT ... SELECT` can silently affect zero rows without a SQL error.
+
+No production code was changed in this pass. The remaining design work is specifically the post-fulfillment snapshot payload builder and batch-local source-fact guard; fabricating a guessed SQL schema or reusing accepted-preflight evidence as fulfilled evidence would weaken the provenance contract.
