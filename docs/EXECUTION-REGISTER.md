@@ -4232,3 +4232,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] TAHAWY is stored as decimal text, without SQLite 64-bit integer casts. Exact TAHAWY conservation remains an application-writer acceptance requirement.
 - [x] Full migration-chain inventory and settlement-ledger behavior tests passed CircleCI on exact test head `15637fb7f4ae8fd629da8fa1410245d7ea28026f`.
 - [ ] Still open: source-origin-aware pure-plan projection, production writer, atomic D1 batch, exact BigInt TAHAWY verification/readback, reserve linkage/reclassification, populated D1 retry/concurrency/rollback tests, and explicit activation. Live fulfillment remains V2.
+
+
+### V3 transfer-state guards and independent amount units — 2026-11-07
+
+- [x] Migration 0167 requires a transfer to equal the complete source mechanism's original minor and TAHAWY pools and verifies the source/destination evidence-state rule.
+- [x] Rejects cross-mechanism settlement lines without a matching transfer and requires transferred minor-unit lines to conserve the recorded transfer amount.
+- [x] Supports independent minor-unit and TAHAWY zero/non-zero amounts; TAHAWY is decimal text and exact conservation remains a BigInt writer responsibility.
+- [ ] CI for the latest transfer-guard and amount-unit hardening is pending at the current branch head; do not treat this increment as verified until that run completes.
