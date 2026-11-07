@@ -435,3 +435,10 @@ No production provider, external API, secret, dependency, cache, preference, sch
 The latest official CBE search-index snapshot available in this recheck reports Official Exchange Rates dated 29 Oct 2026 (page last updated 29 Oct), while the audit date is 07 Nov 2026. A direct page open was rejected by the origin. This is not a live quote and must not be served as current. The earlier 05 Nov browser-backed observation remains historical evidence, not a fresh 07 Nov retrieval. Until an ordinary direct Worker-runtime GET returns a verifiable current publication date and passes the freshness rule, SWENETR must show the original product price only. No rate values are hardcoded or reused.
 
 The connected TinyFish browser task could not start because its wallet balance is negative; no payment/top-up was initiated. A paid intermediary is not part of the production source plan.
+
+
+## Local Workerd transport gate result — 2026-11-07
+
+The bounded direct-GET probe now passes in local Workerd under CircleCI. On isolated diagnostic branch `diagnostic/cbe-worker-access-20261107`, commit `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46` completed `bun run probe:cbe:worker` successfully. The script's acceptance conditions establish HTTP 200/OK, final host `www.cbe.org.eg`, HTML response under 1 MiB, Currency/Buy/Sell header markers, presence of the Official Exchange Rates label, and absence of the Average Market/Client label.
+
+This clears only the basic local Workerd transport/series-identity gate. It does not validate the date, freshness, table structure, currency rows, numeric quote values, source units, or a production parser/runtime. The diagnostic does not parse or return rates (`parserValidated: false`). Keep original-price-only display until a genuine official-page fixture, deterministic parser tests, and date/row/side/unit validation pass. Do not activate FX conversion or financial use.
