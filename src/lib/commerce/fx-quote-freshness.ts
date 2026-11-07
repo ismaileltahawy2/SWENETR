@@ -4,7 +4,7 @@
  * Do not wire this helper into production financial flows or a product-display
  * quote path; the latter requires a separately approved read-only contract.
  */
- = {
+= {
   /** Timestamp supplied by the quote provider, not the time this function runs. */
   asOf: string;
   /** Name or identifier of the documented quote source. */
