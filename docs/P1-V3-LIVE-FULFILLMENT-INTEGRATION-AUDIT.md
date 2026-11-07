@@ -512,6 +512,8 @@ Regression tests cover a missing component row, a component moved out of `held`,
 The live `updateOrderStatus` path remains V2 and the V3 composer remains non-live. No reserve release, settlement payout, V3 activation, merge, or deployment is performed.
 
 
-### Stockout journey reroute limit alignment — 2026-11-07
+### Stockout journey transfer-count semantics — 2026-11-07
 
-The owner-approved route policy allows at most three reroutes. A schema/code review found that the journey-hop schema and two pure attribution/snapshot helpers accepted four hops, which could represent a fourth reroute. Added migration 0169 to reject any newly inserted journey hop above index 3. The snapshot builder and horizontal attribution helper now accept at most three hops; tests cover exactly three as valid and a fourth as rejected. Existing immutable journey rows are not rewritten. This does not change the per-origin route-attempt ledger or its existing historical records.
+The owner’s earlier clarification distinguishes two counters: `stockout_referral_routes.attempt_no` counts reusable referrals created for one original product, while a customer journey has its own transfer count. The starting reusable route is the initial edge (hop 1); the journey may then append up to three transfers, for a maximum of four persisted hops. These counters must not be conflated.
+
+A temporary change that capped total hops at three was found inconsistent with that distinction and has been reverted. Migration 0169 and its inventory reference were removed; the original schema ceiling of four hops remains. Snapshot and attribution helpers now accept up to four hops and reject a fifth. This is a correction to the temporary cap, not a change to the owner-approved three-transfer journey limit.
