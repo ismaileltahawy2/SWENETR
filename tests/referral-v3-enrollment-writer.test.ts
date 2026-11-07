@@ -1,0 +1,127 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { enrollAcceptedAllocationInReferralV3 } from "../src/lib/commerce/referral-v3-enrollment-writer";
+
+const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
+const TREE_RULE = "registration-tree-v2-parent-double-child";
+const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
+const SNAPSHOT = '{"policyVersion":"horizontal-referral-eligibility-v1","canonicalProductId":"canonical-a","executingMerchantId":"merchant-a","decisions":[]}';
+const SNAPSHOT_SHA = "57551cf6e54d3610ee93cff333be24dd12a4d3279362baaeb1f8a0484dc097f9";
+const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
+
+function createDatabase(orderStatus = "accepted", options: { badSnapshotHash?: boolean } = {}) {
+  const sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  sqlite.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL REFERENCES users(id),
+      customer_user_id TEXT NOT NULL REFERENCES users(id), canonical_product_id TEXT NOT NULL
+    );
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+      status TEXT NOT NULL, currency TEXT NOT NULL, rule_version TEXT NOT NULL,
+      referral_channel_rule_version TEXT NOT NULL, referral_tree_rule_version TEXT NOT NULL,
+      referral_tree_share_minor INTEGER NOT NULL, transaction_referral_share_minor INTEGER NOT NULL,
+      referral_share_minor INTEGER NOT NULL, referral_tree_share_tahawy TEXT,
+      transaction_referral_share_tahawy TEXT, horizontal_referral_rule_version TEXT NOT NULL,
+      horizontal_referral_eligibility_snapshot TEXT,
+      horizontal_referral_eligibility_snapshot_sha256 TEXT
+    );
+    CREATE TABLE commission_reserves (
+      id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+      bucket_key TEXT NOT NULL, amount_minor INTEGER NOT NULL, reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'reserved'
+    );
+    CREATE TABLE commission_referral_settlements (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+    CREATE TABLE commission_reserve_reclassifications (id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL);
+  `);
+  sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
+  sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
+  sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
+  sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id,canonical_product_id) VALUES ('order-a',?,'merchant-a','customer-a','canonical-a')").run(orderStatus);
+  sqlite.query(`INSERT INTO commission_allocations(
+    id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+    referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+    referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+    horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+  ) VALUES (
+    'allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
+    'referral-channel-v2-full-share-to-sole-verified-path',?,100,100,200,'1000','1000',?,?,?
+  )`).run(
+    TREE_RULE, HORIZONTAL_RULE, SNAPSHOT,
+    options.badSnapshotHash ? "a".repeat(64) : SNAPSHOT_SHA,
+  );
+  return sqlite;
+}
+
+function createD1Adapter(sqlite: Database, loseAcknowledgement = false) {
+  let loseAck = loseAcknowledgement;
+  return {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        async all<T>() { return { results: sqlite.query(sql).all(...values) as T[] }; },
+        run() { return sqlite.query(sql).run(...values); },
+      };
+    },
+    async batch(statements: Array<{ run(): unknown }>) {
+      const result = sqlite.transaction(() => statements.map((statement) => statement.run()))();
+      if (loseAck) {
+        loseAck = false;
+        throw new Error("simulated V3 enrollment acknowledgement loss");
+      }
+      return result;
+    },
+  } as unknown as Parameters<typeof enrollAcceptedAllocationInReferralV3>[0];
+}
+
+test("V3 enrollment writer snapshots an eligible accepted allocation and exact retries are idempotent", async () => {
+  const sqlite = createDatabase();
+  try {
+    const db = createD1Adapter(sqlite);
+    const first = await enrollAcceptedAllocationInReferralV3(db, "allocation-a");
+    expect(first).toEqual({ ok: true, repeated: false, enrollmentId: "referral-v3-enrollment:allocation-a" });
+    const retry = await enrollAcceptedAllocationInReferralV3(db, "allocation-a");
+    expect(retry).toEqual({ ok: true, repeated: true, enrollmentId: "referral-v3-enrollment:allocation-a" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-a'").get()).toEqual({ status: "accepted" });
+    expect(sqlite.query("SELECT status FROM commission_allocations WHERE id='allocation-a'").get())
+      .toEqual({ status: "pending" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 enrollment writer resolves lost acknowledgement through exact readback", async () => {
+  const sqlite = createDatabase();
+  try {
+    const result = await enrollAcceptedAllocationInReferralV3(createD1Adapter(sqlite, true), "allocation-a");
+    expect(result).toEqual({ ok: true, repeated: true, enrollmentId: "referral-v3-enrollment:allocation-a" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 1 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 enrollment writer rejects fulfilled or non-canonical eligibility snapshots", async () => {
+  const fulfilledDb = createDatabase("fulfilled");
+  const badHashDb = createDatabase("accepted", { badSnapshotHash: true });
+  try {
+    expect(await enrollAcceptedAllocationInReferralV3(createD1Adapter(fulfilledDb), "allocation-a"))
+      .toEqual({ ok: false, reason: "enrollment_unverified" });
+    expect(await enrollAcceptedAllocationInReferralV3(createD1Adapter(badHashDb), "allocation-a"))
+      .toEqual({ ok: false, reason: "enrollment_unverified" });
+    expect(fulfilledDb.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 0 });
+    expect(badHashDb.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get())
+      .toEqual({ count: 0 });
+  } finally {
+    fulfilledDb.close();
+    badHashDb.close();
+  }
+});
