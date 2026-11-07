@@ -24,15 +24,17 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     actorId: string;
     guardId: string;
     fulfilledEventId: string;
+    fulfilledEvidenceId: string;
+    allocationId: string;
     preflight: ReferralV3HorizontalMerchantPreflightResult;
   },
 ): D1Statement | null {
   const {
     orderId, executingMerchantId, productId, canonicalProductId,
-    actorId, guardId, fulfilledEventId, preflight,
+    actorId, guardId, fulfilledEventId, fulfilledEvidenceId, allocationId, preflight,
   } = input;
   if (![orderId, executingMerchantId, productId, canonicalProductId,
-    actorId, guardId, fulfilledEventId].every(clean)
+    actorId, guardId, fulfilledEventId, fulfilledEvidenceId, allocationId].every(clean)
     || preflight.evidence.orderId !== orderId
     || preflight.evidence.subjectId !== executingMerchantId
     || !preflight.evidence.authoritativeComplete
@@ -116,7 +118,7 @@ export function buildReferralV3HorizontalRouteBatchGuard(
            AND fe.path_snapshot_sha256=s.path_snapshot_sha256
        )
        AND EXISTS (SELECT 1 FROM stockout_route_chain_events e
-         WHERE e.id=? AND e.journey_id=? AND e.order_id=? AND e.from_status IS NULL
+         WHERE e.id=? AND e.journey_id=? AND e.order_id IS NULL AND e.from_status IS NULL
            AND e.to_status='resolved')
        AND EXISTS (SELECT 1 FROM stockout_route_chain_events e
          WHERE e.id=? AND e.journey_id=? AND e.order_id=? AND e.from_status='resolved'
@@ -183,15 +185,13 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     ? [orderId, orderId, orderId, orderId, orderId]
     : [
         orderId, orderId, orderId, preflight.journeyId!,
-        preflight.journeyId!, orderId, preflight.hops[preflight.hops.length - 1]!.routeId,
+        evidenceIds[2]!, orderId, preflight.hops[preflight.hops.length - 1]!.routeId,
         preflight.journeyId!, preflight.hops[preflight.hops.length - 1]!.hopId,
         preflight.pathSnapshotSha256!, preflight.journeyId!, orderId,
         preflight.hops[0]!.routeId, preflight.hops[preflight.hops.length - 1]!.hopId,
-        preflight.pathSnapshotJson!, preflight.pathSnapshotSha256!, orderId, input.guardId,
-        // allocation binding is supplied as the allocation id in the guard ID slot below
-        input.guardId,
-        evidenceIds[1]!, preflight.journeyId!, orderId,
-        evidenceIds[2]!, preflight.journeyId!, orderId,
+        preflight.pathSnapshotJson!, preflight.pathSnapshotSha256!, orderId, allocationId,
+        evidenceIds[3]!, preflight.journeyId!,
+        evidenceIds[4]!, preflight.journeyId!, orderId,
         fulfilledEventId, preflight.journeyId!, orderId,
         preflight.journeyId!, preflight.hops.length,
       ];
