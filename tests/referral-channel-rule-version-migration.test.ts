@@ -624,10 +624,10 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-ancestry-order", "channel-customer");
     insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation");
-    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?, 'verified',?)")
-      .run("merchant-edge", "merchant-parent", "channel-merchant", "MERCHANT-PARENT", "tree-v1");
-    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?, 'verified',?)")
-      .run("customer-edge", "customer-parent", "channel-customer", "CUSTOMER-PARENT", "tree-v1");
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?, 'verified',?,?,?)")
+      .run("merchant-edge", "merchant-parent", "channel-merchant", "MERCHANT-PARENT", "tree-v1", "merchant", "merchant");
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?, 'verified',?,?,?)")
+      .run("customer-edge", "customer-parent", "channel-customer", "CUSTOMER-PARENT", "tree-v1", "customer", "customer");
 
     const adapter = {
       prepare(sql: string) {
