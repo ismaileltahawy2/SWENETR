@@ -89,6 +89,7 @@ try {
   process.stdout.write(serialized);
 
   const acceptable = report.originOk === true
+    && report.finalHostIsCbe === true
     && report.originHttpStatus === 200
     && report.isHtml === true
     && report.bodyTooLarge === false
