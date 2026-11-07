@@ -724,3 +724,8 @@ Next gates: hosted D1 concurrency/transaction-isolation evidence, platform-gener
 A second SQL-boundary check was added after the initial V3 source integration: a `referral_v3_settlement_line` claim now also requires the still-reserved referral reserve amount to equal the sum of the immutable vertical and horizontal source pools. This closes the direct-SQL/API-bypass gap; API-side checks alone are not the financial integrity boundary. Migration `0172_tahawy_v3_aggregation_reserve_conservation.sql` adds the guard, and `tests/tahawy-aggregation-v3-source.test.ts` proves that an underfunded reserve (499 against source pools totaling 500) is rejected without creating a claim. CircleCI `ci/circleci: verify` passed on exact test commit `db99f58cc510f1875caf8de307eb518c81d8be5e` (migration commit `185fae5575e8ead40fbc34286000e4e70b25d8ee` also passed).
 
 The reserve remains held; this is a claim-integrity check, not reserve release or payout. Hosted D1 concurrency/transaction isolation and deployed Worker configuration remain unverified.
+
+
+### V3 TAHAWY source-reserve lock — 2026-11-08
+
+Migration 0173 now prevents a referral reserve linked to a claimed V3 TAHAWY aggregation source from being released, reclassified, reduced, reassigned, or deleted. Tests cover each attempted mutation and verify the original held reserve remains intact. Exact CircleCI `ci/circleci: verify` passed on `d401016e6c5b9fc1ac95ea04ac246188e38c4f09`. Hosted D1 semantics and production configuration remain separate unverified gates; V3 remains opt-in and no payout path is enabled.
