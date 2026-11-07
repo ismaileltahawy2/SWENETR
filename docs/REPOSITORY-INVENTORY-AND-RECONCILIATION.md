@@ -484,3 +484,30 @@ All ten comparisons are `diverged`; none is a fast-forward or clean continuation
 - #60's actor audit migrations 0143–0145, #65's path-contribution schema, #66's route-role evidence, and #68–#70's writer/readback modules may be reviewed as source material, but must be adapted to the active schema and independently tested. No writer, automatic invocation, reserve release, or payout is authorized by this inventory.
 
 **No action taken on GitHub workflow state:** no PR was merged, closed, retargeted, rebased, force-pushed, or deleted; no branch was renamed or deleted; no migration was renamed or applied remotely. Refresh this matrix after any subsequent branch or PR update.
+
+
+## Exact referral PR-stack refresh — 2026-11-07
+
+This refresh supersedes the 2026-11-05 exact-head/check snapshot above for the PRs listed here. Metadata and combined statuses were re-read from GitHub for each current PR head. All remain Draft/open; no PR was merged, retargeted, rebased, closed, or deleted.
+
+| PR | Head branch → base branch | Exact head | Mergeable | CircleCI exact-head | Current disposition |
+|---:|---|---|---|---|---|
+| #60 | `feat/referral-settlement-audit-ledger-20261031` → `fix/referral-beneficiary-both-roles-20261030` | `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` | yes | **failure** (run 3146) | Blocked; do not advance until failure is diagnosed and migration stack is reconciled |
+| #64 | `feat/stockout-route-chain-snapshots-prstack-20261101` → #60 head | `1d5341f5a75e3d834a83e5e55b9caaf6103cd12a` | yes | **failure** (run 3204) | Blocked; its 0146/0147 route snapshot schema is a competing model to active-branch migration 0136 |
+| #65 | `feat/referral-tree-path-contributions-prstack-20261102` → #64 head | `a6167c6f032988dda9c39e14edc5653313dcbc3c` | yes | **success** | Draft candidate only; depends on #64 and its 0150/0151 migration contracts |
+| #66 | `feat/transaction-referral-target-next-hop-20261103` → #65 head | `3c4d2b491289daf44e07a1491852879a254777b3` | no | **failure** (run 3316) | Blocked; alternate 0150 participant/role schema conflicts with #65's 0150 |
+| #67 | `feat/referral-settlement-writer-20261103` → #66 base | `7d3b9f6cf4d3c01f3159a784596dd3657799cc92` | no | **success** | Earlier writer candidate; do not integrate in parallel with #68/#69/#70 |
+| #68 | `feat/referral-settlement-atomic-writer-20261103` → #66 head | `c0f68b7ed7eadbee149722175c2108fac602b5bf` | yes | **success** | Atomic-boundary candidate, still dependent on #66's schema stack |
+| #69 | `feat/commission-250bp-referral-writer-integration-20261103` → #68 head | `ce2d3611926b707bb619c73e85e5b028a1e272ac` | no | **success** | 2.5% integration candidate; not mergeable with declared base at this refresh |
+| #70 | `feat/automatic-referral-settlement-after-fulfillment-20261103` → #69 head | `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` | yes | **failure** (run 3574) | Blocked; successor #72 must not be merged around this failed dependency |
+| #71 | `feat/immutable-partial-ledger-reversals-20261103` → #70 prior base | `125adcaf1aa0aa2d1661528e1adc57c580fda05e` | no | **success** | Superseded historical candidate; preserve as evidence, do not merge alongside #72 |
+| #72 | `feat/partial-reversal-on-referral-settlement-stack-20261104` → #70 head | `243ab0408c6d6aff69de91c445d6dad2a3edfdca` | yes | **success** | Latest successor candidate, but depends on failed #70 and remains Draft; no merge authorization |
+
+### Active working branch separation
+
+- The current working branch remains `fix/commission-reserve-terminal-states`; it is **not** the head of an open PR in this refresh. The PR query for that exact head returned no open PR. PR #41 is an older one-file test branch whose base is this working branch; it is not the current integration stack.
+- The working branch contains the 0136 order-scoped journey-session/hop model and the owner-only held-entitlement materializer/audit. The PR #64–#72 stack uses a separate branch lineage with different route-snapshot and participant-evidence migrations. It is not a fast-forward or safe bulk-merge target for the working branch.
+- Migration 0150 remains a direct conflict: #65's `0150_transaction_referral_target_and_participant_evidence.sql` and #66's `0150_transaction_referral_target_and_route_roles.sql` define incompatible columns/guards. PR #70 inherits the #66 variant. Migration 0151 also conflicts between #65's route-hop identity guard and #68/#70's 250bp rate-version migration.
+- #72's green check does not cure #70's failing prerequisite or the failed #60/#64/#66 layers. #69 and #66 are not mergeable at this refresh; #71 is explicitly superseded.
+
+**Disposition:** keep the current working branch isolated while selecting one canonical integration line. Do not merge, cherry-pick, retarget, rebase, force-push, rename, or delete branches/PRs until a reviewed migration-port plan resolves 0136 versus 0146/0147 and the competing 0150/0151 contracts. No GitHub workflow or PR state was changed by this audit.
