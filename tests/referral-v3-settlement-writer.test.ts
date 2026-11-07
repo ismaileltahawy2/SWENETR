@@ -9,7 +9,7 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
 const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 
-function createDatabase() {
+function createDatabase(options: { omitEvidence?: boolean } = {}) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
@@ -58,23 +58,26 @@ function createDatabase() {
   ) VALUES ('enrollment-a','allocation-a','order-a',?,'EGP',100,100,'1000','1000',?,?,?,'referral-v3-enrollment:allocation-a')`)
     .run(POLICY, TREE_RULE, HORIZONTAL_RULE, "a".repeat(64));
   sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
-  const absent = (subjectId: string, source: string, id: string) => ({
-    state: "verified_absent", orderId: "order-a", subjectId, source,
-    evidenceIds: [id], beneficiaryIds: [], snapshotDigest: "b".repeat(64), authoritativeComplete: true,
-  });
-  const snapshot = JSON.stringify({
-    ruleVersion: POLICY, orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
-    evidence: {
-      verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
-      verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
-      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
-    },
-  });
-  sqlite.query(`INSERT INTO commission_referral_v3_evidence_snapshots(
-    id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,policy_version,
-    snapshot_json,snapshot_sha256,idempotency_key
-  ) VALUES ('evidence-a','enrollment-a','allocation-a','order-a','merchant-a','customer-a',?,?,?,'referral-v3-evidence:allocation-a')`)
-    .run(POLICY, snapshot, "d".repeat(64));
+  if (!options.omitEvidence) {
+    const absent = (subjectId: string, source: string, id: string) => ({
+      state: "verified_absent", orderId: "order-a", subjectId, source,
+      evidenceIds: [id], beneficiaryIds: [], snapshotDigest: "b".repeat(64), authoritativeComplete: true,
+    });
+    const snapshot = JSON.stringify({
+      ruleVersion: POLICY, orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      evidence: {
+        verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
+        verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
+        horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+      },
+    });
+    sqlite.query(`INSERT INTO commission_referral_v3_evidence_snapshots(
+      id,enrollment_id,allocation_id,order_id,merchant_id,customer_user_id,policy_version,
+      snapshot_json,snapshot_sha256,idempotency_key
+    ) VALUES ('evidence-a','enrollment-a','allocation-a','order-a','merchant-a','customer-a',?,?,?,'referral-v3-evidence:allocation-a')`)
+      .run(POLICY, snapshot, "d".repeat(64));
+  
+  }
   return sqlite;
 }
 
