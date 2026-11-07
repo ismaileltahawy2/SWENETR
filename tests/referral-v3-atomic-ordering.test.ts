@@ -41,7 +41,7 @@ function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE users (id TEXT PRIMARY KEY);\n    CREATE TABLE referral_tree_edges (id TEXT PRIMARY KEY, parent_user_id TEXT, child_user_id TEXT);
     CREATE TABLE orders (
       id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL REFERENCES users(id),
       customer_user_id TEXT NOT NULL REFERENCES users(id)
