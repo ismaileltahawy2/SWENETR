@@ -145,3 +145,9 @@ The fractional-remainder branch is covered by a populated SQLite settlement-writ
 ### V3 commit readback includes the still-held reserve — 2026-11-07
 
 The settlement writer's exact readback now verifies not only the committed header, transfer rows, and source-aware lines, but also a non-empty commit timestamp and the exact linked referral reserve identity, allocation, bucket, amount, `held_for_review` reason, and `reserved` status. A V3 plan cannot be reported as committed if its reserve has changed or disappeared. CircleCI passed on exact source head `c6e4bb42aaaaf45349e855421eb85794430cc9cd`.
+
+### Accepted-preflight to fulfilled-evidence consistency gate — 2026-11-07
+
+Added a pure consistency gate for the future atomic fulfillment writer. Verified vertical paths must retain identical ordered edge IDs, beneficiaries, weighting-rule versions, and canonical digest. A verified horizontal preflight must retain the same journey ID and immutable route snapshot digest; post-fulfillment eligibility may legitimately reduce the eligible beneficiary list to zero without changing the route. An explicitly unverified preflight path cannot silently become rewardable after fulfillment. The fulfilled horizontal evidence reader now exposes the immutable route snapshot digest needed for this comparison. Unit tests cover unchanged absence, changed ancestry, unverified-to-present drift, zero-eligible route, and changed route digest. CircleCI passed on exact source head `a09c08cf65a4688ab58139e4e8cc6388e92ff335`.
+
+This is a pure gate only. It is not yet invoked inside the live D1 fulfillment batch; that integration remains the next major unit.
