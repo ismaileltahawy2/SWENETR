@@ -2730,7 +2730,15 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o
                WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
-                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales
+                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
+              (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
+               WHERE inventory.owner_id=p.owner_id
+                 AND inventory.canonical_product_id=p.canonical_product_id
+                 AND inventory.deleted_at IS NULL) AS merchant_product_stock,
+              (SELECT COUNT(*) FROM merchant_product_stockout_episodes episode
+               WHERE episode.merchant_id=p.owner_id
+                 AND episode.canonical_product_id=p.canonical_product_id
+                 AND episode.status='open') AS open_stockout_episode_count
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
@@ -2738,13 +2746,15 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       id:string; owner_id:string|null; stock:number; status:string; deleted_at:string|null;
       canonical_product_id:string; verification_status:string;
       manufacturing_year:string|null; fulfilled_sales:number;
+      merchant_product_stock:number; open_stockout_episode_count:number;
     }>();
 
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
+      || origin.merchant_product_stock !== 0 || origin.open_stockout_episode_count !== 1
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified"
       || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
-      return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون تابعًا لك، نافد المخزون، موثق الهوية، وله 3 مبيعات مكتملة على الأقل." };
+      return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون مخزون التاجر للهوية نفسها نافدًا بالكامل، مع وجود دورة نفاد مفتوحة وهوية موثقة و3 مبيعات مكتملة على الأقل." };
     }
 
     const receiver = await db.prepare(
