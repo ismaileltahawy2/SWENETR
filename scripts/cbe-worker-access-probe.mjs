@@ -1,3 +1,5 @@
+import { parseCbeOfficialRatesPage } from "../src/lib/commerce/cbe-official-rates-parser.ts";
+
 const CBE_OFFICIAL_RATES_URL = "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates";
 const MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -73,6 +75,18 @@ export default {
       const hasSellHeader = isHtml && /\bSell\b/i.test(body.html);
       const hasOfficialSeriesLabel = isHtml && /Official Exchange Rates/i.test(body.html);
       const hasAverageMarketSeriesLabel = isHtml && /Average (?:Market|Client) Rate/i.test(body.html);
+      let parsedSnapshot = null;
+      let parserError = null;
+      if (isHtml && !body.tooLarge) {
+        try {
+          parsedSnapshot = parseCbeOfficialRatesPage(body.html);
+        } catch (error) {
+          parserError = {
+            code: typeof error?.code === "string" ? error.code : "unexpected_parser_error",
+            message: error instanceof Error ? error.message : String(error),
+          };
+        }
+      }
       const digest = !body.tooLarge
         ? await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body.html))
         : null;
@@ -109,7 +123,9 @@ export default {
         publicationDateCandidates: body.tooLarge ? [] : dateCandidates(body.html),
         // Diagnostic-only capture: retain semantic table fragments only.
         rawTableHtml: body.tooLarge ? null : extractTableHtml(body.html),
-        parserValidated: false,
+        parserValidated: parsedSnapshot !== null,
+        parsedSnapshot,
+        parserError,
         productionRuntimeClaim: false,
       });
     } catch (error) {
