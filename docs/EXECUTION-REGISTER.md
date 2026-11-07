@@ -4019,3 +4019,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Exact audited branch head `a9c8e3c71ae3ce86663e736379a2cc6127be520d` passed CircleCI `ci/circleci: verify`; first status poll reported failure, later exact-SHA refresh reported success. Failure cause not inferred because step logs were unavailable.
 - [ ] Remaining: populated disposable-D1 acceptance for three distinct entitlements, fourth rejection, replay, concurrency, and restock/new-episode reset; then finish the separate V3 merchant/customer/horizontal financial ledger and reserve conservation.
 - [ ] No payout, reserve release, production migration, merge, or deployment.
+
+
+### V3 accepted-order preflight regression coverage — 2026-11-07
+
+- [x] Added `tests/referral-v3-fulfillment-preflight.test.ts` for the composed merchant-vertical, customer-vertical, and merchant-horizontal accepted-order preflight.
+- [x] Verified authoritative absence on all three paths produces a resolved preflight with a SHA-256 digest.
+- [x] Verified a role-mismatched historical edge remains unverified; missing customer principal and D1 read failure do not become verified absence.
+- [x] Exact branch head `28edb0025133e6e569007ac5c7eb5e4db34eebae` passed CircleCI.
+- [ ] The preflight remains read-only and is not connected to the active fulfillment writer. No V3 evidence snapshot, line ledger, reserve release, payout, production migration, merge, or deployment.
