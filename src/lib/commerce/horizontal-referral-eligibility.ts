@@ -13,9 +13,12 @@ export type HorizontalReferralEligibilityInput = {
   stock: number;
   /** Persisted fulfilled sales by this merchant across the exact canonical product. */
   confirmedFulfilledSalesForExactProduct: number;
+  /** Whether an immutable, still-open stockout episode exists for this merchant/product. */
+  stockoutEpisodeActive: boolean;
   /**
    * Qualifying horizontal referral entitlements already committed in the current
-   * stockout episode. The caller must reset this to zero only after verified restock.
+   * stockout episode. It resets only when an explicit, verified merchant restock
+   * closes that episode; cancellation restoration does not reset it.
    */
   postStockoutEntitlementsInCurrentEpisode: number;
   productIdentityVerified: boolean;
@@ -30,6 +33,7 @@ export type HorizontalReferralEligibilityReason =
   | "product_identity_mismatch"
   | "stock_invalid"
   | "entitlement_count_invalid"
+  | "stockout_episode_missing"
   | "post_stockout_allowance_exhausted";
 
 /**
@@ -64,6 +68,9 @@ export function evaluateHorizontalReferralEligibility(
   ) {
     return { eligible: false, reason: "entitlement_count_invalid" };
   }
+  if (typeof input.stockoutEpisodeActive !== "boolean") {
+    return { eligible: false, reason: "stockout_episode_missing" };
+  }
   if (
     input.confirmedFulfilledSalesForExactProduct
     < REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL
@@ -71,16 +78,25 @@ export function evaluateHorizontalReferralEligibility(
     return { eligible: false, reason: "insufficient_sales" };
   }
 
+  if (!input.stockoutEpisodeActive) {
+    if (input.stock > 0 && input.postStockoutEntitlementsInCurrentEpisode === 0) {
+      return { eligible: true, reason: "eligible_in_stock" };
+    }
+    return { eligible: false, reason: "stockout_episode_missing" };
+  }
+
+  // Exhaustion remains in force until explicit restock closes this episode,
+  // even if a cancelled order temporarily restores reserved stock.
+  if (
+    input.postStockoutEntitlementsInCurrentEpisode
+    >= MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS
+  ) {
+    return { eligible: false, reason: "post_stockout_allowance_exhausted" };
+  }
+
   if (input.stock > 0) {
     return { eligible: true, reason: "eligible_in_stock" };
   }
 
-  if (
-    input.postStockoutEntitlementsInCurrentEpisode
-    < MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS
-  ) {
-    return { eligible: true, reason: "eligible_within_post_stockout_allowance" };
-  }
-
-  return { eligible: false, reason: "post_stockout_allowance_exhausted" };
+  return { eligible: true, reason: "eligible_within_post_stockout_allowance" };
 }
