@@ -8,6 +8,7 @@ import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referra
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
+import { buildReferralV3FulfillmentBatchPlan } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -1036,65 +1037,6 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       horizontalMerchant: expectedHorizontal.evidence,
     });
     const plannedSnapshotDigest = await digestReferralV3OrderEvidenceSnapshot(plannedSnapshot);
-    const evidenceSnapshot = await buildReferralV3EvidenceSnapshotInsertPlan(
-      "referral-v3-enrollment:allocation-a",
-      {
-        status: "resolved", orderId: "order-a", allocationId: "allocation-a",
-        merchantId: "merchant-a", customerId: "customer-a",
-        snapshot: plannedSnapshot, snapshotDigest: plannedSnapshotDigest,
-      },
-    );
-    expect(evidenceSnapshot).not.toBeNull();
-    if (!evidenceSnapshot) throw new Error("Expected route-present V3 evidence snapshot plan");
-
-    const enrollment = buildReferralV3EnrollmentInsertPlan({
-      id: "referral-v3-enrollment:allocation-a",
-      allocation_id: "allocation-a",
-      order_id: "order-a",
-      policy_version: POLICY,
-      currency: "EGP",
-      vertical_source_pool_minor: 100,
-      horizontal_source_pool_minor: 50,
-      vertical_source_pool_tahawy: "1000",
-      horizontal_source_pool_tahawy: "500",
-      tree_weighting_rule_version: TREE_RULE,
-      horizontal_referral_rule_version: HORIZONTAL_RULE,
-      horizontal_eligibility_snapshot_sha256: eligibilityDigest,
-      idempotency_key: "referral-v3-enrollment:allocation-a",
-    });
-    expect(enrollment).not.toBeNull();
-    if (!enrollment) throw new Error("Expected route-present V3 enrollment plan");
-
-    const ancestryGuard = buildReferralV3RoleAncestryBatchGuard(db as never, {
-      orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
-      actorId: "merchant-a", guardId: "ancestry-guard-route-a",
-      merchant: { role: "merchant", subjectId: "merchant-a", result: merchantAncestry },
-      customer: { role: "customer", subjectId: "customer-a", result: customerAncestry },
-    });
-    const horizontalRouteGuard = buildReferralV3HorizontalRouteBatchGuard(db as never, {
-      orderId: "order-a", executingMerchantId: "merchant-a", productId: "product-executor",
-      canonicalProductId: "canonical-product", actorId: "merchant-a",
-      guardId: "horizontal-route-guard-route-a", fulfilledEventId: "event-fulfilled",
-      fulfilledEvidenceId: "fulfilled-evidence-1", allocationId: "allocation-a",
-      preflight: routePreflight,
-    });
-    const horizontalEligibilityGuard = buildReferralV3HorizontalEligibilityBatchGuard(db as never, {
-      orderId: "order-a", allocationId: "allocation-a", executingMerchantId: "merchant-a",
-      canonicalProductId: "canonical-product", actorId: "merchant-a",
-      guardId: "horizontal-eligibility-guard-route-a", snapshotJson: eligibilitySnapshot,
-      snapshotSha256: eligibilityDigest, policyVersion: HORIZONTAL_RULE,
-      preflight: routePreflight, decisions: decisionRows,
-    });
-    const terminalGuard = buildReferralV3TerminalInvariantBatchGuard(db as never, {
-      orderId: "order-a", allocationId: "allocation-a",
-      enrollmentId: "referral-v3-enrollment:allocation-a",
-      evidenceSnapshotId: "referral-v3-evidence:allocation-a",
-      merchantId: "merchant-a", customerId: "customer-a",
-      guardId: "terminal-invariant-guard-route-a", actorId: "merchant-a",
-    });
-    expect([ancestryGuard, horizontalRouteGuard, horizontalEligibilityGuard, terminalGuard])
-      .not.toContain(null);
-
     const allocationInsertSql = `
       INSERT INTO commission_allocations(
         id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
@@ -1131,41 +1073,59 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       ["accrual-" + component, "allocation-a", "order-a", component, amount,
         "EGP", "commission-split-v2-50-20-20-10", "commission:allocation-a:" + component],
     ));
-    const batch = buildReferralV3AtomicFulfillmentBatch(db as never, {
+    const preTransitionStatements = [...decisionStatements, ...componentStatements];
+    const fulfillmentTransition = statement(
+      "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
+    );
+    const postTransitionStatements = [
+      statement(
+        "INSERT INTO stockout_route_fulfilled_evidence(id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?)",
+        ["fulfilled-evidence-1","order-a","allocation-a","journey-1","route-2","intent-1","hop-2",pathDigest],
+      ),
+      statement(
+        "UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE id='journey-1' AND order_id='order-a' AND status='order_pending'",
+      ),
+      statement(
+        "INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-fulfilled','order-a','journey-1','order_pending','fulfilled')",
+      ),
+      statement(
+        "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
+        ["reserve-a","allocation-a","referral",150,"held_for_review","reserved"],
+      ),
+    ];
+    const eligibilityDecisions = decisionRows.map(({ id, policyVersion: _policyVersion, snapshotJson, idempotencyKey: _idempotencyKey, ...decision }) => ({
+      id,
+      decision: { ...decision, snapshotJson },
+    }));
+    const batch = await buildReferralV3FulfillmentBatchPlan(db as never, {
+      orderId: "order-a",
+      merchantId: "merchant-a",
+      customerId: "customer-a",
+      productId: "product-executor",
+      canonicalProductId: "canonical-product",
+      allocationId: "allocation-a",
+      currency: "EGP",
+      treeWeightingRuleVersion: TREE_RULE,
+      verticalSourcePoolMinor: 100,
+      horizontalSourcePoolMinor: 50,
+      verticalSourcePoolTahawy: "1000",
+      horizontalSourcePoolTahawy: "500",
+      horizontalReferralRuleVersion: HORIZONTAL_RULE,
+      horizontalEligibilitySnapshotJson: eligibilitySnapshot,
+      horizontalEligibilitySnapshotSha256: eligibilityDigest,
+      eligibilityDecisions,
       allocationInsert: {
         sql: allocationInsertSql,
         values: allocationValues,
         expected: { id: "allocation-a", order_id: "order-a" },
       },
-      enrollment,
-      preTransitionStatements: [...decisionStatements, ...componentStatements],
-      fulfillmentTransition: statement(
-        "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
-      ),
-      postTransitionStatements: [
-        statement(
-          "INSERT INTO stockout_route_fulfilled_evidence(id,order_id,allocation_id,journey_id,route_id,route_intent_id,terminal_hop_id,path_snapshot_sha256) VALUES (?,?,?,?,?,?,?,?)",
-          ["fulfilled-evidence-1","order-a","allocation-a","journey-1","route-2","intent-1","hop-2",pathDigest],
-        ),
-        statement(
-          "UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE id='journey-1' AND order_id='order-a' AND status='order_pending'",
-        ),
-        statement(
-          "INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-fulfilled','order-a','journey-1','order_pending','fulfilled')",
-        ),
-        statement(
-          "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
-          ["reserve-a","allocation-a","referral",150,"held_for_review","reserved"],
-        ),
-      ],
-      evidenceSnapshot,
-      batchGuards: {
-        verticalAncestry: ancestryGuard!,
-        horizontalRoute: horizontalRouteGuard!,
-        horizontalEligibility: horizontalEligibilityGuard!,
-        terminalInvariant: terminalGuard!,
-      },
-    } as never);
+      preTransitionStatements,
+      fulfillmentTransition,
+      postTransitionStatements,
+      fulfilledEventId: "event-fulfilled",
+      fulfilledEvidenceId: "fulfilled-evidence-1",
+      actorId: "merchant-a",
+    });
     expect(batch).not.toBeNull();
     if (!batch) throw new Error("Expected route-present V3 atomic fulfillment batch");
 
