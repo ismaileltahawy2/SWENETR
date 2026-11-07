@@ -129,3 +129,25 @@ The source inventory does not yet prove that the current two V2 component amount
 3. Merchant registration ancestry role-at-creation provenance remains an open design decision. Current-role joins are not historical role proof; do not mark legacy edges verified by inference.
 4. The V3 line ledger, reserve-balance view, destination guards, and atomic commit/read-back remain unimplemented.
 5. No V3 settlement, reserve release, payout, production migration, merge, or deployment is authorized.
+
+
+### Observed current V3 arithmetic matrix (source behavior, not new policy approval)
+
+The current `resolveReferralPolicyV3Minor` implementation receives two independent pools. For a 100-unit gross-sale illustration, assume each pool is 10 units: vertical = 10 and horizontal = 10. The following matrix is the behavior encoded by the current source when evidence is verified (P = verified present, A = verified absent):
+
+| Vertical merchant | Vertical customer | Horizontal merchant | Current V3 result |
+|---|---|---|---|
+| P | P | P | 5 vertical merchant + 5 vertical customer + 10 horizontal merchant |
+| P | P | A | 5 vertical merchant + 5 vertical customer + 10 vertical-mechanism surplus |
+| P | A | P | 10 vertical merchant + 10 horizontal merchant |
+| P | A | A | 10 vertical merchant + 10 horizontal-mechanism surplus |
+| A | P | P | 10 vertical customer + 10 horizontal merchant |
+| A | P | A | 10 vertical customer + 10 horizontal-mechanism surplus |
+| A | A | P | 10 horizontal merchant + 10 vertical-mechanism surplus |
+| A | A | A | 20 total Budget Surplus across the two separately identified mechanisms |
+
+Unverified evidence is not treated as absence: any unverified vertical subpath holds the entire vertical 10-unit pool; an unverified horizontal path holds the horizontal 10-unit pool. The other mechanism is evaluated independently. The integer-unit remainder inside the vertical split follows its current deterministic rule; the horizontal equal-share remainder remains horizontal Budget Surplus.
+
+**Policy comparison:** this matrix proves per-mechanism conservation, but it does not implement a general “if one broad path is absent, transfer the entire 20% to the remaining broad path” rule in every combination. For example, with only the vertical-customer path present and horizontal verified absent, the current planner sends 10 units to the customer path and 10 to horizontal-mechanism surplus. That is not equivalent to transferring the full 20 units to the sole remaining path. Likewise, when both vertical subpaths are present, the current vertical pool is split 5/5 while the horizontal path can receive a separate 10.
+
+This is a concrete policy arithmetic discrepancy to resolve before V3 migration design. The existing V2 `resolveReferralChannelMinorShares` implements a broad two-channel sole-path transfer, while the V3 independent-mechanism helper intentionally disables cross-mechanism transfer. Do not select either behavior by assumption, and do not let a schema migration silently freeze the discrepancy.
