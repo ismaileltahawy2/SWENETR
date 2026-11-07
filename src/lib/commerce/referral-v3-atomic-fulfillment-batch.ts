@@ -2,6 +2,9 @@ import { REFERRAL_V3_ENROLLMENT_INSERT_SQL, type ReferralV3EnrollmentInsertPlan 
 import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
 import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
 import type { ReferralV3TerminalInvariantGuardStatement } from "./referral-v3-terminal-invariant-batch-guard";
+import type { ReferralV3AncestryGuardStatement } from "./referral-v3-ancestry-batch-guard";
+import type { ReferralV3HorizontalRouteGuardStatement } from "./referral-v3-horizontal-route-batch-guard";
+import type { ReferralV3HorizontalEligibilityGuardStatement } from "./referral-v3-horizontal-eligibility-batch-guard";
 
 type D1Statement = { bind(...values: unknown[]): D1Statement };
 export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statement };
@@ -28,9 +31,9 @@ export function buildReferralV3AtomicFulfillmentBatch(
     postTransitionStatements: readonly D1Statement[];
     evidenceSnapshot: ReferralV3EvidenceSnapshotInsertPlan;
     batchGuards: {
-      verticalAncestry: D1Statement;
-      horizontalRoute: D1Statement;
-      horizontalEligibility: D1Statement;
+      verticalAncestry: ReferralV3AncestryGuardStatement;
+      horizontalRoute: ReferralV3HorizontalRouteGuardStatement;
+      horizontalEligibility: ReferralV3HorizontalEligibilityGuardStatement;
       terminalInvariant: ReferralV3TerminalInvariantGuardStatement;
     };
   },
