@@ -15,8 +15,8 @@ export function buildStockoutRouteJourneySnapshot(
   policyVersion: string,
   hops: readonly StockoutRouteJourneySnapshotHop[],
 ): string {
-  if (!policyVersion.trim() || hops.length < 1 || hops.length > 3) {
-    throw new TypeError("A journey snapshot requires a policy version and one to three hops");
+  if (!policyVersion.trim() || hops.length < 1 || hops.length > 4) {
+    throw new TypeError("A journey snapshot requires a policy version and one to four hops");
   }
   return JSON.stringify({
     policyVersion,
