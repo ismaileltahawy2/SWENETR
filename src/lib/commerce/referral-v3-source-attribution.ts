@@ -176,6 +176,7 @@ export function materializeReferralV3SourceAwareLines(input: {
     subpath: ReferralV3SourceAwareLine["subpath"];
     recipientId: string | null;
     disposition: ReferralV3SourceAwareLine["disposition"];
+    dispositionReason: ReferralV3SourceAwareLine["dispositionReason"];
     depthFromRoot: number | null;
   })[];
   minorPools: { vertical: number; horizontal: number };
@@ -191,6 +192,7 @@ export function materializeReferralV3SourceAwareLines(input: {
     subpath: ReferralV3SourceAwareLine["subpath"];
     recipientId: string | null;
     disposition: ReferralV3SourceAwareLine["disposition"];
+    dispositionReason: ReferralV3SourceAwareLine["dispositionReason"];
     depthFromRoot: number | null;
   }) => JSON.stringify([
     line.mechanism, line.subpath, line.recipientId, line.disposition, line.dispositionReason, line.depthFromRoot,
