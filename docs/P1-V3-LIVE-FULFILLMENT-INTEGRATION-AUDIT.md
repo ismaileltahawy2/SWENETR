@@ -327,3 +327,13 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - Cloudflare's official D1 Worker API documentation states that `D1Database.batch()` executes statements sequentially and non-concurrently, treats the batch as a SQL transaction, and aborts/rolls back the entire sequence if any statement fails: https://developers.cloudflare.com/d1/worker-api/d1-database/ (Batch section; page updated 2026-06-22).
 - This supports the rollback model for a single Worker `DB.batch()`; it does not by itself establish the cross-request concurrency/isolation guarantee required for all TOCTOU cases. Keep concurrent production-D1 verification as a separate release gate.
 - Do not substitute the D1 REST API's multi-statement query endpoint or third-party `@cloudflare/d1` semantics for the Worker binding used by this application.
+
+
+### V3 atomic fulfillment batch composition — 2026-11-07
+
+- [x] Added `buildReferralV3AtomicFulfillmentBatch` to enforce the required statement ordering without executing the batch: existing allocation insert → V3 enrollment insert while order is accepted/allocation pending → pre-transition eligibility/component writes → fulfillment transition → post-transition route/evidence writes → V3 evidence snapshot → vertical ancestry, horizontal route, horizontal eligibility, and terminal invariant guards.
+- [x] The composer rejects enrollment/evidence plan identity mismatches and requires all four named guards; it does not call `db.batch()` or perform database reads.
+- [x] Added SQLite transaction tests for ordering, canonical enrollment/evidence identities, and full rollback when the final invariant guard fails.
+- [ ] The composer is not yet called by `updateOrderStatus`. It remains an isolated plan builder; the live V2 handler was intentionally left unchanged.
+- [ ] Exact latest CircleCI status for this composer/test addition is pending at the time of this note; do not mark this stage CI-verified until it reports success.
+
