@@ -295,3 +295,9 @@ This is an opt-in integration seam, not a release or activation. The Worker bind
 The actual opt-in `updateOrderStatus` branch has now been exercised through the built local Cloudflare Worker RPC transport with a disposable local D1 database and a test-only exact-`"true"` binding. The scenario verifies a vertical-only registration path, preserved 5/5 V3 source pools, no legacy V2 referral materialization, and an unchanged successful fulfilled-order replay. CircleCI passed on `3058d73964f7b33984c94cec9e5f50177634e006`.
 
 This closes the local Worker integration gap only. It does not close hosted D1 concurrency/transaction isolation, production binding inspection, the TAHAWY-only recipient/aggregation design gate, or release approval. Keep the production binding unconfigured/default-off and preserve V2 as the default live path.
+
+### 2026-11-08 — V3 referral TAHAWY aggregation source approved and implemented
+
+The owner approved horizontal referral TAHAWY joining the same TAHAWY aggregation book as vertical registration-referral TAHAWY. V3 reward-line source support is implemented with immutable source identity, exact owner/amount/currency/order/settlement/reserve guards, idempotent account claims, and owner-only plan preparation. Local Worker RPC and CircleCI passed on `0676954922ad2297614648bf8d392e39704dc783`.
+
+This is record-only aggregation, not payment. Keep the V3 referral reserve held, all component accruals held, SWENETR issuance disabled, and live-currency settlement disabled. Hosted D1 and platform deployment settings remain separate verification gates.
