@@ -1388,9 +1388,13 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (!order.customer_user_id) {
           return { ok:false as const, message:"لا يمكن تشغيل مسار V3 لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
         }
-        referralV3Preflights = await loadReferralV3FulfillmentPreflights(
-          db as never, order.id, user.id, order.customer_user_id,
-        );
+        try {
+          referralV3Preflights = await loadReferralV3FulfillmentPreflights(
+            db as never, order.id, user.id, order.customer_user_id,
+          );
+        } catch {
+          return { ok:false as const, message:"تعذر قراءة أدلة الإحالة اللازمة لمسار V3؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية." };
+        }
         const { merchantAncestry, customerAncestry, routePreflight } = referralV3Preflights;
         if (!merchantAncestry.evidence.authoritativeComplete
           || !customerAncestry.evidence.authoritativeComplete
