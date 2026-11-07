@@ -136,6 +136,7 @@ export function resolveEligibleHorizontalRouteReferrers(input: {
   if (!input || typeof input !== "object"
     || typeof input.executingMerchantId !== "string"
     || !input.executingMerchantId.trim()
+    || input.executingMerchantId !== input.executingMerchantId.trim()
     || !Array.isArray(input.routeParticipants)
     || !Array.isArray(input.participantEvidence)
     || input.routeParticipants.length > 4
@@ -148,6 +149,7 @@ export function resolveEligibleHorizontalRouteReferrers(input: {
   for (let index = 0; index < input.routeParticipants.length; index += 1) {
     const participant = input.routeParticipants[index];
     if (!participant.merchantId.trim()
+      || participant.merchantId !== participant.merchantId.trim()
       || participant.merchantId === input.executingMerchantId
       || !Number.isSafeInteger(participant.hopIndex)
       || participant.hopIndex !== index + 1
@@ -159,6 +161,7 @@ export function resolveEligibleHorizontalRouteReferrers(input: {
 
   for (const evidence of input.participantEvidence) {
     if (!evidence.merchantId.trim()
+      || evidence.merchantId !== evidence.merchantId.trim()
       || !routeIds.has(evidence.merchantId)
       || evidenceByMerchant.has(evidence.merchantId)) {
       throw new TypeError("horizontal eligibility evidence does not map one-to-one to route participants");
