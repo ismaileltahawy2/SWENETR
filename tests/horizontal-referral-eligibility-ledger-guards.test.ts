@@ -1,0 +1,295 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec(`
+    CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY,
+      status TEXT NOT NULL,
+      merchant_id TEXT NOT NULL REFERENCES users(id),
+      canonical_product_id TEXT NOT NULL
+    );
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL REFERENCES orders(id)
+    );
+    CREATE TABLE canonical_product_identities (
+      id TEXT PRIMARY KEY,
+      verification_status TEXT NOT NULL
+    );
+    CREATE TABLE products (
+      id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL REFERENCES users(id),
+      canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
+      deleted_at TEXT,
+      stock INTEGER NOT NULL
+    );
+    CREATE TABLE merchant_product_stockout_episodes (
+      id TEXT PRIMARY KEY,
+      merchant_id TEXT NOT NULL REFERENCES users(id),
+      canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
+      status TEXT NOT NULL
+    );
+    CREATE TABLE stockout_route_chain_sessions (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL REFERENCES orders(id),
+      status TEXT NOT NULL
+    );
+    CREATE TABLE stockout_route_order_intents (
+      order_id TEXT PRIMARY KEY REFERENCES orders(id),
+      journey_id TEXT NOT NULL REFERENCES stockout_route_chain_sessions(id)
+    );
+    CREATE TABLE stockout_route_chain_hops (
+      id TEXT PRIMARY KEY,
+      journey_id TEXT NOT NULL REFERENCES stockout_route_chain_sessions(id),
+      hop_index INTEGER NOT NULL,
+      original_merchant_id TEXT NOT NULL REFERENCES users(id),
+      canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id)
+    );
+  `);
+
+  db.query("INSERT INTO users (id) VALUES ('merchant-a'),('merchant-b')").run();
+  db.query("INSERT INTO canonical_product_identities (id,verification_status) VALUES ('canonical-a','verified')").run();
+  db.query("INSERT INTO products (id,owner_id,canonical_product_id,stock) VALUES ('product-a','merchant-a','canonical-a',0)").run();
+  db.query("INSERT INTO merchant_product_stockout_episodes (id,merchant_id,canonical_product_id,status) VALUES ('episode-1','merchant-a','canonical-a','open')").run();
+
+  for (let index = 1; index <= 3; index += 1) {
+    db.query("INSERT INTO orders (id,status,merchant_id,canonical_product_id) VALUES (?,'fulfilled','merchant-a','canonical-a')")
+      .run(`prior-sale-${index}`);
+  }
+
+  for (const migration of [
+    "0163_horizontal_referral_eligibility_decisions.sql",
+    "0164_horizontal_referral_eligibility_decision_guards.sql",
+  ]) {
+    db.exec(readFileSync(join(migrationDirectory, migration), "utf8"));
+  }
+  return db;
+}
+
+function prepareDecision(
+  db: Database,
+  input: {
+    orderId: string;
+    countBefore: number;
+    eligible: boolean;
+    reason: string;
+    sequence: number | null;
+    episodeId?: string | null;
+    merchantId?: string;
+  },
+) {
+  const merchantId = input.merchantId ?? "merchant-a";
+  const episodeId = input.episodeId === undefined ? "episode-1" : input.episodeId;
+  const journeyId = `journey-${input.orderId}`;
+  const hopId = `hop-${input.orderId}`;
+  const allocationId = `allocation-${input.orderId}`;
+  const decisionId = `decision-${input.orderId}`;
+  const canonicalProductId = "canonical-a";
+
+  db.query("INSERT INTO orders (id,status,merchant_id,canonical_product_id) VALUES (?,'accepted','merchant-b',?)")
+    .run(input.orderId, canonicalProductId);
+  db.query("INSERT INTO stockout_route_chain_sessions (id,order_id,status) VALUES (?,?,'order_pending')")
+    .run(journeyId, input.orderId);
+  db.query("INSERT INTO stockout_route_order_intents (order_id,journey_id) VALUES (?,?)")
+    .run(input.orderId, journeyId);
+  db.query("INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,original_merchant_id,canonical_product_id) VALUES (?,?,1,?,?)")
+    .run(hopId, journeyId, merchantId, canonicalProductId);
+
+  const snapshotDecision = {
+    policyVersion: "horizontal-referral-eligibility-v1",
+    merchantId,
+    hopIndex: 1,
+    routeHopId: hopId,
+    canonicalProductId,
+    priorFulfilledSales: 3,
+    stockAtDecision: 0,
+    stockoutEpisodeId: episodeId,
+    entitlementCountBefore: input.countBefore,
+    entitlementSequence: input.sequence,
+    eligible: input.eligible,
+    reason: input.reason,
+  };
+  const snapshot = JSON.stringify({
+    policyVersion: "horizontal-referral-eligibility-v1",
+    canonicalProductId,
+    executingMerchantId: "merchant-b",
+    decisions: [snapshotDecision],
+  });
+  db.query(`INSERT INTO commission_allocations
+    (id,order_id,horizontal_referral_rule_version,
+     horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256)
+    VALUES (?,?,'horizontal-referral-eligibility-v1',?,'${"a".repeat(64)}')`)
+    .run(allocationId, input.orderId, snapshot);
+
+  return {
+    decisionId,
+    orderId: input.orderId,
+    allocationId,
+    merchantId,
+    canonicalProductId,
+    hopId,
+    episodeId,
+    sequence: input.sequence,
+    countBefore: input.countBefore,
+    eligible: input.eligible,
+    reason: input.reason,
+    snapshotJson: JSON.stringify(snapshotDecision),
+    idempotencyKey: `horizontal-referral-eligibility:${input.orderId}:${merchantId}`,
+  };
+}
+
+function insertDecision(db: Database, decision: ReturnType<typeof prepareDecision>) {
+  return db.query(`INSERT INTO horizontal_referral_eligibility_decisions
+    (id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,policy_version,
+     prior_fulfilled_sales,stock_at_decision,stockout_episode_id,entitlement_count_before,
+     entitlement_sequence,eligible,reason,snapshot_json,idempotency_key)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      decision.decisionId,
+      decision.orderId,
+      decision.allocationId,
+      decision.merchantId,
+      decision.canonicalProductId,
+      decision.hopId,
+      "horizontal-referral-eligibility-v1",
+      3,
+      0,
+      decision.episodeId,
+      decision.countBefore,
+      decision.sequence,
+      decision.eligible ? 1 : 0,
+      decision.reason,
+      decision.snapshotJson,
+      decision.idempotencyKey,
+    );
+}
+
+test("the database accepts exactly three post-stockout entitlements and records the fourth as ineligible", () => {
+  const db = createDatabase();
+  try {
+    for (let count = 0; count < 3; count += 1) {
+      const decision = prepareDecision(db, {
+        orderId: `eligible-order-${count + 1}`,
+        countBefore: count,
+        eligible: true,
+        reason: "eligible_within_post_stockout_allowance",
+        sequence: count + 1,
+      });
+      insertDecision(db, decision);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(decision.orderId);
+    }
+
+    const fourth = prepareDecision(db, {
+      orderId: "fourth-order",
+      countBefore: 3,
+      eligible: false,
+      reason: "post_stockout_allowance_exhausted",
+      sequence: null,
+    });
+    insertDecision(db, fourth);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(fourth.orderId);
+
+    expect(db.query(`SELECT entitlement_sequence,eligible,reason
+      FROM horizontal_referral_eligibility_decisions
+      WHERE stockout_episode_id='episode-1' ORDER BY created_at,id`).all().filter(
+        (row: { entitlement_sequence: number | null }) => row.entitlement_sequence !== null,
+      )).toHaveLength(3);
+    expect(db.query("SELECT eligible,entitlement_sequence,reason FROM horizontal_referral_eligibility_decisions WHERE order_id='fourth-order'").get())
+      .toEqual({ eligible: 0, entitlement_sequence: null, reason: "post_stockout_allowance_exhausted" });
+  } finally {
+    db.close();
+  }
+});
+
+test("a stale concurrent count cannot claim an already-consumed episode sequence", () => {
+  const db = createDatabase();
+  try {
+    const first = prepareDecision(db, {
+      orderId: "concurrent-first",
+      countBefore: 0,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 1,
+    });
+    const second = prepareDecision(db, {
+      orderId: "concurrent-second",
+      countBefore: 0,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 1,
+    });
+
+    insertDecision(db, first);
+    expect(() => db.transaction(() => {
+      insertDecision(db, second);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(second.orderId);
+    })()).toThrow(/horizontal referral eligibility decision does not match current order/);
+
+    expect(db.query("SELECT status FROM orders WHERE id='concurrent-second'").get())
+      .toEqual({ status: "accepted" });
+    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-1' AND entitlement_sequence=1")
+      .get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("duplicate fulfillment decision replay cannot consume a second entitlement", () => {
+  const db = createDatabase();
+  try {
+    const decision = prepareDecision(db, {
+      orderId: "replayed-order",
+      countBefore: 0,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 1,
+    });
+    insertDecision(db, decision);
+    expect(() => insertDecision(db, decision)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE order_id='replayed-order' AND merchant_id='merchant-a'")
+      .get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("explicit restock and a new episode restart the entitlement sequence at one", () => {
+  const db = createDatabase();
+  try {
+    for (let count = 0; count < 3; count += 1) {
+      const decision = prepareDecision(db, {
+        orderId: `old-episode-order-${count + 1}`,
+        countBefore: count,
+        eligible: true,
+        reason: "eligible_within_post_stockout_allowance",
+        sequence: count + 1,
+      });
+      insertDecision(db, decision);
+    }
+
+    db.query("UPDATE merchant_product_stockout_episodes SET status='closed' WHERE id='episode-1'").run();
+    db.query("INSERT INTO merchant_product_stockout_episodes (id,merchant_id,canonical_product_id,status) VALUES ('episode-2','merchant-a','canonical-a','open')").run();
+
+    const afterRestock = prepareDecision(db, {
+      orderId: "new-episode-order",
+      countBefore: 0,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+      sequence: 1,
+      episodeId: "episode-2",
+    });
+    insertDecision(db, afterRestock);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-2' AND entitlement_sequence=1")
+      .get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
