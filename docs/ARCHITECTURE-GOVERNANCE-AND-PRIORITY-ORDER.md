@@ -260,3 +260,8 @@ The first diagnostic extractor was over-escaped and its earlier green checks do 
 A pure read-only parser now exists at `src/lib/commerce/cbe-official-rates-parser.ts`, with normalized-fixture regression tests. It validates official-series identity, explicit EGP denomination, matching publication/last-updated dates, exact 18-row table contract, known unique currencies, decimal precision, exact Buy/Sell ordering, and JPY-100 unit scale. Active-branch CircleCI passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser also ran against the live official response inside isolated local Workerd and passed the diagnostic exact-head CI on `c1cdd347baf98c9d1fb8efc421faf65cf606fac5`.
 
 Remaining P0-A gates: inspect and pin the raw table artifact; define a source-date freshness threshold that safely handles Egyptian weekends/holidays; test stale/missing dates; and separately validate production Worker egress. The parser is not wired into product display, no provider/cache/UI is active, and FX remains outside all financial systems.
+
+
+## P0-A freshness primitive — policy still open — 2026-11-07
+
+A pure date-only freshness helper now requires an explicit maximum age and Egypt-local current date, validates calendar dates, and rejects future observations. Its focused tests passed CircleCI on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`. It intentionally has no default threshold and does not infer Friday/Saturday weekends or public holidays. Keep provider activation blocked until the owner-approved age/weekend/holiday policy is supplied and freshness is wired into the display-only path.
