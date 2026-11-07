@@ -3,6 +3,7 @@ import {
   buildReferralV3SettlementPlan,
   buildReferralV3SettlementPlanTahawy,
 } from "../src/lib/commerce/referral-v3-settlement-plan";
+import type { ReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import {
   REGISTRATION_TREE_RULE_V1,
   REGISTRATION_TREE_RULE_V2,
@@ -10,7 +11,7 @@ import {
 
 const digest = (char: string) => char.repeat(64);
 
-function evidence() {
+function evidence(): ReferralV3OrderEvidence {
   return {
     orderId: "order-v3",
     merchantId: "merchant-executor",
