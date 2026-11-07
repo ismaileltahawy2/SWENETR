@@ -114,3 +114,37 @@ WHEN NEW.vertical_source_pool_minor + NEW.horizontal_source_pool_minor <= 0
 BEGIN
   SELECT RAISE(ABORT,'V3 enrollment requires a positive referral source pool');
 END;
+
+
+-- Recheck legacy materialization at the enrollment write boundary, not only in
+-- the TypeScript preflight, so a competing V2 settlement cannot win a read/write race.
+CREATE TRIGGER trg_referral_v3_enrollment_rejects_legacy_materialization
+BEFORE INSERT ON commission_referral_v3_policy_enrollments
+WHEN EXISTS (
+  SELECT 1 FROM commission_referral_settlements x
+  WHERE x.allocation_id=NEW.allocation_id
+)
+OR EXISTS (
+  SELECT 1 FROM commission_reserve_reclassifications x
+  WHERE x.allocation_id=NEW.allocation_id
+)
+OR EXISTS (
+  SELECT 1 FROM referral_tree_rewards x
+  WHERE x.allocation_id=NEW.allocation_id
+)
+OR EXISTS (
+  SELECT 1 FROM transaction_referral_rewards x
+  WHERE x.allocation_id=NEW.allocation_id
+)
+OR EXISTS (
+  SELECT 1 FROM budget_surplus_entries x
+  WHERE x.allocation_id=NEW.allocation_id AND x.bucket_key='referral'
+)
+OR EXISTS (
+  SELECT 1 FROM budget_surplus_tahawy_entries x
+  WHERE x.allocation_id=NEW.allocation_id
+    AND x.component_key IN ('referral_tree','transaction_referral')
+)
+BEGIN
+  SELECT RAISE(ABORT,'V3 enrollment cannot take ownership of a legacy-materialized referral pool');
+END;
