@@ -4,7 +4,11 @@ import {
   type ReferralV3SourceAwareLine,
 } from "./referral-v3-source-attribution";
 import type { ReferralV3SettlementLine } from "./referral-v3-settlement-plan";
-import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
+import {
+  REGISTRATION_TREE_RULE_V1,
+  REGISTRATION_TREE_RULE_V2,
+  type RegistrationTreeRuleVersion,
+} from "./registration-referral-weighting";
 
 type TahawyPlanLine = {
   mechanism: ReferralV3Mechanism;
@@ -80,6 +84,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   tahawyPools: { vertical: bigint; horizontal: bigint };
   minorPlan: {
     ruleVersion: string;
+    treeWeightingRuleVersion: RegistrationTreeRuleVersion;
     orderId: string;
     lines: readonly ReferralV3SettlementLine[];
     poolTransfers: readonly NonNullable<MinorTransfer>[];
@@ -88,6 +93,7 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
   };
   tahawyPlan: {
     ruleVersion: string;
+    treeWeightingRuleVersion: RegistrationTreeRuleVersion;
     orderId: string;
     lines: readonly TahawyPlanLine[];
     poolTransfers: readonly NonNullable<TahawyTransfer>[];
@@ -102,6 +108,8 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
     || input.policyVersion !== "referral-channel-v3-sole-available-mechanism-transfer"
     || input.minorPlan.ruleVersion !== input.policyVersion
     || input.tahawyPlan.ruleVersion !== input.policyVersion
+    || input.minorPlan.treeWeightingRuleVersion !== input.treeWeightingRuleVersion
+    || input.tahawyPlan.treeWeightingRuleVersion !== input.treeWeightingRuleVersion
     || input.minorPlan.orderId !== input.orderId || input.tahawyPlan.orderId !== input.orderId
     || input.minorPlan.totalInputMinor !== input.minorPlan.totalAccountedMinor
     || input.tahawyPlan.totalInputTahawy !== input.tahawyPlan.totalAccountedTahawy
