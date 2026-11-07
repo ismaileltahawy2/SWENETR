@@ -3921,3 +3921,11 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] V3 minor and TAHAWY horizontal allocators now give each eligible prior merchant the same floor share and route any indivisible remainder to the horizontal Budget Surplus line. Vertical weighting remains unchanged.
 - [x] Added regression tests: 99/2 minor units → 49/49 + 1 surplus; 101 TAHAWY / 2 merchants → 50/50 + 1 surplus; conservation and existing zero-remainder/one-recipient/no-beneficiary cases.
 - [x] Exact-head CircleCI verify passed for the allocator isolation/refactor commit 9cfd6262629387eb652f049843743e09c6253b72 and the final documentation head 34477c30799e8b5b849b6a9eaf76b739be75cb6f.
+
+
+### Stockout compensation — owner decision required before implementation — 2026-11-07
+
+- [x] Confirmed this is separate from the three-route-attempt cap and the three-fulfilled-sales stockout/Association eligibility gates.
+- [x] Documented the known policy: merchant retains product eligibility while in stock; after stockout, three qualifying same-product entitlements are intended as compensation.
+- [x] Documented the unresolved semantics in docs/REFERRAL-TREE-WEIGHTING-AND-STOCKOUT-COMPENSATION-AUDIT.md.
+- [ ] Owner must define the exact event counted as one compensation entitlement before any schema, ledger, or runtime implementation. Do not fabricate sales or duplicate ordinary referral rewards.
