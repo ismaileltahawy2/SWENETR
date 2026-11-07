@@ -127,3 +127,29 @@ test("horizontal route batch guard rejects incomplete preflight before SQL is bu
     })).toBeNull();
   } finally { sqlite.close(); }
 });
+
+test("horizontal route batch guard accepts authoritative absence only when no route evidence exists",()=>{
+  const {sqlite,adapter}=setup();
+  try{
+    sqlite.exec("DELETE FROM stockout_route_chain_events; DELETE FROM stockout_route_fulfilled_evidence; DELETE FROM stockout_route_order_intents; DELETE FROM stockout_route_chain_hops; DELETE FROM stockout_route_chain_sessions;");
+    const absent:ReferralV3HorizontalMerchantPreflightResult={
+      evidence:{
+        state:"verified_absent",orderId:"order-1",subjectId:"receiver",
+        source:"stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds:["stockout-route-preflight:order-1"],beneficiaryIds:[],
+        snapshotDigest:"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        authoritativeComplete:true,
+      },
+      journeyId:null,pathSnapshotJson:null,pathSnapshotSha256:null,
+      recipientIdsInJourneyOrder:[],hops:[],
+    };
+    const bound=buildReferralV3HorizontalRouteBatchGuard(adapter,{
+      orderId:"order-1",executingMerchantId:"receiver",productId:"receiver-product",
+      canonicalProductId:"canonical",actorId:"actor",guardId:"guard-absent",
+      fulfilledEventId:"unused-event",fulfilledEvidenceId:"unused-evidence",
+      allocationId:"allocation-1",preflight:absent,
+    }) as unknown as Bound;
+    run(sqlite,bound);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({count:0});
+  }finally{sqlite.close();}
+});
