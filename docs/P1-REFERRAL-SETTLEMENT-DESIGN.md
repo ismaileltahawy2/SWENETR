@@ -702,3 +702,12 @@ This clarification supersedes every earlier V3 design statement that modeled a h
 - This clarification does not authorize writer/replay activation, schema migration, reserve release, settlement, payout, historical restatement, or deployment. Historical V1/V2 records retain their immutable historical interpretation.
 
 The three-path pure contract and planner are source-level changes only. Database persistence, V3-aware reserve/reclassification, fulfillment writer, replay, and end-to-end financial verification remain blocked and must be completed before activation.
+
+
+### Owner clarification — exact registration-ancestry beneficiary set — 2026-11-07
+
+For a registration event, the vertical reward beneficiaries are the actual verified ancestors of the newly registered account: **one account per level on that account's unique parent chain**. The resolver must walk the referred account's parent edges only. It must not query or reward all accounts at the same depth, siblings, cousins, or other users sharing a parent. The newly registered account is not its own ancestor and is excluded.
+
+Apply the approved normalized geometric weights only to this ordered root-to-leaf ancestor list. If the chain is missing, ambiguous, cyclic, duplicated, or otherwise unverifiable, fail closed; do not replace missing ancestors with peers or create a level-wide distribution. Preserve the existing undistributed/held or truthful-surplus handling for an unqualified component.
+
+Required regression: construct a branching tree in which two accounts occupy the same depth, then register a child under only one branch. Assert that only the actual ancestors on that child's chain receive the vertical share and that the same-depth sibling branch receives zero. Also assert that a missing/ambiguous parent edge produces no invented beneficiary. This clarification does not alter pool amounts, channel allocation, weighting ratios, integer apportionment, historical versioning, or payout gates.
