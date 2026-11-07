@@ -17,6 +17,8 @@ export type VerifiedReferralAttributionInput = {
   ancestry: VerifiedReferralAncestry;
   /** Ordered facts loaded from the same fulfilled order's persisted journey. */
   fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
+  /** Persisted fulfillment-time eligibility filter; omitted only for legacy allocations. */
+  eligibleHorizontalMerchantIds?: readonly string[];
 };
 
 export type VersionedVerifiedReferralAttributionInput = VerifiedReferralAttributionInput & {
@@ -41,9 +43,18 @@ function buildVerifiedReferralAttributionPlanForVersion(
   // Ordinary fulfilled orders have no stockout journey. An empty persisted-hop
   // set means no horizontal beneficiaries; a non-empty set must pass the full
   // ordered-chain validator.
-  const horizontalReferrers = input.fulfilledJourneyHops.length === 0
+  let horizontalReferrers = input.fulfilledJourneyHops.length === 0
     ? []
     : deriveHorizontalRouteReferrers(input.fulfilledJourneyHops);
+  if (input.eligibleHorizontalMerchantIds !== undefined) {
+    const eligibleIds = new Set(input.eligibleHorizontalMerchantIds);
+    if (eligibleIds.size !== input.eligibleHorizontalMerchantIds.length
+      || input.eligibleHorizontalMerchantIds.some((merchantId) =>
+        !horizontalReferrers.some((referrer) => referrer.merchantId === merchantId))) {
+      throw new Error("horizontal eligibility filter is not a unique subset of verified route referrers");
+    }
+    horizontalReferrers = horizontalReferrers.filter((referrer) => eligibleIds.has(referrer.merchantId));
+  }
   const verifiedEligibleMerchantIds = horizontalReferrers.map((item) => item.merchantId);
 
   const versionedInput: VersionedReferralSettlementPlanInput = {
