@@ -131,3 +131,15 @@ test("V3 terminal invariant sentinel rolls back earlier same-transaction writes"
     sqlite.close();
   }
 });
+
+
+test("V3 terminal invariant guard rejects an extra referral reserve row",()=>{
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec("INSERT INTO commission_reserves VALUES('reserve-extra','allocation-1','referral',1,'other_reason','reserved')");
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    expect(() => sqlite.query(statement.sql).run(...statement.values)).toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
