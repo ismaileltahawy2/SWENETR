@@ -13,7 +13,7 @@ export type ReferralV3EvidenceSnapshotWriterDb = {
   batch(statements: EvidenceSnapshotDbStatement[]): Promise<unknown[]>;
 };
 
-export type ReferralV3ResolvedFulfillmentEvidence = {
+export type ReferralV3FulfillmentEvidenceSnapshot = {
   status: "resolved" | "unverified";
   orderId: string;
   allocationId: string;
@@ -58,7 +58,7 @@ async function readBack(
 export async function persistReferralV3EvidenceSnapshot(
   db: ReferralV3EvidenceSnapshotWriterDb,
   enrollmentId: string,
-  evidence: ReferralV3ResolvedFulfillmentEvidence,
+  evidence: ReferralV3FulfillmentEvidenceSnapshot,
 ): Promise<{ ok: true; repeated: boolean; snapshotId: string; snapshotSha256: string } | { ok: false; reason: "evidence_unverified" }> {
   let expectedRow: SnapshotRow | null = null;
   try {
