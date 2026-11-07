@@ -337,6 +337,43 @@ test("V3 writer atomically persists source-conserved plan and reads back exact c
   }
 });
 
+test("committed V3 settlement, transfer, and line facts reject mutation and deletion", async () => {
+  const sqlite = createDatabase({ horizontalPresent: true });
+  try {
+    const payload = await createTransferredPayload();
+    const db = createD1Adapter(sqlite);
+    expect(await persistReferralV3SettlementPlan(db, payload))
+      .toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 1 });
+
+    expect(() => sqlite.query(
+      "UPDATE commission_referral_v3_settlements SET plan_sha256=? WHERE id=?",
+    ).run("f".repeat(64), payload.settlement.id)).toThrow(/immutable/);
+    expect(() => sqlite.query(
+      "DELETE FROM commission_referral_v3_settlements WHERE id=?",
+    ).run(payload.settlement.id)).toThrow(/append-only/);
+    expect(() => sqlite.query(
+      "UPDATE commission_referral_v3_pool_transfers SET amount_minor=amount_minor-1 WHERE settlement_id=?",
+    ).run(payload.settlement.id)).toThrow(/immutable/);
+    expect(() => sqlite.query(
+      "DELETE FROM commission_referral_v3_pool_transfers WHERE settlement_id=?",
+    ).run(payload.settlement.id)).toThrow(/append-only/);
+    expect(() => sqlite.query(
+      "UPDATE commission_referral_v3_settlement_lines SET amount_minor=amount_minor-1 WHERE settlement_id=?",
+    ).run(payload.settlement.id)).toThrow(/immutable/);
+    expect(() => sqlite.query(
+      "DELETE FROM commission_referral_v3_settlement_lines WHERE settlement_id=?",
+    ).run(payload.settlement.id)).toThrow(/append-only/);
+
+    expect(await persistReferralV3SettlementPlan(db, payload))
+      .toEqual({ ok: true, repeated: true, lineCount: 2, transferCount: 1 });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
 test("V3 writer rejects duplicate semantic source segments even when pool totals and row keys are rewritten", async () => {
   const sqlite = createDatabase();
   try {
