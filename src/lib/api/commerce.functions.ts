@@ -1712,6 +1712,7 @@ async function loadReferralSettlementPreviewEvidence(
     hopIndex:number;originalProductId:string;originalMerchantId:string;receivingProductId:string;
     receivingMerchantId:string;canonicalProductId:string;manufacturingYear:string;routeStatus:"restock_notified"|"listing_hidden";
   }> = [];
+  let fulfilledJourneyHopRows: Array<StockoutJourneyHopAttributionInput & { id:string }> = [];
 
   if (journeys.length === 1) {
     const j = journeys[0];
@@ -1763,11 +1764,12 @@ async function loadReferralSettlementPreviewEvidence(
       || !/^[0-9a-f]{64}$/.test(j.path_snapshot_sha256)) {
       return { ok: false as const, reason: "journey_mismatch" as const };
     }
-    fulfilledJourneyHops = rows.map(h => ({
-      hopIndex:h.hop_index,originalProductId:h.original_product_id,originalMerchantId:h.original_merchant_id,
+    fulfilledJourneyHopRows = rows.map(h => ({
+      id:h.id,hopIndex:h.hop_index,originalProductId:h.original_product_id,originalMerchantId:h.original_merchant_id,
       receivingProductId:h.receiving_product_id,receivingMerchantId:h.receiving_merchant_id,
       canonicalProductId:h.canonical_product_id,manufacturingYear:h.manufacturing_year,routeStatus:h.route_status_snapshot,
     }));
+    fulfilledJourneyHops = fulfilledJourneyHopRows.map(({id:_id,...hop}) => hop);
     journey = {
       orderId:orderId,sessionId:j.session_id,status:j.session_status,
       terminalHopId:j.session_terminal_hop_id,snapshotSha256:j.path_snapshot_sha256,
@@ -1781,10 +1783,25 @@ async function loadReferralSettlementPreviewEvidence(
   if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
     return { ok:false as const,reason:ancestry.reason };
   }
+  const horizontalReferrers = fulfilledJourneyHops.length>0
+    ? deriveHorizontalRouteReferrers(fulfilledJourneyHops) : [];
+  const horizontalEligibility = await resolveHorizontalReferralEligibilityEvidence({
+    db,
+    order:{id:source.order_id,canonical_product_id:source.order_canonical_product_id},
+    executingMerchantId:source.executing_merchant_id,
+    expectedJourneyStatus:"fulfilled",
+    allocationId:source.allocation_id,
+    journeyHops:fulfilledJourneyHopRows,
+    referrers:horizontalReferrers,
+  });
+  if (!horizontalEligibility.evidenceVerified) {
+    return {ok:false as const,reason:"journey_mismatch" as const};
+  }
   const channelAvailability = {
     treeAvailable:ancestry.ok && ancestry.rootToLeafUserIds.length>0,
-    transactionAvailable:fulfilledJourneyHops.length>0,
-    evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2,
+    transactionAvailable:horizontalEligibility.transactionAvailable,
+    evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2
+      && horizontalEligibility.evidenceVerified,
   };
   const expectedReferralChannels = resolveReferralChannelMinorShares(
     expectedCommission.referralTreeShareMinor,expectedCommission.transactionReferralShareMinor,channelAvailability,
@@ -1805,6 +1822,16 @@ async function loadReferralSettlementPreviewEvidence(
     transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
     treeWeightingRuleVersion:source.order_referral_tree_rule_version as RegistrationTreeRuleVersion,
     ancestry,fulfilledJourneyHops,
+    ...(horizontalEligibility.horizontalReferralRuleVersion===HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
+      ? {eligibleHorizontalMerchantIds:horizontalEligibility.horizontalReferralEligibilityDecisions
+          .filter((decision)=>decision.eligible).map((decision)=>decision.merchantId)}
+      : {}),
+    horizontalReferralEligibility:{
+      ruleVersion:horizontalEligibility.horizontalReferralRuleVersion,
+      snapshotJson:horizontalEligibility.horizontalReferralEligibilitySnapshotJson,
+      snapshotSha256:horizontalEligibility.horizontalReferralEligibilitySnapshotSha256,
+      decisions:horizontalEligibility.horizontalReferralEligibilityDecisions.map(({snapshotJson:_snapshotJson,...decision})=>decision),
+    },
   };
   const evidence = {
     order:{id:source.order_id,status:source.order_status,customerUserId:source.customer_user_id,
