@@ -64,6 +64,17 @@ jobs:
           path: test-results/currency-precision-runtime.json
           destination: currency-precision-runtime.json
       - run:
+          name: One-time official CBE GET through local Workerd (diagnostic branch only)
+          command: |
+            if [ "$CIRCLE_BRANCH" = "diagnostic/cbe-worker-access-20261107" ]; then
+              bun run probe:cbe:worker
+            else
+              echo "Skipping opt-in CBE network diagnostic."
+            fi
+      - store_artifacts:
+          path: test-results/cbe-worker-access.json
+          destination: cbe-worker-access.json
+      - run:
           name: Build production bundle
           command: bun run build
 
