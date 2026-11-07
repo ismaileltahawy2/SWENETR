@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { prepareReferralV3FulfillmentSettlement } from "../src/lib/commerce/referral-v3-fulfillment-settlement";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
-import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
+
 import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
@@ -715,16 +715,34 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       ["accrual-" + component, "allocation-a", "order-a", component, amount,
         "EGP", "commission-split-v2-50-20-20-10", "commission:allocation-a:" + component],
     ));
-    const batch = buildReferralV3AtomicFulfillmentBatch(db as never, {
+    const preflights = {
+      merchantAncestry,
+      customerAncestry,
+      routePreflight: horizontalPreflight,
+    };
+    const batch = await buildReferralV3FulfillmentBatchPlan(db as never, {
+      orderId: "order-a",
+      merchantId: "merchant-a",
+      customerId: "customer-a",
+      productId: "product-a",
+      canonicalProductId: "canonical-product",
+      allocationId: "allocation-a",
+      currency: "EGP",
+      treeWeightingRuleVersion: TREE_RULE,
+      verticalSourcePoolMinor: 100,
+      horizontalSourcePoolMinor: 50,
+      verticalSourcePoolTahawy: "1000",
+      horizontalSourcePoolTahawy: "500",
+      horizontalReferralRuleVersion: HORIZONTAL_RULE,
+      horizontalEligibilitySnapshotJson: eligibilitySnapshot,
+      horizontalEligibilitySnapshotSha256: eligibilityDigest,
+      eligibilityDecisions: [],
       allocationInsert: {
         sql: allocationInsertSql,
         values: allocationValues,
         expected: { id: "allocation-a", order_id: "order-a" },
       },
-      enrollment,
-      preTransitionStatements: [
-        ...componentStatements,
-      ],
+      preTransitionStatements: componentStatements,
       fulfillmentTransition: statement(
         "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
       ),
@@ -734,14 +752,11 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
           ["reserve-a", "allocation-a", "referral", 150, "held_for_review", "reserved"],
         ),
       ],
-      evidenceSnapshot,
-      batchGuards: {
-        verticalAncestry: ancestryGuard!,
-        horizontalRoute: horizontalRouteGuard!,
-        horizontalEligibility: horizontalEligibilityGuard!,
-        terminalInvariant: terminalInvariantGuard!,
-      },
-    } as never);
+      fulfilledEventId: "fulfilled-event-a",
+      fulfilledEvidenceId: "fulfilled-evidence-a",
+      actorId: "merchant-a",
+      preflights,
+    });
     expect(batch).not.toBeNull();
     if (!batch) throw new Error("Expected a valid V3 atomic fulfillment batch");
     // Simulate a stockout route being attached after the authoritative absent-route
