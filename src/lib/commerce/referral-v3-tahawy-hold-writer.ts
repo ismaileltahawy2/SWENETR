@@ -62,7 +62,7 @@ async function readBack(
         id: key, hold_id: expected.id, source_mechanism: source,
         amount_tahawy: amount, idempotency_key: key,
       };
-    });
+    }).sort((a, b) => a.source_mechanism.localeCompare(b.source_mechanism));
   return JSON.stringify(lines.results ?? []) === JSON.stringify(expectedLines);
 }
 
