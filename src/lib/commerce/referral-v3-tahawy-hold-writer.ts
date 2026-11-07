@@ -8,6 +8,7 @@ export type ReferralV3TahawyHoldWriterDb = {
 };
 
 type HoldSource = "vertical" | "horizontal";
+type HoldHeaderRow = HoldHeader & { held_at: string | null };
 type HoldHeader = {
   id: string;
   enrollment_id: string;
@@ -36,12 +37,17 @@ async function readBack(
   const headers = await db.prepare(`
     SELECT id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
       vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,
-      idempotency_key,status
+      idempotency_key,status,held_at
     FROM commission_referral_v3_tahawy_holds
     WHERE idempotency_key=? LIMIT 2
-  `).bind(expected.idempotency_key).all<HoldHeader>();
-  if (!Array.isArray(headers.results) || headers.results.length !== 1
-    || JSON.stringify(headers.results[0]) !== JSON.stringify({ ...expected, status: "held" })) return false;
+  `).bind(expected.idempotency_key).all<HoldHeaderRow>();
+  if (!Array.isArray(headers.results) || headers.results.length !== 1) return false;
+  const actualHeader = headers.results[0];
+  if (!actualHeader || actualHeader.status !== "held"
+    || typeof actualHeader.held_at !== "string"
+    || !/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(actualHeader.held_at)) return false;
+  const { held_at: _heldAt, ...actualHeaderFacts } = actualHeader;
+  if (JSON.stringify(actualHeaderFacts) !== JSON.stringify({ ...expected, status: "held" })) return false;
 
   const lines = await db.prepare(`
     SELECT id,hold_id,source_mechanism,amount_tahawy,idempotency_key
