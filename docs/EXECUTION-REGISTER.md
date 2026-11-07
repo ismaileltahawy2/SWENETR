@@ -4364,3 +4364,9 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Explicitly unverified preflight evidence cannot silently become rewardable after fulfillment.
 - [x] Exact source head `a09c08cf65a4688ab58139e4e8cc6388e92ff335` passed CircleCI `ci/circleci: verify`.
 - [ ] Invoke this gate inside the atomic fulfillment transaction and persist the matched evidence snapshot in the same batch as the order transition.
+
+### V3 settlement identity hardening — 2026-11-07
+
+- [x] Settlement primary key must exactly equal its allocation-scoped idempotency key.
+- [x] Added a negative test for alias settlement IDs.
+- [x] Exact source head `bad557b950cf07d30b0686efee9d624becc6f834` passed CircleCI `ci/circleci: verify`.
