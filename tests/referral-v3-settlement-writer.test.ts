@@ -302,3 +302,33 @@ test("V3 evidence snapshot writer fails closed when the canonical digest is alte
     sqlite.close();
   }
 });
+
+
+test("V3 evidence snapshot writer resolves a lost insert acknowledgement by exact readback", async () => {
+  const sqlite = createDatabase({ omitEvidence: true });
+  try {
+    const absent = (subjectId: string, source: string, id: string) => ({
+      state: "verified_absent" as const, orderId: "order-a", subjectId, source,
+      evidenceIds: [id], beneficiaryIds: [], snapshotDigest: "b".repeat(64), authoritativeComplete: true as const,
+    });
+    const snapshot = validateReferralV3OrderEvidence({
+      orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
+      verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
+      horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+    });
+    const evidence = {
+      status: "resolved" as const, orderId: "order-a", allocationId: "allocation-a",
+      merchantId: "merchant-a", customerId: "customer-a", snapshot,
+      snapshotDigest: await digestReferralV3OrderEvidenceSnapshot(snapshot),
+    };
+    const result = await persistReferralV3EvidenceSnapshot(
+      createD1Adapter(sqlite, { loseAcknowledgement: true }), "enrollment-a", evidence,
+    );
+    expect(result).toMatchObject({ ok: true, repeated: true, snapshotId: "referral-v3-evidence:allocation-a" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get())
+      .toEqual({ count: 1 });
+  } finally {
+    sqlite.close();
+  }
+});
