@@ -1,4 +1,5 @@
 import type { VersionedVerifiedReferralAttributionInput } from "./verified-referral-attribution-plan";
+import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
 
 export type ReferralSettlementEvidenceBundle = {
   order: {
@@ -57,7 +58,7 @@ export type ReferralSettlementEvidenceBundle = {
 };
 
 export type ValidatedReferralSettlementEvidence =
-  | { ok: true; orderId: string; allocationId: string; reserveId: string | null; journeySessionId: string | null; ruleVersion: string }
+  | { ok: true; orderId: string; allocationId: string; reserveId: string | null; journeySessionId: string | null; ruleVersion: string; treeWeightingRuleVersion: RegistrationTreeRuleVersion }
   | { ok: false; reason: "order_not_fulfilled" | "allocation_mismatch" | "currency_mismatch" | "component_accrual_mismatch" | "referral_pool_mismatch" | "reserve_mismatch" | "journey_mismatch" };
 
 const fail = (reason: Exclude<ValidatedReferralSettlementEvidence, { ok: true }>["reason"]): ValidatedReferralSettlementEvidence => ({ ok: false, reason });
@@ -154,5 +155,6 @@ export function validateReferralSettlementEvidence(
     reserveId: referralReserve?.id ?? null,
     journeySessionId: journey?.sessionId ?? null,
     ruleVersion: allocation.ruleVersion,
+    treeWeightingRuleVersion: order.referralTreeRuleVersion as RegistrationTreeRuleVersion,
   };
 }
