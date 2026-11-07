@@ -4108,3 +4108,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 
 
 - [x] Final verification refresh: exact branch head `acd4ccda0e873d164c0f7e86b69c57c91858d365` reported `ci/circleci: verify = success`. This verifies the committed pure planner, regression tests, and documentation on the branch; it does not verify or imply V3 financial writer integration, production reserve operations, payout, merge, or deployment.
+
+
+### V3 policy-version and source-pool audit follow-up — 2026-11-07
+
+- [x] Updated the immutable V3 evidence snapshot rule-version identifier to `referral-channel-v3-sole-available-mechanism-transfer` in the evidence validator and its focused tests; the previous `independent-mechanisms` identifier is no longer current.
+- [x] Added an exhaustive 3×3 broad-mechanism truth-table test covering vertical present/absent/unverified (aggregated from merchant/customer ancestry) against horizontal present/absent/unverified, asserting conservation of the full 20-unit referral envelope.
+- [x] Revised the V3 persistence design to supersede the obsolete “no value crosses” rule and require immutable source-pool transfer records plus source/destination reconciliation before any V3 writer.
+- [ ] Remaining design/implementation gate: the pure planner resolves effective destination pools, but does not yet emit source-origin line attribution or durable transfer rows. Those are required to audit the original vertical/horizontal allocation components after a transfer.
+- [ ] Active API remains V2; role-at-creation provenance and populated disposable-D1 end-to-end financial acceptance remain open. No V3 activation, reserve reclassification, payout, merge, or deployment.
