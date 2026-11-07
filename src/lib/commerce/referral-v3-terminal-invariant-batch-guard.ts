@@ -76,6 +76,36 @@ export function buildReferralV3TerminalInvariantBatchGuard(
         AND json_extract(s.snapshot_json,'$.merchantId')=s.merchant_id
         AND json_extract(s.snapshot_json,'$.customerId')=s.customer_user_id
         AND a.referral_share_minor>0
+        AND a.rule_version='commission-split-v2-50-20-20-10'
+        AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4
+        AND EXISTS (
+          SELECT 1 FROM commission_component_accruals ca
+          WHERE ca.allocation_id=a.id AND ca.order_id=o.id AND ca.component_key='project'
+            AND ca.amount_tahawy=a.project_share_tahawy AND ca.currency=a.currency
+            AND ca.rule_version=a.rule_version AND ca.status='held'
+            AND ca.idempotency_key='commission:' || a.id || ':project'
+        )
+        AND EXISTS (
+          SELECT 1 FROM commission_component_accruals ca
+          WHERE ca.allocation_id=a.id AND ca.order_id=o.id AND ca.component_key='referral_tree'
+            AND ca.amount_tahawy=a.referral_tree_share_tahawy AND ca.currency=a.currency
+            AND ca.rule_version=a.rule_version AND ca.status='held'
+            AND ca.idempotency_key='commission:' || a.id || ':referral_tree'
+        )
+        AND EXISTS (
+          SELECT 1 FROM commission_component_accruals ca
+          WHERE ca.allocation_id=a.id AND ca.order_id=o.id AND ca.component_key='transaction_referral'
+            AND ca.amount_tahawy=a.transaction_referral_share_tahawy AND ca.currency=a.currency
+            AND ca.rule_version=a.rule_version AND ca.status='held'
+            AND ca.idempotency_key='commission:' || a.id || ':transaction_referral'
+        )
+        AND EXISTS (
+          SELECT 1 FROM commission_component_accruals ca
+          WHERE ca.allocation_id=a.id AND ca.order_id=o.id AND ca.component_key='association'
+            AND ca.amount_tahawy=a.association_share_tahawy AND ca.currency=a.currency
+            AND ca.rule_version=a.rule_version AND ca.status='held'
+            AND ca.idempotency_key='commission:' || a.id || ':association'
+        )
         AND (
           SELECT COUNT(*) FROM commission_reserves r
           WHERE r.allocation_id=a.id AND r.bucket_key='referral'
