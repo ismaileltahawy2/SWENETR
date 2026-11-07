@@ -397,3 +397,37 @@ test("V3 persistence payload rejects unknown registration weighting rule version
     /not bound to one conserved order plan/,
   );
 });
+
+
+test("V3 evidence writer persists an explicit unverified path so its full share can remain held", async () => {
+  const sqlite = createDatabase({ omitEvidence: true });
+  try {
+    const absent = (subjectId: string, source: string, id: string) => ({
+      state: "verified_absent" as const, orderId: "order-a", subjectId, source,
+      evidenceIds: [id], beneficiaryIds: [], snapshotDigest: "b".repeat(64), authoritativeComplete: true as const,
+    });
+    const snapshot = validateReferralV3OrderEvidence({
+      orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
+      verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
+      verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
+      horizontalMerchant: {
+        state: "unverified", orderId: "order-a", subjectId: "merchant-a",
+        source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+        evidenceIds: ["hm-incomplete"], beneficiaryIds: [], snapshotDigest: null, authoritativeComplete: false,
+      },
+    });
+    const snapshotDigest = await digestReferralV3OrderEvidenceSnapshot(snapshot);
+    const result = await persistReferralV3EvidenceSnapshot(createD1Adapter(sqlite), "enrollment-a", {
+      status: "unverified", orderId: "order-a", allocationId: "allocation-a",
+      merchantId: "merchant-a", customerId: "customer-a", snapshot, snapshotDigest,
+    });
+    expect(result).toMatchObject({ ok: true, repeated: false, snapshotId: "referral-v3-evidence:allocation-a" });
+    const stored = sqlite.query("SELECT json_extract(snapshot_json,'$.evidence.horizontalMerchant.state') AS state FROM commission_referral_v3_evidence_snapshots")
+      .get();
+    expect(stored).toEqual({ state: "unverified" });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
