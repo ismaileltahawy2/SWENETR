@@ -201,3 +201,25 @@ test("V3 writer refuses a payload whose original source pools do not conserve", 
     sqlite.close();
   }
 });
+
+
+test("concurrent V3 same-key writers converge on one exact committed settlement", async () => {
+  const sqlite = createDatabase();
+  try {
+    const db = createD1Adapter(sqlite);
+    const payload = await createPayload();
+    const results = await Promise.all([
+      persistReferralV3SettlementPlan(db, payload),
+      persistReferralV3SettlementPlan(db, payload),
+    ]);
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.filter((result) => result.ok && !result.repeated)).toHaveLength(1);
+    expect(results.filter((result) => result.ok && result.repeated)).toHaveLength(1);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines").get())
+      .toEqual({ count: 2 });
+  } finally {
+    sqlite.close();
+  }
+});
