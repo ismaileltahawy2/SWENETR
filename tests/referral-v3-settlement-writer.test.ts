@@ -655,6 +655,9 @@ test("V3 enrollment locks the referral reserve before any legacy settlement writ
     expect(() => sqlite.query(
       "UPDATE commission_reserves SET status='released' WHERE allocation_id='allocation-a' AND bucket_key='referral'",
     ).run()).toThrow();
+    expect(() => sqlite.query(
+      "DELETE FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'",
+    ).run()).toThrow();
     expect(sqlite.query(
       "SELECT status FROM commission_reserves WHERE allocation_id='allocation-a' AND bucket_key='referral'",
     ).get()).toEqual({ status: "reserved" });
