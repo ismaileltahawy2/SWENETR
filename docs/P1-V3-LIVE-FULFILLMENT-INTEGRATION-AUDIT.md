@@ -459,3 +459,8 @@ The zero-pool rule is deliberate: the V3 settlement schema requires a reserve id
 The reserve-lock regression now covers both legacy terminal-state update and direct deletion attempts after enrollment; both are rejected and the held reserve remains intact.
 
 The first referral reserve insertion guard also requires the order to have reached `fulfilled`, matching the composer's required statement order (enrollment → fulfillment transition → reserve insert). The corresponding regression advances the fixture order before inserting the first held reserve.
+
+
+### Pre-enrollment legacy ledger exclusion — 2026-11-07
+
+The enrollment preflight previously validated the accepted/pending allocation and canonical eligibility snapshot but did not independently reject an allocation that already had legacy V2 referral settlement, reserve-reclassification, reward, or referral-surplus facts. The enrollment candidate query now counts all six legacy posting families and fails closed unless every count is zero. Regression coverage exercises each family separately and verifies that no V3 enrollment is created. This complements migration 0168's post-enrollment write lock: pre-existing V2 materialization is rejected before ownership transfers to V3.
