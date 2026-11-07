@@ -3595,3 +3595,17 @@ Audit update commit: `d1c897594052230619ab985fa6a159f75dac71a0`.
 This execution-register update requires exact-head CircleCI verification.
 
 No product/order/commission code, schema, migration, test, dependency, or deployment was changed.
+
+
+### Initial commerce schema currency-constraint boundary — 2026-11-07
+
+- [x] Inspected `migrations/0002_commerce_core.sql`: `products.currency` and `orders.currency` are TEXT with EGP defaults; this initial migration has no currency allow-list CHECK constraint.
+- [x] Qualified the prior application-guard finding: EGP-only behavior is verified in the inspected `createProduct` / `placeOrder` handlers, but the initial migration alone does not prove database-level enforcement or all historical rows.
+- [x] Recorded that the previously assumed `0153_...` and `0154_...` migration paths were not found at those exact paths; no claims are made about them until actual paths are located.
+- [ ] Locate and inspect the complete ordered migration chain and current populated schema, then audit all product/order writers and legacy data before proposing any database constraint.
+- [ ] Dedicated CBE Worker direct-GET diagnostic and fixture parser tests — not implemented or run.
+
+Audit update commit: `43ff28a96891a6ecabfe990b04f7f68be397ece0`.
+This execution-register update requires exact-head CircleCI verification.
+
+No migration, schema, commerce code, test, dependency, credential, runtime provider, or deployment was changed.
