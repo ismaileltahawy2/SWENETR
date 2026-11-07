@@ -4306,3 +4306,10 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added regression coverage rejecting leading-zero TAHAWY pool strings.
 - [x] Source-aware line idempotency keys now serialize their complete identity tuple without delimiter ambiguity.
 - [ ] CI for this exact fixture/key hardening is pending. Do not mark this increment tested until CircleCI reports success.
+
+### Unverified V3 evidence preservation — 2026-11-07
+
+- [x] Fixed non-live orchestration so a structurally complete evidence snapshot with explicit `unverified` states is not rejected solely because the path is unresolved.
+- [x] Evidence writer persists the immutable unverified state; the existing planner keeps the affected share held and never invents a beneficiary.
+- [x] Added regression coverage for persisting unverified evidence while the referral reserve remains reserved.
+- [ ] CircleCI is pending for the unverified-evidence path and transferred settlement persistence tests. Live fulfillment remains V2 and has not been switched to V3.
