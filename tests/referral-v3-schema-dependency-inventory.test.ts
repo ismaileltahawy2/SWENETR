@@ -180,7 +180,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
         .map((row) => row.name),
     );
     for (const name of [
-      "source_mechanism", "effective_mechanism", "subpath", "recipient_id",
+      "source_mechanism_minor", "source_mechanism_tahawy", "effective_mechanism", "subpath", "recipient_id",
       "disposition", "amount_minor", "amount_tahawy", "depth_from_root",
     ]) expect(v3LineColumns.has(name)).toBe(true);
 
