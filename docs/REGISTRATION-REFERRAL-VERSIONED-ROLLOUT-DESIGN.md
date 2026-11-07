@@ -175,7 +175,7 @@ The migration adds a dedicated `referral_tree_rule_version` field to:
 - `referral_tree_rewards`;
 - `commission_referral_settlements`.
 
-The migration backfills every pre-existing row to historical v1. New orders default to approved v2. Allocation, tree-reward, and settlement columns deliberately default to v1 as a compatibility fail-safe: an older application instance that omits the new field cannot label v1-computed amounts as v2. The new application explicitly copies v2 at every financial boundary, and the database rejects stale writers when their implicit v1 does not match a post-migration v2 order.
+All four columns default to historical v1. Existing rows acquire v1 from the column default, without UPDATE statements against append-only financial ledgers. A legacy worker that omits the new field therefore continues to create v1 orders and v1 allocations/rewards/settlements. The current order writer explicitly snapshots v2, and the current fulfillment/settlement writers explicitly copy it. If an older worker attempts to process a v2 order, its implicit v1 allocation or settlement version fails the equality guards rather than mislabeling v1-computed amounts as v2.
 
 Database guards now:
 - reject a newly inserted order that attempts to select historical v1;
