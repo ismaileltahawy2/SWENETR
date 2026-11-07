@@ -23,6 +23,7 @@ import { buildReferralV3HorizontalRouteBatchGuard } from "./referral-v3-horizont
 import { buildReferralV3HorizontalEligibilityBatchGuard } from "./referral-v3-horizontal-eligibility-batch-guard";
 import { buildReferralV3TerminalInvariantBatchGuard } from "./referral-v3-terminal-invariant-batch-guard";
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
+import type { ReferralV3RoleAncestryResult } from "./referral-v3-role-ancestry-loader";
 
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
@@ -32,6 +33,26 @@ type D1Statement = {
 type FulfillmentPlanDb = ReferralV3AtomicFulfillmentPlanDb
   & ReferralV3RoleAncestryReader
   & { prepare(sql: string): D1Statement };
+
+export type ReferralV3FulfillmentPreflights = {
+  merchantAncestry: ReferralV3RoleAncestryResult;
+  customerAncestry: ReferralV3RoleAncestryResult;
+  routePreflight: Awaited<ReturnType<typeof loadReferralV3HorizontalMerchantPreflight>>;
+};
+
+export async function loadReferralV3FulfillmentPreflights(
+  db: FulfillmentPlanDb,
+  orderId: string,
+  merchantId: string,
+  customerId: string,
+): Promise<ReferralV3FulfillmentPreflights> {
+  const [merchantAncestry, customerAncestry, routePreflight] = await Promise.all([
+    loadVerifiedReferralV3RoleAncestryPreflight(db, orderId, merchantId, "merchant"),
+    loadVerifiedReferralV3RoleAncestryPreflight(db, orderId, customerId, "customer"),
+    loadReferralV3HorizontalMerchantPreflight(db, orderId, merchantId),
+  ]);
+  return { merchantAncestry, customerAncestry, routePreflight };
+}
 
 export type ReferralV3FulfillmentEligibilityDecision = {
   id: string;
@@ -94,6 +115,7 @@ export async function buildReferralV3FulfillmentBatchPlan(
     fulfilledEventId: string;
     fulfilledEvidenceId: string;
     actorId: string;
+    preflights?: ReferralV3FulfillmentPreflights;
   },
 ): Promise<D1Statement[] | null> {
   if (![input.orderId, input.merchantId, input.customerId, input.productId,
@@ -112,11 +134,10 @@ export async function buildReferralV3FulfillmentBatchPlan(
     || !/^(0|[1-9][0-9]*)$/.test(input.horizontalSourcePoolTahawy)) return null;
 
   try {
-    const [merchantAncestry, customerAncestry, routePreflight] = await Promise.all([
-      loadVerifiedReferralV3RoleAncestryPreflight(db, input.orderId, input.merchantId, "merchant"),
-      loadVerifiedReferralV3RoleAncestryPreflight(db, input.orderId, input.customerId, "customer"),
-      loadReferralV3HorizontalMerchantPreflight(db, input.orderId, input.merchantId),
-    ]);
+    const preflights = input.preflights ?? await loadReferralV3FulfillmentPreflights(
+      db, input.orderId, input.merchantId, input.customerId,
+    );
+    const { merchantAncestry, customerAncestry, routePreflight } = preflights;
     if (!merchantAncestry.evidence.authoritativeComplete
       || !customerAncestry.evidence.authoritativeComplete
       || merchantAncestry.evidence.state === "unverified"
