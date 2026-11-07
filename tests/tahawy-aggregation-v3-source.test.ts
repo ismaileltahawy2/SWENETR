@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const aggregationMigration = new URL("../migrations/0072_tahawy_aggregation_book.sql", import.meta.url).pathname;
 const v3SourceMigration = new URL("../migrations/0171_tahawy_aggregation_v3_settlement_line_sources.sql", import.meta.url).pathname;
 const reserveConservationMigration = new URL("../migrations/0172_tahawy_v3_aggregation_reserve_conservation.sql", import.meta.url).pathname;
+const reserveLockMigration = new URL("../migrations/0173_tahawy_v3_aggregation_reserve_lock.sql", import.meta.url).pathname;
 
 function database() {
   const db = new Database(":memory:");
@@ -55,6 +56,7 @@ function database() {
   `).run();
   db.exec(readFileSync(v3SourceMigration, "utf8"));
   db.exec(readFileSync(reserveConservationMigration, "utf8"));
+  db.exec(readFileSync(reserveLockMigration, "utf8"));
   return db;
 }
 
@@ -219,6 +221,39 @@ test("V3 aggregation rejects a held reserve that does not conserve both original
     expect(() => insertClaim(db)).toThrow(/exact conserved referral reserve/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line'").get())
       .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("a claimed V3 TAHAWY source locks its exact referral reserve against release, reclassification, or deletion", () => {
+  const db = database();
+  try {
+    seedV3Source(db);
+    insertClaim(db);
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET status='released' WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=499 WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET bucket_key='project' WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
+      "DELETE FROM commission_reserves WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+
+    expect(db.query(
+      "SELECT status,bucket_key,reason,amount_minor FROM commission_reserves WHERE id='reserve-v3'",
+    ).get()).toEqual({
+      status: "reserved",
+      bucket_key: "referral",
+      reason: "held_for_review",
+      amount_minor: 500,
+    });
   } finally {
     db.close();
   }
