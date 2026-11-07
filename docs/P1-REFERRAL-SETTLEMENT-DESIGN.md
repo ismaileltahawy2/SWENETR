@@ -766,3 +766,14 @@ The prior wording "three-entitlement compensation" is superseded. This is not a 
 - The final executing merchant remains excluded from horizontal referral rewards. This clarification does not alter vertical registration referral, the three-route-attempt cap, Association eligibility, or commission pool percentages.
 
 The inventory-restock source of truth and current horizontal beneficiary eligibility resolver must be inspected before implementation. No synthetic sales, duplicate rewards, or new compensation ledger are permitted.
+
+
+### Horizontal stockout eligibility integration checkpoint — 2026-11-07
+
+The owner-approved policy is now represented by a pure evaluator and boundary tests. The evaluator is deliberately not connected to the live settlement writer.
+
+Source audit found that current horizontal attribution maps every prior route-hop origin merchant to a reward candidate, while the current stockout route-attempt limit counts route edges/attempts. Neither applies the newly clarified per-beneficiary sales threshold or the three post-stockout commission-entitlement limit.
+
+The current API has no merchant restock operation. It only creates listings with initial stock, reserves stock at order placement, and restores stock on cancellation. A new immutable restock event/stock-episode record is required to reset the entitlement allowance safely. Do not treat cancellation stock restoration as replenishment and do not reuse the route-attempt count.
+
+Next: inspect the full product/order stock mutation schema and migration runner, then design a unique additive inventory episode/entitlement migration on a populated disposable D1 database. No financial writer integration or payout activation in this checkpoint.
