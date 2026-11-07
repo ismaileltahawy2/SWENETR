@@ -4336,3 +4336,10 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Plan writer requires exact equality between transfer rows and the transfer array inside the canonical SHA-256-bound plan JSON.
 - [x] Added a regression proving tampered transfer amounts fail before any V3 settlement row is written.
 - [x] Exact branch head `293905b782ab6b53f054335456ee7a3d3460d356` passed CircleCI `ci/circleci: verify`, including transfer-row/hash binding.
+
+### V3 evidence-state disposition guard — 2026-11-07
+
+- [x] Added immutable disposition reasons to plan lines, payload rows, and migration 0167.
+- [x] Database insert guard enforces evidence-state semantics for reward, held, verified-absence surplus, and horizontal fractional-remainder surplus.
+- [x] Added a negative database regression rejecting a fractional-remainder label when the horizontal path is verified absent.
+- [x] Exact branch head `03b17ebc58656283b881d1fdbce5bf3c8e596d16` passed CircleCI `ci/circleci: verify`.
