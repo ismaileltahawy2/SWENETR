@@ -4297,4 +4297,5 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Verifies current V2 50/20/20/10 allocation, component conservation, currency, tree weighting rule, horizontal rule version, canonical snapshot JSON, exact order product/merchant binding, and SHA-256 before insert.
 - [x] Exact readback and lost-acknowledgement recovery; no changes to the order or allocation rows.
 - [x] SQLite tests cover accepted enrollment, exact retry, lost acknowledgement, fulfilled-order rejection, and bad snapshot-hash rejection.
-- [ ] CI pending for enrollment writer and tests. No live acceptance-path integration or V3 activation.
+- [x] Exact branch head `de99dbbdc72d1c95b8cf99df843fd6fa828ca1aa` passed CircleCI `ci/circleci: verify`.
+- [ ] No live acceptance-path integration or V3 activation.
