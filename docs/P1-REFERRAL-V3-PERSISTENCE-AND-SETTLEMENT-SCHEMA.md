@@ -220,3 +220,12 @@ Extended `tests/referral-v3-settlement-plan.test.ts` to verify the vertical and 
 - absence in both vertical subpaths cannot consume or transfer the horizontal pool.
 
 Exact test commit `91e9fde25b6e11ced6777c501f6f4021381207de` passed CircleCI. These tests validate the pure V3 planner only; the V3 planner remains disconnected from the active commerce API and financial writer.
+
+
+### Composed post-fulfillment V3 evidence reader — 2026-11-07
+
+Added `src/lib/commerce/referral-v3-fulfilled-order-evidence.ts`. It binds one fulfilled order to the exact allocation, loads the merchant and customer role-bound registration ancestries, loads the complete horizontal merchant journey evidence, validates the exact three-path contract, and returns a canonical snapshot plus digest. Missing customer identity, role mismatch, partial horizontal evidence, or unverified subpaths cannot become verified absence. It is read-only and does not write rewards or release reserves.
+
+Added `tests/referral-v3-fulfilled-order-evidence.test.ts` covering three-path verified absence, merchant role mismatch, missing customer principal, allocation mismatch, and horizontal evidence read failure. Exact code/test commit `6aa9659abc2accd27e1b9e8468111c24b8edf76b` passed CircleCI.
+
+The reader is not called by the active commerce API. It does not persist the V3 evidence snapshot or activate V3 settlement.
