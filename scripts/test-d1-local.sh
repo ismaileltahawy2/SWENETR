@@ -162,7 +162,7 @@ done
 # Merchant stockout episode and explicit restock ledger guards.
 for TRIGGER in trg_merchant_restock_event_insert_guard trg_merchant_restock_event_no_update trg_merchant_restock_event_no_delete trg_stockout_episode_insert_guard trg_stockout_episode_update_guard trg_stockout_episode_no_delete trg_merchant_restock_closes_stockout_episode trg_products_open_stockout_episode_after_depletion trg_stockout_route_requires_open_merchant_product_episode trg_commission_allocation_horizontal_snapshot_insert_guard trg_commission_allocation_horizontal_snapshot_immutable trg_horizontal_referral_eligibility_decision_insert_guard trg_horizontal_referral_eligibility_decision_no_update trg_horizontal_referral_eligibility_decision_no_delete; do
   STOCKOUT_EPISODE_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$STOCKOUT_EPISODE_TRIGGER_CHECK"
+  printf '%s\n' "$STOCKOUT_EPISODE_TRIGGER_CHECK"
   printf '%s' "$STOCKOUT_EPISODE_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: merchant stockout/restock guard $TRIGGER is missing" >&2
     exit 1
@@ -263,7 +263,7 @@ printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || 
 # Verify every legacy V2 posting/release trigger is present and keyed to enrollment.
 for TRIGGER in trg_referral_v3_blocks_legacy_settlement_insert trg_referral_v3_blocks_legacy_reclassification_insert trg_referral_v3_blocks_legacy_tree_reward_insert trg_referral_v3_blocks_legacy_transaction_reward_insert trg_referral_v3_blocks_legacy_referral_surplus_insert trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert trg_referral_v3_locks_legacy_referral_reserve_update trg_referral_v3_locks_legacy_referral_reserve_delete trg_referral_v3_enrollment_referral_reserve_insert_guard; do
   V3_ENROLLMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$V3_ENROLLMENT_TRIGGER_CHECK"
+  printf '%s\n' "$V3_ENROLLMENT_TRIGGER_CHECK"
   printf '%s' "$V3_ENROLLMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: V3 enrollment legacy-writer guard $TRIGGER is missing" >&2
     exit 1
@@ -271,7 +271,7 @@ for TRIGGER in trg_referral_v3_blocks_legacy_settlement_insert trg_referral_v3_b
 done
 
 V3_ENROLLMENT_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_blocks_legacy_settlement_insert';")"
-printf '%s\\n' "$V3_ENROLLMENT_TRIGGER_SQL"
+printf '%s\n' "$V3_ENROLLMENT_TRIGGER_SQL"
 printf '%s' "$V3_ENROLLMENT_TRIGGER_SQL" | grep -Fq 'commission_referral_v3_policy_enrollments' || {
   echo "D1 smoke check failed: legacy referral settlement lock is not keyed to V3 enrollment" >&2
   exit 1
