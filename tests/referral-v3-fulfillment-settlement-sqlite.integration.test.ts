@@ -699,10 +699,41 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
     expect(() => sqlite.query(
       "INSERT INTO referral_tree_rewards(id,allocation_id) VALUES ('legacy-tree-reward','allocation-a')",
     ).run()).toThrow();
+    expect(() => sqlite.query(
+      "INSERT INTO transaction_referral_rewards(id,allocation_id) VALUES ('legacy-transaction-reward','allocation-a')",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "INSERT INTO commission_reserve_reclassifications(id,allocation_id) VALUES ('legacy-reclassification','allocation-a')",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "INSERT INTO budget_surplus_entries(id,allocation_id,bucket_key) VALUES ('legacy-surplus','allocation-a','referral')",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "INSERT INTO budget_surplus_tahawy_entries(id,allocation_id,component_key) VALUES ('legacy-tahawy-surplus','allocation-a','referral_tree')",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "UPDATE commission_reserves SET status='released' WHERE id='reserve-a'",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "DELETE FROM commission_reserves WHERE id='reserve-a'",
+    ).run()).toThrow();
+    expect(() => sqlite.query(
+      "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES ('duplicate-reserve','allocation-a','referral',150,'held_for_review','reserved')",
+    ).run()).toThrow();
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-a'").get())
       .toEqual({ count: 0 });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='allocation-a'").get())
       .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id='allocation-a'").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='allocation-a' AND bucket_key='referral'").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE allocation_id='allocation-a' AND component_key='referral_tree'").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved", amount_minor: 150 });
 
     const [settlementA, settlementB] = await Promise.all([
       prepareReferralV3FulfillmentSettlement(db as never, "order-a", "allocation-a"),
