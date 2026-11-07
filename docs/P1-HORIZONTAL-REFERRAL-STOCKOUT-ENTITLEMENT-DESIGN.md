@@ -1,0 +1,100 @@
+# P1 Horizontal referral eligibility and stockout entitlement design
+
+**Date:** 2026-11-07  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Status:** Owner policy clarified; pure evaluator and tests exist; persistence and Worker integration not implemented.
+
+## Controlling owner policy
+
+This is ordinary horizontal referral eligibility, not compensation and not an additional reward.
+
+1. A merchant must have at least three prior fulfilled sales of the exact canonical product to qualify for horizontal referral commission.
+2. While the merchant has stock, the merchant remains eligible under the ordinary horizontal route rules.
+3. Once the merchant's stock is exhausted, the merchant remains eligible for only the next three qualifying horizontal referral entitlements for that same product.
+4. After the third entitlement, the merchant is ineligible for further horizontal referral commission for that product until stock is replenished.
+5. Explicit replenishment restores eligibility. A later stockout starts a new allowance of three entitlements.
+6. The rule applies to every merchant who runs out of stock, whether the merchant is the first route origin or a later prior merchant in a multi-hop route.
+7. The final executing merchant remains excluded from horizontal referral rewards. This rule does not change the vertical registration-referral path, Association eligibility, or the separate maximum-three route-attempt limit.
+
+## Two independent counters
+
+- **Prior-sales qualification:** count persisted fulfilled orders for the merchant and exact canonical product. The merchant must have at least three before becoming an eligible prior merchant.
+- **Post-stockout entitlement allowance:** count distinct qualifying horizontal referral entitlements already committed for that merchant/product in the current stockout episode. Counts 0, 1, and 2 allow the next entitlement; count 3 rejects the next one.
+
+The route-attempt counter is a third, separate mechanism. It governs how many route edges may be created for a source listing. It must never be reused as the commission-entitlement counter.
+
+## Entitlement event definition
+
+One entitlement is one successfully fulfilled order/allocation for which:
+- the merchant appears as an eligible prior merchant in that order's immutable, verified horizontal journey;
+- the merchant is not the final executing merchant;
+- the exact canonical product identity is verified and matches the route;
+- the merchant passed the three-prior-sales threshold;
+- the merchant passed the current stock/stockout-episode allowance at the entitlement decision point; and
+- one held horizontal reward line is committed for that merchant/order/allocation.
+
+A route creation, route attempt, notification, pending order, cancelled order, or mere journey hop is not an entitlement. A multi-hop order can create one entitlement for each eligible prior merchant, but never more than one entitlement for the same merchant in the same order. The event must be idempotent on order + allocation + merchant + canonical product + stockout episode. A replay must return the existing result and must not increment the counter again.
+
+## Stock episode and replenishment source of truth
+
+The active commerce API currently:
+- sets initial stock when a product listing is created;
+- decrements stock when an order is placed/reserved;
+- restores reserved stock when an order is cancelled;
+- has no dedicated merchant stock-restock/update operation or append-only restock event.
+
+Therefore the policy cannot yet be integrated safely. The implementation needs:
+- an authenticated merchant stock-restock operation with positive quantity and idempotency key;
+- an append-only inventory event recording actor, merchant, product, canonical identity, quantity delta, before/after stock, event kind, source order where relevant, and timestamp;
+- a durable stockout episode identity for merchant + exact canonical product;
+- a restock event that closes the prior episode and starts the next episode sequence; and
+- a horizontal entitlement record bound to the exact episode and the fulfilled order/allocation.
+
+Cancellation stock restoration is a reversal of a reservation, not merchant replenishment. It must not close the stockout episode or reset the three-entitlement allowance. If cancellation temporarily restores positive available stock, the merchant is eligible while stock is positive, but the episode counter remains preserved; if stock reaches zero again without explicit replenishment, the same episode allowance resumes.
+
+## Exact-product inventory scope
+
+Sales and eligibility are scoped to the exact canonical product, not the product title, price, category, or a fuzzy similarity score. The current route model is listing-based while sales qualification is canonical-identity-based. Before implementation, inspect whether a merchant can hold multiple active listings for the same canonical identity. If so, determine the authoritative aggregate sellable stock across those listings; do not mistake one empty listing for merchant-wide stockout while another exact-identity listing still has stock. Unverified/missing canonical identity must fail closed.
+
+## Settlement integration requirements
+
+- Filter the persisted prior route merchants through this eligibility policy before horizontal equal-share allocation.
+- Divide the horizontal pool equally among eligible prior merchants only. If none qualify, preserve the horizontal component's existing held/surplus policy; do not move value to the vertical mechanism.
+- Each eligible merchant receives at most one horizontal entitlement per fulfilled order.
+- The eligibility snapshot must include policy version, order/allocation IDs, canonical product ID, merchant ID, route hop identity, prior fulfilled-sales evidence, stock state, stockout episode ID, entitlement count before the decision, and replenishment/episode evidence.
+- Create the held reward and entitlement event atomically with the V3 settlement ledger and reserve reclassification. Do not count an entitlement merely because a pure plan or preview exists.
+- Historical V1/V2 rows retain their historical interpretation. New eligibility policy must be versioned and applied only to new eligible events; no historical rewrite or payout reinterpretation.
+- The final executing merchant exclusion and existing horizontal equal-share/remainder behavior remain unchanged.
+
+## Required acceptance tests
+
+1. Two prior fulfilled sales reject; exactly three allow.
+2. In-stock merchant remains eligible regardless of the exhausted counter from a prior episode.
+3. With stock zero, pre-entitlement counts 0, 1, and 2 allow; count 3 rejects.
+4. The fourth entitlement is rejected and does not create a reward or counter row.
+5. A genuine merchant restock closes the old episode; a later stockout opens a new episode with count zero.
+6. Cancellation restoration does not close/reset the episode.
+7. Repeated fulfillment/settlement replay creates one entitlement only.
+8. Two different customers reusing the same route edge count as separate orders, each subject to the remaining allowance.
+9. Multi-hop journey evaluates each prior merchant independently; the final executing merchant receives no horizontal referral reward.
+10. One ineligible prior merchant does not block other eligible prior merchants; equal-share allocation is recomputed over the eligible set only.
+11. Missing/ambiguous identity, missing episode, unverified restock, inconsistent stock snapshot, or failed entitlement ledger write fails closed and leaves the relevant horizontal pool held.
+12. If a merchant has multiple active listings for the same canonical identity, the route/stockout decision uses the verified merchant-level sellable inventory rather than a single empty listing.
+
+## Safe implementation sequence
+
+1. Complete the migration-file/prefix and product inventory schema inventory. Do not guess a migration number; the branch has historical duplicate-prefix conflicts.
+2. Define the authoritative inventory event and stockout episode model, including the explicit restock endpoint and cancellation-restoration distinction.
+3. Add the idempotent horizontal entitlement ledger and database guards on a populated disposable local D1 database.
+4. Extend the trusted horizontal journey loader to return per-hop stockout episode and sales evidence from persisted route rows.
+5. Filter eligible prior merchants through the pure policy evaluator and feed only that verified set into the horizontal equal-share planner.
+6. Persist entitlement events and held reward lines atomically with V3 settlement/reclassification; add replay/read-back, concurrency, rollback, and conservation tests.
+7. Wire preview only after persistence and evidence are complete. Keep payout, reserve release, production migration, merge, and deployment disabled until separate acceptance.
+
+## Current implementation evidence
+
+- Pure evaluator: `src/lib/commerce/horizontal-referral-eligibility.ts`.
+- Boundary tests: `tests/stockout-referral-eligibility.test.ts`.
+- Exact-head CircleCI verify passed for implementation commit `640dfcc4da89af56c422236d7a87580159c221f2`.
+- The evaluator is not wired into the active horizontal attribution or settlement writer.
+- No restock API, inventory event ledger, stockout episode ledger, or post-stockout entitlement ledger exists in the inspected active API/schema.
