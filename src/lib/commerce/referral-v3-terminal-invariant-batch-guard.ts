@@ -10,7 +10,7 @@ export type ReferralV3TerminalInvariantGuardStatement = {
 };
 
 export type ReferralV3TerminalInvariantGuardDb = {
-  prepare(sql: string): ReferralV3TerminalInvariantGuardStatement;
+  prepare(sql: string): { bind(...values: unknown[]): unknown };
 };
 
 const clean = (value: unknown): value is string =>
