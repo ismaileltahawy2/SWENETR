@@ -1287,3 +1287,21 @@ This closes the source-preference question for the EGP display lane only. It doe
 - This resolves the directional quote-side rule only. Commercial reuse rights, permitted automated access, freshness/calendar behavior, and precision provenance remain gates. No runtime provider, conversion, or financial path is activated.
 
 References: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates ; https://dsbb.imf.org/sdds/dqaf-base/country/EGY/category/EXR00 .
+
+
+## 58. Owner approval assumption for officially public CBE data — 2026-11-07
+
+The owner explicitly directed SWENETR to proceed on the assumption that approval exists because the Central Bank of Egypt is a government authority and the rates are publicly published. Record this as the owner's affirmative project-level authorization for the limited use below; do not keep the CBE public-data assumption as an unresolved owner-approval item or block implementation solely while awaiting bespoke written permission.
+
+- Approved scope: use the CBE's officially published public exchange-rate data as an indicative customer-facing product-price equivalent only.
+- Source series: CBE Official Exchange Rates; keep Average Client Rate in EGP separate and never silently substitute it.
+- Direction: foreign currency → EGP uses CBE Buy; EGP → foreign currency uses CBE Sell. Determine direction from original product currency to explicit customer display currency.
+- Pair/method: direct published pair only; preserve published unit conventions and source values. No inversion, synthetic midpoint, cross-rate, pivot, blend, or gold bridge.
+- Evidence: retain official source URL, exact source series/row, publication date, retrieval timestamp, raw response/evidence digest, and attribution. Apply a documented freshness rule; on missing, stale, malformed, conflicting, or unverifiable source data, show the original price/currency only.
+- Access: use only an official publicly accessible CBE page or documented public machine-readable route, respecting ordinary access controls and technical limits. Do not bypass authentication, anti-automation controls, rate limits, or other restrictions. If no stable permitted automated route is available, do not invent one; retain original-price-only behavior until an acceptable official access path is established.
+- Legal characterization: this is the owner's operational risk assumption, not a legal opinion, a claim that CBE issued a specific licence, or proof that an undocumented API/scraping method is authorized. If CBE publishes contrary terms or objects, suspend retrieval and refer the issue to the owner.
+- Explicit exclusions remain: no FX in checkout, order snapshots, commissions, financial reports, reserves, wallets, accruals, settlement, payout, or money movement; no change to EGP-only product/order gates or precision-registry gates.
+
+This owner instruction removes the separate written-permission request as a project prerequisite for the narrowly scoped use of officially public CBE data. It does not remove the technical access-method, source-verification, freshness, provenance, or fail-closed requirements. This section supersedes earlier wording in this document that treated bespoke written CBE permission as a mandatory owner gate.
+
+No runtime provider, API client, worker, quote cache, schema, migration, preference field, display conversion, or financial behavior was activated by this documentation update.
