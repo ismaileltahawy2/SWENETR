@@ -65,3 +65,19 @@ Proposed evidence chain for the implementation plan:
 - Settlement attribution snapshots and read-back verification: include the persisted version and select the matching live-currency and TAHAWY splitter from that version.
 
 Migration default/backfill must preserve the current legacy ascending-weight rule for every already-created order/allocation, including accepted orders fulfilled after deployment. New orders alone receive the parent-half-child version. Legacy rows without a complete immutable order snapshot remain subject to their existing reconciliation/fulfillment guards. Unknown or missing versions must fail closed; never silently choose the newest algorithm.
+
+
+## Stockout compensation remains an owner-decision gate — 2026-11-07
+
+The tree-weighting rollout is complete as a versioned implementation. The separate stockout-compensation requirement is not implemented and must not be inferred from adjacent rules.
+
+**Known owner policy:** a merchant retains the relevant product eligibility while the product remains in stock; after stockout, three qualifying same-product entitlements are intended to compensate for losing that eligibility.
+
+**Confirmed separate rules (not compensation):**
+- The maximum of three stockout route attempts controls rerouting/hiding behavior.
+- Three confirmed fulfilled sales of the exact canonical product are an eligibility gate for stockout referral routing.
+- Three confirmed fulfilled sales of the exact canonical product are also an Association eligibility gate.
+
+**Still undefined in the retrieved owner decisions:** the exact event that counts as one compensation entitlement; which merchant is the compensation beneficiary; whether the three entitlements are counted per exact canonical product, per merchant, or per stockout episode; the entitlement amount/source pool; and the interaction with ordinary horizontal referral and Association rewards. No synthetic fulfilled sale, duplicated referral reward, or route-attempt counter may stand in for a compensation entitlement.
+
+Implementation remains blocked until the owner defines what one qualifying compensation entitlement is. The first necessary clarification is whether one entitlement means one subsequent completed sale of the same exact product by another merchant, or a different event.
