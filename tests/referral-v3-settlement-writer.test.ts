@@ -456,6 +456,48 @@ test("concurrent V3 same-key writers converge on one exact committed settlement"
 });
 
 
+test("concurrent V3 writers with one idempotency key but different conserved plans cannot both succeed", async () => {
+  const sqlite = createDatabase();
+  try {
+    const db = createD1Adapter(sqlite);
+    const first = await createPayload();
+    const conflicting = structuredClone(first);
+    conflicting.lines[0].amountMinor += 1;
+    conflicting.lines[1].amountMinor -= 1;
+    const canonicalPlan = JSON.parse(conflicting.settlement.planJson) as {
+      lines: Array<{ amountMinor: number }>;
+    };
+    canonicalPlan.lines[0].amountMinor += 1;
+    canonicalPlan.lines[1].amountMinor -= 1;
+    conflicting.settlement.planJson = JSON.stringify(canonicalPlan);
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(conflicting.settlement.planJson),
+    );
+    conflicting.settlement.planSha256 = Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+    const results = await Promise.all([
+      persistReferralV3SettlementPlan(db, first),
+      persistReferralV3SettlementPlan(db, conflicting),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toHaveLength(1);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 1 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines").get())
+      .toEqual({ count: 2 });
+    const storedDigest = sqlite.query(
+      "SELECT plan_sha256 FROM commission_referral_v3_settlements WHERE idempotency_key=?",
+    ).get("referral-v3-settlement:allocation-a") as { plan_sha256: string };
+    expect([first.settlement.planSha256, conflicting.settlement.planSha256])
+      .toContain(storedDigest.plan_sha256);
+  } finally {
+    sqlite.close();
+  }
+});
+
+
 test("V3 writer refuses an allocation already present in the V2 settlement ledger", async () => {
   const sqlite = createDatabase();
   try {
