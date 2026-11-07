@@ -310,6 +310,13 @@ for COLUMN in source_entitlement_type source_entitlement_id amount_tahawy source
   }
 done
 
+TAHAWY_REVERSAL_INDEX_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='uq_tahawy_aggregation_single_reversal';")"
+printf '%s\\n' "$TAHAWY_REVERSAL_INDEX_CHECK"
+printf '%s' "$TAHAWY_REVERSAL_INDEX_CHECK" | grep -Fq 'uq_tahawy_aggregation_single_reversal' || {
+  echo "D1 smoke check failed: TAHAWY single-reversal unique index is missing" >&2
+  exit 1
+}
+
 for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete; do
   V3_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\\n' "$V3_TAHAWY_TRIGGER_CHECK"
