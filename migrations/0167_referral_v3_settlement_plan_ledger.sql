@@ -125,6 +125,16 @@ WHEN NOT EXISTS (
     AND NEW.amount_minor<=CASE NEW.source_mechanism_minor
       WHEN 'vertical' THEN s.vertical_source_pool_minor
       ELSE s.horizontal_source_pool_minor END
+    AND (
+      length(NEW.amount_tahawy)<length(CASE NEW.source_mechanism_tahawy
+        WHEN 'vertical' THEN s.vertical_source_pool_tahawy ELSE s.horizontal_source_pool_tahawy END)
+      OR (
+        length(NEW.amount_tahawy)=length(CASE NEW.source_mechanism_tahawy
+          WHEN 'vertical' THEN s.vertical_source_pool_tahawy ELSE s.horizontal_source_pool_tahawy END)
+        AND NEW.amount_tahawy<=CASE NEW.source_mechanism_tahawy
+          WHEN 'vertical' THEN s.vertical_source_pool_tahawy ELSE s.horizontal_source_pool_tahawy END
+      )
+    )
 )
 BEGIN SELECT RAISE(ABORT,'V3 settlement line must belong to an open settlement and stay within its source pool'); END;
 
