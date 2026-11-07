@@ -448,3 +448,8 @@ A fresh review of the current Cloudflare D1 documentation adds an important guar
 Together these documented properties support a serialized-primary execution model: a competing request should not interleave statements inside a fulfillment batch, and the batch-local ancestry/route/eligibility/terminal guards revalidate preflight facts at the write boundary. The 0168 enrollment triggers also prevent a later legacy V2 request from consuming the enrolled referral pool after that batch commits.
 
 The wording does not publish a formal isolation-level/serializability specification for every adapter and deployment mode. Therefore the audit retains a hosted-D1 concurrent-request test as a final release gate rather than claiming that SQLite tests or documentation alone constitute empirical production proof. Any future adoption of D1 read replication must separately review preflight read consistency; the write-boundary guards remain mandatory.
+
+
+### Zero minor-unit referral pool exclusion — 2026-11-07
+
+The V3 settlement ledger requires a referral reserve row, while the live reserve contract forbids zero-value reserve rows. A zero-minor-unit allocation therefore cannot safely enter the reserve-backed V3 settlement path. The enrollment builder and atomic composer now reject a zero minor-unit source-pool sum, and migration 0168 adds a database trigger that rejects such enrollments even if a caller bypasses the TypeScript builders. These allocations remain on the existing V2 no-reserve path; no zero-value reserve is fabricated. Added writer-level and composer regressions, migration-inventory coverage, and a local-D1 trigger smoke check.
