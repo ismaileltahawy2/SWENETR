@@ -94,22 +94,22 @@ CREATE TRIGGER trg_referral_v3_evidence_snapshot_insert_guard
 BEFORE INSERT ON commission_referral_v3_evidence_snapshots
 WHEN NEW.idempotency_key <> 'referral-v3-evidence:' || NEW.allocation_id
   OR json_type(NEW.snapshot_json) <> 'object'
-  OR json_extract(NEW.snapshot_json,'$.ruleVersion') <> NEW.policy_version
-  OR json_extract(NEW.snapshot_json,'$.orderId') <> NEW.order_id
-  OR json_extract(NEW.snapshot_json,'$.merchantId') <> NEW.merchant_id
-  OR json_extract(NEW.snapshot_json,'$.customerId') <> NEW.customer_user_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.ruleVersion'),'') <> NEW.policy_version
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.orderId'),'') <> NEW.order_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.merchantId'),'') <> NEW.merchant_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.customerId'),'') <> NEW.customer_user_id
   OR json_type(NEW.snapshot_json,'$.evidence') <> 'object'
   OR (SELECT COUNT(*) FROM json_each(NEW.snapshot_json,'$.evidence')) <> 3
   OR EXISTS (
     SELECT 1 FROM json_each(NEW.snapshot_json,'$.evidence')
     WHERE key NOT IN ('verticalMerchant','verticalCustomer','horizontalMerchant')
   )
-  OR json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.orderId') <> NEW.order_id
-  OR json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.subjectId') <> NEW.merchant_id
-  OR json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.orderId') <> NEW.order_id
-  OR json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.subjectId') <> NEW.customer_user_id
-  OR json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.orderId') <> NEW.order_id
-  OR json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.subjectId') <> NEW.merchant_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.orderId'),'') <> NEW.order_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.evidence.verticalMerchant.subjectId'),'') <> NEW.merchant_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.orderId'),'') <> NEW.order_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.evidence.verticalCustomer.subjectId'),'') <> NEW.customer_user_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.orderId'),'') <> NEW.order_id
+  OR COALESCE(json_extract(NEW.snapshot_json,'$.evidence.horizontalMerchant.subjectId'),'') <> NEW.merchant_id
   OR NOT EXISTS (
     SELECT 1
     FROM commission_referral_v3_policy_enrollments enrollment
