@@ -15,6 +15,7 @@ type TahawyPlanLine = {
   subpath: "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | null;
   recipientId: string | null;
   disposition: "reward" | "budget_surplus" | "held";
+  dispositionReason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
   amountTahawy: string;
   depthFromRoot: number | null;
 };
