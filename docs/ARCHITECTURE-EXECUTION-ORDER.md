@@ -729,3 +729,9 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 ### V3 TAHAWY source-reserve lock — 2026-11-08
 
 Migration 0173 now prevents a referral reserve linked to a claimed V3 TAHAWY aggregation source from being released, reclassified, reduced, reassigned, or deleted. Tests cover each attempted mutation and verify the original held reserve remains intact. Exact CircleCI `ci/circleci: verify` passed on `d401016e6c5b9fc1ac95ea04ac246188e38c4f09`. Hosted D1 semantics and production configuration remain separate unverified gates; V3 remains opt-in and no payout path is enabled.
+
+### V3 TAHAWY reserve-lock regression expansion — 2026-11-08
+
+The focused reserve-lock fixture now mirrors the production V3 settlement-to-reserve foreign key and exercises the full protected identity boundary after a beneficiary claim: release, amount reduction, bucket reclassification, reason mutation, allocation reassignment, primary-key replacement (rejected by the settlement foreign key), and deletion. Each attempted mutation is rejected and the original held reserve remains unchanged. Exact-head CircleCI `ci/circleci: verify` passed on `6e37d413ad4cff04f98406edb30852d4041e52d5`.
+
+This remains SQLite migration/trigger evidence. It does not establish hosted D1 transaction isolation, production-generated Worker variable state, payout, reserve release, or V3 activation. Continue with populated-history/replay rollback coverage and obtain a hosted D1 or adapter-faithful remote concurrency result before considering any release gate.
