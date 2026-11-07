@@ -3881,3 +3881,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] V3 planner still has inline geometric weighting and is not yet version-dispatched.
 - [ ] Exact-head CircleCI validation for the refactor and this register update must be checked before validation is marked complete.
 - [ ] Approved v2 remains inactive; no order/allocation/reward/settlement version snapshot or migration has been added.
+
+
+### V3 planner version binding — 2026-11-07
+
+- [x] V3 minor and TAHAWY planners now require an explicit known registration-tree weighting version and include it in the returned plan.
+- [x] Both independent vertical ancestry subpaths use the shared versioned allocator; horizontal merchant reroute remains equal-share.
+- [x] Added V3 tests for v1/v2, merchant/customer subpath separation, horizontal equal shares, TAHAWY conservation, and unknown-version rejection.
+- [ ] Confirm exact-head CircleCI for commit `3007eb234c4889d136c3be3e435e3c739300bae0` and the subsequent documentation commit before marking validation complete.
+- [ ] V3 remains a pure planner, not a database writer. Order/allocation/reward/settlement persistence and replay dispatch remain unimplemented.
