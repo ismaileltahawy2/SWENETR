@@ -59,6 +59,7 @@ export async function persistReferralV3EvidenceSnapshot(
   enrollmentId: string,
   evidence: ReferralV3ResolvedFulfillmentEvidence,
 ): Promise<{ ok: true; repeated: boolean; snapshotId: string; snapshotSha256: string } | { ok: false; reason: "evidence_unverified" }> {
+  let expectedRow: SnapshotRow | null = null;
   try {
     if (!clean(enrollmentId) || evidence.status !== "resolved"
       || !clean(evidence.orderId) || !clean(evidence.allocationId)
@@ -88,6 +89,7 @@ export async function persistReferralV3EvidenceSnapshot(
       snapshot_sha256: await sha256Hex(snapshotJson),
       idempotency_key: `referral-v3-evidence:${evidence.allocationId}`,
     };
+    expectedRow = expected;
     if (await readBack(db, expected)) {
       return { ok: true, repeated: true, snapshotId: expected.id, snapshotSha256: expected.snapshot_sha256 };
     }
@@ -109,6 +111,16 @@ export async function persistReferralV3EvidenceSnapshot(
       ? { ok: true, repeated: false, snapshotId: expected.id, snapshotSha256: expected.snapshot_sha256 }
       : { ok: false, reason: "evidence_unverified" };
   } catch {
+    if (expectedRow) {
+      try {
+        if (await readBack(db, expectedRow)) {
+          return {
+            ok: true, repeated: true,
+            snapshotId: expectedRow.id, snapshotSha256: expectedRow.snapshot_sha256,
+          };
+        }
+      } catch { /* fail closed when the committed snapshot cannot be read back */ }
+    }
     return { ok: false, reason: "evidence_unverified" };
   }
 }
