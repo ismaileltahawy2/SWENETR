@@ -1,0 +1,41 @@
+# P0-A — Behavioral and populated-migration test inventory
+
+**Date:** 2026-11-07  
+**Repository:** `ismaileltahawy2/SWENETR`  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Base audited commit:** `9fa807f9b5f9522a3fff43b96d033d84e1a057f6`
+
+## Correction to the previous coverage audit
+
+The previous document correctly identified the D1 local migration smoke harness but understated the existing test-suite depth. A complete listing of `tests/` on this branch returned 75 test files. Targeted source inspection found additional behavioral and populated-fixture tests that materially strengthen coverage. This document supersedes any broad reading that populated migration tests or behavioral trigger tests are absent.
+
+## Confirmed test files and observed coverage
+
+- `tests/buyer-paid-commission-order-snapshot-migration.test.ts`: builds an in-memory SQLite database from migrations, inserts legacy order/allocation rows before applying 0153/0154, verifies those rows remain present, and verifies a legacy accepted order without the required immutable buyer-paid snapshot cannot transition to fulfilled. It also covers valid new snapshots, invalid/partial/wrong-currency snapshots, allocation-to-order snapshot matching, and snapshot immutability.
+- `tests/referral-settlement-populated-upgrade.test.ts`: creates populated referral reserve and Budget Surplus facts before migrations 0121–0123, applies the upgrade, and checks preservation plus reason-scoped/aggregate caps.
+- `tests/referral-reserve-reclassification-migration.test.ts`: applies migrations and tests conservation view and fail-closed guards, source evidence, settlement commit prerequisites, destination identity/currency, idempotency uniqueness, append-only and immutability behavior.
+- `tests/order-fulfillment-idempotency.test.ts`: covers duplicate fulfillment/cancellation, mutual exclusion, rollback on injected batch failures, zero-row transitions, immutable order commercial snapshots, stale price/referral attribution rejection, and audit-event failure rollback.
+- `tests/stockout-referral-routes-migration.test.ts`: applies migrations and exercises route notification atomicity, recipient correctness, sequential attempts, idempotency, exact product identity, merchant ownership, the three-attempt limit, and route-order/allocation evidence.
+- `tests/order-placement-idempotency.test.ts`: verifies replay only for an identical request identity and rejects changed request fields.
+- `tests/fx-quote-freshness.test.ts` and `tests/fx-source-registry.test.ts`: cover freshness metadata, stale/future timestamps, malformed inputs, approved-source allowlisting, and fail-closed behavior. These are pure logic tests, not proof of CBE page retrieval or Worker network access.
+- `tests/commission-allocation.test.ts`: tests gross commission arithmetic, the 50/20/20/10 allocation, integer conservation, Association equal distribution and undistributed remainder behavior.
+
+## Interpretation and remaining limits
+
+These are meaningful in-memory SQLite migration and behavioral tests, including populated pre-migration fixtures. They are not tests against the actual production D1 database. A populated synthetic fixture is not equivalent to a production backup or a representative anonymized production snapshot.
+
+Source inspection establishes test intent and assertions; it does not independently execute the tests in this review. CircleCI success for a commit that runs the configured suite is evidence that the CI job passed, but the job's exact commit must be checked before attributing that success to a new documentation commit.
+
+No evidence from these tests establishes:
+- direct ordinary GET access to CBE from a Cloudflare Worker runtime;
+- validity of an authentic current CBE HTML fixture/parser;
+- production D1 schema/data state;
+- real concurrent production traffic behavior or full end-to-end payment/payout behavior.
+
+## Safety and next gates
+
+No application code, SQL migration, provider integration, cache, financial ledger, or deployment was changed. No shared preview/production D1 query, migration, seed, or write was run.
+
+Continue with the exact-head CircleCI status, then audit whether the test suite's current migrations and fixtures include the exact stockout compensation rule (three entitlements after stockout), horizontal merchant-only attribution, vertical half-step ancestry, and no customer horizontal referral. Any uncovered behavior should be added as tests only after comparing against the current architecture decisions; do not change policy based on inferred intent.
+
+Keep FX display fail-closed: original product price only until an ordinary CBE retrieval path and authentic official response fixture are independently verified. FX must remain outside orders, commission calculations, settlement, payout, wallets, and financial reporting.
