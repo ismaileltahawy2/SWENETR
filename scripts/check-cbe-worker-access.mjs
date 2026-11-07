@@ -1,6 +1,55 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 
+function decodeCellHtml(value) {
+  return value
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function validateOfficialRateTable(rawTableHtml) {
+  const tables = [...rawTableHtml.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map((match) => match[0]);
+  if (tables.length !== 1) throw new Error(\`Expected exactly one official rate table; received \${tables.length}.\`);
+  const rowHtml = [...tables[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((match) => match[1]);
+  if (rowHtml.length !== 19) throw new Error(\`Expected one header plus 18 currency rows; received \${rowHtml.length} rows.\`);
+  const rows = rowHtml.map((row) => [...row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi)].map((cell) => decodeCellHtml(cell[1])));
+  const headers = rows[0].map((value) => value.toLowerCase());
+  if (headers.join("|") !== "currency|buy|sell") throw new Error(\`Unexpected official rate headers: \${headers.join("|")}.\`);
+  const expectedNames = [
+    "US Dollar", "Euro", "Pound Sterling", "Canadian Dollar", "Danish Krone",
+    "Norwegian Krone", "Swedish Krona", "Swiss Franc", "Japanese Yen 100",
+    "Saudi Riyal", "Kuwaiti Dinar", "UAE Dirham", "Australian Dollar",
+    "Bahraini Dinar", "Omani Riyal", "Qatari Riyal", "Jordanian Dinar", "Chinese Yuan",
+  ];
+  const seen = new Set();
+  const quotes = rows.slice(1).map((cells) => {
+    if (cells.length !== 3) throw new Error(\`Currency row must contain exactly three cells: \${cells.join("|")}.\`);
+    const [currency, buy, sell] = cells;
+    if (!currency || seen.has(currency)) throw new Error(\`Missing or duplicate currency label: \${currency}.\`);
+    seen.add(currency);
+    for (const [side, value] of [["buy", buy], ["sell", sell]]) {
+      if (!/^\d+\.\d{4}$/.test(value)) throw new Error(\`Malformed \${side} quote for \${currency}: \${value}.\`);
+    }
+    if (Number(buy) <= 0 || Number(sell) <= 0 || Number(buy) > Number(sell)) {
+      throw new Error(\`Invalid buy/sell ordering for \${currency}.\`);
+    }
+    return { currency, buy, sell, quoteUnits: currency === "Japanese Yen 100" ? 100 : 1 };
+  });
+  if (expectedNames.some((name) => !seen.has(name)) || seen.size !== expectedNames.length) {
+    throw new Error("Official currency row set differs from the reviewed 18-row source contract.");
+  }
+  return { headers, rowCount: quotes.length, quotes };
+}
+
 if (!process.versions.bun) {
   throw new Error("Run this opt-in diagnostic with the repository's pinned Bun runtime.");
 }
@@ -92,7 +141,24 @@ try {
   } else {
     throw new Error("Bounded raw CBE table capture is missing or exceeds 256 KiB; refusing to mark the diagnostic complete.");
   }
+  const table = validateOfficialRateTable(rawTableHtml);
+  const publicationDate = report.publicationDateCandidates?.find((value) => /^\d{1,2}\\s+[A-Za-z]{3,9}\\s+\d{4}$/.test(value));
+  if (!publicationDate) {
+    throw new Error("No explicit English publication date candidate was found in the raw CBE response.");
+  }
+  const validated = {
+    diagnosticOnly: true,
+    source: "CBE Official Exchange Rates",
+    publicationDate,
+    headers: table.headers,
+    rowCount: table.rowCount,
+    quotes: table.quotes,
+    parserValidated: false,
+    rawTableSha256: report.bodySha256,
+  };
+  await writeFile("test-results/cbe-official-page.parsed.json", `${JSON.stringify(validated, null, 2)}\n`);
   process.stdout.write(serialized);
+  process.stdout.write(`${JSON.stringify({ rawTableValidation: "passed", publicationDate, rowCount: table.rowCount, currencies: table.quotes.map((quote) => quote.currency) }, null, 2)}\n`);
 
   const acceptable = report.originOk === true
     && report.finalHostIsCbe === true
