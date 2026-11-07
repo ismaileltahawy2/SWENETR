@@ -253,3 +253,13 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [x] Rechecked the combined status for that exact SHA: CircleCI `ci/circleci: verify` is `success`.
 - [x] The earlier failure recorded above belongs to commit `1c2d34defa5e44fb1727edc7e7427f5ad0e87f43`; it is not the status of the current branch head.
 - [ ] The V3 live fulfillment integration remains open. The passing CI verifies the current codebase, not the unimplemented atomic V3 integration, and does not authorize activation or financial movement.
+
+
+### Exact branch-head reconciliation and next safe boundary — 2026-11-07 18:46 UTC
+
+- [x] Re-resolved `fix/commission-reserve-terminal-states` against commit `fc321719658f7e0bfea3401b9fdfb179e87b7e83`: comparison reports `identical` (zero ahead/behind).
+- [x] Rechecked combined status for that exact SHA: `ci/circleci: verify = success`.
+- [x] Re-inspected the live `updateOrderStatus` fulfillment statement construction. It currently inserts the V2 allocation, then conditionally splices horizontal eligibility decisions and four TAHAWY accrual statements before the order transition; after transition it writes stockout fulfilled evidence, journey status/event, then held reserve/rewards and the existing final guard.
+- [ ] V3 enrollment/snapshot statements are not present in that live statement array. The current enrollment and snapshot APIs still own independent batches and readbacks; they remain unsuitable for nested use.
+- [ ] No V3 statement builder was extracted in this pass. A safe extraction cannot be represented as a standalone INSERT helper alone: the caller also needs stable preallocated IDs for the route evidence/event and eligibility decision rows, an evidence payload tied to those exact IDs, source-chain revalidation at the write boundary, and a mandatory aborting guard plus result-index checks.
+- [ ] Next implementation unit is a cohesive refactor of those stable IDs and the existing statement-plan construction, preserving statement order and idempotency. Only after tests cover the statement plan and rollback boundary should the V3 enrollment/snapshot statements be added. No V1/V2 behavior, reserve, commission, or payout was changed.
