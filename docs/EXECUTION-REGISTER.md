@@ -3646,3 +3646,15 @@ Audit documentation commit: `6c13f509d6fde04c6284e66f67d6696bd1e42a79`.
 - [ ] Continue with read-only migration-test coverage inspection and the isolated CBE direct-GET feasibility gate; do not run against the shared preview/production D1 binding.
 
 Status evidence: https://app.circleci.com/workflow/2df65071-ce3c-42a9-919a-2c71b05bf6e0/job/2ad7c93d-a8a2-4c75-966e-c933edfbdba0
+
+
+### Freshness and branch-specific test coverage correction — 2026-11-07
+
+- [x] Rechecked official CBE page freshness using a current search-index snapshot: latest visible official-rate date is 29 Oct 2026; page last-updated label is also 29 Oct. Direct ordinary page open is rejected by the origin. The older 05 Nov browser-backed observation is historical, not a current quote.
+- [x] Tightened disposition: never serve the indexed 29 Oct values as current on 07 Nov; retain original-price-only fallback until direct Worker-runtime retrieval and publication-date freshness validation pass.
+- [x] Attempted a browser-backed CBE page inspection, but the connected TinyFish wallet is negative and the run did not start. No paid top-up was made.
+- [x] Corrected migration-test coverage scope: `tests/referral-settlement-writer-sqlite.test.ts` returns 404 on the target branch `fix/commission-reserve-terminal-states`. Code search locates it on the other/default-branch side (commit `5fc316ca80eec539a3a59c37047f6916a1680c9a`), and the histories are divergent. Do not claim that test validates the target branch.
+- [ ] Identify migration tests actually present on the target branch and verify CI execution; do not cherry-pick from the other branch without dependency/scope review.
+- [ ] Direct CBE Worker-runtime GET and parser/fixture tests remain unimplemented and unrun.
+
+No product/order/commission code, migration, database, provider integration, cache, preference UI, or deployment was changed.
