@@ -202,3 +202,10 @@ This is reader/preflight test coverage only. It does not create a V3 persistence
 ### Additional V3 preflight coverage — 2026-11-07
 
 The composed preflight regression suite now also covers a valid same-role customer ancestry edge and a present horizontal merchant journey. It verifies that the customer ancestry remains in the customer vertical path, a valid journey binds its route snapshot and terminal executor, and only the prior merchant appears as the horizontal beneficiary. The executing merchant is excluded. Exact test head `306a6e7f73c93186044cde88db464c52054f7fd7` passed CircleCI; the initial status poll reported failure before the exact-SHA refresh returned success, and no failure log was available.
+
+
+### V3 evidence provenance validator tests — 2026-11-07
+
+Added `tests/referral-v3-order-evidence.test.ts`. It covers the exact three approved evidence paths, verified presence/absence, rejection of accepted-preflight sources as fulfilled settlement evidence, preservation of unverified states, rejection of horizontal-customer attribution, and cross-principal/duplicate/incomplete evidence. The exact test commit `e92d28a6637aaffc4547bbafed6a1ba187b33183` passed CircleCI.
+
+The validator and tests remain pure. They do not establish durable V3 evidence persistence or connect the V3 planner to the active fulfillment/settlement API.
