@@ -871,6 +871,16 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
       VALUES ('order-a','accepted','merchant-a','customer-a','product-executor','canonical-product')
     `).run();
+    sqlite.query("INSERT INTO canonical_product_identities(id,verification_status) VALUES ('canonical-product','verified')").run();
+    sqlite.query("INSERT INTO products(id,owner_id,canonical_product_id) VALUES ('product-origin','merchant-b','canonical-product'),('product-middle','merchant-c','canonical-product'),('product-executor','merchant-a','canonical-product')").run();
+    sqlite.query(`
+      INSERT INTO stockout_referral_routes(
+        id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
+        canonical_product_id,manufacturing_year,route_status
+      ) VALUES
+        ('route-1','product-origin','merchant-b','product-middle','merchant-c','canonical-product','2025','listing_hidden'),
+        ('route-2','product-middle','merchant-c','product-executor','merchant-a','canonical-product','2025','listing_hidden')
+    `).run();
 
     const hops = [
       {
@@ -914,28 +924,8 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     });
     const eligibilityDigest = await sha256(eligibilitySnapshot);
 
-    sqlite.query(`
-      INSERT INTO commission_allocations(
-        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
-        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
-        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
-        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
-      ) VALUES ('allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
-        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
-    `).run(TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest);
-    sqlite.query(`
-      INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
-      VALUES ('reserve-a','allocation-a','referral',150,'held_for_review','reserved')
-    `).run();
-    sqlite.query(`
-      INSERT INTO commission_referral_v3_policy_enrollments(
-        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
-        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
-        tree_weighting_rule_version,horizontal_referral_rule_version,
-        horizontal_eligibility_snapshot_sha256,idempotency_key
-      ) VALUES ('referral-v3-enrollment:allocation-a','allocation-a','order-a',?,'EGP',
-        100,50,'1000','500',?,?,?,'referral-v3-enrollment:allocation-a')
-    `).run(POLICY, TREE_RULE, HORIZONTAL_RULE, eligibilityDigest);
+    // Allocation, enrollment, reserve, decisions, components, fulfillment, and evidence
+    // are now created together by the V3 atomic batch below.
     sqlite.query(`
       INSERT INTO stockout_route_chain_sessions(
         id,order_id,status,starting_route_id,terminal_hop_id,resolution_policy_version,
@@ -945,9 +935,11 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     sqlite.query(`
       INSERT INTO stockout_route_order_intents(
         id,order_id,route_id,journey_id,terminal_hop_id,path_snapshot_sha256,
-        canonical_product_id,receiving_product_id,receiving_merchant_id
+        canonical_product_id,receiving_product_id,receiving_merchant_id,
+        original_product_id,original_merchant_id,manufacturing_year
       ) VALUES ('intent-1','order-a','route-2','journey-1','hop-2',?,
-        'canonical-product','product-executor','merchant-a')
+        'canonical-product','product-executor','merchant-a',
+        'product-middle','merchant-c','2025')
     `).run(pathDigest);
     for (const hop of hops) {
       const hopId = "hop-" + hop.hopIndex;
