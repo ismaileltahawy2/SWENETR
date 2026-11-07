@@ -4370,3 +4370,18 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Settlement primary key must exactly equal its allocation-scoped idempotency key.
 - [x] Added a negative test for alias settlement IDs.
 - [x] Exact source head `bad557b950cf07d30b0686efee9d624becc6f834` passed CircleCI `ci/circleci: verify`.
+
+
+### Live V3 fulfillment boundary — 2026-11-07
+
+- [x] Audited the actual `updateOrderStatus` handler and confirmed it still executes the V1/V2 fulfillment path; its replay allowlist does not include V3.
+- [x] Confirmed the V3 preflight/evidence readers are read-only, the consistency gate is pure, and the current evidence snapshot writer opens a separate D1 batch.
+- [x] Recorded why invoking the existing snapshot writer from the handler would not provide atomicity with order fulfillment.
+- [ ] Add an allocation-scoped V3 enrollment write while the order is accepted, in the same D1 transaction as allocation creation.
+- [ ] Refactor evidence snapshot persistence into a statement builder so the snapshot insert joins the existing fulfillment batch.
+- [ ] Invoke accepted-preflight/fulfilled-evidence consistency before commit and add a fail-closed batch sentinel.
+- [ ] Extend idempotent replay verification for explicitly enrolled V3 allocations without retroactive V1/V2 enrollment.
+- [ ] Add populated SQLite/D1 integration tests for success, rollback on evidence mismatch, duplicate retry, concurrency, missing snapshot, and held-reserve preservation.
+- [ ] Run the full test, lint, and type-check workflow on the resulting exact source head; do not mark implementation complete before evidence exists.
+
+The V3 subsystem remains non-live for fulfillment until every unchecked item above is completed. No reserve release or payout is authorized by this work.
