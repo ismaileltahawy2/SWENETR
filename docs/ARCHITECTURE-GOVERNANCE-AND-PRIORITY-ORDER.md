@@ -236,3 +236,10 @@ The three-entitlement same-product stockout compensation requirement remains a s
 ## Owner clarification — registration-referral beneficiary set — 2026-11-07
 
 A registration-referral event rewards only the actual verified ancestor chain of the newly registered account: at most one account per ancestry level, in root-to-leaf order. It does **not** distribute the event's pool across all accounts sharing a depth/level, siblings, cousins, or other accounts outside that specific chain. Apply the approved normalized geometric weights only to the verified ancestors in that chain. Missing, ambiguous, duplicate, or cyclic ancestry fails closed; do not invent peer beneficiaries. This clarifies the beneficiary set without changing the approved pool, 2:1 / 4:2:1 weighting, channel allocation, historical versioning, or payout gates.
+
+
+## P0 integration gate — referral PR migration conflicts refreshed 2026-11-07
+
+The separate referral PR lineage (#60, #64–#72) is not safe for bulk integration into the active `fix/commission-reserve-terminal-states` branch. The conflicts are not limited to one migration: #65/#66 compete for migration 0150; #65 and #68 compete for 0151; and PR #72 adds migrations 0153, 0154, and 0155 whose numeric prefixes are already occupied on the active branch by the buyer-paid order snapshot, allocation/order guard, and referral-channel rule-version migrations. PR #64's 0146/0147 route-chain schema also differs from active migration 0136's order-scoped journey model.
+
+Do not overwrite or renumber any existing migration. Any chosen feature must be ported to a new unique migration number after dependency and populated-data review. PR #72's customer-ancestry exclusion is not authorized by the separate owner decision excluding customers from horizontal transaction referrals; vertical registration-referral eligibility must remain independently governed. See the exact filename, patch, and policy-boundary audit in `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md`.
