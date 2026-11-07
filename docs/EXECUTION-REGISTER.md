@@ -4459,3 +4459,17 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Place enrollment before the order status transition and snapshot after fulfillment evidence, all in the existing single batch.
 - [ ] Assert mandatory statement row counts and add failure-injection tests for every stage.
 - [ ] Verify D1 rollback and concurrent source mutation behavior in an adapter-faithful environment before activation.
+
+
+### V3 integration review continuation — 2026-11-07 18:43 UTC
+
+- [x] Inspected the complete live `updateOrderStatus` fulfillment statement construction and exact insertion order.
+- [x] Confirmed allocation statement is first; enrollment must follow it while order remains accepted and allocation pending.
+- [x] Confirmed route fulfilled-evidence and journey fulfillment records are created inside the same batch; stable generated IDs must be hoisted and reused if referenced by the V3 snapshot.
+- [x] Confirmed horizontal eligibility decision IDs are also generated in the handler and must be included in the final evidence binding.
+- [x] Documented the exact required batch sequence and the source-fact guard requirements in `P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md`.
+- [ ] Implement stable ID hoisting, deterministic post-fulfillment snapshot construction, and source-aware batch guard together; no partial writer-only refactor is accepted as sufficient.
+- [ ] Add D1-adapter-faithful failure, rollback, concurrency, and idempotent-retry coverage.
+- [ ] Do not activate V3 or modify V1/V2 behavior until all gates pass.
+
+**Latest verification:** CircleCI `ci/circleci: verify` for commit `1c2d34defa5e44fb1727edc7e7427f5ad0e87f43` returned `failure`. The check details are available at https://circleci.com/gh/ismaileltahawy2/SWENETR/5910. This is not recorded as a passing build. No production code or financial behavior was changed in this review pass.
