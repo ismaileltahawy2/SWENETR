@@ -216,16 +216,13 @@ test("batch ancestry guard aborts if an interior child gains a second parent edg
   }
 });
 
-test("batch ancestry guard aborts if the captured root is no longer the terminal root", () => {
+test("batch ancestry guard aborts if a captured edge rule version changes after preflight", () => {
   const { sqlite, adapter } = createDb();
   try {
-    sqlite.exec(`
-      INSERT INTO users VALUES ('new-root','merchant');
-      INSERT INTO referral_tree_edges VALUES
-        ('new-root-edge','new-root','merchant-root','verified','tree-v2','merchant','merchant');
-    `);
+    sqlite.query("UPDATE referral_tree_edges SET rule_version='tree-v3' WHERE id='merchant-edge-1'").run();
     const statement = buildGuard(adapter);
     expect(() => runGuard(sqlite, statement)).toThrow();
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
   } finally {
     sqlite.close();
   }
