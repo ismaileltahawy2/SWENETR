@@ -8,7 +8,7 @@ import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referra
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
-import { buildReferralV3FulfillmentBatchPlan } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
+import { buildReferralV3FulfillmentBatchPlan, loadReferralV3FulfillmentPreflights } from "../src/lib/commerce/referral-v3-fulfillment-batch-plan";
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -968,9 +968,10 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
     sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-resolved',NULL,'journey-1',NULL,'resolved')").run();
     sqlite.query("INSERT INTO stockout_route_chain_events(id,order_id,journey_id,from_status,to_status) VALUES ('event-order-pending','order-a','journey-1','resolved','order_pending')").run();
     const db = createD1Adapter(sqlite);
-    const routePreflight = await loadReferralV3HorizontalMerchantPreflight(
-      db as never, "order-a", "merchant-a",
+    const preflights = await loadReferralV3FulfillmentPreflights(
+      db as never, "order-a", "merchant-a", "customer-a",
     );
+    const { routePreflight, merchantAncestry, customerAncestry } = preflights;
     expect(routePreflight.evidence.state).toBe("verified_present");
     const decisionRows = decisions.map((decision, index) => ({
       id: "eligibility-" + (index + 1),
@@ -978,12 +979,6 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       snapshotJson: JSON.stringify(decision),
       idempotencyKey: "horizontal-referral-eligibility:order-a:" + decision.merchantId,
     }));
-    const merchantAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
-      db as never, "order-a", "merchant-a", "merchant",
-    );
-    const customerAncestry = await loadVerifiedReferralV3RoleAncestryPreflight(
-      db as never, "order-a", "customer-a", "customer",
-    );
     expect(merchantAncestry.evidence.state).toBe("verified_absent");
     expect(customerAncestry.evidence.state).toBe("verified_absent");
     const expectedHorizontal = await buildReferralV3HorizontalMerchantEvidence({
@@ -1124,6 +1119,7 @@ test("V3 horizontal multi-hop settlement divides the complete transferred pool e
       fulfilledEventId: "event-fulfilled",
       fulfilledEvidenceId: "fulfilled-evidence-1",
       actorId: "merchant-a",
+      preflights,
     });
     expect(batch).not.toBeNull();
     if (!batch) throw new Error("Expected route-present V3 atomic fulfillment batch");
