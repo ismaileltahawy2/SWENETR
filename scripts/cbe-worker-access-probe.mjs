@@ -100,6 +100,8 @@ export default {
         hasBuyHeader,
         hasSellHeader,
         publicationDateCandidates: body.tooLarge ? [] : dateCandidates(body.html),
+        // Diagnostic-only capture: bounded to the same 1 MiB response limit.
+        rawHtml: body.tooLarge ? null : body.html,
         parserValidated: false,
         productionRuntimeClaim: false,
       });
