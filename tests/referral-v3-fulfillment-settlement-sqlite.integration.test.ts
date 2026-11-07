@@ -7,6 +7,7 @@ import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/refer
 import { buildReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
 import { loadVerifiedReferralV3RoleAncestryPreflight } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
@@ -67,7 +68,8 @@ function createDatabase() {
     CREATE TABLE stockout_route_order_intents (
       id TEXT PRIMARY KEY, order_id TEXT NOT NULL, route_id TEXT, journey_id TEXT,
       terminal_hop_id TEXT, path_snapshot_sha256 TEXT, canonical_product_id TEXT,
-      receiving_product_id TEXT, receiving_merchant_id TEXT
+      receiving_product_id TEXT, receiving_merchant_id TEXT,
+      original_product_id TEXT, original_merchant_id TEXT, manufacturing_year TEXT
     );
     CREATE TABLE stockout_route_chain_sessions (
       id TEXT PRIMARY KEY, order_id TEXT NOT NULL, status TEXT NOT NULL,
