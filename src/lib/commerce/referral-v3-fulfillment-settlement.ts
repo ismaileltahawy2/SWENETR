@@ -1,4 +1,7 @@
-import { loadReferralV3FulfilledOrderEvidence } from "./referral-v3-fulfilled-order-evidence";
+import {
+  loadReferralV3FulfilledOrderEvidence,
+  type ReferralV3FulfilledOrderEvidenceDb,
+} from "./referral-v3-fulfilled-order-evidence";
 import {
   REGISTRATION_TREE_RULE_V1,
   REGISTRATION_TREE_RULE_V2,
@@ -81,7 +84,7 @@ export async function prepareReferralV3FulfillmentSettlement(
       return { ok: false, reason: "settlement_unverified" };
     }
 
-    const evidence = await loadReferralV3FulfilledOrderEvidence(db as never, orderId, allocationId);
+    const evidence = await loadReferralV3FulfilledOrderEvidence(db as unknown as ReferralV3FulfilledOrderEvidenceDb, orderId, allocationId);
     if (evidence.status !== "resolved" || !evidence.snapshot || !evidence.snapshotDigest
       || evidence.orderId !== orderId || evidence.allocationId !== allocationId) {
       return { ok: false, reason: "settlement_unverified" };
