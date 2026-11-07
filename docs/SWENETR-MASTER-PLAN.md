@@ -1047,3 +1047,19 @@ This parser is not connected to customer product display and does not convert or
 ## 2026-11-07 — CBE date freshness primitive
 
 Added a date-only freshness helper with mandatory caller-supplied maximum age and Egypt-local current date. It rejects future and invalid dates and has focused passing CircleCI tests on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`. No default age is chosen, and weekend/public-holiday behavior remains a policy gate. The helper is not connected to product display; original-price-only fallback remains in force.
+
+
+## 2026-11-07 — P1 referral V3 atomic-fulfillment guard hardening checkpoint
+
+**Scope:** Continue P1 referral-ledger preparation without changing the live V2 fulfillment path or enabling V3 settlement/payout.
+
+**Completed in this checkpoint:**
+- Added six-family legacy V2 materialization checks to the V3 enrollment preflight and repeated them in a `BEFORE INSERT` enrollment trigger in migration 0168. The V3 ownership handoff therefore fails closed if legacy settlement/reclassification/reward/referral-surplus facts already exist.
+- Extended the referral reserve UPDATE lock to check both `OLD.allocation_id` and `NEW.allocation_id`. The global reserve identity guard in migration 0033 already prevents reassignment in the current schema; the V3 check is defense-in-depth and its isolated regression disables only the generic guard to prove the V3 guard independently blocks a destination move.
+- Required distinct opaque TypeScript capabilities for all four atomic-batch guards: vertical ancestry, horizontal route, horizontal eligibility, and terminal invariant. The composer cannot accept a structurally ordinary D1 statement in any mandatory guard slot through normal typed code. Guard builders expose these branded return types and accept ordinary D1 `prepare().bind()` adapters.
+- Corrected atomic-composer test fixtures to use canonical enrollment/evidence INSERT SQL and complete bind contracts.
+- Audited TAHAWY-only referral entitlement coverage. Current V2 commission component accruals preserve component-level TAHAWY, but recipient-level transaction-referral TAHAWY is not represented in `transaction_referral_rewards` or accepted by the aggregation-book source contract. Zero-minor referral pools remain outside reserve-backed V3 enrollment. This is recorded as an unresolved accounting design gate; no entitlement or payout behavior was changed.
+
+**Exact-head verification:** `fix/commission-reserve-terminal-states` at `853ae05f557860567fb7ee932e99c634a7221c4e`; CircleCI `ci/circleci: verify` = **success**. No local Bun run, hosted D1 concurrency test, production deployment, V3 live-handler integration, reserve mutation, payout, or issuance is claimed.
+
+**Next ordered gates:** (1) close the TAHAWY-only referral entitlement design without inventing minor-unit reserve value; (2) complete hosted D1 concurrent-request validation; (3) build the production integration adapter around the existing `updateOrderStatus` SQL while preserving V2 compatibility; (4) run populated-migration and end-to-end rollback/replay tests; (5) only after all evidence and explicit release approval, consider V3 activation. Keep V2 live until these gates pass.
