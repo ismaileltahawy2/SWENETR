@@ -1,0 +1,102 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { buildReferralV3AtomicFulfillmentBatch } from "../src/lib/commerce/referral-v3-atomic-fulfillment-batch";
+import type { ReferralV3EnrollmentInsertPlan } from "../src/lib/commerce/referral-v3-enrollment-writer";
+import type { ReferralV3EvidenceSnapshotInsertPlan } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
+
+function setup(){
+  const sqlite=new Database(":memory:");
+  sqlite.exec("CREATE TABLE allocations(id TEXT PRIMARY KEY); CREATE TABLE enrollments(id TEXT PRIMARY KEY); CREATE TABLE pre_writes(id TEXT); CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE post_writes(id TEXT); CREATE TABLE evidence_snapshots(id TEXT PRIMARY KEY); CREATE TABLE guards(id TEXT NOT NULL); INSERT INTO orders VALUES ('order-1','accepted');");
+  const db={prepare(sql:string){return{bind(...values:unknown[]){return{sql,values};}};}};
+  return {sqlite,db};
+}
+function plans(){
+  const enrollment={
+    sql:"INSERT INTO enrollments VALUES (?)",values:["enrollment-1"],
+    expected:{
+      id:"enrollment-1",allocation_id:"allocation-1",order_id:"order-1",
+      policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
+      currency:"EGP",vertical_source_pool_minor:10,horizontal_source_pool_minor:5,
+      vertical_source_pool_tahawy:"100",horizontal_source_pool_tahawy:"50",
+      tree_weighting_rule_version:"registration-tree-v2-parent-double-child",
+      horizontal_referral_rule_version:"horizontal-referral-eligibility-v1",
+      horizontal_eligibility_snapshot_sha256:"a".repeat(64),idempotency_key:"referral-v3-enrollment:allocation-1",
+    },
+  } as unknown as ReferralV3EnrollmentInsertPlan;
+  const evidenceSnapshot={
+    sql:"INSERT INTO evidence_snapshots VALUES (?)",values:["evidence-1"],
+    expected:{
+      id:"evidence-1",enrollment_id:"enrollment-1",allocation_id:"allocation-1",
+      order_id:"order-1",merchant_id:"merchant-1",customer_user_id:"customer-1",
+      policy_version:"referral-channel-v3-sole-available-mechanism-transfer",
+      snapshot_json:"{}",snapshot_sha256:"b".repeat(64),idempotency_key:"referral-v3-evidence:allocation-1",
+    },
+  } as unknown as ReferralV3EvidenceSnapshotInsertPlan;
+  return {enrollment,evidenceSnapshot};
+}
+function statement(sql:string,values:unknown[]=[]){return{sql,values};}
+function runBatch(sqlite:Database,statements:Array<{sql:string;values:unknown[]}>){
+  sqlite.transaction(()=>{
+    for(const item of statements) sqlite.query(item.sql).run(...item.values as never[]);
+  })();
+}
+function build(db:ReturnType<typeof setup>["db"],failLast=false){
+  const {enrollment,evidenceSnapshot}=plans();
+  return buildReferralV3AtomicFulfillmentBatch(db,{
+    allocationInsert:statement("INSERT INTO allocations VALUES (?)",["allocation-1"]),
+    enrollment,
+    preTransitionStatements:[statement("INSERT INTO pre_writes VALUES (?)",["decision-1"])],
+    fulfillmentTransition:statement("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'",["order-1"]),
+    postTransitionStatements:[statement("INSERT INTO post_writes VALUES (?)",["route-evidence-1"])],
+    evidenceSnapshot,
+    batchGuards:{
+      verticalAncestry:statement("INSERT INTO guards VALUES (?)",["vertical"]),
+      horizontalRoute:statement("INSERT INTO guards VALUES (?)",["route"]),
+      horizontalEligibility:statement("INSERT INTO guards VALUES (?)",["eligibility"]),
+      terminalInvariant:failLast
+        ? statement("INSERT INTO guards VALUES (NULL)")
+        : statement("INSERT INTO guards VALUES (?)",["terminal"]),
+    },
+  }) as unknown as Array<{sql:string;values:unknown[]}>;
+}
+
+test("V3 atomic composer orders enrollment before fulfillment and evidence after fulfillment",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const batch=build(db);
+    runBatch(sqlite,batch);
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"fulfilled"});
+    expect(sqlite.query("SELECT id FROM enrollments").get()).toEqual({id:"enrollment-1"});
+    expect(sqlite.query("SELECT id FROM evidence_snapshots").get()).toEqual({id:"evidence-1"});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM guards").get()).toEqual({count:4});
+  }finally{sqlite.close();}
+});
+test("V3 atomic composer rolls back all writes when the final invariant guard fails",()=>{
+  const {sqlite,db}=setup();
+  try{
+    expect(()=>runBatch(sqlite,build(db,true))).toThrow();
+    expect(sqlite.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM allocations").get()).toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM enrollments").get()).toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM evidence_snapshots").get()).toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM guards").get()).toEqual({count:0});
+  }finally{sqlite.close();}
+});
+test("V3 atomic composer rejects mismatched enrollment and evidence identities",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const invalid={...evidenceSnapshot,expected:{...evidenceSnapshot.expected,enrollment_id:"other-enrollment"}};
+    const result=buildReferralV3AtomicFulfillmentBatch(db,{
+      allocationInsert:statement("INSERT INTO allocations VALUES (?)",["allocation-1"]),
+      enrollment,preTransitionStatements:[],
+      fulfillmentTransition:statement("UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
+      postTransitionStatements:[],evidenceSnapshot:invalid,
+      batchGuards:{
+        verticalAncestry:statement("SELECT 1"),horizontalRoute:statement("SELECT 1"),
+        horizontalEligibility:statement("SELECT 1"),terminalInvariant:statement("SELECT 1"),
+      },
+    });
+    expect(result).toBeNull();
+  }finally{sqlite.close();}
+});
