@@ -317,7 +317,7 @@ printf '%s' "$TAHAWY_REVERSAL_INDEX_CHECK" | grep -Fq 'uq_tahawy_aggregation_sin
   exit 1
 }
 
-for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete; do
+for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_aggregation_reversal_matches_claim trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete; do
   V3_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\\n' "$V3_TAHAWY_TRIGGER_CHECK"
   printf '%s' "$V3_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -325,6 +325,13 @@ for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggre
     exit 1
   }
 done
+
+V3_REVERSAL_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_reversal_matches_claim';")"
+printf '%s\\n' "$V3_REVERSAL_TRIGGER_SQL"
+printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at IS NEW.choice_confirmed_at' || {
+  echo "D1 smoke check failed: TAHAWY reversal does not preserve the original choice-confirmation timestamp" >&2
+  exit 1
+}
 
 V3_RESERVE_CONSERVATION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
 printf '%s\\n' "$V3_RESERVE_CONSERVATION_SQL"
