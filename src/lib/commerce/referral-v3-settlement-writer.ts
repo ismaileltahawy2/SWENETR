@@ -69,6 +69,10 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || sourcePools.horizontalTahawy !== header.horizontalSourcePoolTahawy) {
     throw new TypeError("V3 settlement plan source pools do not match the immutable header");
   }
+  if (!Array.isArray(plan.transfers)
+    || JSON.stringify(plan.transfers) !== JSON.stringify(payload.transfers)) {
+    throw new TypeError("V3 settlement plan JSON transfers do not match persistence rows");
+  }
   if (!Array.isArray(plan.lines) || plan.lines.length !== payload.lines.length) {
     throw new TypeError("V3 settlement plan JSON lines do not match persistence rows");
   }
