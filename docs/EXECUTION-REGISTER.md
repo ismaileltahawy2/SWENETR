@@ -3872,3 +3872,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] CircleCI validation for commit `7f2e756a6fb9c3ec37c93781bb9dab0076d6409f` was pending at the time of the implementation note; recheck the exact commit before marking validation complete.
 - [ ] This primitive is not yet wired into the active legacy splitter, V3 planner, order snapshot, allocation, reward writer, settlement/replay/read-back, or database schema.
 - [ ] No migration, payout, reserve, historical record, or deployment was changed. Do not treat the approved v2 policy as active until the full version chain is implemented and verified.
+
+
+### Legacy splitter compatibility refactor — 2026-11-07
+
+- [x] Existing minor-currency and TAHAWY legacy tree-splitter exports now delegate to the versioned primitive with explicit historical v1.
+- [x] Horizontal equal-share transaction-referral logic remains independent and unchanged.
+- [ ] V3 planner still has inline geometric weighting and is not yet version-dispatched.
+- [ ] Exact-head CircleCI validation for the refactor and this register update must be checked before validation is marked complete.
+- [ ] Approved v2 remains inactive; no order/allocation/reward/settlement version snapshot or migration has been added.
