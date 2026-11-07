@@ -49,3 +49,9 @@ No compensation rule is inferred from the route-attempt cap; these are different
 - This audit did not execute Bun tests locally.
 - No production or shared preview D1 query, migration, seed, or write was run.
 - No referral payout, reserve release, settlement release, or deployment was performed.
+
+## Additional timing boundary confirmed in the fulfillment writer
+
+The inspected fulfillment path creates `commission_allocations` when an accepted order is fulfilled and stamps the current commission and referral-channel versions at that point. Therefore, storing the new tree-weighting version only on the allocation would be too late to protect an order placed before the rule change but fulfilled afterward. The immutable order snapshot must carry the tree-weighting version at order placement; fulfillment must copy it unchanged into the allocation and every downstream reward/settlement evidence record.
+
+The existing three-fulfilled-sales check is an eligibility threshold for Association membership/rewards and is also used when validating a stockout route origin. It is not proof that the separate three-entitlement stockout-compensation rule exists. The latter still needs its own source-of-truth definition, exact-product scope, entitlement event semantics, and idempotent ledger representation.
