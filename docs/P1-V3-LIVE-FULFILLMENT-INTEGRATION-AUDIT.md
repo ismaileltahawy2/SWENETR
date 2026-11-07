@@ -131,3 +131,7 @@ Migration 0167's settlement-line insert guard now joins the immutable evidence s
 ### Cross-version reserve and reward isolation — 2026-11-07
 
 The V3 settlement header now refuses an allocation that already has any legacy V2 referral reward or referral Budget Surplus fact, not only a V2 settlement/reclassification header. After a V3 header exists, database triggers prevent the legacy V2 settlement/reclassification writers, V2 referral reward inserts, referral surplus inserts, and referral-reserve release/update/delete from consuming that same allocation's pool. Association reserves remain outside this lock. This closes the reverse-order race where a V2 writer could otherwise consume a pool after a V3 plan had been committed. Added regressions for pre-existing V2 reward facts and post-V3 legacy write/release rejection. CircleCI passed on exact source head `d0dc251cb73a1d8bb6b0ee2229bdda67ded70d49`.
+
+### Canonical transfer-row binding — 2026-11-07
+
+The plan writer now compares the persisted transfer-row payload byte-for-byte (via canonical JSON serialization) with the `transfers` array inside the SHA-256-bound plan JSON, just as it already does for settlement lines. This prevents a caller from changing transfer amounts or direction in the database rows while leaving the hashed plan unchanged. Added a tampered-transfer regression. CircleCI is pending.
