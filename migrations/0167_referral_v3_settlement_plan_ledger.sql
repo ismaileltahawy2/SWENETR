@@ -87,6 +87,7 @@ CREATE TABLE commission_referral_v3_settlement_lines (
   subpath TEXT CHECK(subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') OR subpath IS NULL),
   recipient_id TEXT REFERENCES users(id),
   disposition TEXT NOT NULL CHECK(disposition IN ('reward','budget_surplus','held')),
+  disposition_reason TEXT NOT NULL CHECK(disposition_reason IN ('eligible_beneficiary','verified_absent','fractional_remainder','evidence_unverified')),
   amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>=0 AND amount_minor<=9007199254740991),
   amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*' AND (amount_tahawy='0' OR substr(amount_tahawy,1,1)<>'0')),
   depth_from_root INTEGER CHECK(depth_from_root IS NULL OR depth_from_root BETWEEN 0 AND 64),
@@ -95,8 +96,9 @@ CREATE TABLE commission_referral_v3_settlement_lines (
   UNIQUE(settlement_id,idempotency_key),
   CHECK(length(trim(idempotency_key))>0),
   CHECK(amount_minor>0 OR amount_tahawy<>'0'),
-  CHECK((disposition='reward' AND recipient_id IS NOT NULL)
-    OR (disposition IN ('budget_surplus','held') AND recipient_id IS NULL)),
+  CHECK((disposition='reward' AND disposition_reason='eligible_beneficiary' AND recipient_id IS NOT NULL)
+    OR (disposition='held' AND disposition_reason='evidence_unverified' AND recipient_id IS NULL)
+    OR (disposition='budget_surplus' AND disposition_reason IN ('verified_absent','fractional_remainder') AND recipient_id IS NULL)),
   CHECK((effective_mechanism='vertical' AND subpath IN ('vertical_merchant','vertical_customer'))
     OR (effective_mechanism='horizontal' AND subpath='horizontal_merchant')
     OR (subpath IS NULL AND disposition IN ('budget_surplus','held'))),
@@ -186,7 +188,39 @@ WHEN NOT EXISTS (
      )
    )
  )
-BEGIN SELECT RAISE(ABORT,'V3 settlement line must belong to an open settlement, stay within its source pool, and reward only a beneficiary proven by the bound evidence snapshot'); END;
+ OR NOT EXISTS (
+   SELECT 1
+   FROM commission_referral_v3_settlements s
+   JOIN commission_referral_v3_evidence_snapshots e ON e.id=s.evidence_snapshot_id
+   WHERE s.id=NEW.settlement_id AND (
+     (NEW.disposition='reward' AND NEW.disposition_reason='eligible_beneficiary'
+       AND (
+         (NEW.subpath='vertical_merchant' AND json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='verified_present')
+         OR (NEW.subpath='vertical_customer' AND json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='verified_present')
+         OR (NEW.subpath='horizontal_merchant' AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_present')
+       ))
+     OR (NEW.disposition='held' AND NEW.disposition_reason='evidence_unverified'
+       AND (
+         (NEW.effective_mechanism='vertical'
+           AND (json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='unverified'
+             OR json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='unverified'))
+         OR (NEW.effective_mechanism='horizontal'
+           AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='unverified')
+       ))
+     OR (NEW.disposition='budget_surplus' AND NEW.disposition_reason='verified_absent'
+       AND (
+         (NEW.effective_mechanism='vertical'
+           AND json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='verified_absent'
+           AND json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='verified_absent')
+         OR (NEW.effective_mechanism='horizontal'
+           AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_absent')
+       ))
+     OR (NEW.disposition='budget_surplus' AND NEW.disposition_reason='fractional_remainder'
+       AND NEW.effective_mechanism='horizontal'
+       AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_present')
+   )
+ )
+BEGIN SELECT RAISE(ABORT,'V3 settlement line must match the evidence-state disposition and reward only a beneficiary proven by the bound snapshot'); END;
 
 CREATE TRIGGER trg_referral_v3_settlement_commit_guard
 BEFORE UPDATE OF status ON commission_referral_v3_settlements
