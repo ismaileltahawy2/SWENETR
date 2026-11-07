@@ -5,7 +5,7 @@ Branch: `fix/commission-reserve-terminal-states`
 
 ## Scope
 
-Read-only source inspection of the registration edge writer, accepted-order preflight, fulfilled-order evidence reader, V3 pure settlement planner, and the existing `updateOrderStatus` fulfillment transaction. This audit does not change runtime settlement behavior.
+Implementation and integration audit of the registration edge writer, accepted-order preflight, fulfilled-order evidence reader, V3 pure settlement planner, additive enrollment/evidence/settlement schema, source-attribution projection, and non-live V3 plan writer. The live `updateOrderStatus` fulfillment transaction remains V2; no V3 production activation or payout is performed.
 
 ## Confirmed facts
 
@@ -15,22 +15,23 @@ Read-only source inspection of the registration edge writer, accepted-order pref
 4. Read-only fulfilled-order evidence exists in `referral-v3-fulfilled-order-evidence.ts`, bound to one fulfilled order and its commission allocation. It resolves the three evidence paths and produces a canonical snapshot digest. The horizontal V3 reader now additionally verifies the allocation's immutable horizontal-eligibility snapshot against every persisted per-hop eligibility decision, recomputes the 3-prior-fulfilled-sales and post-stockout allowance rule, and includes only eligible prior merchants. A verified route with zero eligible merchants is verified horizontal absence; missing/mismatched eligibility evidence is unverified. It does not write rewards, reclassifications, reserves, or payouts.
 5. The pure V3 planner now applies the owner-approved sole-available-broad-mechanism transfer rule for minor units and TAHAWY.
 6. The live `updateOrderStatus` fulfillment path in `src/lib/api/commerce.functions.ts` still uses the V2 allocation and settlement path. It creates allocations with `REFERRAL_CHANNEL_RULE_VERSION_V2`, writes the existing 10% referral-tree and 10% transaction-referral components, and performs existing V2 reserve/surplus accounting. The V3 fulfilled-order evidence reader and V3 pure planner are not invoked by that live path.
-7. Migration `0155` and `0157` continue to enforce the unchanged V2 broad-mechanism source-pool contract on `commission_allocations`. Migration `0166` now adds a separate opt-in V3 policy-enrollment extension and immutable evidence-snapshot table without rebuilding or changing the allocation table. The active writer does not create V3 enrollment rows, and no V3 pool-transfer/settlement-line financial ledger or writer has been implemented.
+7. Migrations `0155` and `0157` continue to enforce the unchanged V2 allocation contract. Migrations `0166` and `0167` add opt-in V3 enrollment/evidence and append-only plan-ledger tables without rebuilding or changing `commission_allocations`. Dedicated enrollment, evidence-snapshot, payload, and plan-persistence writers now exist, but none is called from live fulfillment. V3 settlement rows are planning facts only; the referral reserve remains held.
 
 ## Required next implementation sequence
 
-1. Define an additive V3 allocation/settlement schema and immutable policy-version snapshot. Do not rewrite V1/V2 rows or reinterpret their historical allocations.
-2. Build an atomic fulfillment writer that captures/revalidates accepted preflight facts and persists the fulfilled-order evidence snapshot in the same D1 transaction/batch as the order fulfillment transition.
-3. Feed only the persisted, allocation-bound fulfilled-order snapshot into the V3 pure planner.
-4. Persist per-mechanism and per-beneficiary reward/held/surplus lines with append-only idempotency, exact integer conservation, reserve linkage, and commit/read-back verification.
-5. Add populated disposable-D1 integration tests for both referral mechanisms present/absent/unverified, both transfer directions, the three vertical/horizontal subpaths, role-at-creation provenance, duplicate/retry fulfillment, concurrent fulfillment, and rollback on any missing guard.
-6. Keep payout, reserve release, production migrations, merge, and deployment disabled until those acceptance tests and a separate owner-approved activation gate pass.
+1. Build a single atomic fulfillment integration path that captures accepted-order preflight, inserts the V2-compatible allocation and V3 enrollment, revalidates the captured evidence against the route/role facts inside the same D1 batch, and commits the order fulfillment transition with the immutable evidence snapshot.
+2. Ensure the persisted V3 snapshot is allocation-bound and identical to the preflight facts for every path that remained verified; explicit unverified states must remain explicit and route their share to held lines.
+3. Run the V3 planner only from the committed evidence snapshot, then persist the plan using the existing atomic writer and exact readback.
+4. Add populated disposable-D1 tests covering the combined fulfillment + enrollment + evidence transaction, duplicate/retry fulfillment, concurrent fulfillment, rollback on any missing guard, and changes between accepted preflight and fulfillment.
+5. Only after the above passes, design a separate owner-approved reserve reclassification/reward posting writer. Do not release or pay funds in the current V3 plan-ledger phase.
+6. Keep payout, reserve release, production migration activation, merge, and deployment disabled until the full acceptance suite and a separate owner-approved activation gate pass.
 
 ## Explicit non-claims
 
-- The V3 rule is implemented in pure planners and regression tests, not live financial settlement.
-- CI success for the pure planner does not establish populated D1 end-to-end settlement.
-- No V3 writer, V3 financial schema, payout, reserve release, production migration, merge, or deployment is claimed by this audit.
+- V3 enrollment/evidence/plan-ledger schema and non-live writers are implemented and CI-verified; they are not integrated into the live fulfillment path.
+- The V3 settlement ledger stores immutable plans and evidence only. It does not post rewards, reclassify/release reserves, or pay beneficiaries.
+- CI success does not establish atomic live fulfillment integration or populated production-equivalent D1 acceptance.
+- No payout, reserve release, live V3 activation, merge, or deployment is claimed by this audit.
 
 
 ## Horizontal eligibility evidence closure — 2026-11-07
@@ -76,7 +77,7 @@ This is pure attribution logic and schema only. The live writer still must cross
 
 ### Deterministic V3 persistence payload builder — 2026-11-07
 
-Added a pure payload builder that accepts the independently conserved minor-unit and TAHAWY plans, the immutable enrollment/evidence identities, and source-pool snapshots. It rejects order/policy/pool mismatches and conflicting transfer directions, materializes the cross-product of independently attributed line segments, derives deterministic idempotency identities, emits at most one broad-mechanism transfer row with independently zero-capable minor/TAHAWY amounts, and hashes the canonical plan JSON with SHA-256. Migration 0167's settlement insert guard now binds the persisted plan's order, allocation, enrollment, evidence snapshot ID/digest, tree weighting version, and all four source-pool values to the authoritative rows.
+Added a pure payload builder that accepts the independently conserved minor-unit and TAHAWY plans, the immutable enrollment/evidence identities, and source-pool snapshots. It rejects order/policy/weighting/pool mismatches and conflicting transfer directions, pairs the independently attributed native/transfer segments without a Cartesian product, derives collision-safe idempotency identities, emits at most one broad-mechanism transfer row with independently zero-capable minor/TAHAWY amounts, and hashes the canonical plan JSON with SHA-256. Migration 0167's settlement insert guard now binds the persisted plan's order, allocation, enrollment, evidence snapshot ID/digest, tree weighting version, and all four source-pool values to the authoritative rows.
 
 This remains a pure payload builder plus schema guard. It does not write to D1, link or reclassify a reserve, or change fulfillment behavior.
 
@@ -96,7 +97,7 @@ The writer does not create V1/V2 reward rows, does not reclassify or release the
 
 Added an immutable evidence-snapshot writer. It recomputes the canonical evidence digest, serializes exactly the three approved order-bound paths, hashes the persisted JSON, inserts one allocation-idempotent snapshot, and accepts retries or lost acknowledgements only after exact readback. Added a non-live orchestration function that reads the opt-in enrollment and held reserve, invokes the read-only fulfilled-order evidence loader, persists its verified snapshot, builds both minor and TAHAWY V3 plans from the same evidence and persisted weighting rule, creates the source-aware persistence payload, and invokes the plan writer.
 
-The orchestrator is not called by the live fulfillment handler. It fails closed when enrollment, reserve, order-bound evidence, role provenance, or horizontal eligibility proof is missing or unverified. It persists only evidence and the V3 plan ledger; the reserve remains held.
+The orchestrator is not called by the live fulfillment handler. It fails closed when enrollment, reserve, principal identity, or a structurally complete order-bound evidence snapshot is missing. It preserves explicit unverified path states and plans those shares as held. It persists only evidence and the V3 plan ledger; the reserve remains held.
 
 ### Opt-in V3 enrollment writer — 2026-11-07
 
