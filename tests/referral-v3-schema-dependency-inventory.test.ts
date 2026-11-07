@@ -57,6 +57,23 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     expect(views.has("commission_referral_reserve_balances")).toBe(true);
 
     for (const name of [
+      "trg_referral_v3_blocks_legacy_settlement_insert",
+      "trg_referral_v3_blocks_legacy_reclassification_insert",
+      "trg_referral_v3_blocks_legacy_tree_reward_insert",
+      "trg_referral_v3_blocks_legacy_transaction_reward_insert",
+      "trg_referral_v3_blocks_legacy_referral_surplus_insert",
+      "trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert",
+      "trg_referral_v3_locks_legacy_referral_reserve_update",
+      "trg_referral_v3_locks_legacy_referral_reserve_delete",
+    ]) {
+      const trigger = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
+      ).get(name) as { sql: string };
+      expect(trigger.sql).toContain("commission_referral_v3_policy_enrollments");
+      expect(trigger.sql).not.toContain("FROM commission_referral_v3_settlements v3");
+    }
+
+    for (const name of [
       "trg_commission_referral_settlement_source_guard",
       "trg_commission_reserve_reclassification_valid_insert",
       "trg_commission_reserve_reclassifications_immutable",
