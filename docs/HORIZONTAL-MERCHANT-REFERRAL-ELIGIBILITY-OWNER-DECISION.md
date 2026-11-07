@@ -3,7 +3,7 @@
 **Decision date:** 2026-11-07  
 **Repository:** ismaileltahawy2/SWENETR  
 **Target branch:** `fix/commission-reserve-terminal-states`  
-**Status:** OWNER-APPROVED POLICY; IMPLEMENTATION NOT YET VERIFIED  
+**Status:** OWNER-APPROVED POLICY; PARTIAL IMPLEMENTATION VERIFIED; FULL V3 FINANCIAL ACCEPTANCE OPEN  
 **Authority:** Owner clarification in the 2026-11-07 project discussion, confirmed by “بالظبط كده”.
 
 ## 1. Scope and separation
@@ -20,7 +20,7 @@ Eligibility is product-specific. Sales of other products do not count. The quali
 
 When that merchant's stock becomes exhausted and the merchant routes the transaction onward, the merchant retains horizontal-referral eligibility for **three further horizontal referral entitlements only**. After those three entitlements have been consumed, the merchant stops receiving further horizontal referral shares for that product until the merchant replenishes stock.
 
-After replenishment, the merchant must again complete at least three qualifying sales of the same product before becoming eligible for a later stockout/referral cycle. A restock must not retroactively revive or rewrite a prior cycle's exhausted entitlement allowance.
+A verified replenishment closes the exhausted stockout episode and restores eligibility for a subsequent stockout cycle, subject to the same-product three-fulfilled-sales qualification. The new stockout episode receives a fresh three-entitlement allowance; prior episodes and consumed entitlements remain immutable. Replenishment does not itself fabricate sales or entitlement events.
 
 ## 3. Allocation and beneficiary rules retained
 
@@ -55,8 +55,8 @@ Repeated fulfillment, webhook delivery, retries, concurrent order transitions, a
 - Sales of a different product do not qualify the merchant.
 - Cancelled, duplicate, unfulfilled, or reversed sales do not incorrectly satisfy the threshold.
 - Eligible merchant stockout: exactly three subsequent horizontal referral entitlements can be consumed; the fourth is ineligible.
-- After the three entitlements are consumed, no further share is granted before restock and requalification.
-- Restock starts a new cycle; three new qualifying sales are required before eligibility resumes.
+- After the three entitlements are consumed, no further share is granted in that episode; verified restock closes the episode and a later stockout starts a fresh allowance, provided the same-product three-sale qualification remains satisfied.
+- Verified restock closes the exhausted episode; a later stockout opens a new episode with a fresh three-entitlement allowance, while the same-product three-sale threshold remains independently enforced.
 - A route with multiple eligible referring merchants splits the horizontal pool equally.
 - The final executing merchant is excluded; the customer is excluded.
 - Ineligible participants are excluded without changing the recorded route.
@@ -68,4 +68,4 @@ Repeated fulfillment, webhook delivery, retries, concurrent order transitions, a
 
 This is a P1 commission/referral correctness requirement. Record and design it now, but do not bypass the ordered P0 migration, Worker/D1, populated-database, and transaction-acceptance gates. Do not activate settlement, release reserves, pay rewards, merge to `main`, deploy, or alter production data as part of this documentation decision.
 
-This document does not claim that the eligibility counter, entitlement-cycle model, database schema, runtime referral writer, tests, or payout path have been implemented.
+Implementation checkpoint from the execution register: pure eligibility evaluator, route beneficiary resolver, stockout/restock episode evidence, per-allocation eligibility decisions, and database guards have been added with exact-head CircleCI checks recorded. Full populated-D1/Worker concurrency acceptance and the V3 financial ledger/reserve integration remain open. No payout, reserve release, production migration, merge, or deployment is authorized.
