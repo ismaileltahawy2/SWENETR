@@ -129,10 +129,20 @@ WHEN NEW.idempotency_key <> 'referral-v3-evidence:' || NEW.allocation_id
   OR EXISTS (
     SELECT 1 FROM json_each(NEW.snapshot_json,'$.evidence') path
     WHERE
-      json_type(path.value,'$.evidenceIds') <> 'array'
-      OR json_type(path.value,'$.beneficiaryIds') <> 'array'
-      OR json_type(path.value,'$.authoritativeComplete') NOT IN ('true','false')
-      OR json_extract(path.value,'$.state') NOT IN ('verified_present','verified_absent','unverified')
+      path.type <> 'object'
+      OR COALESCE(json_type(path.value,'$.source'),'') <> 'text'
+      OR COALESCE(json_type(path.value,'$.evidenceIds'),'') <> 'array'
+      OR COALESCE(json_type(path.value,'$.beneficiaryIds'),'') <> 'array'
+      OR COALESCE(json_type(path.value,'$.authoritativeComplete'),'') NOT IN ('true','false')
+      OR COALESCE(json_extract(path.value,'$.state'),'') NOT IN ('verified_present','verified_absent','unverified')
+      OR EXISTS (
+        SELECT 1 FROM json_each(path.value,'$.evidenceIds') evidence_id
+        WHERE evidence_id.type <> 'text' OR length(trim(evidence_id.value))=0
+      )
+      OR EXISTS (
+        SELECT 1 FROM json_each(path.value,'$.beneficiaryIds') beneficiary
+        WHERE beneficiary.type <> 'text' OR length(trim(beneficiary.value))=0
+      )
       OR (
         json_extract(path.value,'$.state')='verified_present'
         AND (
