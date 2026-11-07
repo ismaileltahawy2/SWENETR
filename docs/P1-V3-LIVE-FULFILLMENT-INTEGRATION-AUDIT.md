@@ -587,3 +587,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `0d5f9601c0f9c16d694f
 Added a two-hop persisted stockout journey with two eligible prior merchants and a distinct executing merchant. The integration verifies both merchants' exact eligibility-decision rows and path ordering, transfers the complete vertical source pools into the available horizontal mechanism, and checks the resulting source-aware ledger lines sum to an equal **75 minor units + 750 TAHAWY per prior merchant**. The executing merchant receives no horizontal referral line. The original reserve remains reserved.
 
 CircleCI `ci/circleci: verify` passed on exact source head `383aecde41d762d9f40cf0edbd54fc876f2b1629`. This is an end-to-end SQLite migration-fixture proof of multi-hop horizontal attribution and equal distribution, not hosted D1 or live production-handler execution.
+
+### V3 horizontal third post-stockout entitlement — 2026-11-07
+
+The two-merchant horizontal integration now includes a prior merchant with exactly three confirmed fulfilled sales, zero stock, an active stockout episode, and two already-consumed post-stockout entitlements. Its third entitlement is accepted with sequence 3 and `eligible_within_post_stockout_allowance`; the other in-stock merchant remains eligible independently. The V3 loader revalidates the persisted decision snapshot, and the settlement continues to divide the full horizontal pool equally between the two eligible prior merchants while excluding the executing merchant.
+
+CircleCI `ci/circleci: verify` passed on exact source head `64aaed26113e0a85fb0574cd307aeee2ec94a426`. This covers the third post-stockout entitlement in the SQLite end-to-end V3 evidence/settlement path. It does not establish hosted D1 behavior or change the live V2 handler.
