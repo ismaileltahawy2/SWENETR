@@ -194,3 +194,13 @@ The local D1 apply-twice smoke test verifies the trigger exists. This adds datab
 - The successful full workflow includes the Bun migration test that verifies a valid snapshot with a matching allocation can fulfill, a legacy snapshotless order cannot fulfill, and a corrupted buyer-payable snapshot cannot fulfill even when the test deliberately drops the snapshot immutability trigger.
 - The local D1 migration smoke script also requires the new 0153 fulfillment guard trigger after apply-twice migration execution.
 - Evidence is isolated CI Worker/D1 only; production D1 concurrency and production migration remain unverified.
+
+## Opt-in V3 fulfillment handler and replay through the built local Worker — 2026-11-08
+
+**Status:** Implemented and CircleCI-verified against the built Cloudflare Worker and disposable local D1 emulator. This is local Worker/RPC evidence only; it is not hosted or production D1 evidence.
+
+The existing HTTP/RPC security harness now completes its V2 scenarios, seeds a separate V3 order/role-bound referral fixture in the same disposable local D1 store, then restarts the Worker with the dedicated test-only `wrangler.http-rpc-v3-test.jsonc` configuration. That config sets `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED="true"` only for the local test Worker and uses the dummy D1 identifier already constrained by the harness. No preview/production config or binding is changed.
+
+The test calls the actual `updateOrderStatus` RPC for an accepted order whose customer registration ancestry is verified-present while merchant ancestry and horizontal stockout route are verified-absent. It verifies that the handler writes one allocation, one V3 enrollment, one immutable evidence snapshot, one held referral reserve, four held component accruals, and one commission-allocation event; preserves the original `5 minor / 5 minor` vertical/horizontal source pools; records the evidence states exactly; and creates no V2 referral settlement, reclassification, reward, or referral Budget Surplus rows. The handler is then called again for the already-fulfilled order. The retry succeeds and the full persisted state remains unchanged, proving the real server-function replay path does not reapply V2's absent-horizontal transfer to the V3 source pools.
+
+**Exact-head evidence:** CircleCI `ci/circleci: verify` passed on `3058d73964f7b33984c94cec9e5f50177634e006`, including the local Worker RPC suite. This proves the opt-in branch against the built local Worker and local D1 emulator. It does not prove hosted D1 transaction isolation/concurrency, production binding configuration, or live activation. V3 remains opt-in and unconfigured outside this test harness.
