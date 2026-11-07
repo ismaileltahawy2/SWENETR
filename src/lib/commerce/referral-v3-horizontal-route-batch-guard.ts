@@ -42,7 +42,8 @@ export function buildReferralV3HorizontalRouteBatchGuard(
 
   const evidenceIds = preflight.evidence.evidenceIds;
   if (!Array.isArray(evidenceIds) || evidenceIds.some((id) => !clean(id))
-    || new Set(evidenceIds).size !== evidenceIds.length) return null;
+    || new Set(evidenceIds).size !== evidenceIds.length
+    || (!absent && evidenceIds.length < 5)) return null;
 
   const absent = preflight.evidence.state === "verified_absent";
   if (absent) {
@@ -115,7 +116,7 @@ export function buildReferralV3HorizontalRouteBatchGuard(
            AND fe.id IS NOT NULL AND fe.order_id=? AND fe.allocation_id=?
            AND fe.route_intent_id=i.id AND fe.route_id=i.route_id
            AND fe.journey_id=s.id AND fe.terminal_hop_id=s.terminal_hop_id
-           AND fe.path_snapshot_sha256=s.path_snapshot_sha256
+           AND fe.path_snapshot_sha256=s.path_snapshot_sha256 AND fe.id=?
        )
        AND EXISTS (SELECT 1 FROM stockout_route_chain_events e
          WHERE e.id=? AND e.journey_id=? AND e.order_id IS NULL AND e.from_status IS NULL
@@ -191,7 +192,7 @@ export function buildReferralV3HorizontalRouteBatchGuard(
         preflight.hops[0]!.routeId, preflight.hops[preflight.hops.length - 1]!.hopId,
         preflight.pathSnapshotJson!, preflight.pathSnapshotSha256!, orderId, allocationId,
         evidenceIds[3]!, preflight.journeyId!,
-        evidenceIds[4]!, preflight.journeyId!, orderId,
+        fulfilledEvidenceId, evidenceIds[4]!, preflight.journeyId!, orderId,
         fulfilledEventId, preflight.journeyId!, orderId,
         preflight.journeyId!, preflight.hops.length,
       ];
