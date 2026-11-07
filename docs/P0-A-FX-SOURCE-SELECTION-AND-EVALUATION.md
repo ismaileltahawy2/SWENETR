@@ -469,3 +469,12 @@ A source-level review discovered an over-escaped regex in the first diagnostic t
 ### Corrected extractor exact-head result — 2026-11-07
 
 The corrected diagnostic commit `eddafd7a7534c33813b566547b9fc448a0ea5ee8` passed exact-head CircleCI. The fixed extractor captured the live official table fragment and the diagnostic runner's strict assertions passed: one table, exact three-column header, 18 reviewed unique currency rows, four decimal places, positive Buy/Sell values, exact integer Buy ≤ Sell, explicit publication date, and JPY-100 scale. The bounded HTML fragment and parsed summary were stored as CI artifacts. The artifacts have not yet been independently inspected byte-for-byte; therefore this is live diagnostic validation, not a pinned fixture-backed production parser test. The earlier over-escaped extractor result remains invalidated.
+
+
+### Strict parser added and exercised against live Workerd response — 2026-11-07
+
+A pure parser was added at `src/lib/commerce/cbe-official-rates-parser.ts`. It requires the official CBE series and explicit pound denomination, matches `Rates for Date` with `Last Updated`, validates the one-table/18-currency/three-column contract, maps the 18 exact source labels to ISO codes, preserves decimal strings, checks Buy ≤ Sell using `BigInt`, and retains JPY's 100-unit quote scale. It rejects unknown, missing, duplicate, malformed, stale-contract, or ambiguous structural evidence. Fixture-backed tests use a normalized semantic page fixture and explicitly do not claim raw HTML provenance.
+
+The active-branch full CircleCI job passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser was then run inside isolated local Workerd against the live official page; diagnostic commit `c1cdd347baf98c9d1fb8efc421faf65cf606fac5` passed its exact-head CircleCI job, including independent row-output cross-check. This establishes a live diagnostic parse in local Workerd, not production runtime availability or a customer-facing provider.
+
+Still open: inspect/pin the raw table artifact, decide a maximum publication-date age that accounts for Egyptian weekends/holidays, add freshness tests, and integrate only after a separately reviewed display-only provider contract. No FX rate has entered orders, commissions, ledgers, settlement, payout, wallets, or reporting.
