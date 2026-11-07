@@ -545,3 +545,9 @@ Extended the SQLite migration integration fixture with two additional end-to-end
 The earlier all-paths-verified-absent case remains covered and records verified-absence surplus lines. Additional fail-closed orchestration regressions reject an order that cannot be authoritatively bound as fulfilled and reject duplicate/ambiguous referral reserve identity before evidence or settlement writes.
 
 CircleCI `ci/circleci: verify` passed on exact source head `5a7e5b66e768405e897ccbc0542e8df693083f52`. These are SQLite migration-fixture integrations of the V3 evidence/orchestration/writer layers, not hosted D1 or production-handler tests. The live `updateOrderStatus` path remains V2; V3 remains non-live; reserve balances remain reserved and no payouts are executed.
+
+### V3 horizontal stockout-referral path — SQLite end-to-end integration — 2026-11-07
+
+Added a real SQLite migration-fixture orchestration case for a one-hop stockout journey. It binds the fulfilled order, route intent, session, terminal hop, fulfillment evidence, immutable path digest, and persisted per-merchant eligibility decision. The role-bound vertical paths are authoritatively absent; the horizontal route proves one prior merchant with at least three prior fulfilled sales and valid in-stock eligibility. The settlement plan transfers the complete vertical source pools to the available horizontal mechanism and records reward-disposition lines only for the prior merchant. The executing merchant is not included as a recipient. The reserve remains `reserved`; no reward posting or payout is performed.
+
+CircleCI `ci/circleci: verify` passed on exact source head `6f93d7481cda549c0ae68c235fa01fa8c5ac9589`. This verifies the V3 evidence loader, persisted horizontal eligibility checks, source-pool transfer, evidence snapshot, and settlement writer together under SQLite migrations. It does not activate V3 or exercise the production `updateOrderStatus` handler or hosted D1.
