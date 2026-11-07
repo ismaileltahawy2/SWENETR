@@ -4146,3 +4146,6 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Added migration tests for legacy NULL preservation, missing/mismatched snapshot rejection, and immutable snapshots; added preflight coverage for legacy edges remaining unverified.
 - [ ] Owner policy on whether a referrer who later changes role should retain attribution under the original role remains unresolved. Current code conservatively marks such ancestry unverified.
 - [ ] Full registration API integration test and V3 populated-D1 settlement acceptance remain open. Active writer remains V2; no financial activation or payout.
+
+
+- [x] CircleCI `ci/circleci: verify` passed on exact head `3030ab1887b3adbd4b8e532e084b6ef8cc201d0f`, covering migration 0165, registration role snapshot SQL, V3 loader updates, and migration/preflight tests.
