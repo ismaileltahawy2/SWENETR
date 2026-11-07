@@ -3720,3 +3720,14 @@ Architecture queue: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md
 - [ ] Runtime/schema implementation remains blocked behind the already-recorded P0 Worker/D1 and migration acceptance and referral-chain identity dependencies. No code, migration, payout, reserve release, or deployment is claimed.
 
 Decision detail: docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md
+
+
+### Registration-referral beneficiary cardinality regression — 2026-11-07
+
+- [x] Clarified the owner-approved rule in the referral weighting decision, architecture priority document, and P1 settlement design: exactly one verified ancestor account per level on the new account's actual parent chain; same-depth peers, siblings, cousins, and other branches are excluded.
+- [x] Added a focused regression to `tests/referral-ancestry.test.ts` proving the resolver returns only the root-to-leaf ancestors for the target child and excludes same-depth peer branches and the target's sibling.
+- [x] Clarified the resolver contract in `src/lib/commerce/referral-ancestry.ts` without changing its runtime behavior.
+- [x] CircleCI `ci/circleci: verify` reported **success** for the test commit `73c1da96b127d3acb272de32c1e10a6a7a7bd340` and the subsequent source-comment commit `ad9214396d51bbaf209dd9cf0587ff07ee3b0be5`. The configured CI pipeline includes the full Bun test suite and local-only D1 migration smoke test; this is CI evidence, not a separate local run or production D1/Worker acceptance.
+- [ ] Referral-tree weighting implementation remains blocked on immutable algorithm versioning and historical settlement compatibility. No financial splitter, migration, reward writer, payout, or reserve-release behavior changed.
+- [ ] CBE ordinary GET from local Workerd remains unexecuted; the opt-in probe remains diagnostic-only, with no production provider/parser enabled.
+
