@@ -40,7 +40,7 @@ function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: b
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
-  sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
+  sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
     id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
