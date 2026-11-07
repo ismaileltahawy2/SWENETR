@@ -112,3 +112,19 @@ Direct inspection of `src/lib/api/commerce.functions.ts` confirms the following 
 ### Migration runner observation
 
 The repository's local D1 harness invokes Wrangler migrations twice with `--local` and checks every checked-in SQL filename against `d1_migrations`. It is explicitly test-only. This source review does not execute that harness or inspect a populated local D1 ledger. New migration naming and ordering must be validated by that harness and the migration-specific populated tests before claiming migration acceptance.
+
+
+## 9. First isolated implementation slice — 2026-11-07
+
+Added `src/lib/commerce/registration-referral-weighting.ts` and `tests/registration-referral-weighting.test.ts`.
+
+The new pure module introduces two explicit immutable algorithm identifiers:
+
+- `registration-tree-v1-child-double-parent`: historical root-to-leaf `1:2:4`.
+- `registration-tree-v2-parent-double-child`: approved root-to-leaf `4:2:1`.
+
+It exposes a version-required exact bigint allocator, a safe-integer minor-currency adapter, and a bigint TAHAWY adapter. Both algorithms use deterministic largest-remainder apportionment with root-to-leaf tie breaking. It rejects unknown versions, malformed/duplicate identities, invalid amounts, and ancestry deeper than the existing verified ancestry loader's 64-edge cap. An empty chain leaves the entire pool undistributed.
+
+Tests cover the historical and approved vectors, the 500-minor-unit v2 result `286/143/71`, one/two/three-recipient chains, exact TAHAWY conservation, empty-chain behavior, and fail-closed inputs.
+
+**This is intentionally an isolated primitive only.** Existing production callers and the V3 planner have not been switched to it. No order snapshot, allocation snapshot, reward writer, settlement reader, migration, payout, or historical row has changed. The old splitter remains the active behavior until the complete immutable version propagation and populated migration checks are ready. The CircleCI result for the implementation commit is pending at the time of this note.
