@@ -28,6 +28,12 @@ type AllocationCandidate = {
   horizontal_rule_version: string;
   horizontal_snapshot: string | null;
   horizontal_snapshot_sha256: string | null;
+  legacy_settlement_count: number;
+  legacy_reclassification_count: number;
+  legacy_tree_reward_count: number;
+  legacy_transaction_reward_count: number;
+  legacy_referral_surplus_count: number;
+  legacy_referral_tahawy_surplus_count: number;
 };
 type EnrollmentRow = {
   id: string; allocation_id: string; order_id: string; policy_version: string;
@@ -119,7 +125,13 @@ export async function enrollAcceptedAllocationInReferralV3(
         a.referral_tree_rule_version AS tree_rule_version,
         a.horizontal_referral_rule_version AS horizontal_rule_version,
         a.horizontal_referral_eligibility_snapshot AS horizontal_snapshot,
-        a.horizontal_referral_eligibility_snapshot_sha256 AS horizontal_snapshot_sha256
+        a.horizontal_referral_eligibility_snapshot_sha256 AS horizontal_snapshot_sha256,
+        (SELECT COUNT(*) FROM commission_referral_settlements x WHERE x.allocation_id=a.id) AS legacy_settlement_count,
+        (SELECT COUNT(*) FROM commission_reserve_reclassifications x WHERE x.allocation_id=a.id) AS legacy_reclassification_count,
+        (SELECT COUNT(*) FROM referral_tree_rewards x WHERE x.allocation_id=a.id) AS legacy_tree_reward_count,
+        (SELECT COUNT(*) FROM transaction_referral_rewards x WHERE x.allocation_id=a.id) AS legacy_transaction_reward_count,
+        (SELECT COUNT(*) FROM budget_surplus_entries x WHERE x.allocation_id=a.id AND x.bucket_key='referral') AS legacy_referral_surplus_count,
+        (SELECT COUNT(*) FROM budget_surplus_tahawy_entries x WHERE x.allocation_id=a.id AND x.component_key IN ('referral_tree','transaction_referral')) AS legacy_referral_tahawy_surplus_count
       FROM commission_allocations a
       JOIN orders o ON o.id=a.order_id
       WHERE a.id=? LIMIT 2
@@ -142,6 +154,12 @@ export async function enrollAcceptedAllocationInReferralV3(
       || !canonicalTahawy(row.vertical_tahawy) || !canonicalTahawy(row.horizontal_tahawy)
       || (row.tree_rule_version !== REGISTRATION_TREE_RULE_V1 && row.tree_rule_version !== REGISTRATION_TREE_RULE_V2)
       || row.horizontal_rule_version !== "horizontal-referral-eligibility-v1"
+      || row.legacy_settlement_count !== 0
+      || row.legacy_reclassification_count !== 0
+      || row.legacy_tree_reward_count !== 0
+      || row.legacy_transaction_reward_count !== 0
+      || row.legacy_referral_surplus_count !== 0
+      || row.legacy_referral_tahawy_surplus_count !== 0
       || !clean(row.horizontal_snapshot) || !/^[0-9a-f]{64}$/.test(row.horizontal_snapshot_sha256 ?? "")) {
       return { ok: false, reason: "enrollment_unverified" };
     }
