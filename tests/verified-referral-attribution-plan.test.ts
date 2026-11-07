@@ -139,3 +139,75 @@ test("verified attribution planner dispatches the exact persisted tree algorithm
   expect(approved.treeRewards.map((item) => item.amountMinor)).toEqual([40, 20, 10]);
   expect(approved.totalReclassifiedMinor).toBe(70);
 });
+
+
+test("fulfillment-time horizontal eligibility snapshot filters out ineligible prior merchants", () => {
+  const plan = buildVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    ancestry: {
+      ok: false,
+      reason: "no_referral_attribution",
+      rootToLeafUserIds: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+    },
+    fulfilledJourneyHops: journey,
+    eligibleHorizontalMerchantIds: ["merchant-b"],
+  });
+
+  expect(plan.transactionRewards).toEqual([
+    { merchantId: "merchant-b", amountMinor: 20 },
+  ]);
+  expect(plan.transactionSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
+test("no eligible prior merchant sends only the horizontal component to its own surplus", () => {
+  const plan = buildVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    ancestry: {
+      ok: false,
+      reason: "no_referral_attribution",
+      rootToLeafUserIds: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+    },
+    fulfilledJourneyHops: journey,
+    eligibleHorizontalMerchantIds: [],
+  });
+
+  expect(plan.transactionRewards).toEqual([]);
+  expect(plan.transactionSurplusMinor).toBe(20);
+  expect(plan.treeSurplusMinor).toBe(20);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
+test("horizontal eligibility filter rejects duplicates and merchants outside the persisted journey", () => {
+  const base = {
+    allocationReferralShareMinor: 20,
+    referralTreeShareMinor: 0,
+    transactionReferralShareMinor: 20,
+    ancestry: {
+      ok: false as const,
+      reason: "no_referral_attribution" as const,
+      rootToLeafUserIds: [],
+      edgeIdsRootToLeaf: [],
+      ruleVersions: [],
+    },
+    fulfilledJourneyHops: journey,
+  };
+
+  expect(() => buildVerifiedReferralAttributionPlan({
+    ...base,
+    eligibleHorizontalMerchantIds: ["merchant-a", "merchant-a"],
+  })).toThrow(/unique subset/);
+
+  expect(() => buildVerifiedReferralAttributionPlan({
+    ...base,
+    eligibleHorizontalMerchantIds: ["merchant-outsider"],
+  })).toThrow(/unique subset/);
+});
