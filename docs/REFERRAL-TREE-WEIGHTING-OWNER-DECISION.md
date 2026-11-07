@@ -26,6 +26,10 @@ This is a normalized distribution: the complete vertical pool is allocated. It i
 
 The sale customer is excluded from their own registration-referral ancestry. The horizontal transaction-referral channel remains separate and merchant-only; it must never be mixed into this vertical weighting function.
 
+### Pool boundary
+
+Apply this weighting independently to each eligible vertical ancestry subpath after the already-approved channel/subpath allocator has determined that subpath's pool. Do not combine merchant-vertical and customer-vertical subpath pools, and do not transfer value between them as part of the weighting algorithm. The horizontal stockout/reroute pool is a separate merchant-only mechanism and is not subject to geometric tree weights. This decision does not alter the current channel split, eligibility, or evidence rules.
+
 ## 2. Minor-unit and TAHAWY apportionment
 
 Live-currency allocations must use integer minor units. TAHAWY allocations must use integer TAHAWY units. For each pool:
@@ -42,7 +46,7 @@ TAHAWY must use the same weights and deterministic largest-remainder rule with b
 
 ## 3. Historical compatibility — mandatory before code change
 
-The target branch currently uses the inverse root-to-leaf weights 1:2:4 in both the live-currency and TAHAWY splitters. Existing tests encode that legacy behavior. The earlier audit also found that settlement preview/materialization/read-back recomputes expected rewards from current code, while current persisted versions do not identify a separate referral-tree weighting algorithm.
+The target branch currently uses the inverse root-to-leaf weights 1:2:4 in the live-currency and TAHAWY splitters in referral-distribution.ts. The V3 settlement planner independently repeats the same ascending 2^index weighting for both minor-currency and TAHAWY paths. Existing tests encode the inverse behavior. Migration 0066 also gives referral_tree_edges.rule_version the label referral-tree-v1-parent-half-child, but that edge-level field is not an immutable order/allocation/reward weighting snapshot and must not be treated as proof of the algorithm used for a settlement. Migrations 0155–0157 version the referral-channel allocation on commission_allocations; they do not version the tree-weighting algorithm or stamp it on the order at placement. The earlier audit found that settlement preview/materialization/read-back recomputes expected rewards from current code, while no distinct persisted order-level tree-weighting version is present.
 
 Do not flip the shared splitter in place. A versioned rollout is required:
 
