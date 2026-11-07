@@ -221,3 +221,31 @@ test("migration backfills a current verified stockout without fabricating histor
     db.close();
   }
 });
+
+
+test("horizontal eligibility ledger schema pins new allocations and preserves legacy defaults", () => {
+  const db = createDatabase();
+  try {
+    const columns = db.query("PRAGMA table_info(commission_allocations)").all() as Array<{ name:string; dflt_value:string|null }>;
+    expect(columns.map((column) => column.name)).toContain("horizontal_referral_rule_version");
+    expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot");
+    expect(columns.map((column) => column.name)).toContain("horizontal_referral_eligibility_snapshot_sha256");
+
+    expect(() => db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,horizontal_referral_rule_version)
+       VALUES ('missing-snapshot','missing-order','missing-snapshot-key','EGP',100,10,5,4,1,
+         'horizontal-referral-eligibility-v1')`,
+    ).run()).toThrow(/new commission allocation requires a versioned horizontal eligibility snapshot/);
+
+    expect(db.query(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='horizontal_referral_eligibility_decisions'",
+    ).get()).toEqual({ name: "horizontal_referral_eligibility_decisions" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocation_horizontal_snapshot_insert_guard','trg_commission_allocation_horizontal_snapshot_immutable','trg_horizontal_referral_eligibility_decision_insert_guard','trg_horizontal_referral_eligibility_decision_no_update','trg_horizontal_referral_eligibility_decision_no_delete')",
+    ).get()).toEqual({ count: 5 });
+  } finally {
+    db.close();
+  }
+});
