@@ -54,6 +54,8 @@ export default {
         signal: AbortSignal.timeout(12_000),
       });
       const contentType = response.headers.get("content-type") ?? "";
+      let finalHostIsCbe = false;
+      try { finalHostIsCbe = new URL(response.url).hostname === "www.cbe.org.eg"; } catch { /* missing or invalid final URL */ }
       const body = await readBoundedBody(response);
       const isHtml = /text\/html/i.test(contentType);
       const title = isHtml
@@ -76,6 +78,8 @@ export default {
         runtime: "workerd-local-cbe-probe",
         requestedUrl: CBE_OFFICIAL_RATES_URL,
         finalUrl: response.url || null,
+        finalHostIsCbe,
+        redirected: response.redirected,
         requestedAt: startedAt,
         completedAt: new Date().toISOString(),
         originHttpStatus: response.status,
