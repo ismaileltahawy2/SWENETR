@@ -575,3 +575,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `f90f20418b02f07ac280
 The combined real-guard atomic fulfillment integration now invokes the settlement orchestrator a second time after the first successful commit. The replay must return `repeated: true` and `evidenceRepeated: true`, with the same line count and zero additional transfers; database assertions confirm exactly one settlement header, one immutable evidence snapshot, and the original settlement-line count. The referral reserve remains reserved.
 
 CircleCI `ci/circleci: verify` passed on exact source head `092d7ee9b2d21f3cf24820790fcf310ebc19e239`. This establishes same-database orchestrator replay idempotency for the SQLite integration fixture, not hosted D1 concurrent execution or live production-handler behavior.
+
+### Concurrent V3 orchestration calls converge on one settlement — 2026-11-07
+
+The combined atomic-fulfillment integration now launches two `prepareReferralV3FulfillmentSettlement` calls concurrently against the same accepted-order-to-fulfilled SQLite fixture. Both calls must return success with identical line and transfer counts; database readback confirms one settlement header, one immutable evidence snapshot, and one exact set of settlement lines. A subsequent replay also remains idempotent. This exercises the evidence-snapshot writer and settlement writer's duplicate-key/readback paths together at orchestration level.
+
+CircleCI `ci/circleci: verify` passed on exact source head `0d5f9601c0f9c16d694f04cfed3ac56d6b55edbc`. This is same-process SQLite concurrency, not hosted D1 concurrency. No reserve release, reward posting, payout, or V3 activation occurs.
