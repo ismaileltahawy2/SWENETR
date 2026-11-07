@@ -103,3 +103,18 @@ The two counters are independent and must never be conflated:
 Implementation must derive sales and stock transitions from authoritative persisted records, scope entitlement accounting to merchant + exact canonical product + stock episode, and make each entitlement idempotent against the fulfilled order/allocation and route evidence. A merchant who is the final executing merchant remains excluded from horizontal referral reward for that transaction under the existing rule; the new allowance does not override that exclusion. It also does not change the separate three-route-attempt limit, Association eligibility, the referral pool percentage, or vertical registration referrals.
 
 Before schema/runtime work, inspect how inventory replenishment is authoritatively recorded and how horizontal beneficiary eligibility is currently resolved. Do not infer replenishment from a product edit or price update. Add boundary tests for 0/1/2/3/4 post-stockout entitlements, stock restoration, a second stockout episode, multiple listings sharing one canonical identity, and idempotent fulfillment replay.
+
+
+## Implementation checkpoint — pure horizontal eligibility evaluator — 2026-11-07
+
+A separate pure evaluator now expresses the owner-approved rule: at least three prior fulfilled sales of the exact canonical product; eligible while stock is positive; when stock is zero, eligible only while the current stockout episode has fewer than three already-committed horizontal referral entitlements. The fourth is ineligible. The evaluator receives the episode counter as an input and does not create or reset it.
+
+The existing route-attempt counter remains separate and must not be reused. Existing horizontal route attribution still emits prior merchants without applying this new eligibility gate. The live referral settlement resolver does not yet load per-beneficiary exact-product sales, stock, stock-episode identity, or post-stockout entitlement count.
+
+A source inspection of the active commerce API found:
+- product creation writes the initial stock value;
+- order placement decrements stock;
+- cancellation restores reserved stock;
+- no dedicated merchant restock/update operation or append-only restock event was found.
+
+Therefore the evaluator is intentionally not wired into financial settlement yet. The next implementation step is to define an immutable inventory stock-episode/restock event source, distinguish genuine replenishment from cancellation restoration, and add an idempotent merchant + canonical-product + stock-episode entitlement ledger. Only then can the settlement resolver apply this gate to each prior merchant without using current stock to reinterpret historical orders.
