@@ -1671,13 +1671,16 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   }
   const db = requireDb();
   const existing = await db.prepare(
-    "SELECT id,status FROM commission_referral_settlements WHERE order_id=?",
+    "SELECT id,status,referral_tree_rule_version FROM commission_referral_settlements WHERE order_id=?",
   ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion}>();
   if (existing?.status === "preparing") {
     return { ok:false as const, reason:"settlement_incomplete" as const };
   }
   const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,Boolean(existing));
   if (!preview.ok) return preview;
+  if (existing && existing.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion) {
+    return { ok:false as const, reason:"settlement_readback_mismatch" as const };
+  }
   if (preview.internal.source.referral_share_minor === 0) {
     if (existing) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     return { ok:true as const, created:false, repeated:false, noReferralShare:true,
@@ -1765,12 +1768,15 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     const db = requireDb();
     const header = await db.prepare(
       "SELECT id,status,referral_tree_rule_version FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
-    ).bind(data.orderId).first<{id:string;status:"preparing"|"committed"}>();
+    ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion}>();
     if (!header) return { ok:false as const, reason:"settlement_not_found" as const };
     if (header.status !== "committed") return { ok:false as const, reason:"settlement_incomplete" as const };
 
     const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,true);
     if (!preview.ok) return preview;
+    if (header.referral_tree_rule_version !== preview.internal.plan.treeWeightingRuleVersion) {
+      return { ok:false as const, reason:"settlement_readback_mismatch" as const };
+    }
     let expected: ReferralSettlementMaterialization;
     try {
       expected = await buildReferralSettlementMaterialization(preview);
