@@ -3975,3 +3975,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Confirmed the active API has no merchant restock/update operation or append-only restock event.
 - [ ] Next gate: inspect the exact product/inventory schema and migration namespace, then implement an explicit restock operation, stock episode ledger, and idempotent entitlement ledger together on populated disposable local D1.
 - [ ] Do not wire the pure evaluator to the financial settlement writer until the episode and entitlement evidence are persisted and atomically bound to V3 reward/reclassification rows.
+
+
+### Stockout episode exhaustion and cancellation restoration boundary — 2026-11-07
+
+- [x] Tightened the pure evaluator so an exhausted open stockout episode remains ineligible even if cancellation restores positive stock.
+- [x] Cancellation restoration preserves the current episode counter; it never closes the episode or resets the allowance.
+- [x] An open, non-exhausted episode may be eligible while stock is positive; after count 3, eligibility stays closed until explicit restock.
+- [x] Added regression coverage for exhausted and non-exhausted episodes with positive restored stock, missing episode state, and stale counters after episode closure.
+- [x] Exact-head CircleCI verify passed for source commit 573200122686a0323aff69983fc151f9dbc8a5f6 and test commit b28cec4ad3218adf863ae11453ea1eb11abbeb9c. The latter initially reported failure, then a later exact-SHA status refresh reported success; no failure log was available, so the transient failure's cause is not inferred.
