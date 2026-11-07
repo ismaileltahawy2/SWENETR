@@ -3984,3 +3984,13 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] An open, non-exhausted episode may be eligible while stock is positive; after count 3, eligibility stays closed until explicit restock.
 - [x] Added regression coverage for exhausted and non-exhausted episodes with positive restored stock, missing episode state, and stale counters after episode closure.
 - [x] Exact-head CircleCI verify passed for source commit 573200122686a0323aff69983fc151f9dbc8a5f6 and test commit b28cec4ad3218adf863ae11453ea1eb11abbeb9c. The latter initially reported failure, then a later exact-SHA status refresh reported success; no failure log was available, so the transient failure's cause is not inferred.
+
+
+### Pure horizontal beneficiary resolver and isolated test suite — 2026-11-07
+
+- [x] Added the immutable policy identifier horizontal-referral-eligibility-v1.
+- [x] Added resolveEligibleHorizontalRouteReferrers to validate the verified prior-merchant list, one-to-one eligibility evidence, route order, contiguous hop indexes, and final executing-merchant exclusion.
+- [x] The resolver filters merchants independently and preserves route order; missing, duplicate, outsider, executor, or malformed-hop evidence fails closed.
+- [x] Moved horizontal eligibility coverage into tests/horizontal-referral-eligibility.test.ts, separate from route-creation/Association tests.
+- [x] Exact active-branch head e21a11c404563cf766438c0cbc0c5d15b3f49424 passed CircleCI ci/circleci: verify.
+- [ ] Still pure only: no database evidence loader, stockout episode, entitlement counter, settlement writer, or financial activation is connected.
