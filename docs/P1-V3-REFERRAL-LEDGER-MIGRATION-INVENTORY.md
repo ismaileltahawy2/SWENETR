@@ -131,23 +131,40 @@ The source inventory does not yet prove that the current two V2 component amount
 5. No V3 settlement, reserve release, payout, production migration, merge, or deployment is authorized.
 
 
-### Observed current V3 arithmetic matrix (source behavior, not new policy approval)
+### Owner-approved V3 broad-mechanism transfer rule — 2026-11-07
 
-The current `resolveReferralPolicyV3Minor` implementation receives two independent pools. For a 100-unit gross-sale illustration, assume each pool is 10 units: vertical = 10 and horizontal = 10. The following matrix is the behavior encoded by the current source when evidence is verified (P = verified present, A = verified absent):
+The owner approved the fair sole-available-mechanism rule:
 
-| Vertical merchant | Vertical customer | Horizontal merchant | Current V3 result |
+- The two broad referral mechanisms are **vertical registration referral** (which contains the merchant-registration and customer-registration subpaths) and **horizontal transaction referral** (prior merchants in the fulfilled order's reroute journey).
+- Each broad mechanism starts with its configured 10% share when both mechanisms are available.
+- If one broad mechanism is authoritatively verified absent, its 10% transfers to the other broad mechanism. The remaining mechanism receives the full 20%, subject to its own beneficiary rules.
+- If both broad mechanisms are authoritatively absent, each original 10% remains separately identified as Budget Surplus.
+- Unverified evidence is not absence. It remains held. If the opposite broad mechanism is verified absent, that absent mechanism's pool transfers to the remaining unverified mechanism and the full 20% remains held until evidence is resolved. If the other mechanism is present rather than absent, its own 10% can be allocated while the unverified mechanism's 10% remains held.
+- Within the vertical mechanism, if both merchant and customer registration subpaths are verified present, the vertical pool is split equally between them. If only one is verified present and the other is verified absent, the present subpath receives the full vertical pool. If either vertical subpath is unverified, the entire vertical pool is held.
+- Horizontal merchant rewards remain equal among eligible prior merchants; the final executing merchant is excluded. Existing horizontal eligibility requires at least three fulfilled sales of the exact canonical product before the merchant is eligible.
+
+#### Broad-mechanism truth table
+
+P = verified present; A = verified absent; U = unverified. The vertical state is U if either vertical subpath is unverified; otherwise P if at least one is present; otherwise A.
+
+| Vertical mechanism | Horizontal mechanism | Vertical disposition | Horizontal disposition |
 |---|---|---|---|
-| P | P | P | 5 vertical merchant + 5 vertical customer + 10 horizontal merchant |
-| P | P | A | 5 vertical merchant + 5 vertical customer + 10 vertical-mechanism surplus |
-| P | A | P | 10 vertical merchant + 10 horizontal merchant |
-| P | A | A | 10 vertical merchant + 10 horizontal-mechanism surplus |
-| A | P | P | 10 vertical customer + 10 horizontal merchant |
-| A | P | A | 10 vertical customer + 10 horizontal-mechanism surplus |
-| A | A | P | 10 horizontal merchant + 10 vertical-mechanism surplus |
-| A | A | A | 20 total Budget Surplus across the two separately identified mechanisms |
+| P | P | 10% to eligible vertical subpaths | 10% to eligible prior merchants |
+| P | A | 20% to eligible vertical subpaths | 0%; transferred to vertical |
+| A | P | 0%; transferred to horizontal | 20% to eligible prior merchants |
+| A | A | 10% to vertical Budget Surplus | 10% to horizontal Budget Surplus |
+| P | U | 10% to eligible vertical subpaths | 10% held |
+| U | P | 10% held | 10% to eligible prior merchants |
+| A | U | 0%; transferred to horizontal | 20% held |
+| U | A | 20% held | 0%; transferred to vertical |
+| U | U | 10% held | 10% held |
 
-Unverified evidence is not treated as absence: any unverified vertical subpath holds the entire vertical 10-unit pool; an unverified horizontal path holds the horizontal 10-unit pool. The other mechanism is evaluated independently. The integer-unit remainder inside the vertical split follows its current deterministic rule; the horizontal equal-share remainder remains horizontal Budget Surplus.
+The same rule applies in minor currency units and TAHAWY using integer-safe arithmetic. A transfer changes only the pool available to the remaining mechanism; it does not change the configured total referral share (20%) or any non-referral commission component.
 
-**Policy comparison:** this matrix proves per-mechanism conservation, but it does not implement a general “if one broad path is absent, transfer the entire 20% to the remaining broad path” rule in every combination. For example, with only the vertical-customer path present and horizontal verified absent, the current planner sends 10 units to the customer path and 10 to horizontal-mechanism surplus. That is not equivalent to transferring the full 20 units to the sole remaining path. Likewise, when both vertical subpaths are present, the current vertical pool is split 5/5 while the horizontal path can receive a separate 10.
+#### Implementation boundary
 
-This is a concrete policy arithmetic discrepancy to resolve before V3 migration design. The existing V2 `resolveReferralChannelMinorShares` implements a broad two-channel sole-path transfer, while the V3 independent-mechanism helper intentionally disables cross-mechanism transfer. Do not select either behavior by assumption, and do not let a schema migration silently freeze the discrepancy.
+- The pure V3 minor-unit and TAHAWY settlement planners now apply this rule before distributing vertical subpath or horizontal beneficiary shares.
+- The V3 financial writer, additive V3 schema, durable settlement evidence snapshot, reserve reclassification, atomic commit/read-back, payout, and production activation remain unimplemented.
+- V1/V2 settlement behavior and historical snapshots must remain unchanged. No existing reserve or payout is altered by this policy update.
+- The rule is owner-approved, but full financial acceptance remains gated on populated disposable-D1 integration, exact role-at-creation provenance, and end-to-end reserve conservation tests.
+
