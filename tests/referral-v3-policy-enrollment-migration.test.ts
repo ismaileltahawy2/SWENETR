@@ -87,12 +87,19 @@ function absentPath(orderId: string, subjectId: string, source: string, evidence
   };
 }
 
-function insertEvidenceSnapshot(db: Database, options: { includeHorizontalCustomer?: boolean; malformedUnverified?: boolean } = {}) {
+function insertEvidenceSnapshot(db: Database, options: { includeHorizontalCustomer?: boolean; malformedUnverified?: boolean; horizontalPresent?: boolean } = {}) {
   const orderId = "order-a";
   const evidence: Record<string, unknown> = {
     verticalMerchant: absentPath(orderId, "merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm-query"),
     verticalCustomer: absentPath(orderId, "customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc-query"),
-    horizontalMerchant: absentPath(orderId, "merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm-query"),
+    horizontalMerchant: options.horizontalPresent
+      ? {
+          state: "verified_present", orderId, subjectId: "merchant-a",
+          source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+          evidenceIds: ["hm-query"], beneficiaryIds: ["merchant-b"],
+          snapshotDigest: "f".repeat(64), authoritativeComplete: true,
+        }
+      : absentPath(orderId, "merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm-query"),
   };
   if (options.includeHorizontalCustomer) evidence.horizontalCustomer = evidence.horizontalMerchant;
   if (options.malformedUnverified) {
@@ -170,7 +177,7 @@ test("V3 settlement ledger commits only when each original mechanism pool is con
   try {
     insertEnrollment(db);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
-    insertEvidenceSnapshot(db);
+    insertEvidenceSnapshot(db, { horizontalPresent: true });
     db.query(`INSERT INTO commission_referral_v3_settlements(
       id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
       vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,
