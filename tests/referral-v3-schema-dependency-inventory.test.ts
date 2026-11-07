@@ -65,6 +65,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_referral_v3_blocks_legacy_referral_tahawy_surplus_insert",
       "trg_referral_v3_locks_legacy_referral_reserve_update",
       "trg_referral_v3_locks_legacy_referral_reserve_delete",
+      "trg_referral_v3_enrollment_referral_reserve_insert_guard",
     ]) {
       const trigger = db.query(
         "SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?",
