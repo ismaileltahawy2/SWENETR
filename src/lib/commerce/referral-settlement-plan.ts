@@ -1,7 +1,10 @@
 import {
-  distributeReferralTreePool,
+  distributeRegistrationReferralMinor,
+  REGISTRATION_TREE_RULE_V1,
+  type RegistrationTreeRuleVersion,
+} from "./registration-referral-weighting";
+import {
   distributeTransactionReferralPool,
-  type TreeReferralShare,
   type EqualReferralShare,
 } from "./referral-distribution";
 
@@ -17,11 +20,22 @@ export type ReferralSettlementPlanInput = {
   verifiedEligibleMerchantIds: readonly string[];
 };
 
+export type VersionedReferralSettlementPlanInput = ReferralSettlementPlanInput & {
+  /** Must be copied from the immutable order/allocation tree-weighting snapshot. */
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
+};
+
 export type ReferralSettlementPlan = {
   allocationReferralShareMinor: number;
   referralTreeShareMinor: number;
   transactionReferralShareMinor: number;
-  treeRewards: TreeReferralShare[];
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion;
+  treeRewards: Array<{
+    userId: string;
+    depthFromRoot: number;
+    weight: bigint;
+    amountMinor: number;
+  }>;
   transactionRewards: EqualReferralShare[];
   treeSurplusMinor: number;
   transactionSurplusMinor: number;
@@ -34,15 +48,9 @@ export type ReferralSettlementPlan = {
   totalReclassifiedMinor: number;
 };
 
-/**
- * Build a pure, deterministic plan for a fully held referral pool.
- *
- * Inputs must already be resolved and verified by the server. This function
- * performs no database writes, does not resolve beneficiary eligibility, and
- * does not enable settlement or payout.
- */
-export function buildReferralSettlementPlan(
+function buildReferralSettlementPlanForVersion(
   input: ReferralSettlementPlanInput,
+  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralSettlementPlan {
   const {
     allocationReferralShareMinor,
@@ -67,13 +75,11 @@ export function buildReferralSettlementPlan(
     throw new RangeError("referral subcomponents must exactly equal the aggregate referral share");
   }
 
-  const treeDistribution = distributeReferralTreePool(
-    referralTreeShareMinor,
-    verifiedRootToLeafUserIds,
+  const treeDistribution = distributeRegistrationReferralMinor(
+    referralTreeShareMinor, verifiedRootToLeafUserIds, treeWeightingRuleVersion,
   );
   const transactionDistribution = distributeTransactionReferralPool(
-    transactionReferralShareMinor,
-    verifiedEligibleMerchantIds,
+    transactionReferralShareMinor, verifiedEligibleMerchantIds,
   );
 
   const treeRewards = treeDistribution.shares.filter((share) => share.amountMinor > 0);
@@ -120,13 +126,14 @@ export function buildReferralSettlementPlan(
     || totalReclassifiedMinor !== allocationReferralShareMinor
     || !Number.isSafeInteger(totalReclassifiedMinor)
   ) {
-    throw new Error("referral settlement plan does not conserve the aggregate 40% pool");
+    throw new Error("referral settlement plan does not conserve the aggregate referral share");
   }
 
   return {
     allocationReferralShareMinor,
     referralTreeShareMinor,
     transactionReferralShareMinor,
+    treeWeightingRuleVersion,
     treeRewards,
     transactionRewards,
     treeSurplusMinor,
@@ -135,4 +142,16 @@ export function buildReferralSettlementPlan(
     surplusReclassifications,
     totalReclassifiedMinor,
   };
+}
+
+/** Historical compatibility entry point. New orders must call the explicit versioned entry point. */
+export function buildReferralSettlementPlan(input: ReferralSettlementPlanInput): ReferralSettlementPlan {
+  return buildReferralSettlementPlanForVersion(input, REGISTRATION_TREE_RULE_V1);
+}
+
+/** Version-explicit settlement plan; the caller must supply the persisted order/allocation version. */
+export function buildVersionedReferralSettlementPlan(
+  input: VersionedReferralSettlementPlanInput,
+): ReferralSettlementPlan {
+  return buildReferralSettlementPlanForVersion(input, input.treeWeightingRuleVersion);
 }
