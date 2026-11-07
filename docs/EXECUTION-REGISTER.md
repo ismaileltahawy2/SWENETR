@@ -3966,3 +3966,12 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] This is a pure policy function only. It is not wired to persisted route beneficiaries, fulfillment, settlement preview/materialization, or a durable entitlement ledger.
 - [ ] Source audit found no merchant stock-restock/update operation. Product creation sets initial stock; order placement decrements stock; order cancellation restores reserved stock. A dedicated append-only restock/stock-episode source is required before counter reset or production integration.
 - [ ] Existing referralCountForProduct and the maximum-three stockout route attempts are not the post-stockout commission-entitlement counter. Never reuse that counter.
+
+
+### Horizontal stockout entitlement architecture — 2026-11-07
+
+- [x] Added docs/P1-HORIZONTAL-REFERRAL-STOCKOUT-ENTITLEMENT-DESIGN.md with the controlling owner policy, independent sales/entitlement counters, one-entitlement event definition, stockout episode/replenishment evidence, cancellation-restoration boundary, multi-hop filtering, idempotency, and acceptance matrix.
+- [x] Confirmed route attempts are a separate counter and cannot be used for the three horizontal commission entitlements.
+- [x] Confirmed the active API has no merchant restock/update operation or append-only restock event.
+- [ ] Next gate: inspect the exact product/inventory schema and migration namespace, then implement an explicit restock operation, stock episode ledger, and idempotent entitlement ledger together on populated disposable local D1.
+- [ ] Do not wire the pure evaluator to the financial settlement writer until the episode and entitlement evidence are persisted and atomically bound to V3 reward/reclassification rows.
