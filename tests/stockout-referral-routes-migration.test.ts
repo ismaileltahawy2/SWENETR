@@ -157,6 +157,21 @@ function insertRoute(
   db: Database,
   overrides: Record<string, string | number> = {},
 ) {
+  const existingEpisode = db.query(
+    "SELECT id FROM merchant_product_stockout_episodes WHERE merchant_id=? AND canonical_product_id=? AND status='open' LIMIT 1",
+  ).get(overrides.originalMerchantId ?? "merchant-a", overrides.canonicalProductId ?? "canonical-1") as { id:string } | null;
+  if (!existingEpisode) {
+    const origin = db.query(
+      "SELECT id,stock,canonical_product_id FROM products WHERE id=? LIMIT 1",
+    ).get(overrides.originalProductId ?? "origin-product") as {
+      id:string;stock:number;canonical_product_id:string|null;
+    } | null;
+    if (origin && origin.stock === 0 && origin.canonical_product_id) {
+      db.query("UPDATE products SET stock=1 WHERE id=? AND stock=0").run(origin.id);
+      db.query("UPDATE products SET stock=0 WHERE id=? AND stock=1").run(origin.id);
+    }
+  }
+
   const route = {
     id: "route-1",
     originalProductId: "origin-product",
