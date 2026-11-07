@@ -32,8 +32,12 @@ export function isCbeRateDateFresh(input: CbeRateDateFreshnessInput): boolean {
     if (!isValidIsoCalendarDate(publishedOn) || !isValidIsoCalendarDate(todayEgyptLocalDate)) return false;
     if (!Number.isSafeInteger(maxAgeDays) || maxAgeDays < 0 || maxAgeDays > 30) return false;
 
-    const [publishedYear, publishedMonth, publishedDay] = publishedOn.split("-").map(Number);
-    const [todayYear, todayMonth, todayDay] = todayEgyptLocalDate.split("-").map(Number);
+    const publishedYear = Number(publishedOn.slice(0, 4));
+    const publishedMonth = Number(publishedOn.slice(5, 7));
+    const publishedDay = Number(publishedOn.slice(8, 10));
+    const todayYear = Number(todayEgyptLocalDate.slice(0, 4));
+    const todayMonth = Number(todayEgyptLocalDate.slice(5, 7));
+    const todayDay = Number(todayEgyptLocalDate.slice(8, 10));
     const publishedMs = Date.UTC(publishedYear, publishedMonth - 1, publishedDay);
     const todayMs = Date.UTC(todayYear, todayMonth - 1, todayDay);
     const ageDays = (todayMs - publishedMs) / 86_400_000;
