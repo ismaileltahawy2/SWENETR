@@ -3709,3 +3709,14 @@ Audit details: `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
 
 Decision detail: docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md  
 Architecture queue: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md  
+
+
+### Owner clarification — registration-referral beneficiaries are chain-specific — 2026-11-07
+
+- [x] Owner confirmed the vertical registration-referral pool is distributed among the actual verified ancestors of the newly registered account: one account per level on that account's unique root-to-leaf ancestry chain.
+- [x] Excluded all other accounts at the same depth/level, siblings, cousins, and unrelated accounts; no level-wide or cohort distribution.
+- [x] Kept normalized geometric weights (2^(n-1):...:2:1) over only the verified chain beneficiaries. Missing, ambiguous, duplicated, or cyclic ancestry must fail closed; never substitute peers or invent recipients.
+- [x] Clarified that this changes beneficiary-set interpretation only; pool size, channel split, weights, rounding, historical versioning, customer exclusion, and payout gates remain unchanged.
+- [ ] Runtime/schema implementation remains blocked behind the already-recorded P0 Worker/D1 and migration acceptance and referral-chain identity dependencies. No code, migration, payout, reserve release, or deployment is claimed.
+
+Decision detail: docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md
