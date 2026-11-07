@@ -416,3 +416,13 @@ The detailed architecture and current implementation audit are in docs/P1-HORIZO
 ### Horizontal eligibility integration reconciliation — 2026-11-07
 
 Migrations 0162–0164 and the active commerce API now implement and persist the stockout/restock episode, three-entitlement-per-episode decision, immutable allocation snapshot, and settlement-preview eligible-merchant filter. TRIAGE-017 and TRIAGE-020 are closed for the current two-component referral path. This does not close TRIAGE-016: the active API still does not call the separate V3 three-path settlement planner/writer or load a distinct merchant registration ancestry. See docs/P1-HORIZONTAL-REFERRAL-CURRENT-INTEGRATION-AUDIT.md.
+
+
+### Latest horizontal entitlement and V3 preflight verification — 2026-11-07
+
+- The focused SQLite guard suite now exercises migrations 0163/0164: three distinct post-stockout entitlements, fourth ineligible decision with no sequence, stale concurrent count rejection with rollback, duplicate replay rejection, and fresh sequence after a new episode.
+- The suite exposed and fixed the migration 0164 route-intent column mismatch: `intent.session_id` was corrected to the schema's `intent.journey_id`.
+- The composed V3 accepted-order preflight tests now cover verified absence across all three paths, a valid customer vertical edge, a valid horizontal journey with final-executor exclusion, role mismatch, missing customer principal, and database failure.
+- V3 evidence-validator and pure-plan tests cover approved three-path provenance, rejection of accepted-preflight evidence as fulfilled proof, unverified holds, independent vertical/horizontal pool behavior, and no cross-mechanism transfer.
+- Exact test/source commits `5eb1f6456632d0d5a2ab936c18c67a6211286fc6`, `306a6e7f73c93186044cde88db464c52054f7fd7`, `e92d28a6637aaffc4547bbafed6a1ba187b33183`, and `91e9fde25b6e11ced6777c501f6f4021381207de` passed CircleCI.
+- These tests do not close TRIAGE-016: the V3 preflight remains read-only and the active commerce API still uses the legacy two-component settlement planner/writer. V3 evidence snapshot persistence, merchant/customer vertical integration, V3 line ledger, reserve accounting, and populated-D1 end-to-end acceptance remain open.
