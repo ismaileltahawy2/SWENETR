@@ -90,12 +90,14 @@ function buildGuard(adapter: ReturnType<typeof createDb>["adapter"]): BoundState
     orderId: "order-a", subjectId: "customer-leaf", role: "customer",
     edges: [{ id: "customer-edge-1", parent: "customer-root", child: "customer-leaf" }],
   });
-  return buildReferralV3RoleAncestryBatchGuard(adapter, {
+  const statement = buildReferralV3RoleAncestryBatchGuard(adapter, {
     orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",
     actorId: "actor", guardId: "guard-a",
     merchant: { role: "merchant", subjectId: "merchant-leaf", result: merchant },
     customer: { role: "customer", subjectId: "customer-leaf", result: customer },
-  }) as unknown as BoundStatement;
+  });
+  expect(statement).not.toBeNull();
+  return statement as unknown as BoundStatement;
 }
 
 function runGuard(sqlite: Database, statement: BoundStatement) {
