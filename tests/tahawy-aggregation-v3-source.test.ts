@@ -152,6 +152,25 @@ test("V3 vertical and horizontal reward lines can be claimed into the existing T
   }
 });
 
+test("V3 vertical merchant, vertical customer, and horizontal merchant reward subpaths are all claimable", () => {
+  for (const subpath of ["vertical_merchant", "vertical_customer", "horizontal_merchant"]) {
+    const db = database();
+    try {
+      seedV3Source(db, { subpath });
+      insertClaim(db);
+      expect(db.query(
+        "SELECT l.subpath,b.source_entitlement_type,b.amount_tahawy FROM commission_referral_v3_settlement_lines l JOIN tahawy_aggregation_book_entries b ON b.source_entitlement_id=l.id WHERE l.id='v3-line-horizontal-a'",
+      ).get()).toEqual({
+        subpath,
+        source_entitlement_type: "referral_v3_settlement_line",
+        amount_tahawy: "1250",
+      });
+    } finally {
+      db.close();
+    }
+  }
+});
+
 test("V3 aggregation claim rejects another account and altered source amounts", () => {
   for (const overrides of [
     { accountUserId: "recipient-b" },
