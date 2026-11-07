@@ -28,6 +28,8 @@ type AppEnv = {
   SWENETR_ADMIN_USER_ID?: string;
   // Dedicated owner-only identity for sensitive Budget Surplus inspection; fail closed when unset.
   SWENETR_OWNER_USER_ID?: string;
+  // Explicit opt-in for the V3 atomic fulfillment writer; absent/false keeps V2 live.
+  SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED?: string;
 };
 
 export function bindings(): AppEnv {
