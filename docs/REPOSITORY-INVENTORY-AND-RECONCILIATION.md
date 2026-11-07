@@ -511,3 +511,24 @@ This refresh supersedes the 2026-11-05 exact-head/check snapshot above for the P
 - #72's green check does not cure #70's failing prerequisite or the failed #60/#64/#66 layers. #69 and #66 are not mergeable at this refresh; #71 is explicitly superseded.
 
 **Disposition:** keep the current working branch isolated while selecting one canonical integration line. Do not merge, cherry-pick, retarget, rebase, force-push, rename, or delete branches/PRs until a reviewed migration-port plan resolves 0136 versus 0146/0147 and the competing 0150/0151 contracts. No GitHub workflow or PR state was changed by this audit.
+
+
+## Active-branch D1 migration filename/order audit — 2026-11-07
+
+The active branch contains six repeated numeric prefixes. These are **distinct migration filenames**, not duplicate D1 migration identities: Wrangler/D1 records the complete filename (without `.sql`) in `d1_migrations`, and applies the files in deterministic lexical filename order. The existing local D1 harness applies migrations twice, then checks that every checked-in numbered SQL filename appears in the local migration ledger. The latest verified CI run on commit `1b21d1589761df4eb6123093ca34974eb64e2181` passed the configured pipeline, including that local-only migration harness.
+
+| Prefix | Exact lexical application order | Dependency observation |
+|---|---|---|
+| 0116 | `0116_stockout_receiver_must_be_merchant.sql`; `0116_tahawy_aggregation_source_reservation.sql` | Separate stockout recipient guard and TAHAWY source-claim/release lock. |
+| 0117 | `0117_stockout_route_notification_status_guard.sql`; `0117_tahawy_claim_requires_fulfilled_order.sql` | Separate notification-state guard and fulfilled-order claim guard. |
+| 0118 | `0118_association_tahawy_floor_remainder_surplus.sql`; `0118_stockout_notification_identity_immutable.sql`; `0118_stockout_notifications_are_append_only.sql` | The two stockout notification migrations both initially create the same identity-trigger name with different bodies; `IF NOT EXISTS` means the first definition wins at this point. The following 0119 scope migration explicitly drops and recreates the trigger pair with the intended stockout-only scope. Preserve this exact sequence unless a new migration replaces it safely. |
+| 0119 | `0119_scope_notification_audit_guards.sql`; `0119_tahawy_aggregation_source_amount_required.sql` | Scope correction runs before the independent exact-source-amount guard. |
+| 0122 | `0122_association_requires_three_fulfilled_sales.sql`; `0122_referral_reserve_reclassification_ledger.sql` | Separate Association eligibility and referral-reserve schema additions. |
+| 0123 | `0123_referral_reserve_net_pool_conservation.sql`; `0123_stockout_route_requires_real_sales.sql` | Separate referral reserve conservation and stockout real-sales eligibility guards. |
+
+### Audit disposition
+
+- No filename collision exists in the current branch: all migration basenames are unique, and the local migration ledger checks full names. Repeated numeric prefixes alone are not grounds to renumber already-published migrations.
+- The 0118/0119 notification-trigger dependency is order-sensitive and has been explicitly recorded above. A future migration should use a new unique numeric prefix and should not rewrite these historical files.
+- The current branch includes migrations through 0136 and 0153–0160. Migrations 0137–0152 are not present on this branch; related candidates exist on the separate open PR stack described above. Their absence is not to be papered over by importing individual SQL files or renumbering without a reviewed dependency/port plan.
+- This is a source and CI-ledger audit. It is not a claim that production/remote D1 has been inspected, backed up, migrated, or accepted.
