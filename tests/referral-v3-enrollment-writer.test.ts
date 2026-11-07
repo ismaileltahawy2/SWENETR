@@ -190,3 +190,34 @@ test("database enrollment trigger rejects legacy referral materialization even w
     }
   }
 });
+
+
+test("V3 enrollment blocks a legacy referral reserve being moved into an enrolled allocation", () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(
+      "INSERT INTO orders(id,status,merchant_id,customer_user_id,canonical_product_id) SELECT 'order-b','accepted',merchant_id,customer_user_id,canonical_product_id FROM orders WHERE id='order-a'",
+    ).run();
+    sqlite.query(
+      "INSERT INTO commission_allocations SELECT 'allocation-b','order-b',status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256 FROM commission_allocations WHERE id='allocation-a'",
+    ).run();
+    sqlite.query("UPDATE commission_reserves SET allocation_id='allocation-b' WHERE allocation_id='allocation-a' AND bucket_key='referral'").run();
+    sqlite.query(`INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,
+      horizontal_eligibility_snapshot_sha256,idempotency_key
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "referral-v3-enrollment:allocation-a","allocation-a","order-a",POLICY,"EGP",
+      100,100,"1000","1000",TREE_RULE,HORIZONTAL_RULE,SNAPSHOT_SHA,
+      "referral-v3-enrollment:allocation-a",
+    );
+    expect(() => sqlite.query(
+      "UPDATE commission_reserves SET allocation_id='allocation-a' WHERE id='referral-reserve-a'",
+    ).run()).toThrow(/V3 enrollment keeps the legacy referral reserve locked/);
+    expect(sqlite.query("SELECT allocation_id,status FROM commission_reserves WHERE allocation_id='allocation-b' AND bucket_key='referral'").get())
+      .toEqual({ allocation_id: "allocation-b", status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
