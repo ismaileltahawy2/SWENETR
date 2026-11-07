@@ -21,7 +21,7 @@ export type CbeOfficialRatesSnapshot = {
 };
 
 export type CbeParseErrorCode =
-  | "invalid_input" | "response_too_large" | "wrong_series"
+  | "invalid_input" | "response_too_large" | "wrong_series" | "wrong_denomination"
   | "ambiguous_publication_date" | "invalid_publication_date" | "publication_date_mismatch"
   | "unexpected_table_count" | "unexpected_headers" | "unexpected_row_count"
   | "invalid_row_shape" | "unknown_currency" | "duplicate_currency"
@@ -133,6 +133,9 @@ export function parseCbeOfficialRatesPage(html: unknown): CbeOfficialRatesSnapsh
     || /Average\s+(?:Market|Client)\s+Rate/i.test(html)) {
     fail("wrong_series", "Response is not the CBE Official Exchange Rates series.");
   }
+  if (!/rates\s+and\s+prices\s+are\s+expressed\s+in\s+pounds/i.test(decodeHtmlText(html))) {
+    fail("wrong_denomination", "CBE page does not explicitly identify pound denomination.");
+  }
 
   const publishedOn = parsePublicationDates(html);
   const tables = [...html.matchAll(/<table\b[\s\S]*?<\/table>/gi)].map((match) => match[0]);
@@ -155,7 +158,9 @@ export function parseCbeOfficialRatesPage(html: unknown): CbeOfficialRatesSnapsh
   const rates = rows.slice(1).map((cells): CbeOfficialRate => {
     if (cells.length !== 3) fail("invalid_row_shape", "Each CBE currency row must have exactly three cells.");
     const [currencyName, buy, sell] = cells;
-    const currency = CURRENCY_BY_SOURCE_NAME[currencyName];
+    const currency = Object.prototype.hasOwnProperty.call(CURRENCY_BY_SOURCE_NAME, currencyName)
+      ? CURRENCY_BY_SOURCE_NAME[currencyName]
+      : undefined;
     if (!currency) fail("unknown_currency", "Unrecognized CBE currency label: " + currencyName + ".");
     if (seen.has(currency.code)) fail("duplicate_currency", "Duplicate CBE currency code: " + currency.code + ".");
     seen.add(currency.code);
