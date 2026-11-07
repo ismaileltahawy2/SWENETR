@@ -4424,3 +4424,15 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [x] Narrowed the SQL trigger test: it proves only that migration 0166 does not independently resolve JSON evidence IDs. It is not evidence that the application loaders accept fabricated IDs.
 - [ ] Close the remaining TOCTOU gap by revalidating the exact loader-produced source identities and digests inside the same atomic D1 fulfillment batch.
 - [ ] Add concurrency/source-mutation tests proving changed or deleted source facts abort the entire batch.
+
+
+### V3 evidence-loader and consistency review — 2026-11-07
+
+- [x] Reviewed the production vertical ancestry reader and confirmed it reads the order/principal, validates role at edge creation and currently, follows the complete verified chain, rejects cycles/depth overflow, and hashes canonical edge facts.
+- [x] Reviewed the production horizontal evidence reader and confirmed it binds the exact order/allocation to the route intent, journey, ordered hops, fulfilled event/evidence, canonical path snapshot, and persisted eligibility decisions; it recomputes route and eligibility digests.
+- [x] Reviewed the accepted-order preflight and pure preflight-vs-fulfilled consistency comparator. The comparison currently occurs in application code across separate reads.
+- [x] Corrected the earlier SQL-trigger finding: migration 0166 alone does not establish source provenance, but the application readers do. The outstanding issue is atomic revalidation against source mutation between reads and the fulfillment batch, not absence of application provenance checks.
+- [x] CircleCI `ci/circleci: verify` passed on current branch head `6464667eb8abd2449889aba9f6218780ddea0e6b`.
+- [ ] Extract pure SQL statement builders from the two current nested-batch writers without readback side effects.
+- [ ] Design batch-local source-fact revalidation for the loader-produced vertical edge chains and horizontal journey/eligibility records; every mismatch must raise a SQL error and abort the D1 batch, not merely produce zero inserted rows.
+- [ ] Test source mutation, deletion, duplicate identities, concurrency, idempotent retry, and rollback against the actual D1 adapter semantics before enabling the V3 path.
