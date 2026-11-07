@@ -22,7 +22,9 @@ function setup() {
     );
     CREATE TABLE stockout_route_order_intents(
       id TEXT PRIMARY KEY,order_id TEXT,route_id TEXT,journey_id TEXT,
-      terminal_hop_id TEXT,path_snapshot_sha256 TEXT
+      terminal_hop_id TEXT,path_snapshot_sha256 TEXT,original_product_id TEXT,
+      original_merchant_id TEXT,receiving_product_id TEXT,receiving_merchant_id TEXT,
+      canonical_product_id TEXT,manufacturing_year TEXT
     );
     CREATE TABLE stockout_route_fulfilled_evidence(
       id TEXT PRIMARY KEY,order_id TEXT,allocation_id TEXT,route_intent_id TEXT,
@@ -47,7 +49,8 @@ function setup() {
     INSERT INTO stockout_route_chain_sessions VALUES
       ('journey-1','order-1','fulfilled','route-1','hop-1','{"policyVersion":"v1"}','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     INSERT INTO stockout_route_order_intents VALUES
-      ('intent-1','order-1','route-1','journey-1','hop-1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+      ('intent-1','order-1','route-1','journey-1','hop-1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+       'origin-product','origin','receiver-product','receiver','canonical','2024');
     INSERT INTO stockout_route_fulfilled_evidence VALUES
       ('fulfilled-evidence-1','order-1','allocation-1','intent-1','route-1','journey-1','hop-1','aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     INSERT INTO stockout_route_chain_events VALUES
