@@ -1672,7 +1672,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   const db = requireDb();
   const existing = await db.prepare(
     "SELECT id,status FROM commission_referral_settlements WHERE order_id=?",
-  ).bind(data.orderId).first<{id:string;status:"preparing"|"committed"}>();
+  ).bind(data.orderId).first<{id:string;status:"preparing"|"committed";referral_tree_rule_version:RegistrationTreeRuleVersion}>();
   if (existing?.status === "preparing") {
     return { ok:false as const, reason:"settlement_incomplete" as const };
   }
@@ -1764,7 +1764,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     }
     const db = requireDb();
     const header = await db.prepare(
-      "SELECT id,status FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
+      "SELECT id,status,referral_tree_rule_version FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
     ).bind(data.orderId).first<{id:string;status:"preparing"|"committed"}>();
     if (!header) return { ok:false as const, reason:"settlement_not_found" as const };
     if (header.status !== "committed") return { ok:false as const, reason:"settlement_incomplete" as const };
@@ -1782,10 +1782,10 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
     }
 
     const [committedHeader,reserve,reclassifications,treeRewards,transactionRewards,surplus] = await Promise.all([
-      db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,status,committed_at
+      db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,status,committed_at,referral_tree_rule_version
         FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
           id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
-          currency:string;status:string;committed_at:string|null;
+          currency:string;status:string;committed_at:string|null;referral_tree_rule_version:RegistrationTreeRuleVersion;
         }>(),
       db.prepare(`SELECT id,amount_minor,reason,status FROM commission_reserves
         WHERE id=? AND allocation_id=? AND bucket_key='referral'`).bind(preview.reserveId,preview.allocationId).first<{
@@ -1796,10 +1796,10 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
           id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:string;
           destination_id:string;amount_minor:number;currency:string;
         }>(),
-      db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,status
+      db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,status,referral_tree_rule_version
         FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
           id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;
-          amount_minor:number;currency:string;status:string;
+          amount_minor:number;currency:string;status:string;referral_tree_rule_version:RegistrationTreeRuleVersion;
         }>(),
       db.prepare(`SELECT id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,status
         FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
@@ -1831,6 +1831,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
         id:committedHeader.id,allocationId:committedHeader.allocation_id,orderId:committedHeader.order_id,
         reserveId:committedHeader.reserve_id,idempotencyKey:committedHeader.idempotency_key,
         currency:committedHeader.currency,status:committedHeader.status,committedAt:committedHeader.committed_at,
+        referralTreeRuleVersion:committedHeader.referral_tree_rule_version,
         evidenceSha256:preview.evidenceSha256,
         referralChannelRuleVersion:preview.internal.source.referral_channel_rule_version,
       },
@@ -1868,6 +1869,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     journeySessionId: result.journeySessionId,
     evidenceSha256: result.evidenceSha256,
     preview: result.preview,
+    treeWeightingRuleVersion: result.internal.plan.treeWeightingRuleVersion,
     readOnly: true as const,
     settlementExecuted: false as const,
   };
