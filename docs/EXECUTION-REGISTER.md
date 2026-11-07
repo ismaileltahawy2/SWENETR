@@ -4299,3 +4299,10 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] SQLite tests cover accepted enrollment, exact retry, lost acknowledgement, fulfilled-order rejection, and bad snapshot-hash rejection.
 - [x] Exact branch head `de99dbbdc72d1c95b8cf99df843fd6fa828ca1aa` passed CircleCI `ci/circleci: verify`.
 - [ ] No live acceptance-path integration or V3 activation.
+
+### V3 settlement fixture and canonical decimal hardening — 2026-11-07
+
+- [x] Settlement-ledger test database applies migration 0167 in sequence and includes the legacy settlement/reclassification tables needed by the migration's insert guard.
+- [x] Added regression coverage rejecting leading-zero TAHAWY pool strings.
+- [x] Source-aware line idempotency keys now serialize their complete identity tuple without delimiter ambiguity.
+- [ ] CI for this exact fixture/key hardening is pending. Do not mark this increment tested until CircleCI reports success.
