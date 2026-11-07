@@ -22,12 +22,13 @@ import { buildReferralSettlementDestinations } from "../commerce/referral-settle
 import {
   REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
   resolveReferralChannelMinorShares,resolveReferralChannelTahawyShares,
+  resolveReferralMechanismPoolsV3Minor,resolveReferralMechanismPoolsV3Tahawy,
 } from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
-import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled } from "../commerce/referral-v3-fulfillment-batch-plan";
+import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -1379,8 +1380,59 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           baseTahawyAllocation.referralTreeTahawy,baseTahawyAllocation.transactionReferralTahawy,channelAvailability,
         ),
       };
-      const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
       const referralV3FulfillmentEnabled = isReferralV3FulfillmentEnabled(bindings().SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED);
+      let fulfillmentAllocation = allocation;
+      let fulfillmentTahawyAllocation = tahawyAllocation;
+      let referralV3Preflights: Awaited<ReturnType<typeof loadReferralV3FulfillmentPreflights>> | null = null;
+      if (referralV3FulfillmentEnabled && allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor > 0) {
+        if (!order.customer_user_id) {
+          return { ok:false as const, message:"لا يمكن تشغيل مسار V3 لهذا الطلب دون هوية عميل موثقة؛ لم تُنشأ قيود مالية." };
+        }
+        referralV3Preflights = await loadReferralV3FulfillmentPreflights(
+          db as never, order.id, user.id, order.customer_user_id,
+        );
+        const { merchantAncestry, customerAncestry, routePreflight } = referralV3Preflights;
+        if (!merchantAncestry.evidence.authoritativeComplete
+          || !customerAncestry.evidence.authoritativeComplete
+          || merchantAncestry.evidence.state === "unverified"
+          || customerAncestry.evidence.state === "unverified"
+          || routePreflight.evidence.state === "unverified"
+          || !routePreflight.evidence.authoritativeComplete) {
+          return { ok:false as const, message:"تعذر التحقق الكامل من مسارات الإحالة الرأسية والأفقية؛ أوقفنا إتمام الطلب دون إنشاء قيود مالية." };
+        }
+        const mechanismEvidence = {
+          verticalMerchant: merchantAncestry.evidence.state,
+          verticalCustomer: customerAncestry.evidence.state,
+          horizontalMerchant: routePreflight.evidence.state,
+        };
+        const v3MinorPools = resolveReferralMechanismPoolsV3Minor(
+          baseAllocation.referralTreeShareMinor,
+          baseAllocation.transactionReferralShareMinor,
+          mechanismEvidence,
+        );
+        const v3TahawyPools = resolveReferralMechanismPoolsV3Tahawy(
+          baseTahawyAllocation.referralTreeTahawy,
+          baseTahawyAllocation.transactionReferralTahawy,
+          mechanismEvidence,
+        );
+        fulfillmentAllocation = {
+          ...allocation,
+          referralTreeShareMinor: v3MinorPools.verticalPoolMinor,
+          transactionReferralShareMinor: v3MinorPools.horizontalPoolMinor,
+        };
+        fulfillmentTahawyAllocation = {
+          ...tahawyAllocation,
+          referralTreeTahawy: v3TahawyPools.verticalPoolTahawy,
+          transactionReferralTahawy: v3TahawyPools.horizontalPoolTahawy,
+        };
+        if (fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor
+          !== allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor
+          || fulfillmentTahawyAllocation.referralTreeTahawy + fulfillmentTahawyAllocation.transactionReferralTahawy
+            !== tahawyAllocation.referralTreeTahawy + tahawyAllocation.transactionReferralTahawy) {
+          return { ok:false as const, message:"تعذر الحفاظ على إجمالي مجمع الإحالة أثناء توزيع V3؛ لم تُنشأ قيود مالية." };
+        }
+      }
+      const referralShareMinor = fulfillmentAllocation.referralTreeShareMinor + fulfillmentAllocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
@@ -1403,11 +1455,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const allocationInsertSql = "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,referral_tree_rule_version,referral_channel_rule_version,horizontal_referral_rule_version,horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)";
       const allocationInsertValues = [
         allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,
-        allocation.commissionMinor,COMMISSION_RATE_RULE_VERSION,allocation.projectShareMinor,
-        referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,
-        allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),
-        tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),
-        tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),
+        fulfillmentAllocation.commissionMinor,COMMISSION_RATE_RULE_VERSION,fulfillmentAllocation.projectShareMinor,
+        referralShareMinor,fulfillmentAllocation.associationPoolMinor,fulfillmentAllocation.referralTreeShareMinor,
+        fulfillmentAllocation.transactionReferralShareMinor,fulfillmentTahawyAllocation.commissionTahawy.toString(),
+        fulfillmentTahawyAllocation.projectTahawy.toString(),fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
+        fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),fulfillmentTahawyAllocation.associationTahawy.toString(),
         TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.referral_tree_rule_version,
         REFERRAL_CHANNEL_RULE_VERSION_V2,channelAvailability.horizontalReferralRuleVersion,
         channelAvailability.horizontalReferralEligibilitySnapshotJson,
@@ -1438,10 +1490,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           ),
       );
       const componentAccrualStatements = [
-        ["project", tahawyAllocation.projectTahawy],
-        ["referral_tree", tahawyAllocation.referralTreeTahawy],
-        ["transaction_referral", tahawyAllocation.transactionReferralTahawy],
-        ["association", tahawyAllocation.associationTahawy],
+        ["project", fulfillmentTahawyAllocation.projectTahawy],
+        ["referral_tree", fulfillmentTahawyAllocation.referralTreeTahawy],
+        ["transaction_referral", fulfillmentTahawyAllocation.transactionReferralTahawy],
+        ["association", fulfillmentTahawyAllocation.associationTahawy],
       ].map(([componentKey, amountTahawy]) => db.prepare(
         "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) SELECT ?,?,?,?,?,?,?,'held',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)"
       ).bind(
@@ -1525,10 +1577,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           allocationId,
           currency: order.currency,
           treeWeightingRuleVersion: order.referral_tree_rule_version,
-          verticalSourcePoolMinor: allocation.referralTreeShareMinor,
-          horizontalSourcePoolMinor: allocation.transactionReferralShareMinor,
-          verticalSourcePoolTahawy: tahawyAllocation.referralTreeTahawy.toString(),
-          horizontalSourcePoolTahawy: tahawyAllocation.transactionReferralTahawy.toString(),
+          verticalSourcePoolMinor: fulfillmentAllocation.referralTreeShareMinor,
+          horizontalSourcePoolMinor: fulfillmentAllocation.transactionReferralShareMinor,
+          verticalSourcePoolTahawy: fulfillmentTahawyAllocation.referralTreeTahawy.toString(),
+          horizontalSourcePoolTahawy: fulfillmentTahawyAllocation.transactionReferralTahawy.toString(),
           horizontalReferralRuleVersion: channelAvailability.horizontalReferralRuleVersion,
           horizontalEligibilitySnapshotJson: channelAvailability.horizontalReferralEligibilitySnapshotJson!,
           horizontalEligibilitySnapshotSha256: channelAvailability.horizontalReferralEligibilitySnapshotSha256!,
@@ -1544,6 +1596,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           fulfilledEventId: routeFulfilledEventId,
           fulfilledEvidenceId: routeFulfilledEvidenceId,
           actorId: user.id,
+          preflights: referralV3Preflights!,
         });
         if (!v3Batch) {
           return { ok:false as const, message:"تعذر استكمال فحوص V3 المسبقة أو بناء أدلة التسوية الذرية؛ أوقفنا إتمام الطلب دون إنشاء قيود." };
