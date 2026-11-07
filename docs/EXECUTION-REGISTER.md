@@ -4202,5 +4202,6 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 
 - [x] Hardened V3 evidence validation for safe non-negative sales/stock counts, entitlement count range 0–3, episode/count consistency, decision identity, and entitlement-sequence integrity.
 - [x] Added an explicit missing-persisted-decision regression: a route participant with no matching eligibility row remains unverified and receives no beneficiary attribution.
-- [x] Exact code/test head `08e698552c35bce93d25df3d8ab085fc3e6e05f9` passed CircleCI `ci/circleci: verify`.
+- [x] Bound the allocation eligibility snapshot's canonical product identity to the exact fulfilled order, including empty-route snapshots; added regression coverage for a mismatched product snapshot.
+- [x] Exact code/test head `9319473f52af24f64420add7e1df999f4008dc41` passed CircleCI `ci/circleci: verify`.
 - [ ] Durable V3 evidence snapshots, source-origin transfer ledger, settlement writer, reserve reconciliation, populated disposable-D1 integration, and activation gates remain open.
