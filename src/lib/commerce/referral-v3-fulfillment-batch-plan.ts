@@ -10,7 +10,6 @@ import {
 } from "./referral-v3-role-ancestry-loader";
 import {
   loadReferralV3HorizontalMerchantPreflight,
-  type ReferralV3HorizontalMerchantPreflightResult,
 } from "./referral-v3-horizontal-merchant-preflight";
 import {
   buildReferralV3HorizontalMerchantEvidence,
