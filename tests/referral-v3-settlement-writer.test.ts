@@ -11,7 +11,7 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
 const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 
-function createDatabase(options: { omitEvidence?: boolean } = {}) {
+function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: boolean } = {}) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
@@ -70,7 +70,14 @@ function createDatabase(options: { omitEvidence?: boolean } = {}) {
       evidence: {
         verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
         verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
-        horizontalMerchant: absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
+        horizontalMerchant: options.horizontalPresent
+          ? {
+              state: "verified_present", orderId: "order-a", subjectId: "merchant-a",
+              source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+              evidenceIds: ["hm"], beneficiaryIds: ["merchant-b"],
+              snapshotDigest: "f".repeat(64), authoritativeComplete: true,
+            }
+          : absent("merchant-a", "stockout_route_chain_sessions.order_bound_fulfillment_evidence", "hm"),
       },
     });
     sqlite.query(`INSERT INTO commission_referral_v3_evidence_snapshots(
@@ -137,6 +144,57 @@ async function createPayload(treeWeightingRuleVersion = TREE_RULE) {
     },
   });
 }
+
+
+
+async function createTransferredPayload() {
+  return buildReferralV3SettlementPersistencePayload({
+    settlementId: "settlement-a", enrollmentId: "enrollment-a",
+    evidenceSnapshotId: "evidence-a", evidenceSnapshotSha256: "d".repeat(64),
+    reserveId: "reserve-a", allocationId: "allocation-a", orderId: "order-a",
+    currency: "EGP", policyVersion: POLICY, treeWeightingRuleVersion: TREE_RULE,
+    minorPools: { vertical: 100, horizontal: 100 },
+    tahawyPools: { vertical: 1000n, horizontal: 1000n },
+    minorPlan: {
+      ruleVersion: POLICY, orderId: "order-a", totalInputMinor: 200, totalAccountedMinor: 200,
+      poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 100 }],
+      lines: [
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountMinor: 150, depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", amountMinor: 50, depthFromRoot: null },
+      ],
+    },
+    tahawyPlan: {
+      ruleVersion: POLICY, orderId: "order-a", totalInputTahawy: "2000", totalAccountedTahawy: "2000",
+      poolTransfers: [{ sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "1000" }],
+      lines: [
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-b", disposition: "reward", amountTahawy: "1500", depthFromRoot: null },
+        { mechanism: "horizontal", subpath: "horizontal_merchant", recipientId: "merchant-c", disposition: "reward", amountTahawy: "500", depthFromRoot: null },
+      ],
+    },
+  });
+}
+
+test("V3 writer persists transferred pools with independent minor and TAHAWY line boundaries", async () => {
+  const sqlite = createDatabase({ horizontalPresent: true });
+  try {
+    const payload = await createTransferredPayload();
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), payload);
+    expect(result).toEqual({ ok: true, repeated: false, lineCount: 4, transferCount: 1 });
+    const lines = sqlite.query(`SELECT source_mechanism_minor,source_mechanism_tahawy,amount_minor,amount_tahawy
+      FROM commission_referral_v3_settlement_lines ORDER BY id`).all() as Array<{
+        source_mechanism_minor: string; source_mechanism_tahawy: string;
+        amount_minor: number; amount_tahawy: string;
+      }>;
+    expect(lines.reduce((sum, line) => sum + line.amount_minor, 0)).toBe(200);
+    expect(lines.reduce((sum, line) => sum + BigInt(line.amount_tahawy), 0n)).toBe(2000n);
+    expect(lines.filter((line) => line.source_mechanism_minor === "vertical")
+      .reduce((sum, line) => sum + line.amount_minor, 0)).toBe(100);
+    expect(lines.filter((line) => line.source_mechanism_tahawy === "vertical")
+      .reduce((sum, line) => sum + BigInt(line.amount_tahawy), 0n)).toBe(1000n);
+  } finally {
+    sqlite.close();
+  }
+});
 
 test("V3 writer atomically persists source-conserved plan and reads back exact committed facts", async () => {
   const sqlite = createDatabase();
