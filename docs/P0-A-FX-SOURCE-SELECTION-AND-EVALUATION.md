@@ -464,3 +464,8 @@ This diagnostic does not constitute a production parser or fixture-backed unit t
 ### Correction to prior live-table validation claim — 2026-11-07
 
 A source-level review discovered an over-escaped regex in the first diagnostic table-extraction helper. Consequently, prior green CircleCI statuses do not establish successful raw-table extraction or row-level validation; that earlier conclusion is withdrawn. The regex and UTF-8 byte cap are fixed on diagnostic commit `9578a10fcca8fd65d78792b088b0ccfc7f55f9f0`, with the decoded response-text hash field corrected on `eddafd7a7534c33813b566547b9fc448a0ea5ee8`. Exact-head CI is pending. Do not treat the table parser gate as passed until the corrected diagnostic has a green exact-head status and its artifact is reviewed.
+
+
+### Corrected extractor exact-head result — 2026-11-07
+
+The corrected diagnostic commit `eddafd7a7534c33813b566547b9fc448a0ea5ee8` passed exact-head CircleCI. The fixed extractor captured the live official table fragment and the diagnostic runner's strict assertions passed: one table, exact three-column header, 18 reviewed unique currency rows, four decimal places, positive Buy/Sell values, exact integer Buy ≤ Sell, explicit publication date, and JPY-100 scale. The bounded HTML fragment and parsed summary were stored as CI artifacts. The artifacts have not yet been independently inspected byte-for-byte; therefore this is live diagnostic validation, not a pinned fixture-backed production parser test. The earlier over-escaped extractor result remains invalidated.
