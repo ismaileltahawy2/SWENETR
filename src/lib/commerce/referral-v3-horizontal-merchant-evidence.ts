@@ -298,6 +298,7 @@ type HorizontalEligibilitySnapshot = {
 async function loadPersistedEligibility(
   db: ReferralV3HorizontalMerchantDb, orderId: string, allocationId: string,
   executingMerchantId: string,
+  expectedCanonicalProductId: string | null,
   participants: readonly { merchantId: string; hopIndex: number; routeHopId: string; canonicalProductId: string }[],
 ): Promise<{ snapshotSha256: string; evidenceIds: string[]; eligibleRecipientIds: string[] } | null> {
   const allocations = await db.prepare(
@@ -317,8 +318,8 @@ async function loadPersistedEligibility(
   catch { return null; }
   if (snapshot.policyVersion !== HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION
     || snapshot.executingMerchantId !== executingMerchantId
+    || snapshot.canonicalProductId !== expectedCanonicalProductId
     || !Array.isArray(snapshot.decisions) || snapshot.decisions.length !== participants.length
-    || (participants.length > 0 && snapshot.canonicalProductId !== participants[0].canonicalProductId)
     || (participants.length === 0 && snapshot.decisions.length !== 0)) return null;
   const result = await db.prepare(`
     SELECT decision.*,hop.hop_index FROM horizontal_referral_eligibility_decisions decision
@@ -474,7 +475,9 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       if (rows.length !== 1 || first.fulfilledEventCount !== 0 || first.fulfilledEventId !== null
         || first.journeyId !== null || first.intentId !== null || first.fulfilledEvidenceId !== null
         || first.hopId !== null) return unverifiedResult();
-      const eligibility = await loadPersistedEligibility(db, orderId, allocationId, executingMerchantId, []);
+      const eligibility = await loadPersistedEligibility(
+        db, orderId, allocationId, executingMerchantId, first.orderCanonicalProductId, [],
+      );
       if (!eligibility) return unverifiedResult();
       return buildReferralV3HorizontalMerchantEvidence({
         state: "verified_absent",
@@ -545,6 +548,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
 
     const routeReferrers = deriveHorizontalRouteReferrers(hops);
     const eligibility = await loadPersistedEligibility(db, orderId, allocationId, executingMerchantId,
+      first.orderCanonicalProductId,
       routeReferrers.map((referrer) => {
         const hop = hops[referrer.hopIndex - 1];
         if (!hop) throw new TypeError("horizontal eligibility participant is missing its route hop");
