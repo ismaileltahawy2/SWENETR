@@ -3691,3 +3691,21 @@ No payout, reserve release, production data, migration, or deployment was change
 Audit details: `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
 
 - [x] Tightened the CBE diagnostic acceptance condition: the final redirected host must be exactly `www.cbe.org.eg`; third-party redirect destinations fail the probe.
+
+
+### Owner decision — normalized registration-referral tree weighting — 2026-11-07
+
+- [x] Owner confirmed method 1: normalize the complete pool assigned to each eligible vertical ancestry subpath across its verified root-to-leaf beneficiaries, using weights 2^(n-1):...:2:1. Two levels = 2:1; three levels = 4:2:1.
+- [x] Defined integer apportionment: floor exact rational shares, distribute remaining minor/TAHAWY units by largest fractional remainder, break equal remainders root-to-leaf, and conserve the complete input pool.
+- [x] Corrected the payable example: 5.00 EGP / 500 piastres across three levels becomes 286/143/71 piastres = 2.86/1.43/0.71 EGP. Decimal fractional shares are not payable amounts.
+- [x] Recorded the owner decision and change-impact constraints in docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md and added the ordered P1 change to docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md.
+- [x] Confirmed the target branch has inverse ascending 1:2:4 weighting in the main live-currency/TAHAWY splitter and repeats ascending 2^index weighting in the V3 minor-unit/TAHAWY planner. Existing tests encode the legacy direction.
+- [x] Confirmed migrations 0155–0157 version the referral-channel rule only; migration 0066's edge-level referral_tree_edges.rule_version is not an order/allocation/reward weighting snapshot. No dedicated tree-weighting version is stamped on orders at placement.
+- [x] Rechecked prior exact-head CI status for b2198e9194e57da38fe062f67d5bba7ea43580a4: ci/circleci: verify = success.
+- [ ] **Implementation remains OPEN / P1:** do not flip the splitter in place. Add a distinct immutable order-level weighting version at placement, preserve legacy 1:2:4 interpretation for existing orders and committed/held settlement evidence, copy version to allocation/reward, and make preview/materialization/replay/read-back select by persisted version.
+- [ ] Complete populated migration tests for existing orders, allocations, held rewards and committed settlements; verify accepted pre-deployment orders fulfilled after rollout retain the legacy version; verify new 2:1/4:2:1 and TAHAWY parity, deterministic remainders, retries, reversals, conservation, and fail-closed unknown versions.
+- [ ] Keep this P1 change behind active P0 Worker/D1 and migration acceptance and the preceding referral-chain identity dependency. No payout, reserve release, production D1 mutation, merge, or deployment is authorized.
+- [ ] Keep the separate three-entitlement same-product stockout compensation rule open; the route-attempt cap and Association eligibility do not implement that compensation.
+
+Decision detail: docs/REFERRAL-TREE-WEIGHTING-OWNER-DECISION.md  
+Architecture queue: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md  
