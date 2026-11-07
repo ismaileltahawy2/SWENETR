@@ -76,42 +76,43 @@ function validateRecipients(
 }
 
 function rewardLinesMinor(
-  mechanism: "vertical" | "horizontal",
-  subpath: ReferralV3Subpath,
+  subpath: "vertical_merchant" | "vertical_customer",
   recipients: readonly ReferralV3Recipient[],
   amount: bigint,
   treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3SettlementLine[] {
   if (amount === 0n) return [];
-  if (subpath.startsWith("vertical_")) {
-    const shares = distributeRegistrationReferralPool(
-      amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
-    ).shares;
-    return shares.map((share, index) => ({
-      mechanism,
-      subpath,
-      recipientId: recipients[index].id,
-      disposition: "reward",
-      amountMinor: Number(share.amount),
-      depthFromRoot: recipients[index].depthFromRoot!,
-    }));
-  }
+  const shares = distributeRegistrationReferralPool(
+    amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
+  ).shares;
+  return shares.map((share, index) => ({
+    mechanism: "vertical",
+    subpath,
+    recipientId: recipients[index].id,
+    disposition: "reward",
+    amountMinor: Number(share.amount),
+    depthFromRoot: recipients[index].depthFromRoot!,
+  }));
+}
 
-  // Horizontal transaction referrals are strictly equal-share. Do not give an
-  // indivisible remainder to the first merchant; retain it in this component.
+function equalHorizontalRewardLinesMinor(
+  recipients: readonly ReferralV3Recipient[],
+  amount: bigint,
+): ReferralV3SettlementLine[] {
+  if (amount === 0n) return [];
   const each = amount / BigInt(recipients.length);
   const remainder = amount % BigInt(recipients.length);
   const rewards: ReferralV3SettlementLine[] = recipients.map((recipient) => ({
-    mechanism,
-    subpath,
+    mechanism: "horizontal",
+    subpath: "horizontal_merchant",
     recipientId: recipient.id,
-    disposition: "reward" as const,
+    disposition: "reward",
     amountMinor: Number(each),
     depthFromRoot: null,
   }));
   if (remainder > 0n) {
     rewards.push({
-      mechanism,
+      mechanism: "horizontal",
       subpath: null,
       recipientId: null,
       disposition: "budget_surplus",
@@ -132,34 +133,35 @@ type ReferralV3TahawyLine = {
 };
 
 function rewardLinesTahawy(
-  mechanism: "vertical" | "horizontal",
-  subpath: ReferralV3Subpath,
+  subpath: "vertical_merchant" | "vertical_customer",
   recipients: readonly ReferralV3Recipient[],
   amount: bigint,
   treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3TahawyLine[] {
   if (amount === 0n) return [];
-  if (subpath.startsWith("vertical_")) {
-    const shares = distributeRegistrationReferralPool(
-      amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
-    ).shares;
-    return shares.map((share, index) => ({
-      mechanism,
-      subpath,
-      recipientId: recipients[index].id,
-      disposition: "reward",
-      amountTahawy: share.amount.toString(),
-      depthFromRoot: recipients[index].depthFromRoot!,
-    }));
-  }
+  const shares = distributeRegistrationReferralPool(
+    amount, recipients.map((recipient) => recipient.id), treeWeightingRuleVersion,
+  ).shares;
+  return shares.map((share, index) => ({
+    mechanism: "vertical",
+    subpath,
+    recipientId: recipients[index].id,
+    disposition: "reward",
+    amountTahawy: share.amount.toString(),
+    depthFromRoot: recipients[index].depthFromRoot!,
+  }));
+}
 
-  // TAHAWY uses exact integer division as well; the remainder is not assigned
-  // to an arbitrary route participant.
+function equalHorizontalRewardLinesTahawy(
+  recipients: readonly ReferralV3Recipient[],
+  amount: bigint,
+): ReferralV3TahawyLine[] {
+  if (amount === 0n) return [];
   const each = amount / BigInt(recipients.length);
   const remainder = amount % BigInt(recipients.length);
   const rewards: ReferralV3TahawyLine[] = recipients.map((recipient) => ({
-    mechanism,
-    subpath,
+    mechanism: "horizontal",
+    subpath: "horizontal_merchant",
     recipientId: recipient.id,
     disposition: "reward",
     amountTahawy: each.toString(),
@@ -167,7 +169,7 @@ function rewardLinesTahawy(
   }));
   if (remainder > 0n) {
     rewards.push({
-      mechanism,
+      mechanism: "horizontal",
       subpath: null,
       recipientId: null,
       disposition: "budget_surplus",
@@ -193,8 +195,8 @@ function planVerticalMinor(
   if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null }];
   if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: shares.surplusMinor, depthFromRoot: null }];
   return [
-    ...rewardLinesMinor("vertical", "vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), treeWeightingRuleVersion),
-    ...rewardLinesMinor("vertical", "vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), treeWeightingRuleVersion),
+    ...rewardLinesMinor("vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), treeWeightingRuleVersion),
+    ...rewardLinesMinor("vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), treeWeightingRuleVersion),
   ];
 }
 
@@ -202,12 +204,11 @@ function planHorizontalMerchantMinor(
   pool: number,
   evidence: ReferralV3OrderEvidence["horizontalMerchant"],
   recipients: readonly ReferralV3Recipient[],
-  treeWeightingRuleVersion: RegistrationTreeRuleVersion,
 ): ReferralV3SettlementLine[] {
   validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
   if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: pool, depthFromRoot: null }];
   if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: pool, depthFromRoot: null }];
-  return rewardLinesMinor("horizontal", "horizontal_merchant", recipients, BigInt(pool), treeWeightingRuleVersion);
+  return equalHorizontalRewardLinesMinor(recipients, BigInt(pool));
 }
 
 /** V3 has two vertical subpaths and exactly one horizontal subpath: merchant reroute only. */
@@ -224,7 +225,7 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   const lines = [
     ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
-    ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients, input.treeWeightingRuleVersion),
+    ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
   ];
   const totalAccountedMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
   const totalInputMinor = input.verticalPoolMinor + input.horizontalPoolMinor;
@@ -269,8 +270,8 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     : vertical.surplusTahawy > 0n
       ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
       : [
-          ...rewardLinesTahawy("vertical", "vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, input.treeWeightingRuleVersion),
-          ...rewardLinesTahawy("vertical", "vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, input.treeWeightingRuleVersion),
+          ...rewardLinesTahawy("vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, input.treeWeightingRuleVersion),
+          ...rewardLinesTahawy("vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, input.treeWeightingRuleVersion),
         ];
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
@@ -278,7 +279,7 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
     : horizontalEvidence.state === "verified_absent"
       ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
-      : rewardLinesTahawy("horizontal", "horizontal_merchant", input.horizontalMerchantRecipients, input.horizontalPoolTahawy, input.treeWeightingRuleVersion);
+      : equalHorizontalRewardLinesTahawy(input.horizontalMerchantRecipients, input.horizontalPoolTahawy);
   const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
   const totalAccounted = lines.reduce((sum, line) => sum + BigInt(String(line.amountTahawy ?? 0)), 0n);
