@@ -67,6 +67,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
   evidence: ReferralV3Evidence;
   recipientIdsInJourneyOrder: string[];
   journeyId: string | null;
+  pathSnapshotSha256: string | null;
 } {
   const identityValid = [input.orderId, input.allocationId, input.executingMerchantId]
     .every((value) => typeof value === "string" && value.length > 0 && value.trim() === value);
@@ -83,6 +84,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
       },
       recipientIdsInJourneyOrder: [],
       journeyId: null,
+      pathSnapshotSha256: null,
     };
   }
   if (input.state === "verified_absent") {
@@ -207,6 +209,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
       },
       recipientIdsInJourneyOrder: [],
       journeyId: input.journeyId,
+      pathSnapshotSha256: input.pathSnapshotSha256,
     };
   }
   return {
@@ -218,6 +221,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
     },
     recipientIdsInJourneyOrder: eligibleReferrers.map((item) => item.merchantId),
     journeyId: input.journeyId,
+    pathSnapshotSha256: input.pathSnapshotSha256,
   };
 }
 
@@ -385,6 +389,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
   evidence: ReferralV3Evidence;
   recipientIdsInJourneyOrder: string[];
   journeyId: string | null;
+  pathSnapshotSha256: string | null;
 }> {
   const queryEvidenceId = `stockout-route-query:${orderId}:${allocationId}`;
   const unverifiedResult = () => buildReferralV3HorizontalMerchantEvidence({
