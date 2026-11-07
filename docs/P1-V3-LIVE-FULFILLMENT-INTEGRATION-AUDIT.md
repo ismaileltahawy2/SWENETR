@@ -394,3 +394,8 @@ The allocation INSERT is intentionally still supplied by the fulfillment caller 
 ### Malformed composer input fail-closed handling — 2026-11-07
 
 The atomic composer now rejects a null/non-object runtime input before destructuring it, returning `null` rather than throwing. Added a regression test for the null-input boundary. This is defensive validation only; no statement order, live handler, financial behavior, or activation state changed.
+
+
+### Revalidation of immutable row invariants at composition boundary — 2026-11-07
+
+The composer now independently rechecks enrollment policy version, ISO-style currency code, non-negative safe-integer source pools and their safe sum, canonical non-negative TAHAWY integer strings, supported registration-tree rule versions, and the horizontal eligibility rule version. It also requires non-empty merchant/customer identities and snapshot JSON on the evidence row. This closes a mutation gap where a caller could alter both an expected row and its bind array after plan creation while retaining matching values. Added regression coverage for a negative source pool with matching mutated bind value. Database/source guards remain mandatory; this validation does not replace them.
