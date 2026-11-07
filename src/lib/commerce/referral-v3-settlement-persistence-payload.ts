@@ -4,6 +4,7 @@ import {
   type ReferralV3SourceAwareLine,
 } from "./referral-v3-source-attribution";
 import type { ReferralV3SettlementLine } from "./referral-v3-settlement-plan";
+import { REGISTRATION_TREE_RULE_V1, REGISTRATION_TREE_RULE_V2 } from "./registration-referral-weighting";
 
 type TahawyPlanLine = {
   mechanism: ReferralV3Mechanism;
@@ -104,8 +105,11 @@ export async function buildReferralV3SettlementPersistencePayload(input: {
     || input.minorPlan.orderId !== input.orderId || input.tahawyPlan.orderId !== input.orderId
     || input.minorPlan.totalInputMinor !== input.minorPlan.totalAccountedMinor
     || input.tahawyPlan.totalInputTahawy !== input.tahawyPlan.totalAccountedTahawy
+    || (input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V1
+      && input.treeWeightingRuleVersion !== REGISTRATION_TREE_RULE_V2)
     || input.minorPlan.totalInputMinor !== input.minorPools.vertical + input.minorPools.horizontal
-    || BigInt(input.tahawyPlan.totalInputTahawy) !== input.tahawyPools.vertical + input.tahawyPools.horizontal) {
+    || BigInt(input.tahawyPlan.totalInputTahawy) !== input.tahawyPools.vertical + input.tahawyPools.horizontal
+    || input.minorPlan.totalInputMinor !== input.minorPools.vertical + input.minorPools.horizontal) {
     throw new TypeError("V3 persistence payload inputs are not bound to one conserved order plan");
   }
   if (input.minorPlan.poolTransfers.length > 1 || input.tahawyPlan.poolTransfers.length > 1) {
