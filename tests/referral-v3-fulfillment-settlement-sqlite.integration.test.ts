@@ -120,6 +120,7 @@ function createDatabase() {
   `);
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
+  sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
   return sqlite;
 }
 
@@ -633,16 +634,17 @@ test("V3 atomic fulfillment composer and settlement orchestrator execute as one 
       },
       enrollment,
       preTransitionStatements: [
-        statement(
-          "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
-          ["reserve-a", "allocation-a", "referral", 150, "held_for_review", "reserved"],
-        ),
         ...componentStatements,
       ],
       fulfillmentTransition: statement(
         "UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'",
       ),
-      postTransitionStatements: [],
+      postTransitionStatements: [
+        statement(
+          "INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)",
+          ["reserve-a", "allocation-a", "referral", 150, "held_for_review", "reserved"],
+        ),
+      ],
       evidenceSnapshot,
       batchGuards: {
         verticalAncestry: ancestryGuard!,
