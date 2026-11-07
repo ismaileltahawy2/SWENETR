@@ -169,3 +169,73 @@ test("V3 fulfillment settlement orchestrator persists one verified absent-path p
     sqlite.close();
   }
 });
+
+test("V3 fulfillment settlement keeps transferred pools held when the remaining evidence path is unverified", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer')").run();
+    sqlite.query(`
+      INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
+      VALUES ('order-a','accepted','merchant-a','customer-a','product-a',NULL)
+    `).run();
+    const eligibilitySnapshot = JSON.stringify({
+      policyVersion: HORIZONTAL_RULE,
+      canonicalProductId: null,
+      executingMerchantId: "merchant-a",
+      decisions: [],
+    });
+    const eligibilityDigest = await sha256(eligibilitySnapshot);
+    sqlite.query(`
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES ('allocation-a','order-a','pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,100,50,150,'1000','500',?,?,?)
+    `).run(TREE_RULE, HORIZONTAL_RULE, eligibilitySnapshot, eligibilityDigest);
+    sqlite.query(`
+      INSERT INTO commission_reserves(id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES ('reserve-a','allocation-a','referral',150,'held_for_review','reserved')
+    `).run();
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_policy_enrollments(
+        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        tree_weighting_rule_version,horizontal_referral_rule_version,
+        horizontal_eligibility_snapshot_sha256,idempotency_key
+      ) VALUES ('referral-v3-enrollment:allocation-a','allocation-a','order-a',?,'EGP',
+        100,50,'1000','500',?,?,?,'referral-v3-enrollment:allocation-a')
+    `).run(POLICY, TREE_RULE, HORIZONTAL_RULE, eligibilityDigest);
+    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-a'").run();
+
+    // Simulate an unavailable authoritative vertical ancestry source. The loader
+    // must preserve that path as unverified, not reinterpret it as verified absence.
+    sqlite.exec("DROP TABLE referral_tree_edges");
+
+    const result = await prepareReferralV3FulfillmentSettlement(
+      createD1Adapter(sqlite) as never,
+      "order-a",
+      "allocation-a",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("Expected unresolved evidence to persist as held V3 lines");
+    expect(result.transferCount).toBe(1);
+    expect(result.lineCount).toBeGreaterThan(0);
+    expect(sqlite.query("SELECT source_mechanism,destination_mechanism,amount_minor,amount_tahawy FROM commission_referral_v3_pool_transfers WHERE settlement_id='referral-v3-settlement:allocation-a'").get())
+      .toEqual({
+        source_mechanism: "horizontal",
+        destination_mechanism: "vertical",
+        amount_minor: 50,
+        amount_tahawy: "500",
+      });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition='held' AND disposition_reason='evidence_unverified'").get())
+      .toEqual({ count: result.lineCount });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines WHERE disposition IN ('reward','budget_surplus')").get())
+      .toEqual({ count: 0 });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
