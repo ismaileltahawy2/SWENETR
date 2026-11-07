@@ -4224,3 +4224,11 @@ The earlier 2026-11-05 four-subpath note above is retained as historical context
 - [x] Added migration tests for valid enrollment/evidence persistence, immutability, retroactive-enrollment rejection, source-pool/hash mismatch, horizontal-customer injection, and malformed unverified evidence.
 - [x] Exact migration/test head `2a6721647c05e75c0589aa2becd5d2f0d218d4dc` passed CircleCI `ci/circleci: verify`, including the full migration-chain dependency inventory.
 - [ ] No live writer creates V3 enrollment yet. V3 pool-transfer ledger, settlement lines, atomic fulfillment integration, reserve reconciliation, populated D1 end-to-end settlement, and payout gates remain open.
+
+### Additive V3 settlement-plan ledger — 2026-11-07
+
+- [x] Migration 0167 adds V3 settlement headers bound to enrollment/evidence snapshots, explicit pool-transfer records, and immutable settlement-plan lines.
+- [x] Commit guard enforces exact minor-unit conservation independently for the original vertical and horizontal source pools; append-only/update guards protect headers, transfers, and lines.
+- [x] TAHAWY is stored as decimal text, without SQLite 64-bit integer casts. Exact TAHAWY conservation remains an application-writer acceptance requirement.
+- [x] Full migration-chain inventory and settlement-ledger behavior tests passed CircleCI on exact test head `15637fb7f4ae8fd629da8fa1410245d7ea28026f`.
+- [ ] Still open: source-origin-aware pure-plan projection, production writer, atomic D1 batch, exact BigInt TAHAWY verification/readback, reserve linkage/reclassification, populated D1 retry/concurrency/rollback tests, and explicit activation. Live fulfillment remains V2.
