@@ -253,3 +253,18 @@ test("a present V3 horizontal preflight binds the complete journey and excludes 
   expect(result.horizontalMerchant.evidence.beneficiaryIds).not.toContain("merchant-executor");
   expect(result.horizontalMerchant.pathSnapshotSha256).toMatch(/^[0-9a-f]{64}$/);
 });
+
+
+test("a same-role verified customer ancestry is retained as its own vertical path", async () => {
+  const result = await loadReferralV3FulfillmentPreflight(
+    createPreflightDb({ edgeForRole: "customer" }),
+    "order-accepted",
+  );
+
+  expect(result.status).toBe("resolved");
+  if (result.status !== "resolved") throw new Error("expected resolved preflight");
+  expect(result.verticalMerchant.evidence.state).toBe("verified_absent");
+  expect(result.verticalCustomer?.evidence.state).toBe("verified_present");
+  expect(result.verticalCustomer?.beneficiaryIdsRootToLeaf).toEqual(["parent-user"]);
+  expect(result.horizontalMerchant.evidence.state).toBe("verified_absent");
+});
