@@ -127,7 +127,7 @@ test("fulfilled order evidence composes authoritative absence across all three V
 
   expect(result.status).toBe("resolved");
   if (result.status !== "resolved") throw new Error("expected resolved V3 evidence");
-  expect(result.snapshot.ruleVersion).toBe("referral-channel-v3-independent-mechanisms");
+  expect(result.snapshot.ruleVersion).toBe("referral-channel-v3-sole-available-mechanism-transfer");
   expect(result.snapshot.evidence.verticalMerchant.state).toBe("verified_absent");
   expect(result.snapshot.evidence.verticalCustomer.state).toBe("verified_absent");
   expect(result.snapshot.evidence.horizontalMerchant.state).toBe("verified_absent");
