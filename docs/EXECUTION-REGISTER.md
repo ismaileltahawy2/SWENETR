@@ -4503,3 +4503,11 @@ This is an architecture/source audit only; the live V3 fulfillment path remains 
 - [ ] Keep the production V3 binding unconfigured/default-off; no activation, reserve release, or payout until hosted evidence and explicit release approval.
 
 **Evidence boundary:** the V3 production server-function branch is now covered through the built local Worker and disposable local D1. It has not been exercised against hosted/production D1.
+
+### Synchronized V3 fulfillment race through local Worker RPC — 2026-11-08
+
+- [x] Added a configurable pre-read barrier to the isolated Worker test adapter while preserving the existing V2 race target by default.
+- [x] Forced two V3 opt-in `updateOrderStatus` RPC requests to observe the same accepted order before proceeding.
+- [x] Verified exactly one successful terminal transition and one controlled rejection; persisted state contains one allocation/enrollment/evidence snapshot/reserve/four component accruals/audit event, original 5/5 source pools, and no legacy V2 referral materialization or partial duplicate writes.
+- [x] CircleCI `ci/circleci: verify` passed on exact source head `81ac31577f4a9d2388e6f55d0186e16c92ab9f0a`.
+- [ ] Hosted D1 concurrency/transaction isolation remains open; the test above uses the disposable local D1 emulator only.
