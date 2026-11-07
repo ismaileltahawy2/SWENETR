@@ -275,3 +275,12 @@ A second focused inspection of the complete `updateOrderStatus` fulfillment bran
 - [ ] These plans are not yet called by `updateOrderStatus`. The SQLite transaction test demonstrates local SQLite composition/rollback only; it does not prove the deployed D1 adapter's batch behavior, source-provenance revalidation, or concurrent fulfillment serialization. V3 remains inactive and no financial behavior was changed.
 
 **Next boundary:** refactor the live fulfillment statement builder to hoist the route evidence/event and eligibility-decision IDs once, then construct and validate a fulfilled snapshot bound to those exact IDs. Only after a batch-local source-fact guard can prove the preflight's vertical chains and horizontal journey are unchanged should these plans be appended to the existing D1 batch.
+
+
+### Stable IDs in the live fulfillment statement plan — 2026-11-07 18:47 UTC
+
+- [x] Hoisted the stockout fulfilled-evidence row ID and journey fulfilled-event row ID before statement construction, then reused those exact IDs in their existing INSERT statements.
+- [x] Hoisted each horizontal eligibility-decision row ID alongside its decision and reused the ID when building the existing INSERT statement.
+- [x] The SQL text, bind order, idempotency keys, statement ordering, and V2 fulfillment decisions are otherwise unchanged. This is identity preparation only; it does not enroll an allocation or persist a V3 snapshot.
+- [x] CircleCI `ci/circleci: verify` passed for exact source head `bc803482cea7685184cbddb520c59dc6d7679406`.
+- [ ] The live batch still lacks V3 source-fact revalidation and a mandatory snapshot guard. Hoisted IDs alone do not close the TOCTOU gap and do not authorize V3 activation.
