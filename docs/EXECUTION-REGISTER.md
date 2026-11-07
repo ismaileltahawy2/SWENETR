@@ -3806,3 +3806,11 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [ ] Raw table artifact has not been independently inspected/pinned in the repository. Parser is not wired into a production product-display path.
 - [ ] Freshness maximum age/weekend/holiday behavior remains undecided; parser only verifies the source's two explicit date labels match. No display conversion, cache, provider, or financial FX use is active.
 
+
+
+### CBE publication-date freshness primitive — 2026-11-07
+
+- [x] Added `src/lib/commerce/cbe-official-rates-freshness.ts` with explicit `publishedOn`, Egypt-local `today`, and mandatory `maxAgeDays` inputs; validates Gregorian date-only values, rejects future dates, and enforces the exact age boundary.
+- [x] Added focused tests for in-window dates, exact boundary, future/impossible dates, and invalid thresholds. Full CircleCI passed on exact commit `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`.
+- [ ] No default freshness threshold is selected. Weekend/official-holiday treatment is not inferred. The helper is not wired into any customer-facing provider or product display.
+
