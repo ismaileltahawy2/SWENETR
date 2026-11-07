@@ -1,0 +1,113 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import {
+  buildReferralV3TerminalInvariantBatchGuard,
+} from "../src/lib/commerce/referral-v3-terminal-invariant-batch-guard";
+
+function createDb() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec(`
+    CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT NOT NULL,merchant_id TEXT NOT NULL,customer_user_id TEXT NOT NULL);
+    CREATE TABLE commission_allocations(
+      id TEXT PRIMARY KEY,order_id TEXT NOT NULL,status TEXT NOT NULL,currency TEXT NOT NULL,
+      referral_tree_share_minor INTEGER NOT NULL,transaction_referral_share_minor INTEGER NOT NULL,
+      referral_share_minor INTEGER NOT NULL,referral_tree_share_tahawy TEXT NOT NULL,
+      transaction_referral_share_tahawy TEXT NOT NULL,referral_tree_rule_version TEXT NOT NULL,
+      horizontal_referral_rule_version TEXT NOT NULL,horizontal_referral_eligibility_snapshot_sha256 TEXT NOT NULL
+    );
+    CREATE TABLE commission_referral_v3_policy_enrollments(
+      id TEXT PRIMARY KEY,allocation_id TEXT NOT NULL,order_id TEXT NOT NULL,policy_version TEXT NOT NULL,
+      currency TEXT NOT NULL,vertical_source_pool_minor INTEGER NOT NULL,horizontal_source_pool_minor INTEGER NOT NULL,
+      vertical_source_pool_tahawy TEXT NOT NULL,horizontal_source_pool_tahawy TEXT NOT NULL,
+      tree_weighting_rule_version TEXT NOT NULL,horizontal_referral_rule_version TEXT NOT NULL,
+      horizontal_eligibility_snapshot_sha256 TEXT NOT NULL,idempotency_key TEXT NOT NULL
+    );
+    CREATE TABLE commission_referral_v3_evidence_snapshots(
+      id TEXT PRIMARY KEY,enrollment_id TEXT NOT NULL,allocation_id TEXT NOT NULL,order_id TEXT NOT NULL,
+      merchant_id TEXT NOT NULL,customer_user_id TEXT NOT NULL,policy_version TEXT NOT NULL,
+      snapshot_json TEXT NOT NULL,snapshot_sha256 TEXT NOT NULL,idempotency_key TEXT NOT NULL
+    );
+    CREATE TABLE commission_reserves(
+      id TEXT PRIMARY KEY,allocation_id TEXT NOT NULL,bucket_key TEXT NOT NULL,
+      amount_minor INTEGER NOT NULL,reason TEXT NOT NULL,status TEXT NOT NULL
+    );
+    CREATE TABLE commission_referral_v3_settlements(allocation_id TEXT NOT NULL);
+    CREATE TABLE commission_referral_settlements(allocation_id TEXT NOT NULL);
+    CREATE TABLE commission_reserve_reclassifications(allocation_id TEXT NOT NULL);
+    CREATE TABLE referral_tree_rewards(allocation_id TEXT NOT NULL);
+    CREATE TABLE transaction_referral_rewards(allocation_id TEXT NOT NULL);
+    CREATE TABLE budget_surplus_entries(allocation_id TEXT NOT NULL,bucket_key TEXT NOT NULL);
+    CREATE TABLE budget_surplus_tahawy_entries(allocation_id TEXT NOT NULL,component_key TEXT NOT NULL);
+    CREATE TABLE order_events(id TEXT PRIMARY KEY,order_id TEXT NOT NULL,event_type TEXT NOT NULL,note TEXT NOT NULL,actor_user_id TEXT NOT NULL);
+    INSERT INTO orders VALUES('order-1','fulfilled','merchant-1','customer-1');
+    INSERT INTO commission_allocations VALUES(
+      'allocation-1','order-1','pending','USD',100,200,300,'1000','2000',
+      'registration-tree-v2-parent-double-child','horizontal-referral-eligibility-v1','${"a".repeat(64)}'
+    );
+    INSERT INTO commission_referral_v3_policy_enrollments VALUES(
+      'referral-v3-enrollment:allocation-1','allocation-1','order-1',
+      'referral-channel-v3-sole-available-mechanism-transfer','USD',100,200,'1000','2000',
+      'registration-tree-v2-parent-double-child','horizontal-referral-eligibility-v1','${"a".repeat(64)}',
+      'referral-v3-enrollment:allocation-1'
+    );
+    INSERT INTO commission_referral_v3_evidence_snapshots VALUES(
+      'referral-v3-evidence:allocation-1','referral-v3-enrollment:allocation-1','allocation-1','order-1',
+      'merchant-1','customer-1','referral-channel-v3-sole-available-mechanism-transfer',
+      '{"ruleVersion":"referral-channel-v3-sole-available-mechanism-transfer","orderId":"order-1","merchantId":"merchant-1","customerId":"customer-1","evidence":{"verticalMerchant":{},"verticalCustomer":{},"horizontalMerchant":{}}}',
+      '${"b".repeat(64)}','referral-v3-evidence:allocation-1'
+    );
+    INSERT INTO commission_reserves VALUES('reserve-1','allocation-1','referral',300,'held_for_review','reserved');
+  `);
+  const adapter = {
+    prepare(sql: string) {
+      return { bind(...values: unknown[]) { return { sql, values }; } };
+    },
+  };
+  return { sqlite, adapter };
+}
+
+type BoundStatement = { sql: string; values: unknown[] };
+const input = {
+  orderId: "order-1",
+  allocationId: "allocation-1",
+  enrollmentId: "referral-v3-enrollment:allocation-1",
+  evidenceSnapshotId: "referral-v3-evidence:allocation-1",
+  merchantId: "merchant-1",
+  customerId: "customer-1",
+  guardId: "guard-1",
+  actorId: "admin-1",
+};
+
+test("V3 terminal invariant guard accepts exact fulfilled enrollment, evidence, and held referral reserve", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    sqlite.query(statement.sql).run(...statement.values);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 terminal invariant guard aborts when the referral reserve is not held", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec("UPDATE commission_reserves SET status='released' WHERE id='reserve-1'");
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    expect(() => sqlite.query(statement.sql).run(...statement.values)).toThrow();
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("V3 terminal invariant guard rejects cross-allocation identity before SQL construction", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    expect(buildReferralV3TerminalInvariantBatchGuard(adapter, {
+      ...input,
+      enrollmentId: "referral-v3-enrollment:another-allocation",
+    })).toBeNull();
+  } finally {
+    sqlite.close();
+  }
+});
