@@ -135,7 +135,26 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
    OR EXISTS (
      SELECT 1 FROM commission_referral_v3_pool_transfers t
      WHERE t.settlement_id=NEW.id
-       AND t.amount_minor > CASE t.source_mechanism WHEN 'vertical' THEN NEW.vertical_source_pool_minor ELSE NEW.horizontal_source_pool_minor END
+       AND (
+         t.amount_minor > CASE t.source_mechanism WHEN 'vertical' THEN NEW.vertical_source_pool_minor ELSE NEW.horizontal_source_pool_minor END
+         OR COALESCE((
+           SELECT SUM(line.amount_minor) FROM commission_referral_v3_settlement_lines line
+           WHERE line.settlement_id=NEW.id
+             AND line.source_mechanism=t.source_mechanism
+             AND line.effective_mechanism=t.destination_mechanism
+         ),0)<>t.amount_minor
+       )
+   )
+   OR EXISTS (
+     SELECT 1 FROM commission_referral_v3_settlement_lines line
+     WHERE line.settlement_id=NEW.id
+       AND line.source_mechanism<>line.effective_mechanism
+       AND NOT EXISTS (
+         SELECT 1 FROM commission_referral_v3_pool_transfers t
+         WHERE t.settlement_id=NEW.id
+           AND t.source_mechanism=line.source_mechanism
+           AND t.destination_mechanism=line.effective_mechanism
+       )
    )
  )
 BEGIN SELECT RAISE(ABORT,'V3 settlement commit requires exact minor-unit source-pool conservation and valid transfer amounts; TAHAWY exact conservation is verified by the writer before commit'); END;
