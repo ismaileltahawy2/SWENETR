@@ -1,6 +1,6 @@
 # Referral V3 persistence and settlement schema
 
-Status: design-only; not an executable migration. Owner approval of the three-path policy is recorded separately. No V3 writer, replay, settlement, reserve reclassification, payout, or production activation is authorized by this document.
+Status: design-only; not an executable migration. The owner-approved V3 policy version is `referral-channel-v3-sole-available-mechanism-transfer` (2026-11-07). The pure planner implements the broad-mechanism transfer rule, but the V3 writer, replay, settlement, reserve reclassification, payout, and production activation remain unauthorized.
 
 ## 1. Immutable policy boundary
 
@@ -18,7 +18,7 @@ The commission split remains `commission-split-v2-50-20-20-10` and the rate rema
 - `transaction_referral_share_minor` and `transaction_referral_share_tahawy` = the complete horizontal merchant mechanism pool (20% of total commission).
 - `referral_share_minor` remains the aggregate of those two pools (40% of total commission).
 
-This preserves the immutable allocation's 50/20/20/10 arithmetic and the existing aggregate 40% referral envelope. The channel V3 policy determines attribution inside the two independent pools; it does not change the commission rate or top-level split.
+This preserves the immutable allocation's 50/20/20/10 arithmetic and the existing aggregate 40% referral envelope. These columns are the two original source pools, not permanently isolated payout pools: after authoritative evidence is resolved, V3 may transfer the absent mechanism's 20%-of-referral-share pool to the sole remaining mechanism. This does not change the commission rate or top-level split.
 
 ## 2. Required append-only evidence snapshot
 
@@ -45,10 +45,14 @@ No update or delete is permitted. A replay must compare the exact canonical snap
 
 ## 3. V3 settlement-line ledger
 
-Create an append-only `commission_referral_v3_settlement_lines` table. Each line is bound to the V3 evidence snapshot and contains:
+Create an append-only `commission_referral_v3_pool_transfers` table and `commission_referral_v3_settlement_lines` table. A transfer row is bound to the V3 evidence snapshot and contains the original source mechanism (`vertical` or `horizontal`), destination mechanism, exact transferred amount, verified-absence evidence reference, rule version, deterministic key, and idempotency key. It is append-only and unique per allocation/source/destination. A transfer is allowed only when the source mechanism is authoritatively absent and the destination is not authoritatively absent. Unverified is never a transfer trigger.
+
+Each settlement line is bound to the V3 evidence snapshot and contains:
 
 - allocation ID, order ID, evidence snapshot ID and digest;
-- mechanism: `vertical` or `horizontal`;
+- destination mechanism: `vertical` or `horizontal`;
+- source mechanism: `vertical` or `horizontal`; for an untransferred pool these are identical, and for a transferred pool they identify the original allocation component and receiving mechanism;
+- optional pool-transfer row ID when source and destination mechanisms differ;
 - subpath: `vertical_merchant`, `vertical_customer`, or `horizontal_merchant` only;
 - disposition: `reward`, `budget_surplus`, or `held`;
 - recipient ID for reward lines only; null for surplus/held lines;
@@ -58,12 +62,11 @@ Create an append-only `commission_referral_v3_settlement_lines` table. Each line
 
 CHECK constraints must enforce the mechanism/subpath pairing, prohibit customer-horizontal lines, require positive reward amounts and valid recipients, and prohibit recipient IDs on held/surplus lines. Use integer minor units and decimal-string/bigint handling for TAHAWY; never coerce TAHAWY through JavaScript Number.
 
-The pure planner's conservation contract is applied independently to each mechanism:
+The pure planner conserves the complete 40% referral envelope (20% of total commission) across the two original source pools, any approved transfer, rewards, Budget Surplus, and held amounts. The V3 settlement ledger must preserve source-pool provenance and destination mechanism separately; a transfer must never erase which original allocation component funded a reward or held amount.
 
-- vertical merchant + vertical customer rewards + vertical surplus + vertical held = vertical 20% pool;
-- horizontal merchant rewards + horizontal surplus + horizontal held = horizontal 20% pool.
+Owner-approved broad-mechanism rule: vertical registration (merchant + customer subpaths) and horizontal transaction referral each start with half of the referral envelope. If vertical is authoritatively absent and horizontal is not absent, the complete vertical source pool transfers to horizontal. If horizontal is authoritatively absent and vertical is not absent, the complete horizontal source pool transfers to vertical. If both are authoritatively absent, each original source pool remains separately identifiable in Budget Surplus. Unverified is not absence: the unverified mechanism's amount is held; if the opposite mechanism is authoritatively absent, that absent pool transfers to the remaining unverified mechanism and is held there. If both are unverified, both original pools remain held.
 
-Within the vertical pool, two verified-present paths split 10%/10%; if one path is authoritatively absent, the other gets the full vertical 20%; if both are authoritatively absent, the vertical pool goes to Budget Surplus; any unverified path holds the entire vertical pool. The horizontal pool goes only to verified prior merchant-route participants, equally; verified route absence sends it to Budget Surplus; unverified route evidence holds it. No value crosses between vertical and horizontal mechanisms.
+Within the effective vertical mechanism, two verified-present registration subpaths split its effective pool equally; if one is authoritatively absent, the other receives the complete effective vertical pool; if both are authoritatively absent, that effective vertical pool goes to Budget Surplus; any unverified vertical subpath holds the complete effective vertical pool. The effective horizontal mechanism pays only verified eligible prior merchant-route participants equally; verified route absence sends its effective pool to Budget Surplus; unverified route evidence holds it.
 
 ## 4. V3 settlement and reclassification
 
@@ -80,7 +83,7 @@ Add V3-specific settlement and reclassification tables:
 
 Map vertical merchant and vertical customer reward lines to the existing referral-tree reward ledger only after its attribution schema can preserve the path, role, evidence snapshot, and recipient identity. Map horizontal merchant reward lines to the transaction-referral reward ledger only after it can preserve the persisted journey/hop attribution. If either existing destination table cannot store and enforce those facts without ambiguity, add a V3-specific destination ledger and retain the legacy destination tables for V1/V2. Do not overload an existing table with implicit semantics.
 
-Commit guard must reconcile each mechanism independently against the immutable V3 settlement-line plan. Reward and Budget Surplus reclassifications must match their destination rows exactly. Held lines remain in the reserve and must be included in the conservation equation; they are not treated as paid, payable, or reclassified. A committed V3 settlement must never make a held amount spendable.
+Commit guard must reconcile each original source mechanism independently: source-pool amount = transfer-out + reward/surplus/held lines funded by that source. It must also reconcile each destination mechanism: effective destination pool = original destination pool + transfer-in, and equals all reward/surplus/held lines assigned to that destination. Reward and Budget Surplus reclassifications must match their destination rows exactly. Held lines remain in the reserve and must be included in both source and destination conservation equations; they are not treated as paid, payable, or reclassified. A committed V3 settlement must never make a held amount spendable.
 
 The reserve-balance view and all aggregate cap triggers must become version-aware. V1/V2 calculations and replay remain byte-for-byte semantically stable. V3 balances must include only V3 reclassifications for V3 rows, and V1/V2 rows must continue to use their original ledger. No cross-version aggregation or reclassification is allowed.
 
@@ -122,8 +125,8 @@ Build a populated disposable SQLite/D1-compatible database from the complete mig
 5. V3 insert accepts only V3 with the immutable 50/20/20/10 and 250bp snapshots;
 6. V3 rejects horizontal-customer evidence/lines and every unverified-as-absent downgrade;
 7. all three V3 evidence sources are bound to the exact fulfilled order and principals;
-8. vertical 1:2:4… weights and horizontal equal splits conserve each pool including indivisible minor-unit remainders;
-9. each mechanism's reward + surplus + held totals exactly equal its source pool in both minor units and TAHAWY;
+8. vertical 1:2:4… weights and horizontal equal splits conserve each effective destination pool including indivisible minor-unit remainders;
+9. every original source pool reconciles to transfer-out plus all lines funded by that source, and every destination pool reconciles to original pool plus transfer-in, in both minor units and TAHAWY;
 10. reserve reclassification cannot exceed either mechanism cap or the aggregate reserve;
 11. duplicate/replayed writes are idempotent and cannot create duplicate rewards or release held funds;
 12. no payout, payable status, production migration, historical restatement, or deployment is enabled by the schema work.
@@ -229,3 +232,19 @@ Added `src/lib/commerce/referral-v3-fulfilled-order-evidence.ts`. It binds one f
 Added `tests/referral-v3-fulfilled-order-evidence.test.ts` covering three-path verified absence, merchant role mismatch, missing customer principal, allocation mismatch, and horizontal evidence read failure. Exact code/test commit `6aa9659abc2accd27e1b9e8468111c24b8edf76b` passed CircleCI.
 
 The reader is not called by the active commerce API. It does not persist the V3 evidence snapshot or activate V3 settlement.
+
+
+## 8. Owner-approved broad-mechanism transfer amendment — 2026-11-07
+
+The earlier design statement that vertical and horizontal pools never cross is superseded. The owner explicitly approved transferring the absent broad mechanism's pool to the sole remaining mechanism. The implementation must therefore persist the transfer as a first-class, immutable accounting fact rather than merely increasing a destination amount.
+
+Required source/destination reconciliation example when vertical is absent and horizontal is present:
+- original vertical source pool = transfer-out to horizontal;
+- original horizontal source pool = horizontal-origin allocation;
+- effective horizontal destination pool = original horizontal + transfer-in from vertical;
+- horizontal rewards + horizontal surplus + horizontal held = effective horizontal destination pool;
+- no amount may be counted twice between source and destination equations.
+
+The reverse direction is symmetric. If both mechanisms are absent, each source pool remains separately identified in Budget Surplus. If a mechanism is unverified, its amount remains held; a transfer into that mechanism also remains held until its evidence is resolved. The pure planner currently enforces total-envelope conservation and effective destination allocation; source-origin line attribution and durable transfer rows are a mandatory pre-writer design/implementation gate.
+
+The current active fulfillment API remains on V2. Do not add V3 allocation version acceptance or write a V3 settlement row until the source-origin transfer ledger, role-at-creation provenance, populated disposable-D1 acceptance, immutable replay, reserve read-back, and all V1/V2 compatibility checks pass.
