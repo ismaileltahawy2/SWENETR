@@ -16,7 +16,7 @@ const cleanIdentity = (value: unknown): value is string =>
 export function buildReferralV3AtomicFulfillmentBatch(
   db: ReferralV3AtomicFulfillmentPlanDb,
   input: {
-    allocationInsert: { statement: D1Statement; expected: { id: string; order_id: string } };
+    allocationInsert: { sql: string; values: readonly unknown[]; expected: { id: string; order_id: string } };
     enrollment: ReferralV3EnrollmentInsertPlan;
     preTransitionStatements: readonly D1Statement[];
     fulfillmentTransition: D1Statement;
@@ -32,8 +32,12 @@ export function buildReferralV3AtomicFulfillmentBatch(
 ): D1Statement[] | null {
   const { allocationInsert, enrollment, preTransitionStatements,
     fulfillmentTransition, postTransitionStatements, evidenceSnapshot, batchGuards } = input;
-  if (!allocationInsert?.statement || !cleanIdentity(allocationInsert.expected?.id)
-    || !cleanIdentity(allocationInsert.expected?.order_id) || !fulfillmentTransition
+  if (!cleanIdentity(allocationInsert?.sql) || !Array.isArray(allocationInsert.values)
+    || !cleanIdentity(allocationInsert.expected?.id)
+    || !cleanIdentity(allocationInsert.expected?.order_id)
+    || allocationInsert.values[0] !== allocationInsert.expected.id
+    || allocationInsert.values[1] !== allocationInsert.expected.order_id
+    || !fulfillmentTransition
     || !Array.isArray(preTransitionStatements) || !Array.isArray(postTransitionStatements)
     || !batchGuards?.verticalAncestry || !batchGuards.horizontalRoute
     || !batchGuards.horizontalEligibility || !batchGuards.terminalInvariant
@@ -54,7 +58,7 @@ export function buildReferralV3AtomicFulfillmentBatch(
   const enrollmentStatement = db.prepare(enrollment.sql).bind(...enrollment.values);
   const evidenceStatement = db.prepare(evidenceSnapshot.sql).bind(...evidenceSnapshot.values);
   return [
-    allocationInsert.statement,
+    db.prepare(allocationInsert.sql).bind(...allocationInsert.values),
     enrollmentStatement,
     ...preTransitionStatements,
     fulfillmentTransition,
