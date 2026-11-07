@@ -72,7 +72,7 @@ Minor-unit and TAHAWY values are independent units. The schema permits one unit'
 
 Added pure projection helpers for minor-unit and TAHAWY plan lines. When one mechanism's pool is transferred, each effective destination line is split deterministically: the destination's original pool is attributed first, then the transferred source pool. Minor-unit attribution uses safe integers; TAHAWY attribution uses BigInt and canonical decimal strings independently, so the two ledgers may have different split boundaries. Both helpers fail closed unless every original source pool is exactly conserved. Migration 0167 now stores separate `source_mechanism_minor` and `source_mechanism_tahawy` columns so one currency's line origin is never inferred from the other.
 
-This is pure attribution logic and schema only. The live writer still must cross-join the independently attributed amount segments into immutable line rows, verify exact TAHAWY sums, and commit/read back atomically.
+The payload builder and writer now materialize the independently attributed native/transfer segments without duplicating either unit, verify exact TAHAWY source-pool totals, and commit/read back the complete plan atomically. The remaining integration gap is the live fulfillment transaction.
 
 
 ### Deterministic V3 persistence payload builder — 2026-11-07
