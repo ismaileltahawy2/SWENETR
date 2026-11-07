@@ -128,3 +128,10 @@ It exposes a version-required exact bigint allocator, a safe-integer minor-curre
 Tests cover the historical and approved vectors, the 500-minor-unit v2 result `286/143/71`, one/two/three-recipient chains, exact TAHAWY conservation, empty-chain behavior, and fail-closed inputs.
 
 **This is intentionally an isolated primitive only.** Existing production callers and the V3 planner have not been switched to it. No order snapshot, allocation snapshot, reward writer, settlement reader, migration, payout, or historical row has changed. The old splitter remains the active behavior until the complete immutable version propagation and populated migration checks are ready. The CircleCI result for the implementation commit is pending at the time of this note.
+
+
+## 10. Legacy splitter compatibility refactor — 2026-11-07
+
+The existing `distributeReferralTreePool` and `distributeReferralTreePoolTahawy` exports now delegate to the new versioned primitive with the explicit historical v1 identifier. This centralizes the arithmetic while preserving the currently active root-to-leaf `1:2:4` result for all existing callers. The horizontal transaction-referral equal-share implementation remains separate and unchanged.
+
+This is a compatibility refactor, not activation of the approved v2 rule. No current production caller selects v2 yet. The V3 planner still contains its own inline weighting logic and remains a separate required integration target; it must receive a persisted version explicitly rather than silently defaulting to v1 or v2. Exact-head CircleCI validation for this refactor is pending at the time of this note.
