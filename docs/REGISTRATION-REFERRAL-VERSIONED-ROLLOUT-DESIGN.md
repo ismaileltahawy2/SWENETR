@@ -135,3 +135,17 @@ Tests cover the historical and approved vectors, the 500-minor-unit v2 result `2
 The existing `distributeReferralTreePool` and `distributeReferralTreePoolTahawy` exports now delegate to the new versioned primitive with the explicit historical v1 identifier. This centralizes the arithmetic while preserving the currently active root-to-leaf `1:2:4` result for all existing callers. The horizontal transaction-referral equal-share implementation remains separate and unchanged.
 
 This is a compatibility refactor, not activation of the approved v2 rule. No current production caller selects v2 yet. The V3 planner still contains its own inline weighting logic and remains a separate required integration target; it must receive a persisted version explicitly rather than silently defaulting to v1 or v2. Exact-head CircleCI validation for this refactor is pending at the time of this note.
+
+
+## 11. V3 planner version binding — 2026-11-07
+
+The V3 pure settlement planner now requires an explicit `treeWeightingRuleVersion` input for both minor-currency and TAHAWY planning. It rejects missing/unknown values at runtime, returns the selected version in its plan, and delegates each vertical merchant/customer ancestry subpath to the shared versioned registration-tree allocator. The two vertical subpath pools remain separate and are weighted independently. The horizontal merchant-only route remains equal-share and does not use geometric weights.
+
+Added `tests/referral-v3-settlement-plan.test.ts` covering:
+- v2 4:2:1 across both independent vertical subpaths;
+- v1 1:2:4 historical compatibility;
+- equal horizontal shares, independent from tree weights;
+- exact TAHAWY amounts and pool conservation;
+- rejection of an unknown weighting version.
+
+This is still planner-level version binding only. The V3 planner has not been connected to a database writer, and no order/allocation/reward row currently persists this version. It is not evidence that V3 is the active settlement path. Exact-head CI is pending until the latest commit is checked.
