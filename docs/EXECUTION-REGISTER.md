@@ -4028,3 +4028,14 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Verified a role-mismatched historical edge remains unverified; missing customer principal and D1 read failure do not become verified absence.
 - [x] Exact branch head `28edb0025133e6e569007ac5c7eb5e4db34eebae` passed CircleCI.
 - [ ] The preflight remains read-only and is not connected to the active fulfillment writer. No V3 evidence snapshot, line ledger, reserve release, payout, production migration, merge, or deployment.
+
+
+### Horizontal entitlement database-guard acceptance — 2026-11-07
+
+- [x] Added `tests/horizontal-referral-eligibility-ledger-guards.test.ts` to exercise migrations 0163/0164 in an isolated SQLite fixture.
+- [x] Verified the first three episode sequences are accepted; the fourth decision is ineligible and receives no sequence.
+- [x] Verified a stale competing count fails at the database guard and rolls back its order transition.
+- [x] Verified duplicate replay cannot create a second decision and a new stockout episode restarts at sequence 1.
+- [x] Corrected migration 0164's stale `intent.session_id` reference to the actual `intent.journey_id` column.
+- [x] Exact branch head `5eb1f6456632d0d5a2ab936c18c67a6211286fc6` passed CircleCI.
+- [ ] Still required: full migration-chain populated disposable D1 integration, Worker-level replay/concurrency tests, and the separate V3 financial ledger/reserve integration.
