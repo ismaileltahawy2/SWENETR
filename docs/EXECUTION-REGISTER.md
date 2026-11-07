@@ -3758,3 +3758,13 @@ Test: `tests/referral-ancestry-resolver.test.ts`
 - [ ] Detailed report publication-date candidates, cache validators, response headers, and body hash were not independently inspected. The probe does not parse rates and reports `parserValidated: false`; publication freshness, exact row/table structure, quote values/units, and deterministic parser tests remain open.
 - [ ] Production Cloudflare Worker egress and runtime conversion remain unverified/disabled. Original-price-only fallback remains mandatory until date/row/parser validation passes.
 
+
+
+### CBE rendered table and publication-date recheck — 2026-11-07
+
+- [x] Re-read the exact official CBE Official Exchange Rates page through a rendered-page extraction. The visible publication date and last-updated label are both 05 Nov 2026; the table shows Currency/Buy/Sell, 18 currency rows, and JPY explicitly quoted per 100 units.
+- [x] Recorded the 18 source labels, pound denomination statement, JPY-100 scale, and date observation in the CBE access/source-evaluation documents. The rendered extraction is normalized semantic HTML, not the raw origin body; it is not mislabeled as a raw Worker parser fixture.
+- [x] CircleCI `ci/circleci: verify` passed for active-branch documentation commit `9ed075875d57f0b5e08038f20e4c6c459fce0ee9`.
+- [ ] No owner-approved freshness maximum/holiday rule exists yet. The 05 Nov publication is two calendar days old at the 07 Nov audit, but the page observation alone does not create a serving rule.
+- [ ] Raw Worker body excerpt, deterministic table parser, 18-row completeness/uniqueness checks, numeric precision, JPY-100 normalization, malformed/missing/unknown-row rejection, and stale-date fail-closed tests remain open. Until then, original-price-only display remains mandatory.
+
