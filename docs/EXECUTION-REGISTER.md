@@ -4039,3 +4039,11 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [x] Corrected migration 0164's stale `intent.session_id` reference to the actual `intent.journey_id` column.
 - [x] Exact branch head `5eb1f6456632d0d5a2ab936c18c67a6211286fc6` passed CircleCI.
 - [ ] Still required: full migration-chain populated disposable D1 integration, Worker-level replay/concurrency tests, and the separate V3 financial ledger/reserve integration.
+
+
+### V3 preflight present-path tests — 2026-11-07
+
+- [x] Extended `tests/referral-v3-fulfillment-preflight.test.ts` to cover a valid same-role customer ancestry edge and a valid persisted horizontal route journey.
+- [x] Verified the customer beneficiary remains in `vertical_customer`, the horizontal path includes only the prior merchant, and the executing merchant is excluded.
+- [x] Exact head `306a6e7f73c93186044cde88db464c52054f7fd7` passed CircleCI after a later exact-SHA status refresh; initial failure poll had no accessible log, so no root cause is inferred.
+- [ ] Preflight remains read-only; V3 evidence persistence and active writer integration are still pending.
