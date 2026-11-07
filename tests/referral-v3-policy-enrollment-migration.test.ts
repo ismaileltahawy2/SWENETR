@@ -207,11 +207,11 @@ test("V3 settlement ledger commits only when each original mechanism pool is con
       'referral-v3-transfer:settlement-a:vertical')`).run();
 
     db.query(`INSERT INTO commission_referral_v3_settlement_lines(
-      id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,
+      id,settlement_id,source_mechanism_minor,source_mechanism_tahawy,effective_mechanism,subpath,recipient_id,disposition,disposition_reason,
       amount_minor,amount_tahawy,depth_from_root,idempotency_key
     ) VALUES
-      ('line-v','settlement-a','vertical','vertical','horizontal','horizontal_merchant','merchant-b','reward',100,'1000',NULL,'line:vertical'),
-      ('line-h','settlement-a','horizontal','horizontal','horizontal','horizontal_merchant','merchant-b','reward',100,'1000',NULL,'line:horizontal')
+      ('line-v','settlement-a','vertical','vertical','horizontal','horizontal_merchant','merchant-b','reward','eligible_beneficiary',100,'1000',NULL,'line:vertical'),
+      ('line-h','settlement-a','horizontal','horizontal','horizontal','horizontal_merchant','merchant-b','reward','eligible_beneficiary',100,'1000',NULL,'line:horizontal')
     `).run();
 
     expect(() => db.query(
