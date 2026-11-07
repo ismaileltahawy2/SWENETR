@@ -26,6 +26,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     ["merchant-b", "merchant"],
     ["merchant-c", "merchant"],
     ["merchant-d", "merchant"],
+    ["merchant-e", "merchant"],
   ] as const) {
     db.query(
       `INSERT INTO users
@@ -110,6 +111,21 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     "receiver-product-d",
     "merchant-d",
     "Receiver D",
+    100,
+    4,
+    "active",
+    "canonical-1",
+  );
+
+  db.query(
+    `INSERT INTO products
+      (id, owner_id, title, price_minor, stock, status,
+       canonical_product_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    "receiver-product-e",
+    "merchant-e",
+    "Receiver E",
     100,
     4,
     "active",
@@ -2384,6 +2400,103 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-append-second'",
     ).get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("a customer journey permits the initial route plus exactly three appended transfers", () => {
+  const db = createDatabase();
+  try {
+    const sales = [
+      ["merchant-b", "receiver-product"],
+      ["merchant-c", "receiver-product-c"],
+      ["merchant-d", "receiver-product-d"],
+    ] as const;
+    for (const [merchantId, productId] of sales) {
+      for (let index = 1; index <= 3; index += 1) {
+        const orderId = `journey-${merchantId}-sale-${index}`;
+        db.query(`
+          INSERT INTO orders
+            (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+             quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+             canonical_product_id,idempotency_key,status)
+          VALUES (?,?,?,'Journey sale','01000000000','Test',1,100,100,100,
+            'EGP','canonical-1',?,'accepted')
+        `).run(orderId, productId, merchantId, `${orderId}-key`);
+        db.query(`
+          INSERT INTO commission_allocations
+            (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+             project_share_minor,referral_share_minor,association_pool_minor)
+          VALUES (?,?,?,'EGP',100,3,2,1,0)
+        `).run(`${orderId}-allocation`, orderId, `${orderId}-allocation-key`);
+        db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+      }
+    }
+
+    for (const productId of ["receiver-product", "receiver-product-c", "receiver-product-d"]) {
+      db.query("UPDATE products SET stock=0 WHERE id=?").run(productId);
+    }
+    insertRoute(db, { id: "journey-route-1", idempotencyKey: "journey-route-key-1" });
+    markRouteNotified(db, "journey-route-1");
+    insertRoute(db, {
+      id: "journey-route-2", originalProductId: "receiver-product",
+      originalMerchantId: "merchant-b", receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c", idempotencyKey: "journey-route-key-2",
+    });
+    markRouteNotified(db, "journey-route-2");
+    insertRoute(db, {
+      id: "journey-route-3", originalProductId: "receiver-product-c",
+      originalMerchantId: "merchant-c", receivingProductId: "receiver-product-d",
+      receivingMerchantId: "merchant-d", idempotencyKey: "journey-route-key-3",
+    });
+    markRouteNotified(db, "journey-route-3");
+    insertRoute(db, {
+      id: "journey-route-4", originalProductId: "receiver-product-d",
+      originalMerchantId: "merchant-d", receivingProductId: "receiver-product-e",
+      receivingMerchantId: "merchant-e", idempotencyKey: "journey-route-key-4",
+    });
+    markRouteNotified(db, "journey-route-4");
+
+    db.query(`
+      INSERT INTO stockout_route_chain_sessions
+        (id,starting_route_id,idempotency_key,resolution_policy_version)
+      VALUES ('journey-three-transfers','journey-route-1','journey-three-transfers-key','route-resolution-v1')
+    `).run();
+
+    const hops = [
+      ["journey-hop-1", "journey-route-1", null, "origin-product", "merchant-a", "receiver-product", "merchant-b", null],
+      ["journey-hop-2", "journey-route-2", "journey-hop-1", "receiver-product", "merchant-b", "receiver-product-c", "merchant-c", "journey-hop-key-2"],
+      ["journey-hop-3", "journey-route-3", "journey-hop-2", "receiver-product-c", "merchant-c", "receiver-product-d", "merchant-d", "journey-hop-key-3"],
+      ["journey-hop-4", "journey-route-4", "journey-hop-3", "receiver-product-d", "merchant-d", "receiver-product-e", "merchant-e", "journey-hop-key-4"],
+    ] as const;
+    for (const [id, routeId, predecessor, originProduct, originMerchant, receiverProduct, receiverMerchant, appendKey] of hops) {
+      db.query(`
+        INSERT INTO stockout_route_chain_hops
+          (id,journey_id,hop_index,route_id,predecessor_hop_id,
+           original_product_id,original_merchant_id,receiving_product_id,
+           receiving_merchant_id,canonical_product_id,manufacturing_year,
+           route_status_snapshot,append_idempotency_key)
+        VALUES (?,?,?,?,?,?,?,?,?,'canonical-1','2025','restock_notified',?)
+      `).run(id, "journey-three-transfers", Number(id.slice(-1)), routeId, predecessor,
+        originProduct, originMerchant, receiverProduct, receiverMerchant, appendKey);
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-three-transfers'",
+    ).get()).toEqual({ count: 4 });
+
+    expect(() => db.query(`
+      INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot,append_idempotency_key)
+      VALUES ('journey-hop-5','journey-three-transfers',5,'journey-route-4',
+        'journey-hop-4','receiver-product-d','merchant-d','receiver-product-e',
+        'merchant-e','canonical-1','2025','restock_notified','journey-hop-key-5')
+    `).run()).toThrow(/CHECK constraint failed/);
   } finally {
     db.close();
   }
