@@ -197,3 +197,8 @@ Added `tests/referral-v3-fulfillment-preflight.test.ts` for the composed accepte
 Exact branch head `28edb0025133e6e569007ac5c7eb5e4db34eebae` passed CircleCI `ci/circleci: verify`.
 
 This is reader/preflight test coverage only. It does not create a V3 persistence snapshot, does not integrate the preflight into the active fulfillment writer, and does not activate V3 settlement or reserve release.
+
+
+### Additional V3 preflight coverage — 2026-11-07
+
+The composed preflight regression suite now also covers a valid same-role customer ancestry edge and a present horizontal merchant journey. It verifies that the customer ancestry remains in the customer vertical path, a valid journey binds its route snapshot and terminal executor, and only the prior merchant appears as the horizontal beneficiary. The executing merchant is excluded. Exact test head `306a6e7f73c93186044cde88db464c52054f7fd7` passed CircleCI; the initial status poll reported failure before the exact-SHA refresh returned success, and no failure log was available.
