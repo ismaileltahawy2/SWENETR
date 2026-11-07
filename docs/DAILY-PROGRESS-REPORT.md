@@ -816,3 +816,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **CI:** exact-head CircleCI status must be refreshed for this latest commit before tests can be marked passing. No local Bun execution is claimed.
 - **Remaining:** TAHAWY-only claim/disposition lines and claim/reversal linkage; complete hosted D1 concurrency/adapter-faithful validation; production configuration. No payout or conversion behavior is introduced.
 - **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
+
+
+## 2026-11-08 — TAHAWY hold implementation verification
+
+- **Verified code/test head:** `90b0a029af13c7fdf17916a8a4c77d4207e30e92`.
+- **CircleCI:** `ci/circleci: verify = success` for that exact SHA: https://app.circleci.com/workflow/673cc9dd-b114-4332-ae0a-ca7d8c404212/job/cdbf835a-193e-4f4f-87ef-904764761c0a.
+- The passing configured workflow includes the full Bun test suite, local Wrangler D1 migrations/smoke checks, and the configured Worker/build checks. This is not a claim of hosted D1, production, or live financial verification.
+- **Failure history preserved:** the earlier docs/code head `88c46d015c34986b9460e0e2689318cc24dffdde` reported CircleCI failure (run #6339). The accessible status did not expose its failing step/log, so the root cause remains unknown. Subsequent source hardening and additional SQL regressions passed on `90b0a029...`; do not retrospectively claim the earlier failure's exact cause.
+- **Verified scope:** TAHAWY-only holds are persisted separately with exact source lines and idempotent readback; cash-backed mixed-unit settlements create and reference the TAHAWY hold in the same atomic batch; direct SQL cannot commit an incomplete hold; cash reserve and TAHAWY hold remain distinct.
+- **Still not verified/implemented:** TAHAWY-only beneficiary disposition/settlement lines, claim/reversal linkage and any release authorization; hosted D1 concurrency/isolation; production-generated Worker configuration; legal/accounting readiness. V3 remains opt-in and V2 default. No payout, FX conversion, live cash movement, production migration, merge, or deployment.
+- **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
