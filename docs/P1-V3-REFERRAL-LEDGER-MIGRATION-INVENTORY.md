@@ -90,3 +90,12 @@ Explicit merchant restock and adding a new listing with positive stock record re
 The restock API is implemented with merchant ownership, positive bounded quantities, safe-integer checks, idempotent replay, and atomic stock/event writes. D1 smoke checks include the new tables and guard triggers. Exact branch head 96354329eed255292e2742fcea3e6ab59bb4efe6 passed CircleCI verify.
 
 Still not implemented: per-order horizontal eligibility snapshots, the append-only three-entitlement counter, and integration into the V3 horizontal reward ledger. The pure eligibility evaluator and beneficiary filter are not yet wired into the fulfillment/settlement path. No reserve release, payout, production migration, merge, or deployment.
+
+
+## Current source reconciliation — 2026-11-07
+
+The horizontal eligibility mechanism is no longer pure-only. Migrations 0162–0164 and the active commerce API now persist stockout episodes, explicit restock events, fulfillment-time per-merchant eligibility decisions, and immutable allocation snapshots. The settlement preview validates those rows and filters the eligible prior merchants before invoking the existing two-component attribution planner. See `docs/P1-HORIZONTAL-REFERRAL-CURRENT-INTEGRATION-AUDIT.md`.
+
+The separate V3 financial path remains unimplemented. The active API still invokes `buildVersionedVerifiedReferralAttributionPlan`, not `buildReferralV3SettlementPlan`; it loads the customer's verified registration ancestry but not a separate merchant registration ancestry. The existing settlement and reserve schema remains the two-component `referral_tree` / `transaction_referral` model. Do not confuse the now-persisted horizontal eligibility counter with activation of the three-path V3 ledger.
+
+The next acceptance must prove, on a populated disposable D1 database, three distinct eligible fulfilled orders per merchant/episode, fourth rejection, idempotent replay, competing sequence claims with complete rollback and safe retry, explicit-restock reset, and independent multi-hop eligibility. After that, complete the V3 merchant/customer/horizontal evidence orchestration and separate ledger/reserve accounting. No payout or reserve release.
