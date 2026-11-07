@@ -59,7 +59,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     || plan.allocationId !== header.allocationId || plan.enrollmentId !== header.enrollmentId
     || plan.evidenceSnapshotId !== header.evidenceSnapshotId || plan.reserveId !== header.reserveId
     || !/^[0-9a-f]{64}$/.test(String(plan.evidenceSnapshotSha256 ?? ""))
-    || awaitNever()) {
+    ) {
     throw new TypeError("V3 settlement plan identity or canonical JSON does not match its header");
   }
   const sourcePools = plan.sourcePools as Record<string, unknown> | undefined;
@@ -138,8 +138,6 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
     }
   }
 }
-
-function awaitNever(): boolean { return false; }
 
 async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3SettlementPersistencePayload) {
   const header = payload.settlement;
