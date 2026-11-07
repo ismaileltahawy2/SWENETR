@@ -291,12 +291,22 @@ printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'NEW.allocation_id' || {
 
 # V3 TAHAWY aggregation integration smoke checks. The full behavioral cases live
 # in Bun SQLite tests; this local D1 check confirms Wrangler actually applied
-# migrations 0171-0173 and installed their production SQL objects.
+# migrations 0171-0178 and installed their production SQL objects.
 for TABLE in tahawy_aggregation_book_entries commission_referral_v3_settlements commission_referral_v3_settlement_lines commission_referral_v3_tahawy_holds commission_referral_v3_tahawy_hold_lines commission_reserves; do
   V3_TAHAWY_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\\n' "$V3_TAHAWY_TABLE_CHECK"
   printf '%s' "$V3_TAHAWY_TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: V3 TAHAWY source table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+
+for COLUMN in tahawy_hold_id; do
+  V3_HOLD_REFERENCE_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_referral_v3_settlements') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$V3_HOLD_REFERENCE_COLUMN_CHECK"
+  printf '%s' "$V3_HOLD_REFERENCE_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: V3 settlement TAHAWY hold reference column $COLUMN is missing" >&2
     exit 1
   }
 done
@@ -317,7 +327,7 @@ printf '%s' "$TAHAWY_REVERSAL_INDEX_CHECK" | grep -Fq 'uq_tahawy_aggregation_sin
   exit 1
 }
 
-for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_aggregation_reversal_matches_claim trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete trg_referral_v3_enrollment_requires_positive_pool trg_referral_v3_tahawy_hold_insert_guard trg_referral_v3_tahawy_hold_line_insert_guard trg_referral_v3_tahawy_hold_commit_guard trg_referral_v3_tahawy_hold_facts_immutable trg_referral_v3_tahawy_hold_no_delete trg_referral_v3_tahawy_hold_line_immutable trg_referral_v3_tahawy_hold_line_no_delete; do
+for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_aggregation_reversal_matches_claim trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete trg_referral_v3_enrollment_requires_positive_pool trg_referral_v3_tahawy_hold_insert_guard trg_referral_v3_tahawy_hold_line_insert_guard trg_referral_v3_tahawy_hold_commit_guard trg_referral_v3_tahawy_hold_facts_immutable trg_referral_v3_tahawy_hold_no_delete trg_referral_v3_tahawy_hold_line_immutable trg_referral_v3_tahawy_hold_line_no_delete trg_referral_v3_settlement_requires_tahawy_hold trg_referral_v3_settlement_tahawy_hold_reference_immutable; do
   V3_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\\n' "$V3_TAHAWY_TRIGGER_CHECK"
   printf '%s' "$V3_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
@@ -341,6 +351,16 @@ printf '%s\\n' "$TAHAWY_ONLY_HOLD_GUARD_SQL"
 for REQUIRED_SQL in 'referral_share_minor=0' 'evidence_snapshot_sha256' 'fulfilled'; do
   printf '%s' "$TAHAWY_ONLY_HOLD_GUARD_SQL" | grep -Fq "$REQUIRED_SQL" || {
     echo "D1 smoke check failed: TAHAWY-only hold guard is missing $REQUIRED_SQL" >&2
+    exit 1
+  }
+done
+
+
+V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_v3_settlement_requires_tahawy_hold';")"
+printf '%s\\n' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL"
+for REQUIRED_SQL in 'NEW.tahawy_hold_id' "h.status='held'" 'vertical_source_pool_tahawy' 'horizontal_source_pool_tahawy'; do
+  printf '%s' "$V3_SETTLEMENT_TAHAWY_HOLD_TRIGGER_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: mixed-unit V3 settlement hold link is missing $REQUIRED_SQL" >&2
     exit 1
   }
 done
