@@ -48,11 +48,12 @@ CREATE TABLE commission_referral_v3_pool_transfers (
   settlement_id TEXT NOT NULL REFERENCES commission_referral_v3_settlements(id),
   source_mechanism TEXT NOT NULL CHECK(source_mechanism IN ('vertical','horizontal')),
   destination_mechanism TEXT NOT NULL CHECK(destination_mechanism IN ('vertical','horizontal') AND destination_mechanism<>source_mechanism),
-  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0 AND amount_minor<=9007199254740991),
+  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>=0 AND amount_minor<=9007199254740991),
   amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*' AND (amount_tahawy='0' OR substr(amount_tahawy,1,1)<>'0')),
   idempotency_key TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   UNIQUE(settlement_id,source_mechanism),
+  CHECK(amount_minor>0 OR amount_tahawy<>'0'),
   CHECK(idempotency_key='referral-v3-transfer:' || settlement_id || ':' || source_mechanism)
 );
 
@@ -64,13 +65,14 @@ CREATE TABLE commission_referral_v3_settlement_lines (
   subpath TEXT CHECK(subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') OR subpath IS NULL),
   recipient_id TEXT REFERENCES users(id),
   disposition TEXT NOT NULL CHECK(disposition IN ('reward','budget_surplus','held')),
-  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>0 AND amount_minor<=9007199254740991),
+  amount_minor INTEGER NOT NULL CHECK(typeof(amount_minor)='integer' AND amount_minor>=0 AND amount_minor<=9007199254740991),
   amount_tahawy TEXT NOT NULL CHECK(length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*' AND (amount_tahawy='0' OR substr(amount_tahawy,1,1)<>'0')),
   depth_from_root INTEGER CHECK(depth_from_root IS NULL OR depth_from_root BETWEEN 0 AND 64),
   idempotency_key TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   UNIQUE(settlement_id,idempotency_key),
   CHECK(length(trim(idempotency_key))>0),
+  CHECK(amount_minor>0 OR amount_tahawy<>'0'),
   CHECK((disposition='reward' AND recipient_id IS NOT NULL)
     OR (disposition IN ('budget_surplus','held') AND recipient_id IS NULL)),
   CHECK((effective_mechanism='vertical' AND subpath IN ('vertical_merchant','vertical_customer'))
