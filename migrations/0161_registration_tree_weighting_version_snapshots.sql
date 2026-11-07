@@ -1,22 +1,19 @@
 -- Immutable algorithm-version snapshots for registration-referral weighting.
 -- Historical rows retain the algorithm that was active before this rollout (v1).
--- New orders default to approved v2. Allocation/reward/settlement rows
--- deliberately default to v1 so an older application instance that omits the
--- new field cannot mislabel v1-computed amounts as v2. The new application must
--- explicitly copy v2 at every financial boundary; a stale writer then fails the
--- order/allocation/source equality triggers instead of committing mislabeled data.
+-- All columns default to historical v1. Existing rows acquire v1 without UPDATE
+-- statements that could trip append-only financial triggers. The current order
+-- writer explicitly snapshots v2, and current fulfillment/settlement writers
+-- explicitly copy it. An older worker remains on v1 for orders it creates, but
+-- cannot process a v2 order without passing its v2 snapshot.
 -- Horizontal transaction-referral rows deliberately have no tree-weighting version.
 
 ALTER TABLE orders
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
-  DEFAULT 'registration-tree-v2-parent-double-child'
+  DEFAULT 'registration-tree-v1-child-double-parent'
   CHECK (referral_tree_rule_version IN (
     'registration-tree-v1-child-double-parent',
     'registration-tree-v2-parent-double-child'
   ));
-
-UPDATE orders
-SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
 
 ALTER TABLE commission_allocations
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
@@ -26,9 +23,6 @@ ALTER TABLE commission_allocations
     'registration-tree-v2-parent-double-child'
   ));
 
-UPDATE commission_allocations
-SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
-
 ALTER TABLE referral_tree_rewards
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
   DEFAULT 'registration-tree-v1-child-double-parent'
@@ -36,9 +30,6 @@ ALTER TABLE referral_tree_rewards
     'registration-tree-v1-child-double-parent',
     'registration-tree-v2-parent-double-child'
   ));
-
-UPDATE referral_tree_rewards
-SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
 
 ALTER TABLE commission_referral_settlements
   ADD COLUMN referral_tree_rule_version TEXT NOT NULL
@@ -48,18 +39,7 @@ ALTER TABLE commission_referral_settlements
     'registration-tree-v2-parent-double-child'
   ));
 
-UPDATE commission_referral_settlements
-SET referral_tree_rule_version='registration-tree-v1-child-double-parent';
-
--- A new order must use the currently approved v2 algorithm. The UPDATE above
--- is migration-only historical backfill; existing orders are not rewritten.
-CREATE TRIGGER trg_orders_registration_tree_rule_version_insert_guard
-BEFORE INSERT ON orders
-WHEN NEW.referral_tree_rule_version <> 'registration-tree-v2-parent-double-child'
-BEGIN
-  SELECT RAISE(ABORT, 'new orders must snapshot the current registration tree weighting rule');
-END;
-
+-- Order writers explicitly choose v2; legacy workers may still create v1 orders.
 CREATE TRIGGER trg_orders_registration_tree_rule_version_immutable
 BEFORE UPDATE OF referral_tree_rule_version ON orders
 WHEN NEW.referral_tree_rule_version IS NOT OLD.referral_tree_rule_version
