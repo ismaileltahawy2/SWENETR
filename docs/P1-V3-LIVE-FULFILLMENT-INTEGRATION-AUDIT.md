@@ -375,3 +375,10 @@ The composer still does not inspect or execute the SQL statement and is not wire
 The V3 composer now accepts the allocation INSERT as SQL plus its immutable bind-value array and expected allocation/order identity, rather than accepting an opaque prepared statement plus separately supplied metadata. It verifies that bind positions 0 and 1 are exactly the declared allocation ID and order ID, then prepares the statement itself. This closes the metadata-only mismatch found in the prior composer contract. Regression coverage checks mismatched bound allocation IDs; the SQLite fixture now stores the order binding as well.
 
 This is still a typed plan-boundary check, not a SQL parser or a guarantee that arbitrary caller-supplied SQL uses those bind positions correctly. The eventual live integration must supply the existing allocation INSERT SQL unchanged and preserve its established bind order. The composer remains isolated from `updateOrderStatus`; no live V3 activation or V2 financial behavior change is made.
+
+
+### Enrollment and evidence bind-value identity enforcement — 2026-11-07
+
+The atomic composer previously checked that the enrollment/evidence plan metadata agreed, but did not independently compare each prepared bind value with its corresponding expected row field. A malformed or altered plan could therefore carry correct expected metadata alongside different SQL values. The composer now validates the complete ordered bind arrays (13 enrollment fields and 10 evidence-snapshot fields) against the expected row before preparing either statement. Regression coverage rejects a changed enrollment order ID and a changed evidence-snapshot order ID.
+
+The allocation INSERT remains caller-supplied SQL with explicit first-two-bind identity checks; this composer does not parse arbitrary SQL to prove its column/projection semantics. The live handler's existing allocation statement still needs to be passed through unchanged with its actual bind order during a future integration. V3 remains isolated and inactive; V2 fulfillment, reserves, and payouts remain unchanged.
