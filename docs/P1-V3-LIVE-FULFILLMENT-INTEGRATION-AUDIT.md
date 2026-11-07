@@ -103,3 +103,9 @@ The orchestrator is not called by the live fulfillment handler. It fails closed 
 Added a dedicated enrollment writer for newly accepted allocations only. It reads the exact pending allocation/order snapshot, requires the current 50/20/20/10 split and V2 channel rule, verifies source-pool conservation, currency, registration-tree rule version, and the canonical horizontal eligibility snapshot (including its SHA-256, exact canonical product, and executing merchant). It writes an immutable V3 enrollment with deterministic idempotency and exact readback/lost-ack recovery. It refuses fulfilled orders, unsupported/historical policy rows, or malformed eligibility snapshots.
 
 This writer is not called from the live allocation/acceptance path. Enrollment remains an explicit opt-in schema operation until the full end-to-end D1 acceptance suite and separate owner activation.
+
+### Ledger fixture and canonical TAHAWY representation hardening — 2026-11-07
+
+The settlement-ledger tests now apply migration 0167 after the enrollment/evidence migration and provide the legacy settlement/reclassification tables referenced by its fail-closed insert guard. Added a regression for non-canonical TAHAWY source-pool strings. Migration 0167 requires canonical decimal strings (zero is exactly `"0"`; non-zero values have no leading zeroes), making its length-plus-lexicographic line cap comparison numerically sound. Source-aware row idempotency keys now encode their full tuple as JSON to avoid delimiter-based collisions.
+
+The branch CI run for this final fixture/key hardening is pending. No production settlement writer is activated.
