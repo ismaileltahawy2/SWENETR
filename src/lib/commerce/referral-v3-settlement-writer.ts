@@ -14,7 +14,7 @@ type HeaderRow = {
   allocation_id: string; order_id: string; policy_version: string; currency: string;
   vertical_source_pool_minor: number; horizontal_source_pool_minor: number;
   vertical_source_pool_tahawy: string; horizontal_source_pool_tahawy: string;
-  plan_json: string; plan_sha256: string; idempotency_key: string; status: string;
+  plan_json: string; plan_sha256: string; idempotency_key: string; status: string; committed_at: string | null;
 };
 type TransferRow = {
   id: string; settlement_id: string; source_mechanism: string; destination_mechanism: string;
@@ -161,7 +161,7 @@ function validatePayload(payload: ReferralV3SettlementPersistencePayload): void 
 async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3SettlementPersistencePayload) {
   const header = payload.settlement;
   const headers = await db.prepare(
-    "SELECT id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
+    "SELECT id,enrollment_id,evidence_snapshot_id,reserve_id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status,committed_at FROM commission_referral_v3_settlements WHERE idempotency_key=? LIMIT 2",
   ).bind(header.idempotencyKey).all<HeaderRow>();
   if (!Array.isArray(headers.results) || headers.results.length !== 1) return null;
   const actualHeader = headers.results[0];
@@ -176,7 +176,21 @@ async function readBack(db: ReferralV3SettlementWriterDb, payload: ReferralV3Set
     plan_json: header.planJson, plan_sha256: header.planSha256,
     idempotency_key: header.idempotencyKey, status: "committed",
   };
-  if (!actualHeader || JSON.stringify(actualHeader) !== JSON.stringify(expectedHeader)) return null;
+  if (!actualHeader || typeof actualHeader.committed_at !== "string" || !actualHeader.committed_at.trim()) return null;
+  const { committed_at: _committedAt, ...actualHeaderFacts } = actualHeader;
+  if (JSON.stringify(actualHeaderFacts) !== JSON.stringify(expectedHeader)) return null;
+
+  const reserves = await db.prepare(
+    "SELECT id,allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id=? LIMIT 2",
+  ).bind(header.reserveId).all<{
+    id: string; allocation_id: string; bucket_key: string; amount_minor: number; reason: string; status: string;
+  }>();
+  if (!Array.isArray(reserves.results) || reserves.results.length !== 1
+    || JSON.stringify(reserves.results[0]) !== JSON.stringify({
+      id: header.reserveId, allocation_id: header.allocationId, bucket_key: "referral",
+      amount_minor: header.verticalSourcePoolMinor + header.horizontalSourcePoolMinor,
+      reason: "held_for_review", status: "reserved",
+    })) return null;
 
   const transferRows = await db.prepare(
     "SELECT id,settlement_id,source_mechanism,destination_mechanism,amount_minor,amount_tahawy,idempotency_key FROM commission_referral_v3_pool_transfers WHERE settlement_id=? ORDER BY id",
