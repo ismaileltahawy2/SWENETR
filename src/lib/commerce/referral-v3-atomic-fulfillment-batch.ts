@@ -63,6 +63,26 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || evidenceSnapshot.expected.idempotency_key !== evidenceSnapshot.expected.id
     || enrollment.expected.idempotency_key !== enrollment.expected.id) return null;
 
+  const enrollmentExpectedValues = [
+    enrollment.expected.id, enrollment.expected.allocation_id, enrollment.expected.order_id,
+    enrollment.expected.policy_version, enrollment.expected.currency,
+    enrollment.expected.vertical_source_pool_minor, enrollment.expected.horizontal_source_pool_minor,
+    enrollment.expected.vertical_source_pool_tahawy, enrollment.expected.horizontal_source_pool_tahawy,
+    enrollment.expected.tree_weighting_rule_version, enrollment.expected.horizontal_referral_rule_version,
+    enrollment.expected.horizontal_eligibility_snapshot_sha256, enrollment.expected.idempotency_key,
+  ];
+  const evidenceExpectedValues = [
+    evidenceSnapshot.expected.id, evidenceSnapshot.expected.enrollment_id,
+    evidenceSnapshot.expected.allocation_id, evidenceSnapshot.expected.order_id,
+    evidenceSnapshot.expected.merchant_id, evidenceSnapshot.expected.customer_user_id,
+    evidenceSnapshot.expected.policy_version, evidenceSnapshot.expected.snapshot_json,
+    evidenceSnapshot.expected.snapshot_sha256, evidenceSnapshot.expected.idempotency_key,
+  ];
+  if (enrollment.values.length !== enrollmentExpectedValues.length
+    || enrollment.values.some((value, index) => value !== enrollmentExpectedValues[index])
+    || evidenceSnapshot.values.length !== evidenceExpectedValues.length
+    || evidenceSnapshot.values.some((value, index) => value !== evidenceExpectedValues[index])) return null;
+
   const enrollmentStatement = db.prepare(enrollment.sql).bind(...enrollment.values);
   const evidenceStatement = db.prepare(evidenceSnapshot.sql).bind(...evidenceSnapshot.values);
   return [
