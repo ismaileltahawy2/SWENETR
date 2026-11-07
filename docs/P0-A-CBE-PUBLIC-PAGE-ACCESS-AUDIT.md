@@ -1,0 +1,62 @@
+# P0-A — CBE public exchange-rate page access audit
+
+**Audit date:** 2026-11-07  
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Scope:** Read-only inspection of official public CBE pages; no runtime integration or legal determination.
+
+## 1. Official current-rate page
+
+Inspected:
+
+- Official CBE exchange rates: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates
+- Official CBE average/client-market rates page: https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates
+- Official historical-data page: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates/historical-data
+- CBE disclaimer: https://www.cbe.org.eg/en/disclaimer
+
+The current-rate page was successfully extracted through a browser-backed public-page reader on 2026-11-07. It visibly exposes an HTML table with a publication/rate date, Currency, Buy and Sell columns. The observed table stated "Rates for Date: 05/11/2026" and "This page was last updated 05 Nov 2026". It showed 18 currency rows. Representative source-published values:
+
+- US Dollar: Buy 53.8726, Sell 54.0120 EGP per USD.
+- Euro: Buy 60.4504, Sell 60.6123 EGP per EUR.
+- Japanese Yen 100: Buy 34.0083, Sell 34.1049 EGP per 100 JPY.
+
+These are dated audit observations, not live/current quotes and not values to hardcode. The source's per-100-unit label must be preserved; do not normalize it silently.
+
+## 2. Series separation
+
+The separate CBE rates page is titled "Exchange Rates" and, in the inspected snapshot, its table section is labelled "Average Market Rate in EGP" with a distinct 05 Nov 2026 date and different values. It must not be substituted for or merged with the "CBE Official Exchange rates" series. Preserve the exact series identity in any future quote record and UI attribution.
+
+## 3. Historical interface
+
+The official historical-data page exposes a date-duration selection interface. The inspected page did not expose a populated data table, CSV/XLSX download link, or an explicit public API endpoint in its ordinary visible links. Its extracted page showed loading/error placeholder text ("Searching data..." / "Oops! Something went wrong.") with no result. This does not prove no backend endpoint exists; it means no stable public machine-readable contract was established by this bounded inspection.
+
+## 4. Retrieval/access findings
+
+- The ordinary web open request to the official current-rate page was rejected by the origin ("The requested URL was rejected. Please consult with your administrator.").
+- A separate browser-backed public-page extraction could read the visible current-rate table successfully.
+- The visible current-rate page exposes the table as page content; no documented API, JSON feed, CSV download, ETag/Last-Modified contract, or supported developer interface was identified in the inspected page output.
+- Browser-backed extraction availability does not prove that SWENETR's Bun/edge runtime can directly fetch the origin. Nor does it establish an API contract, stability, rate limits, caching permission, or a supported automated ingestion path.
+- Do not use a third-party intermediary (including AllRatesToday, Fexant, or another aggregator) as if it were CBE itself. Such services are not the CBE publisher and would require a separate source/provenance/rights decision.
+- Do not reverse-engineer hidden endpoints or bypass origin controls. If a future official page fetch is used, it must be an ordinary public request, respect access controls and rate limits, and pass explicit HTML/table schema validation.
+
+## 5. Owner decision and risk boundary
+
+The owner has directed SWENETR to proceed on the operational assumption that CBE's officially public data may be used for the limited indicative product-display purpose. That owner decision removes a separate bespoke permission request as a project approval prerequisite. It is not a legal opinion, a licence issued by CBE, or proof that a hidden API/scraping route is authorized. The CBE disclaimer (10 Mar 2026) states that website content is CBE copyright, describes personal-use/short-extract/hyperlink use, and requires source attribution and accurate reproduction; the owner has chosen to accept the project-level risk assumption for the narrowly scoped public-data use. Keep the disclaimer and this owner decision visible in the source record. If CBE publishes contrary terms or objects, suspend the feed and escalate to the owner.
+
+## 6. Implementation disposition
+
+**Status: source values are verifiably published on the official page; stable automated retrieval contract is not yet verified.**
+
+Do not activate a live provider client or scheduled ingestion based only on this audit. Next safe step is a bounded runtime-access spike in the supported server environment, using one ordinary GET to the official public page (no browser automation proxy), then validate:
+1. HTTP success and acceptable content type/size.
+2. Exact expected page identity/title and explicit publication date.
+3. A unique table with expected Currency/Buy/Sell headers and known rows.
+4. Numeric parsing that preserves source decimal text and unit multiplier (e.g. JPY per 100).
+5. Rejection of duplicate currencies, missing values, malformed numbers, unknown units, wrong series, stale dates, and page-layout changes.
+6. No writes to financial conversion/ledger tables and no effect on checkout/order/commission/inventory/settlement/payout.
+7. Fail-closed behavior: if origin fetch, date validation, schema validation, or freshness fails, display the merchant's original price/currency only.
+
+Until the runtime-access spike succeeds, use original-price-only behavior. Do not route production retrieval through the paid TinyFish browser service; it is a research/audit tool here, not a SWENETR provider.
+
+## 7. Non-actions
+
+No endpoint URL was guessed. No hidden API was called. No scraper, API client, worker, credential, quote cache, schema, migration, display preference, UI conversion, or financial behavior was activated. No live quote is approved by this audit. No local Bun test or production runtime test is claimed.
