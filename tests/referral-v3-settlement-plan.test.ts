@@ -206,15 +206,8 @@ test("V3 sends the complete vertical pool to the sole authoritatively present ve
   });
 
   expect(plan.lines.filter((line) => line.subpath === "vertical_customer").map((line) => line.amountMinor))
-    .toEqual([400, 200, 100]);
-  expect(plan.lines).toContainEqual({
-    mechanism: "horizontal",
-    subpath: null,
-    recipientId: null,
-    disposition: "budget_surplus",
-    amountMinor: 90,
-    depthFromRoot: null,
-  });
+    .toEqual([450, 225, 115]);
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalAccountedMinor).toBe(790);
 });
 
@@ -323,15 +316,132 @@ test("verified absence in both vertical paths cannot consume the horizontal pool
     horizontalPoolMinor: 90,
   });
 
-  expect(plan.lines).toContainEqual({
-    mechanism: "vertical",
-    subpath: null,
-    recipientId: null,
-    disposition: "budget_surplus",
-    amountMinor: 700,
-    depthFromRoot: null,
-  });
   expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor))
-    .toEqual([45, 45]);
+    .toEqual([395, 395]);
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
   expect(plan.totalAccountedMinor).toBe(790);
+});
+
+
+test("verified absence of either broad mechanism transfers its pool to the sole remaining mechanism", () => {
+  const verticalOnly = evidence();
+  verticalOnly.horizontalMerchant = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["query:horizontal-route-absence:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("d"),
+    authoritativeComplete: true,
+  };
+  const verticalPlan = buildReferralV3SettlementPlan({
+    orderEvidence: verticalOnly,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients,
+    verticalCustomerRecipients,
+    horizontalMerchantRecipients: [],
+    verticalPoolMinor: 10,
+    horizontalPoolMinor: 10,
+  });
+  expect(verticalPlan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(20);
+  expect(verticalPlan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
+
+  const horizontalOnly = evidence();
+  horizontalOnly.verticalMerchant = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:merchant-ancestry:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("e"),
+    authoritativeComplete: true,
+  };
+  horizontalOnly.verticalCustomer = {
+    state: "verified_absent",
+    orderId: "order-v3",
+    subjectId: "customer-buyer",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["query:customer-ancestry:complete"],
+    beneficiaryIds: [],
+    snapshotDigest: digest("f"),
+    authoritativeComplete: true,
+  };
+  const horizontalPlan = buildReferralV3SettlementPlan({
+    orderEvidence: horizontalOnly,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients,
+    verticalPoolMinor: 10,
+    horizontalPoolMinor: 10,
+  });
+  expect(horizontalPlan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(20);
+  expect(horizontalPlan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor)).toEqual([10, 10]);
+  expect(horizontalPlan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
+});
+
+test("both broad mechanisms absent leave both pools in their own Budget Surplus identities", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:merchant-ancestry:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("d"), authoritativeComplete: true,
+  };
+  input.verticalCustomer = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "customer-buyer",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["query:customer-ancestry:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("e"), authoritativeComplete: true,
+  };
+  input.horizontalMerchant = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
+    evidenceIds: ["query:horizontal-route-absence:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("f"), authoritativeComplete: true,
+  };
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [], verticalCustomerRecipients: [], horizontalMerchantRecipients: [],
+    verticalPoolMinor: 10, horizontalPoolMinor: 10,
+  });
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus").map((line) => line.amountMinor))
+    .toEqual([10, 10]);
+  expect(plan.totalAccountedMinor).toBe(20);
+});
+
+test("an absent mechanism transfers into an unverified remaining mechanism but the full amount stays held", () => {
+  const input = evidence();
+  input.verticalMerchant = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "referral_tree_edges.role_bound.merchant.fulfilled_order",
+    evidenceIds: ["query:merchant-ancestry:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("d"), authoritativeComplete: true,
+  };
+  input.verticalCustomer = {
+    state: "verified_absent", orderId: "order-v3", subjectId: "customer-buyer",
+    source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+    evidenceIds: ["query:customer-ancestry:complete"], beneficiaryIds: [],
+    snapshotDigest: digest("e"), authoritativeComplete: true,
+  };
+  input.horizontalMerchant = {
+    state: "unverified", orderId: "order-v3", subjectId: "merchant-executor",
+    source: "stockout_route_order_intents.accepted_order_preflight",
+    evidenceIds: ["stockout-route-preflight:order-v3"], beneficiaryIds: [],
+    snapshotDigest: null, authoritativeComplete: false,
+  };
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: input,
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V2,
+    verticalMerchantRecipients: [], verticalCustomerRecipients: [], horizontalMerchantRecipients: [],
+    verticalPoolMinor: 10, horizontalPoolMinor: 10,
+  });
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held",
+    amountMinor: 20, depthFromRoot: null,
+  });
+  expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
 });
