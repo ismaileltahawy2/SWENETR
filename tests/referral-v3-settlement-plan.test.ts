@@ -346,6 +346,9 @@ test("verified absence of either broad mechanism transfers its pool to the sole 
     horizontalPoolMinor: 10,
   });
   expect(verticalPlan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(20);
+  expect(verticalPlan.poolTransfers).toEqual([{
+    sourceMechanism: "horizontal", destinationMechanism: "vertical", amountMinor: 10,
+  }]);
   expect(verticalPlan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
 
   const horizontalOnly = evidence();
@@ -380,6 +383,9 @@ test("verified absence of either broad mechanism transfers its pool to the sole 
   });
   expect(horizontalPlan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(20);
   expect(horizontalPlan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountMinor)).toEqual([10, 10]);
+  expect(horizontalPlan.poolTransfers).toEqual([{
+    sourceMechanism: "vertical", destinationMechanism: "horizontal", amountMinor: 10,
+  }]);
   expect(horizontalPlan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
 });
 
@@ -409,6 +415,7 @@ test("both broad mechanisms absent leave both pools in their own Budget Surplus 
     verticalMerchantRecipients: [], verticalCustomerRecipients: [], horizontalMerchantRecipients: [],
     verticalPoolMinor: 10, horizontalPoolMinor: 10,
   });
+  expect(plan.poolTransfers).toEqual([]);
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus").map((line) => line.amountMinor))
     .toEqual([10, 10]);
   expect(plan.totalAccountedMinor).toBe(20);
@@ -496,6 +503,9 @@ test("TAHAWY settlement transfers an absent vertical pool to the sole horizontal
     verticalMerchantRecipients: [], verticalCustomerRecipients: [], horizontalMerchantRecipients,
     verticalPoolTahawy: 100n, horizontalPoolTahawy: 100n,
   });
+  expect(plan.poolTransfers).toEqual([{
+    sourceMechanism: "vertical", destinationMechanism: "horizontal", amountTahawy: "100",
+  }]);
   expect(plan.lines.filter((line) => line.subpath === "horizontal_merchant").map((line) => line.amountTahawy))
     .toEqual(["100", "100"]);
   expect(plan.lines.filter((line) => line.disposition === "budget_surplus")).toHaveLength(0);
