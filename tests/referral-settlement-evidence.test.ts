@@ -45,6 +45,7 @@ test("accepts one fulfilled order bound to its held allocation, component accrua
     ok: true, orderId: "order-1", allocationId: "allocation-1",
     reserveId: "reserve-1", journeySessionId: "journey-1",
     ruleVersion: "commission-split-v2-50-20-20-10",
+    treeWeightingRuleVersion: REGISTRATION_TREE_RULE_V1,
   });
 });
 
