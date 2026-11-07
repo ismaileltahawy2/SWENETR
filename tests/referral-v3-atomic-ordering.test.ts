@@ -137,3 +137,24 @@ test("migration 0166 rejects evidence inserted before fulfillment and rolls back
     db.close();
   }
 });
+
+
+test("security boundary: migration 0166 validates evidence shape but does not resolve evidence IDs against source tables", () => {
+  const db = createDatabase();
+  try {
+    db.transaction(() => {
+      insertEnrollment(db);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-a' AND status='accepted'").run();
+      // The fixture intentionally uses identifiers that do not exist in referral_tree_edges
+      // or stockout-route evidence tables. Migration 0166 currently accepts them because its
+      // trigger checks JSON shape, principal binding and approved source labels, not provenance.
+      insertEvidenceSnapshot(db);
+    })();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_edges WHERE id IN ('merchant-proof','customer-proof')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
