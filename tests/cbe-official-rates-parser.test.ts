@@ -58,6 +58,13 @@ describe("parseCbeOfficialRatesPage", () => {
     expectParseError(fixture.replace("</body>", "<p>Average Client Rate</p></body>"), "wrong_series");
   });
 
+  test("requires the source to state that rates are expressed in pounds", () => {
+    expectParseError(
+      fixture.replace("rates and prices are expressed in pounds", "rates and prices are expressed in dollars"),
+      "wrong_denomination",
+    );
+  });
+
   test("requires one explicit publication date pair and matching calendar dates", () => {
     expectParseError(fixture.replace("Rates for Date: 05/11/2026", "Rates for Date: 06/11/2026"), "publication_date_mismatch");
     expectParseError(fixture.replace("Rates for Date: 05/11/2026", "Rates for Date: 31/02/2026"), "invalid_publication_date");
