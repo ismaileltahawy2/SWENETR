@@ -22,7 +22,7 @@ CREATE TABLE commission_referral_v3_policy_enrollments (
     CHECK (length(horizontal_source_pool_tahawy)>0
       AND horizontal_source_pool_tahawy NOT GLOB '*[^0-9]*'),
   tree_weighting_rule_version TEXT NOT NULL
-    CHECK (tree_weighting_rule_version IN ('registration-tree-v1-nearest-dominant','registration-tree-v2-root-dominant')),
+    CHECK (tree_weighting_rule_version IN ('registration-tree-v1-child-double-parent','registration-tree-v2-parent-double-child')),
   horizontal_referral_rule_version TEXT NOT NULL
     CHECK (horizontal_referral_rule_version='horizontal-referral-eligibility-v1'),
   horizontal_eligibility_snapshot_sha256 TEXT NOT NULL
