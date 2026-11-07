@@ -6,7 +6,7 @@ import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapsh
 
 function setup(){
   const sqlite=new Database(":memory:");
-  sqlite.exec("CREATE TABLE allocations(id TEXT PRIMARY KEY,order_id TEXT); CREATE TABLE enrollments(id TEXT PRIMARY KEY); CREATE TABLE pre_writes(id TEXT); CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE post_writes(id TEXT); CREATE TABLE evidence_snapshots(id TEXT PRIMARY KEY); CREATE TABLE guards(id TEXT NOT NULL); CREATE TRIGGER batch_guard_order_guard BEFORE INSERT ON guards WHEN (SELECT status FROM orders WHERE id='order-1')<>'fulfilled' OR NOT EXISTS(SELECT 1 FROM evidence_snapshots WHERE id='referral-v3-evidence:allocation-1') BEGIN SELECT RAISE(ABORT,'batch guards must run after fulfilled evidence snapshot'); END; CREATE TRIGGER enrollment_order_guard BEFORE INSERT ON enrollments WHEN (SELECT status FROM orders WHERE id='order-1')<>'accepted' OR NOT EXISTS(SELECT 1 FROM allocations WHERE id='allocation-1') BEGIN SELECT RAISE(ABORT,'enrollment must precede fulfillment'); END; CREATE TRIGGER evidence_order_guard BEFORE INSERT ON evidence_snapshots WHEN (SELECT status FROM orders WHERE id='order-1')<>'fulfilled' OR NOT EXISTS(SELECT 1 FROM enrollments WHERE id='referral-v3-enrollment:allocation-1') BEGIN SELECT RAISE(ABORT,'evidence snapshot must follow enrollment and fulfillment'); END; INSERT INTO orders VALUES ('order-1','accepted');");
+  sqlite.exec("CREATE TABLE allocations(id TEXT PRIMARY KEY,order_id TEXT); CREATE TABLE commission_referral_v3_policy_enrollments(id TEXT PRIMARY KEY,allocation_id TEXT,order_id TEXT,policy_version TEXT,currency TEXT,vertical_source_pool_minor INTEGER,horizontal_source_pool_minor INTEGER,vertical_source_pool_tahawy TEXT,horizontal_source_pool_tahawy TEXT,tree_weighting_rule_version TEXT,horizontal_referral_rule_version TEXT,horizontal_eligibility_snapshot_sha256 TEXT,idempotency_key TEXT); CREATE TABLE pre_writes(id TEXT); CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT); CREATE TABLE post_writes(id TEXT); CREATE TABLE commission_referral_v3_evidence_snapshots(id TEXT PRIMARY KEY,enrollment_id TEXT,allocation_id TEXT,order_id TEXT,merchant_id TEXT,customer_user_id TEXT,policy_version TEXT,snapshot_json TEXT,snapshot_sha256 TEXT,idempotency_key TEXT); CREATE TABLE guards(id TEXT NOT NULL); CREATE TRIGGER batch_guard_order_guard BEFORE INSERT ON guards WHEN (SELECT status FROM orders WHERE id='order-1')<>'fulfilled' OR NOT EXISTS(SELECT 1 FROM commission_referral_v3_evidence_snapshots WHERE id='referral-v3-evidence:allocation-1') BEGIN SELECT RAISE(ABORT,'batch guards must run after fulfilled evidence snapshot'); END; CREATE TRIGGER enrollment_order_guard BEFORE INSERT ON commission_referral_v3_policy_enrollments WHEN (SELECT status FROM orders WHERE id='order-1')<>'accepted' OR NOT EXISTS(SELECT 1 FROM allocations WHERE id='allocation-1') BEGIN SELECT RAISE(ABORT,'enrollment must precede fulfillment'); END; CREATE TRIGGER evidence_order_guard BEFORE INSERT ON commission_referral_v3_evidence_snapshots WHEN (SELECT status FROM orders WHERE id='order-1')<>'fulfilled' OR NOT EXISTS(SELECT 1 FROM commission_referral_v3_policy_enrollments WHERE id='referral-v3-enrollment:allocation-1') BEGIN SELECT RAISE(ABORT,'evidence snapshot must follow enrollment and fulfillment'); END; INSERT INTO orders VALUES ('order-1','accepted');");
   const db={prepare(sql:string){const bind=(...values:unknown[])=>({sql,values,bind});return{bind};}};
   return {sqlite,db};
 }
@@ -87,8 +87,8 @@ test("V3 atomic composer orders enrollment before fulfillment and evidence after
     const batch=build(db);
     runBatch(sqlite,batch);
     expect(sqlite.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"fulfilled"});
-    expect(sqlite.query("SELECT id FROM enrollments").get()).toEqual({id:"referral-v3-enrollment:allocation-1"});
-    expect(sqlite.query("SELECT id FROM evidence_snapshots").get()).toEqual({id:"referral-v3-evidence:allocation-1"});
+    expect(sqlite.query("SELECT id FROM commission_referral_v3_policy_enrollments").get()).toEqual({id:"referral-v3-enrollment:allocation-1"});
+    expect(sqlite.query("SELECT id FROM commission_referral_v3_evidence_snapshots").get()).toEqual({id:"referral-v3-evidence:allocation-1"});
     expect(sqlite.query("SELECT COUNT(*) AS count FROM guards").get()).toEqual({count:4});
   }finally{sqlite.close();}
 });
@@ -98,8 +98,8 @@ test("V3 atomic composer rolls back all writes when the final invariant guard fa
     expect(()=>runBatch(sqlite,build(db,true))).toThrow();
     expect(sqlite.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
     expect(sqlite.query("SELECT COUNT(*) AS count FROM allocations").get()).toEqual({count:0});
-    expect(sqlite.query("SELECT COUNT(*) AS count FROM enrollments").get()).toEqual({count:0});
-    expect(sqlite.query("SELECT COUNT(*) AS count FROM evidence_snapshots").get()).toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_policy_enrollments").get()).toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_evidence_snapshots").get()).toEqual({count:0});
     expect(sqlite.query("SELECT COUNT(*) AS count FROM guards").get()).toEqual({count:0});
   }finally{sqlite.close();}
 });
