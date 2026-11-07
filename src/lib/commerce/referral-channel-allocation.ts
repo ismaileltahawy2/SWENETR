@@ -255,7 +255,7 @@ export function resolveReferralPolicyV3Minor(
   if (!Number.isSafeInteger(totalInput) || totalAccounted !== totalInput) {
     throw new Error("V3 referral mechanism conservation invariant failed");
   }
-  return { vertical, horizontal, totalInputMinor: totalInput, totalAccountedMinor: totalAccounted };
+  return { vertical, horizontal, poolTransfers: pools.transfer ? [pools.transfer] : [], totalInputMinor: totalInput, totalAccountedMinor: totalAccounted };
 }
 
 export function resolveReferralPolicyV3Tahawy(
@@ -288,5 +288,5 @@ export function resolveReferralPolicyV3Tahawy(
   if (totalAccounted !== totalInput) {
     throw new Error("V3 TAHAWY referral mechanism conservation invariant failed");
   }
-  return { vertical, horizontal, totalInputTahawy: totalInput, totalAccountedTahawy: totalAccounted };
+  return { vertical, horizontal, poolTransfers: pools.transfer ? [pools.transfer] : [], totalInputTahawy: totalInput, totalAccountedTahawy: totalAccounted };
 }
