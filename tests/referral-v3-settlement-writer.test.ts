@@ -11,7 +11,7 @@ const TREE_RULE = "registration-tree-v2-parent-double-child";
 const HORIZONTAL_RULE = "horizontal-referral-eligibility-v1";
 const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 
-function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: boolean; horizontalUnverified?: boolean } = {}) {
+function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: boolean; horizontalUnverified?: boolean; horizontalBeneficiaries?: string[] } = {}) {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
@@ -74,7 +74,7 @@ function createDatabase(options: { omitEvidence?: boolean; horizontalPresent?: b
           ? {
               state: "verified_present", orderId: "order-a", subjectId: "merchant-a",
               source: "stockout_route_chain_sessions.order_bound_fulfillment_evidence",
-              evidenceIds: ["hm"], beneficiaryIds: ["merchant-b"],
+              evidenceIds: ["hm"], beneficiaryIds: options.horizontalBeneficiaries ?? ["merchant-b", "merchant-c"],
               snapshotDigest: "f".repeat(64), authoritativeComplete: true,
             }
           : options.horizontalUnverified
@@ -474,6 +474,21 @@ test("V3 evidence writer persists an explicit unverified path so its full share 
     const stored = sqlite.query("SELECT json_extract(snapshot_json,'$.evidence.horizontalMerchant.state') AS state FROM commission_referral_v3_evidence_snapshots")
       .get();
     expect(stored).toEqual({ state: "unverified" });
+    expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("V3 database line guard rejects a reward beneficiary absent from the bound evidence snapshot", async () => {
+  const sqlite = createDatabase({ horizontalPresent: true, horizontalBeneficiaries: ["merchant-b"] });
+  try {
+    const result = await persistReferralV3SettlementPlan(createD1Adapter(sqlite), await createTransferredPayload());
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
+      .toEqual({ count: 0 });
     expect(sqlite.query("SELECT status FROM commission_reserves WHERE id='reserve-a'").get())
       .toEqual({ status: "reserved" });
   } finally {
