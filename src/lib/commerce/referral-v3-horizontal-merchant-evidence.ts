@@ -343,8 +343,12 @@ async function loadPersistedEligibility(
       || snap.entitlementCountBefore !== decision.entitlement_count_before
       || snap.entitlementSequence !== decision.entitlement_sequence || snap.eligible !== (decision.eligible === 1)
       || snap.reason !== decision.reason || !Number.isSafeInteger(decision.prior_fulfilled_sales)
-      || !Number.isSafeInteger(decision.stock_at_decision) || !Number.isSafeInteger(decision.entitlement_count_before)
-      || ![0, 1].includes(decision.eligible)) return null;
+      || !Number.isSafeInteger(decision.stock_at_decision) || decision.stock_at_decision < 0
+      || !Number.isSafeInteger(decision.entitlement_count_before)
+      || decision.entitlement_count_before < 0 || decision.entitlement_count_before > 3
+      || decision.prior_fulfilled_sales < 0 || ![0, 1].includes(decision.eligible)
+      || (decision.stockout_episode_id === null && decision.entitlement_count_before !== 0)
+      || !decision.id || decision.id.trim() !== decision.id) return null;
     const evaluated = evaluateHorizontalReferralEligibility({
       stock: decision.stock_at_decision,
       confirmedFulfilledSalesForExactProduct: decision.prior_fulfilled_sales,
