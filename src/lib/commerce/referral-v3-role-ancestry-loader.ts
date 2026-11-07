@@ -22,11 +22,21 @@ export type ReferralV3AncestryReader = {
   prepare(sql: string): D1Statement;
 };
 
+export type ReferralV3RoleAncestryEdgeFact = {
+  id: string;
+  parentUserId: string;
+  childUserId: string;
+  ruleVersion: string;
+  parentRoleAtCreation: string;
+  childRoleAtCreation: string;
+};
+
 export type ReferralV3RoleAncestryResult = {
   evidence: ReferralV3Evidence;
   beneficiaryIdsRootToLeaf: string[];
   edgeIdsRootToLeaf: string[];
   ruleVersions: string[];
+  edgeFactsRootToLeaf: ReferralV3RoleAncestryEdgeFact[];
 };
 
 const MAX_DEPTH = 64;
@@ -58,6 +68,7 @@ function unverified(
     beneficiaryIdsRootToLeaf: [],
     edgeIdsRootToLeaf: [],
     ruleVersions: [],
+    edgeFactsRootToLeaf: [],
   };
 }
 
@@ -133,6 +144,14 @@ export async function loadVerifiedReferralV3RoleAncestry(
     const beneficiaryIdsRootToLeaf = rootToLeaf.map((edge) => edge.parent_user_id!);
     const edgeIdsRootToLeaf = rootToLeaf.map((edge) => edge.id);
     const ruleVersions = [...new Set(rootToLeaf.map((edge) => edge.rule_version))];
+    const edgeFactsRootToLeaf: ReferralV3RoleAncestryEdgeFact[] = rootToLeaf.map((edge) => ({
+      id: edge.id,
+      parentUserId: edge.parent_user_id!,
+      childUserId: edge.child_user_id,
+      ruleVersion: edge.rule_version,
+      parentRoleAtCreation: edge.parent_role_at_creation!,
+      childRoleAtCreation: edge.child_role_at_creation!,
+    }));
     const state = rootToLeaf.length > 0 ? "verified_present" : "verified_absent";
     const evidenceIds = edgeIdsRootToLeaf.length > 0
       ? edgeIdsRootToLeaf
@@ -166,6 +185,7 @@ export async function loadVerifiedReferralV3RoleAncestry(
       beneficiaryIdsRootToLeaf,
       edgeIdsRootToLeaf,
       ruleVersions,
+      edgeFactsRootToLeaf,
     };
   } catch {
     return unverified(orderId, subjectUserId, requiredRole);
