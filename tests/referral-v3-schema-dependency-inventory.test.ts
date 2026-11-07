@@ -45,6 +45,8 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "budget_surplus_entries",
       "commission_component_accruals",
       "horizontal_referral_eligibility_decisions",
+      "commission_referral_v3_policy_enrollments",
+      "commission_referral_v3_evidence_snapshots",
       "merchant_product_stockout_episodes",
       "merchant_product_restock_events",
     ]) expect(tables.has(name)).toBe(true);
@@ -87,6 +89,12 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "trg_horizontal_referral_eligibility_decision_no_delete",
       "trg_referral_tree_edge_role_snapshot_insert_guard",
       "trg_referral_tree_edge_role_snapshot_immutable",
+      "trg_referral_v3_enrollment_insert_guard",
+      "trg_referral_v3_enrollment_facts_immutable",
+      "trg_referral_v3_enrollment_no_delete",
+      "trg_referral_v3_evidence_snapshot_insert_guard",
+      "trg_referral_v3_evidence_snapshot_facts_immutable",
+      "trg_referral_v3_evidence_snapshots_no_delete",
     ]) expect(triggers.has(name)).toBe(true);
 
     for (const name of [
@@ -94,6 +102,7 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
       "idx_referral_reserve_reclassifications_reserve",
       "idx_horizontal_referral_eligibility_episode_count",
       "idx_horizontal_referral_eligibility_order",
+      "idx_referral_v3_evidence_snapshots_order",
     ]) expect(indexes.has(name)).toBe(true);
 
     const referralEdgeColumns = new Set(
@@ -121,6 +130,24 @@ test("full migration chain preserves the V2 referral reserve contract and all V3
     );
     expect(settlementColumns.has("referral_tree_rule_version")).toBe(true);
     expect(settlementColumns.has("v3_policy_version")).toBe(false);
+
+    const v3EnrollmentColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_v3_policy_enrollments)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of [
+      "policy_version", "vertical_source_pool_minor", "horizontal_source_pool_minor",
+      "vertical_source_pool_tahawy", "horizontal_source_pool_tahawy",
+      "tree_weighting_rule_version", "horizontal_eligibility_snapshot_sha256",
+    ]) expect(v3EnrollmentColumns.has(name)).toBe(true);
+
+    const v3EvidenceColumns = new Set(
+      (db.query("PRAGMA table_info(commission_referral_v3_evidence_snapshots)").all() as Array<{ name: string }>)
+        .map((row) => row.name),
+    );
+    for (const name of ["enrollment_id", "allocation_id", "order_id", "snapshot_json", "snapshot_sha256"]) {
+      expect(v3EvidenceColumns.has(name)).toBe(true);
+    }
 
     const reclassificationColumns = new Set(
       (db.query("PRAGMA table_info(commission_reserve_reclassifications)").all() as Array<{ name: string }>)
