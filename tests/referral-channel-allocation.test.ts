@@ -232,3 +232,31 @@ test("V3 broad-mechanism transfer truth table conserves the complete referral en
     }
   }
 });
+
+
+test("V3 TAHAWY broad-mechanism transfer truth table conserves the complete referral envelope", () => {
+  const states = ["verified_present", "verified_absent", "unverified"] as const;
+  for (const verticalMerchant of states) {
+    for (const verticalCustomer of states) {
+      for (const horizontalMerchant of states) {
+        const result = resolveReferralMechanismPoolsV3Tahawy(10n, 10n, {
+          verticalMerchant, verticalCustomer, horizontalMerchant,
+        });
+        const expectedVerticalState = verticalMerchant === "unverified" || verticalCustomer === "unverified"
+          ? "unverified"
+          : verticalMerchant === "verified_present" || verticalCustomer === "verified_present"
+            ? "verified_present" : "verified_absent";
+        expect(result.verticalState).toBe(expectedVerticalState);
+        expect(result.horizontalState).toBe(horizontalMerchant);
+        expect(result.verticalPoolTahawy + result.horizontalPoolTahawy).toBe(20n);
+        if (expectedVerticalState === "verified_absent" && horizontalMerchant !== "verified_absent") {
+          expect(result).toMatchObject({ verticalPoolTahawy: 0n, horizontalPoolTahawy: 20n });
+        } else if (horizontalMerchant === "verified_absent" && expectedVerticalState !== "verified_absent") {
+          expect(result).toMatchObject({ verticalPoolTahawy: 20n, horizontalPoolTahawy: 0n });
+        } else {
+          expect(result).toMatchObject({ verticalPoolTahawy: 10n, horizontalPoolTahawy: 10n });
+        }
+      }
+    }
+  }
+});
