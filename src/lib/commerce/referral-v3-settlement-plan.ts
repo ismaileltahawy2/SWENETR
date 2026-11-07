@@ -193,7 +193,7 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   const lines = [
     ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients, input.treeWeightingRuleVersion),
-    ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
+    ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients, input.treeWeightingRuleVersion),
   ];
   const totalAccountedMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
   const totalInputMinor = input.verticalPoolMinor + input.horizontalPoolMinor;
