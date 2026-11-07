@@ -163,3 +163,30 @@ The active legacy settlement planning layer is now prepared for an explicit algo
 Tests now verify that the same three-account ancestry produces v1 `10/20/40` and v2 `40/20/10` for a 70-minor-unit pool. The active API still calls the compatibility entry point, so it continues to use v1 until the order snapshot is implemented and propagated. No caller silently switches to v2.
 
 Exact CircleCI verification succeeded for the versioned settlement-plan commit `4c8f9828d7e7a2bc60a6e82c48e1f404ee89d1d6`, attribution dispatch commit `3b89c12dbf42746e959de8e0e4b96201e8d7ae12`, and test commit `ec89b8972b1713d0251cfe2c0d094448f7654006`.
+
+
+## 13. Immutable version snapshot migration and runtime propagation — 2026-11-07
+
+Added migration `0161_registration_tree_weighting_version_snapshots.sql`.
+
+The migration adds a dedicated `referral_tree_rule_version` field to:
+- `orders`;
+- `commission_allocations`;
+- `referral_tree_rewards`;
+- `commission_referral_settlements`.
+
+The migration backfills every pre-existing row to historical v1, while the column default for post-migration inserts is approved v2. This distinction is deliberate: SQLite's `ADD COLUMN ... DEFAULT v2` initially presents v2 for existing rows, so the migration explicitly updates all pre-existing rows to v1 before the migration is recorded complete. New orders default to v2, and the application order writer explicitly supplies v2.
+
+Database guards now:
+- reject a newly inserted order that attempts to select historical v1;
+- freeze the order's algorithm version;
+- require each allocation to copy the exact order version;
+- require each registration-tree reward to copy the allocation version;
+- require the referral settlement header to match both order and allocation versions;
+- freeze each persisted version field.
+
+The application now copies the order snapshot into the fulfillment allocation. Fulfillment replay checks that allocation and order versions still match. The owner-only settlement evidence loader reads both persisted values, rejects missing/unknown/mismatched versions, passes the exact version into the versioned attribution planner, and includes it in the evidence snapshot. The settlement materializer persists the same version in each tree reward and the settlement header; read-back verifies those values. Horizontal transaction-referral reward rows remain unversioned by this tree algorithm and keep equal-share treatment.
+
+Added `tests/registration-tree-weighting-version-migration.test.ts` for historical backfill, new-v2 defaults, exact order/allocation/reward/settlement immutability, and mismatched-version rejection. The local D1 smoke script now checks the new columns and guards.
+
+**Scope boundary:** this does not activate payout, release reserves, change commission percentages, change horizontal referral distribution, or alter old financial amounts. The new v2 weighting applies only to orders created after migration 0161; pre-existing orders remain v1 even if fulfilled or materialized later.
