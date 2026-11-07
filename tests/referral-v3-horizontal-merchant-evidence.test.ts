@@ -20,9 +20,10 @@ function createEvidenceDb(options: {
   wrongRole?: boolean;
   wrongAllocation?: boolean;
   failQuery?: boolean;
+  insufficientSales?: boolean;
 } = {}): ReferralV3HorizontalMerchantDb {
   return {
-    prepare() {
+    prepare(sql: string) {
       let values: unknown[] = [];
       return {
         bind(...args: unknown[]) {
@@ -31,6 +32,70 @@ function createEvidenceDb(options: {
         },
         async all<T>() {
           if (options.failQuery) throw new Error("simulated D1 read failure");
+          if (sql.includes("SELECT horizontal_referral_rule_version")) {
+            const decisions = options.routePresent ? [{
+              policyVersion: "horizontal-referral-eligibility-v1",
+              merchantId: "merchant-a",
+              hopIndex: 1,
+              routeHopId: "hop-1",
+              canonicalProductId: "canonical-product",
+              priorFulfilledSales: options.insufficientSales ? 2 : 3,
+              stockAtDecision: 1,
+              stockoutEpisodeId: null,
+              entitlementCountBefore: 0,
+              entitlementSequence: null,
+              eligible: !options.insufficientSales,
+              reason: options.insufficientSales ? "insufficient_sales" : "eligible_in_stock",
+            }] : [];
+            const snapshot = JSON.stringify({
+              policyVersion: "horizontal-referral-eligibility-v1",
+              canonicalProductId: options.routePresent ? "canonical-product" : null,
+              executingMerchantId: "merchant-executor",
+              decisions,
+            });
+            return { results: [{
+              horizontal_referral_rule_version: "horizontal-referral-eligibility-v1",
+              horizontal_referral_eligibility_snapshot: snapshot,
+              horizontal_referral_eligibility_snapshot_sha256: await sha256Hex(snapshot),
+            }] as T[] };
+          }
+          if (sql.includes("FROM horizontal_referral_eligibility_decisions")) {
+            if (!options.routePresent) return { results: [] };
+            const eligible = !options.insufficientSales;
+            const snap = {
+              policyVersion: "horizontal-referral-eligibility-v1",
+              merchantId: "merchant-a",
+              hopIndex: 1,
+              routeHopId: "hop-1",
+              canonicalProductId: "canonical-product",
+              priorFulfilledSales: options.insufficientSales ? 2 : 3,
+              stockAtDecision: 1,
+              stockoutEpisodeId: null,
+              entitlementCountBefore: 0,
+              entitlementSequence: null,
+              eligible,
+              reason: options.insufficientSales ? "insufficient_sales" : "eligible_in_stock",
+            };
+            return { results: [{
+              id: "eligibility-decision-1",
+              order_id: "order-fulfilled",
+              allocation_id: "allocation-1",
+              merchant_id: "merchant-a",
+              canonical_product_id: "canonical-product",
+              route_hop_id: "hop-1",
+              policy_version: "horizontal-referral-eligibility-v1",
+              prior_fulfilled_sales: options.insufficientSales ? 2 : 3,
+              stock_at_decision: 1,
+              stockout_episode_id: null,
+              entitlement_count_before: 0,
+              entitlement_sequence: null,
+              eligible: eligible ? 1 : 0,
+              reason: snap.reason,
+              snapshot_json: JSON.stringify(snap),
+              idempotency_key: "horizontal-referral-eligibility:order-fulfilled:merchant-a",
+              hop_index: 1,
+            }] as T[] };
+          }
           const [allocationId, orderId, executingMerchantId] = values;
           if (allocationId !== "allocation-1" || orderId !== "order-fulfilled"
             || executingMerchantId !== "merchant-executor") return { results: [] };
@@ -210,4 +275,29 @@ test("failed horizontal journey reads cannot become verified absence", async () 
   );
   expect(result.evidence.state).toBe("unverified");
   expect(result.evidence.snapshotDigest).toBeNull();
+});
+
+
+test("horizontal V3 evidence rewards only merchants with three prior fulfilled sales", async () => {
+  const eligible = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({ routePresent: true }), "order-fulfilled", "allocation-1", "merchant-executor",
+  );
+  expect(eligible.evidence.state).toBe("verified_present");
+  expect(eligible.recipientIdsInJourneyOrder).toEqual(["merchant-a"]);
+
+  const ineligible = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({ routePresent: true, insufficientSales: true }),
+    "order-fulfilled", "allocation-1", "merchant-executor",
+  );
+  expect(ineligible.evidence.state).toBe("verified_absent");
+  expect(ineligible.recipientIdsInJourneyOrder).toEqual([]);
+  expect(ineligible.evidence.beneficiaryIds).toEqual([]);
+});
+
+test("missing persisted horizontal eligibility decisions remain unverified", async () => {
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    createEvidenceDb({ routePresent: true, failQuery: true }),
+    "order-fulfilled", "allocation-1", "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
 });
