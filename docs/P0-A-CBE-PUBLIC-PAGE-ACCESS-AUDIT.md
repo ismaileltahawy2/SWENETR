@@ -126,3 +126,23 @@ Scope limitation:
 - The previously referenced migration filenames `0153_buyer_paid_commission_snapshot_egp_gate.sql` and `0154_order_allocation_currency_equality.sql` were not found at those exact paths on the inspected branch. Do not cite those names as verified migration evidence until the actual migration paths are located.
 - No migration was changed. Do not add a CHECK constraint or rebuild a populated table based only on this partial inspection; first locate and audit the full ordered migration set, current schema, existing rows, all writers, and compatibility implications.
 - The display FX design remains read-only and must not weaken the existing application guards or write FX-derived values into commerce records.
+
+
+## 13. Full located commerce currency and buyer-paid snapshot guards — 2026-11-07
+
+The actual migration directory on the inspected branch contains `0050_commerce_currency_code_shape.sql`, `0153_buyer_paid_commission_order_snapshot.sql`, and `0154_commission_allocation_order_snapshot_guard.sql`. The earlier migration numbers were correct; only the assumed descriptive filenames were wrong.
+
+Verified schema behavior:
+- Migration 0050 adds INSERT/UPDATE triggers for products and orders (and INSERT for commission allocations) that enforce exactly three uppercase ASCII letters. It explicitly validates code shape only, not an allow-list. Therefore it does not enforce EGP-only product/order currency.
+- Migration 0153 adds the immutable buyer-paid commission snapshot. A snapshot marked required=1 must use EGP and the fixed 250bp buyer-pays policy with internally consistent amounts. Its fulfillment trigger rejects any fulfilled order lacking that complete snapshot. The default flag remains 0 for legacy compatibility; such rows cannot be fulfilled under this trigger until reconciled.
+- Migration 0154 binds allocation gross, currency, commission, rate and split versions to the order snapshot. A legacy order with snapshot_required=0 is not accepted as fulfillment evidence; a separate trigger blocks accepted→fulfilled transition for it.
+- The current `placeOrder` writer was inspected in this branch: it rejects a non-EGP product before listed-price/commission arithmetic and before the batch that reserves stock and inserts the order. Its INSERT explicitly writes `commission_snapshot_required=1` and all policy/amount snapshot fields. Thus normal new orders follow the guarded path.
+- The current `createProduct` writer inserts literal `'EGP'`; no product-currency update writer was found in the repository code search. This does not prove external/direct SQL writers cannot bypass the application convention.
+
+Remaining database-level gap:
+- Products can still carry any three-letter uppercase currency through direct SQL because migration 0050 checks shape, not EGP. The order table also permits such codes at insertion, although a new required buyer-paid snapshot must be EGP and fulfillment is guarded.
+- No production D1 database or populated production dataset was queried. Existing-row distribution, migration application state, and legacy order counts remain unverified.
+- Do not add a product EGP-only database trigger yet. First establish all product write paths, current live schema/migration state, and whether any historical non-EGP rows exist; any future constraint must preserve read-only display-currency behavior without mutating stored product currency.
+- The complete directory listing shows migration numbering gaps and parallel 0116–0119 names; never infer migration application order solely from filename lexical sort without reviewing the migration runner's ordering semantics.
+
+No schema or runtime behavior was changed by this audit.
