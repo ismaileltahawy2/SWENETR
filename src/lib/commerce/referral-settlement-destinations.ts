@@ -24,6 +24,7 @@ export type ReferralTreeRewardDestination = {
   beneficiaryUserId: string;
   childUserId: string;
   depthFromRoot: number;
+  referralTreeRuleVersion: ReferralSettlementPlan["treeWeightingRuleVersion"];
   amountMinor: number;
   ancestrySnapshot: string;
   attributionEvidence: string;
@@ -118,6 +119,7 @@ export function buildReferralSettlementDestinations(
       beneficiaryUserId: share.userId,
       childUserId,
       depthFromRoot: share.depthFromRoot,
+      referralTreeRuleVersion: input.plan.treeWeightingRuleVersion,
       amountMinor: share.amountMinor,
       ancestrySnapshot,
       attributionEvidence: JSON.stringify({
@@ -129,6 +131,7 @@ export function buildReferralSettlementDestinations(
         childUserId,
         depthFromRoot: share.depthFromRoot,
         ruleVersion: input.ruleVersion,
+        referralTreeRuleVersion: input.plan.treeWeightingRuleVersion,
       }),
     };
   });
