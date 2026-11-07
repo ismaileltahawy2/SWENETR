@@ -6,8 +6,8 @@ import { join } from "node:path";
 import {
   resolveReferralChannelMinorShares,
   resolveReferralChannelTahawyShares,
-  resolveIndependentReferralMechanismMinorShares,
-  resolveIndependentReferralMechanismTahawyShares,
+  resolveReferralMechanismPoolsV3Minor,
+  resolveReferralMechanismPoolsV3Tahawy,
   resolveReferralSubpathMinorShares,
   resolveReferralSubpathTahawyShares,
 } from "../src/lib/commerce/referral-channel-allocation";
@@ -88,45 +88,61 @@ test("migration 0155 preserves legacy fixed-channel version for existing allocat
 });
 
 
-describe("V3 independent vertical and horizontal referral mechanisms", () => {
-  test("does not transfer a missing horizontal pool into the vertical pool", () => {
-    expect(resolveIndependentReferralMechanismMinorShares(10, 0, true)).toEqual({
-      referralTreeShareMinor: 10,
-      transactionReferralShareMinor: 0,
-    });
+describe("V3 broad-mechanism sole-available-path transfer", () => {
+  const present = {
+    verticalMerchant: "verified_present" as const,
+    verticalCustomer: "verified_present" as const,
+    horizontalMerchant: "verified_present" as const,
+  };
+  const verticalAbsent = {
+    verticalMerchant: "verified_absent" as const,
+    verticalCustomer: "verified_absent" as const,
+    horizontalMerchant: "verified_present" as const,
+  };
+
+  test("transfers the absent horizontal pool into the verified vertical mechanism", () => {
+    expect(resolveReferralMechanismPoolsV3Minor(10, 10, {
+      ...present, horizontalMerchant: "verified_absent",
+    })).toMatchObject({ verticalPoolMinor: 20, horizontalPoolMinor: 0 });
   });
 
-  test("does not transfer a missing vertical pool into the horizontal pool", () => {
-    expect(resolveIndependentReferralMechanismMinorShares(0, 10, true)).toEqual({
-      referralTreeShareMinor: 0,
-      transactionReferralShareMinor: 10,
-    });
+  test("transfers the absent vertical pool into the verified horizontal mechanism", () => {
+    expect(resolveReferralMechanismPoolsV3Minor(10, 10, verticalAbsent))
+      .toMatchObject({ verticalPoolMinor: 0, horizontalPoolMinor: 20 });
   });
 
-  test("keeps both independent 20% mechanisms unchanged when both are present", () => {
-    expect(resolveIndependentReferralMechanismMinorShares(10, 10, true)).toEqual({
-      referralTreeShareMinor: 10,
-      transactionReferralShareMinor: 10,
-    });
+  test("keeps both pools separately identifiable when both mechanisms are absent", () => {
+    expect(resolveReferralMechanismPoolsV3Minor(10, 10, {
+      verticalMerchant: "verified_absent",
+      verticalCustomer: "verified_absent",
+      horizontalMerchant: "verified_absent",
+    })).toMatchObject({ verticalPoolMinor: 10, horizontalPoolMinor: 10 });
   });
 
-  test("unverified evidence is not interpreted as absence or reallocated", () => {
-    expect(resolveIndependentReferralMechanismMinorShares(10, 10, false)).toEqual({
-      referralTreeShareMinor: 10,
-      transactionReferralShareMinor: 10,
-    });
+  test("transfers into an unverified remaining mechanism without treating it as payable", () => {
+    expect(resolveReferralMechanismPoolsV3Minor(10, 10, {
+      verticalMerchant: "verified_absent",
+      verticalCustomer: "verified_absent",
+      horizontalMerchant: "unverified",
+    })).toMatchObject({ verticalPoolMinor: 0, horizontalPoolMinor: 20, horizontalState: "unverified" });
   });
 
-  test("preserves exact independent TAHAWY mechanism pools", () => {
-    expect(resolveIndependentReferralMechanismTahawyShares(100n, 200n, true)).toEqual({
-      referralTreeShareTahawy: 100n,
-      transactionReferralShareTahawy: 200n,
-    });
+  test("does not transfer across mechanisms when both are present or one is merely unverified", () => {
+    expect(resolveReferralMechanismPoolsV3Minor(10, 10, present))
+      .toMatchObject({ verticalPoolMinor: 10, horizontalPoolMinor: 10 });
+    expect(resolveReferralMechanismPoolsV3Minor(10, 10, {
+      ...present, horizontalMerchant: "unverified",
+    })).toMatchObject({ verticalPoolMinor: 10, horizontalPoolMinor: 10 });
   });
 
-  test("rejects invalid independent mechanism amounts", () => {
-    expect(() => resolveIndependentReferralMechanismMinorShares(-1, 0, true)).toThrow(RangeError);
-    expect(() => resolveIndependentReferralMechanismTahawyShares(-1n, 0n, true)).toThrow(RangeError);
+  test("applies the same exact transfer rule to TAHAWY", () => {
+    expect(resolveReferralMechanismPoolsV3Tahawy(100n, 200n, verticalAbsent))
+      .toMatchObject({ verticalPoolTahawy: 0n, horizontalPoolTahawy: 300n });
+  });
+
+  test("rejects invalid pool amounts and evidence states", () => {
+    expect(() => resolveReferralMechanismPoolsV3Minor(-1, 0, present)).toThrow(RangeError);
+    expect(() => resolveReferralMechanismPoolsV3Tahawy(-1n, 0n, verticalAbsent)).toThrow(RangeError);
   });
 });
 
