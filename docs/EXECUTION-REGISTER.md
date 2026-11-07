@@ -4085,3 +4085,9 @@ The subsequent execution-register documentation commit `9ec61dc32c34eb2855227663
 - [ ] Exact-head CircleCI result for commit `ee56342cac2b54e8bfe3ee2908d2ad3fae6b51a5` was pending at the last status poll. Do not mark this test passed until the exact-head status is successful.
 - [ ] Before any V3 writer or migration, resolve the arithmetic truth table across vertical merchant, vertical customer, and horizontal merchant evidence states. Prove the approved 10% customer-path / 10% merchant-path rule and full 20% referral conservation for all present/absent/unverified combinations; do not silently change the pure planner's current pool mapping.
 - [ ] Remaining: populated disposable-D1 fulfillment/settlement acceptance, merchant registration-edge role-at-creation provenance decision, separate V3 line ledger and net-reserve guards, atomic commit/read-back. No reserve release, payout, production migration, merge, or deployment.
+
+
+- [x] Exact-head CircleCI `ci/circleci: verify` succeeded for schema-inventory commit `a519223114ac5572d746391e1bbe79cfa8d2fb85`.
+- [x] Source-level arithmetic review completed for `resolveReferralPolicyV3Minor`: current V3 keeps vertical and horizontal 10% pools independent; vertical 10% is split between the vertical merchant/customer paths when both exist; horizontal 10% is handled only by horizontal merchant evidence.
+- [x] Recorded the verified-present truth table and the difference from the previously documented broad sole-path transfer rule in `docs/P1-V3-REFERRAL-LEDGER-MIGRATION-INVENTORY.md`.
+- [ ] Do not implement the V3 financial writer until the owner-approved relationship between the 10% customer path, 10% merchant path, merchant vertical registration ancestry, and horizontal transaction referral is unambiguous. This is a financial policy gate, not merely a schema detail.
