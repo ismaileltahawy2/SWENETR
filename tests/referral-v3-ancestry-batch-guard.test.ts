@@ -108,7 +108,7 @@ test("batch ancestry guard accepts exact merchant and customer paths", () => {
   const { sqlite, adapter } = createDb();
   try {
     const statement = buildGuard(adapter);
-    expect(() => runGuard(sqlite, statement)).not.toThrow();
+    expect(() => runGuard(sqlite, statement as unknown as BoundStatement)).not.toThrow();
     expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
   } finally {
     sqlite.close();
@@ -153,7 +153,8 @@ test("batch ancestry guard proves absence only while the subject still has no pa
       actorId: "actor", guardId: "guard-absent",
       merchant: { role: "merchant", subjectId: "merchant-leaf", result: merchant },
       customer: { role: "customer", subjectId: "customer-leaf", result: customer },
-    }) as unknown as BoundStatement;
+    });
+    expect(statement).not.toBeNull();
     expect(() => runGuard(sqlite, statement)).not.toThrow();
     sqlite.exec(`
       INSERT INTO users VALUES ('late-parent','merchant');
@@ -265,3 +266,50 @@ test("batch ancestry guard rejects evidence IDs or beneficiaries that diverge fr
   }
 });
 
+
+test("batch ancestry guard rejects paths deeper than the loader's bounded maximum", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    const edges = Array.from({ length: 65 }, (_, index) => ({
+      id: `deep-edge-${index}`,
+      parent: `merchant-node-${index}`,
+      child: index === 64 ? "merchant-leaf" : `merchant-node-${index + 1}`,
+    })).reverse();
+    const deepMerchant = makePath({
+      orderId: "order-a", subjectId: "merchant-leaf", role: "merchant", edges,
+    });
+    const customer = makePath({
+      orderId: "order-a", subjectId: "customer-leaf", role: "customer",
+    });
+    expect(buildReferralV3RoleAncestryBatchGuard(adapter, {
+      orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",
+      actorId: "actor", guardId: "guard-too-deep",
+      merchant: { role: "merchant", subjectId: "merchant-leaf", result: deepMerchant },
+      customer: { role: "customer", subjectId: "customer-leaf", result: customer },
+    })).toBeNull();
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("batch ancestry guard rejects a principal shared across merchant and customer role paths", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    const merchant = makePath({
+      orderId: "order-a", subjectId: "merchant-leaf", role: "merchant",
+      edges: [{ id: "shared-edge", parent: "shared-principal", child: "merchant-leaf" }],
+    });
+    const customer = makePath({
+      orderId: "order-a", subjectId: "customer-leaf", role: "customer",
+      edges: [{ id: "customer-shared-edge", parent: "shared-principal", child: "customer-leaf" }],
+    });
+    expect(buildReferralV3RoleAncestryBatchGuard(adapter, {
+      orderId: "order-a", merchantId: "merchant-leaf", customerId: "customer-leaf",
+      actorId: "actor", guardId: "guard-cross-role",
+      merchant: { role: "merchant", subjectId: "merchant-leaf", result: merchant },
+      customer: { role: "customer", subjectId: "customer-leaf", result: customer },
+    })).toBeNull();
+  } finally {
+    sqlite.close();
+  }
+});
