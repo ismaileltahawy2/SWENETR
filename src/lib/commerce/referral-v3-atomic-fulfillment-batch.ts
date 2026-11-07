@@ -1,5 +1,5 @@
-import type { ReferralV3EnrollmentInsertPlan } from "./referral-v3-enrollment-writer";
-import type { ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
+import { REFERRAL_V3_ENROLLMENT_INSERT_SQL, type ReferralV3EnrollmentInsertPlan } from "./referral-v3-enrollment-writer";
+import { REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL, type ReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
 
 type D1Statement = { bind(...values: unknown[]): D1Statement };
 export type ReferralV3AtomicFulfillmentPlanDb = { prepare(sql: string): D1Statement };
@@ -46,10 +46,10 @@ export function buildReferralV3AtomicFulfillmentBatch(
     || !isStatement(batchGuards?.verticalAncestry) || !isStatement(batchGuards?.horizontalRoute)
     || !isStatement(batchGuards?.horizontalEligibility) || !isStatement(batchGuards?.terminalInvariant)
     || !enrollment || !evidenceSnapshot
-    || !cleanIdentity(enrollment.sql) || !Array.isArray(enrollment.values)
+    || enrollment.sql !== REFERRAL_V3_ENROLLMENT_INSERT_SQL || !Array.isArray(enrollment.values)
     || !enrollment.expected || !cleanIdentity(enrollment.expected.id)
     || !evidenceSnapshot.expected || !cleanIdentity(evidenceSnapshot.expected.id)
-    || !cleanIdentity(evidenceSnapshot.sql) || !Array.isArray(evidenceSnapshot.values)
+    || evidenceSnapshot.sql !== REFERRAL_V3_EVIDENCE_SNAPSHOT_INSERT_SQL || !Array.isArray(evidenceSnapshot.values)
     || allocationInsert.expected.id !== enrollment.expected.allocation_id
     || allocationInsert.expected.order_id !== enrollment.expected.order_id
     || enrollment.expected.allocation_id !== evidenceSnapshot.expected.allocation_id
