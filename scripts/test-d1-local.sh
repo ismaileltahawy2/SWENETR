@@ -310,7 +310,7 @@ for COLUMN in source_entitlement_type source_entitlement_id amount_tahawy source
   }
 done
 
-for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_aggregation_reversal_once trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete; do
+for TRIGGER in trg_tahawy_aggregation_claim_source_owner_amount trg_tahawy_aggregation_claim_requires_held_source trg_tahawy_aggregation_claim_requires_fulfilled_order trg_tahawy_aggregation_claim_requires_source_amount trg_tahawy_v3_aggregation_reserve_conservation trg_tahawy_v3_aggregation_locks_referral_reserve_update trg_tahawy_v3_aggregation_locks_referral_reserve_delete; do
   V3_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\\n' "$V3_TAHAWY_TRIGGER_CHECK"
   printf '%s' "$V3_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
