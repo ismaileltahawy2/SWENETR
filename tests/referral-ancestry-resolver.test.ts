@@ -24,6 +24,24 @@ test("resolves only verified ancestors in root-to-leaf order and excludes the sa
   });
 });
 
+
+test("returns only the target account's ancestors and excludes same-depth peers and sibling branches", () => {
+  const result = resolveVerifiedReferralAncestry("customer", [
+    edge("e1", "root", "middle"),
+    edge("peer", "root", "same-depth-peer"),
+    edge("e2", "middle", "customer"),
+    edge("peer-child", "same-depth-peer", "peer-child"),
+    edge("customer-sibling", "middle", "customer-sibling"),
+  ]);
+
+  expect(result).toEqual({
+    ok: true,
+    rootToLeafUserIds: ["root", "middle"],
+    edgeIdsRootToLeaf: ["e1", "e2"],
+    ruleVersions: ["referral-tree-v1-parent-half-child"],
+  });
+});
+
 test("treats a missing order customer identity as invalid evidence, not absent referral ancestry", () => {
   expect(resolveOrderReferralAncestry(null, [])).toMatchObject({
     ok: false, reason: "invalid_ancestry",
