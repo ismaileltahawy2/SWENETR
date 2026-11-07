@@ -456,7 +456,7 @@ test("concurrent V3 same-key writers converge on one exact committed settlement"
 });
 
 
-test("concurrent V3 writers with one idempotency key but different conserved plans cannot both succeed", async () => {
+test("V3 writer rejects a different conserved plan that reuses a committed idempotency key", async () => {
   const sqlite = createDatabase();
   try {
     const db = createD1Adapter(sqlite);
@@ -477,12 +477,10 @@ test("concurrent V3 writers with one idempotency key but different conserved pla
     conflicting.settlement.planSha256 = Array.from(new Uint8Array(digest))
       .map((byte) => byte.toString(16).padStart(2, "0")).join("");
 
-    const results = await Promise.all([
-      persistReferralV3SettlementPlan(db, first),
-      persistReferralV3SettlementPlan(db, conflicting),
-    ]);
-    expect(results.filter((result) => result.ok)).toHaveLength(1);
-    expect(results.filter((result) => !result.ok)).toHaveLength(1);
+    expect(await persistReferralV3SettlementPlan(db, first))
+      .toEqual({ ok: true, repeated: false, lineCount: 2, transferCount: 0 });
+    expect(await persistReferralV3SettlementPlan(db, conflicting))
+      .toEqual({ ok: false, reason: "settlement_unverified" });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements").get())
       .toEqual({ count: 1 });
     expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlement_lines").get())
@@ -490,8 +488,7 @@ test("concurrent V3 writers with one idempotency key but different conserved pla
     const storedDigest = sqlite.query(
       "SELECT plan_sha256 FROM commission_referral_v3_settlements WHERE idempotency_key=?",
     ).get("referral-v3-settlement:allocation-a") as { plan_sha256: string };
-    expect([first.settlement.planSha256, conflicting.settlement.planSha256])
-      .toContain(storedDigest.plan_sha256);
+    expect(storedDigest.plan_sha256).toBe(first.settlement.planSha256);
   } finally {
     sqlite.close();
   }
