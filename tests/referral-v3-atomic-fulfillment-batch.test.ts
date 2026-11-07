@@ -7,6 +7,9 @@ import type { ReferralV3TerminalInvariantGuardStatement } from "../src/lib/comme
 import type { ReferralV3AncestryGuardStatement } from "../src/lib/commerce/referral-v3-ancestry-batch-guard";
 import type { ReferralV3HorizontalRouteGuardStatement } from "../src/lib/commerce/referral-v3-horizontal-route-batch-guard";
 import type { ReferralV3HorizontalEligibilityGuardStatement } from "../src/lib/commerce/referral-v3-horizontal-eligibility-batch-guard";
+import { buildReferralV3RoleAncestryBatchGuard } from "../src/lib/commerce/referral-v3-ancestry-batch-guard";
+import { buildReferralV3HorizontalRouteBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-route-batch-guard";
+import { buildReferralV3HorizontalEligibilityBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-eligibility-batch-guard";
 
 function setup(){
   const sqlite=new Database(":memory:");
@@ -317,4 +320,15 @@ test("atomic composer requires typed ancestry and horizontal guard capabilities"
     const eligibility:ReferralV3HorizontalEligibilityGuardStatement=arbitrary;
     expect([ancestry,route,eligibility]).toHaveLength(3);
   }finally{sqlite.close();}
+});
+
+
+test("each mandatory guard builder exposes its branded statement capability",()=>{
+  const ancestryOutput={} as NonNullable<ReturnType<typeof buildReferralV3RoleAncestryBatchGuard>>;
+  const routeOutput={} as NonNullable<ReturnType<typeof buildReferralV3HorizontalRouteBatchGuard>>;
+  const eligibilityOutput={} as NonNullable<ReturnType<typeof buildReferralV3HorizontalEligibilityBatchGuard>>;
+  const ancestry:ReferralV3AncestryGuardStatement=ancestryOutput;
+  const route:ReferralV3HorizontalRouteGuardStatement=routeOutput;
+  const eligibility:ReferralV3HorizontalEligibilityGuardStatement=eligibilityOutput;
+  expect([ancestry,route,eligibility]).toHaveLength(3);
 });
