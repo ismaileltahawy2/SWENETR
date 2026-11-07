@@ -3609,3 +3609,19 @@ Audit update commit: `43ff28a96891a6ecabfe990b04f7f68be397ece0`.
 This execution-register update requires exact-head CircleCI verification.
 
 No migration, schema, commerce code, test, dependency, credential, runtime provider, or deployment was changed.
+
+
+### Located EGP and immutable buyer-paid order guards — 2026-11-07
+
+- [x] Located the actual migrations: `0050_commerce_currency_code_shape.sql`, `0153_buyer_paid_commission_order_snapshot.sql`, and `0154_commission_allocation_order_snapshot_guard.sql`.
+- [x] Confirmed 0050 enforces uppercase three-letter currency shape, not EGP allow-list.
+- [x] Confirmed 0153 requires EGP and internally consistent buyer-paid 250bp snapshots when `commission_snapshot_required=1`; fulfillment fails closed without the snapshot.
+- [x] Confirmed 0154 matches allocations to immutable order snapshots and blocks fulfillment of legacy accepted orders without a snapshot.
+- [x] Inspected current `placeOrder`: non-EGP rejected before financial arithmetic and stock/order batch; new order INSERT sets snapshot-required=1 and writes the snapshot.
+- [x] Inspected current `createProduct`: inserts literal EGP. Repository search found no product-currency update writer.
+- [ ] Production D1 migration state and populated-row distribution remain unverified; no production database was queried.
+- [ ] Decide whether a future additive product EGP-only database guard is warranted only after live schema and legacy-row inventory are available.
+- [ ] CBE Worker direct-GET diagnostic and official-page fixture parser remain unimplemented/unrun.
+
+Audit documentation commit: `682ad9935278fa7e3d5fc8f7a81f153dcd1b8143`.
+No migration, application code, test, dependency, live database, or deployment was changed.
