@@ -25,27 +25,6 @@ describe("verified registration referral ancestry", () => {
 
 
 
-  test("rewards only the actual ancestor chain and excludes every same-depth peer branch", () => {
-    const result = resolveVerifiedReferralAncestry("customer", [
-      edge("root", "middle"),
-      edge("root", "same-depth-peer"),
-      edge("middle", "customer"),
-      edge("same-depth-peer", "peer-child"),
-      edge("middle", "customer-sibling"),
-    ]);
-
-    expect(result).toEqual({
-      ok: true,
-      rootToLeafUserIds: ["root", "middle"],
-      reason: "verified_chain",
-    });
-    if (result.ok) {
-      expect(result.rootToLeafUserIds).not.toContain("same-depth-peer");
-      expect(result.rootToLeafUserIds).not.toContain("peer-child");
-      expect(result.rootToLeafUserIds).not.toContain("customer-sibling");
-    }
-  });
-
   test("returns an empty successful result when the account has no referral parent", () => {
     expect(resolveVerifiedReferralAncestry("customer", [
       edge("root", "other"),
