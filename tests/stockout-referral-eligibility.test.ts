@@ -451,6 +451,7 @@ test("exact product match rejects duplicate specification keys after normalizati
 
 import {
   evaluateHorizontalReferralEligibility,
+  resolveEligibleHorizontalRouteReferrers,
   MAX_POST_STOCKOUT_HORIZONTAL_ENTITLEMENTS,
   REQUIRED_PRIOR_FULFILLED_SALES_FOR_HORIZONTAL_REFERRAL,
 } from "../src/lib/commerce/horizontal-referral-eligibility";
@@ -574,4 +575,100 @@ test("a closed episode must not carry a stale entitlement counter", () => {
     stockoutEpisodeActive: false,
     postStockoutEntitlementsInCurrentEpisode: 1,
   })).toEqual({ eligible: false, reason: "stockout_episode_missing" });
+});
+
+
+test("horizontal route beneficiaries are filtered independently and preserve route order", () => {
+  const result = resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [
+      { merchantId: "merchant-a", hopIndex: 1 },
+      { merchantId: "merchant-b", hopIndex: 2 },
+    ],
+    participantEvidence: [
+      { merchantId: "merchant-a", eligibility: eligibleHorizontalInput },
+      {
+        merchantId: "merchant-b",
+        eligibility: {
+          ...eligibleHorizontalInput,
+          postStockoutEntitlementsInCurrentEpisode: 3,
+        },
+      },
+    ],
+  });
+
+  expect(result.eligibleMerchantIds).toEqual(["merchant-a"]);
+  expect(result.decisions).toEqual([
+    {
+      merchantId: "merchant-a",
+      hopIndex: 1,
+      eligible: true,
+      reason: "eligible_within_post_stockout_allowance",
+    },
+    {
+      merchantId: "merchant-b",
+      hopIndex: 2,
+      eligible: false,
+      reason: "post_stockout_allowance_exhausted",
+    },
+  ]);
+});
+
+test("horizontal beneficiary resolver rejects missing or non-route eligibility evidence", () => {
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [{ merchantId: "merchant-a", hopIndex: 1 }],
+    participantEvidence: [],
+  })).toThrow();
+
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [{ merchantId: "merchant-a", hopIndex: 1 }],
+    participantEvidence: [{
+      merchantId: "merchant-outsider",
+      eligibility: eligibleHorizontalInput,
+    }],
+  })).toThrow();
+});
+
+test("horizontal beneficiary resolver rejects duplicate, unordered, and executing merchants", () => {
+  const evidence = [
+    { merchantId: "merchant-a", eligibility: eligibleHorizontalInput },
+    { merchantId: "merchant-b", eligibility: eligibleHorizontalInput },
+  ];
+
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [
+      { merchantId: "merchant-a", hopIndex: 1 },
+      { merchantId: "merchant-a", hopIndex: 2 },
+    ],
+    participantEvidence: evidence,
+  })).toThrow();
+
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [
+      { merchantId: "merchant-a", hopIndex: 2 },
+      { merchantId: "merchant-b", hopIndex: 1 },
+    ],
+    participantEvidence: evidence,
+  })).toThrow();
+
+  expect(() => resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-c",
+    routeParticipants: [{ merchantId: "merchant-c", hopIndex: 1 }],
+    participantEvidence: [{
+      merchantId: "merchant-c",
+      eligibility: eligibleHorizontalInput,
+    }],
+  })).toThrow();
+});
+
+test("an ordinary route with no prior merchants yields no horizontal beneficiaries", () => {
+  expect(resolveEligibleHorizontalRouteReferrers({
+    executingMerchantId: "merchant-final",
+    routeParticipants: [],
+    participantEvidence: [],
+  })).toEqual({ eligibleMerchantIds: [], decisions: [] });
 });
