@@ -81,3 +81,25 @@ The tree-weighting rollout is complete as a versioned implementation. The separa
 **Still undefined in the retrieved owner decisions:** the exact event that counts as one compensation entitlement; which merchant is the compensation beneficiary; whether the three entitlements are counted per exact canonical product, per merchant, or per stockout episode; the entitlement amount/source pool; and the interaction with ordinary horizontal referral and Association rewards. No synthetic fulfilled sale, duplicated referral reward, or route-attempt counter may stand in for a compensation entitlement.
 
 Implementation remains blocked until the owner defines what one qualifying compensation entitlement is. The first necessary clarification is whether one entitlement means one subsequent completed sale of the same exact product by another merchant, or a different event.
+
+
+## Owner clarification — horizontal merchant eligibility and stockout allowance — 2026-11-07
+
+The owner clarified and approved the actual rule. The previous "three-entitlement compensation" wording and the question about what event counts as compensation are superseded and must not be used.
+
+This is an **ordinary horizontal-referral eligibility rule**, not compensation and not an extra reward:
+
+1. A merchant is eligible to earn horizontal referral commission for the exact canonical product only after completing at least three prior fulfilled sales of that product.
+2. While the merchant has stock, this eligibility remains available under the ordinary horizontal route rules.
+3. When that merchant's stock reaches zero, the merchant may continue to receive horizontal referral commission for only the next **three qualifying horizontal referral entitlements** for that same product.
+4. After the third such entitlement, the merchant becomes ineligible for further horizontal referral commission for that product until stock is replenished.
+5. Replenishment reactivates eligibility. A later stockout starts a new three-entitlement allowance for that merchant/product stock episode.
+6. This rule applies to any merchant whose stock is exhausted, whether that merchant initiated a route or was itself a prior merchant in a route.
+
+The two counters are independent and must never be conflated:
+- **Sales qualification counter:** at least three completed sales of the exact canonical product, establishing initial eligibility.
+- **Post-stockout entitlement counter:** at most three qualifying horizontal referral commission entitlements after the merchant's stockout, until replenishment.
+
+Implementation must derive sales and stock transitions from authoritative persisted records, scope entitlement accounting to merchant + exact canonical product + stock episode, and make each entitlement idempotent against the fulfilled order/allocation and route evidence. A merchant who is the final executing merchant remains excluded from horizontal referral reward for that transaction under the existing rule; the new allowance does not override that exclusion. It also does not change the separate three-route-attempt limit, Association eligibility, the referral pool percentage, or vertical registration referrals.
+
+Before schema/runtime work, inspect how inventory replenishment is authoritatively recorded and how horizontal beneficiary eligibility is currently resolved. Do not infer replenishment from a product edit or price update. Add boundary tests for 0/1/2/3/4 post-stockout entitlements, stock restoration, a second stockout episode, multiple listings sharing one canonical identity, and idempotent fulfillment replay.
