@@ -1305,3 +1305,25 @@ The owner explicitly directed SWENETR to proceed on the assumption that approval
 This owner instruction removes the separate written-permission request as a project prerequisite for the narrowly scoped use of officially public CBE data. It does not remove the technical access-method, source-verification, freshness, provenance, or fail-closed requirements. This section supersedes earlier wording in this document that treated bespoke written CBE permission as a mandatory owner gate.
 
 No runtime provider, API client, worker, quote cache, schema, migration, preference field, display conversion, or financial behavior was activated by this documentation update.
+
+
+## 59. CBE page access audit and corrected gate classification — 2026-11-07
+
+The owner-approved public-data assumption in section 58 supersedes earlier statements in sections 56–57 that describe written permission/legal clearance as a mandatory project gate. For this narrow CBE public-data display use, a separate written permission request is no longer an owner-approval prerequisite. The owner has accepted the project-level risk assumption. This is not a legal opinion or a claim that CBE granted a bespoke licence.
+
+Read-only inspection of the official CBE pages established:
+- The Official Exchange Rates page visibly publishes an HTML table with its own rate date and Currency/Buy/Sell columns. The inspected publication was dated 05 Nov 2026; the table included USD and JPY 100 rows.
+- The separate `/economic-research/statistics/exchange-rates` page was labelled "Average Market Rate in EGP" in the inspected snapshot and showed different values. Keep the series separate.
+- The historical-data page exposes date-range controls but did not expose a populated data table, downloadable CSV/XLSX link, or explicit public API endpoint in the inspected output.
+- The ordinary web open request was rejected by the CBE origin, while browser-backed public-page extraction could read the visible table. This does not prove direct SWENETR server-runtime access or a stable documented API.
+
+Therefore classify the remaining work as a **technical retrieval/validation gate**, not a pending owner permission decision:
+1. Perform one ordinary direct GET from the supported SWENETR server runtime against the official public CBE page; do not use a paid browser proxy as a production source.
+2. Validate response status, content type/size, page identity, publication date, exact table headers, expected rows, source decimal values, and unit multipliers.
+3. Fail closed on malformed, stale, duplicate, missing, ambiguous, wrong-series, or changed page data.
+4. Do not guess hidden endpoint URLs, reverse-engineer undocumented APIs, or bypass origin controls/rate limits.
+5. Until the runtime-access spike succeeds, keep original-price-only display. No provider, cache, preference, schema, migration, or UI conversion is activated.
+
+Full evidence: `docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md`.
+
+All previous financial exclusions remain unchanged: display FX cannot write to or influence checkout, order snapshots, commissions, reports, reserves, wallets, accruals, settlement, payout, or money movement. EGP-only product/order guards and currency-precision registry gates remain active.
