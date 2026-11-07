@@ -581,3 +581,9 @@ CircleCI `ci/circleci: verify` passed on exact source head `092d7ee9b2d21f3cf248
 The combined atomic-fulfillment integration now launches two `prepareReferralV3FulfillmentSettlement` calls concurrently against the same accepted-order-to-fulfilled SQLite fixture. Both calls must return success with identical line and transfer counts; database readback confirms one settlement header, one immutable evidence snapshot, and one exact set of settlement lines. A subsequent replay also remains idempotent. This exercises the evidence-snapshot writer and settlement writer's duplicate-key/readback paths together at orchestration level.
 
 CircleCI `ci/circleci: verify` passed on exact source head `0d5f9601c0f9c16d694f04cfed3ac56d6b55edbc`. This is same-process SQLite concurrency, not hosted D1 concurrency. No reserve release, reward posting, payout, or V3 activation occurs.
+
+### V3 horizontal multi-hop equal-share integration — 2026-11-07
+
+Added a two-hop persisted stockout journey with two eligible prior merchants and a distinct executing merchant. The integration verifies both merchants' exact eligibility-decision rows and path ordering, transfers the complete vertical source pools into the available horizontal mechanism, and checks the resulting source-aware ledger lines sum to an equal **75 minor units + 750 TAHAWY per prior merchant**. The executing merchant receives no horizontal referral line. The original reserve remains reserved.
+
+CircleCI `ci/circleci: verify` passed on exact source head `383aecde41d762d9f40cf0edbd54fc876f2b1629`. This is an end-to-end SQLite migration-fixture proof of multi-hop horizontal attribution and equal distribution, not hosted D1 or live production-handler execution.
