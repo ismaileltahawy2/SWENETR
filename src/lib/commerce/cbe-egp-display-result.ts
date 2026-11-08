@@ -24,8 +24,7 @@ export function buildCbeEgpIndicativeDisplayResult(input: {
   const quote = buildCbeEgpDisplayQuote(observation, targetCurrency);
   if (!quote) return null;
 
-  // Source-rights policy is checked at the final display-result boundary.
-  // CBE remains blocked until its commercial display rights gate is resolved.
+  // Enforce the owner-approved CBE source policy at the final display-result boundary.
   assertFxDisplaySourceApproved("cbe_official_page");
 
   const precision = resolveCbeDisplayPrecision(targetCurrency);
