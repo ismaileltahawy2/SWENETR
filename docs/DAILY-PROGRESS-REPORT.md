@@ -927,3 +927,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Moved the three-slot/fourth-attempt sequence test after the existing V2 owner settlement materialization path, so the test now covers fulfillment reservations, held reward materialization, and subsequent exhausted attempts in one local Worker run.
 - Verified merchant A's fourth attempt is rejected while merchant B receives its third, followed by rejection of both merchants' fourth attempts. Positive stock restored without a restock event does not close the open episode or reset its counter.
 - Exact code/test/RPC head `6f55e9632cf6ba25ae07a0b8867bdb192b02d187`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/8da9e2b3-3a17-490f-a1fb-470b04e35e69/job/0d7f5966-dfbb-46d8-85e9-6959d784de8c.
+
+
+## 2026-11-08 — isolated read-only CBE provider added
+
+- Implemented `fetchCbeOfficialRates` as a read-only provider primitive. It performs one direct HTTPS GET to the official CBE rates page, verifies the final official host, HTTP 200, HTML/UTF-8, a 1 MiB streamed body limit, raw-response SHA-256, strict parser output, and the caller-supplied freshness policy.
+- Added tests for transport/origin controls, response-size and encoding limits, parser failure, stale data, and mandatory trusted timestamps/threshold. The adapter has no database or cache dependency and is not connected to product/order/runtime display.
+- Exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/ef37a84c-f649-4d16-8efa-70c35a7bb9de/job/fab01953-4378-4268-84b4-75c4ef399037.
+- Owner freshness threshold and weekend/holiday policy remain open. No FX conversion is served and no financial ledger is touched.
