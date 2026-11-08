@@ -4404,3 +4404,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Finance inventory accuracy correction (2026-11-08): clarified that migration 0068's base schema does not itself require compensation for `commission_component_accruals.status='reversed'`, but the effective branch-head migration 0156 blocks new reversed inserts and first transitions, with 0086 retaining terminal immutability. The current path is fail-closed; the remaining gap is the missing reviewed compensation writer/bridge, not an enabled unpaired status transition. Documentation-only; no schema/runtime behavior changed.
+
+
+- Partial-reversal prototype key whitespace validation refinement (2026-11-08): aligned whitespace-only rejection with the existing TAHAWY ledger precedent in migrations 0092/0094 by testing actual ASCII tab and newline characters in addition to spaces; also rejects surrounding ASCII whitespace. The 200-character maximum and no-padding rule are explicitly prototype-only choices, not an approved production key contract. Test commit `80574d56217300714580b1f387c4d7076b5daf1b` is awaiting exact-head CI at documentation time.
