@@ -56,7 +56,7 @@ This establishes **local Wrangler D1 + Worker RPC** commit-then-throw recovery f
 - A repeated fulfillment request does not duplicate or mutate the checked ledger evidence in that HTTP/RPC test scenario.
 
 **Not proven by that test:**
-- Hosted Cloudflare Worker/D1 execution and distributed concurrency. The newly authored local Wrangler D1 Worker test is awaiting exact-head CI; even if successful, it is not hosted D1 proof.
+- Hosted Cloudflare Worker/D1 execution and distributed concurrency. The local Wrangler D1 Worker test passed on exact branch head `912b2905b3fc5be02060375e0925e3c44072f2c9` according to GitHub combined status; this is local-emulator evidence, not hosted Cloudflare D1 proof.
 - Exact same-key replay of a partial-reversal request returning the original persisted response.
 - Changed-payload conflict behavior at a reversal API boundary.
 - A partial-reversal Worker endpoint or writer, source-specific authorization, or a complete reversal readback.
@@ -81,3 +81,10 @@ For referral-reserve-shaped prototypes, migration 0123 semantics remain referral
 Reuse the existing fault seam as infrastructure only. Do not add a partial-reversal endpoint, production table, migration, or writer on the strength of the fulfillment test. The current Worker call sites were verified to supply first-primary sessions. The remaining production blockers are immutable source currency-definition provenance, actor/ownership and direct-SQL authorization boundaries, legacy terminal-state bridge, and source-specific database enforcement.
 
 No production schema, source status, reserve amount, settlement, payout, reserve release, deployment, merge, or money movement changed. This document is a static source/test review; no test command was executed during this review. It records existing test source and does not claim a new test execution.
+
+
+## Exact-head evidence reconciliation — 2026-11-09
+
+The earlier "awaiting exact-head CI" wording above was stale and has been corrected. The Worker/local-Wrangler D1 lost-ack test passed on exact head `912b2905b3fc5be02060375e0925e3c44072f2c9` (`ci/circleci: verify = success`), as recorded in the execution register. A later exact-head recheck of PR #72 confirms current head `e2f34d2e7eb542614a567585961f05918e05ad0a` is also `ci/circleci: verify = success`. The latter confirms the configured CI workflow on the current PR head; it does not imply that the partial-reversal writer exists or that the reversal-specific fault path was tested.
+
+The proven scope remains narrow: commit-then-throw recovery for the referral-settlement writer in disposable local Wrangler D1 + Worker RPC, plus a separate Bun SQLite writer-adapter test. It does not prove hosted Cloudflare D1, distributed concurrency, or partial-reversal recovery. No production writer, endpoint, migration, financial state, payout, deployment, or merge is authorized by this evidence reconciliation.
