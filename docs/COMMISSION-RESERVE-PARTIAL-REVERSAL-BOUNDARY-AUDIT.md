@@ -1,0 +1,59 @@
+# Commission reserve partial-reversal boundary audit
+
+Date: 2026-11-08
+Reviewed branch head: d73a997bf5af40b5e39c6ab52d1ff80adb44a51a
+Status: static migration and fixture audit; no production reversal implementation
+
+## Authoritative reserve source
+
+The source table is created in migration `0005_merchant_association_pool.sql`, not in a later standalone reserve migration. Its row contains:
+
+- `id` primary key;
+- `allocation_id` foreign key to `commission_allocations`;
+- `bucket_key` constrained to referral, association, or rounding;
+- `amount_minor` as an integer amount;
+- `reason`, `status` and `created_at`;
+- unique `(allocation_id, bucket_key, reason)`.
+
+The reserve row has no currency column. Currency is inherited through its exact allocation. Neither the reserve nor the allocation stores the immutable source-time currency minor-digit exponent or currency-definition release ID. A production reserve reversal cannot safely snapshot or validate precision by guessing from a current registry.
+
+## Effective migration guard sequence
+
+- `0005`: creates the reserve source and protects its financial facts from mutation/deletion; reserve release is fail-closed pending reviewed payout controls.
+- `0014` and `0040`: make released/reversed reserve states terminal and non-reopenable.
+- `0015`: requires every newly inserted reserve to start as `reserved`.
+- `0016`: caps reserve totals per allocation and bucket against the corresponding allocation share.
+- `0029`: blocks a first transition to `reversed` until reviewed reconciliation controls exist.
+- `0033` and `0036`: protect reserve allocation/bucket identity and row ID.
+- `0041`: enforces reason-to-bucket consistency.
+- `0047`, `0082`, and `0090`: require positive exact safe-integer minor-unit amounts on insert/update.
+- `0122` (and its companion conservation work in `0123`): defines an append-only referral-reserve reclassification/settlement protocol. A committed settlement is supported by immutable destination evidence and conservation checks; the gross reserve row remains the source fact and is not an independently reversible copy of the destination rewards.
+
+## Existing test fixture and proven scope
+
+`tests/commission-reserve-terminal-states.test.ts` applies the numbered migration chain to an in-memory Bun SQLite database with foreign keys enabled. It seeds an accepted order, its immutable commission allocation, then exercises the reserve guards.
+
+Existing tests already cover:
+- terminal-state entry/reopening restrictions;
+- immutable reserve amount, reason, bucket, allocation identity and deletion;
+- direct insertion into terminal reserve states;
+- allocation-bucket cap on inserts and attempted updates;
+- exact safe-integer amount boundaries through the applied migrations;
+- aggregate referral share conservation across reserve, referral rewards and Budget Surplus.
+
+The terminal-state test deliberately drops and restores narrowly named guards to seed historical terminal rows. This is a fixture technique to test terminal immutability, not an authorized production transition.
+
+## Boundary decision
+
+The production `commission_reserves` row is not ready to become a partial-reversal source. Its missing source-time precision/release provenance is a hard blocker. In addition, referral reserve amounts may already have been reclassified into immutable reward and Budget Surplus destinations under 0122/0123. Reversing the gross reserve independently after that reclassification could double-compensate the same minor units.
+
+Therefore:
+1. Do not add a production reserve-reversal table or writer yet.
+2. Do not change reserve status, amount, reason, allocation, or bucket.
+3. Do not reverse a fully reclassified reserve as if it remained an unconsumed entitlement.
+4. A disposable reserve-shaped minor-unit fixture may test generic source-scoped append mechanics, but its synthetic source and provenance must be clearly distinguished from production `commission_reserves`.
+5. Before production work, define the authoritative net-reserve/source-consumption contract, source-time currency-definition provenance, source-scoped idempotency/replay semantics, actor authorization and atomic readback. Preserve all existing migration guards.
+
+## Verification limits
+
+This was a static review of migration SQL and the existing Bun SQLite fixture. No test command was executed in this audit. No production schema, writer, source state, settlement, payout, reserve release, deployment, or money movement changed. CircleCI exact-head status for the reviewed head is tracked separately; success does not turn this static audit into hosted Cloudflare D1 evidence.
