@@ -4823,3 +4823,13 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - The authorization is bounded to official CBE direct EGP pairs, recorded Buy/Sell direction, attribution, ordinary public HTTPS access, and original-price-only fallback on stale/invalid/unavailable data.
 - Added the owner-approved four-Egypt-calendar-day freshness ceiling with no weekend/public-holiday grace to the controlling architecture and provider evaluation documents.
 - Customer display-currency preference, approved precision context for the original amount, isolated quote/read model, and zero-financial-side-effect acceptance remain open before any customer-facing converted amount is enabled.
+
+
+## 2026-11-08 — Isolated CBE display arithmetic primitive
+
+- Added `src/lib/commerce/cbe-egp-display-amount.ts`: EGP-source-only, direct CBE Sell-side conversion for indicative display, exact decimal-string parsing, BigInt scaling, JPY per-100 denomination preservation, and half-up rounding at the final target presentation precision.
+- Added `tests/cbe-egp-display-amount.test.ts` for USD Sell-side calculation, JPY-100 denomination, half-up rounding, zero amount, pair mismatch, EGP identity rejection, malformed quote scale, invalid precision and denomination.
+- This helper is separate from the financial conversion arithmetic and has no database, order, commission, reserve, wallet, settlement, cache, provider-fetch or UI dependencies.
+- The caller-supplied target digits are only shape-validated; this code does not authorize CLDR or any currency precision. CLDR 49 remains an evaluated presentation candidate only.
+- No converted price is rendered or served; no customer preference or quote read model is connected. Current EGP-only product/order guards remain unchanged.
+- CircleCI exact-head verification for this code/test change is pending.
