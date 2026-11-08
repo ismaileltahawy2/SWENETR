@@ -148,3 +148,10 @@ The isolated SQLite prototype now rejects both directions of mixed evidence for 
 - inserting legacy full-reversal evidence after any partial reversal exists for that source.
 
 Two direct-SQL trigger regressions assert that each rejected insert leaves the opposite evidence table unchanged. This closes a missing case in the prototype test matrix; it does not change the production migrations or make the prototype's simplified legacy model equivalent to migrations 0072/0079. Production still requires a versioned, reviewed bridge and source-family-specific atomic writer. Test commit: `c11cd4112a2c9130b227460a90f543aef9e7428f`. Exact-head CI status was not yet available when this note was written.
+
+
+## 2026-11-08 — REPLACE cannot rewrite append-only partial evidence
+
+A SQLite-specific integrity edge was added to the prototype: `INSERT OR REPLACE` can delete a conflicting row as part of conflict resolution, so ordinary UPDATE/DELETE rejection alone is not a complete append-only test. The prototype now enables `PRAGMA recursive_triggers = ON` and verifies that a same-source/same-key replacement using a different row ID is rejected by the immutable-delete trigger, leaving the original row and amount intact.
+
+This is synthetic SQLite trigger coverage only. Production D1 schema must independently prove its supported conflict semantics and must not rely on this prototype pragma as a substitute for D1/Worker integration tests. No production schema, writer, or financial state changed. Test commit: `c3d3154f51bf8101fba4902cadb2f368e4a858ea`; exact-head CI pending.
