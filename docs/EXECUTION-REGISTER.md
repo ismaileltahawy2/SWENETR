@@ -4305,3 +4305,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - SIX ISO 4217 source discovery (2026-11-08): confirmed the official SIX maintenance-agency page and its List One XLS/XML links; the page states current/historical lists are free. The official XML/XLS bytes could not be retrieved in this environment due unsupported MIME handling and failed container download; optional browser fallback could not start because its separate wallet balance was negative, and no top-up was made. Historical SIX Amendment 70 confirms EGP/818/minor unit 2 but is not current List One evidence. No checksum/parser/current EGP row captured; registry activation and runtime changes remain blocked.
+
+
+- ISO licensing clarification: ISO's official ISO 4217 page states free-of-charge use of ISO country/currency/language codes. This supports use of code values, but does not automatically license redistribution of SIX's raw List One XLS/XML or its complete list structure/entity/fund content. SIX's free-download statement is not treated as blanket commercial reuse permission; legal review remains open for the exact artifact and intended use.
