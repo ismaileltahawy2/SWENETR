@@ -912,3 +912,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Extended the real local Worker RPC stockout flow through A→B order fulfillment. The test now verifies the persisted horizontal decision for merchant A: exactly three prior fulfilled sales of the canonical product, open stockout episode, entitlement count-before 0, sequence 1, eligible result. The final executing merchant B is excluded from the horizontal entitlement rows.
 - Exact code/test/RPC head `d4b725ddd01f966bddb36c08681a78c4d9798e8d`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/d7c1c17d-b965-4c6e-a841-0efe0185e3af/job/4fcdcece-bf06-4b44-adcf-8fda8ffbb378.
 - This confirms local Worker fulfillment-time persistence, not hosted D1 concurrent sequence reservation or the complete three-slot/fourth-attempt flow.
+
+
+## 2026-11-08 — complete three-slot horizontal entitlement sequence verified
+
+- Extended the local Worker RPC test to fulfill repeated A→B→C orders and assert the persisted per-merchant entitlement ledger after each order.
+- Merchant A and merchant B now each prove independent slots 1, 2 and 3 within their own stockout episodes. The fourth attempt for each merchant is recorded ineligible as `post_stockout_allowance_exhausted`. The final executing merchant C is excluded throughout. Routed orders remain fulfillable after the allowance is exhausted; no fourth horizontal entitlement is created.
+- Exact code/test/RPC head `2c248d10a30ceb07560c93e49c767fb8fe487886`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/77f08652-bf40-4412-9ba6-90de2bf10289/job/4d39d10b-f7ca-4db1-8c8a-470798dac650.
+- This is end-to-end local Worker/D1-emulator evidence, not hosted D1 concurrency/isolation or production verification.
