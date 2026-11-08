@@ -260,6 +260,21 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     );
   });
 
+  test("rejects a null source minor amount for both Referral and Association claims", () => {
+    expect(() => insertClaim({ sourceAmountMinor: null })).toThrow(
+      /exact source minor amount and currency/,
+    );
+
+    expect(() => insertClaim({
+      id: "claim-association-null-source-amount",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-held",
+      amountTahawy: "2500",
+      account: "association-beneficiary",
+      sourceAmountMinor: null,
+    })).toThrow(/exact source minor amount and currency/);
+  });
+
   test("rejects a claim whose source minor amount differs from the referral reward", () => {
     expect(() => insertClaim({ sourceAmountMinor: "101" })).toThrow(
       /exact source minor amount and currency/,
