@@ -4729,3 +4729,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The test also verifies the committed status and original attribution snapshot remain unchanged after all rejected mutations.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `b44dc4ac0bd1dd312a975d4e1ba966533141ebcb` (workflow `12f73754-2e8c-4fda-ba7c-25c847f90262`, job `3d907969-0ca5-4032-9b55-a5bcc4d2c07c`).
 - [ ] SQLite migration-level verification only; Hosted D1 concurrency/isolation remains unverified. No payout/release writer was enabled.
+
+
+### TAHAWY claim reversal choice-timestamp integrity — 2026-11-08
+
+- [x] Added a regression that attempts to compensate an existing TAHAWY aggregation claim with an otherwise matching reversal but a different `choice_confirmed_at` timestamp.
+- [x] The database rejects the altered timestamp; the valid exact-match reversal path remains covered by the same test suite.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `77229043becae3cdaf79c371bb742a1ade2822b2` (workflow `b4201b9a-2f75-4ddc-9505-4d800cdac039`, job `fc16cca8-4d86-4fd7-bc5d-14e9a9f33aef`).
+- [ ] SQLite migration-level evidence only; Hosted D1 concurrency/isolation remains unverified. This is a ledger integrity test, not a live conversion or payout test.
