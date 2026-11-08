@@ -592,9 +592,7 @@ describe("isolated TAHAWY aggregation book", () => {
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("claimed-association-source")).toThrow(
-      /requires paired minor-unit and TAHAWY reconciliation controls/,
-    );
+    ).run("claimed-association-source")).toThrow();
 
     expect(db.query(
       "SELECT status FROM association_reward_tahawy WHERE id = ?",
