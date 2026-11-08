@@ -608,9 +608,10 @@ describe("isolated TAHAWY aggregation book", () => {
   });
 
 
-  test("allows Association source reversal after an exact compensating ledger entry", () => {
+  test("blocks Association TAHAWY reversal even after claim compensation until both projections have paired controls", () => {
     const sourceId = "compensated-association-source";
     const claimId = "compensated-association-claim";
+    const minorRewardId = "association-legacy-reward-" + sourceId;
     seedAssociationEntitlement(sourceId);
     const original = claim({
       id: claimId,
@@ -633,31 +634,34 @@ describe("isolated TAHAWY aggregation book", () => {
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run(sourceId)).not.toThrow();
+    ).run(sourceId)).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
 
     expect(db.query(
       "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get(sourceId)).toEqual({ status: "reversed" });
+    ).get(sourceId)).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id = ?",
+    ).get(minorRewardId)).toEqual({ status: "held" });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
     ).get(claimId)).toEqual({ count: 1 });
   });
 
 
-  test("a reversed Association TAHAWY entitlement cannot be reopened", () => {
-    seedAssociationEntitlement("terminal-association-source");
-
-    db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("terminal-association-source");
+  test("blocks the first Association TAHAWY reversal while preserving the held paired minor-unit projection", () => {
+    const sourceId = "terminal-association-source";
+    seedAssociationEntitlement(sourceId);
 
     expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'held' WHERE id = ?",
-    ).run("terminal-association-source")).toThrow(/terminal status is immutable/);
+      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
+    ).run(sourceId)).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
 
     expect(db.query(
       "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get("terminal-association-source")).toEqual({ status: "reversed" });
+    ).get(sourceId)).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id = ?",
+    ).get("association-legacy-reward-" + sourceId)).toEqual({ status: "held" });
   });
 
 });
