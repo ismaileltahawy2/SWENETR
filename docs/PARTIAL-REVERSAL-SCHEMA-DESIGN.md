@@ -880,3 +880,17 @@ The isolated SQLite prototype now verifies that an identical source-scoped retry
 ## 2026-11-08 — preserve pre-existing Association terminal divergence
 
 Added a migration-level regression in `tests/tahawy-aggregation-book.test.ts` that models an Association TAHAWY source already marked `reversed` before migration 0157 while its paired minor-unit `association_pool_rewards` row remains `held`. The test reinstalls 0157 and verifies the migration preserves both historical statuses, does not silently backfill or rewrite the paired row, and does not permit reopening the terminal TAHAWY row under 0080. This is a compatibility regression for historical data; it does not endorse the divergent state as a valid new outcome or implement paired reversal controls. Test commit `00a6e5eccdf52f6038f87f025c97acee00d8bb5e`; included in exact branch head `5f48495a43c272180b5008f111f1a8c9a1c5ddf8`, whose `ci/circleci: verify` status is **success**. This is configured CI evidence; no local test execution is claimed.
+
+
+### Worker-level post-commit acknowledgement fault harness inventory — 2026-11-08
+
+A focused static trace of the existing test-only Worker binding and HTTP/RPC harness narrows one production gate:
+
+- `src/lib/bindings.worker-fault-test.ts` wraps the D1 binding only in the test build. When both the local-only Wrangler variable and explicit request header are present, it awaits the real D1 `batch()` and then throws once, simulating a lost acknowledgement after commit.
+- `scripts/test-http-rpc-security.mjs` invokes the built Worker over the actual server-function RPC boundary, verifies that the injected fault was observed, reads the committed fulfillment/allocation/component/referral-settlement facts from local D1, retries the fulfillment request, and asserts that replay does not duplicate the recovered ledger.
+- This is stronger than the pure `executeD1BatchWithReadback` unit test: it exercises the Worker binding and a real local D1 batch. It is nevertheless **fulfillment/referral-settlement coverage only**. The partial-reversal prototype has no production Worker endpoint/writer and is not invoked by this fault case.
+- The test configuration remains local-only with a placeholder D1 ID and disposable persistence. It is not hosted Cloudflare D1 evidence.
+
+**Implementation implication:** once a reviewed source-scoped partial-reversal writer exists, extend this existing test-only fault seam to invoke that actual writer through its Worker RPC/action boundary. Assert full primary readback of source identity/status, all append-only reversal rows, exact cumulative amount, audit facts and any paired projection; then retry the identical key and prove the original persisted result is returned without a second append. A changed payload with that key must conflict. Do not count the existing fulfillment fault case as reversal acceptance evidence.
+
+Static inspection only; no code or runtime behavior changed in this checkpoint.
