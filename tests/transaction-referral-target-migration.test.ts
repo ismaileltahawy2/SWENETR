@@ -40,6 +40,20 @@ test("transaction referral target is nullable and normalized route-role evidence
       "trg_transaction_referral_route_participants_no_delete",
       "trg_transaction_referral_route_participant_source_guard",
     ]));
+    expect(db.query(
+      "SELECT id,status,eligibility_snapshot FROM transaction_referral_rewards WHERE id IN ('historical-cancelled-reward','historical-reversed-reward') ORDER BY id",
+    ).all()).toEqual([
+      {
+        id: "historical-cancelled-reward",
+        status: "cancelled",
+        eligibility_snapshot: '{"legacy":"cancelled"}',
+      },
+      {
+        id: "historical-reversed-reward",
+        status: "reversed",
+        eligibility_snapshot: '{"legacy":"reversed"}',
+      },
+    ]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
@@ -97,7 +111,12 @@ test("table rebuild preserves existing scalar target values without historical b
       if (sql.trim()) db.exec(sql);
     }
 
-    for (const id of ["historical-origin", "historical-target"]) {
+    for (const id of [
+      "historical-origin",
+      "historical-target",
+      "historical-cancelled-beneficiary",
+      "historical-reversed-beneficiary",
+    ]) {
       db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
         .run(id, id, `${id}@example.invalid`, "hash", "salt", "merchant");
     }
@@ -122,9 +141,16 @@ test("table rebuild preserves existing scalar target values without historical b
       `INSERT INTO transaction_referral_rewards
         (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
          amount_minor,currency,rule_version,eligibility_snapshot,status)
-       VALUES ('historical-reward','historical-allocation','historical-order',
-         'historical-origin','historical-target',10,'EGP',
-         'commission-split-v2-50-20-20-10','{"legacy":true}','held')`,
+       VALUES
+         ('historical-reward','historical-allocation','historical-order',
+          'historical-origin','historical-target',10,'EGP',
+          'commission-split-v2-50-20-20-10','{"legacy":true}','held'),
+         ('historical-cancelled-reward','historical-allocation','historical-order',
+          'historical-cancelled-beneficiary',NULL,1,'EGP',
+          'commission-split-v2-50-20-20-10','{"legacy":"cancelled"}','cancelled'),
+         ('historical-reversed-reward','historical-allocation','historical-order',
+          'historical-reversed-beneficiary',NULL,1,'EGP',
+          'commission-split-v2-50-20-20-10','{"legacy":"reversed"}','reversed')`,
     ).run();
 
     const targetMigration = readFileSync(
