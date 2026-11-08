@@ -828,3 +828,17 @@ The actual V3 fulfillment handler is exercised through the built local Worker RP
 - No SWENETR issuance, live-currency movement, production migration, merge, or deployment is authorized by this checkpoint.
 
 See `docs/FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md` and `docs/P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md` for invariant-level evidence and exact environment boundaries.
+
+
+### 2026-11-08 — mixed vs TAHAWY-only writer acknowledgement recovery
+
+A focused source-level comparison of the two V3 persistence writers found an operational asymmetry:
+
+- `persistReferralV3SettlementPlan` (mixed cash + TAHAWY) catches a batch exception and attempts exact committed readback before returning failure. Its readback checks the immutable header, canonical plan digest, transfer rows, and line rows.
+- `persistReferralV3TahawyOnlySettlementPlan` (cashless TAHAWY-only) performs exact readback after a normally returned batch, but its outer catch returns `settlement_unverified` without attempting readback.
+- Therefore, if a D1 batch commits successfully but its acknowledgement is lost, the cashless writer may report failure despite a fully committed settlement. A subsequent retry should discover the existing committed row and converge idempotently, but the original caller does not get the same acknowledgement-recovery behavior as the mixed writer.
+- Existing tests cover cashless claim/reversal integrity and mixed-writer simulated lost acknowledgement. The dedicated TAHAWY-only writer test file does not currently contain a lost-acknowledgement writer test.
+
+**Recommended P0/P1 hardening before hosted D1 validation:** give the TAHAWY-only writer the same catch-path exact readback semantics as the mixed writer, and add a deterministic test adapter that commits the batch then throws. Assert that the first call returns the verified committed result, that a replay returns `repeated: true`, and that header/line/transfer tampering or partial commit still fails closed. This is a caller-observability and retry-recovery consistency improvement; it must not release a claim, pay a beneficiary, mutate the hold, or alter the financial policy.
+
+This is a source/test coverage finding only. No runtime code or database schema was changed in this checkpoint. Hosted independent-client D1 concurrency and production recovery remain separate gates.
