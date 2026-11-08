@@ -180,6 +180,12 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   if (!targetCurrency || targetCurrency === "EGP" || !isCustomerDisplayCurrency(targetCurrency)) {
     return { products: rows };
   }
+  const hasEligibleEgpPrice = rows.some((product) =>
+    product.currency === "EGP"
+    && Number.isSafeInteger(product.price_minor)
+    && product.price_minor >= 0
+  );
+  if (!hasEligibleEgpPrice) return { products: rows };
 
   // Customer-specific price output must never be shared by a browser or edge
   // cache. One direct CBE fetch serves all eligible EGP products in this request;
