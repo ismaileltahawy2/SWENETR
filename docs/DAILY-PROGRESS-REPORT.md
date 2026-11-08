@@ -848,3 +848,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Verification includes the configured full test suite and local Wrangler D1 migration smoke/re-apply checks. Hosted D1 concurrency and production remain unverified; the test is SQLite-backed concurrency coverage, not remote D1 evidence.
 - TAHAWY-only beneficiary settlement/claim lines remain a separate unimplemented stage. The current cashless hold does not authorize or create a reward payout, live-currency transfer, FX conversion, or token issuance.
 - **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
+
+
+## 2026-11-08 — CI status reconciliation after documentation update
+
+- The source/test head `886b966aea680b7abcbf7980d2590ae87a0ca45c` remains CircleCI-successful.
+- A later documentation-only commit `4d5eb0edcf068a6bf1bce95275595777d5af7c65` reports CircleCI failure (run #6352). The available GitHub status does not expose the failed step or logs, so its cause is unknown and must not be attributed to the source changes or dismissed as a flake.
+- No source files changed between those two heads. Keep the successful code/test SHA distinct from the later documentation SHA in any verification statement. The current branch-head check is not green until a subsequent exact head passes.
