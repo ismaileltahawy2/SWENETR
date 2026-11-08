@@ -4284,3 +4284,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Corrected three legacy Association claim fixtures in `tests/tahawy-aggregation-book.test.ts`: they previously passed `source_amount_minor: null` despite migration 0119 requiring the exact paired `association_pool_rewards.amount_minor`. The fixtures now pass the actual seeded amount `1000`; the separate missing-source-amount rejection test remains null. Added an explicit null-source-amount rejection test for both Referral and Association in `tests/tahawy-claim-source-context.integration.test.ts`. This aligns test fixtures with the current DB contract; exact-head CI pending.
+
+
+- Added source-family reversal boundaries: Referral Tree (minor + TAHAWY on one row), Association (paired minor-unit + TAHAWY projections), Transaction Referral (minor-only; not an allowed 0072 claim family), component accrual (allocation/component aggregate, not beneficiary earning), and upstream Association pool/reserve/allocation ledgers. The generic BigInt helper validates arithmetic/context only; the DB writer must use a discriminated source-family identity and source-specific evidence contract. Documentation only.
