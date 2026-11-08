@@ -59,6 +59,7 @@ const SOURCE_HOSTS: Readonly<Record<FxDisplaySourceId, string>> = Object.freeze(
   allratestoday_cbe_mirror: "huggingface.co",
   daleelak_free_tier: "getdaleelak.com",
   exchangerate_api_open: "open.er-api.com",
+  exchangerate_dev_free: "api.exchangerate.dev",
 });
 
 function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolean {
