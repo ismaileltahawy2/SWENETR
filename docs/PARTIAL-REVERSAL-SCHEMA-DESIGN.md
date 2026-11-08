@@ -961,3 +961,10 @@ Consequently, the first disposable reserve-shaped prototype must model source co
 A separate SQLite test fixture now exercises the proposed minor-unit mechanics against a synthetic reserve-shaped source: exact per-source cumulative cap, source-local idempotency namespace, currency/exponent/definition-version matching, reserved-state allow-list, safe-integer boundaries, duplicate-key suppression versus changed-payload conflict, both `INSERT OR REPLACE` collision dimensions, append-only facts, and rollback after a later audit failure.
 
 This is not a migration-backed test of production `commission_reserves`. The real table remains blocked by missing source-time currency-definition provenance and by the need to subtract committed/pending reclassification consumption before considering any reversal. Exact API replay result reconciliation, commit-then-lost-ack recovery, authenticated Worker execution, and hosted D1 concurrency are not demonstrated by this synthetic SQLite fixture. No production schema, writer, status, balance, settlement, payout, release, or money movement changed.
+
+
+## Net-consumption enforcement in disposable reserve fixture — 2026-11-08
+
+The synthetic reserve-shaped test source now records gross, consumed and pending minor-unit amounts separately. The partial-reversal cap is applied to the remaining net amount only: gross minus committed consumption minus pending reclassification. Regression cases cover exact net remainder, one unit beyond it, fully consumed and fully pending sources, and impossible consumed-plus-pending totals. This specifically prevents the gross-only cap from authorizing a second compensation after the original reserve has already been reclassified.
+
+This is still a test-only in-memory SQLite model. It does not alter production migration 0123, create a production reserve balance writer, or prove consistency against hosted D1.
