@@ -816,3 +816,19 @@ The earlier P1 design status saying persistence and Worker integration were not 
 
 
 **Concurrent restock replay correction — 2026-11-08:** the local Worker RPC harness now sends two identical restock calls concurrently. This exposed a zero-affected-row path where the losing request did not throw and was incorrectly returned as failed. `restockMerchantProduct` now performs exact idempotency readback on that path and returns the already-committed event as `repeated: true`. CircleCI passed on exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`. This closes the local identical-request replay case only; hosted D1 concurrent transaction behavior remains a separate release gate.
+
+
+### P0-A — Customer display-currency preference and provider-neutral FX quote boundary — 2026-11-08
+
+**Implemented and CI-verified on the active branch; no FX source activated.**
+
+- Customer-only display currency preference is stored independently from commerce/accounting currency. NULL means original merchant-listed price only. The allowlist is EGP plus the 18 direct CBE display currencies; role and allowlist constraints are enforced in migration 0181 and authenticated API handlers.
+- The customer account page explicitly states that the preference does not change merchant price, order currency, commission, collection, settlement, or payout. Product cards continue to use the original merchant-listed currency/amount formatter; no converted amount is rendered.
+- A provider-neutral, read-only quote contract validates the exact requested target, source ID, pinned HTTPS provider host, bounded metadata, exact BigInt rational rate, timezone-qualified publication/retrieval timestamps, retrieval ordering, source class, market session, freshness, and direct/non-derived status. Commercial source approval is checked before adapter invocation. All seven reviewed candidates remain blocked.
+- Exact presentation arithmetic and lossless decimal-token-to-rational parsing are isolated pure helpers with focused tests. A future adapter must preserve the provider's original decimal token; it must not coerce a JS number back to text and claim lossless precision.
+- ExchangeRate.dev is the strongest candidate found so far for display-only commercial use: its current Terms allow Free-plan commercial display with visible linked credit, while prohibiting raw/derived data redistribution without a separate agreement. EGP upstream provenance, EGP pair availability, caching conditions, and current plan-document consistency remain unverified; it is therefore blocked in the runtime policy.
+- Daleelak Free lacks the commercial licence; ExchangeRate-API Open prohibits redistribution/programmatic exposure; CBE/Frankfurter/AllRatesToday remain blocked under their respective unresolved rights/provenance conditions.
+
+**Verification:** CircleCI ci/circleci: verify passed on the latest architecture checkpoint preceding this note; the code/test changes are covered by exact-head CircleCI runs. No live provider request, key registration, cache, scheduled ingestion, customer conversion, financial writer, public deployment, or production FX path was enabled.
+
+**Next ordered gates:** (1) obtain provider-written confirmation of ExchangeRate.dev EGP upstream provenance/rights and product-display caching conditions, or identify another source with explicit equivalent rights; (2) perform a bounded, authorized EGP/USD API response inspection only after source approval; (3) implement a server-only adapter preserving raw decimal tokens and provider observation metadata; (4) fixture-test EGP directness, stale/fallback/derived behavior, rate limits, attribution, and original-price fallback; (5) add customer-facing converted display only after the provider gate and UI review. Do not change order/commission/ledger/reserve/wallet/settlement/payout currency behavior.
