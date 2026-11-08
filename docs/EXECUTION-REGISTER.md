@@ -4012,3 +4012,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - The 159-file pass is structural inventory, not full semantic/AST validation of all SQL statements, trigger interactions, parent-child monetary lineage, or D1 execution. P0-A remains open pending structured dependency reconciliation with all writers/read models/exports/fixtures and clean/populated D1 migration execution.
 - No migration was changed or executed; no runtime/schema/financial state, payout, reserve release, registry release, deployment, or merge occurred.
 - This checkpoint is documentation-only. The new documentation commit requires its own exact-head CI status; the prior Success applies only to the inspected SHA above.
+
+## 2026-11-08 — exact-head verification after migration inventory documentation
+
+- Exact branch head after the two documentation-only migration-inventory commits: `13dc920cd54de66d84398c72a1723f67fcdaef14`.
+- A transient failure status was initially observed for CircleCI `ci/circleci: verify`; subsequent status updates superseded it. The latest GitHub combined status for this exact SHA is **Success** (updated 2026-11-08 01:26:42 UTC).
+- Comparing `f706c7815be78c12c871ffbe767105047e7975b2` to this head shows exactly two changed files: `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` (+13 lines) and `docs/EXECUTION-REGISTER.md` (+10 lines). No runtime, SQL migration, or test file changed in this documentation checkpoint.
+- The CircleCI job detail page was login-gated during this inspection, so the cause of the transient earlier failure status is not established. The current exact-head status is successful; do not infer that the earlier failure was caused by the documentation.
+- No application tests were run manually in this session; the reported verification is the CI status attached to the exact commit. No merge, deployment, production migration, registry activation, payout, reserve release, or money movement occurred.
