@@ -275,3 +275,18 @@ Focused tests cover USD and JPY composition, JPY per-100 denomination, unsupport
 
 
 **Verification completed:** CircleCI `ci/circleci: verify` passed on exact final implementation/documentation head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd`. Run: https://app.circleci.com/workflow/472fddc1-5286-4b0d-9cf5-17b6ce76a144/job/0dde59d6-a703-402f-ad33-18bc7cb2a540. This confirms the repository's configured verification workflow on that exact commit; it is not a production deployment or customer-facing feature activation.
+
+## 2026-11-08 — Customer display-currency preference persistence and account UI
+
+Implemented the first account-integrated layer without enabling live FX display:
+
+- Added forward-only migration `0181_customer_display_currency_preference.sql` after the current migration head (`0180`). It adds nullable `users.customer_display_currency`; NULL means no explicit preference and therefore original merchant price only.
+- Database triggers enforce that only `customer` accounts may store a preference and that the value is exactly EGP or one of the 18 direct CBE display currencies. Non-customer accounts cannot set it; changing a customer to another role while a preference remains set is rejected.
+- Added the shared strict allowlist module `customer-display-currency.ts` and unit tests for exact uppercase values, malformed/unsupported values and NULL behavior.
+- Added authenticated, no-store GET/POST server functions `getMyDisplayCurrencyPreference` and `setMyDisplayCurrencyPreference`. Writes are restricted to the signed-in customer identity; the client cannot specify another user ID.
+- Added `/account` customer settings UI and routed successful customer login/registration to it. It clearly states the preference is display-only and no converted amount is shown until source-use rights and the runtime quote path are separately approved.
+- Added SQLite migration tests for valid values, unsupported currencies, non-customer writes and role-change protection.
+
+**Important non-activation:** this stores a preference only. It does not call the CBE provider, create/cache a quote, render a converted price, change product/order currency, or write any financial record. SIX accounting precision and all EGP-only commerce, commission, ledger, reserve, wallet, settlement and payout guards remain untouched.
+
+**Verification pending:** exact-head CircleCI, build/typecheck and the full migration suite must pass before this layer is marked verified.
