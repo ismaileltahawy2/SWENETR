@@ -92,4 +92,20 @@ describe("parseCbeOfficialRatesPage", () => {
     expectParseError(fixture.replace("53.8726", "0.0000"), "invalid_buy_sell_order");
     expectParseError(fixture.replace("53.8726", "54.1120"), "invalid_buy_sell_order");
   });
+
+  test("rejects invalid numeric HTML entities without leaking Unicode RangeErrors", () => {
+    expectParseError(
+      fixture.replace("<td>US Dollar</td>", "<td>US Dollar&#x110000;</td>"),
+      "unknown_currency",
+    );
+    expectParseError(
+      fixture.replace("<td>US Dollar</td>", "<td>US Dollar&#55296;</td>"),
+      "unknown_currency",
+    );
+    expectParseError(
+      fixture.replace("<td>US Dollar</td>", "<td>US Dollar&#0;</td>"),
+      "unknown_currency",
+    );
+  });
+
 });
