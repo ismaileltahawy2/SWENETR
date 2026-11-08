@@ -2,12 +2,12 @@
 
 Date: 2026-11-08  
 Reviewed branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`  
-Reviewed head: `3f419cb17ddfaf9e6d4fe57466e8ce018aff0eca`  
+Reviewed head: `a3f21d1a902bc0ae2dcfcfaf360a0a4324109fed`  
 Status: static source/test audit; no reversal implementation
 
 ## Finding
 
-The repository already contains a useful **test-only Worker/D1 commit-then-throw seam**, but the current HTTP/RPC test exercises the outer fulfillment batch, not the referral-settlement writer's own batch. It is a reusable fault-injection mechanism, not evidence that partial-reversal recovery exists.
+The repository contains **two distinct lost-ack test seams**: a local Worker/D1 binding fault used by the HTTP/RPC fulfillment test, and a direct SQLite adapter fault in the referral-settlement writer test. The latter does target the settlement writer's own batch. This is stronger evidence than the HTTP/RPC test alone, but it remains a Bun SQLite adapter test, not a real Worker/D1 or hosted Cloudflare D1 proof. Neither test establishes partial-reversal recovery.
 
 ## Evidence traced
 
@@ -23,17 +23,20 @@ The repository already contains a useful **test-only Worker/D1 commit-then-throw
 
 4. `src/lib/commerce/referral-settlement-writer.ts` builds deterministic allocation-scoped settlement facts and has a substantial `exactReadback`: header/snapshot, reclassification rows, tree rewards and path contributions, transaction rewards and route-role evidence, referral Budget Surplus, audit identity, reserve gross/consumed/pending balances, and aggregate totals. It executes its own `db.batch()` through `executeD1BatchWithReadback`.
 
-5. `src/lib/commerce/d1-batch-readback.ts` is a generic catch-and-readback wrapper. It does not itself acquire a `first-primary` session or establish read consistency. The separately defined `executeReferralSettlementAtomicBatch` abstraction does require a first-primary session and complete readback, but the inspected `settleHeldReferralReserve` path uses the generic wrapper directly. Do not assume the stronger abstraction governs this writer unless an explicit call-site integration is verified.
+5. `tests/referral-settlement-writer-sqlite.test.ts` has a `createD1Adapter(..., { throwAfterCommitOnce: true })` mode. The adapter executes the actual statements in one Bun SQLite transaction, then throws once after the transaction commits. The test calls `settleHeldReferralReserve` and expects the writer to recover through its `exactReadback`, returning `{ ok: true, repeated: true }` with the settlement header committed. This specifically exercises the settlement writer's own batch, not just fulfillment. It is still a local SQLite adapter simulation: it does not run the Cloudflare Worker D1 binding, D1 session consistency, or hosted D1 concurrency.
+
+6. `src/lib/commerce/d1-batch-readback.ts` is a generic catch-and-readback wrapper. It does not itself acquire a `first-primary` session or establish read consistency. The separately defined `executeReferralSettlementAtomicBatch` abstraction does require a first-primary session and complete readback, but the inspected `settleHeldReferralReserve` path uses the generic wrapper directly. Its function comment says the caller must pass a primary-session database; the inspected function signature accepts the broad `Database` type and does not itself prove or enforce that condition. The actual Worker call site and its session construction therefore remain an integration point to verify.
 
 ## What is proven, and what is not
 
 **Proven by the existing source and configured test:**
-- The test-only binding can commit a real disposable local D1 batch and then simulate a lost acknowledgement.
+- The test-only binding can commit a real disposable local Wrangler D1 batch and then simulate a lost acknowledgement on the fulfillment batch.
 - The fulfillment handler can reconcile its committed fulfillment evidence and complete the follow-up held referral settlement.
-- A repeated fulfillment request does not duplicate or mutate the checked ledger evidence in that test scenario.
+- The referral-settlement writer's own `db.batch()` can be made to commit in a Bun SQLite transaction and then throw; the writer's complete `exactReadback` recovers that local adapter scenario.
+- A repeated fulfillment request does not duplicate or mutate the checked ledger evidence in that HTTP/RPC test scenario.
 
 **Not proven by that test:**
-- A commit-then-throw occurring on `settleHeldReferralReserve`'s own settlement batch. The one-shot fault is consumed by the earlier fulfillment batch.
+- Hosted Cloudflare Worker/D1 execution and first-primary consistency for the settlement writer; its direct SQLite adapter test is not that proof.
 - Exact same-key replay of a partial-reversal request returning the original persisted response.
 - Changed-payload conflict behavior at a reversal API boundary.
 - A partial-reversal Worker endpoint or writer, source-specific authorization, or a complete reversal readback.
@@ -55,6 +58,6 @@ For referral-reserve-shaped prototypes, migration 0123 semantics remain referral
 
 ## Decision
 
-Reuse the existing fault seam as infrastructure only. Do not add a partial-reversal endpoint, production table, migration, or writer on the strength of the fulfillment test. The current next step remains design/test preparation until source provenance, actor authorization, legacy bridge, and database enforcement are closed.
+Reuse the existing fault seam as infrastructure only. Do not add a partial-reversal endpoint, production table, migration, or writer on the strength of the fulfillment test. The current next step remains design/test preparation until the actual Worker call-site/session contract, source provenance, actor authorization, legacy bridge, and database enforcement are closed.
 
-No production schema, source status, reserve amount, settlement, payout, reserve release, deployment, merge, or money movement changed. This document is a static review; it does not claim a new test execution.
+No production schema, source status, reserve amount, settlement, payout, reserve release, deployment, merge, or money movement changed. This document is a static source/test review; no test command was executed during this review. It records existing test source and does not claim a new test execution.
