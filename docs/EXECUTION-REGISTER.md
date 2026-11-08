@@ -4806,3 +4806,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Updated owner decision, FX implementation tracker, and financial acceptance matrix.
 - No quote serving/cache, customer preference, storefront converted amount, product/order currency support, financial conversion, or provider activation was introduced. Original-price-only fallback remains required.
 - CI status must be checked on the final documentation/test-bearing branch head before describing this work as verified.
+
+
+## 2026-11-08 — CBE freshness policy exact-head CI result
+
+- Exact code/test head: `1c59ac2e7160c52687e375fb75018e1f6d26e492`.
+- CircleCI context `ci/circleci: verify`: SUCCESS on that exact SHA.
+- Covered: fixed four-calendar-day Egypt-local freshness limit, exact day-four acceptance, day-five stale rejection, no caller override, and provider's reported freshness policy.
+- This is repository CI verification, not deployment or customer-facing activation. No quote cache/serving, product conversion, or financial FX writer was introduced.
