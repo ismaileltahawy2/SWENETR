@@ -486,3 +486,27 @@ A final boundary audit found that the existing CBE-specific pure quote builder a
 
 
 The customer account display-currency settings page now follows the site's persisted language preference (`swenetr-language`) and renders Arabic RTL or English LTR copy, including currency names, labels, explanatory text, save feedback, and navigation. Non-Arabic selections use the site's existing English fallback. This closes the earlier Arabic-only page gap without changing the stored preference/API contract or enabling converted prices.
+
+
+## 2026-11-08 — AfriRate Free candidate: promising terms, unresolved rate-side match
+
+AfriRate (Statotech Systems) is a stronger Egypt-focused candidate than a generic blended feed, and its published terms are materially clearer about first-party product use:
+
+- Its Free API tier is 10 requests/minute and 300/day, requires a bearer API key, and has a server API base at `https://afrirate.statotec.com/api/v1/`.
+- Its terms (last updated 15 October 2026) say rates are fetched directly from each central bank and republished with source attribution intact. Section 3 expressly says edge caching for your own product is fine, while reselling/mirroring the API verbatim or rebroadcasting raw data as a competing service is prohibited. This is promising for an integrated SWENETR display, but the exact commercial customer-facing display grant and downstream attribution wording should still be confirmed in writing under the parent Statotech terms.
+- API responses preserve rates as decimal strings and include `source`, `rate_date`, `updated_at`, `stale`, and optional `bid`/`ask` fields. This is a better fit for exact parsing and freshness than feeds that return only floating-point numbers.
+- The Egypt page currently exposes six pairs (USD, GBP, EUR, AUD, CNY, JPY), sourced as `cbe`, with 10/min and 300/day free limits. It is not coverage for all 18 preferred display currencies; missing pairs must fall back to the original merchant price only.
+- The public Egypt page describes the displayed number as a mid-market reference and exposes bid/ask separately. The observed USD/EGP number is consistent with the CBE Average Market Rate page, not necessarily the separate CBE Official Exchange Rates page used by the existing CBE parser. The current SWENETR CBE display model deliberately selects the CBE Sell side for EGP→foreign display. AfriRate's `ask` mapping to CBE Sell must be confirmed before it can be substituted; do not silently replace sell-side display with midpoint.
+- The upstream CBE source is still subject to the CBE public-data rights question. AfriRate's terms say it preserves attribution but do not themselves prove the upstream CBE licence; the project's owner-approved limited indicative-display risk assumption remains documented separately and is not a legal opinion.
+- The provider's public page showed a latest Egypt rate date of 2026-11-05 while the site was updated roughly 16 hours earlier. The API's `stale` flag and source `updated_at` must be treated as authoritative; do not assume a fresh HTTP response means a fresh rate.
+- Privacy disclosure says API keys are stored in plaintext by the provider and identifies AWS EC2 as the data-service subprocessor. If later used, keep the key only in server-side secret storage, never in browser code or URLs. The docs explicitly prefer Authorization headers because query parameters leak into logs/history.
+
+**Disposition: blocked pending written confirmation.** Policy candidate `afrirate_free` is blocked with reason `commercial_display_scope_and_rate_side_unconfirmed`; allowed API origin is pinned to `afrirate.statotec.com`. Required confirmation: (1) commercial display to SWENETR end customers is expressly permitted on the free tier; (2) edge cache retention and source attribution requirements for the exact product-page use; (3) whether `ask` is exactly the CBE sell side and whether the feed uses the CBE Average Market Rate rather than the official exchange-rate table; (4) direct EGP pair coverage and source freshness guarantees. No account, key, API request, cache, or adapter was created.
+
+Evidence:
+- API docs: https://afrirate.statotec.com/docs
+- Terms of Service: https://afrirate.statotec.com/terms
+- Privacy policy: https://afrirate.statotec.com/privacy
+- Egypt source page: https://afrirate.statotec.com/egypt
+- CBE Average Market Rate page: https://www.cbe.org.eg/en/economic-research/statistics/exchange-rates
+- CBE Official Exchange Rates page: https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates
