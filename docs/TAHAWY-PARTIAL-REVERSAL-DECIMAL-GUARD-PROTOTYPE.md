@@ -125,3 +125,10 @@ The same-key identical-replay case was tightened to retry with a *different reve
 
 
 The prototype key constraint was aligned more closely with the repository's existing TAHAWY idempotency hygiene: it rejects ASCII-whitespace-only keys (space, tab, LF, VT, FF, CR), not just empty strings, and rejects leading/trailing ASCII whitespace. Tests now use actual tab and newline characters. Existing migrations 0092/0094 establish the whitespace-only rejection precedent for TAHAWY ledgers; the prototype's stricter no-padding rule and 200-character ceiling remain test-fixture choices, not an approved production key contract. Exact-head CI is pending for test commit `80574d56217300714580b1f387c4d7076b5daf1b`.
+
+
+## 2026-11-08 — idempotent replay at a fully consumed source cap
+
+A boundary review found that the prototype's cumulative-cap trigger could count an identical replay as a second candidate before the composite unique constraint ignored it. That made a legitimate retry fail after prior reversal rows had already consumed the full source amount. The cap guard now skips cap re-addition whenever the same source/key already exists; the separate idempotency trigger still rejects a changed payload, while an identical `INSERT OR IGNORE` replay is left to the unique constraint. Two regressions cover both outcomes at a fully consumed source cap: exact replay remains one row, and changed currency returns an idempotency payload conflict rather than a misleading cap error.
+
+Test commit `24b75a5d57cfd162777744c3317f457c55fc84dc` reports exact-head CircleCI `ci/circleci: verify = success`. This is synthetic SQLite behavior only. Repository review also confirms `src/lib/commerce/partial-ledger-reversal.ts` is a pure BigInt validation helper: its own module contract explicitly excludes persistence, authorization, and settlement. It is not a production writer. No production migration, ledger, source status, payout, reserve release, deployment, or merge changed.
