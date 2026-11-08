@@ -14,6 +14,10 @@ const migration0079 = readFileSync(
   join(migrationDirectory, "0079_tahawy_source_reversal_requires_compensation.sql"),
   "utf8",
 );
+const migration0157 = readFileSync(
+  join(migrationDirectory, "0157_association_tahawy_reversal_requires_paired_controls.sql"),
+  "utf8",
+);
 
 /**
  * Test-only bridge SQL. This deliberately runs after the real 0072/0079
@@ -405,6 +409,9 @@ beforeEach(() => {
   db.exec(migration0072);
   db.exec(migration0079);
   db.exec(bridgePrototype);
+  // Keep the production Association paired-projection freeze active while
+  // exercising the test-only partial-claim bridge.
+  db.exec(migration0157);
 });
 
 afterEach(() => db.close());
@@ -499,7 +506,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/cannot mix with legacy full reversal/);
   });
 
-  test("Association claim uses its own source-family terminal guard", () => {
+  test("Association TAHAWY exact claim compensation still cannot reverse only one of its paired projections", () => {
     insertClaim({
       id: "association-claim",
       sourceType: "association_reward_tahawy",
@@ -511,9 +518,15 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     expect(() => db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-reward-1'").run())
       .toThrow(/exact full compensation/);
     insertPartial("association-partial-b", "association-claim", "15");
-    db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-reward-1'").run();
+    // Even exact TAHAWY claim compensation is insufficient: production 0157
+    // keeps the source held until the minor-unit pool projection has paired
+    // reconciliation controls and both projections can transition atomically.
+    expect(() => db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-reward-1'").run())
+      .toThrow(/paired minor-unit and TAHAWY reconciliation controls/);
     expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-reward-1'").get())
-      .toEqual({ status: "reversed" });
+      .toEqual({ status: "held" });
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id = 'association-pool-1'").get())
+      .toEqual({ status: "held" });
   });
 
   test("partial compensation arithmetic remains exact beyond JavaScript safe integer", () => {
