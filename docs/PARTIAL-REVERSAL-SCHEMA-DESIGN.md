@@ -790,3 +790,19 @@ The prototype's exact BigInt helper and SQLite decimal-string cap tests are usef
 A focused read of `tests/tahawy-aggregation-book.test.ts` shows `seedAssociationEntitlement` creates both a held `association_pool_rewards` minor-unit row and a held `association_reward_tahawy` precision row for the same allocation/order/merchant/currency. The test cases then update only the TAHAWY row to `reversed` (including the claimed-source compensation case) and assert that row's status; they do not assert or transition the paired minor-unit row. In production SQL, `0079` guards only `association_reward_tahawy`, while `0039` independently blocks `association_pool_rewards` cancellation/reversal pending reviewed reconciliation. Therefore the two projections can currently disagree in a fixture-valid path.
 
 This is not evidence that a public API currently performs the divergence; the application writer creates both rows as held and no production reversal writer was found in the reviewed API surface. It is a DB/test contract gap. Any future Association reversal must treat the minor-unit reward and TAHAWY projection as one paired source entitlement: exact allocation/order/merchant/product/currency lineage, both source amounts, and both terminal transitions/compensation facts must be committed atomically. Do not weaken `0039` to make the TAHAWY transition pass. Extend the integration harness to assert both rows and reject one-sided reversal before implementing the production writer.
+
+
+## Candidate hardening sequence after the current audit (not implemented)
+
+The first narrow additive database-hardening candidate is a post-`0155` migration (next unused numeric slot should be verified immediately before authoring) that rejects *new* terminal rows at INSERT for source tables whose production writers create only held rows:
+
+- `referral_tree_rewards`: reject initial `cancelled` or `reversed`;
+- `transaction_referral_rewards`: reject initial `cancelled` or `reversed`;
+- `association_reward_tahawy`: reject initial `reversed`;
+- `commission_component_accruals`: reject initial `reversed`.
+
+Do not duplicate a guard on `association_pool_rewards`: `0039` already rejects terminal INSERT and UPDATE. Preserve existing payout gates on eligible/payable/paid. This candidate is only a fail-closed initial-state guard; it does not establish that later terminal UPDATEs have valid compensation. In particular, Transaction Referral and component-accrual UPDATE reversal still need source-family compensation contracts, and Association TAHAWY must be coordinated with its minor-unit pool projection.
+
+Before authoring that migration, add an upgrade test applying every migration through `0155`, seed legitimate historical terminal rows *before* the new migration (including the `0150` table rebuild case), apply the candidate migration, and verify old rows remain untouched while new terminal INSERTs fail on every target table. Also verify all existing application writers still insert held rows and settlement commit/replay tests remain green. If a valid source-row fixture cannot reach the candidate trigger due earlier guards, build a realistic writer-generated fixture rather than weakening existing guards or asserting a generic failure. The migration must not be added until these tests prove trigger ordering and compatibility.
+
+**Disposition:** migration candidate only; not implemented. Current application paths create these rows held; no legitimate terminal INSERT writer or post-`0150` historical terminal backfill was found in the reviewed scope. Any implementation remains subject to exact-head CI and full D1 integration evidence.
