@@ -60,14 +60,15 @@ export type FxDisplayQuoteResult = {
   rateDenominator: bigint;
 };
 
-const SOURCE_HOSTS: Readonly<Record<FxDisplaySourceId, string>> = Object.freeze({
-  cbe_official_page: "www.cbe.org.eg",
-  frankfurter_cbe_provider: "api.frankfurter.dev",
-  frankfurter_blended_egp: "api.frankfurter.dev",
-  allratestoday_cbe_mirror: "huggingface.co",
-  daleelak_free_tier: "getdaleelak.com",
-  exchangerate_api_open: "open.er-api.com",
-  exchangerate_dev_free: "api.exchangerate.dev",
+const SOURCE_HOSTS: Readonly<Record<FxDisplaySourceId, readonly string[]>> = Object.freeze({
+  cbe_official_page: ["www.cbe.org.eg"],
+  frankfurter_cbe_provider: ["api.frankfurter.dev"],
+  frankfurter_blended_egp: ["api.frankfurter.dev"],
+  allratestoday_cbe_mirror: ["huggingface.co"],
+  daleelak_free_tier: ["getdaleelak.com"],
+  exchangerate_api_open: ["open.er-api.com"],
+  exchangerate_dev_free: ["api.exchangerate.dev"],
+  fawaz_exchange_api_cc0: ["cdn.jsdelivr.net"],
 });
 
 function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolean {
@@ -77,7 +78,9 @@ function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolea
       && url.username === ""
       && url.password === ""
       && url.port === ""
-      && url.hostname === SOURCE_HOSTS[sourceId];
+      && (SOURCE_HOSTS[sourceId].includes(url.hostname)
+        || (sourceId === "fawaz_exchange_api_cc0"
+          && /^(?:latest|\\d{4}-\\d{2}-\\d{2})\\.currency-api\\.pages\\.dev$/.test(url.hostname)));
   } catch {
     return false;
   }
