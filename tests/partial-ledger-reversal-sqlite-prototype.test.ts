@@ -102,6 +102,16 @@ const schema = `
     SELECT 1
     FROM reversal_sources source
     WHERE source.id = NEW.source_id
+      AND NOT EXISTS (
+        SELECT 1
+        FROM source_partial_reversals prior
+        WHERE prior.source_id = NEW.source_id
+          AND prior.idempotency_key = NEW.idempotency_key
+          AND prior.amount_tahawy = NEW.amount_tahawy
+          AND prior.currency = NEW.currency
+          AND prior.source_minor_digits = NEW.source_minor_digits
+          AND prior.currency_definition_version = NEW.currency_definition_version
+      )
       AND (
         WITH RECURSIVE
         items AS (
@@ -331,6 +341,16 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
     insertReversal("replay-with-new-row-id", "25", "stable-key", {}, true);
     expect(db.query("SELECT id, COUNT(*) AS count FROM source_partial_reversals").get())
       .toEqual({ id: "reversal-idempotent", count: 1 });
+  });
+
+  test("exact replay remains idempotent when the original source cap is fully consumed", () => {
+    insertReversal("full-cap-original", "1000", "full-cap-key");
+    insertReversal("full-cap-replay", "1000", "full-cap-key", {}, true);
+    expect(db.query(
+      "SELECT id, amount_tahawy FROM source_partial_reversals WHERE source_id='source-1' AND idempotency_key='full-cap-key'",
+    ).get()).toEqual({ id: "full-cap-original", amount_tahawy: "1000" });
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 1 });
   });
 
   test("same-source same-key changed payload conflicts", () => {
