@@ -28,6 +28,8 @@ import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontal
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
+import { fetchCbeOfficialRates } from "../commerce/cbe-official-rates-provider";
+import { addCbeIndicativeDisplayPrices } from "../commerce/customer-product-display-price";
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
@@ -165,7 +167,33 @@ export const getAccount = createServerFn({ method: "GET" }).handler(async () => 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
   const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  return { products: products.results ?? [] };
+  const rows = products.results ?? [];
+
+  // Public visitors, merchants, suppliers, and customers without a foreign
+  // display preference always receive the original merchant-listed prices.
+  const actor = await currentUser();
+  if (!actor || actor.role !== "customer") return { products: rows };
+  const preference = await db.prepare(
+    "SELECT customer_display_currency FROM users WHERE id=? AND role='customer' LIMIT 1",
+  ).bind(actor.id).first<{ customer_display_currency: string | null }>();
+  const targetCurrency = preference?.customer_display_currency;
+  if (!targetCurrency || targetCurrency === "EGP" || !isCustomerDisplayCurrency(targetCurrency)) {
+    return { products: rows };
+  }
+
+  // Customer-specific price output must never be shared by a browser or edge
+  // cache. One direct CBE fetch serves all eligible EGP products in this request;
+  // the observation stays in memory and is discarded after the response.
+  setResponseHeader("Cache-Control", "private, no-store");
+  try {
+    const observation = await fetchCbeOfficialRates({ fetcher: fetch });
+    return {
+      products: addCbeIndicativeDisplayPrices(rows, targetCurrency, observation),
+    };
+  } catch {
+    // FX display is optional. Never hide or replace the merchant's original price.
+    return { products: rows };
+  }
 });
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
