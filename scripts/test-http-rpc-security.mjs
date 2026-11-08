@@ -2223,6 +2223,8 @@ VALUES
   const nearCapAmount = "9".repeat(255) + "8";
   writeFileSync(partialDecimalSqlPath, partialDecimalSchema + "\n" +
     "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','" + maxClaimAmount + "');\n" +
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-source','rpc-decimal-beneficiary',100,'" + maxClaimAmount + "','EGP','held');\n" +
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-claim','referral_tree_reward','rpc-decimal-source','rpc-decimal-beneficiary','" + maxClaimAmount + "','100','EGP');\n" +
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-a','rpc-decimal-claim','" + nearCapAmount + "','decimal-a');\n" +
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-b','rpc-decimal-claim','1','decimal-b');\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", partialDecimalSqlPath]);
@@ -2463,7 +2465,11 @@ VALUES
   // Two independent Wrangler/D1 processes race with distinct idempotency keys.
   // A local SQLite lock is retried only after both contenders settle; lock errors
   // are never counted as successful cap enforcement.
-  const concurrentClaimSeed = "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-race-claim','1000');";
+  const concurrentClaimSeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-race-claim','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-race-source','rpc-decimal-race-beneficiary',100,'1000','EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-race-claim','referral_tree_reward','rpc-decimal-race-source','rpc-decimal-race-beneficiary','1000','100','EGP');",
+  ].join("\\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", concurrentClaimSeed]);
   const concurrentInsert = (id, key) =>
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('" +
@@ -2508,7 +2514,7 @@ VALUES
     "same-claim changed-payload idempotency-key conflict",
   );
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-other-claim','1000'); INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-other-scope','rpc-decimal-other-claim','50','race-key-a');"]);
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-other-claim','1000'); INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-other-source','rpc-decimal-other-beneficiary',100,'1000','EGP','held'); INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-other-claim','referral_tree_reward','rpc-decimal-other-source','rpc-decimal-other-beneficiary','1000','100','EGP'); INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-other-scope','rpc-decimal-other-claim','50','race-key-a');"]);
   const idempotencyScopeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-other-claim');"]);
   if (!/1\|600\|50/.test(idempotencyScopeState)) {
