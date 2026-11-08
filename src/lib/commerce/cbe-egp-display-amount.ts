@@ -1,4 +1,5 @@
 import type { CbeOfficialRate } from "./cbe-official-rates-parser";
+import { resolveCbeDisplayPrecision } from "./cbe-display-precision";
 
 const MAX_DISPLAY_SOURCE_MINOR = (1n << 63n) - 1n;
 const CBE_QUOTE_SCALE = 10_000n;
@@ -63,4 +64,26 @@ export function calculateCbeEgpToForeignDisplayMinor(input: {
     throw new RangeError("Indicative display amount is outside the supported range");
   }
   return targetMinor;
+}
+
+
+/**
+ * Approved narrow entry point: resolve CLDR 49 presentation digits internally
+ * for one of the exact 18 direct CBE currencies, then calculate the indicative
+ * display amount. Callers cannot supply or override the precision value.
+ */
+export function calculateCbeEgpToForeignDisplayAmount(input: {
+  sourceAmountMinor: bigint;
+  targetCurrency: string;
+  rate: CbeOfficialRate;
+}): bigint | null {
+  // Dynamic import is intentionally avoided; this is a pure synchronous resolver.
+  const precision = resolveCbeDisplayPrecision(input.targetCurrency);
+  if (!precision) return null;
+  return calculateCbeEgpToForeignDisplayMinor({
+    sourceAmountMinor: input.sourceAmountMinor,
+    targetCurrency: input.targetCurrency,
+    targetMinorDigits: precision.minorDigits,
+    rate: input.rate,
+  });
 }
