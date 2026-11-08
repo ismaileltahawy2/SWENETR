@@ -37,3 +37,15 @@ Keep Referral Tree as the only candidate for a future source-specific bridge, an
 ## Non-actions
 
 No production migration/table/writer/endpoint was added. No existing migration was edited. No source status, claim, reserve, settlement, payout, or balance changed. No registry release was provisioned or activated. No deployment, merge, or money movement occurred.
+
+
+## API claim idempotency cross-check — 2026-11-09
+
+Static inspection of `recordMyTahawyAggregationChoice` in `src/lib/api/commerce.functions.ts` confirms a separate application-level claim replay contract:
+
+- It reads an existing row by the globally unique `idempotency_key` before loading the source. An existing row is treated as an exact replay only when authenticated account, route choice, source family, and source entitlement ID all match; otherwise the key is rejected as belonging to a different request.
+- For a new request, beneficiary, source amount, currency, status, order status, and Association paired minor-unit source are loaded server-side. Precision digits are still resolved at request time by `getCurrencyMinorDigits(source.currency)`, not from immutable source-time provenance.
+- After an insert exception, the handler performs a read-after-conflict lookup by the same idempotency key and returns repeated success only for the same authenticated account and request identity. A source-claim uniqueness race under a different key returns a safe failure; it does not silently become a successful replay.
+- Because amount/currency/digits are not client-supplied, the handler's request identity comparison does not compare those fields against a caller payload; the stored row is returned as the canonical result. This is not evidence for a future partial-compensation API, whose contract must include immutable source identity, exact amount payload, actor/source-owner authorization, and read-after-conflict semantics.
+
+**Disposition:** this cross-check narrows the existing claim API's replay behavior only. It does not create or authorize a partial-reversal endpoint/writer, does not solve source-time precision provenance, and does not establish hosted D1 lost-ack recovery or concurrency for partial compensation. Static inspection only; no test command executed and no runtime/schema/financial state changed.
