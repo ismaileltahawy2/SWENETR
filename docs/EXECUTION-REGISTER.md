@@ -4842,3 +4842,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Added `tests/cbe-egp-display-quote.test.ts` for direct USD quote provenance, JPY-100 denomination, unsupported pair/identity fallback, stale data, malformed target and tampered evidence.
 - The resolver has no fetch, cache, persistence, account preference, API, UI, or financial dependencies. No cross-rate or inverse quote is constructed.
 - Exact-head CI for the resolver/test changes is pending.
+
+
+## 2026-11-08 — CBE display arithmetic/resolver exact-head CI
+
+- Exact code/test head: `e07aa078f7af76f35a0974af2a1f20352f9b2078`; CircleCI `ci/circleci: verify = success`.
+- Exact subsequent documentation head: `716b316c9f187a67f58905bf6340dba41788d024`; CircleCI `ci/circleci: verify = success`.
+- Verified the new EGP→foreign BigInt display arithmetic and direct CBE quote resolver tests, including Sell-side selection, JPY-100 unit handling, half-up rounding, stale/unsupported/tampered evidence rejection.
+- This remains pure display-only code. No API, fetch orchestration, cache, customer preference, storefront amount, foreign-currency product/order, or financial writer is active.
