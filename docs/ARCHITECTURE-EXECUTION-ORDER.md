@@ -609,3 +609,8 @@ The Central Bank of Egypt official exchange-rates page is the preferred public-g
 Migration 0157 and the complete-migration SQLite regression tests close the unpaired Association TAHAWY first-transition path: no Association TAHAWY source can enter `reversed` until reviewed controls exist for both the minor-unit pool reward and TAHAWY projection. This does not implement reversal. Keep 0039 and 0079 intact; do not weaken either guard. A future paired writer must validate both source identities/amounts/currency contexts, append both compensation facts, transition both projections in one atomic transaction, authorize/audit the actor, and perform complete first-primary readback.
 
 Exact PR #72 head `b2ed3824f46c01a0b5a7478228478b6c4d544b8d` has CircleCI verify success. No production payout, deployment, or merge.
+
+
+## 2026-11-08 — CBE quote ingestion design artifact
+
+Created `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` as a design-only contract. It specifies a trusted server-side ingestion boundary, source evidence, exact published buy/sell/reference side and unit semantics, exact arithmetic, proposed immutable evidence linkage, idempotency/full readback, fail-closed parser behavior, test requirements, and legal/business approval gates. This does not authorize a provider integration or production schema change. Continue the P0-A currency source/read-model inventory and legal/source verification before implementation.
