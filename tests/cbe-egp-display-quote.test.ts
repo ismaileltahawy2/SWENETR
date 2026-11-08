@@ -58,7 +58,8 @@ describe("buildCbeEgpDisplayQuote", () => {
   });
 
   test("rejects stale observations rather than carrying the old quote forward", async () => {
-    const stale = await observation("2026-11-10T12:00:00.000Z");
+    const current = await observation();
+    const stale = { ...current, todayEgyptLocalDate: "2026-11-10" };
     expect(() => buildCbeEgpDisplayQuote(stale, "USD")).toThrow(RangeError);
   });
 
