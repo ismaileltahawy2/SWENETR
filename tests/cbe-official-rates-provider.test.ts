@@ -225,4 +225,44 @@ describe("fetchCbeOfficialRates", () => {
       code: "unknown_currency",
     });
   });
+
+  test("resolves relative same-origin redirect locations against the current request URL", async () => {
+    const target = new URL(
+      "./current",
+      CBE_OFFICIAL_RATES_URL + "/",
+    ).toString();
+    const calls: string[] = [];
+    const result = await fetchCbeOfficialRates({
+      ...BASE_INPUT,
+      fetcher: async (url, init) => {
+        calls.push(String(url));
+        expect(init?.redirect).toBe("manual");
+        if (calls.length === 1) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: "/en/economic-research/statistics/cbe-exchange-rates/current" },
+          });
+        }
+        return makeResponse(fixture, { url: target });
+      },
+    });
+    expect(calls).toEqual([CBE_OFFICIAL_RATES_URL, target]);
+    expect(result.redirected).toBe(true);
+  });
+
+  test("stops at the configured redirect limit without issuing an extra request", async () => {
+    let calls = 0;
+    await expect(fetchCbeOfficialRates({
+      ...BASE_INPUT,
+      fetcher: async (url) => {
+        calls += 1;
+        return new Response(null, {
+          status: 302,
+          headers: { location: String(url) + "?hop=" + calls },
+        });
+      },
+    })).rejects.toMatchObject({ code: "unexpected_origin" });
+    expect(calls).toBe(4);
+  });
+
 });
