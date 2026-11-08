@@ -760,3 +760,10 @@ Do not add a terminal-INSERT guard to an old migration that runs before `0150`'s
 Extended `tests/transaction-referral-target-migration.test.ts` so the `0150` table-rebuild fixture seeds three Transaction Referral rows before applying the rebuild: one held row, one cancelled row, and one reversed row. The test now asserts that the rebuild preserves the terminal status and exact eligibility snapshot for both historical terminal rows, while retaining the existing scalar target assertion and foreign-key check. This directly exercises the migration compatibility constraint identified above; it does not authorize new runtime terminal inserts or change any production guard.
 
 The test change is committed but has not been executed locally in this pass. CircleCI for the resulting exact head is the required verification.
+
+
+### Association minor-unit control is stronger than the TAHAWY projection
+
+A targeted review of `0038` and `0039` refines the source-family matrix: `association_pool_rewards` already has both an immutable terminal-state UPDATE guard (`0038`) and a fail-closed guard rejecting direct INSERT and first UPDATE into `cancelled` or `reversed` until reviewed reconciliation controls exist (`0039`). This differs from the TAHAWY projection table `association_reward_tahawy`, whose `0079` compensation guard is claim-dependent and UPDATE-only. The minor-unit Association guard must be preserved and integrated with any future paired TAHAWY reversal; it is not safe to reverse one projection independently.
+
+Added a regression in `tests/commission-reserve-terminal-states.test.ts` that checks direct terminal INSERT for both states, first UPDATE for both states, and unchanged held readback after rejection. The test uses the real full migration replay and a verified eligible merchant fixture. It is committed but awaits exact-head CI; no production migration changed.
