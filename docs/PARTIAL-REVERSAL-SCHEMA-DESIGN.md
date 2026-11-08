@@ -792,45 +792,21 @@ A focused read of `tests/tahawy-aggregation-book.test.ts` shows `seedAssociation
 This is not evidence that a public API currently performs the divergence; the application writer creates both rows as held and no production reversal writer was found in the reviewed API surface. It is a DB/test contract gap. Any future Association reversal must treat the minor-unit reward and TAHAWY projection as one paired source entitlement: exact allocation/order/merchant/product/currency lineage, both source amounts, and both terminal transitions/compensation facts must be committed atomically. Do not weaken `0039` to make the TAHAWY transition pass. Extend the integration harness to assert both rows and reject one-sided reversal before implementing the production writer.
 
 
-## Candidate hardening sequence after the current audit (not implemented)
+## 0156 fail-closed terminal source guards — implemented
 
-The first narrow additive database-hardening candidate is a post-`0155` migration (next unused numeric slot should be verified immediately before authoring) that rejects *new* terminal rows at INSERT for source tables whose production writers create only held rows:
+Added `migrations/0156_fail_closed_terminal_source_transitions.sql` after all existing copy/backfill migrations, including `0150`:
 
-- `referral_tree_rewards`: reject initial `cancelled` or `reversed`;
-- `transaction_referral_rewards`: reject initial `cancelled` or `reversed`;
-- `association_reward_tahawy`: reject initial `reversed`;
-- `commission_component_accruals`: reject initial `reversed`.
+- `referral_tree_rewards`: rejects new `cancelled` or `reversed` rows; historical rows remain unchanged. Existing 0079 claim-dependent first-UPDATE compensation requirement remains unchanged.
+- `transaction_referral_rewards`: rejects new `cancelled` or `reversed` rows and blocks first UPDATE into either terminal state until reviewed compensation controls exist. Existing terminal immutability remains.
+- `association_reward_tahawy`: rejects direct initial `reversed` rows. Existing 0079 claim-dependent update contract remains; the paired minor-unit/TAHAWY update gap is still open and must not be mistaken for solved.
+- `commission_component_accruals`: rejects direct initial `reversed` rows and blocks first UPDATE into `reversed` until reviewed compensation controls exist.
+- `association_pool_rewards`, reserves, and allocations retain their existing 0039 / reserve / allocation fail-closed controls; no duplicate trigger was added.
 
-Do not duplicate a guard on `association_pool_rewards`: `0039` already rejects terminal INSERT and UPDATE. Preserve existing payout gates on eligible/payable/paid. This candidate is only a fail-closed initial-state guard; it does not establish that later terminal UPDATEs have valid compensation. In particular, Transaction Referral and component-accrual UPDATE reversal still need source-family compensation contracts, and Association TAHAWY must be coordinated with its minor-unit pool projection.
+### Compatibility and test coverage
 
-Before authoring that migration, add an upgrade test applying every migration through `0155`, seed legitimate historical terminal rows *before* the new migration (including the `0150` table rebuild case), apply the candidate migration, and verify old rows remain untouched while new terminal INSERTs fail on every target table. Also verify all existing application writers still insert held rows and settlement commit/replay tests remain green. If a valid source-row fixture cannot reach the candidate trigger due earlier guards, build a realistic writer-generated fixture rather than weakening existing guards or asserting a generic failure. The migration must not be added until these tests prove trigger ordering and compatibility.
+- `tests/tahawy-claim-source-context.integration.test.ts` applies 0156 after the real claim/reversal migrations and verifies terminal INSERT rejection, transaction/component first-UPDATE rejection, and preservation of historical terminal rows that predate 0156.
+- `tests/transaction-referral-target-migration.test.ts` explicitly excludes 0150 and 0156 from the pre-rebuild migration pass, applies 0150 first, then 0156, and verifies historical held/cancelled/reversed facts survive the rebuild while new transaction-referral terminal UPDATEs fail closed.
+- `tests/commission-reserve-terminal-states.test.ts` uses the full migration replay and a valid 250bp v2 allocation/component snapshot to verify component-accrual reversed INSERT and first UPDATE are rejected.
+- Exact-head CircleCI verify succeeded on `d8d563f8b9dfd674ed13270d4b65e738ca976748`. This is configured CI evidence, not hosted production D1 or deployment evidence. No local tests were run.
 
-**Disposition:** migration candidate only; not implemented. Current application paths create these rows held; no legitimate terminal INSERT writer or post-`0150` historical terminal backfill was found in the reviewed scope. Any implementation remains subject to exact-head CI and full D1 integration evidence.
-
-
-## Source-family boundaries for the eventual writer
-
-The production reversal writer must not treat every table as the same kind of earning:
-
-| Source family | Current financial representation | Existing reversal/claim contract | Required treatment |
-|---|---|---|---|
-| Referral Tree | Beneficiary minor amount plus TAHAWY amount on one reward row | TAHAWY aggregation supports this family; 0079 requires exact full claim reversal before terminal UPDATE when claimed | Partial rows must bind both amount representations and exact beneficiary/order/allocation; terminalization only at exact full compensation |
-| Association | Paired `association_pool_rewards` minor-unit row + `association_reward_tahawy` precision row | 0039 blocks minor-unit terminal state; 0079 protects claimed TAHAWY projection; 0072 supports TAHAWY claim only | One paired source identity and one atomic reconciliation across both projections; no one-sided reversal |
-| Transaction Referral | Beneficiary merchant minor-unit reward with route/role evidence | Not an allowed `0072` TAHAWY source family; 0086 only makes cancelled/reversed terminal after entry | Separate minor-currency source-scoped reversal contract; do not route it through TAHAWY claim compensation |
-| Component accrual | One TAHAWY aggregate row per allocation/component, derived from allocation snapshot | 0086 terminal immutability; 0091 payout fail-closed; no compensation-before-first-reversed guard | Component-level reconciliation against allocation snapshot and all underlying destinations; never infer it from one merchant's beneficiary reversal |
-| Association pool / commission reserve / commission allocation | Minor-unit pool, reserve bucket, and upstream allocation | Existing reviewed-reconciliation and payout guards | Keep distinct from beneficiary earnings; any correction must conserve the upstream allocation and reserve balance |
-
-The pure `validatePartialLedgerReversal` helper validates decimal arithmetic and currency/precision/version consistency only. Its generic input type does not establish which source family is being reversed, nor prove that the source family has the correct paired projections. The DB writer must add a discriminated source identity and source-specific evidence contract before invoking the arithmetic helper.
-
-
-### Currency provenance hard stop by source family
-
-The reviewed production source schemas store currency codes and family-specific amounts, but do not store the complete immutable source-time tuple required by the generic reversal helper:
-
-- `referral_tree_rewards`: `amount_minor`, `amount_tahawy`, `currency`; no persisted source minor digits or currency-definition release ID.
-- `transaction_referral_rewards`: `amount_minor`, `currency`; no persisted source minor digits or currency-definition release ID.
-- `association_pool_rewards`: `amount_minor`, `currency`; no persisted source minor digits or currency-definition release ID.
-- `association_reward_tahawy`: `amount_tahawy`, `currency`; no persisted source minor digits or currency-definition release ID.
-- `commission_component_accruals`: `amount_tahawy`, `currency`, component/rule identity; no persisted source minor digits or currency-definition release ID.
-
-Therefore the helper's `sourceMinorDigits` and `currencyDefinitionVersion` cannot be populated authoritatively for legacy source rows. Do not infer them from current Intl/ICU metadata or backfill a guessed release. Any production partial-reversal path that needs these fields remains blocked until an approved source-time provenance strategy exists; legacy unknown provenance must remain explicitly unknown/null.
+**Remaining gaps:** Association TAHAWY source reversal can still diverge from its minor-unit pool projection when unclaimed; Transaction Referral and component accrual reversal remain blocked pending their source-family compensation contracts; no production partial-reversal writer or currency-definition provenance has been implemented. No payout, reserve release, live-money transfer, deployment, or merge occurred.
