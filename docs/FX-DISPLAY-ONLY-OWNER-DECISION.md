@@ -89,3 +89,8 @@ Regression tests in `tests/cbe-official-rates-provider.test.ts` cover the offici
 ### Approved CBE rate-side selection encoded — 2026-11-08
 
 Added `selectCbeBankRateSide` / `selectCbeDisplayRate` as pure display-only helpers. They encode the already recorded owner decision: foreign-currency→EGP uses the CBE bank-buy side; EGP→foreign-currency uses the bank-sell side. The helper preserves the CBE quote denomination (`quoteUnits=100` for JPY) and performs no amount arithmetic. Foreign-to-foreign cross rates remain out of scope. Tests pass on exact code/test head `f2c4ab8626266bc987ed8d5a93d410ecabd53617`: https://app.circleci.com/workflow/93b15851-e0be-4a4c-ac2b-4430b9d23d64/job/d25aa110-4595-4b62-8322-4a4d549b2120.
+
+
+### CBE redirect boundary hardened — 2026-11-08
+
+The provider now requests with manual redirect handling rather than automatic follow. It validates each `Location` before making the next request and permits only HTTPS `www.cbe.org.eg` with no credentials or nonstandard port, with a maximum of three redirects. Off-origin redirects are rejected before any request is sent to that destination. CircleCI passed on exact code/test head `9b281885ea36fd37b633be41175808e5e4980b56`: https://app.circleci.com/workflow/2fe1d140-291b-4a73-ac06-89ff4a084349/job/4cb6a61f-90bc-420f-a1cb-38347265caa0.
