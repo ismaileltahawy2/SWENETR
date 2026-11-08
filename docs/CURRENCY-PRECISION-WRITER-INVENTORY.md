@@ -2623,3 +2623,22 @@ The earlier note above that migration 0068 permits `commission_component_accrual
 - Only after those gates, design additive source-time provenance columns and migration-compatible guards, then test legacy NULL behavior versus new-write fail-closed behavior across every affected fixture.
 
 **Disposition:** static branch-head reconciliation only. No production migration, registry row/release, activation, source record, ledger, API writer, payout, reserve release, FX conversion, deployment or merge was changed. No test execution is claimed by this inventory update.
+
+
+## 2026-11-09 — TAHAWY aggregation claim writer and context-key follow-up (exact inspected head: 04a6e88eb7d31517a313770dd5265956bb074f43)
+
+A focused read of `src/lib/api/commerce.functions.ts` and `src/lib/commerce/tahawy-aggregation.ts` confirms the following additional implementation details:
+
+- `recordMyTahawyAggregationChoice` derives the source reward, beneficiary, amount, currency, and minor-unit amount server-side. It rejects non-owned, malformed, non-fulfilled, or non-held source rewards. The currently enabled route is only the non-issuing `swenetr_threshold` claim; direct live-currency settlement is rejected, and the response keeps issuance and live settlement disabled.
+- The writer still derives `source_minor_digits` by calling runtime `getCurrencyMinorDigits(source.currency)` at claim time. The source query does not read source-time digits or a currency-definition release ID from the Referral Tree or Association reward. Therefore the persisted claim digits are a claim-time runtime observation, not proof of the source reward's historical definition.
+- The idempotent replay identity is account + route choice + source family + source entitlement ID. On replay it returns the stored amount/currency/digits; it does not reconstruct source-time precision provenance. This is consistent with a claim-choice ledger, but does not close the provenance gap.
+- `summarizeTahawyAggregationByCurrencyContext` groups entries by `source_currency:source_minor_digits`. The grouping key has no currency-definition release ID, so two definitions with the same code and exponent would currently be indistinguishable in this summary. No FX is performed, and the API marks the planned denomination as unreconciled, threshold choice false, and issuance/settlement/trading disabled.
+
+### Consequences and required guardrails
+
+1. Do not add release identity only to the claim row and call the source problem solved. The immutable tuple must originate on the reward/source row and be copied unchanged into the claim and every descendant.
+2. When release identity is introduced, extend TAHAWY currency-context grouping keys and API result shapes to include it; same currency + same exponent + different release must remain separate contexts.
+3. Preserve the current non-issuing and non-settling behavior. No route activation, denomination reconciliation, FX, or historical inference is authorized by this audit.
+4. Before any schema work, finish the wider writer/read-model/fixture matrix and close the SIX source-byte/integrity and licensing gates already recorded above.
+
+**Disposition:** static code inspection only. No local tests were run. No schema, migration, writer, endpoint, claim, ledger, balance, payout, reserve release, FX conversion, deployment, or merge changed. The inspected head's CircleCI status was `ci/circleci: verify = success`; that result applies only to SHA `04a6e88eb7d31517a313770dd5265956bb074f43`.
