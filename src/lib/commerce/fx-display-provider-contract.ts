@@ -12,6 +12,10 @@ import { isFxDisplayQuoteTimestampPairValid } from "./fx-display-quote-freshness
  * No floating-point rate is accepted by this boundary.
  */
 export type FxDisplayProviderQuote = {
+  dataClass: "official_reference" | "live_indicative" | "daily_reference" | "market_daily";
+  isDerived: boolean;
+  isStale: boolean;
+  marketSession: "open" | "weekend" | "interbank_closed" | "not_applicable";
   sourceId: FxDisplaySourceId;
   targetCurrency: string;
   sourceName: string;
@@ -40,6 +44,10 @@ export type FxDisplayQuoteRequest = {
 };
 
 export type FxDisplayQuoteResult = {
+  dataClass: FxDisplayProviderQuote["dataClass"];
+  isDerived: false;
+  isStale: false;
+  marketSession: FxDisplayProviderQuote["marketSession"];
   targetCurrency: string;
   amountMinor: bigint;
   targetMinorDigits: number;
@@ -89,6 +97,9 @@ export function validateFxDisplayProviderQuote(input: {
   const quote = input?.quote;
   if (!quote || quote.sourceId !== input.expectedSourceId
     || quote.targetCurrency !== input.expectedTargetCurrency
+    || quote.isDerived !== false || quote.isStale !== false
+    || !["official_reference", "live_indicative", "daily_reference", "market_daily"].includes(quote.dataClass)
+    || !["open", "weekend", "interbank_closed", "not_applicable"].includes(quote.marketSession)
     || typeof quote.sourceName !== "string" || quote.sourceName.length > 120
     || quote.sourceName.trim() === "" || quote.sourceName !== quote.sourceName.trim()
     || typeof quote.sourceUrl !== "string" || quote.sourceUrl.length > 2048
@@ -149,6 +160,10 @@ export async function fetchApprovedFxDisplayQuote(
   if (amountMinor === null) return null;
 
   return {
+    dataClass: quote.dataClass,
+    isDerived: false,
+    isStale: false,
+    marketSession: quote.marketSession,
     targetCurrency: request.targetCurrency,
     amountMinor,
     targetMinorDigits: precision.minorDigits,
