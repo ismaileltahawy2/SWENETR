@@ -223,6 +223,33 @@ test("migration backfills a current verified stockout without fabricating histor
 });
 
 
+test("one stockout episode entitlement sequence cannot be reserved by two orders", () => {
+  const db = createDatabase();
+  try {
+    // Isolate the episode/sequence uniqueness invariant from the separate evidence
+    // trigger: two independently prepared orders must never reserve the same slot.
+    db.exec("PRAGMA foreign_keys=OFF");
+    db.exec("DROP TRIGGER trg_horizontal_referral_eligibility_decision_insert_guard");
+    const insert = db.query(`
+      INSERT INTO horizontal_referral_eligibility_decisions(
+        id,order_id,allocation_id,merchant_id,canonical_product_id,route_hop_id,
+        policy_version,prior_fulfilled_sales,stock_at_decision,stockout_episode_id,
+        entitlement_count_before,entitlement_sequence,eligible,reason,snapshot_json,idempotency_key
+      ) VALUES (?,?,?,?,? ,?,'horizontal-referral-eligibility-v1',3,0,'episode-a',0,1,1,
+        'eligible_within_post_stockout_allowance','{}',?)
+    `);
+    insert.run("decision-a","order-a","allocation-a","merchant-a","canonical-a","hop-a","key-a");
+    expect(() => insert.run(
+      "decision-b","order-b","allocation-b","merchant-a","canonical-a","hop-b","key-b",
+    )).toThrow(/UNIQUE constraint failed: horizontal_referral_eligibility_decisions.stockout_episode_id, horizontal_referral_eligibility_decisions.entitlement_sequence/);
+    expect(db.query(
+      "SELECT order_id,entitlement_sequence FROM horizontal_referral_eligibility_decisions WHERE stockout_episode_id='episode-a'",
+    ).all()).toEqual([{order_id:"order-a",entitlement_sequence:1}]);
+  } finally {
+    db.close();
+  }
+});
+
 test("horizontal eligibility ledger schema pins new allocations and preserves legacy defaults", () => {
   const db = createDatabase();
   try {
