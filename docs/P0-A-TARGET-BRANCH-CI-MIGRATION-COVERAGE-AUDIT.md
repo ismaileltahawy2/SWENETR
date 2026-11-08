@@ -77,7 +77,9 @@ No local Bun test, populated-D1 compatibility test, CBE Worker network probe, or
 ### Branch and open-PR graph
 
 - GitHub compare of `main` against `fix/commission-reserve-terminal-states` reports **diverged**: working branch ahead by 4,693 commits and behind by 30, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`; current main head `92b4da810167adc9410b89ad5f8c18e15cb5737a`. The compare response is capped at 300 changed files (21,130 reported changes). This is not a safe direct merge/rebase candidate.
-- The repository currently has 53 open PRs, all drafts. Six draft PRs (#36–#41) use the active working branch as their base; other finance/route work is stacked across multiple feature branches. The working branch itself has no open PR targeting `main` in the current open-PR list.
+- The repository currently has 53 open PRs; all 53 are drafts and none is marked ready. The open-PR graph has three root base branches: `fix/commission-reserve-terminal-states`, `main`, and `hosting/cloudflare-staging-prep`.
+- The active working-branch stack has direct children #36, #37, #38, #39, #40, and #41. The long route/finance chain is #40 → #42 → #56 → #60 → #64 → #65 → #66 → (#67, #68) → #69 → #70 → (#71, #72); #57 is a sibling under #60. A second chain is #40 → #42 → #44 → (#45, #47) → #48 → #49 → #50 → #51 → #52. This graph is branch-base dependency, not a recommendation to merge the chain wholesale.
+- The `main` root has separate draft PRs #4/#5, #7/#8, #9, #19–#21, #23–#29, #31, and #35; the hosting root is #2 → (#10, #11, #12), with #12 → #13 → (#15, #17) → #18. The working branch itself has no open PR targeting `main` in the current open-PR list.
 - No branch, PR, merge base, or migration was modified as part of this read-only graph audit. Do not mass-merge, close, rebase, or port stacked PRs. Resolve one dependency chain at a time after a file-level conflict and policy review.
 
 ### P0 disposition
