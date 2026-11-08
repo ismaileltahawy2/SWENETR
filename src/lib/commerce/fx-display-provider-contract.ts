@@ -69,6 +69,7 @@ const SOURCE_HOSTS: Readonly<Record<FxDisplaySourceId, readonly string[]>> = Obj
   exchangerate_api_open: ["open.er-api.com"],
   exchangerate_dev_free: ["api.exchangerate.dev"],
   fawaz_exchange_api_cc0: ["cdn.jsdelivr.net"],
+  afrirate_free: ["afrirate.statotec.com"],
 });
 
 function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolean {
