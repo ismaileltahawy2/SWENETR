@@ -32,12 +32,13 @@ export type FxDisplayProviderAdapter = {
 export type FxDisplayQuoteRequest = {
   targetCurrency: string;
   sourceAmountMinor: bigint;
-  sourceMinorDigits: number;
   nowMs: number;
   maxAgeMs: number;
   adapter: FxDisplayProviderAdapter;
   signal?: AbortSignal;
 };
+
+const EGP_SOURCE_MINOR_DIGITS = 2 as const;
 
 export type FxDisplayQuoteResult = {
   targetCurrency: string;
@@ -86,8 +87,6 @@ export async function fetchApprovedFxDisplayQuote(
   const precision = resolveCbeDisplayPrecision(request.targetCurrency);
   if (!precision) return null;
   if (typeof request.sourceAmountMinor !== "bigint" || request.sourceAmountMinor < 0n) return null;
-  if (!Number.isSafeInteger(request.sourceMinorDigits) || request.sourceMinorDigits < 0
-    || request.sourceMinorDigits > 6) return null;
   if (!Number.isSafeInteger(request.nowMs) || request.nowMs < 0
     || !Number.isSafeInteger(request.maxAgeMs) || request.maxAgeMs <= 0) return null;
   if (!request.adapter || typeof request.adapter.fetchQuote !== "function"
@@ -127,7 +126,7 @@ export async function fetchApprovedFxDisplayQuote(
     * quote.rateNumerator
     * (10n ** BigInt(precision.minorDigits));
   const denominator = quote.rateDenominator
-    * (10n ** BigInt(request.sourceMinorDigits));
+    * (10n ** BigInt(EGP_SOURCE_MINOR_DIGITS));
   const amountMinor = (numerator + denominator / 2n) / denominator;
 
   return {
