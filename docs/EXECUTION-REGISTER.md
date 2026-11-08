@@ -4796,3 +4796,13 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Current implementation evidence includes migrations 0166–0168 for V3 enrollment/evidence, settlement-plan persistence and legacy V2 writer exclusion; migrations 0170–0180 for TAHAWY hold/aggregation/reserve-conservation/TAHAWY-only settlement and claim paths; plus the guarded opt-in fulfillment handler and disposable local Worker/D1 RPC coverage.
 - The historical design-gate sections remain in place for provenance but are explicitly superseded by controlling 2026-11-08 checkpoints. The acceptance matrix remains the current invariant-level status index.
 - Limits remain: hosted Cloudflare D1 isolation/concurrency and deployed Worker variables are unverified; V3 is default-off/non-live; no reserve release, payout, SWENETR issuance, live-currency movement, production migration, merge, or deployment.
+
+
+## 2026-11-08 — CBE four-calendar-day freshness policy implementation
+
+- Owner approved a strict maximum CBE publication age of four Egypt-local calendar days; no Friday/Saturday weekend or Egyptian public-holiday extension.
+- Implemented fixed `CBE_OFFICIAL_RATE_MAX_AGE_DAYS = 4` in the freshness module. Removed caller-selectable freshness thresholds from the provider API so no caller can silently relax the policy.
+- Provider observation now reports the fixed policy. Added/updated pure freshness and provider integration tests for exact four-day acceptance and fifth-day stale rejection; invalid/future dates remain fail-closed.
+- Updated owner decision, FX implementation tracker, and financial acceptance matrix.
+- No quote serving/cache, customer preference, storefront converted amount, product/order currency support, financial conversion, or provider activation was introduced. Original-price-only fallback remains required.
+- CI status must be checked on the final documentation/test-bearing branch head before describing this work as verified.
