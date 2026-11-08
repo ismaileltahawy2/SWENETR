@@ -153,6 +153,32 @@ describe("provider-neutral FX product display contract", () => {
   });
 
 
+
+  test("pins AfriRate Free to its documented API origin", () => {
+    const quote: FxDisplayProviderQuote = {
+      ...validUnapprovedQuote,
+      sourceId: "afrirate_free",
+      sourceName: "AfriRate / Central Bank of Egypt",
+      sourceUrl: "https://afrirate.statotec.com/api/v1/rates/latest?country=EG&base=USD&quote=EGP",
+      dataClass: "official_reference",
+      marketSession: "not_applicable",
+    };
+    expect(validateFxDisplayProviderQuote({
+      quote,
+      expectedSourceId: "afrirate_free",
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    })).toBe(true);
+    expect(validateFxDisplayProviderQuote({
+      quote: { ...quote, sourceUrl: "https://afrirate.com/api/v1/rates/latest?country=EG" },
+      expectedSourceId: "afrirate_free",
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    })).toBe(false);
+  });
+
   test("pins the Fawaz snapshot candidate to its documented CDN and dated fallback hosts", () => {
     const quote: FxDisplayProviderQuote = {
       ...validUnapprovedQuote,
