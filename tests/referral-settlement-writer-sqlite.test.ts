@@ -214,6 +214,41 @@ test("rejects non-merchant and non-owning actors before writing", async () => {
 });
 
 
+test("rolls back reserve reclassification and every reward projection when a reward insert fails", async () => {
+  const sqlite = createDatabase();
+  try {
+    sqlite.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("settlement-referrer", "Settlement Referrer", "settlement-referrer@example.invalid", "hash", "salt", "merchant");
+    sqlite.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+      VALUES ('merchant-registration-edge','settlement-referrer','settlement-merchant',
+              'merchant-referral-code','verified','tree-v1')`).run();
+    sqlite.exec(`CREATE TRIGGER injected_reward_failure
+      BEFORE INSERT ON referral_tree_rewards
+      BEGIN SELECT RAISE(ABORT,'injected reward projection failure'); END`);
+
+    const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
+    expect(result).toEqual({ ok: false, reason: "settlement_unverified" });
+
+    for (const table of [
+      "commission_referral_settlements",
+      "commission_reserve_reclassifications",
+      "budget_surplus_entries",
+      "referral_tree_rewards",
+      "referral_tree_reward_path_contributions",
+      "commission_referral_settlement_audit_events",
+    ]) {
+      expect(sqlite.query(`SELECT COUNT(*) AS count FROM ${table}`).get()).toEqual({ count: 0 });
+    }
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 400 });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("settles vertical rewards from merchant ancestry only and ignores customer ancestry", async () => {
   const sqlite = createDatabase({ customerUserId: "settlement-customer" });
   try {
