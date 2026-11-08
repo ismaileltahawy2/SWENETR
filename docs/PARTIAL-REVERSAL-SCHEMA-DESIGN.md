@@ -976,3 +976,6 @@ The disposable fixture also makes the gross/consumed/pending source snapshot imm
 ### Migration 0123 pending/consumed semantics clarification
 
 The 0123 view sums all reclassification rows into `consumed_minor`; `pending_minor` is the subset without a materialized destination. Consequently, pending is already included in consumed and must not be subtracted twice. The synthetic fixture now models that exact relationship and caps reversals at gross minus consumed total.
+
+
+The synthetic SQL source is explicitly constrained to the `referral` reserve bucket. Its net-consumption model follows migration 0123 and must not be generalized to Association or rounding reserve buckets, which have different source/destination contracts and require separate analysis.
