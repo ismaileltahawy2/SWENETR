@@ -14,10 +14,17 @@ const schema = `
       AND amount_minor > 0
       AND amount_minor <= 9007199254740991
     ),
+    consumed_minor INTEGER NOT NULL DEFAULT 0 CHECK (
+      typeof(consumed_minor) = 'integer' AND consumed_minor >= 0
+    ),
+    pending_minor INTEGER NOT NULL DEFAULT 0 CHECK (
+      typeof(pending_minor) = 'integer' AND pending_minor >= 0
+    ),
     currency TEXT NOT NULL CHECK (length(currency) = 3),
     source_minor_digits INTEGER NOT NULL CHECK (source_minor_digits BETWEEN 0 AND 4),
     currency_definition_version TEXT NOT NULL CHECK (length(trim(currency_definition_version)) > 0),
-    status TEXT NOT NULL CHECK (status IN ('reserved', 'released', 'reversed'))
+    status TEXT NOT NULL CHECK (status IN ('reserved', 'released', 'reversed')),
+    CHECK (consumed_minor + pending_minor <= amount_minor)
   );
 
   CREATE TABLE reserve_partial_reversals (
@@ -61,7 +68,8 @@ const schema = `
     FROM reserve_partial_reversals prior
     WHERE prior.reserve_id = NEW.reserve_id
   ), 0) + NEW.amount_minor > (
-    SELECT source.amount_minor FROM reserve_sources source
+    SELECT source.amount_minor - source.consumed_minor - source.pending_minor
+    FROM reserve_sources source
     WHERE source.id = NEW.reserve_id
   )
   BEGIN
@@ -108,15 +116,18 @@ const schema = `
 function seedReserve(
   id = "reserve-1",
   amountMinor = 1000,
-  context: { currency?: string; minorDigits?: number; definitionVersion?: string; status?: string } = {},
+  context: { currency?: string; minorDigits?: number; definitionVersion?: string; status?: string; consumedMinor?: number; pendingMinor?: number } = {},
 ) {
   db.query(`
     INSERT INTO reserve_sources (
-      id, amount_minor, currency, source_minor_digits, currency_definition_version, status
-    ) VALUES (?, ?, ?, ?, ?, ?)
+      id, amount_minor, consumed_minor, pending_minor, currency, source_minor_digits,
+      currency_definition_version, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     amountMinor,
+    context.consumedMinor ?? 0,
+    context.pendingMinor ?? 0,
     context.currency ?? "EGP",
     context.minorDigits ?? 2,
     context.definitionVersion ?? "egp-v1",
@@ -191,6 +202,37 @@ describe("disposable minor-unit reserve partial-reversal SQL prototype", () => {
       { reserve_id: "reserve-1", amount_minor: 900 },
       { reserve_id: "reserve-2", amount_minor: 50 },
     ]);
+  });
+
+  test("caps reversal against net unconsumed reserve after committed and pending reclassification", () => {
+    seedReserve("partly-consumed-reserve", 1000, { consumedMinor: 300, pendingMinor: 200 });
+    insertReversal("net-available-exact", "partly-consumed-reserve", 500);
+
+    expect(() => insertReversal("net-available-over", "partly-consumed-reserve", 1))
+      .toThrow(/exceed source amount/);
+    expect(db.query(
+      "SELECT amount_minor, consumed_minor, pending_minor FROM reserve_sources WHERE id='partly-consumed-reserve'",
+    ).get()).toEqual({ amount_minor: 1000, consumed_minor: 300, pending_minor: 200 });
+    expect(db.query(
+      "SELECT SUM(amount_minor) AS reversed FROM reserve_partial_reversals WHERE reserve_id='partly-consumed-reserve'",
+    ).get()).toEqual({ reversed: 500 });
+  });
+
+  test("rejects any reversal against a fully consumed or fully pending reserve", () => {
+    seedReserve("fully-consumed-reserve", 1000, { consumedMinor: 1000 });
+    seedReserve("fully-pending-reserve", 1000, { pendingMinor: 1000 });
+
+    expect(() => insertReversal("consumed-attempt", "fully-consumed-reserve", 1))
+      .toThrow(/exceed source amount/);
+    expect(() => insertReversal("pending-attempt", "fully-pending-reserve", 1))
+      .toThrow(/exceed source amount/);
+    expect(db.query("SELECT COUNT(*) AS count FROM reserve_partial_reversals").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects source consumption totals above the gross reserve", () => {
+    expect(() => seedReserve("over-consumed-reserve", 100, { consumedMinor: 80, pendingMinor: 21 }))
+      .toThrow();
   });
 
   test("same-key exact payload does not append twice; changed payload is a conflict", () => {
