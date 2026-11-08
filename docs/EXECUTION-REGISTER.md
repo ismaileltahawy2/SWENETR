@@ -4759,3 +4759,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The schema already enforces single reversal per claim through the partial unique index `uq_tahawy_aggregation_single_reversal`; this work adds explicit regression coverage rather than changing the established constraint.
 - [x] CircleCI `ci/circleci: verify` passed for test commit `754c644b79940583c3b0220bd2e765318446e9c4` (workflow `e4b59230-819c-4345-840d-e2c6a982ce83`, job `fc6339e2-089c-4e97-96c9-718599cee35c`). The preceding choice-evidence test commit `defb52089273137e628c3c471948fa4ab75fc682` also passed.
 - [ ] Hosted D1 concurrency/isolation and any production compensation workflow remain unverified. No payout, conversion, reserve release, or production activation is authorized by these tests.
+
+### TAHAWY source-terminal guard audit — 2026-11-08
+
+- Reviewed source ownership/amount, terminal-source rejection, reversal compensation, and terminal-state immutability migrations (`0075`, `0077`, `0079`, `0080`, `0159`, `0160`, `0175`).
+- Confirmed `0080_tahawy_source_terminal_states_immutable.sql` already prevents reopening reversed `association_reward_tahawy` rows; `tests/tahawy-aggregation-book.test.ts` contains a migration-backed regression for that behavior. No additional trigger migration is required.
+- A redundant draft migration was removed before handoff. The cleanup commit passed CircleCI; no schema behavior was added by that draft.
+- The existing tests and guards continue to be SQLite migration-backed. Hosted D1 execution/isolation remains unverified.
