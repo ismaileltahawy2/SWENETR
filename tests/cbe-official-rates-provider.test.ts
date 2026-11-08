@@ -50,6 +50,7 @@ function providerInput(
       calls += 1;
       expect(String(url)).toBe(CBE_OFFICIAL_RATES_URL);
       expect(init?.method).toBe("GET");
+      expect(init?.cache).toBe("no-store");
       expect((init?.headers as Record<string, string>).accept).toBe("text/html");
       expect(init?.redirect).toBe("manual");
       return response;
