@@ -4045,3 +4045,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Corrected the concurrency/idempotency proof so the actual winning race key is read back dynamically. Duplicate-key exact/changed-payload attempts run against a separate below-cap claim, ensuring rejection is attributable to the unique key constraint rather than the cumulative cap. Reuse of the same key on another claim remains allowed.
 - Exact code/test head before this documentation checkpoint: `88560474e16351149c93eb991cb4b2f81b357167`; CircleCI `ci/circleci: verify` = **Success** on that exact SHA.
 - This remains disposable local D1 test evidence only. No production partial-reversal table/writer, source precision-release propagation, API replay/recovery behavior, hosted D1 verification, or terminal-state bridge was added. No production or financial data changed.
+
+## 2026-11-08 — D1 partial-compensation fixture integrity follow-up
+
+- The test-only D1 guard now fails closed when claim-source context is absent. Positive cap/race/idempotency cases seed valid held Referral sources and immutable context snapshots.
+- Direct SQL now attempts and must fail updates/deletes against the claim cap, partial rows, claim context, Referral source facts, Association TAHAWY source facts, and Association pool source facts. The Association broken-link negative case uses pre-seeded mismatched immutable rows rather than mutating a source row.
+- Idempotency duplicate checks run on a separate below-cap claim and use the same claim-scoped key for exact and changed payloads; cross-claim reuse is separately accepted. The race test reads the actual winning key rather than assuming the first process wins.
+- Exact code/test head before this documentation checkpoint: `403078fa924f28f00b0dfb7b35c52f7100cb202c`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA.
+- Evidence remains local D1 prototype coverage, not production persistence or API behavior. No production source, currency registry, ledger, claim, payout, reserve, deployment, or merge changed.
