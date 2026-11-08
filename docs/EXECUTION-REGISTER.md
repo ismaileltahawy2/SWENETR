@@ -4673,3 +4673,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Added malformed decimal/hex entity rejection tests and valid decimal/hex decoding assertions for currency labels.
 - [x] CircleCI passed for parser implementation commit `0028ccfee9db1d81552828d05554716dadee1296`.
 - [x] CircleCI `ci/circleci: verify` passed on exact final parser test commit `45fcec05e691677a20417c02a5bc21c13bf34482` (workflow `6369cdbf-a102-4652-9b1b-23457efa3de4`, job `7e074704-ed1e-419b-9f9f-eeeead63ee5a`).
+
+
+### Referral settlement idempotency replay regression — 2026-11-08
+
+- [x] Added a SQLite migration-backed test that inserts a valid preparing settlement, replays the same idempotency key with a distinct settlement ID and altered attribution snapshot, and asserts the replay is rejected without creating a second settlement record or mutating the original.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `09f7863d319fec1a327f145f0494d26038209a1a` (workflow `4b656682-67c6-456c-89b0-2699879a2c83`, job `74307039-d4e6-451a-ac18-71875743aad1`).
+- [ ] This is a database-level duplicate-write guard regression; it does not implement a payout writer, execute a release, or authorize live financial settlement.
