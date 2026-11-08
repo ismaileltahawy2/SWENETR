@@ -84,3 +84,8 @@ The adapter requires the trusted retrieval timestamp, Egypt-local date, and `max
 Regression tests in `tests/cbe-official-rates-provider.test.ts` cover the official URL/method, attribution and response digest, same-host redirects, foreign-origin rejection, HTTP/content-type/encoding/body-size failures, parser rejection, stale-rate rejection, and mandatory freshness inputs. CircleCI passed on exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`: https://app.circleci.com/workflow/ef37a84c-f649-4d16-8efa-70c35a7bb9de/job/fab01953-4378-4268-84b4-75c4ef399037.
 
 **Still not approved/implemented:** no freshness threshold or weekend/holiday policy has been selected; no cache, customer display-currency preference, quote serving endpoint, product price conversion, precision activation, or storefront display has been connected. Original merchant price remains the only supported display. All FX financial boundaries remain disabled.
+
+
+### Approved CBE rate-side selection encoded — 2026-11-08
+
+Added `selectCbeBankRateSide` / `selectCbeDisplayRate` as pure display-only helpers. They encode the already recorded owner decision: foreign-currency→EGP uses the CBE bank-buy side; EGP→foreign-currency uses the bank-sell side. The helper preserves the CBE quote denomination (`quoteUnits=100` for JPY) and performs no amount arithmetic. Foreign-to-foreign cross rates remain out of scope. Tests pass on exact code/test head `f2c4ab8626266bc987ed8d5a93d410ecabd53617`: https://app.circleci.com/workflow/93b15851-e0be-4a4c-ac2b-4430b9d23d64/job/d25aa110-4595-4b62-8322-4a4d549b2120.
