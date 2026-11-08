@@ -4,7 +4,7 @@ import {
   assertFxDisplaySourceApproved,
   type FxDisplaySourceId,
 } from "./fx-display-source-policy";
-import { isFxDisplayQuoteFresh } from "./fx-display-quote-freshness";
+import { isFxDisplayQuoteTimestampPairValid } from "./fx-display-quote-freshness";
 
 /**
  * Provider-neutral read-only quote contract for product presentation.
@@ -106,19 +106,13 @@ export async function fetchApprovedFxDisplayQuote(
     || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) {
     return null;
   }
-  if (!isFxDisplayQuoteFresh({
-    asOf: quote.publishedAt,
+  if (!isFxDisplayQuoteTimestampPairValid({
+    publishedAt: quote.publishedAt,
+    retrievedAt: quote.retrievedAt,
     sourceId: quote.sourceId,
     nowMs: request.nowMs,
     maxAgeMs: request.maxAgeMs,
   })) return null;
-  if (!isFxDisplayQuoteFresh({
-    asOf: quote.retrievedAt,
-    sourceId: quote.sourceId,
-    nowMs: request.nowMs,
-    maxAgeMs: Number.MAX_SAFE_INTEGER,
-  })) return null;
-  if (Date.parse(quote.retrievedAt) < Date.parse(quote.publishedAt)) return null;
 
   // The source scale is fixed internally at EGP minor units (2 digits).
   // Target digits come only from the pinned display-precision registry.
