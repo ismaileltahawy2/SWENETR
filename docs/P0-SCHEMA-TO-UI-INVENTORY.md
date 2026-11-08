@@ -804,3 +804,10 @@ This is a useful runtime capability check, but it is **not** an immutable histor
 The pure TAHAWY summary helper `summarizeTahawyAggregationByCurrencyContext` groups on `currency:minorDigits`. Its tests intentionally separate the same currency code with 2 vs 3 digits, but the key cannot distinguish two approved definition releases that share the same code and exponent. This is the remaining schema/API gap; do not patch it by using a guessed release ID.
 
 **Disposition:** runtime metadata validation is tested; source-time definition provenance is not. No code change or test execution in this review.
+
+
+## 2026-11-08 — FX snapshot producer audit
+
+Repository-tree and source inspection found `exchange_rate_snapshots` schema/immutability guards and downstream read/validation helpers, but no production provider ingestion handler, scheduled capture job, adapter, seed, or writer that inserts live quotes. `createOrderReportingConversion` only reads a pre-existing snapshot and writes a reporting-purpose conversion. The source allowlist and freshness helpers explicitly do not authenticate provider responses or prove ingestion provenance.
+
+This is an operational completeness gap: no claim should be made that a live, refreshed government/bank FX feed is already connected. Before enabling a provider, SWENETR needs a trusted server-side adapter, source authenticity/provenance capture, effective-time/freshness checks, immutable quote write + first-primary readback, and tests for stale/spoofed/replayed/conflicting/unavailable inputs. The conversion writer's reporting/comparison-only boundary remains intact; no settlement. Detailed findings recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
