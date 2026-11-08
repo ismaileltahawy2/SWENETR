@@ -580,3 +580,13 @@ All 12 route files were read. Monetary presentation is confined to the already i
 ## 2026-11-06 — commission rate/legacy boundary verified
 
 The active new-order path uses the current 250bp fee calculator and the 50/20/20/10 component allocator. The old 100bp / 50-40-10 helper is deprecated and retained only for historical compatibility; no retroactive historical rewrite is authorized by an explicit user instruction in the retrieved decision context. This does not close P0-A currency precision provenance: minor_digits and definition_release_id remain absent from the writer path. Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a has CircleCI success.
+
+
+## 2026-11-08 — ordered queue checkpoint after P0-A currency/UI trace
+
+- Phase 0/1 baseline remains: PR #72 is Draft/open/unmerged; exact-head CI must be checked for every new commit. No merge or deployment.
+- The partial-reversal workstream remains a safety design with fail-closed guards 0156/0157. It is not authorized to leapfrog P0-A currency provenance or become a production reversal writer. Transaction Referral, component accrual, and Association paired compensation remain blocked by source-specific evidence/provenance gaps.
+- Revalidated the archived SIX List One candidate bytes and parser evidence (47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; XML publication attribute 2026-09-17; 280 entries; EGP 818/minor unit 2). This does not establish byte-identical official acquisition or commercial reuse rights. No registry release is approved.
+- Closed one bounded P0-A slice: storefront, merchant dashboard, owner Budget Surplus, and user TAHAWY status server/read-model/UI contracts are now documented in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`. Current EGP-only creation remains the safety boundary; storefront/dashboard use /100 and two digits, merchant sales aggregate is not currency-grouped, owner minor ledger UI uses runtime Intl, and TAHAWY grouping lacks release identity.
+- **Next active task remains P0-A:** continue the exhaustive currency-bearing reader/export/fixture and component-consumer matrix; then reconcile FX snapshot provisioning and source licensing/authenticity. Do not add a registry migration, seed, release ID, historical backfill, multi-currency UI, or financial writer until the full product→order→allocation→descendant and read-model contract is reviewed and the release has explicit owner approval.
+- Exact current documentation head at this checkpoint: `33e96f5917d3648adc185e577e8a1f2150658ee7`; CircleCI `ci/circleci: verify` pending at the time of recording. This status must be refreshed before treating the checkpoint as tested.
