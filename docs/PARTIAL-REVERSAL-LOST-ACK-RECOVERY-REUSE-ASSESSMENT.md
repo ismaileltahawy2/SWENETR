@@ -35,6 +35,18 @@ Migration 0143 adds durable audit linkage and requires the audit row to match th
 
 A future partial-reversal writer must not copy the settlement audit table and assume it supplies database-enforced actor authorization. Its contract must explicitly decide how role/ownership is proven and whether direct SQL can create reversal evidence with a fabricated-but-valid user ID. Preserve the distinction between authenticated application authorization and database audit attribution.
 
+## Additional Worker/local-D1 settlement-batch fault test authored — 2026-11-08
+
+A new test-only path has been added but its exact-head CI result is pending:
+
+- The fault wrapper now wraps the result of `withSession("first-primary")`, not only the root D1 binding, so it can intercept the session batch used by the settlement writer.
+- A request-scoped `commit-then-throw-at:2` mode counts successful batch dispatches for one test request. In the new fixture, fulfillment is batch one and `settleHeldReferralReserve` is batch two; the second batch commits in disposable local D1 and then throws.
+- The HTTP/RPC test asserts one fulfilled order, allocation, settlement and audit row; referral reserve gross equals consumed, pending is zero, destination totals conserve the reserve, and same-order replay leaves the complete queried integrity string unchanged.
+- The script's pipe-delimited regexes were corrected to use literal pipe escapes and capture the numeric fields. The previous double-escaped expressions did not assert the intended full integrity string.
+- CircleCI's branch-specific Worker test step includes `bun run test:http-rpc-security`; this new scenario is authored for that step, but no execution claim is made until the exact-head CI result is successful.
+
+If this test passes on exact head, it will establish a real **local Wrangler D1 + Worker RPC** commit-then-throw recovery for the referral-settlement writer's own batch. It will still not establish hosted Cloudflare D1 behavior, distributed concurrency, or partial-reversal recovery.
+
 ## What is proven, and what is not
 
 **Proven by the existing source and configured test:**
@@ -44,7 +56,7 @@ A future partial-reversal writer must not copy the settlement audit table and as
 - A repeated fulfillment request does not duplicate or mutate the checked ledger evidence in that HTTP/RPC test scenario.
 
 **Not proven by that test:**
-- Hosted Cloudflare Worker/D1 execution and first-primary consistency for the settlement writer; its direct SQLite adapter test is not that proof.
+- Hosted Cloudflare Worker/D1 execution and distributed concurrency. The newly authored local Wrangler D1 Worker test is awaiting exact-head CI; even if successful, it is not hosted D1 proof.
 - Exact same-key replay of a partial-reversal request returning the original persisted response.
 - Changed-payload conflict behavior at a reversal API boundary.
 - A partial-reversal Worker endpoint or writer, source-specific authorization, or a complete reversal readback.
