@@ -4713,3 +4713,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The replay is rejected; exactly one original row remains with its original destination and amount, and the reserve balance remains 4 gross / 0 consumed / 0 pending.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `e217349c673ee4b18456526b866931321d0225ee` (workflow `bacb72e0-16fe-45ed-907b-f50d82a60c72`, job `f3677493-c5fd-457c-af44-509f4fd6979f`).
 - [ ] This remains SQLite migration-level evidence; Hosted D1 concurrency/isolation and live payout remain unverified and disabled.
+
+
+### Referral reserve destination-write atomic rollback — 2026-11-08
+
+- [x] Added a migration-backed regression that predeclares a 2-minor-unit Budget Surplus destination, then attempts a destination ledger write for 3 minor units.
+- [x] The exact-destination trigger rejects the mismatch and the enclosing SQLite transaction rolls back both the reclassification row and destination ledger row; settlement remains `preparing` and reserve balance remains 4 gross / 0 consumed / 0 pending.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `81abbc0e71995505c106f9ff17f4529f67102c1a` (workflow `b37217c9-d33e-41ff-a505-bc70df413e58`, job `66d02f9c-c9d4-4919-8795-6df4d543291a`).
+- [ ] SQLite transaction evidence only; Hosted D1 concurrency/isolation remains unverified. No payout/release writer was enabled.
