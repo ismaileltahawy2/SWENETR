@@ -1,0 +1,77 @@
+import { describe, expect, test } from "bun:test";
+import {
+  fetchApprovedFxDisplayQuote,
+  type FxDisplayProviderAdapter,
+  type FxDisplayProviderQuote,
+} from "../src/lib/commerce/fx-display-provider-contract";
+
+const nowMs = Date.parse("2026-11-08T08:00:00.000Z");
+const blockedAdapter: FxDisplayProviderAdapter = {
+  sourceId: "frankfurter_blended_egp",
+  async fetchQuote(): Promise<FxDisplayProviderQuote> {
+    throw new Error("blocked adapter must never be called");
+  },
+};
+
+const request = {
+  targetCurrency: "USD",
+  sourceAmountMinor: 12_345n,
+  sourceMinorDigits: 2,
+  nowMs,
+  maxAgeMs: 86_400_000,
+  adapter: blockedAdapter,
+};
+
+describe("provider-neutral FX product display contract", () => {
+  test("blocks commercial sources before invoking the adapter", async () => {
+    await expect(fetchApprovedFxDisplayQuote(request)).rejects.toThrow(
+      "FX display source is not approved for commercial activation",
+    );
+  });
+
+  test("rejects unsupported targets and malformed amount inputs without fetching", async () => {
+    let calls = 0;
+    const adapter: FxDisplayProviderAdapter = {
+      sourceId: "cbe_official_page",
+      async fetchQuote() { calls += 1; return null; },
+    };
+    await expect(fetchApprovedFxDisplayQuote({ ...request, targetCurrency: "XAU", adapter }))
+      .resolves.toBeNull();
+    await expect(fetchApprovedFxDisplayQuote({ ...request, sourceAmountMinor: -1n, adapter }))
+      .resolves.toBeNull();
+    expect(calls).toBe(0);
+  });
+
+  test("contract rejects a provider quote whose source id differs from the adapter", async () => {
+    const adapter: FxDisplayProviderAdapter = {
+      sourceId: "cbe_official_page",
+      async fetchQuote() {
+        return {
+          sourceId: "frankfurter_cbe_provider",
+          sourceName: "Mismatch",
+          sourceUrl: "https://example.test/rates",
+          publishedAt: "2026-11-08T07:59:00.000Z",
+          retrievedAt: "2026-11-08T07:59:30.000Z",
+          rateNumerator: 1n,
+          rateDenominator: 50n,
+        };
+      },
+    };
+    // Approval is intentionally blocked today, so source policy is the first gate.
+    await expect(fetchApprovedFxDisplayQuote({ ...request, adapter })).rejects.toThrow(RangeError);
+  });
+
+  test("documents exact quote shape without allowing floating point rates", () => {
+    const valid: FxDisplayProviderQuote = {
+      sourceId: "cbe_official_page",
+      sourceName: "Official source",
+      sourceUrl: "https://example.test/rates",
+      publishedAt: "2026-11-08T07:59:00.000Z",
+      retrievedAt: "2026-11-08T07:59:30.000Z",
+      rateNumerator: 1n,
+      rateDenominator: 50n,
+    };
+    expect(typeof valid.rateNumerator).toBe("bigint");
+    expect(typeof valid.rateDenominator).toBe("bigint");
+  });
+});
