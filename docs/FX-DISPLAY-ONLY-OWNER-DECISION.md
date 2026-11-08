@@ -120,3 +120,6 @@ Approved policy:
 5. This approval does not authorize financial registry seeding, SIX data redistribution, foreign-currency commerce, checkout conversion, cross rates, or production display activation.
 
 The corresponding narrow CLDR 49 precision resolver and CBE display arithmetic wrapper are implemented as isolated pure functions. Exact-head CI verification remains required before acceptance.
+
+
+**Verification update — 2026-11-08:** The isolated CLDR 49 resolver, CBE arithmetic wrapper and validated quote-to-display composition passed CircleCI on exact head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd`: https://app.circleci.com/workflow/472fddc1-5286-4b0d-9cf5-17b6ce76a144/job/0dde59d6-a703-402f-ad33-18bc7cb2a540. This does not activate customer-facing FX display or any financial capability.
