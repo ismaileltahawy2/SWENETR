@@ -621,17 +621,19 @@ describe("isolated TAHAWY aggregation book", () => {
       idempotency_key: "aggregate:compensated-association-source",
     });
     insertEntry(original, false);
-    insertEntry({
-      ...original,
-      id: "compensated-association-reversal",
-      entry_kind: "reversal",
-      idempotency_key: "reverse:compensated-association-source",
-      compensates_entry_id: claimId,
-    }, false);
 
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run(sourceId)).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
+    expect(() => db.transaction(() => {
+      insertEntry({
+        ...original,
+        id: "compensated-association-reversal",
+        entry_kind: "reversal",
+        idempotency_key: "reverse:compensated-association-source",
+        compensates_entry_id: claimId,
+      }, false);
+      db.query(
+        "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
+      ).run(sourceId);
+    })()).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
 
     expect(db.query(
       "SELECT status FROM association_reward_tahawy WHERE id = ?",
@@ -641,7 +643,7 @@ describe("isolated TAHAWY aggregation book", () => {
     ).get(minorRewardId)).toEqual({ status: "held" });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
-    ).get(claimId)).toEqual({ count: 1 });
+    ).get(claimId)).toEqual({ count: 0 });
   });
 
 
