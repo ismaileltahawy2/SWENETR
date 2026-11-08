@@ -627,3 +627,39 @@ Exact branch head before this documentation correction: `d0e89adf34655af43d5c3da
 SQLite's `INSERT OR REPLACE` conflict mode can otherwise turn an apparent append-only table into a delete-and-insert path. The disposable D1 prototype now adds duplicate-detecting `BEFORE INSERT` guards and direct SQL rejection cases for replacement attempts against the claim cap, partial-compensation rows, claim-source context, Referral source facts, Association TAHAWY source facts, and Association pool source facts. The existing update/delete guards remain in place. The partial-row guard checks both primary-key reuse and reuse of the same `(claim_id,idempotency_key)` pair.
 
 Exact code/test head: `3fb53b417c48b26d83fc1b157c67334ca7cd8c82`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA. This is local D1 prototype evidence only; it does not create production schema or establish hosted D1/production writer behavior.
+
+
+## 2026-11-08 — writer contract and status-transition boundary refinement
+
+### Reuse of existing D1 settlement primitives
+
+The referral settlement implementation was inspected as a pattern. It demonstrates a useful sequence: derive expected facts from authoritative rows; use a deterministic allocation-scoped identity; execute an ordered atomic batch through a `first-primary` session; read back the complete committed result; and resolve a lost batch acknowledgement only when exact persisted facts prove the commit. Its SQLite adapter tests rollback when the final audit insert fails and recovery when the batch commits but its acknowledgement is lost.
+
+This is not a drop-in reversal writer. `executeD1BatchWithReadback` is only an acknowledgement/readback wrapper; it does not provide a primary session, source serialization, idempotency semantics, or proof that a caller's readback is complete. `executeReferralSettlementAtomicBatch` is settlement-specific and trusts its caller-provided readback callback. A reversal writer must own its own typed source contract and full persisted-identity comparison.
+
+### Required writer phases for a future source-specific implementation
+
+1. Open one `first-primary` session and resolve the exact typed source row, its immutable amount/context, its allowed state, and all prior compensation facts.
+2. Canonicalize the candidate payload. Resolve same-key exact replay to the existing row; reject same-key changed payload. Never use caller-supplied source amount, currency, precision, or release ID as authority.
+3. Enforce remaining-capacity under a database-enforced serialized write boundary. A distinct key is not a separate entitlement or additional cap.
+4. Append one immutable compensation fact and its audit evidence in one D1 atomic batch. Partial completion leaves source status unchanged.
+5. Only if the cumulative compensation equals the source amount exactly, and a separately authorized policy permits it, may the same atomic batch perform the corresponding source terminal transition. Over-compensation, incomplete compensation, missing context, wrong source family, or unknown status must abort.
+6. After a successful acknowledgement, read back source identity/state, every compensation row, exact cumulative amount, idempotency identity, and audit fact. After an ambiguous acknowledgement, perform the same complete readback on the same primary-backed session; report success only if the exact committed operation is proven.
+
+The exact-decimal TAHAWY prototype proves that a test-only D1 trigger can enforce cumulative string arithmetic and a distinct-key cap race in a disposable schema. It does not yet prove production table integration, application-writer replay responses, same-key concurrent API behavior, hosted D1 semantics, or the final source-transition batch contract. Do not replace this gap with an application-only BigInt check.
+
+### Existing component-accrual status gap
+
+Migration 0068 defines `commission_component_accruals.status` as `held | eligible | payable | paid | reversed`, freezes financial identity columns, and blocks deletion. Migration 0086 makes `reversed` terminal after entry. Migration 0091 blocks transitions into `eligible`, `payable`, and `paid` while payout remains disabled. None of these migrations requires compensation evidence before the first transition to `reversed`. The gap is limited to the status guard for this projection ledger; `commission_component_accruals` is not an independent beneficiary earning and must not be added as a second reversal source. Any future guard must reconcile the accrual against its immutable allocation component and the authoritative beneficiary/source reversal, avoiding double compensation.
+
+Migration 0079's existing full-compensation requirement protects only claimed `referral_tree_rewards` (cancelled/reversed) and `association_reward_tahawy` (reversed). It does not cover component accruals. Migration 0152's exact-held-beneficiary claim guard is a separate concern and does not extend 0079 to component accruals.
+
+### Actor audit boundary
+
+Migration 0143 requires a settlement audit fact tied to the settlement/order/allocation while the settlement is preparing, requires matching actor/action evidence at commit, and freezes audit rows. Application-level authorization currently checks merchant role and ownership. The trigger-level relationship does not independently prove that the actor is the owning merchant. This remains defense-in-depth hardening only; no trigger is proposed until the actual actor-role and ownership schema is mapped and migration ordering is reviewed.
+
+### Precision provenance remains a hard block
+
+The legacy 0072 claim row stores source currency and minor digits, but the authoritative Referral and Association source rows do not provide the approved immutable currency-definition release tuple needed for a source-time proof. The test-only bridge source guard compares available source amount/currency and beneficiary context; test fixtures must not be treated as proof that production source precision/release identity exists. The source definition version cannot be inferred from current Intl/ICU or supplied by the reversal request. Keep legacy unknown provenance unknown and block automated production reversal where the required tuple cannot be proven.
+
+**Disposition:** design refinement and static source/migration review only. No production schema, migration, writer, source status, claim, compensation, payout, reserve, balance, deployment, or merge changed. Existing prototype/test definitions were inspected; no local test execution is claimed. All terminal-state bridge activation remains separately gated by exact D1 integration tests and finance/legal approval.
