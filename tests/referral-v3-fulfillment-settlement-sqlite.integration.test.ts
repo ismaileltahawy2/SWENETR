@@ -235,7 +235,6 @@ test("V3 cashless TAHAWY-only fulfillment settlement persists beneficiary lines 
       ) VALUES ('allocation-cashless','order-cashless','pending','EGP','commission-split-v2-50-20-20-10',
         'referral-channel-v2-full-share-to-sole-verified-path',?,0,0,0,'1000','0',?,?,?)
     `).run(TREE_RULE,HORIZONTAL_RULE,eligibilitySnapshot,eligibilityDigest);
-    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-cashless'").run();
     sqlite.query(`
       INSERT INTO commission_referral_v3_policy_enrollments(
         id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
@@ -245,6 +244,7 @@ test("V3 cashless TAHAWY-only fulfillment settlement persists beneficiary lines 
       ) VALUES ('referral-v3-enrollment:allocation-cashless','allocation-cashless','order-cashless',?,'EGP',
         0,0,'1000','0',?,?,?,'referral-v3-enrollment:allocation-cashless')
     `).run(POLICY,TREE_RULE,HORIZONTAL_RULE,eligibilityDigest);
+    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-cashless'").run();
     const db=createD1Adapter(sqlite);
     const result=await prepareReferralV3FulfillmentSettlement(db as never,"order-cashless","allocation-cashless");
     expect(result).toMatchObject({ok:true,repeated:false,evidenceRepeated:false,lineCount:1,transferCount:0});
