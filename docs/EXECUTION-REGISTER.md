@@ -4088,3 +4088,15 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Exact code/test head `b60e6668f19509e4cea2a25b3caff0f241ba25a5`: CircleCI `ci/circleci: verify = success` on the latest status recheck. An earlier transient failure status was superseded by the later Success; no failure root cause is inferred.
 - This improves prototype-level retry semantics only. It does not add a production partial-compensation table, Worker/D1 writer, concurrent transaction proof, primary readback, currency-definition release provenance, or terminal-state bridge migration. No production financial state changed.
 - PR #72 remains open, Draft, and unmerged. No payout, reserve release, production migration, deployment, or money movement occurred.
+
+
+## 2026-11-08 — currency precision lineage matrix and follow-up source audit
+
+- Added exact-branch DDL propagation matrix and test-placement inventory to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Reviewed the source lineage from product/order creation through commission allocation, reserves, Association, referral rewards and settlement, Budget Surplus, TAHAWY aggregation, and FX reporting/TAHAWY conversion.
+- Confirmed the source-time tuple remains incomplete across these boundaries. TAHAWY aggregation currently groups by currency + minor digits, not definition release; TAHAWY FX arithmetic accepts digits but no definition identity. These are additional design requirements, not implementation changes.
+- Reviewed commission helper compatibility surfaces: the deprecated 100bp / 50-40-10 helper is historical only; the current fee helper is 250bp and the fixed component helper is 50/20/20/10. Rate/split versions remain distinct from currency-definition release identity.
+- Added required regression groups for same-code/same-digits/different-release separation, source/target FX release replay equality, order CAS and lost-ack propagation, direct-SQL parent-child mismatch guards, and preservation of legacy NULL provenance.
+- Documentation commit `3dfe3f39bf69e214ff999745024dbb6c7e91df5b` — CircleCI `ci/circleci: verify = success` on exact SHA.
+- Follow-up documentation commit `98e13e607162a86f8c78094267d92a4627d38ff8` — CircleCI `ci/circleci: verify = success` on exact SHA.
+- No tests were modified or executed in this audit. No production migration, runtime writer, registry release/activation, historical backfill, settlement, payout, reserve release, deployment, merge, or money movement occurred. PR #72 remains separate and must not be merged based on documentation-only CI.
