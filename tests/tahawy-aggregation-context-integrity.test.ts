@@ -146,6 +146,32 @@ describe("TAHAWY aggregation source precision integrity", () => {
     ).get()).toEqual({ count: 1 });
   });
 
+  test("rejects a reversal that changes the original choice-confirmation timestamp", () => {
+    insertClaim("choice-timestamp-claim");
+    expect(() => insertClaim("choice-timestamp-reversal", {
+      entry_kind: "reversal",
+      compensates_entry_id: "choice-timestamp-claim",
+      choice_confirmed_at: "2026-10-26T14:00:01Z",
+      idempotency_key: "reverse:choice-timestamp-claim",
+    })).toThrow(/must exactly compensate its original claim/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 1 });
+  });
+
+  test("rejects a reversal that changes the original choice policy version", () => {
+    insertClaim("choice-policy-claim");
+    expect(() => insertClaim("choice-policy-reversal", {
+      entry_kind: "reversal",
+      compensates_entry_id: "choice-policy-claim",
+      choice_policy_version: "tahawy-aggregation-choice-v2",
+      idempotency_key: "reverse:choice-policy-claim",
+    })).toThrow(/must exactly compensate its original claim/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 1 });
+  });
+
   test("rejects a reversal when source currency precision differs from its original claim", () => {
     insertClaim("precision-claim");
     expect(() => insertClaim("precision-reversal", {
