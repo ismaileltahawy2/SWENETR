@@ -4176,3 +4176,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed the production aggregation book supports only referral-tree and TAHAWY Association reward sources. The partial-compensation prototype is limited to those same families and is not production wiring.
 - Commission component accruals and TAHAWY Budget Surplus are distinct ledgers. Component accruals are audit-only under migration 0068/0091, with payout states blocked; no reviewed partial-compensation bridge was identified for them. Their `reversed` enum value requires an explicit future policy decision before any workflow may use it.
 - Keep Budget Surplus outside beneficiary compensation totals. No production behavior changed.
+
+
+### Component-accrual direct-SQL reversal guard — follow-up required
+
+- Static review found that the component accrual status enum includes `reversed`; payout states are blocked, and already-reversed rows cannot reopen, but the current migration set does not block a direct `held → reversed` transition pending compensation evidence.
+- The active order cancellation path does not update component accrual status, and no application reversal writer was found in the targeted call-site trace. This is a database-level hardening gap, not a demonstrated exposed endpoint.
+- Add an adversarial SQLite test and a reviewed additive guard before enabling any component-accrual reversal. Keep this separate from the referral/Association TAHAWY aggregation bridge.
+- Evidence level: static source/migration/test inspection; no test run and no production change.
