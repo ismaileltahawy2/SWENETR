@@ -4576,3 +4576,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Confirmed the local D1 harness applies the full migration set twice and verifies every full filename in the migration ledger; CircleCI passed on code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`.
 - [x] Captured GitHub branch compare: main vs working branch is diverged (4,693 ahead / 30 behind; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`). Current branch has six direct draft PR children (#36–#41); repository has 53 open draft PRs total.
 - [ ] No merge/rebase/port is authorized from this inventory alone. Continue with populated historical migration/replay/rollback fixtures and a reviewed branch/PR integration plan. Hosted D1 concurrency/isolation and production binding inspection remain open.
+
+
+### Historical TAHAWY FX evidence migration preservation — 2026-11-08
+
+- [x] Seeded historical TAHAWY claim and exact reversal rows before migration 0171, at the legacy 0072 schema version.
+- [x] Included a legacy non-EGP referral claim with a populated FX snapshot and asserted full-row equality across migrations 0171, 0175, 0177, 0179 and 0180; explicitly checked FX metadata, reversal linkage/timestamp, and foreign-key integrity.
+- [x] CircleCI passed on exact test head `97f901fd35dff568c0979399906f0d90e3f50969`.
+- [ ] A true rollback/replay rehearsal remains unproven; no rollback runner or reversible down-migration contract has been established. Do not claim rollback safety from applying migrations twice.
