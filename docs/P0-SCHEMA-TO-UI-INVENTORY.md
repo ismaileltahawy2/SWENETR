@@ -793,3 +793,14 @@ Inspected the relevant checked-in test suites on the active branch. Coverage is 
 | Public storefront | `tests/order-placement-*` plus commerce SQLite tests cover order creation and snapshots. | No direct rendered UI test validates currency precision; current formatter is hardcoded to two digits. |
 
 **Test classification:** existing SQLite/D1 tests validate selected database invariants and pure writer contracts. They do not prove authenticated Worker endpoint integration, full production D1 deployment, or a multi-currency read/write lifecycle. The next test tranche should use the actual Worker handlers against a disposable D1 database and verify returned amount/currency/precision identity end to end, but only after an approved definition-release contract exists. No production code or test files changed in this pass.
+
+
+## 2026-11-08 — runtime precision resolver and TAHAWY context key verified
+
+Read `src/lib/commerce/currency-minor-units.ts` and its tests directly. `getCurrencyMinorDigits` validates a three-letter uppercase code, reads `Intl.supportedValuesOf("currency")`, then obtains `maximumFractionDigits` from `Intl.NumberFormat(...).resolvedOptions()`; it fails closed for unavailable/unsupported codes and exponents outside 0–4. Tests prove USD=2, JPY=0, KWD=3, malformed-code rejection and unsupported-code rejection.
+
+This is a useful runtime capability check, but it is **not** an immutable historical definition source: the resolved exponent can change with runtime ICU/CLDR data, and the function returns only a number, not a definition-release ID or evidence hash. Current call sites in `createOrderReportingConversion` and `recordMyTahawyAggregationChoice` persist that number. Migration 0072 then requires a reversal to copy the original claim's currency and digit count exactly, but that only preserves the first claim's snapshot; it does not establish that the first snapshot matched the source-time authoritative currency definition.
+
+The pure TAHAWY summary helper `summarizeTahawyAggregationByCurrencyContext` groups on `currency:minorDigits`. Its tests intentionally separate the same currency code with 2 vs 3 digits, but the key cannot distinguish two approved definition releases that share the same code and exponent. This is the remaining schema/API gap; do not patch it by using a guessed release ID.
+
+**Disposition:** runtime metadata validation is tested; source-time definition provenance is not. No code change or test execution in this review.
