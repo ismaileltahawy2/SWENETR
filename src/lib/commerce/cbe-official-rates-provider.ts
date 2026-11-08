@@ -131,6 +131,7 @@ export async function fetchCbeOfficialRates(
       response = await input.fetcher(requestUrl, {
         method: "GET",
         headers: { accept: "text/html" },
+        cache: "no-store",
         // Inspect redirects before following them; never send a request to an
         // off-origin Location returned by the official page.
         redirect: "manual",
