@@ -318,8 +318,8 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
   test("rejects blank, ASCII-whitespace-only, padded, or oversized idempotency keys", () => {
     expect(() => insertReversal("blank-key", "1", "")).toThrow();
     expect(() => insertReversal("spaces-key", "1", "   ")).toThrow();
-    expect(() => insertReversal("tabs-key", "1", "\\t\\t")).toThrow();
-    expect(() => insertReversal("newline-key", "1", "\\n")).toThrow();
+    expect(() => insertReversal("tabs-key", "1", "\t\t")).toThrow();
+    expect(() => insertReversal("newline-key", "1", "\n")).toThrow();
     expect(() => insertReversal("padded-key", "1", " padded-key ")).toThrow();
     expect(() => insertReversal("oversized-key", "1", "k".repeat(201))).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
