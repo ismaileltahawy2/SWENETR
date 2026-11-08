@@ -89,10 +89,14 @@ export function validateFxDisplayProviderQuote(input: {
   const quote = input?.quote;
   if (!quote || quote.sourceId !== input.expectedSourceId
     || quote.targetCurrency !== input.expectedTargetCurrency
-    || typeof quote.sourceName !== "string" || quote.sourceName.trim() === ""
-    || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl, quote.sourceId)
+    || typeof quote.sourceName !== "string" || quote.sourceName.length > 120
+    || quote.sourceName.trim() === "" || quote.sourceName !== quote.sourceName.trim()
+    || typeof quote.sourceUrl !== "string" || quote.sourceUrl.length > 2048
+    || !validHttpsSourceUrl(quote.sourceUrl, quote.sourceId)
     || typeof quote.rateNumerator !== "bigint" || quote.rateNumerator <= 0n
-    || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) return false;
+    || quote.rateNumerator.toString().length > 40
+    || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n
+    || quote.rateDenominator.toString().length > 40) return false;
   return isFxDisplayQuoteTimestampPairValid({
     publishedAt: quote.publishedAt,
     retrievedAt: quote.retrievedAt,
