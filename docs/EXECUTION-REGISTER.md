@@ -4458,3 +4458,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Follow-up integrity tightening: made the synthetic gross/consumed/pending source snapshot immutable and added a direct-SQL mutation rejection case. This keeps the prototype's net-cap basis from being caller-rewritten. CI for the new exact head must be checked.
+
+
+- Net-cap semantics correction (2026-11-08): inspection of migration 0123 shows `consumed_minor` includes all reclassification rows, while `pending_minor` is a subset of that total. Therefore reversal capacity is gross minus total reclassification consumption; pending must not be subtracted twice. Corrected the synthetic fixture to enforce `pending_minor <= consumed_minor <= gross_minor` and updated design/audit language. Synthetic-only; no production changes.
