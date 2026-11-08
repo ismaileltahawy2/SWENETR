@@ -17,6 +17,10 @@ const blockedAdapter: FxDisplayProviderAdapter = {
 
 
 const validUnapprovedQuote: FxDisplayProviderQuote = {
+  dataClass: "market_daily",
+  isDerived: false,
+  isStale: false,
+  marketSession: "open",
   sourceId: "frankfurter_blended_egp",
   targetCurrency: "USD",
   sourceName: "Frankfurter blended EGP",
@@ -104,6 +108,28 @@ describe("provider-neutral FX product display contract", () => {
 
 
 
+
+  test("rejects stale or derived rates and unknown source-class metadata", () => {
+    const base = {
+      expectedSourceId: "frankfurter_blended_egp" as const,
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    };
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, isStale: true },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, isDerived: true },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, dataClass: "unknown" as never },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, marketSession: "unknown" as never },
+    })).toBe(false);
+  });
+
   test("rejects oversized provider-controlled metadata and rational integers", () => {
     const base = {
       expectedSourceId: "frankfurter_blended_egp" as const,
@@ -174,6 +200,10 @@ describe("provider-neutral FX product display contract", () => {
 
   test("documents exact quote shape without allowing floating point rates", () => {
     const valid: FxDisplayProviderQuote = {
+      dataClass: "official_reference",
+      isDerived: false,
+      isStale: false,
+      marketSession: "not_applicable",
       sourceId: "cbe_official_page",
       targetCurrency: "USD",
       sourceName: "Official source",
