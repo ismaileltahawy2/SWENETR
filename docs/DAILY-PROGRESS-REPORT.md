@@ -1438,3 +1438,12 @@ Regression coverage now includes the pure enrichment helper (original-price immu
 
 
 **Documentation consistency pass:** Reconciled the older provider-audit paragraphs with the later owner-approved CBE-only exception and the now-integrated customer product-list path. Historical statements that all sources were blocked or that storefront wiring had not yet occurred are now explicitly marked as historical checkpoints; current state is stated accurately: CBE alone is approved for limited indicative display, the other nine reviewed candidates remain blocked, and the CBE observation is request-scoped with no cache/persistence. The account-settings default-language correction is also included in this branch. CI status for this documentation-only reconciliation is being checked on the exact resulting head.
+
+
+## 2026-11-08 — CLDR-49 secondary-price formatter and order isolation
+
+A storefront formatting audit found that the existing merchant-price formatter intentionally suppresses foreign-currency values because foreign currencies are not activated for commerce. That formatter remains unchanged. A separate `formatCbeIndicativeDisplayPrice` now formats only the optional secondary CBE amount, deriving fixed fraction digits from the pinned CLDR-49 CBE display precision map (e.g. USD 2, JPY 0, KWD 3). Unsupported currencies, unsafe/negative values, or formatting errors return no secondary amount. This keeps display formatting distinct from the merchant-listed price and financial currency registry.
+
+The enrichment path now rejects zero-value source prices and the API skips the CBE request unless at least one product has a positive, safe-integer EGP amount. The storefront regression verifies that the original merchant price remains primary and that the modal/commission preview/order payload continue to use the original product ID and merchant price fields; display-only amount/currency fields are not sent to `placeOrder`. The dedicated formatter has USD/JPY/KWD precision tests and remains excluded from financial writers.
+
+**Exact-head CircleCI:** `ci/circleci: verify` passed on `ceaa758863718d28a02fbe8db0dda4cd9d3e1745`: https://app.circleci.com/workflow/44a6ffe6-c028-4d53-b46c-006540c7fb84/job/80fe294c-6e94-40f0-9c53-103b58da7dda. No browser visual/E2E run or deployment is claimed.
