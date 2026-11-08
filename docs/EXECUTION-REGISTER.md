@@ -4354,3 +4354,7 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - CBE FX ingestion design contract drafted (2026-11-08): added `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` (commit `9c40414abec447d2da7afe9b401564915590a394`). It defines evidence capture, buy/sell/reference semantics, quote direction/unit preservation, proposed evidence relation (design only), exact decimal normalization, idempotent immutable insertion/readback, fail-closed parser/provider behavior, tests, security/cost constraints and separate legal/business approval gates. No migration, provider fetcher, schedule, credentials, or runtime code added. This is a proposal, not approval to ingest.
+
+
+- FX ingestion hosting constraint (2026-11-08): reviewed `app.manifest.json`, root `wrangler.jsonc`, isolated `wrangler.cloudflare.jsonc`, and package scripts. Current manifest provisions D1 only; the root Wrangler file is a local placeholder ignored by deployment, and no Cron Trigger/scheduled Worker binding exists. A local cron declaration would not establish production scheduling. Added this limitation to `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` (commit `8141a19682dc0abc43dfb85f7d23bb870f189f70`). Any future scheduled ingestion requires explicit platform provisioning support and infrastructure approval; no config or deployment changed.
+- Exact CircleCI verification for the documentation head before this hosting note: `cce8f3771d1480b9a0965ab73ffe35a4079567c7` = success. The latest head after the hosting note still requires its own exact-head CI check.
