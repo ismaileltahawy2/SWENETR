@@ -2332,3 +2332,19 @@ Reviewed the exact branch migration DDL for the root commerce schema, FX snapsho
 **Evidence files read:** `0002_commerce_core.sql`, `0018_currency_conversion_snapshots.sql`, `0063_budget_surplus_unearned_commission.sql`, `0064_fixed_commission_components_and_referral_ledgers.sql`, `0068_exact_tahawy_component_accrual_ledger.sql`, `0069_association_reward_tahawy_ledger.sql`, `0071_referral_tree_reward_tahawy.sql`, `0072_tahawy_aggregation_book.sql`, `0122_referral_reserve_reclassification_ledger.sql`, `0143_referral_settlement_actor_audit_ledger.sql`, and `0151_commission_rate_250bp_versioned.sql`.
 
 No migration was authored or executed. This is a schema/source audit record only; registry activation, production migration, historical backfill, settlement, payout, and deployment remain prohibited by the existing gates.
+
+
+## 2026-11-08 — regression-suite placement and missing tuple assertions
+
+Read the six relevant test files on this branch. Existing tests prove important adjacent behavior, but do not yet prove the full precision tuple:
+
+- `tests/order-placement-stock-claim.test.ts` covers stale owner, price, currency, and canonical identity and same-key stock idempotency. Its compact fixture has no precision/release columns; add stale minor-digit and release-ID races when the approved tuple schema exists.
+- `tests/order-fulfillment-idempotency.test.ts` covers immutable order commercial snapshots, fulfillment idempotency, and migration replay. Its allocation fixtures currently provide currency and amounts only; extend both initial write and lost-ack readback assertions to include the order's exact tuple.
+- `tests/commerce-ledger-sqlite.test.ts` provides broad direct-SQL guards for allocation/order currency consistency, Association, reserves and conservation. Existing wrong-currency tests are not substitutes for wrong-digits/wrong-release tests.
+- `tests/referral-settlement-writer-sqlite.test.ts` applies all migrations and exercises referral settlement; its source fixture currently inserts currency and amounts without precision/release fields. Extend settlement header, reclassification, reward/path, surplus and audit readback assertions together.
+- `tests/migration-historical-backfill.test.ts` is the compatibility boundary for pre-migration data. It must explicitly prove that legacy rows retain NULL/unknown precision provenance after the new additive migration, while new post-migration rows require a valid approved tuple.
+- `tests/currency-minor-units.test.ts` currently tests runtime Intl metadata for USD/JPY/KWD. Retain this as a runtime-metadata helper test only; it must not become the currency registry authority or an acceptance test for historical precision.
+
+**Required test groups for the eventual proposal:** (A) registry artifact/release validation and activation authorization; (B) product/order tuple creation, atomic CAS, immutability and retry; (C) fulfillment/allocation/child propagation with injected failure and lost-ack readback; (D) per-table direct-SQL mismatch/mutation guards; (E) FX source/target release binding and replay conflicts; (F) TAHAWY claim/reversal exact tuple comparison; (G) legacy NULL preservation and unknown-provenance read behavior; (H) full D1 Worker transaction tests in addition to SQLite fixture tests.
+
+No tests were modified or executed in this pass. The exact-head CircleCI check is recorded separately; it must not be interpreted as running any new tuple-specific tests because this commit changes documentation only.
