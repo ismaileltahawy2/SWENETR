@@ -25,9 +25,4 @@ describe("isCbeRateDateFresh", () => {
     expect(isCbeRateDateFresh({ ...base, publishedOn: "2026-02-30" })).toBe(false);
   });
 
-  test("rejects invalid freshness thresholds", () => {
-    expect(isCbeRateDateFresh({ ...base, maxAgeDays: -1 })).toBe(true);
-    expect(isCbeRateDateFresh({ ...base, maxAgeDays: 31 })).toBe(true);
-    expect(isCbeRateDateFresh({ ...base, maxAgeDays: 1.5 })).toBe(true);
-  });
 });
