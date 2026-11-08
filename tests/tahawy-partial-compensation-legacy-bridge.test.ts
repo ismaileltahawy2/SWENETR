@@ -514,7 +514,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exceeds original claim amount/);
   });
 
-  test("same-key exact replay is idempotent at the cap boundary and changed payload conflicts", () => {
+  test("same-key exact replay remains idempotent before and after the cumulative cap is reached", () => {
     insertClaim();
     insertPartial("partial-original", "claim-1", "600", "stable-key");
     replayPartial("partial-replay", "claim-1", "600", "stable-key");
@@ -525,6 +525,13 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     insertPartial("partial-final", "claim-1", "400", "final-key");
     expect(db.query("SELECT amount_tahawy FROM tahawy_claim_partial_compensation_totals WHERE claim_entry_id = 'claim-1'").get())
       .toEqual({ amount_tahawy: "1000" });
+
+    // Replaying either committed key after the source cap is fully consumed
+    // must still resolve to the existing immutable fact, not run the cap twice.
+    replayPartial("partial-original-after-cap", "claim-1", "600", "stable-key");
+    replayPartial("partial-final-after-cap", "claim-1", "400", "final-key");
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 2 });
 
     expect(() => replayPartial("partial-changed", "claim-1", "601", "stable-key"))
       .toThrow(/idempotency payload conflict/);
