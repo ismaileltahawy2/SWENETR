@@ -669,12 +669,12 @@ WHEN NOT EXISTS (
      (NEW.source_mechanism='vertical'
        AND json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='verified_absent'
        AND json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='verified_absent'
-       AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')<>'verified_absent')
+       AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_present')
      OR
      (NEW.source_mechanism='horizontal'
        AND json_extract(e.snapshot_json,'$.evidence.horizontalMerchant.state')='verified_absent'
-       AND (json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')<>'verified_absent'
-         OR json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')<>'verified_absent'))
+       AND (json_extract(e.snapshot_json,'$.evidence.verticalMerchant.state')='verified_present'
+         OR json_extract(e.snapshot_json,'$.evidence.verticalCustomer.state')='verified_present'))
    )
 )
 BEGIN SELECT RAISE(ABORT,'TAHAWY-only transfer must move the complete source pool only when its mechanism is authoritatively absent'); END;
