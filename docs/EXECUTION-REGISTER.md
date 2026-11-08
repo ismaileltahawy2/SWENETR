@@ -4778,3 +4778,13 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Avoid duplicate tests for already-covered TAHAWY choice timestamp/policy, one-time reversal, and Association terminal-state invariants unless a new failing case or changed requirement is demonstrated.
 - Remaining dependency-ordered financial work is separate: registration-tree weighting version reconciliation, referral policy/schema reconciliation, and the three-entitlement post-stockout compensation design. The matrix does not claim these are complete.
 - No production migration, Worker environment change, merge, deployment, reserve release, payout, or currency movement was performed.
+
+
+## 2026-11-08 — Referral weighting and stockout eligibility reconciliation
+
+- Reconciled the owner-approved registration-tree weighting decision with the implementation already present: migration 0161, versioned bigint allocator, explicit v2 order snapshot, v1 compatibility, order/allocation/reward/settlement guards, and populated migration regression. The owner decision document now records the implementation as present rather than blocked.
+- Reconciled the stockout audit with implementation already present: migration 0162 merchant/canonical-product episodes and immutable restock events; `restockMerchantProduct` owner-scoped idempotent Worker endpoint; migrations 0163–0164 eligibility snapshot/decision ledger; and the V3 atomic fulfillment eligibility guard.
+- Inspected the real HTTP/RPC harness. It covers concurrent exact restock requests, exact replay, changed-payload rejection, cross-owner denial, persisted episode closure, first post-stockout entitlement, and independent entitlement sequences for two prior merchants on a multi-hop route. SQLite tests cover the 0/1/2/3/4 entitlement boundary, stale concurrent sequence rejection, duplicate replay, and sequence reset only after explicit restock/new episode.
+- Extended `docs/FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md` with these invariant-level rows and their evidence layers.
+- Exact baseline branch head before these documentation changes: `bca66af620a124b440d81e6acf14d1a52165e291`, CircleCI verify success. The code/test evidence described above is already present on that baseline; this documentation reconciliation adds no runtime behavior.
+- Remaining boundary: hosted Cloudflare D1 isolation/concurrency and deployed production binding state remain unverified. V3 remains opt-in/default-off; no production migration, payout, reserve release, merge, or deployment occurred.
