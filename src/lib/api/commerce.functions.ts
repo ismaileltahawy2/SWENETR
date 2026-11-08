@@ -3979,3 +3979,52 @@ export const markMyNotificationRead = createServerFn({ method: "POST" })
     if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
     return { ok: true as const };
   });
+
+
+/**
+ * Read the authenticated customer's display-only currency preference.
+ * NULL explicitly means: show the original merchant-listed price only.
+ */
+export const getMyDisplayCurrencyPreference = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const actor = await currentUser();
+  if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
+  if (actor.role !== "customer") {
+    return { ok: false as const, message: "تفضيل عملة العرض متاح لحسابات العملاء فقط." };
+  }
+  const row = await requireDb().prepare(
+    "SELECT customer_display_currency FROM users WHERE id=? AND role='customer' LIMIT 1",
+  ).bind(actor.id).first<{ customer_display_currency: string | null }>();
+  if (!row) return { ok: false as const, message: "تعذر العثور على حساب العميل." };
+  return { ok: true as const, displayCurrency: row.customer_display_currency };
+});
+
+/**
+ * Persist only a customer-facing display preference. It is never a deal,
+ * checkout, collection, settlement, commission, ledger or payout currency.
+ */
+export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
+  .validator(z.object({ displayCurrency: z.string().length(3).nullable() }))
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const actor = await currentUser();
+    if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
+    if (actor.role !== "customer") {
+      return { ok: false as const, message: "تفضيل عملة العرض متاح لحسابات العملاء فقط." };
+    }
+    const allowed = new Set([
+      "EGP", "USD", "EUR", "GBP", "CAD", "DKK", "NOK", "SEK", "CHF",
+      "JPY", "SAR", "KWD", "AED", "AUD", "BHD", "OMR", "QAR", "JOD", "CNY",
+    ]);
+    if (data.displayCurrency !== null && !allowed.has(data.displayCurrency)) {
+      return { ok: false as const, message: "عملة العرض غير مدعومة. اختر عملة من القائمة المعتمدة." };
+    }
+    const db = requireDb();
+    const result = await db.prepare(
+      "UPDATE users SET customer_display_currency=? WHERE id=? AND role='customer'",
+    ).bind(data.displayCurrency, actor.id).run();
+    if (!result.meta.changes) {
+      return { ok: false as const, message: "تعذر حفظ تفضيل عملة العرض لهذا الحساب." };
+    }
+    return { ok: true as const, displayCurrency: data.displayCurrency };
+  });
