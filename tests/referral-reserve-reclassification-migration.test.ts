@@ -1046,6 +1046,10 @@ test("referral settlement transaction rollback leaves no partial facts and permi
       .toBe(400);
     expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='rollback-reserve'").get())
       .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    // Reclassification consumes the reserve's net held balance; it does not
+    // rewrite the immutable source reserve into a terminal/released state.
+    expect((db.query("SELECT status FROM commission_reserves WHERE id='rollback-reserve'").get() as { status: string }).status)
+      .toBe("reserved");
   } finally {
     db.close();
   }
