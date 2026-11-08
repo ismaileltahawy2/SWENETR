@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 
 const isolatedFinancialModules = [
-  "../src/lib/api/commerce.functions.ts",
   "../src/lib/commerce/currency-conversion-writer.ts",
   "../src/lib/commerce/currency-conversion.ts",
   "../src/lib/commerce/commission-restatement-preview.ts",
@@ -34,6 +33,23 @@ const isolatedFinancialModules = [
 ] as const;
 
 describe("customer FX display / financial subsystem isolation", () => {
+
+  test("keeps the optional CBE display fetch inside the customer product-list read path", () => {
+    const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+    const start = api.indexOf("export const listProducts =");
+    const end = api.indexOf("export const listPublicStockoutRouteOptions", start);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
+    const block = api.slice(start, end);
+    expect(block.split("fetchCbeOfficialRates").length - 1).toBe(1);
+    expect(block.split("addCbeIndicativeDisplayPrices").length - 1).toBe(1);
+    expect(block.includes('setResponseHeader("Cache-Control", "private, no-store")')).toBe(true);
+    expect(block).not.toMatch(/\b(?:INSERT|UPDATE|DELETE)\s+INTO?\b/i);
+    expect(block.includes("caches.default")).toBe(false);
+    expect(api.split("fetchCbeOfficialRates").length - 1).toBe(2);
+    expect(api.split("addCbeIndicativeDisplayPrices").length - 1).toBe(2);
+  });
+
   test("financial handlers, writers and settlement planners do not import display-only FX modules", () => {
     const forbidden = [
       "fx-display-provider-contract",
