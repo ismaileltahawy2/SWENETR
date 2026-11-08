@@ -13,7 +13,7 @@ describe("exact decimal FX rate parser", () => {
     expect(parsePositiveDecimalRate("0.0125 ")).toBeNull();
   });
   test("rejects zero, negative, exponent, malformed and excessive precision", () => {
-    for (const value of ["0", "0.000", "-1", "+1", "1e-3", ".5", "1.", "01.2", "1.1234567890123456789", "NaN", "Infinity"]) {
+    for (const value of ["0", "0.000", "-1", "+1", "1e-3", ".5", "1.", "01.2", "1.1234567890123456789", "1".repeat(41), "NaN", "Infinity"]) {
       expect(parsePositiveDecimalRate(value)).toBeNull();
     }
   });
