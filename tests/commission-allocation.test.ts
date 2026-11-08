@@ -104,6 +104,19 @@ describe("current 2.5% gross-sale commission fee", () => {
     });
   });
 
+  test("feeds the rounded 2.5% fee into the approved 50/20/20/10 component split", () => {
+    const fee = calculateCurrentCommissionFee(100_000);
+    expect(fee.commissionMinor).toBe(2_500);
+    expect(calculateFixedCommissionComponents(fee.commissionMinor)).toEqual({
+      commissionMinor: 2_500,
+      projectShareMinor: 1_250,
+      referralTreeShareMinor: 500,
+      transactionReferralShareMinor: 500,
+      associationPoolMinor: 250,
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+  });
+
   test("uses half-up rounding at the minor-unit boundary", () => {
     expect(calculateCurrentCommissionFee(19).commissionMinor).toBe(0);
     expect(calculateCurrentCommissionFee(20).commissionMinor).toBe(1);
