@@ -487,3 +487,11 @@ Evidence reviewed:
 - Terms of Service (effective 2026-10-08; revised 2026-10-18): https://exchangerate.dev/terms
 - Methodology: https://exchangerate.dev/methodology
 - Public Arabic conversion page listing EGP: https://exchangerate.dev/ar/convert
+
+## 2026-11-08 — Quote-validation boundary hardening
+
+A follow-up source review caught a stale identifier left in the provider contract after the earlier freshness-helper separation: the retrieval timestamp check still referenced the legacy `isFxQuoteFresh` name. This was corrected so both publication and retrieval timestamps use the dedicated product-display freshness validator. The two timestamps must be valid timezone-qualified instants, publication must be within the configured age window, retrieval must not be in the future, and retrieval cannot precede publication.
+
+Quote-shape/provenance validation was extracted into a pure `validateFxDisplayProviderQuote` function so its rules can be tested independently even while all commercial sources are blocked. Tests now cover a valid but unapproved quote shape, mismatched source and target, arbitrary HTTPS host, invalid rational rate, stale publication, retrieval-before-publication, future retrieval, and the new ExchangeRate.dev API-host pin. Passing this validator does **not** grant commercial approval; the runtime policy gate remains before all adapter network calls.
+
+No quote-fetch adapter or customer-facing conversion was enabled.
