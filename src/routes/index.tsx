@@ -552,6 +552,9 @@ function HomePage() {
           <a className="sw-nav-cta sw-nav-join-customer" href="/login?role=customer">
             {t("انضم كعميل", "Join as customer")} <Icon name="arrow" />
           </a>
+          <a className="sw-nav-cta" href="/account">
+            {t("حسابي", "My account")} <Icon name="arrow" />
+          </a>
         </div>
       </header>
 
