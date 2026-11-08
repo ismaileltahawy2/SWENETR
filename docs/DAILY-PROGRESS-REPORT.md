@@ -1097,3 +1097,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Replaced caller-configurable freshness age with a fixed non-overridable policy constant. Exact day-four acceptance and day-five rejection are covered in helper/provider tests.
 - Updated the controlling owner decision, FX implementation tracker, and financial acceptance matrix. No customer-facing FX or financial conversion path was activated.
 - CircleCI exact-head verification remains pending until the final documentation commits complete.
+
+
+## 2026-11-08 — CBE freshness exact-head verification
+
+- CircleCI `ci/circleci: verify` passed on exact code/test head `1c59ac2e7160c52687e375fb75018e1f6d26e492`.
+- Four-day calendar freshness is fixed and non-overridable; exact day-four boundary passes and day-five data is rejected. Weekends and holidays receive no extension.
+- No customer-facing FX, product/order currency expansion, or financial conversion was activated.
