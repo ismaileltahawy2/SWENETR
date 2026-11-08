@@ -612,3 +612,12 @@ Exact branch head before this documentation correction: `d0e89adf34655af43d5c3da
 - Exact code/test head: `88560474e16351149c93eb991cb4b2f81b357167`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA. The test changes are in the disposable local D1 harness only.
 - These checks strengthen the local prototype; they do not establish production source-family FK integration, API-level exact replay response, changed-payload conflict response, same-key concurrent API replay, hosted D1 behavior, commit-then-lost-ack recovery, source terminal-state transition/rollback, or immutable source-time currency-definition provenance. No production partial-reversal table or writer exists.
 - No production schema, source row, claim, ledger, payout, reserve, currency registry, deployment, or merge changed.
+
+## 2026-11-08 — source-context fail-closed and fixture immutability follow-up
+
+- Tightened the D1 test-only `BEFORE INSERT` source guard so a partial row is rejected if no valid Referral or Association source/context join exists. The explicit missing-context test now proves the absent-context case fails closed.
+- The positive 256-digit cap, distinct-key race, and idempotency fixtures seed valid held Referral sources and matching immutable source-context snapshots; the missing-context case remains deliberately unseeded.
+- Added direct-SQL update/delete guards and negative assertions for the claim cap, partial-compensation facts, claim-source context, Referral source facts, Association TAHAWY source facts, and Association pool source facts. The wrong Association pool-link case is now represented by mismatched immutable source/pool rows instead of mutating a source after seeding.
+- The idempotency uniqueness test is isolated on a separate below-cap claim. It verifies exact-payload and changed-payload duplicate inserts are rejected while the cumulative total remains far below the cap, and that the same key is accepted on another claim. The distinct-key race's actual winning key is read back dynamically.
+- Exact code/test head: `403078fa924f28f00b0dfb7b35c52f7100cb202c`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA.
+- Scope remains disposable local D1 only. This does not create production tables/writers, API replay semantics, hosted D1 proof, commit-then-lost-ack recovery, source terminal-state transition/rollback, or authoritative source-time precision provenance. No production or financial data changed.
