@@ -1,6 +1,7 @@
 import { calculateCbeEgpToForeignDisplayAmount } from "./cbe-egp-display-amount";
 import { resolveCbeDisplayPrecision } from "./cbe-display-precision";
 import { buildCbeEgpDisplayQuote } from "./cbe-egp-display-quote";
+import { assertFxDisplaySourceApproved } from "./fx-display-source-policy";
 import type { CbeOfficialRatesObservation } from "./cbe-official-rates-provider";
 
 export type CbeEgpIndicativeDisplayResult = {
@@ -22,6 +23,10 @@ export function buildCbeEgpIndicativeDisplayResult(input: {
   const { observation, sourceAmountMinor, targetCurrency } = input;
   const quote = buildCbeEgpDisplayQuote(observation, targetCurrency);
   if (!quote) return null;
+
+  // Source-rights policy is checked at the final display-result boundary.
+  // CBE remains blocked until its commercial display rights gate is resolved.
+  assertFxDisplaySourceApproved("cbe_official_page");
 
   const precision = resolveCbeDisplayPrecision(targetCurrency);
   if (!precision) return null;
