@@ -90,3 +90,12 @@ The owner-approved four-calendar-day policy and exact boundary tests are impleme
 | JPY per-100 source denomination is conserved in the display calculation | JPY-100 fixture case in the focused helper test | Pure unit test | IMPLEMENTED; CI VERIFICATION PENDING | Foreign-to-foreign and foreign-to-EGP calculations remain out of scope |
 
 This primitive is EGP-source-only because the current product/order path remains EGP-only. It does not activate customer-facing converted amounts.
+
+
+### Direct CBE display-quote resolution
+
+| Invariant / capability | Evidence | Layer | State | Boundary |
+|---|---|---|---|---|
+| A direct EGP→foreign quote is resolved only from the official CBE Official Exchange Rates observation, using the Sell side and preserving publication/fetch/digest/unit provenance | `cbe-egp-display-quote.ts`; `tests/cbe-egp-display-quote.test.ts` | Pure resolver tests; CI pending on current code/test head | IMPLEMENTED; CI VERIFICATION PENDING | No fetch orchestration, persistence, cache, preference, endpoint or UI |
+| Stale, malformed, unsupported or non-CBE evidence fails closed; no inverse/cross-rate is synthesized | Resolver validation and fail-closed tests | Pure unit tests | IMPLEMENTED; CI VERIFICATION PENDING | Original-price-only fallback remains the storefront behavior |
+
