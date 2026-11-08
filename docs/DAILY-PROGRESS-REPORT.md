@@ -896,3 +896,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added a migration-level regression for the unique `(stockout_episode_id, entitlement_sequence)` invariant: two different orders cannot reserve the same episode slot. The test confirms the second insert is rejected and the first row remains unchanged.
 - Exact test head `065a79f76d08bb12f11ed6156478685fea4540ee`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/4d17705f-cb51-497a-b28e-f99570c81fb6/job/32a2f0ce-29e5-48f4-aed1-ebd7ff8870bb.
 - This is a SQLite schema-invariant test, not proof of hosted D1 concurrent transaction behavior.
+
+
+## 2026-11-08 — concurrent restock idempotency race fixed
+
+- The new concurrent Worker RPC test exposed a real idempotency edge case: the losing identical request could affect zero rows without throwing and was incorrectly reported as failed despite the winning request having committed.
+- Updated `restockMerchantProduct` to read back the exact idempotency event when a batch returns zero affected rows; exact concurrent replay now returns the existing event as `repeated: true`.
+- The local Worker RPC test now sends two identical restock calls concurrently, then tests exact replay, changed-payload rejection and cross-merchant denial. It verifies stock increased once, one event exists, and the exact stockout episode closed.
+- Exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/8f8ee02a-e94d-47d8-87d4-52c845ffcc7b/job/b03d33a8-d2db-4114-ab50-fdd62e4fd0d9.
+- This remains local Worker/D1-emulator evidence; hosted D1 concurrency/isolation is not established.
