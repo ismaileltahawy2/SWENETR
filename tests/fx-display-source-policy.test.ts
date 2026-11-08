@@ -6,17 +6,22 @@ import {
 } from "../src/lib/commerce/fx-display-source-policy";
 
 describe("commercial FX display source policy", () => {
-  test("keeps all currently reviewed candidates blocked", () => {
-    for (const policy of Object.values(FX_DISPLAY_SOURCE_POLICIES)) {
-      expect(policy.status).toBe("blocked");
+  test("allows only the owner-approved limited CBE display source", () => {
+    expect(FX_DISPLAY_SOURCE_POLICIES.cbe_official_page.status).toBe("approved");
+    expect(FX_DISPLAY_SOURCE_POLICIES.cbe_official_page.reason)
+      .toBe("owner_accepted_limited_indicative_display_risk");
+    expect(() => assertFxDisplaySourceApproved("cbe_official_page")).not.toThrow();
+    for (const [sourceId, policy] of Object.entries(FX_DISPLAY_SOURCE_POLICIES)) {
       expect(policy.evidence).toBe("docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md");
+      if (sourceId === "cbe_official_page") continue;
+      expect(policy.status).toBe("blocked");
       expect(() => assertFxDisplaySourceApproved(policy.id)).toThrow(RangeError);
     }
   });
 
   test("explains each source-specific rights blocker", () => {
     expect(resolveFxDisplaySourcePolicy("cbe_official_page")?.reason)
-      .toBe("commercial_reuse_not_confirmed");
+      .toBe("owner_accepted_limited_indicative_display_risk");
     expect(resolveFxDisplaySourcePolicy("frankfurter_cbe_provider")?.reason)
       .toBe("upstream_provider_terms_apply");
     expect(resolveFxDisplaySourcePolicy("frankfurter_blended_egp")?.reason)
