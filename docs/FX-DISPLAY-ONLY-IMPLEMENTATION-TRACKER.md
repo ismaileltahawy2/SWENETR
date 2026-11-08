@@ -338,3 +338,23 @@ Added `fx-display-provider-contract.ts` as the source-independent boundary for f
 Crucially, the commercial source policy is checked **before** the adapter is invoked. All currently reviewed providers remain blocked, so no adapter can fetch rates through this contract today. The new tests assert this fail-closed ordering and unsupported-currency/input rejection. The contract does not authorize any provider, activate a quote endpoint, or render a converted product price.
 
 Verification for this addition: pending exact-head CI.
+
+## 2026-11-08 — Additional Egypt-focused FX provider rights review
+
+Two no-key candidates were checked against their published terms:
+
+- **Daleelak free API:** the endpoint is available without a key and describes the feed as informational; however, its own API page says the free tier is “for information only” and its FAQ says a commercial license is coming with the paid tier. It is therefore not cleared for commercial product-display use on the free tier. The terms also describe the feed as indicative and recommend confirming rates with the bank.
+- **ExchangeRate-API Open Access:** the documentation allows commercial currency-conversion use and caching with attribution, but its binding terms prohibit redistribution and prohibit use in a product/service offering programmatic or automatic access to exchange-rate data. That restriction is not safely compatible with SWENETR's product-display use without written provider confirmation. Its terms also disclaim suitability for actual transactions/financial data; SWENETR must never use it for financial writers in any case.
+
+Both candidates were added to the runtime source policy as blocked:
+- `daleelak_free_tier` — `commercial_license_not_included_in_free_tier`
+- `exchangerate_api_open` — `no_redistribution_or_automated_access`
+
+Frankfurter blended EGP remains the only promising no-key route identified in this review, but remains blocked pending written clarification of its commercial-use grant in the presence of upstream EGP/CBE observations. No provider has been activated.
+
+Evidence:
+- Daleelak API and its commercial-license FAQ: https://getdaleelak.com/en/api
+- Daleelak terms: https://getdaleelak.com/en/terms
+- ExchangeRate-API Open Access documentation: https://www.exchangerate-api.com/docs/free
+- ExchangeRate-API terms, especially License and Data Caching Policy: https://www.exchangerate-api.com/terms
+- Frankfurter license and upstream-provider terms: https://frankfurter.dev/license/
