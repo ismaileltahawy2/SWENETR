@@ -132,3 +132,5 @@ This proves the disposable local D1/SQLite emulator's direct-SQL uniqueness and 
 
 
 The same-key race fixture also now exercises `INSERT OR REPLACE` against the committed idempotency key. The D1 test trigger must reject the statement before the existing immutable fact can be replaced, and a subsequent readback must preserve the exact winning row ID, amount, and key. This closes a direct-SQL test gap in the disposable emulator only; it does not establish hosted D1 semantics.
+
+The disposable D1 REPLACE regression now covers both unique-conflict dimensions independently: same `(claim_id, idempotency_key)` with a different row ID, and the same primary row ID with a different idempotency key. Each attempted replacement must be rejected and followed by readback proving the original row ID, amount, and key are unchanged. This remains local emulator-only evidence.
