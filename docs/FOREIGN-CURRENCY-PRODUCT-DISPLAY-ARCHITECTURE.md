@@ -582,3 +582,26 @@ The pricing page changes the practical assessment: Free is described as suitable
 
 
 The FX isolation regression's explicit scan set has been expanded to include the general currency-conversion engine, commission restatement previews/summaries, budget-surplus access, referral distribution and settlement evidence/plans/destinations, TAHAWY aggregation, FX conversion evidence, gold-reference conversion, fulfilled-order reporting conversion, and the V3 enrollment/evidence/fulfillment/settlement writers and planners. It still checks direct source imports only, not runtime dynamic loading or transitive module graphs.
+
+
+## 2026-11-08 — Fexant Free CBE API review
+
+Fexant is a stronger commercial-use candidate than the providers whose Free tiers are explicitly non-commercial:
+
+- Its published Terms (last updated 24 October 2026) grant temporary use for personal **or commercial** purposes on the API service, and prohibit only misrepresenting the data source, unlawful use, and reverse engineering among the listed restrictions. Its pricing FAQ says all plans, including the Free Starter plan, may be used commercially.
+- Free Starter is $0, 10 requests/minute, 100 requests/day, current rates only, no webhooks or SLA. A single full CBE bank-rates request per day could fit this quota if caching/retention is permitted.
+- Fexant identifies the Central Bank of Egypt as bank code CBE and shows Buy, Sell, and Mid values plus a latest rate date and last-update timestamp. Its CBE page shows nine pairs (USD, EUR, GBP, CHF, JPY, SAR, KWD, AED, CNY), with JPY quoted per 100 units.
+- Its page explicitly links the source rates page to CBE `/en/economic-research/statistics/exchange-rates`, the Average Market Rate page, not the separate `/cbe-exchange-rates` page used by SWENETR's current CBE official-rate parser. The feed's values therefore cannot be assumed to match the current SWENETR CBE Official Sell-side model; the exact CBE series and the meaning/mapping of Fexant Buy/Sell/Mid must be confirmed.
+- API docs show a JSON numeric `rate` field (example `92.5`), not a decimal string. Until a real response is inspected, do not assume the original decimal token is preserved by `JSON.parse` or coerce a JS number back to text. The current exact arithmetic boundary requires a lossless decimal token or a separately verified fixed-scale integer.
+- Terms use the phrase “temporarily use” but do not specify cache TTL/retention or whether customer-facing price display in a commercial marketplace is expressly included. The commercial-use grant is promising, but obtain written confirmation of product-page display, short-lived cache retention, attribution, and source-series semantics before activation.
+- Fexant updates its central-bank feeds twice daily (09:00 and 14:00 UTC); its CBE page showed latest rate date 2026-11-05 and last update 2026-11-07 16:01 UTC. The snapshot date, not the fetch time alone, must control freshness. No stale flag is documented in the inspected API response example.
+
+**Disposition: blocked, but high-priority candidate.** Runtime policy candidate `fexant_free` remains blocked with reason `source_series_cache_and_lossless_rate_representation_unconfirmed`; API origin is pinned to `www.fexant.com`. Required evidence before activation: written confirmation of product display and cache retention; an exact API sample with full CBE rows and source-series identification; a precision-preserving numeric representation strategy; and explicit confirmation whether its “Sell” field matches the CBE Sell side already chosen in SWENETR. The CBE upstream public-data rights assumption remains separately documented. No key was requested, no API request was sent, and no provider was activated.
+
+Evidence:
+- Terms: https://www.fexant.com/terms
+- Pricing and commercial-use FAQ: https://www.fexant.com/pricing
+- API reference: https://www.fexant.com/docs/api
+- CBE bank page: https://www.fexant.com/bank/CBE
+- CBE USD/EGP history: https://www.fexant.com/currency-pair/CBE/USD-EGP
+- Help Center: https://www.fexant.com/support
