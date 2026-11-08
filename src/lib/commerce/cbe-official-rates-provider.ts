@@ -1,4 +1,7 @@
-import { isCbeRateDateFresh } from "./cbe-official-rates-freshness";
+import {
+  CBE_OFFICIAL_RATE_MAX_AGE_DAYS,
+  isCbeRateDateFresh,
+} from "./cbe-official-rates-freshness";
 import {
   parseCbeOfficialRatesPage,
   type CbeOfficialRatesSnapshot,
@@ -14,8 +17,6 @@ export type CbeOfficialRatesProviderInput = {
   fetcher: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
   /** Optional deterministic server clock for tests; production uses the Worker clock. */
   now?: () => Date;
-  /** Mandatory owner-reviewed freshness policy; no default is inferred. */
-  maxAgeDays: number;
 };
 
 export type CbeOfficialRatesObservation = {
@@ -31,7 +32,6 @@ export type CbeOfficialRatesObservation = {
 
 export type CbeOfficialRatesProviderErrorCode =
   | "invalid_input"
-  | "invalid_freshness_policy"
   | "fetch_failed"
   | "http_error"
   | "unexpected_origin"
@@ -115,9 +115,6 @@ export async function fetchCbeOfficialRates(
 ): Promise<CbeOfficialRatesObservation> {
   if (!input || typeof input !== "object" || typeof input.fetcher !== "function") {
     fail("invalid_input", "A server-side fetch implementation is required.");
-  }
-  if (!Number.isSafeInteger(input.maxAgeDays) || input.maxAgeDays < 0 || input.maxAgeDays > 30) {
-    fail("invalid_freshness_policy", "An explicit maxAgeDays value from 0 through 30 is required.");
   }
   const retrievedAtDate = input.now ? input.now() : new Date();
   if (!(retrievedAtDate instanceof Date) || !Number.isFinite(retrievedAtDate.getTime())) {
@@ -215,7 +212,7 @@ export async function fetchCbeOfficialRates(
   if (!isCbeRateDateFresh({
     publishedOn: snapshot.publishedOn,
     todayEgyptLocalDate,
-    maxAgeDays: input.maxAgeDays,
+    maxAgeDays: CBE_OFFICIAL_RATE_MAX_AGE_DAYS,
   })) {
     fail("stale_rate", "CBE publication date is outside the explicitly supplied freshness window.");
   }
@@ -225,7 +222,7 @@ export async function fetchCbeOfficialRates(
     sourceUrl: CBE_OFFICIAL_RATES_URL,
     retrievedAt,
     todayEgyptLocalDate,
-    freshnessMaxAgeDays: input.maxAgeDays,
+    freshnessMaxAgeDays: CBE_OFFICIAL_RATE_MAX_AGE_DAYS,
     responseSha256,
     redirected: redirected || response.redirected,
     snapshot,
