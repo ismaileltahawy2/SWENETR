@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   calculateCommissionAllocation,
+  calculateCurrentCommissionFee,
   calculateFixedCommissionComponents,
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
@@ -90,6 +91,33 @@ describe("SWENETR 1% commission allocation", () => {
       associationPoolMinor: 0,
       ruleVersion: "commission-split-v1-50-40-10",
     });
+  });
+});
+
+describe("current 2.5% gross-sale commission fee", () => {
+  test("calculates 250 basis points from eligible gross minor units", () => {
+    expect(calculateCurrentCommissionFee(100_000)).toEqual({
+      grossMinor: 100_000,
+      commissionMinor: 2_500,
+      rateBasisPoints: 250,
+      rateVersion: "commission-rate-v2-250bp",
+    });
+  });
+
+  test("uses half-up rounding at the minor-unit boundary", () => {
+    expect(calculateCurrentCommissionFee(19).commissionMinor).toBe(0);
+    expect(calculateCurrentCommissionFee(20).commissionMinor).toBe(1);
+    expect(calculateCurrentCommissionFee(59).commissionMinor).toBe(1);
+    expect(calculateCurrentCommissionFee(60).commissionMinor).toBe(2);
+  });
+
+  test("preserves exact bounded integer arithmetic and rejects invalid gross values", () => {
+    const maximum = calculateCurrentCommissionFee(Number.MAX_SAFE_INTEGER);
+    expect(Number.isSafeInteger(maximum.commissionMinor)).toBe(true);
+    expect(maximum.rateBasisPoints).toBe(250);
+    for (const amount of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => calculateCurrentCommissionFee(amount)).toThrow(RangeError);
+    }
   });
 });
 
