@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
 
-function cashlessDb() {
+function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
   db.exec(`
@@ -59,6 +59,7 @@ function cashlessDb() {
   db.exec(migration("0175_tahawy_reversal_choice_timestamp_match.sql"));
   db.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
   db.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
+  beforeCashlessMigration?.(db);
   db.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
 
   db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b')").run();
@@ -156,6 +157,48 @@ function claim(db: Database, overrides: Record<string,string> = {}) {
       NULL,NULL,NULL,NULL,NULL,'2026-11-08T00:00:00Z','tahawy-aggregation-choice-v1',?,NULL)
   `).run(row.id,row.account,row.source,row.amount,row.minor,row.currency,Number(row.digits),row.key);
 }
+
+
+test("migration 0180 preserves populated historical aggregation claims and exact reversals", () => {
+  let before = "";
+  const db=cashlessDb((sqlite) => {
+    sqlite.query("INSERT INTO users(id) VALUES ('historic-user')").run();
+    sqlite.query("INSERT INTO orders(id,status) VALUES ('historic-order','fulfilled')").run();
+    sqlite.query(`
+      INSERT INTO referral_tree_rewards(
+        id,beneficiary_user_id,amount_tahawy,currency,amount_minor,status,order_id,allocation_id
+      ) VALUES ('historical-reward','historic-user','75','EGP',5,'held','historic-order','historic-allocation')
+    `).run();
+    const insertHistorical=(id:string,kind:"claim"|"reversal",compensates:string|null,key:string)=>sqlite.query(`
+      INSERT INTO tahawy_aggregation_book_entries(
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+        source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      ) VALUES (?,? ,?,'swenetr_threshold','referral_tree_reward','historical-reward',
+        '75','5','EGP',2,NULL,NULL,NULL,NULL,NULL,'2026-11-08T00:00:00Z',
+        'tahawy-aggregation-choice-v1',?,?)
+    `).run(id,"historic-user",kind,key,compensates);
+    insertHistorical("historical-claim","claim",null,"historical-claim-key");
+    insertHistorical("historical-reversal","reversal","historical-claim","historical-reversal-key");
+    before=JSON.stringify(sqlite.query(
+      "SELECT * FROM tahawy_aggregation_book_entries ORDER BY id",
+    ).all());
+  });
+  try {
+    const after=JSON.stringify(db.query(
+      "SELECT * FROM tahawy_aggregation_book_entries ORDER BY id",
+    ).all());
+    expect(after).toBe(before);
+    expect(db.query(
+      "SELECT id,compensates_entry_id,choice_confirmed_at FROM tahawy_aggregation_book_entries ORDER BY id",
+    ).all()).toEqual([
+      {id:"historical-claim",compensates_entry_id:null,choice_confirmed_at:"2026-11-08T00:00:00Z"},
+      {id:"historical-reversal",compensates_entry_id:"historical-claim",choice_confirmed_at:"2026-11-08T00:00:00Z"},
+    ]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally { db.close(); }
+});
 
 test("cashless V3 TAHAWY line is claimable in the existing account aggregation book", () => {
   const db=cashlessDb();
