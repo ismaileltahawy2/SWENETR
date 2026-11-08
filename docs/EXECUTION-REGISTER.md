@@ -4618,3 +4618,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Extended local Worker RPC stockout route flow through fulfillment and asserted the persisted decision: prior merchant has 3 exact-product fulfilled sales, open episode, count-before 0, sequence 1, eligible decision; final executing merchant is excluded.
 - [x] CircleCI passed on exact code/test/RPC head `d4b725ddd01f966bddb36c08681a78c4d9798e8d`.
 - [ ] Hosted D1 concurrency and full four-order episode exhaustion remain unverified.
+
+
+### Full horizontal stockout entitlement allowance through Worker RPC — 2026-11-08
+
+- [x] Exercised successive fulfilled A→B→C orders through the real local Worker RPC on the V2-default path.
+- [x] Verified independent per-episode sequences for prior merchants A and B: each receives entitlement slots 1, 2 and 3; each fourth attempt is recorded ineligible with `post_stockout_allowance_exhausted`.
+- [x] Verified the final executing merchant C is never a horizontal beneficiary and routed orders still fulfill after allowance exhaustion.
+- [x] CircleCI passed on exact code/test/RPC head `2c248d10a30ceb07560c93e49c767fb8fe487886`.
+- [ ] Hosted D1 concurrency/isolation remains open.
