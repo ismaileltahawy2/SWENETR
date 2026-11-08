@@ -68,11 +68,16 @@ The direct-SQL duplicate attempt is rejected by the unique constraint even when 
 
 ## Net-consumption cap refinement
 
-The synthetic fixture now distinguishes gross reserve amount from already consumed and pending reclassification amounts. Its direct-SQL cumulative cap is calculated against:
+The synthetic fixture models `consumed_minor` as the total amount already reclassified, including pending reclassification rows; `pending_minor` is a subset of `consumed_minor`, not an additional amount. This matches migration 0123, whose view calculates `consumed_minor` from all reclassification rows and separately reports the subset whose destination row is still pending. Its direct-SQL reversal cap is therefore:
 
-`gross amount - consumed amount - pending amount`
+`gross amount - total reclassified amount (committed + pending)`
 
-New cases verify a partly consumed/pending source can only reverse its remaining net amount, a fully consumed or fully pending source rejects any new reversal, and consumed plus pending cannot exceed gross. These cases close a gap in the earlier prototype: a gross-only cap could permit double compensation after an existing settlement. The fixture still uses synthetic in-memory SQLite and does not replace the production 0123 balance contract or prove hosted D1 behavior.
+New cases verify a partly reclassified source can only reverse its remaining net amount, a fully consumed or fully pending source rejects any new reversal, and pending cannot exceed total reclassification. The fixture still uses synthetic in-memory SQLite and does not replace the production 0123 balance contract or prove hosted D1 behavior.
 
 
 The synthetic source gross/consumed/pending snapshot is also immutable in the fixture. This prevents the test model itself from allowing a caller to rewrite consumption totals to manufacture additional reversal capacity.
+
+
+## Alignment correction to migration 0123 semantics
+
+A direct read of migration 0123 confirms that `consumed_minor` includes every append-only reclassification row, including those whose destination has not yet been inserted; `pending_minor` is a subset of that total. The reversal-available amount is gross minus total reclassified amount. Pending is not subtracted a second time. The synthetic fixture was corrected to use this same interpretation and to enforce `pending_minor <= consumed_minor <= gross_minor`.
