@@ -4,6 +4,7 @@ import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockout
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
 import { formatMerchantListedPrice } from "@/lib/commerce/format-merchant-listed-price";
+import { formatCbeIndicativeDisplayPrice } from "@/lib/commerce/format-cbe-indicative-display-price";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
@@ -782,7 +783,7 @@ function HomePage() {
                         && product.display_rate_date
                         && product.display_rate_side === "sell" && (
                         <small className="sw-product-indicative-price">
-                          ≈ {money(product.display_price_minor, product.display_currency, language === "ar" ? "ar-EG" : "en-EG")}
+                          ≈ {formatCbeIndicativeDisplayPrice(product.display_price_minor, product.display_currency, language === "ar" ? "ar-EG" : "en-EG")}
                           <span>
                             {t("استرشادي وفق سعر البيع لدى CBE", "CBE Sell-side indicative")}
                             {" · "}{product.display_rate_date}
