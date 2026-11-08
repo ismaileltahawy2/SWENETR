@@ -37,15 +37,15 @@ A future partial-reversal writer must not copy the settlement audit table and as
 
 ## Additional Worker/local-D1 settlement-batch fault test authored — 2026-11-08
 
-A new test-only path has been added but its exact-head CI result is pending:
+A new test-only path has been added and passed exact-head CircleCI verification on `912b2905b3fc5be02060375e0925e3c44072f2c9` (`ci/circleci: verify = success`):
 
 - The fault wrapper now wraps the result of `withSession("first-primary")`, not only the root D1 binding, so it can intercept the session batch used by the settlement writer.
 - A request-scoped `commit-then-throw-at:2` mode counts successful batch dispatches for one test request. In the new fixture, fulfillment is batch one and `settleHeldReferralReserve` is batch two; the second batch commits in disposable local D1 and then throws.
 - The HTTP/RPC test asserts one fulfilled order, allocation, settlement and audit row; referral reserve gross equals consumed, pending is zero, destination totals conserve the reserve, and same-order replay leaves the complete queried integrity string unchanged.
 - The script's pipe-delimited regexes were corrected to use literal pipe escapes and capture the numeric fields. The previous double-escaped expressions did not assert the intended full integrity string.
-- CircleCI's branch-specific Worker test step includes `bun run test:http-rpc-security`; this new scenario is authored for that step, but no execution claim is made until the exact-head CI result is successful.
+- CircleCI's branch-specific Worker test step ran `bun run test:http-rpc-security` successfully on the exact head. The script's marker assertion and integrity/replay assertions therefore passed in the disposable local Wrangler D1 + Worker RPC environment.
 
-If this test passes on exact head, it will establish a real **local Wrangler D1 + Worker RPC** commit-then-throw recovery for the referral-settlement writer's own batch. It will still not establish hosted Cloudflare D1 behavior, distributed concurrency, or partial-reversal recovery.
+This establishes **local Wrangler D1 + Worker RPC** commit-then-throw recovery for the referral-settlement writer's own batch, including exact same-order replay and conserved reserve/destination evidence. It does not establish hosted Cloudflare D1 behavior, distributed concurrency, or partial-reversal recovery.
 
 ## What is proven, and what is not
 
