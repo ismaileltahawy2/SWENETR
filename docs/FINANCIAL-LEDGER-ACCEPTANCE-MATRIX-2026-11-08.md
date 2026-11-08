@@ -104,3 +104,9 @@ This primitive is EGP-source-only because the current product/order path remains
 ### Exact-head verification result — 2026-11-08
 
 CircleCI `ci/circleci: verify` passed on exact code/test head `e07aa078f7af76f35a0974af2a1f20352f9b2078` and the subsequent documentation head `716b316c9f187a67f58905bf6340dba41788d024`. The pure CBE display arithmetic and quote resolver tests are therefore CI-verified on the code-bearing head; documentation-only updates were also followed by a successful verify status. This does not activate quote serving or storefront display.
+
+## 2026-11-08 — Display-only precision decision and verification boundary
+
+Owner-approved policy now distinguishes financial precision (SIX/ISO 4217) from indicative presentation precision (CLDR 49 normal `_digits` only). A pinned, 18-code CBE display precision resolver and a pure composed CBE quote-to-display amount read model are implemented. The CBE currency allowlist is unchanged; no additional currency is activated. CircleCI passed on exact code/test head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd` and documentation head `707421b3a9a6a5f35752a77d1f20552c741ab755`.
+
+Acceptance boundary: this proves the isolated pure helpers and configured repository verification only. It does not prove customer-facing integration, preference persistence, production CBE egress, a SIX-licensed financial registry, foreign-currency product/order support, or hosted D1 behavior. No financial ledger, commission, reserve, wallet, settlement or payout path uses CLDR or CBE display values.
