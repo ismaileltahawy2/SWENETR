@@ -1113,3 +1113,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The authorization is bounded to official CBE direct EGP pairs, recorded Buy/Sell direction, attribution, ordinary public HTTPS access, and original-price-only fallback on stale/invalid/unavailable data.
 - Added the owner-approved four-Egypt-calendar-day freshness ceiling with no weekend/public-holiday grace to the controlling architecture and provider evaluation documents.
 - Customer display-currency preference, approved precision context for the original amount, isolated quote/read model, and zero-financial-side-effect acceptance remain open before any customer-facing converted amount is enabled.
+
+
+## 2026-11-08 — CBE display arithmetic primitive added
+
+- Added an isolated EGP→foreign indicative display arithmetic helper using direct CBE Sell quotes, exact BigInt math, quote-unit preservation (including JPY per 100), and half-up final presentation rounding.
+- Added focused tests for normal and JPY-100 quotes, rounding, zero input, pair mismatch and invalid inputs.
+- No quote fetch/cache, display-currency preference, UI, precision-source activation or financial write path was added. EGP-only commerce remains unchanged.
+- Exact-head CircleCI for the new code/test commit is pending.
