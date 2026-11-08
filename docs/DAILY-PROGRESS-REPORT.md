@@ -931,9 +931,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 ## 2026-11-08 — isolated read-only CBE provider added
 
-- Implemented `fetchCbeOfficialRates` as a read-only provider primitive. It performs one direct HTTPS GET to the official CBE rates page, verifies the final official host, HTTP 200, HTML/UTF-8, a 1 MiB streamed body limit, raw-response SHA-256, strict parser output, and the caller-supplied freshness policy.
-- Added tests for transport/origin controls, response-size and encoding limits, parser failure, stale data, and mandatory trusted timestamps/threshold. The adapter has no database or cache dependency and is not connected to product/order/runtime display.
-- Exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/ef37a84c-f649-4d16-8efa-70c35a7bb9de/job/fab01953-4378-4268-84b4-75c4ef399037.
+- Implemented `fetchCbeOfficialRates` as a read-only provider primitive. It performs one direct HTTPS GET to the official CBE rates page, validates each redirect manually before following it (same official HTTPS host only, maximum three), verifies the final URL, HTTP 200, HTML/UTF-8, a 1 MiB streamed body limit, raw-response SHA-256, strict parser output, and the explicit freshness policy.
+- Added tests for transport/origin/redirect controls, response-size and encoding limits, parser failure, stale data, server-clock-derived UTC retrieval timestamp and Cairo date, and mandatory freshness threshold. The adapter has no database or cache dependency and is not connected to product/order/runtime display.
+- Exact code/test head `1b9e5c5fa1e2c892470b7fdeb20731376fae5ef2`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/d584451b-fc78-4b93-87ce-767f7233f304/job/43602104-2a07-4859-832f-b564c9a142de.
 - Owner freshness threshold and weekend/holiday policy remain open. No FX conversion is served and no financial ledger is touched.
 
 
