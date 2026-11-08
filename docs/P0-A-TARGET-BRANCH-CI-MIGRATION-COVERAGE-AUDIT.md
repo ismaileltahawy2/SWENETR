@@ -111,3 +111,17 @@ No local Bun test, populated-D1 compatibility test, CBE Worker network probe, or
 5. If no Time Travel bookmark/storage support is available, stop before migration. Do not improvise an in-place down migration against financial ledgers; use a separately provisioned recovery database and an explicitly reviewed cutover plan.
 
 **Current limitation:** the repository's Cloudflare adapter documentation says no hosted D1 database has been created or migrated. No Cloudflare credentials/remote database are available in this work session. Therefore no bookmark, export, restore, or remote migration was attempted. The strategy above is a documented gate, not a completed recovery rehearsal.
+
+
+### 2026-11-08 follow-up — post-0181 exact-head inventory
+
+**Current branch head inspected:** `4258995bd501e1d3a932cad90f7d81c8477e6a96`.  
+**Exact-head CircleCI:** `ci/circleci: verify` = **success**. This is the configured CI result for this exact head, not production verification.
+
+- The recursive Git tree contains **169 numbered SQL migration files** and **162 unique numeric prefixes**. The six repeated-prefix groups remain unchanged: `0116` (2 files), `0117` (2), `0118` (3), `0119` (2), `0122` (2), and `0123` (2). The additional file since the 168-file inventory is `0181_customer_display_currency_preference.sql`.
+- Prefix gaps through `0181` remain `0054`, `0137`–`0152`, `0169`, and `0174`. These are filename gaps, not evidence of failed migrations. No migration was renumbered or rewritten.
+- Migration 0181 adds nullable `users.customer_display_currency`, restricts non-NULL values to customer accounts and the explicit 18-currency display allowlist, and adds a lookup index. Its comments explicitly scope the preference to presentation; it must not be consumed by transaction, commission, ledger, wallet, or payout writers.
+- `tests/customer-display-currency-migration.test.ts` checks unset and allowlisted customer preferences, unsupported currencies, non-customer rejection, and role-change rejection. Its targeted fixture excludes migration 0158; the separate `test:d1:local` harness is the configured path that applies and records every numbered migration file.
+- The current local D1 harness still enforces test-only Wrangler configuration, `--local` execution, a second no-op migration application, and a ledger entry for every numbered SQL filename. CircleCI success on the exact head confirms the configured checks passed; it does not prove hosted D1 migration history or production data compatibility.
+
+**P0 disposition:** migration inventory refreshed through 0181; duplicate prefixes and gaps remain documented. Populated historical fixtures, hosted D1 concurrency/isolation, production-generated Worker binding inspection, and a real recovery rehearsal remain separate open gates. No remote migration, production data change, merge, deployment, payout, reserve release, or money movement was performed.
