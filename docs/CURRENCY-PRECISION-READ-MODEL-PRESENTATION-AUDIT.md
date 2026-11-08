@@ -88,3 +88,14 @@ Required future contract:
 Static inspection only, against the named branch head. No tests were run in this pass. No application code, migration, query, formatter, product currency support, financial record, claim, conversion, payout, reserve release, deployment, merge, or money movement changed.
 
 The earlier CircleCI success for `303a3ebd9ce8bcc102de7984d6e8ccc014c84bfa` applies only to that exact prior commit; this new documentation commit requires its own exact-head CI check.
+
+
+### Storefront price display cross-check — 2026-11-08
+
+File: `src/routes/index.tsx`.
+
+The public storefront's `money` helper also divides minor-unit values by 100 and caps `maximumFractionDigits` at 2. It is used for product listing and selected-product price display. This is a separate presentation path from the merchant dashboard, so a future formatter migration must cover both surfaces rather than fixing only the dashboard.
+
+Required contract is identical: server-provided verified exponent and definition release control display; legacy unknown provenance is visibly marked and is not silently rendered using two digits. The current EGP-only product-creation restriction remains unchanged until the registry and coordinated migration are separately approved.
+
+**Additional source check:** the inspected route files `index.tsx`, `dashboard.tsx`, and `developer.tsx` are the confirmed commerce money-formatting surfaces in this pass. This is not yet an exhaustive scan of every generated/export/reporting surface or non-route package.
