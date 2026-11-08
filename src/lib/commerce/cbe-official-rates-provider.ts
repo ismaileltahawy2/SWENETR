@@ -12,10 +12,8 @@ const MAX_REDIRECTS = 3;
 export type CbeOfficialRatesProviderInput = {
   /** Injected fetch keeps transport deterministic in tests and server-only at call sites. */
   fetcher: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-  /** Trusted server timestamp; no browser-supplied clock is accepted. */
-  retrievedAt: string;
-  /** Egypt-local calendar date supplied by the server clock. */
-  todayEgyptLocalDate: string;
+  /** Optional deterministic server clock for tests; production uses the Worker clock. */
+  now?: () => Date;
   /** Mandatory owner-reviewed freshness policy; no default is inferred. */
   maxAgeDays: number;
 };
@@ -24,6 +22,8 @@ export type CbeOfficialRatesObservation = {
   source: "Central Bank of Egypt";
   sourceUrl: typeof CBE_OFFICIAL_RATES_URL;
   retrievedAt: string;
+  todayEgyptLocalDate: string;
+  freshnessMaxAgeDays: number;
   responseSha256: string;
   redirected: boolean;
   snapshot: CbeOfficialRatesSnapshot;
@@ -52,12 +52,20 @@ function fail(code: CbeOfficialRatesProviderErrorCode, message: string): never {
   throw new CbeOfficialRatesProviderError(code, message);
 }
 
-function isTimezoneQualifiedIsoTimestamp(value: unknown): value is string {
-  if (typeof value !== "string"
-    || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)) {
-    return false;
+function egyptLocalDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) {
+    fail("invalid_input", "The Worker could not derive the Egypt-local publication date.");
   }
-  return Number.isFinite(Date.parse(value));
+  return year + "-" + month + "-" + day;
 }
 
 async function readBoundedBody(response: Response): Promise<Uint8Array> {
@@ -108,13 +116,15 @@ export async function fetchCbeOfficialRates(
   if (!input || typeof input !== "object" || typeof input.fetcher !== "function") {
     fail("invalid_input", "A server-side fetch implementation is required.");
   }
-  if (!isTimezoneQualifiedIsoTimestamp(input.retrievedAt)
-    || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.todayEgyptLocalDate)) {
-    fail("invalid_input", "Trusted retrieval timestamp and Egypt-local date are required.");
-  }
   if (!Number.isSafeInteger(input.maxAgeDays) || input.maxAgeDays < 0 || input.maxAgeDays > 30) {
     fail("invalid_freshness_policy", "An explicit maxAgeDays value from 0 through 30 is required.");
   }
+  const retrievedAtDate = input.now ? input.now() : new Date();
+  if (!(retrievedAtDate instanceof Date) || !Number.isFinite(retrievedAtDate.getTime())) {
+    fail("invalid_input", "A valid server clock value is required.");
+  }
+  const retrievedAt = retrievedAtDate.toISOString();
+  const todayEgyptLocalDate = egyptLocalDate(retrievedAtDate);
 
   let requestUrl = CBE_OFFICIAL_RATES_URL;
   let response: Response | undefined;
@@ -200,7 +210,7 @@ export async function fetchCbeOfficialRates(
   const snapshot = parseCbeOfficialRatesPage(html);
   if (!isCbeRateDateFresh({
     publishedOn: snapshot.publishedOn,
-    todayEgyptLocalDate: input.todayEgyptLocalDate,
+    todayEgyptLocalDate,
     maxAgeDays: input.maxAgeDays,
   })) {
     fail("stale_rate", "CBE publication date is outside the explicitly supplied freshness window.");
@@ -209,7 +219,9 @@ export async function fetchCbeOfficialRates(
   return {
     source: "Central Bank of Egypt",
     sourceUrl: CBE_OFFICIAL_RATES_URL,
-    retrievedAt: input.retrievedAt,
+    retrievedAt,
+    todayEgyptLocalDate,
+    freshnessMaxAgeDays: input.maxAgeDays,
     responseSha256,
     redirected: redirected || response.redirected,
     snapshot,
