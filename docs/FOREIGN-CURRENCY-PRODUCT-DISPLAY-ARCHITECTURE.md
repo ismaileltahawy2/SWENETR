@@ -305,3 +305,17 @@ There are two distinct future capabilities and gates:
 The second capability cannot create the first. A display quote must never make an otherwise unsupported foreign-currency product listable, orderable, payable, or commission-eligible. Conversely, once a foreign original price is independently precision-approved and supported, missing FX must not hide that original price; it only removes the optional converted equivalent.
 
 No schema, product/order guard, provider, quote cache, preference field, currency activation, financial record, or deployment is authorized by this clarification.
+
+
+## Controlling CBE owner authorization and freshness status — 2026-11-08
+
+This controlling checkpoint reconciles earlier research language that required separate written CBE reuse permission. On 2026-11-07, the owner explicitly authorized using CBE's officially published public exchange-rate data for the narrowly scoped indicative product-display purpose, accepting this as a project-level risk decision rather than waiting solely for bespoke written permission.
+
+This owner instruction:
+- Is project authorization, **not** a legal opinion, a CBE-issued licence, or a guarantee that undocumented endpoints or restricted access methods are permitted.
+- Is limited to the official CBE Official Exchange Rates public page, direct EGP pairs, the recorded Buy/Sell directional rule, source attribution, and ordinary public HTTPS retrieval.
+- Does not authorize bypassing authentication, access controls, anti-automation controls, rate limits, or technical restrictions; no hidden endpoint guessing or third-party aggregator substitution.
+- Is now paired with the owner-approved maximum publication age of four Egypt-local calendar days. There is no Friday/Saturday weekend or public-holiday extension; day five is stale.
+- Requires original-price-only fallback whenever the CBE observation is stale, missing, malformed, unsupported, or cannot be verified.
+
+The read-only CBE parser/provider and freshness tests are implemented on the active branch. This does **not** activate customer-facing converted prices. The explicit customer display-currency preference, authoritative precision context for the original foreign-currency amount, isolated display quote/read model, and end-to-end no-financial-side-effect acceptance remain separate prerequisites. Existing EGP-only product/order/commission controls remain unchanged.
