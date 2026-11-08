@@ -998,3 +998,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update commit: `c15e317bda1f0184fc3489a156fc270a93a905f2`.
 - No Hosted D1 write, payout writer, or live financial release was enabled.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+## 2026-11-08 — Referral reserve destination-write rollback
+
+- Added a regression for a destination ledger write whose amount differs from its exact predeclared reserve reclassification.
+- The database rejects the mismatched Budget Surplus amount; the enclosing SQLite transaction leaves no reclassification or surplus row, keeps the settlement in `preparing`, and preserves the reserve balance (4 gross / 0 consumed / 0 pending).
+- Test commit `81abbc0e71995505c106f9ff17f4529f67102c1a`: CircleCI `ci/circleci: verify` passed (workflow `b37217c9-d33e-41ff-a505-bc70df413e58`, job `66d02f9c-c9d4-4919-8795-6df4d543291a`).
+- Execution-register update commit: `6b7b75c7e34e8ee35ce44f6a5b9d5fe7436bc721`.
+- Hosted D1 concurrency/isolation and live payout remain unverified/disabled.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
