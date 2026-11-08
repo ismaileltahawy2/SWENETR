@@ -4751,3 +4751,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The settlement writer persists exactly one transfer and one beneficiary line while preserving the full 1,000-TAHAWY source amount; no cash reserve is created.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `5fa6d286de0f783564804175180ccfb590cb73b4` (workflow `c8501dfb-6ac3-47b5-aefa-ff076c3e1cd4`, job `c5f14153-d699-4631-b0d1-d26e61335f7e`).
 - [ ] Hosted Cloudflare D1 concurrency/isolation remains unverified; this SQLite regression does not activate V3 or authorize conversion, payout, or reserve release.
+
+### TAHAWY claim reversal integrity — 2026-11-08
+
+- [x] Added regressions rejecting a compensating reversal that changes the original choice-confirmation timestamp or choice-policy version.
+- [x] Added regressions proving that a claim can have only one compensating reversal and that a second reversal cannot be inserted under a different entry ID or a replayed idempotency key.
+- [x] The schema already enforces single reversal per claim through the partial unique index `uq_tahawy_aggregation_single_reversal`; this work adds explicit regression coverage rather than changing the established constraint.
+- [x] CircleCI `ci/circleci: verify` passed for test commit `754c644b79940583c3b0220bd2e765318446e9c4` (workflow `e4b59230-819c-4345-840d-e2c6a982ce83`, job `fc6339e2-089c-4e97-96c9-718599cee35c`). The preceding choice-evidence test commit `defb52089273137e628c3c471948fa4ab75fc682` also passed.
+- [ ] Hosted D1 concurrency/isolation and any production compensation workflow remain unverified. No payout, conversion, reserve release, or production activation is authorized by these tests.
