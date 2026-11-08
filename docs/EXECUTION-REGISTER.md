@@ -4500,3 +4500,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Storefront precision formatter cross-check (2026-11-08): extended the read-model audit after inspecting `src/routes/index.tsx`. Confirmed the public storefront has a separate `money` formatter that also divides minor units by 100 and caps display at two digits, affecting listing and selected-product prices. Added this surface and rollout requirement to `docs/CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`. Static inspection only; no formatter or product behavior changed. Commit: `3d73bd5957697c78e05c23fd7ad0b5f66ce85619`; exact-head CI required.
+
+
+- Migration-history inventory reconciliation (2026-11-08): enumerated the exact branch tree and counted 161 SQL migration files. Confirmed six duplicated numeric prefixes (0116, 0117, 0118, 0119, 0122, 0123) and inspected `tests/schema.test.ts`, which discovers all matching files, sorts lexically, applies them all in SQLite, and asserts the exact duplicate-prefix set. This updates the older 155-migration inventory count as a historical checkpoint; duplicate prefixes are acknowledged history and must not be casually renumbered. Added `docs/MIGRATION-HISTORY-INVENTORY-RECONCILIATION.md`. Static inspection only; no migration/test execution. Commit: `d2b003575247bdcaeb28976ee37878728701c80f`; exact-head CI required.
