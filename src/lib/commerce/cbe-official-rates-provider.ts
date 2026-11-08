@@ -212,9 +212,8 @@ export async function fetchCbeOfficialRates(
   if (!isCbeRateDateFresh({
     publishedOn: snapshot.publishedOn,
     todayEgyptLocalDate,
-    maxAgeDays: CBE_OFFICIAL_RATE_MAX_AGE_DAYS,
   })) {
-    fail("stale_rate", "CBE publication date is outside the explicitly supplied freshness window.");
+    fail("stale_rate", "CBE publication date is outside the owner-approved fixed freshness window.");
   }
 
   return {
