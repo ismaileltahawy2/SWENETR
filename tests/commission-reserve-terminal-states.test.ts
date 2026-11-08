@@ -86,6 +86,75 @@ BEGIN
   SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
 END;`;
 
+test("TAHAWY component accruals reject direct and first-update reversal", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')",
+    ).run("product-component-reversal", "merchant-reserve-test", "Component reversal fixture", 100000, "EGP", 5);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'EGP','accepted')",
+    ).run(
+      "order-component-reversal",
+      "product-component-reversal",
+      "merchant-reserve-test",
+      "Component buyer",
+      "0000000000",
+      "Disposable component reversal fixture",
+      1,
+      100000,
+      100000,
+      100000,
+    );
+    db.query(`
+      INSERT INTO commission_allocations (
+        id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+        project_share_minor,referral_share_minor,association_pool_minor,
+        referral_tree_share_minor,transaction_referral_share_minor,
+        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
+        transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
+        rule_version,commission_rate_basis_points,commission_rate_version
+      ) VALUES (
+        'allocation-component-reversal','order-component-reversal','commission:component-reversal',
+        'EGP',100000,2500,1250,1000,250,500,500,
+        '250000','125000','50000','50000','25000','tahawy-v1',
+        'commission-split-v2-50-20-20-10',250,'commission-rate-v2-250bp'
+      )
+    `).run();
+
+    db.query(`
+      INSERT INTO commission_component_accruals (
+        id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key
+      ) VALUES (
+        'component-held-reversal','allocation-component-reversal','order-component-reversal',
+        'project','125000','EGP','commission-split-v2-50-20-20-10','held','component:held-reversal'
+      )
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE commission_component_accruals SET status='reversed' WHERE id='component-held-reversal'",
+    ).run()).toThrow(/cannot be reversed before reviewed compensation controls exist/);
+    expect(db.query(
+      "SELECT status FROM commission_component_accruals WHERE id='component-held-reversal'",
+    ).get()).toEqual({ status: "held" });
+
+    expect(() => db.query(`
+      INSERT INTO commission_component_accruals (
+        id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key
+      ) VALUES (
+        'component-direct-reversed','allocation-component-reversal','order-component-reversal',
+        'referral_tree','50000','EGP','commission-split-v2-50-20-20-10','reversed','component:direct-reversed'
+      )
+    `).run()).toThrow(/must be created held; terminal insertion requires reviewed reconciliation/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_component_accruals WHERE id='component-direct-reversed'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("commission allocation rejects gross and currency mismatches with accepted orders", () => {
   const db = createMigratedDatabase();
   try {
