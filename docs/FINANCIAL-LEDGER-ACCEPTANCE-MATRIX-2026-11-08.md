@@ -99,3 +99,8 @@ This primitive is EGP-source-only because the current product/order path remains
 | A direct EGP→foreign quote is resolved only from the official CBE Official Exchange Rates observation, using the Sell side and preserving publication/fetch/digest/unit provenance | `cbe-egp-display-quote.ts`; `tests/cbe-egp-display-quote.test.ts` | Pure resolver tests; CI pending on current code/test head | IMPLEMENTED; CI VERIFICATION PENDING | No fetch orchestration, persistence, cache, preference, endpoint or UI |
 | Stale, malformed, unsupported or non-CBE evidence fails closed; no inverse/cross-rate is synthesized | Resolver validation and fail-closed tests | Pure unit tests | IMPLEMENTED; CI VERIFICATION PENDING | Original-price-only fallback remains the storefront behavior |
 
+
+
+### Exact-head verification result — 2026-11-08
+
+CircleCI `ci/circleci: verify` passed on exact code/test head `e07aa078f7af76f35a0974af2a1f20352f9b2078` and the subsequent documentation head `716b316c9f187a67f58905bf6340dba41788d024`. The pure CBE display arithmetic and quote resolver tests are therefore CI-verified on the code-bearing head; documentation-only updates were also followed by a successful verify status. This does not activate quote serving or storefront display.
