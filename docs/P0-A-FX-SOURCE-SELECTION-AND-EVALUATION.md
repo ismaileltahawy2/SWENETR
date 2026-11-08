@@ -484,3 +484,16 @@ Still open: inspect/pin the raw table artifact, decide a maximum publication-dat
 A pure `isCbeRateDateFresh` helper now compares the CBE publication date with an explicitly supplied Egypt-local date using a mandatory caller-supplied `maxAgeDays`. It rejects future/invalid dates and does not guess a default or infer weekends/public holidays. Focused regression tests passed exact-head CircleCI on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`.
 
 No age threshold has been selected or connected to product display. A policy decision is still required for the maximum age and treatment of Friday/Saturday weekends and public holidays. Original-price-only fallback remains mandatory.
+
+## Controlling CBE owner authorization and freshness status — 2026-11-08
+
+This controlling checkpoint reconciles earlier research language that required separate written CBE reuse permission. On 2026-11-07, the owner explicitly authorized using CBE's officially published public exchange-rate data for the narrowly scoped indicative product-display purpose, accepting this as a project-level risk decision rather than waiting solely for bespoke written permission.
+
+This owner instruction:
+- Is project authorization, **not** a legal opinion, a CBE-issued licence, or a guarantee that undocumented endpoints or restricted access methods are permitted.
+- Is limited to the official CBE Official Exchange Rates public page, direct EGP pairs, the recorded Buy/Sell directional rule, source attribution, and ordinary public HTTPS retrieval.
+- Does not authorize bypassing authentication, access controls, anti-automation controls, rate limits, or technical restrictions; no hidden endpoint guessing or third-party aggregator substitution.
+- Is now paired with the owner-approved maximum publication age of four Egypt-local calendar days. There is no Friday/Saturday weekend or public-holiday extension; day five is stale.
+- Requires original-price-only fallback whenever the CBE observation is stale, missing, malformed, unsupported, or cannot be verified.
+
+The read-only CBE parser/provider and freshness tests are implemented on the active branch. This does **not** activate customer-facing converted prices. The explicit customer display-currency preference, authoritative precision context for the original foreign-currency amount, isolated display quote/read model, and end-to-end no-financial-side-effect acceptance remain separate prerequisites. Existing EGP-only product/order/commission controls remain unchanged.
