@@ -1,0 +1,221 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const migration = (name: string) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8");
+
+function cashlessDb() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys=ON");
+  db.exec(`
+    CREATE TABLE users(id TEXT PRIMARY KEY);
+    CREATE TABLE exchange_rate_snapshots(id TEXT PRIMARY KEY,source_currency TEXT,rate_source TEXT,effective_at TEXT);
+    CREATE TABLE orders(id TEXT PRIMARY KEY,status TEXT NOT NULL);
+    CREATE TABLE commission_allocations(
+      id TEXT PRIMARY KEY,order_id TEXT,currency TEXT,referral_share_minor INTEGER,
+      referral_tree_share_minor INTEGER,transaction_referral_share_minor INTEGER,
+      referral_tree_share_tahawy TEXT,transaction_referral_share_tahawy TEXT
+    );
+    CREATE TABLE commission_referral_v3_policy_enrollments(
+      id TEXT PRIMARY KEY,allocation_id TEXT,order_id TEXT,policy_version TEXT,currency TEXT,
+      vertical_source_pool_minor INTEGER,horizontal_source_pool_minor INTEGER,
+      vertical_source_pool_tahawy TEXT,horizontal_source_pool_tahawy TEXT,
+      tree_weighting_rule_version TEXT,horizontal_referral_rule_version TEXT,
+      horizontal_eligibility_snapshot_sha256 TEXT
+    );
+    CREATE TABLE commission_referral_v3_evidence_snapshots(
+      id TEXT PRIMARY KEY,enrollment_id TEXT,allocation_id TEXT,order_id TEXT,
+      snapshot_sha256 TEXT,snapshot_json TEXT
+    );
+    CREATE TABLE commission_reserves(
+      id TEXT PRIMARY KEY,allocation_id TEXT,bucket_key TEXT,reason TEXT,status TEXT,amount_minor INTEGER
+    );
+    CREATE TABLE commission_referral_settlements(id TEXT PRIMARY KEY,allocation_id TEXT);
+    CREATE TABLE commission_reserve_reclassifications(id TEXT PRIMARY KEY,allocation_id TEXT);
+    CREATE TABLE referral_tree_rewards(
+      id TEXT PRIMARY KEY,beneficiary_user_id TEXT,amount_tahawy TEXT,currency TEXT,
+      amount_minor INTEGER,status TEXT,order_id TEXT,allocation_id TEXT
+    );
+    CREATE TABLE transaction_referral_rewards(id TEXT PRIMARY KEY,allocation_id TEXT);
+    CREATE TABLE association_reward_tahawy(
+      id TEXT PRIMARY KEY,merchant_id TEXT,amount_tahawy TEXT,currency TEXT,status TEXT,order_id TEXT,allocation_id TEXT
+    );
+    CREATE TABLE association_pool_rewards(id TEXT PRIMARY KEY,allocation_id TEXT,order_id TEXT,merchant_id TEXT,currency TEXT,amount_minor INTEGER);
+    CREATE TABLE budget_surplus_entries(id TEXT PRIMARY KEY,allocation_id TEXT,bucket_key TEXT,amount_minor INTEGER);
+    CREATE TABLE budget_surplus_tahawy_entries(id TEXT PRIMARY KEY,allocation_id TEXT,component_key TEXT,amount_tahawy TEXT);
+    CREATE TABLE commission_referral_v3_settlements(
+      id TEXT PRIMARY KEY,allocation_id TEXT,order_id TEXT,currency TEXT,
+      reserve_id TEXT, status TEXT, vertical_source_pool_minor INTEGER,
+      horizontal_source_pool_minor INTEGER,enrollment_id TEXT,evidence_snapshot_id TEXT,
+      policy_version TEXT,vertical_source_pool_tahawy TEXT,horizontal_source_pool_tahawy TEXT,tahawy_hold_id TEXT
+    );
+    CREATE TABLE commission_referral_v3_settlement_lines(
+      id TEXT PRIMARY KEY,settlement_id TEXT,recipient_id TEXT,disposition TEXT,
+      subpath TEXT,amount_tahawy TEXT,amount_minor INTEGER,source_mechanism_tahawy TEXT
+    );
+    CREATE TABLE commission_referral_v3_tahawy_holds(
+      id TEXT PRIMARY KEY,enrollment_id TEXT,evidence_snapshot_id TEXT,allocation_id TEXT,order_id TEXT,
+      policy_version TEXT,vertical_source_pool_tahawy TEXT,horizontal_source_pool_tahawy TEXT,
+      evidence_snapshot_sha256 TEXT,idempotency_key TEXT,status TEXT,created_at TEXT DEFAULT(datetime('now')),held_at TEXT
+    );
+    CREATE TABLE commission_referral_v3_tahawy_hold_lines(
+      id TEXT PRIMARY KEY,hold_id TEXT,source_mechanism TEXT,amount_tahawy TEXT,idempotency_key TEXT
+    );
+  `);
+  db.exec(migration("0072_tahawy_aggregation_book.sql"));
+  db.exec(migration("0171_tahawy_aggregation_v3_settlement_line_sources.sql"));
+  db.exec(migration("0175_tahawy_reversal_choice_timestamp_match.sql"));
+  db.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
+  db.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
+  db.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
+
+  db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b')").run();
+  db.query("INSERT INTO orders(id,status) VALUES ('order-a','fulfilled')").run();
+  db.query(`
+    INSERT INTO commission_allocations(
+      id,order_id,currency,referral_share_minor,referral_tree_share_minor,
+      transaction_referral_share_minor,referral_tree_share_tahawy,transaction_referral_share_tahawy
+    ) VALUES ('allocation-a','order-a','EGP',0,0,0,'1000','0')
+  `).run();
+  db.query(`
+    INSERT INTO commission_referral_v3_policy_enrollments(
+      id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+      horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+      tree_weighting_rule_version,horizontal_referral_rule_version,horizontal_eligibility_snapshot_sha256
+    ) VALUES ('enrollment-a','allocation-a','order-a',
+      'referral-channel-v3-sole-available-mechanism-transfer','EGP',0,0,'1000','0',
+      'registration-tree-v2-parent-double-child','horizontal-referral-eligibility-v1','b'||printf('%064d',0))
+  `).run();
+  const snapshot = JSON.stringify({
+    ruleVersion:"referral-channel-v3-sole-available-mechanism-transfer",
+    orderId:"order-a",allocationId:"allocation-a",enrollmentId:"enrollment-a",
+    evidence:{
+      verticalMerchant:{state:"verified_absent",subjectId:"merchant-a",beneficiaryIds:[]},
+      verticalCustomer:{state:"verified_present",subjectId:"customer-a",beneficiaryIds:["recipient-a"]},
+      horizontalMerchant:{state:"verified_absent",subjectId:"merchant-a",beneficiaryIds:[]},
+    },
+  });
+  const evidenceSha = "a".repeat(64);
+  db.query(`
+    INSERT INTO commission_referral_v3_evidence_snapshots(
+      id,enrollment_id,allocation_id,order_id,snapshot_sha256,snapshot_json
+    ) VALUES ('evidence-a','enrollment-a','allocation-a','order-a',?,?)
+  `).run(evidenceSha,snapshot);
+
+  const holdId="referral-v3-tahawy-hold:allocation-a";
+  db.query(`
+    INSERT INTO commission_referral_v3_tahawy_holds(
+      id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+      vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,
+      idempotency_key,status
+    ) VALUES (?,'enrollment-a','evidence-a','allocation-a','order-a',
+      'referral-channel-v3-sole-available-mechanism-transfer','1000','0',?,?,'preparing')
+  `).run(holdId,evidenceSha,holdId);
+  db.query(`
+    INSERT INTO commission_referral_v3_tahawy_hold_lines(id,hold_id,source_mechanism,amount_tahawy,idempotency_key)
+    VALUES ('referral-v3-tahawy-hold-line:${holdId}:vertical',?, 'vertical','1000',
+      'referral-v3-tahawy-hold-line:${holdId}:vertical')
+  `).run(holdId);
+  db.query("UPDATE commission_referral_v3_tahawy_holds SET status='held',held_at=datetime('now') WHERE id=?").run(holdId);
+
+  const settlementId="referral-v3-tahawy-only-settlement:allocation-a";
+  const plan={
+    policyVersion:"referral-channel-v3-sole-available-mechanism-transfer",
+    orderId:"order-a",allocationId:"allocation-a",enrollmentId:"enrollment-a",
+    evidenceSnapshotId:"evidence-a",evidenceSnapshotSha256:evidenceSha,holdId,currency:"EGP",
+    sourcePools:{verticalTahawy:"1000",horizontalTahawy:"0"},transfers:[],
+    lines:[{
+      source_mechanism:"vertical",effective_mechanism:"vertical",subpath:"vertical_customer",
+      recipient_id:"recipient-a",disposition:"reward",disposition_reason:"eligible_beneficiary",
+      amount_tahawy:"1000",depth_from_root:0,idempotency_key:"cashless-line-a"
+    }]
+  };
+  db.query(`
+    INSERT INTO commission_referral_v3_tahawy_only_settlements(
+      id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+      vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
+    ) VALUES (? ,?,'enrollment-a','evidence-a','allocation-a','order-a',
+      'referral-channel-v3-sole-available-mechanism-transfer','EGP','1000','0',?,? ,?,'preparing')
+  `).run(settlementId,holdId,JSON.stringify(plan),"c".repeat(64),settlementId);
+  db.query(`
+    INSERT INTO commission_referral_v3_tahawy_only_settlement_lines(
+      id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,
+      disposition,disposition_reason,amount_tahawy,depth_from_root,idempotency_key
+    ) VALUES ('cashless-line-a',?,'vertical','vertical','vertical_customer','recipient-a',
+      'reward','eligible_beneficiary','1000',0,'cashless-line-a')
+  `).run(settlementId);
+  db.query("UPDATE commission_referral_v3_tahawy_only_settlements SET status='committed',committed_at=datetime('now') WHERE id=?")
+    .run(settlementId);
+  return db;
+}
+
+function claim(db: Database, overrides: Record<string,string> = {}) {
+  const row={
+    id:"claim-cashless-a",account:"recipient-a",source:"cashless-line-a",
+    amount:"1000",minor:"0",currency:"EGP",digits:"2",key:"claim:cashless:a",...overrides,
+  };
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries(
+      id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+      amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+      source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+      source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+    ) VALUES (?,?,'claim','swenetr_threshold','referral_v3_tahawy_only_settlement_line',?,?,?,?,?,
+      NULL,NULL,NULL,NULL,NULL,'2026-11-08T00:00:00Z','tahawy-aggregation-choice-v1',?,NULL)
+  `).run(row.id,row.account,row.source,row.amount,row.minor,row.currency,Number(row.digits),row.key);
+}
+
+test("cashless V3 TAHAWY line is claimable in the existing account aggregation book", () => {
+  const db=cashlessDb();
+  try {
+    claim(db);
+    expect(db.query(`
+      SELECT source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency
+      FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'
+    `).get()).toEqual({
+      source_entitlement_type:"referral_v3_tahawy_only_settlement_line",
+      source_entitlement_id:"cashless-line-a",amount_tahawy:"1000",source_amount_minor:"0",source_currency:"EGP"
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves").get()).toEqual({count:0});
+  } finally { db.close(); }
+});
+
+test("cashless V3 TAHAWY claim rejects cross-account and altered amount attempts", () => {
+  for(const overrides of [{account:"recipient-b"},{amount:"1001"},{minor:"1"}]) {
+    const db=cashlessDb();
+    try {
+      expect(()=>claim(db,overrides)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND entry_kind='claim'").get())
+        .toEqual({count:0});
+    } finally { db.close(); }
+  }
+});
+
+test("cashless V3 claim can be reversed only with exact compensating facts and timestamp", () => {
+  const db=cashlessDb();
+  try {
+    claim(db);
+    expect(()=>db.query(`
+      INSERT INTO tahawy_aggregation_book_entries(
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      ) SELECT 'cashless-reversal-wrong',account_user_id,'reversal',route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        '2026-11-09T00:00:00Z',choice_policy_version,'cashless-reversal-wrong-key',id
+        FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'
+    `).run()).toThrow(/must exactly compensate its original claim/);
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries(
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      ) SELECT 'cashless-reversal',account_user_id,'reversal',route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,'cashless-reversal-key',id
+        FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'
+    `).run();
+    expect(db.query("SELECT compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='cashless-reversal'").get())
+      .toEqual({compensates_entry_id:"claim-cashless-a"});
+  } finally { db.close(); }
+});
