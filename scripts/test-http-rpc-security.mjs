@@ -2507,7 +2507,7 @@ VALUES
     "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-idempotency-source','rpc-decimal-idempotency-beneficiary',100,'1000','EGP','held');",
     "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-idempotency-claim','referral_tree_reward','rpc-decimal-idempotency-source','rpc-decimal-idempotency-beneficiary','1000','100','EGP');",
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-idempotency-initial','rpc-decimal-idempotency-claim','50','idempotency-key-1');",
-  ].join("\\n");
+  ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", idempotencySeed]);
   expectSqlRejection(
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-idempotency-replay','rpc-decimal-idempotency-claim','50','idempotency-key-1');",
@@ -2522,11 +2522,11 @@ VALUES
     "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-other-source','rpc-decimal-other-beneficiary',100,'1000','EGP','held');",
     "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-other-claim','referral_tree_reward','rpc-decimal-other-source','rpc-decimal-other-beneficiary','1000','100','EGP');",
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-other-scope','rpc-decimal-other-claim','50','idempotency-key-1');",
-  ].join("\\n");
+  ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", otherClaimSeed]);
   const idempotencyScopeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-idempotency-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-idempotency-claim')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-other-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-other-claim');"]);
-  if (!/1\\|600\\|1\\|50\\|1\\|50/.test(idempotencyScopeState)) {
+  if (!/1\|600\|1\|50\|1\|50/.test(idempotencyScopeState)) {
     throw new Error("D1 claim-scoped idempotency uniqueness changed an existing row or failed to allow the same key on another claim: " + idempotencyScopeState);
   }
   console.log("[http-rpc-security] disposable D1 enforces claim-scoped idempotency-key uniqueness: duplicate same-key attempts (same or changed payload) are rejected, while the same key is valid on a different claim. API replay behavior remains unimplemented/unproven.");
