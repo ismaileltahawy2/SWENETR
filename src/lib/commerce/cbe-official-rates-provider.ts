@@ -146,7 +146,8 @@ export async function fetchCbeOfficialRates(
     } catch {
       fail("unexpected_origin", "CBE redirect Location is not a valid URL.");
     }
-    if (target.protocol !== "https:" || target.hostname !== "www.cbe.org.eg") {
+    if (target.protocol !== "https:" || target.hostname !== "www.cbe.org.eg"
+      || target.port !== "" || target.username !== "" || target.password !== "") {
       fail("unexpected_origin", "CBE redirect attempted to leave the official HTTPS origin.");
     }
     requestUrl = target.toString();
@@ -167,7 +168,8 @@ export async function fetchCbeOfficialRates(
     await response.body?.cancel();
     fail("unexpected_origin", "CBE response did not expose a verifiable final URL.");
   }
-  if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "www.cbe.org.eg") {
+  if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "www.cbe.org.eg"
+    || finalUrl.port !== "" || finalUrl.username !== "" || finalUrl.password !== "") {
     await response.body?.cancel();
     fail("unexpected_origin", "CBE response redirected outside the official HTTPS origin.");
   }
