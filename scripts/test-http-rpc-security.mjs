@@ -2347,12 +2347,12 @@ VALUES
     "test partial compensation source facts are immutable",
   );
   expectSqlGuardRejection(
-    "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';
+    "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';",
     "direct SQL deletion of immutable Association pool source facts",
     "test partial compensation source facts cannot be deleted",
   );
   expectSqlGuardRejection(
-    "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';
+    "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';",
     "direct SQL mutation of immutable claim source context",
     "test partial compensation source context is immutable",
   );
