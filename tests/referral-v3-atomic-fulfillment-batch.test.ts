@@ -285,7 +285,7 @@ test("V3 atomic composer rejects evidence JSON that is canonical but bound to an
 });
 
 
-test("V3 atomic composer rejects a zero minor-unit referral source pool",()=>{
+test("V3 atomic composer rejects an allocation with zero cash and zero TAHAWY source pools",()=>{
   const {sqlite,db}=setup();
   try{
     const {enrollment,evidenceSnapshot}=plans();
@@ -296,6 +296,28 @@ test("V3 atomic composer rejects a zero minor-unit referral source pool",()=>{
   }finally{sqlite.close();}
 });
 
+
+
+test("V3 atomic composer accepts a TAHAWY-only source pool without inventing a cash reserve",()=>{
+  const {sqlite,db}=setup();
+  try{
+    const {enrollment,evidenceSnapshot}=plans();
+    const expected={...enrollment.expected,vertical_source_pool_minor:0,horizontal_source_pool_minor:0,
+      vertical_source_pool_tahawy:"100",horizontal_source_pool_tahawy:"0"};
+    const values=[...enrollment.values]; values[5]=0; values[6]=0; values[7]="100"; values[8]="0";
+    const input={
+      allocationInsert:{sql:"INSERT INTO allocations VALUES (?, ?)",values:["allocation-1","order-1"],expected:{id:"allocation-1",order_id:"order-1"}},
+      enrollment:{...enrollment,expected,values},
+      preTransitionStatements:[],
+      fulfillmentTransition:statement(db,"UPDATE orders SET status='fulfilled' WHERE id='order-1'"),
+      postTransitionStatements:[],
+      evidenceSnapshot,
+      batchGuards:{verticalAncestry:ancestryGuard(db),horizontalRoute:horizontalRouteGuard(db),
+        horizontalEligibility:horizontalEligibilityGuard(db),terminalInvariant:terminalGuard(db)},
+    };
+    expect(buildReferralV3AtomicFulfillmentBatch(db,input)).not.toBeNull();
+  }finally{sqlite.close();}
+});
 
 test("terminal invariant guard capability is not assignable from an arbitrary statement",()=>{
   const {sqlite,db}=setup();
