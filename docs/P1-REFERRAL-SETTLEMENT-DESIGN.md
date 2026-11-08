@@ -1,6 +1,6 @@
 # P1 Referral Settlement — Design Gate
 
-**Status:** Design required; payout remains disabled.  
+**Status:** V3 persistence and held-settlement implementation present behind opt-in; payout and production activation remain disabled. Historical design-gate sections below are retained as audit history and are superseded by the 2026-11-08 controlling checkpoint.  
 **Scope:** Registration-tree 20%, transaction-referral 20%, combined 40% reserve, Budget Surplus, and stockout route evidence.  
 **Non-goal:** This document does not authorize payouts, money movement, SWENETR issuance, or production deployment.
 
@@ -804,3 +804,27 @@ The aggregate referral envelope remains 40% of commission. The owner-approved tr
 Vertical subpath allocation remains merchant/customer registration ancestry only. If both are verified present, they split the effective vertical pool equally; if one is authoritatively absent, the other receives the complete effective vertical pool; if either is unverified, the effective vertical pool is held. Horizontal rewards remain equal among eligible prior merchants in the persisted stockout route, excluding the final executing merchant. The existing minimum of three fulfilled sales of the exact canonical product remains part of merchant eligibility.
 
 A transfer must be an immutable, separately persisted source-to-destination fact. The settlement ledger must reconcile each original source pool independently to transfer-out plus lines funded from that source, and each destination mechanism to its original pool plus transfer-in. A transfer into an unverified mechanism remains held. The pure V3 minor-unit and TAHAWY planners implement this rule; the live fulfillment writer and V3 financial ledger remain inactive until the populated disposable-D1, atomic evidence, idempotency, concurrency, rollback, reserve read-back, and V1/V2 compatibility acceptance gates pass.
+
+
+---
+
+## Controlling implementation checkpoint — 2026-11-08
+
+The older sections in this document that describe route-chain evidence, V3 evidence loaders, V3 persistence, or the financial writer as missing are historical checkpoints and are superseded by the implementation now present on the active branch.
+
+Current branch evidence includes:
+
+- Route-to-order intent and fulfilled evidence (migration 0120), journey sessions/hops/events (migration 0136), and accepted-order preflight plus atomic fulfillment evidence guards.
+- Versioned registration weighting (migration 0161), merchant/canonical-product stockout episodes and explicit restock events (migration 0162), and immutable horizontal eligibility snapshots/decision guards (migrations 0163–0164).
+- V3 enrollment and immutable three-path evidence snapshots (migration 0166), V3 settlement-plan/line/transfer persistence (migration 0167), and database exclusion of legacy V2 referral writers for enrolled allocations (migration 0168).
+- Subsequent V3 TAHAWY hold, aggregation-source, reserve-conservation/lock, and TAHAWY-only settlement/claim migrations (0170–0180), with corresponding writer, replay, SQL-boundary, SQLite, and disposable local Worker RPC tests.
+
+The actual V3 fulfillment handler is exercised through the built local Worker RPC harness with the test-only exact opt-in binding. The tests prove default-off configuration in tracked Wrangler files, fulfilled-order source-pool preservation, immutable evidence/enrollment, held reserve/component state, TAHAWY claim ownership/idempotency, and synchronized duplicate fulfillment convergence.
+
+**Current limits remain strict:**
+- V3 is opt-in and remains disabled in deployed configuration; the test-only Worker config is not production activation.
+- Local Worker/D1 and SQLite evidence is not hosted Cloudflare D1 isolation/concurrency acceptance.
+- The owner preparation/settlement-plan path does not authorize reserve release or beneficiary payout.
+- No SWENETR issuance, live-currency movement, production migration, merge, or deployment is authorized by this checkpoint.
+
+See `docs/FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md` and `docs/P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md` for invariant-level evidence and exact environment boundaries.
