@@ -4159,3 +4159,13 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Recorded a narrower defense-in-depth gap: migration 0143 does not bind `actor_user_id` to the fulfilled order's owning merchant or require merchant role at the database trigger level. Current application writer performs role/ownership checks, so no current endpoint authorization failure was demonstrated; direct-SQL actor attribution remains insufficiently constrained.
 - Recorded that audit rows must be interpreted only when joined to a committed settlement with matching timestamp; a standalone direct-SQL audit insert can otherwise remain attached to a preparing header.
 - Follow-up: add an adversarial test and a new additive migration to bind audit actor to the source merchant, after the existing currency-provenance governance gate. No implementation/test/migration was changed or run in this checkpoint.
+
+
+### 2026-11-08 — payout/release fail-closed migration cross-check
+
+- Static review of migrations 0051/0053/0058/0059 confirms direct SQL cannot move commission reserves to `released`, create Association rewards already released/payable/paid, or transition commission allocations and Association rewards into payable/paid states. Legacy rows already marked payable/paid are also prevented from changing payout status.
+- Migrations 0091/0093 keep commission-component TAHAWY accruals and TAHAWY Association accruals out of eligible/payable/paid states pending separately reviewed settlement controls.
+- Migration 0079 requires a compensating TAHAWY aggregation-book reversal before a claimed referral-tree reward or TAHAWY Association source can be cancelled/reversed.
+- These are database fail-closed controls, not evidence of a completed payout/reconciliation workflow. No reserve release, payment execution, TAHAWY redemption, or live-money transfer is enabled by this audit.
+- Remaining work: direct-SQL adversarial coverage across every payout-related status/table, verify all historical aliases/legacy tables remain guarded, and resolve the audit actor-to-source-merchant binding gap documented in the currency/writer inventory.
+- Static source review only; no migrations, tests, code, or financial state were changed or executed.
