@@ -59,3 +59,15 @@ Reviewed `tests/referral-v3-settlement-writer.test.ts` through the adapter imple
 - Do not describe these tests as proof of production concurrency safety. Preserve the positive local evidence while keeping a separate hosted-D1 gate: isolated test database, two independent clients issuing same-key and conflicting-key writes concurrently, exact row-count/conservation/readback assertions, and captured request/job evidence. No hosted or production D1 calls were made in this review.
 
 This is a test-evidence classification correction only. No financial policy, application behavior, schema, or migration was changed.
+
+
+## 2026-11-08 — post-stockout entitlement evidence cross-check
+
+Cross-checked the current eligibility rules against unit tests and the stockout episode migration tests.
+
+- `tests/horizontal-referral-eligibility.test.ts` asserts the independent three-fulfilled-sale qualification threshold, continued eligibility while in stock, exactly three post-stockout entitlements (counts 0–2 accepted; count 3 rejected), and exhaustion behavior. It also checks that cancellation stock restoration does not reset an exhausted still-open episode, and that eligibility fails closed when a zero-stock merchant has no persisted episode.
+- The same suite checks route-order preservation, exclusion of exhausted participants, exclusion of the executing merchant, and rejection of malformed, duplicate, unordered, or incomplete participant evidence.
+- `tests/merchant-product-stockout-episodes-migration.test.ts` checks that an episode entitlement sequence cannot be reserved by two orders: the unique key on `(stockout_episode_id, entitlement_sequence)` rejects the duplicate, leaving one recorded order/sequence. It also covers explicit restock closing an episode, a subsequent depletion opening a later episode, immutable restock evidence, and migration backfill without fabricating historical entitlement events.
+- `tests/stockout-referral-eligibility.test.ts` independently asserts the three-attempt route limit and the origin merchant's inability to mutate a stockout referral.
+
+**Disposition:** the three-entitlement compensation rule and the separate three-reroute limit have distinct tests and must not be conflated. Current unit/migration evidence is materially present; it does not by itself prove that every production order writer reserves the sequence atomically under independent D1 request concurrency. Keep that integration/concurrency check as a hosted-D1 gate. No policy or implementation change was made.
