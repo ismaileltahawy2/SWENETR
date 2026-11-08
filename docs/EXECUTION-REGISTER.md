@@ -4290,3 +4290,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Partial reversal currency provenance matrix: reviewed Referral Tree, Transaction Referral, Association minor-unit and TAHAWY projection, and component accrual schemas persist currency/amount but not source minor digits or immutable currency-definition release ID. The generic helper therefore cannot receive authoritative source-time precision/version for legacy rows. Do not infer from Intl/ICU or backfill; production partial reversal remains blocked until approved provenance strategy, with legacy unknowns preserved as NULL.
+
+
+### Exact verification evidence (2026-11-08)
+
+- `54a27e01a6ebc81927387eb8b097e9b9f78a2058` — historical Transaction Referral `cancelled`/`reversed` status-preservation fixture; covered by later exact-head CircleCI success.
+- `94772293425e59172939979225cecb28e58ea91e` — Association minor-unit terminal INSERT/UPDATE regression; covered by exact-head CircleCI success `7f62be3ed68a5984470f5ef7f2aeccd604fc48cf`.
+- `1606d64158713b28f9f72e0bba7c6dfaebece9b6` — explicit null source-minor rejection for Referral and Association; exact-head CircleCI success on that commit.
+- `391c6229d5b836b32162bdcb343c00826985f762` — corrected three Association claim fixtures to use exact paired minor-unit amount `1000` per migration 0119; covered by later exact-head CircleCI success `ddc3a22c64ee7b625dbab19a0fcb22169b769c2d`.
+- Current design-only head before this entry: `b6a5db380d9990c9a6267a3d03f745c288b2f2df` — CircleCI verify Success. These successes cover configured CircleCI checks on the exact listed commit, not hosted production D1 or deployed behavior. No local tests were run in this environment.
