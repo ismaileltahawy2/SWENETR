@@ -47,3 +47,15 @@ Keep FX display fail-closed: original product price only until an ordinary CBE r
 - The populated fixture now includes a legacy referral reward claim/reversal with non-EGP source currency and a populated historical FX snapshot (snapshot ID, rule version, provider label, effective timestamp, context). The test compares the complete `SELECT * ORDER BY id` row set before/after the migration chain, explicitly verifies the preserved FX fields and compensation link/timestamp, and runs `PRAGMA foreign_key_check`.
 - CircleCI `ci/circleci: verify` passed on exact test head `97f901fd35dff568c0979399906f0d90e3f50969`: https://app.circleci.com/workflow/f47026ee-23b5-4882-89db-2d107c720f12/job/c2886b3c-c322-465d-a2e8-ae807629e40a.
 - This is populated synthetic SQLite migration evidence only. It does not establish hosted/production D1 history, a rollback path, or production financial acceptance.
+
+
+## 2026-11-08 — precision note on V3 writer concurrency evidence
+
+Reviewed `tests/referral-v3-settlement-writer.test.ts` through the adapter implementation, not only the test names.
+
+- The V3 suite includes same-key concurrent-call tests for the TAHAWY hold, mixed settlement writer, and TAHAWY-only settlement writer; it also checks conflicting eligible plans, injected line-insert failure, and a simulated lost acknowledgement after commit followed by exact readback/retry.
+- These tests use `createDatabase()` backed by one in-memory `bun:sqlite` connection. The test adapter's `batch()` executes statements through `sqlite.transaction(...)` synchronously on that same connection, then optionally throws to simulate a lost acknowledgement. Its `prepare().all()` is an async wrapper around synchronous SQLite reads.
+- Consequently, `Promise.all` in these tests exercises deterministic same-process/same-connection interleaving and idempotency behavior. It does **not** reproduce independent Cloudflare D1 requests, separate connections, edge-region scheduling, D1 transaction isolation, or production contention. The simulated lost acknowledgement is valuable readback-path coverage, but is not a network fault injected into a live D1 service.
+- Do not describe these tests as proof of production concurrency safety. Preserve the positive local evidence while keeping a separate hosted-D1 gate: isolated test database, two independent clients issuing same-key and conflicting-key writes concurrently, exact row-count/conservation/readback assertions, and captured request/job evidence. No hosted or production D1 calls were made in this review.
+
+This is a test-evidence classification correction only. No financial policy, application behavior, schema, or migration was changed.
