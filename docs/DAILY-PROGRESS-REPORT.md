@@ -1429,3 +1429,6 @@ Regression coverage now includes the pure enrichment helper (original-price immu
 
 
 **Exact-head verification — customer product-list CBE display integration plus storefront regression:** CircleCI `ci/circleci: verify` passed on `70aed2df4390292299ebc7d2b3e4fa63185a8a71`: https://app.circleci.com/workflow/e50ca5f0-db72-45bc-9ffe-72f532da59cb/job/d45ed8d6-afb4-4912-9ddd-2d3674dd7622. The passing run includes the new API boundary and storefront primary/secondary price checks. The page remains un-deployed; no visual browser/E2E validation is claimed.
+
+
+**Exact-head verification — CBE request quota guard:** CircleCI `ci/circleci: verify` passed on `a990b3612911ccc56a5440c60e9e24fae64ad615`: https://app.circleci.com/workflow/003c0421-08a5-4c64-bc6f-e8f04f35825c/job/fadf9c83-e068-4205-9de1-86200a2e7f83. The product-list handler now skips the CBE request unless at least one EGP product has a non-negative safe-integer minor-unit price; this avoids consuming the provider's request budget for irrelevant catalogs. The regression asserts this guard. The prior customer-only, no-store, one-fetch, no-persistence behavior is unchanged.
