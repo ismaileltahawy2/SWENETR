@@ -45,7 +45,9 @@ export function buildCbeEgpDisplayQuote(
     || observation.snapshot?.sourceSeries !== "cbe-official-exchange-rates"
     || observation.snapshot.denomination !== "EGP"
     || observation.freshnessMaxAgeDays !== CBE_OFFICIAL_RATE_MAX_AGE_DAYS
-    || !/^\d{4}-\d{2}-\d{2}T/.test(observation.retrievedAt)
+    || !Number.isFinite(Date.parse(observation.retrievedAt))
+    || new Date(observation.retrievedAt).toISOString() !== observation.retrievedAt
+    || !Array.isArray(observation.snapshot.rates)
     || !/^[a-f0-9]{64}$/.test(observation.responseSha256)
     || !isCbeRateDateFresh({
       publishedOn: observation.snapshot.publishedOn,
@@ -58,6 +60,11 @@ export function buildCbeEgpDisplayQuote(
     (candidate) => candidate.currencyCode === targetCurrency,
   );
   if (!rate) return null;
+  if (!/^\d+\.\d{4}$/.test(rate.sellEgpPerQuoteUnit)
+    || BigInt(rate.sellEgpPerQuoteUnit.replace(".", "")) <= 0n
+    || (rate.quoteUnits !== 1 && rate.quoteUnits !== 100)) {
+    throw new RangeError("CBE rate row is malformed for indicative display");
+  }
 
   return {
     purpose: "indicative_product_display",
