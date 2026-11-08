@@ -4567,3 +4567,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] CircleCI `ci/circleci: verify` passed on exact code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`: https://app.circleci.com/workflow/110cc0b0-1254-46d1-bc2c-8aa81047d0ff/job/69be85d0-c0fa-4fd1-9bd8-c8c701615f2d.
 - [ ] Hosted D1 concurrency/isolation, production-generated Worker binding inspection, populated-history migration/replay/rollback, and legal/accounting readiness remain open.
 - [ ] No cash payout, live-currency transfer, FX conversion, SWENETR issuance, reserve release, V3 activation, merge, or deployment is authorized. V2 remains the default.
+
+
+### P0 migration/branch inventory — 2026-11-08
+
+- [x] Counted 168 active-branch migration files / 161 unique numeric prefixes; documented six repeated-prefix groups and missing prefixes 0054, 0137–0152, 0169, 0174.
+- [x] Inspected all same-prefix SQL pairs. The 0118/0119 notification trigger sequence is order-sensitive and intentionally uses IF NOT EXISTS followed by explicit drop/recreate; other duplicate groups are separate schema domains. Existing migration filenames remain unchanged.
+- [x] Confirmed the local D1 harness applies the full migration set twice and verifies every full filename in the migration ledger; CircleCI passed on code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`.
+- [x] Captured GitHub branch compare: main vs working branch is diverged (4,693 ahead / 30 behind; merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`). Current branch has six direct draft PR children (#36–#41); repository has 53 open draft PRs total.
+- [ ] No merge/rebase/port is authorized from this inventory alone. Continue with populated historical migration/replay/rollback fixtures and a reviewed branch/PR integration plan. Hosted D1 concurrency/isolation and production binding inspection remain open.
