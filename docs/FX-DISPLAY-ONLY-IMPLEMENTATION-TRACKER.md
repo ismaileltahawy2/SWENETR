@@ -362,3 +362,18 @@ Evidence:
 The provider-neutral adapter contract additionally pins each source identifier to its expected HTTPS hostname (CBE, Frankfurter, AllRatesToday/Hugging Face, Daleelak, or ExchangeRate-API). A quote cannot self-identify a different target currency, source ID, or arbitrary HTTPS origin. Publication and retrieval timestamps are independently checked as explicit timezone-qualified instants; conversion uses exact BigInt rational arithmetic and presentation-only precision. All sources remain blocked before adapter invocation.
 
 The EGP source amount scale is fixed inside the adapter contract at 2 minor digits (EGP piastre scale); callers cannot override it. Only the target's presentation digits come from the pinned CLDR-49 display table. This prevents a client/request from silently changing the source-price scale.
+
+## 2026-11-08 — Exact FX display arithmetic isolated and tested
+
+Extracted `calculateIndicativeFxDisplayMinorAmount` into `fx-display-minor-amount.ts`. The pure helper accepts only BigInt source minor units and a positive exact rational rate; it fixes the source scale at EGP's two minor digits and accepts only a target display scale from 0 to 3. It performs half-up rounding entirely with integer arithmetic and has no provider, source-rights, persistence, order, commission, or financial-writer dependency.
+
+Added tests for:
+- EGP-to-target rational conversion;
+- zero-, two-, and three-digit target scales;
+- exact half-unit rounding;
+- amounts beyond JavaScript's safe integer range;
+- negative amounts, unsupported precision, zero/invalid rates.
+
+The provider-neutral quote contract now delegates to this tested arithmetic helper after its commercial-source gate, target allowlist, quote-source/target matching, pinned HTTPS host, and timestamp/freshness checks.
+
+**Verification:** CircleCI `ci/circleci: verify` passed on exact code-and-test head `ef2497490ac5f36318239213116ed6bc8affb0d2`: https://app.circleci.com/workflow/a0e05263-ab58-4557-8925-cc107a4e7187/job/4060c829-5957-4a1c-bc10-08e88afec3a9. This is a pure calculation and policy-boundary test; no FX provider was activated and no customer-facing converted price was enabled.
