@@ -126,7 +126,7 @@ function AccountPage() {
           <h1>{t("إعدادات", "Display")}<br /><em>{t("العرض.", "settings.")}</em></h1>
           <p>{t(
             "تحكم في العملة التي تفضّل رؤية المقابل الاسترشادي بها، مع بقاء سعر التاجر الأصلي هو السعر المعتمد دائمًا.",
-            "Choose the currency for a future indicative equivalent while the original merchant-listed price remains authoritative.",
+            "Choose the currency for an indicative equivalent when a fresh CBE Sell-side quote is available; the original merchant-listed price remains authoritative.",
           )}</p>
           <div className="sw-auth-points">
             <span>{t("◇ سعر التاجر لا يتغير", "◇ Merchant price never changes")}</span>
@@ -159,8 +159,8 @@ function AccountPage() {
               </select>
               <p className="sw-form-foot">
                 {t(
-                  "اختيار العملة يحفظ تفضيل العرض فقط. لن يظهر سعر محوّل حتى اعتماد مصدر الأسعار وحقوق استخدامه؛ عند غياب سعر موثوق سيظل سعر التاجر الأصلي ظاهرًا وحده.",
-                  "This saves a display preference only. No converted price will appear until a rate source and its usage rights are approved; without a reliable quote, only the original merchant price is shown.",
+                  "اختيار العملة يحدد عملة المقابل الاسترشادي فقط. عند توافر رصد حديث من CBE سيظهر المقابل وفق سعر البيع؛ وإذا تعذر التحقق فسيظل سعر التاجر الأصلي ظاهرًا وحده.",
+                  "This selects only the currency of the indicative equivalent. When a fresh CBE observation is available, the Sell-side equivalent may appear; otherwise only the original merchant price is shown.",
                 )}
               </p>
               <button className="sw-button sw-button-gold sw-submit" type="button" disabled={busy} onClick={() => void savePreference()}>
