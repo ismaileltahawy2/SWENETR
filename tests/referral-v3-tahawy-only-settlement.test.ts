@@ -55,11 +55,13 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
     );
   `);
   db.exec(migration("0072_tahawy_aggregation_book.sql"));
+  // Seed legacy rows at the schema version where these claims were originally valid.
+  // Then carry them through every subsequent table rebuild/guard migration.
+  beforeCashlessMigration?.(db);
   db.exec(migration("0171_tahawy_aggregation_v3_settlement_line_sources.sql"));
   db.exec(migration("0175_tahawy_reversal_choice_timestamp_match.sql"));
   db.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
   db.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
-  beforeCashlessMigration?.(db);
   db.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
 
   db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b')").run();
