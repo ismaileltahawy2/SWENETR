@@ -2664,6 +2664,20 @@ VALUES
   }
   console.log("[http-rpc-security] disposable D1 same-key concurrent insert test persisted exactly one 50-unit row, rejected the competing duplicate and changed-payload reuse, and verified durable readback; API-level replay remains unimplemented.");
 
+  // REPLACE conflict resolution must not delete the immutable winning fact.
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-replace','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
+    "D1 INSERT OR REPLACE against an existing partial compensation idempotency key",
+    "test partial compensation facts cannot be replaced",
+  );
+  const sameKeyReplaceReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(id)||'|'||MIN(amount_tahawy)||'|'||MIN(idempotency_key) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!sameKeyReplaceReadback.includes("1|rpc-decimal-same-key-race-a|50|same-key-race-stable") &&
+      !sameKeyReplaceReadback.includes("1|rpc-decimal-same-key-race-b|50|same-key-race-stable")) {
+    throw new Error("D1 INSERT OR REPLACE changed or removed the immutable same-key race winner: " + sameKeyReplaceReadback);
+  }
+  console.log("[http-rpc-security] disposable D1 rejects INSERT OR REPLACE against an existing partial compensation key and preserves the original row.");
+
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
