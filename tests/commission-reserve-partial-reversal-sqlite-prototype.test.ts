@@ -24,7 +24,7 @@ const schema = `
     source_minor_digits INTEGER NOT NULL CHECK (source_minor_digits BETWEEN 0 AND 4),
     currency_definition_version TEXT NOT NULL CHECK (length(trim(currency_definition_version)) > 0),
     status TEXT NOT NULL CHECK (status IN ('reserved', 'released', 'reversed')),
-    CHECK (consumed_minor + pending_minor <= amount_minor)
+    CHECK (consumed_minor <= amount_minor AND pending_minor <= consumed_minor)
   );
 
   CREATE TABLE reserve_partial_reversals (
@@ -68,7 +68,7 @@ const schema = `
     FROM reserve_partial_reversals prior
     WHERE prior.reserve_id = NEW.reserve_id
   ), 0) + NEW.amount_minor > (
-    SELECT source.amount_minor - source.consumed_minor - source.pending_minor
+    SELECT source.amount_minor - source.consumed_minor
     FROM reserve_sources source
     WHERE source.id = NEW.reserve_id
   )
@@ -205,23 +205,23 @@ describe("disposable minor-unit reserve partial-reversal SQL prototype", () => {
     ]);
   });
 
-  test("caps reversal against net unconsumed reserve after committed and pending reclassification", () => {
-    seedReserve("partly-consumed-reserve", 1000, { consumedMinor: 300, pendingMinor: 200 });
+  test("caps reversal against gross minus all reclassifications, including pending rows", () => {
+    seedReserve("partly-consumed-reserve", 1000, { consumedMinor: 500, pendingMinor: 200 });
     insertReversal("net-available-exact", "partly-consumed-reserve", 500);
 
     expect(() => insertReversal("net-available-over", "partly-consumed-reserve", 1))
       .toThrow(/exceed source amount/);
     expect(db.query(
       "SELECT amount_minor, consumed_minor, pending_minor FROM reserve_sources WHERE id='partly-consumed-reserve'",
-    ).get()).toEqual({ amount_minor: 1000, consumed_minor: 300, pending_minor: 200 });
+    ).get()).toEqual({ amount_minor: 1000, consumed_minor: 500, pending_minor: 200 });
     expect(db.query(
       "SELECT SUM(amount_minor) AS reversed FROM reserve_partial_reversals WHERE reserve_id='partly-consumed-reserve'",
     ).get()).toEqual({ reversed: 500 });
   });
 
-  test("rejects any reversal against a fully consumed or fully pending reserve", () => {
+  test("rejects any reversal against a fully reclassified reserve, including fully pending rows", () => {
     seedReserve("fully-consumed-reserve", 1000, { consumedMinor: 1000 });
-    seedReserve("fully-pending-reserve", 1000, { pendingMinor: 1000 });
+    seedReserve("fully-pending-reserve", 1000, { consumedMinor: 1000, pendingMinor: 1000 });
 
     expect(() => insertReversal("consumed-attempt", "fully-consumed-reserve", 1))
       .toThrow(/exceed source amount/);
@@ -231,8 +231,10 @@ describe("disposable minor-unit reserve partial-reversal SQL prototype", () => {
       .toEqual({ count: 0 });
   });
 
-  test("rejects source consumption totals above the gross reserve", () => {
-    expect(() => seedReserve("over-consumed-reserve", 100, { consumedMinor: 80, pendingMinor: 21 }))
+  test("rejects reclassification totals above gross or pending amounts above total reclassification", () => {
+    expect(() => seedReserve("over-consumed-reserve", 100, { consumedMinor: 101 }))
+      .toThrow();
+    expect(() => seedReserve("pending-over-total", 100, { consumedMinor: 20, pendingMinor: 21 }))
       .toThrow();
   });
 
