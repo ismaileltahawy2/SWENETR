@@ -75,3 +75,8 @@ The earlier audit text saying the stockout episode/restock source was still miss
 | Caller cannot weaken or override the owner-approved age limit | Provider input no longer exposes `maxAgeDays`; freshness helper owns the fixed constant | Type-level API boundary + tests | IMPLEMENTED; CI VERIFICATION PENDING | CBE data remains display-only and non-financial |
 
 Exact four-day age is eligible; fifth-day age is stale. Weekends/public holidays do not extend the threshold. Stale or unsupported quotes require original-price-only fallback.
+
+
+### CBE freshness verification result — exact head 2026-11-08
+
+The owner-approved four-calendar-day policy and exact boundary tests are implemented. CircleCI `ci/circleci: verify` passed on exact code/test head `1c59ac2e7160c52687e375fb75018e1f6d26e492`. This verifies the repository CI suite on that SHA only; no quote serving, cache, storefront conversion, or financial FX path is active.
