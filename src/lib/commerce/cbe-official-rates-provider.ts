@@ -7,6 +7,7 @@ import {
 export const CBE_OFFICIAL_RATES_URL =
   "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates";
 const MAX_RESPONSE_BYTES = 1024 * 1024;
+const MAX_REDIRECTS = 3;
 
 export type CbeOfficialRatesProviderInput = {
   /** Injected fetch keeps transport deterministic in tests and server-only at call sites. */
@@ -115,19 +116,46 @@ export async function fetchCbeOfficialRates(
     fail("invalid_freshness_policy", "An explicit maxAgeDays value from 0 through 30 is required.");
   }
 
-  let response: Response;
-  try {
-    response = await input.fetcher(CBE_OFFICIAL_RATES_URL, {
-      method: "GET",
-      headers: { accept: "text/html" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(12_000),
-    });
-  } catch (error) {
-    fail("fetch_failed", error instanceof Error ? error.message : String(error));
+  let requestUrl = CBE_OFFICIAL_RATES_URL;
+  let response: Response | undefined;
+  let redirected = false;
+  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
+    try {
+      response = await input.fetcher(requestUrl, {
+        method: "GET",
+        headers: { accept: "text/html" },
+        // Inspect redirects before following them; never send a request to an
+        // off-origin Location returned by the official page.
+        redirect: "manual",
+        signal: AbortSignal.timeout(12_000),
+      });
+    } catch (error) {
+      fail("fetch_failed", error instanceof Error ? error.message : String(error));
+    }
+
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    await response.body?.cancel();
+    if (!location) fail("unexpected_origin", "CBE redirect did not include a Location header.");
+    if (redirectCount === MAX_REDIRECTS) {
+      fail("unexpected_origin", "CBE exceeded the permitted same-origin redirect limit.");
+    }
+    let target: URL;
+    try {
+      target = new URL(location, requestUrl);
+    } catch {
+      fail("unexpected_origin", "CBE redirect Location is not a valid URL.");
+    }
+    if (target.protocol !== "https:" || target.hostname !== "www.cbe.org.eg") {
+      fail("unexpected_origin", "CBE redirect attempted to leave the official HTTPS origin.");
+    }
+    requestUrl = target.toString();
+    redirected = true;
   }
 
-  if (!response.ok || response.status !== 200) {
+  if (!response) fail("fetch_failed", "CBE provider did not receive an HTTP response.");
+  if (![301, 302, 303, 307, 308].includes(response.status)
+    && (!response.ok || response.status !== 200)) {
     await response.body?.cancel();
     fail("http_error", "CBE official rates returned HTTP " + response.status + ".");
   }
@@ -181,7 +209,7 @@ export async function fetchCbeOfficialRates(
     sourceUrl: CBE_OFFICIAL_RATES_URL,
     retrievedAt: input.retrievedAt,
     responseSha256,
-    redirected: response.redirected,
+    redirected: redirected || response.redirected,
     snapshot,
   };
 }
