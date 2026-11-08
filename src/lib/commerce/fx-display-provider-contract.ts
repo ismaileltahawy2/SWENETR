@@ -112,12 +112,13 @@ export async function fetchApprovedFxDisplayQuote(
     nowMs: request.nowMs,
     maxAgeMs: request.maxAgeMs,
   })) return null;
-  if (!isFxQuoteFresh({
+  if (!isFxDisplayQuoteFresh({
     asOf: quote.retrievedAt,
-    source: quote.sourceId,
+    sourceId: quote.sourceId,
     nowMs: request.nowMs,
     maxAgeMs: Number.MAX_SAFE_INTEGER,
   })) return null;
+  if (Date.parse(quote.retrievedAt) < Date.parse(quote.publishedAt)) return null;
 
   // The source scale is fixed internally at EGP minor units (2 digits).
   // Target digits come only from the pinned display-precision registry.
