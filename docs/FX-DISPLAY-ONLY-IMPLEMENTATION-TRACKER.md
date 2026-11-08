@@ -387,3 +387,36 @@ Added tests for UTC and numeric-offset instants, stale observations, future time
 **Verification:** CircleCI `ci/circleci: verify` passed on exact code-and-test head `3efbff25c69e0ec15652ce9fb03a039dc3452145`: https://app.circleci.com/workflow/28826e27-8bc2-45bf-b5d5-79028c6e483a/job/d6bf72ba-b982-4adf-95b8-a7d69279301f. No provider or customer-facing quote path was activated.
 
 Additional fail-closed regression coverage: the provider-contract test now iterates every currently listed source candidate and asserts that each one throws at the commercial-rights gate before its adapter's `fetchQuote` function is called. CircleCI passed this expanded test set on exact head `4ac65c54e89ba254f6f9689d023e27e61f593e08`: https://app.circleci.com/workflow/4176ba65-3f78-43ea-a7ef-75cb63ae2cad/job/ab9e68ae-0980-4832-a318-a781b5a01068.
+
+## 2026-11-08 — ExchangeRate.dev candidate rights and coverage review
+
+A new provider candidate was reviewed: **ExchangeRate.dev** (Nusantara Ventures, LLC).
+
+Published terms reviewed on 2026-11-08:
+- The Free plan is $0/month, 5,000 API calls/month, 10 requests/minute, and a 15-minute delay; visible linked credit is required.
+- The provider's terms expressly permit commercial display on the integrator's own website/app on the Free plan only with a visible link reading **“Rates by Exchangerate.dev”** on each page/screen displaying the data.
+- The same terms prohibit reselling, redistributing, sublicensing, or passing raw/derived rates through SWENETR's own API, SDK, feed, file export, or dataset without a separate written agreement. A display-only integration must not expose a SWENETR rate feed or bulk export.
+- Its documentation labels rates indicative and prohibits use for settlement, regulated trading, financial reporting, or as an authoritative source. This candidate could only ever support the separately scoped product-display estimate, never transaction pricing or any financial writer.
+- Its API documentation describes source/effective-time/freshness metadata and a 144-currency catalogue; an Arabic public conversion page visibly lists EGP. This is not yet proof that the exact EGP/USD quote route is available on the intended endpoint or which upstream source supplies EGP.
+
+**Disposition: blocked, not approved.** The free-plan display grant is promising, but the following remain unverified:
+1. A live EGP-base response from the documented API with EGP/USD availability, exact quote direction, source class, effective timestamp, and stale/derived flags.
+2. The provenance and licensing/redistribution rights of the upstream observations used specifically for EGP. The API provider's own display grant does not automatically prove it has all upstream rights needed for that EGP observation.
+3. Whether internal caching for this exact product-display use is permitted, retention limits, and whether a linked credit adjacent to the converted product price satisfies the provider's requirement.
+4. Whether any EGP quote is a direct observation or derived cross; do not silently use a derived quote where the architecture requires a direct source.
+5. Whether the provider's current Free-plan limits and terms remain stable enough for the zero-cost operating policy.
+
+Runtime policy entry added:
+- `exchangerate_dev_free` — `blocked`
+- reason: `egp_upstream_provenance_and_cache_terms_unconfirmed`
+- pinned API origin: `api.exchangerate.dev`
+
+The candidate is included in the exhaustive blocked-provider regression test. No API request, key creation, cache, scheduled job, provider adapter, customer price conversion, or public attribution UI was activated. The user-facing display remains original merchant price only.
+
+Evidence reviewed:
+- Documentation: https://exchangerate.dev/docs
+- API reference and metadata: https://exchangerate.dev/docs/api-reference
+- Free-plan pricing and commercial-use terms: https://exchangerate.dev/pricing
+- Terms of Service (effective 2026-10-08; revised 2026-10-18): https://exchangerate.dev/terms
+- Methodology: https://exchangerate.dev/methodology
+- Public Arabic conversion page listing EGP: https://exchangerate.dev/ar/convert
