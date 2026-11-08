@@ -1073,3 +1073,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The review identifies already-covered TAHAWY immutable choice/reversal, Association terminal-state, V3 legacy-ownership, fulfillment-evidence, settlement conservation, reserve-held, and replay/concurrency invariants. No new test was added because the review did not establish a new code-level gap.
 - Open: hosted D1 isolation/concurrency and production binding state; separately ordered P1 work for registration-tree weighting versioning, referral policy/schema reconciliation, and post-stockout three-entitlement compensation design.
 - V3 remains opt-in/default-off. No reserve release, payout, SWENETR issuance, live-currency movement, production migration, merge, or deployment occurred.
+
+
+## 2026-11-08 — Referral weighting and stockout eligibility evidence reconciliation
+
+- Confirmed the approved registration-tree v2 4:2:1 algorithm and historical v1 1:2:4 algorithm are both implemented as immutable versions. Migration 0161 and its populated SQLite regression preserve old order/allocation/reward/settlement versions and reject stale or mismatched writers.
+- Confirmed stockout episodes, explicit restock events, the owner-scoped idempotent restock server function, and the per-order/per-merchant horizontal eligibility ledger/guards are already connected to the V3 fulfillment batch.
+- Reviewed the Worker RPC harness evidence for concurrent restock replay, changed-payload rejection, cross-owner denial, episode closure, and first/multi-hop horizontal entitlement sequencing. Reviewed SQLite tests for the three-entitlement allowance, fourth ineligible decision, stale concurrency, duplicate replay, and next-episode reset.
+- Updated the financial acceptance matrix and reconciled the two domain audit documents; no runtime code or business policy was changed in this documentation pass.
+- Hosted Cloudflare D1 and production binding state remain unverified. V3 remains default-off; no payout, reserve release, production migration, merge, or deployment occurred.
