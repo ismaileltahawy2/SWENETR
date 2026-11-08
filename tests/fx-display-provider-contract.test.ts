@@ -80,6 +80,10 @@ describe("provider-neutral FX product display contract", () => {
       sourceId: "cbe_official_page",
       async fetchQuote() {
         return {
+          dataClass: "market_daily" as const,
+          isDerived: false,
+          isStale: false,
+          marketSession: "open" as const,
           sourceId: "frankfurter_cbe_provider",
           targetCurrency: "USD",
           sourceName: "Mismatch",
