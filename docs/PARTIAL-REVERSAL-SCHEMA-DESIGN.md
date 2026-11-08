@@ -753,3 +753,10 @@ The current partial-compensation test suites also remain prototypes: the legacy 
 Do not add a terminal-INSERT guard to an old migration that runs before `0150`'s historical `INSERT ... SELECT`; doing so could reject legitimate preserved rows and break upgrade compatibility. If a later additive guard is approved, it must be introduced after all existing table rebuild/backfill migrations, tested against an upgrade fixture containing each legitimate historical status, and distinguish trusted migration copy from ordinary runtime inserts without relying on a caller-controlled flag. The same source-family compensation proof must apply to both first UPDATE and direct INSERT; a generic status-only guard is insufficient.
 
 **Disposition:** static review only. No production migration changed and no tests run locally in this pass. The exact-head CircleCI success is separate evidence and does not validate this new design note or a production reversal implementation.
+
+
+### Follow-up test change — historical terminal status preservation
+
+Extended `tests/transaction-referral-target-migration.test.ts` so the `0150` table-rebuild fixture seeds three Transaction Referral rows before applying the rebuild: one held row, one cancelled row, and one reversed row. The test now asserts that the rebuild preserves the terminal status and exact eligibility snapshot for both historical terminal rows, while retaining the existing scalar target assertion and foreign-key check. This directly exercises the migration compatibility constraint identified above; it does not authorize new runtime terminal inserts or change any production guard.
+
+The test change is committed but has not been executed locally in this pass. CircleCI for the resulting exact head is the required verification.
