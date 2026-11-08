@@ -1,3 +1,4 @@
+import { calculateIndicativeFxDisplayMinorAmount } from "./fx-display-minor-amount";
 import { resolveCbeDisplayPrecision } from "./cbe-display-precision";
 import {
   assertFxDisplaySourceApproved,
@@ -37,8 +38,6 @@ export type FxDisplayQuoteRequest = {
   adapter: FxDisplayProviderAdapter;
   signal?: AbortSignal;
 };
-
-const EGP_SOURCE_MINOR_DIGITS = 2 as const;
 
 export type FxDisplayQuoteResult = {
   targetCurrency: string;
@@ -120,14 +119,15 @@ export async function fetchApprovedFxDisplayQuote(
     maxAgeMs: Number.MAX_SAFE_INTEGER,
   })) return null;
 
-  // EGP source minor units -> EGP major -> target major -> target minor units.
-  // Half-up rounding is presentation-only and uses integer arithmetic throughout.
-  const numerator = request.sourceAmountMinor
-    * quote.rateNumerator
-    * (10n ** BigInt(precision.minorDigits));
-  const denominator = quote.rateDenominator
-    * (10n ** BigInt(EGP_SOURCE_MINOR_DIGITS));
-  const amountMinor = (numerator + denominator / 2n) / denominator;
+  // The source scale is fixed internally at EGP minor units (2 digits).
+  // Target digits come only from the pinned display-precision registry.
+  const amountMinor = calculateIndicativeFxDisplayMinorAmount({
+    sourceAmountMinor: request.sourceAmountMinor,
+    targetMinorDigits: precision.minorDigits,
+    rateNumerator: quote.rateNumerator,
+    rateDenominator: quote.rateDenominator,
+  });
+  if (amountMinor === null) return null;
 
   return {
     targetCurrency: request.targetCurrency,
