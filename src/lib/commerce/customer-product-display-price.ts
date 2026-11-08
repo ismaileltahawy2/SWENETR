@@ -25,7 +25,7 @@ export function addCbeIndicativeDisplayPrices<T extends CustomerProductDisplayPr
   return products.map((product) => {
     if (product.currency !== "EGP"
       || !Number.isSafeInteger(product.price_minor)
-      || product.price_minor < 0
+      || product.price_minor < 1
       || targetCurrency === "EGP") {
       return { ...product };
     }
