@@ -821,3 +821,16 @@ The production reversal writer must not treat every table as the same kind of ea
 | Association pool / commission reserve / commission allocation | Minor-unit pool, reserve bucket, and upstream allocation | Existing reviewed-reconciliation and payout guards | Keep distinct from beneficiary earnings; any correction must conserve the upstream allocation and reserve balance |
 
 The pure `validatePartialLedgerReversal` helper validates decimal arithmetic and currency/precision/version consistency only. Its generic input type does not establish which source family is being reversed, nor prove that the source family has the correct paired projections. The DB writer must add a discriminated source identity and source-specific evidence contract before invoking the arithmetic helper.
+
+
+### Currency provenance hard stop by source family
+
+The reviewed production source schemas store currency codes and family-specific amounts, but do not store the complete immutable source-time tuple required by the generic reversal helper:
+
+- `referral_tree_rewards`: `amount_minor`, `amount_tahawy`, `currency`; no persisted source minor digits or currency-definition release ID.
+- `transaction_referral_rewards`: `amount_minor`, `currency`; no persisted source minor digits or currency-definition release ID.
+- `association_pool_rewards`: `amount_minor`, `currency`; no persisted source minor digits or currency-definition release ID.
+- `association_reward_tahawy`: `amount_tahawy`, `currency`; no persisted source minor digits or currency-definition release ID.
+- `commission_component_accruals`: `amount_tahawy`, `currency`, component/rule identity; no persisted source minor digits or currency-definition release ID.
+
+Therefore the helper's `sourceMinorDigits` and `currencyDefinitionVersion` cannot be populated authoritatively for legacy source rows. Do not infer them from current Intl/ICU metadata or backfill a guessed release. Any production partial-reversal path that needs these fields remains blocked until an approved source-time provenance strategy exists; legacy unknown provenance must remain explicitly unknown/null.
