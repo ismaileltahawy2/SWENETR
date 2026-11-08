@@ -12,6 +12,7 @@ import { isFxQuoteFresh } from "./fx-quote-freshness";
  */
 export type FxDisplayProviderQuote = {
   sourceId: FxDisplaySourceId;
+  targetCurrency: string;
   sourceName: string;
   sourceUrl: string;
   publishedAt: string;
@@ -90,6 +91,7 @@ export async function fetchApprovedFxDisplayQuote(
     signal: request.signal,
   });
   if (!quote || quote.sourceId !== request.adapter.sourceId
+    || quote.targetCurrency !== request.targetCurrency
     || typeof quote.sourceName !== "string" || quote.sourceName.trim() === ""
     || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl)
     || typeof quote.rateNumerator !== "bigint" || quote.rateNumerator <= 0n
@@ -102,8 +104,12 @@ export async function fetchApprovedFxDisplayQuote(
     nowMs: request.nowMs,
     maxAgeMs: request.maxAgeMs,
   })) return null;
-  if (!Number.isFinite(Date.parse(quote.retrievedAt))
-    || Date.parse(quote.retrievedAt) > request.nowMs) return null;
+  if (!isFxQuoteFresh({
+    asOf: quote.retrievedAt,
+    source: quote.sourceId,
+    nowMs: request.nowMs,
+    maxAgeMs: Number.MAX_SAFE_INTEGER,
+  })) return null;
 
   // EGP source minor units -> EGP major -> target major -> target minor units.
   // Half-up rounding is presentation-only and uses integer arithmetic throughout.
