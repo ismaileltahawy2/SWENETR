@@ -704,3 +704,28 @@ The primary commerce server function `updateOrderStatus` was inspected at this b
 - The inspected commerce API contains no production call path that updates the financial source ledgers to `reversed` or `cancelled`. This is a bounded inspection of the primary commerce server function and settlement writer, not a proof that no other module, admin tool, migration, or future caller can do so. The SQL guards remain the direct-SQL authority.
 
 **Disposition:** application call-site cross-check only; no tests executed locally. No order, allocation, reward, reserve, accrual, claim, payout, balance, schema, or runtime code changed.
+
+
+## 2026-11-08 — repository API surface and regression-test matrix
+
+### Bounded application write-surface result
+
+The recursive source tree exposes only two files under `src/lib/api`: `commerce.functions.ts` and `example.functions.ts`. The financial writer modules reviewed (`commission-allocation.ts`, `tahawy-aggregation.ts`, `referral-settlement-writer.ts`, and `referral-settlement-sql.ts`) contain no direct `reversed/cancelled/released/paid/payable/eligible` status assignment or direct UPDATE of the audited financial source tables. The commerce API's relevant financial writes create allocation in `pending`, component accruals in `held`, reserves in held-for-review state, Association reward rows in `held`, and TAHAWY aggregation `claim` entries. Its cancellation endpoint changes the order's separate legacy `commission_status` field only when referral_code exists; it does not update the commission allocation/reward/reserve ledgers.
+
+This narrows the current production application surface: no source-ledger reversal writer was found in the exposed API modules reviewed. It does not certify every script, migration, external operator, direct SQL client, or future API. Database triggers remain the enforcement boundary.
+
+### Regression tests required before a guard-hardening migration
+
+For every source table with a terminal state, add a disposable-D1 test pair for direct INSERT and first UPDATE into each terminal state. Include valid initial states, unknown statuses, no-op same-status updates, and attempts to mutate terminal financial facts. Then test the relevant proof relation:
+
+- Referral Tree: no terminal insert/update without a source-scoped exact compensation fact; same-source full compensation accepted once; partial compensation cannot terminalize; duplicate compensation and wrong-family/wrong-beneficiary facts rejected.
+- Transaction Referral: identical proof requirements, with terminal executor/receiver role and source merchant path preserved; do not infer a Referral Tree proof from a transaction referral allocation.
+- Association TAHAWY: exact source allocation/pool/beneficiary match, claim family and full amount; partial rows remain non-terminal; legacy full reversal remains mutually exclusive with any new partial bridge.
+- Component accrual: terminal transition must reference the authoritative allocation component/source reversal rather than create a second beneficiary compensation. Reject direct terminal INSERT and UPDATE absent that proof; ensure one source reversal cannot be consumed by multiple accrual rows.
+- Association minor-unit pool: preserve the existing stronger 0039 insert/update reconciliation guards and verify no regression.
+- Commission allocation/reserve: retain current fail-closed terminal guards; reserve reclassification evidence must not be accepted as reversal or payout evidence.
+- Cross-cutting: direct SQL and API attempts, exact idempotent replay, same key/different payload conflict, distinct-key cumulative cap race, concurrent first-primary writers, commit-then-lost-ack recovery, audit actor/owner attribution, batch rollback on every statement failure, and full readback of source + compensation + totals.
+
+Test fixture review is also required before adding terminal-INSERT guards: identify historical migrations/backfills that intentionally insert terminal facts and preserve those migration semantics without opening runtime insertion paths. Run the complete Bun suite, lint, adapted checks, disposable Wrangler/D1 tests, and hosted D1 integration suite where available; record exact commit SHA and CI result separately.
+
+**Disposition:** source-tree/API-surface review and test-plan design only. No new migration or writer was implemented; no tests were run locally in this pass. No financial state, ledger, payout, reserve, balance, deployment, or merge changed.
