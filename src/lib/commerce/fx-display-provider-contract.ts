@@ -1,0 +1,129 @@
+import { resolveCbeDisplayPrecision } from "./cbe-display-precision";
+import {
+  assertFxDisplaySourceApproved,
+  type FxDisplaySourceId,
+} from "./fx-display-source-policy";
+import { isFxQuoteFresh } from "./fx-quote-freshness";
+
+/**
+ * Provider-neutral read-only quote contract for product presentation.
+ * Rates are exact positive rational values: target major units per one EGP.
+ * No floating-point rate is accepted by this boundary.
+ */
+export type FxDisplayProviderQuote = {
+  sourceId: FxDisplaySourceId;
+  sourceName: string;
+  sourceUrl: string;
+  publishedAt: string;
+  retrievedAt: string;
+  rateNumerator: bigint;
+  rateDenominator: bigint;
+};
+
+export type FxDisplayProviderAdapter = {
+  readonly sourceId: FxDisplaySourceId;
+  fetchQuote(input: {
+    readonly targetCurrency: string;
+    readonly signal?: AbortSignal;
+  }): Promise<FxDisplayProviderQuote | null>;
+};
+
+export type FxDisplayQuoteRequest = {
+  targetCurrency: string;
+  sourceAmountMinor: bigint;
+  sourceMinorDigits: number;
+  nowMs: number;
+  maxAgeMs: number;
+  adapter: FxDisplayProviderAdapter;
+  signal?: AbortSignal;
+};
+
+export type FxDisplayQuoteResult = {
+  targetCurrency: string;
+  amountMinor: bigint;
+  targetMinorDigits: number;
+  sourceId: FxDisplaySourceId;
+  sourceName: string;
+  sourceUrl: string;
+  publishedAt: string;
+  retrievedAt: string;
+  rateNumerator: bigint;
+  rateDenominator: bigint;
+};
+
+function validHttpsSourceUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:"
+      && url.username === ""
+      && url.password === ""
+      && url.port === "";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolves a read-only indicative amount. Commercial source approval is checked
+ * before invoking the adapter, so blocked providers cannot make network calls.
+ * This contract is not imported by financial writers and never persists a quote.
+ */
+export async function fetchApprovedFxDisplayQuote(
+  request: FxDisplayQuoteRequest,
+): Promise<FxDisplayQuoteResult | null> {
+  if (!request || typeof request !== "object") return null;
+  const precision = resolveCbeDisplayPrecision(request.targetCurrency);
+  if (!precision) return null;
+  if (typeof request.sourceAmountMinor !== "bigint" || request.sourceAmountMinor < 0n) return null;
+  if (!Number.isSafeInteger(request.sourceMinorDigits) || request.sourceMinorDigits < 0
+    || request.sourceMinorDigits > 6) return null;
+  if (!Number.isSafeInteger(request.nowMs) || request.nowMs < 0
+    || !Number.isSafeInteger(request.maxAgeMs) || request.maxAgeMs <= 0) return null;
+  if (!request.adapter || typeof request.adapter.fetchQuote !== "function"
+    || request.adapter.sourceId == null) return null;
+
+  // Throws for blocked/unknown providers before fetchQuote is called.
+  assertFxDisplaySourceApproved(request.adapter.sourceId);
+
+  const quote = await request.adapter.fetchQuote({
+    targetCurrency: request.targetCurrency,
+    signal: request.signal,
+  });
+  if (!quote || quote.sourceId !== request.adapter.sourceId
+    || typeof quote.sourceName !== "string" || quote.sourceName.trim() === ""
+    || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl)
+    || typeof quote.rateNumerator !== "bigint" || quote.rateNumerator <= 0n
+    || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) {
+    return null;
+  }
+  if (!isFxQuoteFresh({
+    asOf: quote.publishedAt,
+    source: quote.sourceId,
+    nowMs: request.nowMs,
+    maxAgeMs: request.maxAgeMs,
+  })) return null;
+  if (!Number.isFinite(Date.parse(quote.retrievedAt))
+    || Date.parse(quote.retrievedAt) > request.nowMs) return null;
+
+  // EGP source minor units -> EGP major -> target major -> target minor units.
+  // Half-up rounding is presentation-only and uses integer arithmetic throughout.
+  const numerator = request.sourceAmountMinor
+    * quote.rateNumerator
+    * (10n ** BigInt(precision.minorDigits));
+  const denominator = quote.rateDenominator
+    * (10n ** BigInt(request.sourceMinorDigits));
+  const amountMinor = (numerator + denominator / 2n) / denominator;
+
+  return {
+    targetCurrency: request.targetCurrency,
+    amountMinor,
+    targetMinorDigits: precision.minorDigits,
+    sourceId: quote.sourceId,
+    sourceName: quote.sourceName,
+    sourceUrl: quote.sourceUrl,
+    publishedAt: quote.publishedAt,
+    retrievedAt: quote.retrievedAt,
+    rateNumerator: quote.rateNumerator,
+    rateDenominator: quote.rateDenominator,
+  };
+}
