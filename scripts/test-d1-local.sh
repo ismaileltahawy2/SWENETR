@@ -291,7 +291,7 @@ printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'NEW.allocation_id' || {
 
 # V3 TAHAWY aggregation integration smoke checks. The full behavioral cases live
 # in Bun SQLite tests; this local D1 check confirms Wrangler actually applied
-# migrations 0171-0178 and installed their production SQL objects.
+# migrations 0171-0179 and installed their production SQL objects.
 for TABLE in tahawy_aggregation_book_entries commission_referral_v3_settlements commission_referral_v3_settlement_lines commission_referral_v3_tahawy_holds commission_referral_v3_tahawy_hold_lines commission_reserves; do
   V3_TAHAWY_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\\n' "$V3_TAHAWY_TABLE_CHECK"
@@ -380,6 +380,16 @@ printf '%s' "$V3_REVERSAL_TRIGGER_SQL" | grep -Fq 'original.choice_confirmed_at 
   echo "D1 smoke check failed: TAHAWY reversal does not preserve the original choice-confirmation timestamp" >&2
   exit 1
 }
+
+
+V3_TAHAWY_CLAIM_HOLD_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
+printf '%s\\n' "$V3_TAHAWY_CLAIM_HOLD_SQL"
+for REQUIRED_SQL in 'commission_referral_v3_tahawy_holds' 'commission_referral_v3_tahawy_hold_lines' "h.status='held'" 'source_mechanism_tahawy'; do
+  printf '%s' "$V3_TAHAWY_CLAIM_HOLD_SQL" | grep -Fq "$REQUIRED_SQL" || {
+    echo "D1 smoke check failed: TAHAWY aggregation claim does not require its independent hold ($REQUIRED_SQL)" >&2
+    exit 1
+  }
+done
 
 V3_RESERVE_CONSERVATION_SQL="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_v3_aggregation_reserve_conservation';")"
 printf '%s\\n' "$V3_RESERVE_CONSERVATION_SQL"
