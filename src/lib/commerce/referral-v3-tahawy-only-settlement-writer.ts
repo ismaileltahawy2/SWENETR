@@ -62,6 +62,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
   },
 ): Promise<{ ok: true; repeated: boolean; settlementId: string; lineCount: number; transferCount: number }
   | { ok: false; reason: "settlement_unverified" }> {
+  let readBack: (() => Promise<{ lines: PersistedLine[]; transfers: PersistedTransfer[] } | null>) | undefined;
   try {
     if (![input.enrollmentId,input.evidenceSnapshotId,input.holdId,input.allocationId,input.orderId,
       input.policyVersion,input.currency].every(clean)
@@ -152,7 +153,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
       plan_json: planJson, plan_sha256: planSha256, idempotency_key: settlementId,
     };
 
-    const readBack = async () => {
+    readBack = async () => {
       const headers = await db.prepare(`
         SELECT id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
           currency,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,
@@ -224,6 +225,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
     try {
       // A D1 batch may commit while its acknowledgement is lost. Recover only
       // from the exact immutable header, plan digest, lines, and transfers.
+      if (!readBack) return {ok:false,reason:"settlement_unverified"};
       const committed = await readBack();
       return committed
         ? {ok:true,repeated:true,settlementId,lineCount:committed.lines.length,transferCount:committed.transfers.length}
