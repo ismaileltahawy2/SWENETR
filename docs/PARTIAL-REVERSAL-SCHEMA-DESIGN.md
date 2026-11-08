@@ -918,3 +918,15 @@ Additional constraints confirmed from the inspected SQL:
 **Sequencing decision (engineering scope, not a business-policy change):** keep the generic partial-reversal validator and disposable prototype isolated. Do not add a production generic table or writer yet. The next implementable design unit is a source-family contract for Referral-tree only, because its source identity is explicit in 0072 and its terminal guard is defined in 0079. Association and Transaction Referral remain separate follow-on contracts with paired/multi-row requirements. Even Referral-tree production work remains blocked until currency-definition provenance and authorization/atomic-writer contracts are closed.
 
 Static migration review only; no production schema, status, ledger, payout, reserve, deployment, or money movement changed.
+
+
+## Source-family sequencing reconciliation — 2026-11-08
+
+The earlier generic implementation-order sentence naming commission reserves first and the later source-family audit naming Referral Tree as the narrowest reward candidate describe different scopes and must not be read as competing authorization:
+
+- **First bounded minor-unit prototype candidate:** `commission_reserves` remains the preferred first Worker/D1 harness exercise. Its source amount already has safe-integer guards and immutable allocation/bucket identity. This is a test-only candidate, not a production reversal schema or writer.
+- **Referral Tree:** it remains the narrowest beneficiary-reward family for a later source-specific design, but is not currently the first executable candidate: its rows lack immutable currency-definition provenance and its TAHAWY claim descendants intersect the legacy `0072/0079` full-reversal contract. Do not describe it as ready for production implementation.
+- **Current hard stop for both:** the product → order → allocation → reserve chain does not yet persist an owner-approved immutable currency-definition release. Therefore no production reserve or reward reversal table/writer can be added. The prototype must use isolated synthetic fixtures and cannot imply eligibility of historical production rows.
+- **Immediate next proof:** extend only the disposable Worker/local-D1 harness for a reserve-shaped source fixture; verify direct-SQL source/context/storage-class guards, exact cap and one-unit-over, same-key exact replay versus changed-payload conflict, distinct-key concurrent over-cap behavior, and injected commit/ack-loss readback. Do not add a production migration or source status transition.
+
+This reconciliation resolves sequencing language only. It does not activate a currency release, approve source eligibility, alter commission policy, or authorize any financial operation.
