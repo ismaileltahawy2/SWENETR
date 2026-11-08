@@ -4643,3 +4643,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Added provider tests for same-host redirects, off-host rejection, HTTP/content-type/encoding/size failures, parser failures, stale data, required caller-supplied timestamp/freshness policy, and response attribution.
 - [x] CircleCI passed on exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`.
 - [ ] No freshness threshold/weekend/holiday rule has been selected. No cache, quote endpoint, preference storage, product conversion, or storefront integration is active. No financial FX path is enabled.
+
+
+### CBE buy/sell direction selector — 2026-11-08
+
+- [x] Encoded the approved EGP-pair display direction: foreign→EGP uses CBE buy; EGP→foreign uses CBE sell.
+- [x] Preserved quote units (including JPY per 100 units); helper does not calculate amounts or support foreign-to-foreign cross rates.
+- [x] CircleCI passed on exact code/test head `f2c4ab8626266bc987ed8d5a93d410ecabd53617`.
