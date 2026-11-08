@@ -4395,3 +4395,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Partial-reversal prototype idempotency provenance regression (2026-11-08): added source-scoped same-key conflict cases for changed currency, minor-digit precision, and currency-definition version, plus a cross-source case proving the same textual key is independently reusable for a distinct source. Test commit `dfa79a3eaea6d02c67c23d65ced0c2b06344f20f` has exact-head CircleCI `ci/circleci: verify = success`; prototype design note updated in `docs/TAHAWY-PARTIAL-REVERSAL-DECIMAL-GUARD-PROTOTYPE.md`. Evidence is limited to the synthetic SQLite schema; it does not prove production persistence or D1/Worker concurrency. No production schema/writer, source status, payout, reserve release, deployment, or merge changed.
+
+
+- Partial-reversal prototype idempotency-key bounds (2026-11-08): constrained the synthetic SQLite prototype to reject empty, space-padded, and over-200-character idempotency keys, with a regression asserting no row is inserted for invalid values. Test commit `d4fd8743295c663a20f3f7729f7a55b77987d037` has exact-head CircleCI `ci/circleci: verify = success`; prototype documentation updated. Scope remains isolated SQLite only; production key contract and D1/Worker behavior remain unimplemented and unverified.
