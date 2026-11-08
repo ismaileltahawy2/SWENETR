@@ -1121,3 +1121,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added focused tests for normal and JPY-100 quotes, rounding, zero input, pair mismatch and invalid inputs.
 - No quote fetch/cache, display-currency preference, UI, precision-source activation or financial write path was added. EGP-only commerce remains unchanged.
 - Exact-head CircleCI for the new code/test commit is pending.
+
+
+## 2026-11-08 — Direct CBE display quote resolver added
+
+- Added a pure resolver that accepts only validated CBE Official Exchange Rates observations and produces direct EGP→foreign indicative quotes using the bank Sell side.
+- Preserves source, series, date, retrieval timestamp, digest, quote units and four-day freshness evidence; unsupported, stale or malformed observations fail closed.
+- Added focused tests for USD, JPY per 100, unsupported pairs, identity, stale data and tampered evidence.
+- No fetch/cache/API/preference/UI integration or financial data path was connected. Exact-head CI is pending.
