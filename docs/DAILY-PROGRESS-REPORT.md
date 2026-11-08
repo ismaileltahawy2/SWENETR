@@ -1082,3 +1082,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Reviewed the Worker RPC harness evidence for concurrent restock replay, changed-payload rejection, cross-owner denial, episode closure, and first/multi-hop horizontal entitlement sequencing. Reviewed SQLite tests for the three-entitlement allowance, fourth ineligible decision, stale concurrency, duplicate replay, and next-episode reset.
 - Updated the financial acceptance matrix and reconciled the two domain audit documents; no runtime code or business policy was changed in this documentation pass.
 - Hosted Cloudflare D1 and production binding state remain unverified. V3 remains default-off; no payout, reserve release, production migration, merge, or deployment occurred.
+
+
+## 2026-11-08 — Referral settlement design/schema reconciliation
+
+- Corrected stale design-only status labels in the referral settlement design and V3 persistence/schema documents. Historical checkpoints were retained but explicitly superseded by current implementation checkpoints.
+- Confirmed current branch contains V3 enrollment/evidence, settlement plan/transfer/line persistence, legacy V2 writer exclusion, TAHAWY held aggregation/claim paths, and local Worker RPC integration behind a test-only opt-in binding.
+- No runtime code or financial policy changed in this documentation pass. Hosted Cloudflare D1 and deployed configuration remain unverified; V3 remains non-live and default-off.
