@@ -251,3 +251,18 @@ The helper is not wired to a provider fetch, quote cache, account preference, AP
 Added `src/lib/commerce/cbe-egp-display-quote.ts` as a pure resolver from a validated CBE observation to a direct EGP→foreign indicative quote. It accepts only the official CBE source/series, exact source URL, valid digest and retrieval timestamp, current four-day freshness, and an exact currency row. It selects the CBE Sell side, preserves the published quote units, and returns source/publication/retrieval provenance. It returns no quote for EGP identity or unsupported direct pairs and rejects stale or malformed/tampered evidence.
 
 The resolver does not fetch, cache, persist, format, or serve quotes; it does not construct inverse/cross rates or touch financial data. It is not connected to an account preference, API endpoint, or storefront.
+
+## 2026-11-08 — Owner-approved CLDR 49 presentation precision boundary implemented
+
+The owner approved a strict separation: SIX/ISO 4217 remains the financial/accounting precision authority; CLDR 49 is used only for localized indicative display formatting. Customer-facing display-quote eligibility remains limited to the exact 18 currencies published directly by the CBE parser. No inverse/cross rates or additional currencies are enabled.
+
+Implemented on this branch:
+
+- Added `cbe-display-precision.ts` with the CLDR 49 normal `_digits` values for exactly the 18 CBE-supported currencies, pinned to JSON blob `3f66e0733c578ddea370fdcd2829263f31b40dfc`.
+- Added `resolveCbeDisplayPrecision`, which returns a presentation-only precision tuple and fails closed for EGP identity, malformed codes and all currencies outside the CBE 18-code allowlist.
+- Added `calculateCbeEgpToForeignDisplayAmount`, which resolves the precision internally; callers cannot supply or override target digits. It delegates to the existing integer-only, CBE Sell-side display arithmetic and preserves quote denomination, including JPY per 100.
+- Added focused tests for all 18 precision values, exact allowlist coverage, pinned provenance, unsupported-code rejection, USD/JPY arithmetic and no caller-supplied precision.
+
+This is a pure isolated primitive only. It is not connected to account preference, API, cache, product storefront, checkout, product/order currency support, or any financial writer. SIX-derived financial precision, EGP-only transaction guards, commissions, ledgers, reserves, wallets, settlement and payout behavior are unchanged. No source data was imported as a full registry and no schema was changed.
+
+**Verification pending:** exact-head CircleCI and type/lint checks must pass before this implementation is marked verified.
