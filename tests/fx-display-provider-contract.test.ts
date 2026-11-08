@@ -42,12 +42,13 @@ describe("provider-neutral FX product display contract", () => {
     expect(calls).toBe(0);
   });
 
-  test("contract rejects a provider quote whose source id differs from the adapter", async () => {
+  test("keeps the commercial rights gate ahead of all quote validation", async () => {
     const adapter: FxDisplayProviderAdapter = {
       sourceId: "cbe_official_page",
       async fetchQuote() {
         return {
           sourceId: "frankfurter_cbe_provider",
+          targetCurrency: "USD",
           sourceName: "Mismatch",
           sourceUrl: "https://example.test/rates",
           publishedAt: "2026-11-08T07:59:00.000Z",
@@ -64,6 +65,7 @@ describe("provider-neutral FX product display contract", () => {
   test("documents exact quote shape without allowing floating point rates", () => {
     const valid: FxDisplayProviderQuote = {
       sourceId: "cbe_official_page",
+      targetCurrency: "USD",
       sourceName: "Official source",
       sourceUrl: "https://example.test/rates",
       publishedAt: "2026-11-08T07:59:00.000Z",
