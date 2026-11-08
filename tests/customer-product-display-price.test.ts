@@ -55,6 +55,12 @@ describe("customer product display price enrichment", () => {
     expect(unsupported).toEqual(products[1]);
   });
 
+  test("omits display amount for zero-value source products", async () => {
+    const product = { id: "p-zero", price_minor: 0, currency: "EGP" };
+    const [result] = addCbeIndicativeDisplayPrices([product], "USD", await observation());
+    expect(result).toEqual(product);
+  });
+
   test("omits display amount for unsafe source amounts", async () => {
     const product = { id: "p5", price_minor: Number.MAX_SAFE_INTEGER + 1, currency: "EGP" };
     const [result] = addCbeIndicativeDisplayPrices([product], "USD", await observation());
