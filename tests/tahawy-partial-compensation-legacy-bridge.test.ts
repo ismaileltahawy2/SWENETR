@@ -135,6 +135,15 @@ const bridgePrototype = `
   CREATE TRIGGER trg_bridge_partial_claim_source_guard
   BEFORE INSERT ON tahawy_claim_partial_compensations
   WHEN NOT EXISTS (
+    -- An exact retry is a read/reconciliation of an already committed fact.
+    -- It must remain idempotent even after the source reaches its terminal state.
+    SELECT 1
+    FROM tahawy_claim_partial_compensations prior
+    WHERE prior.claim_entry_id = NEW.claim_entry_id
+      AND prior.idempotency_key = NEW.idempotency_key
+      AND prior.amount_tahawy = NEW.amount_tahawy
+  )
+  AND NOT EXISTS (
     SELECT 1
     FROM tahawy_aggregation_book_entries claim
     JOIN referral_tree_rewards source
@@ -514,7 +523,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exceeds original claim amount/);
   });
 
-  test("same-key exact replay remains idempotent before and after the cumulative cap is reached", () => {
+  test("same-key exact replay remains idempotent before and after cap and terminal transition", () => {
     insertClaim();
     insertPartial("partial-original", "claim-1", "600", "stable-key");
     replayPartial("partial-replay", "claim-1", "600", "stable-key");
@@ -526,10 +535,15 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     expect(db.query("SELECT amount_tahawy FROM tahawy_claim_partial_compensation_totals WHERE claim_entry_id = 'claim-1'").get())
       .toEqual({ amount_tahawy: "1000" });
 
-    // Replaying either committed key after the source cap is fully consumed
-    // must still resolve to the existing immutable fact, not run the cap twice.
+    // Exact retries after the cap is reached must not append or consume twice.
     replayPartial("partial-original-after-cap", "claim-1", "600", "stable-key");
     replayPartial("partial-final-after-cap", "claim-1", "400", "final-key");
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 2 });
+
+    // The committed terminal transition must not make an exact retry look new.
+    db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run();
+    replayPartial("partial-final-after-terminal", "claim-1", "400", "final-key");
     expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
       .toEqual({ count: 2 });
 
