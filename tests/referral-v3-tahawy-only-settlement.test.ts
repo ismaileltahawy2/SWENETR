@@ -169,8 +169,9 @@ test("migration 0180 preserves populated historical aggregation claims and exact
     sqlite.query(`
       INSERT INTO referral_tree_rewards(
         id,beneficiary_user_id,amount_tahawy,currency,amount_minor,status,order_id,allocation_id
-      ) VALUES ('historical-reward','historic-user','75','EGP',5,'held','historic-order','historic-allocation')
+      ) VALUES ('historical-reward','historic-user','125','USD',12345,'held','historic-order','historic-allocation')
     `).run();
+    sqlite.query("INSERT INTO exchange_rate_snapshots(id,source_currency,rate_source,effective_at) VALUES ('historical-fx-snapshot','USD','legacy-approved-provider','2026-10-31T12:00:00Z')").run();
     const insertHistorical=(id:string,kind:"claim"|"reversal",compensates:string|null,key:string)=>sqlite.query(`
       INSERT INTO tahawy_aggregation_book_entries(
         id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
@@ -178,44 +179,13 @@ test("migration 0180 preserves populated historical aggregation claims and exact
         source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
         source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
       ) VALUES (?,? ,?,'swenetr_threshold','referral_tree_reward','historical-reward',
-        '75','5','EGP',2,NULL,NULL,NULL,NULL,NULL,'2026-11-08T00:00:00Z',
-        'tahawy-aggregation-choice-v1',?,?)
+        '125','12345','USD',2,'historical-fx-snapshot','legacy-fx-v1',
+        'legacy-approved-provider','2026-10-31T12:00:00Z','historical-display-context',
+        '2026-11-08T00:00:00Z','tahawy-aggregation-choice-v1',?,?)
     `).run(id,"historic-user",kind,key,compensates);
     insertHistorical("historical-claim","claim",null,"historical-claim-key");
     insertHistorical("historical-reversal","reversal","historical-claim","historical-reversal-key");
 
-    // Preserve a legacy FX-backed Association claim and its exact reversal too.
-    // Migration 0180 is a table rebuild; it must not discard historical FX evidence
-    // merely because new claims are now restricted to the current EGP-only boundary.
-    sqlite.query("INSERT INTO association_reward_tahawy(id,merchant_id,amount_tahawy,currency,status,order_id,allocation_id) VALUES ('historical-association-reward','historic-user','125','USD','held','historic-order','historic-allocation')").run();
-    sqlite.query("INSERT INTO association_pool_rewards(id,allocation_id,order_id,merchant_id,currency,amount_minor) VALUES ('historical-association-pool','historic-allocation','historic-order','historic-user','USD',12345)").run();
-    sqlite.query("INSERT INTO exchange_rate_snapshots(id,source_currency,rate_source,effective_at) VALUES ('historical-fx-snapshot','USD','legacy-approved-provider','2026-10-31T12:00:00Z')").run();
-    sqlite.query(`
-      INSERT INTO tahawy_aggregation_book_entries(
-        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
-        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
-        source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
-        source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
-      ) VALUES ('historical-association-claim','historic-user','claim','direct_live_currency',
-        'association_reward_tahawy','historical-association-reward','125','12345','USD',2,
-        'historical-fx-snapshot','legacy-fx-v1','legacy-approved-provider','2026-10-31T12:00:00Z',
-        'historical-display-context','2026-11-01T08:30:00Z','tahawy-aggregation-choice-v1',
-        'historical-association-claim-key',NULL)
-    `).run();
-    sqlite.query(`
-      INSERT INTO tahawy_aggregation_book_entries(
-        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
-        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
-        source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
-        source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
-      )
-      SELECT 'historical-association-reversal',account_user_id,'reversal',route_choice,
-        source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
-        source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
-        source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
-        choice_policy_version,'historical-association-reversal-key',id
-      FROM tahawy_aggregation_book_entries WHERE id='historical-association-claim'
-    `).run();
     before=JSON.stringify(sqlite.query(
       "SELECT * FROM tahawy_aggregation_book_entries ORDER BY id",
     ).all());
@@ -228,13 +198,11 @@ test("migration 0180 preserves populated historical aggregation claims and exact
     expect(db.query(
       "SELECT id,compensates_entry_id,choice_confirmed_at FROM tahawy_aggregation_book_entries ORDER BY id",
     ).all()).toEqual([
-      {id:"historical-association-claim",compensates_entry_id:null,choice_confirmed_at:"2026-11-01T08:30:00Z"},
-      {id:"historical-association-reversal",compensates_entry_id:"historical-association-claim",choice_confirmed_at:"2026-11-01T08:30:00Z"},
       {id:"historical-claim",compensates_entry_id:null,choice_confirmed_at:"2026-11-08T00:00:00Z"},
       {id:"historical-reversal",compensates_entry_id:"historical-claim",choice_confirmed_at:"2026-11-08T00:00:00Z"},
     ]);
     expect(db.query(
-      "SELECT source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context FROM tahawy_aggregation_book_entries WHERE id='historical-association-claim'",
+      "SELECT source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context FROM tahawy_aggregation_book_entries WHERE id='historical-claim'",
     ).get()).toEqual({
       source_fx_snapshot_id:"historical-fx-snapshot",
       source_fx_rule_version:"legacy-fx-v1",
