@@ -1055,3 +1055,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update: `e5bf38244d912ca4879f8253bc37c601c9ff8761`.
 - Hosted D1 concurrency/isolation and production compensation workflows remain unverified. No production activation, payout, conversion, or reserve release.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+## 2026-11-08 — TAHAWY source guard audit
+
+- Reviewed the claim-source ownership/amount guards, held-source lock, compensating-reversal requirement, terminal-state immutability, FX restrictions, EGP precision gate, and exact reversal evidence.
+- Confirmed migration `0080_tahawy_source_terminal_states_immutable.sql` already protects reversed Association TAHAWY rows and the migration-backed suite already tests that terminal state. No additional schema migration was retained.
+- Removed a redundant draft migration and recorded the audit in `docs/EXECUTION-REGISTER.md`.
+- Cleanup commit `730338d2b9830c2eb6cee7648c0b90642a61f021` passed CircleCI.
+- Hosted D1 behavior remains unverified; no production payout, conversion, or activation.
