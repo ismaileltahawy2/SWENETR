@@ -14,7 +14,6 @@ export type FxDisplaySourcePolicy = {
   id: FxDisplaySourceId;
   status: "blocked" | "approved";
   reason:
-    | "commercial_reuse_not_confirmed"
     | "upstream_provider_terms_apply"
     | "blended_egp_provenance_rights_unconfirmed"
     | "non_commercial_data_license"
@@ -30,8 +29,8 @@ export type FxDisplaySourcePolicy = {
 
 /**
  * Runtime allowlist for commercial display-source activation.
- * Keep every source blocked until a reviewed, explicit commercial-use grant
- * and attribution/storage conditions are recorded in the architecture docs.
+ * Keep each source blocked unless an explicit provider grant or owner-approved
+ * narrowly scoped risk decision is recorded with its attribution/storage limits.
  * An open-source client/SDK license does not clear the underlying rate data.
  */
 export const FX_DISPLAY_SOURCE_POLICIES: Readonly<Record<FxDisplaySourceId, FxDisplaySourcePolicy>> =
