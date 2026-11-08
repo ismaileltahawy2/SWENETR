@@ -93,6 +93,15 @@ describe("parseCbeOfficialRatesPage", () => {
     expectParseError(fixture.replace("53.8726", "54.1120"), "invalid_buy_sell_order");
   });
 
+  test("decodes valid decimal and hexadecimal numeric HTML entities in currency labels", () => {
+    const html = fixture
+      .replace("<td>US Dollar</td>", "<td>US&#32;Dollar</td>")
+      .replace("<td>Euro</td>", "<td>&#x45;uro</td>");
+    const snapshot = parseCbeOfficialRatesPage(html);
+    expect(snapshot.rates[0].currencyCode).toBe("USD");
+    expect(snapshot.rates[1].currencyCode).toBe("EUR");
+  });
+
   test("rejects invalid numeric HTML entities without leaking Unicode RangeErrors", () => {
     expectParseError(
       fixture.replace("<td>US Dollar</td>", "<td>US Dollar&#x110000;</td>"),
