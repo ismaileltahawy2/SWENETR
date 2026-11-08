@@ -4663,5 +4663,5 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 
 - [x] Added deterministic coverage for relative same-origin `Location` resolution against the current request URL.
 - [x] Added a redirect-limit regression proving the provider stops after four redirect responses and does not issue a fifth request (configured maximum: three followed redirects).
-- [ ] CircleCI `ci/circleci: verify` is pending for test commit `27198371a3f988efa06c20f8dadc4cf8927ef041`; do not mark these tests verified until the exact run completes successfully.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `27198371a3f988efa06c20f8dadc4cf8927ef041` (workflow `09955b46-0394-4742-a32f-8a4703b9ccf8`, job `696f04bc-b297-43a9-b33b-314b66b44908`).
 - [ ] The CBE freshness threshold/weekend/holiday policy remains unselected. Provider remains read-only and disconnected from product pricing, checkout, order snapshots, and financial ledgers.
