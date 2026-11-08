@@ -869,3 +869,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Verification boundary:** full configured Bun suite, local Wrangler D1 migration/smoke checks, and local Worker RPC security harness passed in CircleCI. This does not prove hosted D1 concurrency/isolation, production-generated Worker configuration, or legal/accounting readiness.
 - **Still blocked:** hosted D1 concurrency/isolation, production binding default-off inspection, populated-history migration/replay/rollback rehearsal, and explicit release approval. V3 remains opt-in; V2 remains default. No payout, FX conversion, live-currency movement, reserve release, SWENETR issuance, merge, or deployment.
 - **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
+
+
+## 2026-11-08 — historical TAHAWY migration preservation extended
+
+- Extended the populated migration fixture for the TAHAWY aggregation book rebuild. The fixture now seeds a legacy non-EGP referral claim plus its exact reversal and a populated historical FX snapshot before the later migrations execute.
+- The regression compares the complete historical book rows before/after migrations 0171, 0175, 0177, 0179 and 0180; checks FX snapshot/rule/provider/effective-time/context preservation, reversal linkage and confirmation timestamp, and `PRAGMA foreign_key_check`.
+- Exact test commit `97f901fd35dff568c0979399906f0d90e3f50969`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/f47026ee-23b5-4882-89db-2d107c720f12/job/c2886b3c-c322-465d-a2e8-ae807629e40a.
+- The first fixture iteration failed because the Association source was missing its matching source-pool amount record; that approach was replaced with a simpler historical referral source fixture. The final test head passed.
+- Evidence remains synthetic populated SQLite and CI only, not hosted/production D1 or rollback rehearsal.
+- **Hours:** no measured elapsed-hours figure available; historical 312-hour baseline unchanged.
