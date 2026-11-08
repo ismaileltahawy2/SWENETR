@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { FX_DISPLAY_SOURCE_POLICIES } from "../src/lib/commerce/fx-display-source-policy";
 import {
   fetchApprovedFxDisplayQuote,
   type FxDisplayProviderAdapter,
@@ -26,6 +27,22 @@ describe("provider-neutral FX product display contract", () => {
     await expect(fetchApprovedFxDisplayQuote(request)).rejects.toThrow(
       "FX display source is not approved for commercial activation",
     );
+  });
+
+
+  test("never invokes any currently blocked candidate adapter", async () => {
+    for (const sourceId of Object.keys(FX_DISPLAY_SOURCE_POLICIES) as Array<keyof typeof FX_DISPLAY_SOURCE_POLICIES>) {
+      let calls = 0;
+      const adapter: FxDisplayProviderAdapter = {
+        sourceId,
+        async fetchQuote() {
+          calls += 1;
+          return null;
+        },
+      };
+      await expect(fetchApprovedFxDisplayQuote({ ...request, adapter })).rejects.toThrow(RangeError);
+      expect(calls).toBe(0);
+    }
   });
 
   test("rejects unsupported targets and malformed amount inputs without fetching", async () => {
