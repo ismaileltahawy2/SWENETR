@@ -1432,3 +1432,6 @@ Regression coverage now includes the pure enrichment helper (original-price immu
 
 
 **Exact-head verification — CBE request quota guard:** CircleCI `ci/circleci: verify` passed on `a990b3612911ccc56a5440c60e9e24fae64ad615`: https://app.circleci.com/workflow/003c0421-08a5-4c64-bc6f-e8f04f35825c/job/fadf9c83-e068-4205-9de1-86200a2e7f83. The product-list handler now skips the CBE request unless at least one EGP product has a non-negative safe-integer minor-unit price; this avoids consuming the provider's request budget for irrelevant catalogs. The regression asserts this guard. The prior customer-only, no-store, one-fetch, no-persistence behavior is unchanged.
+
+
+**Account-settings localization correction:** The account settings page now treats an unset saved-language key consistently with its initial Arabic default when reporting a load failure; an explicit saved English selection still receives English copy. No preference or currency behavior changed. Exact-head CircleCI passed on `80571e879ce68e42c186a08644615eb88cc5f1d7`: https://app.circleci.com/workflow/93325e5c-b7eb-4d9c-a8f2-b3f44f2629f8/job/082d0c75-6450-4f73-a06d-7af3c8fca796.
