@@ -2363,3 +2363,35 @@ Additional exact-head source review found three further contract boundaries:
 **TAHAWY acceptance extension:** include same currency + same digits + different release IDs as a rejected cross-context aggregation case; include source/target release mismatch and absent-release tests for TAHAWY FX quote replay; verify legacy unknown-release balances remain separately visible and are not converted/combined by implicit current metadata.
 
 This pass is source inspection and documentation only. No arithmetic helper, writer, migration, ledger, balance, or test was changed or executed.
+
+
+## 2026-11-08 — exact FX writer, database guard, and regression-boundary audit
+
+**Exact source scope:** `currency-conversion-writer.ts`, `currency-conversion-idempotency.ts`, `currency-minor-units.ts`, migrations 0018, 0022, 0023, 0052, 0073, 0074, and the FX writer/SQLite tests on the current branch head.
+
+### Current writer contract, confirmed
+
+- `persistCurrencyConversion` is intentionally limited to `reporting` and `comparison`; both the TypeScript/API boundary and migration 0052's direct-SQL trigger reject `settlement`. Keep this two-layer block intact.
+- The writer loads the referenced immutable `exchange_rate_snapshots` row and verifies the conversion's source/target currencies and arithmetic against the exact snapshot. Migration 0018 also binds the conversion's currency codes to that snapshot.
+- The conversion writer resolves source and target minor digits through `getCurrencyMinorDigits`, which uses runtime `Intl.NumberFormat` metadata, and rejects caller-supplied digits that differ. It then persists digits and the arithmetic rule version, but neither the conversion row nor the rate snapshot carries a currency-definition release ID.
+- The immutable conversion readback/retry identity compares the stored amounts, currencies, digits, rounding rule, conversion rule version, purpose, reference, and rate snapshot identity. Because release IDs are absent from the schema/payload/readback, two currency-definition releases with the same code and exponent cannot be distinguished by an exact replay.
+- Migration 0018 enforces immutable rate/conversion rows, rate-pair currency equality, code shape, digits range, and same-currency identity constraints. Migrations 0022/0023/0073 add duplicate/canonical identity and supported arithmetic-version guards. These guards are useful and must be retained; none establishes currency-definition provenance.
+- Migration 0074 checks TAHAWY aggregation FX evidence against source currency, rate source and effective timestamp. It does not bind source/target currency definition releases or target currency precision.
+
+### Existing regression coverage and missing cases
+
+The FX writer tests already cover exact retries, concurrent retry convergence, conflicting payloads, ambiguous insert acknowledgements, missing snapshot, 64-bit amount bounds, unsupported purpose, runtime-metadata mismatch, rate snapshot currency mismatch, same-currency identity, and direct SQL immutability/settlement rejection. The database idempotency suite also checks precision/rounding/rule-version conflicts and FX/gold snapshot immutability.
+
+Still missing for the approved future registry contract:
+1. Persist and read back source and target definition-release IDs on both the rate snapshot and conversion.
+2. Reject source or target release mismatch even when currency code and minor digits are identical.
+3. Include both release IDs in the canonical conversion payload, unique/replay identity, conflict comparison, and audit evidence.
+4. Prove exact replay remains stable if a newer registry release becomes active after the original conversion.
+5. Keep legacy FX rows with unknown release IDs NULL/unverified; do not infer release IDs from current Intl metadata.
+6. For TAHAWY FX, preserve exact fractional remainder behavior while binding the source/target release context to the referenced quote and claim/reversal evidence.
+
+### TAHAWY source-context boundary
+
+The aggregation helper's release-free key is currently `currency:minorDigits`. The SQL aggregation book preserves `source_currency` and `source_minor_digits`, and migration 0074 binds the optional FX snapshot metadata, but the schema has no source definition-release ID. Consequently, same-code/same-digit balances from two distinct future releases would be co-grouped unless the schema, writer, and summary key are upgraded together. The current test suite proves currency and exponent isolation, not release isolation.
+
+**Disposition:** source/static audit and test inventory only. No FX writer, conversion arithmetic, TAHAWY helper, SQL migration, test, quote, ledger row, registry release, or financial behavior was changed or executed. Reporting/comparison only and the settlement fail-closed gate remain unchanged.
