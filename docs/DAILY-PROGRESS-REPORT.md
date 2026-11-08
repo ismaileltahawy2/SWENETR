@@ -1435,3 +1435,6 @@ Regression coverage now includes the pure enrichment helper (original-price immu
 
 
 **Account-settings localization correction:** The account settings page now treats an unset saved-language key consistently with its initial Arabic default when reporting a load failure; an explicit saved English selection still receives English copy. No preference or currency behavior changed. Exact-head CircleCI passed on `80571e879ce68e42c186a08644615eb88cc5f1d7`: https://app.circleci.com/workflow/93325e5c-b7eb-4d9c-a8f2-b3f44f2629f8/job/082d0c75-6450-4f73-a06d-7af3c8fca796.
+
+
+**Documentation consistency pass:** Reconciled the older provider-audit paragraphs with the later owner-approved CBE-only exception and the now-integrated customer product-list path. Historical statements that all sources were blocked or that storefront wiring had not yet occurred are now explicitly marked as historical checkpoints; current state is stated accurately: CBE alone is approved for limited indicative display, the other nine reviewed candidates remain blocked, and the CBE observation is request-scoped with no cache/persistence. The account-settings default-language correction is also included in this branch. CI status for this documentation-only reconciliation is being checked on the exact resulting head.
