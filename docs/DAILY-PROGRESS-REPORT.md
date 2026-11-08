@@ -1028,3 +1028,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update commit: `62c2338d366ae0f534a2c62abfd448475c0afd6b`.
 - Hosted D1 concurrency/isolation remains unverified; no conversion or payout path was activated.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+## 2026-11-08 — Concurrent cashless V3 settlement writer regression
+
+- Added a migration-backed SQLite regression that runs two TAHAWY-only V3 settlement writers concurrently for the same immutable input.
+- Exactly one call creates the committed settlement and the other resolves as an idempotent replay; one beneficiary line remains, the 1,000-TAHAWY source pool is conserved, and no cash reserve is created.
+- Exact test commit `b836754bc0479c491855d607e4688cf1a91175bd`: CircleCI `ci/circleci: verify` passed (workflow `01d7d905-6f3c-4232-9c9e-2027db3d8636`, job `3649765c-05f2-4070-a0a3-2dce73abee2c`).
+- Execution-register update commit: `7ebd8a184f4354c8fb0a9739d7fe2ae11317a043`.
+- Hosted D1 concurrency/isolation remains unverified; V3 stays opt-in and no conversion, payout, or reserve release was activated.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
