@@ -825,3 +825,32 @@ Regression coverage in `tests/tahawy-aggregation-book.test.ts` now verifies:
 - the existing claim/reversal source-context tests remain separate and continue to exercise the 0079 contract without 0157.
 
 **Boundary:** this is a fail-closed guard, not a paired compensation implementation. Association reversal remains unavailable until one source-scoped writer can validate both projections, serialize cumulative caps, authorize/audit the actor, append both compensation facts, transition both source rows atomically, and perform complete first-primary readback. No production partial-reversal writer, currency provenance migration, payout, reserve release, deployment, or merge was added. Exact-head CircleCI is required; no local tests were run in this pass.
+
+
+## 2026-11-08 — terminal-state guard matrix and legacy-claim bridge review
+
+This pass read the live migration bodies for 0038, 0039, 0079, 0080, 0086, 0156 and 0157 against the current partial-reversal design and the isolated SQLite prototype tests. This is static review only; no local test command or Worker/D1 execution was performed.
+
+### Effective database guard behavior at this branch head
+
+| Source/projection | Current terminal behavior | Consequence for partial-reversal work |
+|---|---|---|
+| `association_pool_rewards` | Migration 0039 rejects new cancelled/reversed inserts and first transitions to cancelled/reversed; 0038 prevents reopening a terminal row | Keep the existing fail-closed state. A future writer must compensate this minor-unit projection under its own exact source FK and must not update the row in evidence-only phase |
+| `association_reward_tahawy` | 0079 requires legacy exact claim reversal where a claim exists; 0156 rejects reversed inserts; 0157 now rejects every new first transition to reversed, including the previously claim-free path; 0080 prevents reopening reversed rows | The older claim-scoped guard is not a complete paired control. Preserve legacy rows/indexes and do not use the legacy full-reversal row to represent partial TAHAWY compensation |
+| `referral_tree_rewards` | 0156 rejects cancelled/reversed inserts; 0079 requires one exact legacy full reversal only when a TAHAWY aggregation claim exists; 0080 prevents reopening terminal rows | The existing claim-scoped exception remains. It is not a partial-compensation bridge. A new writer must not transition source status until the separately reviewed cumulative-claim bridge exists |
+| `transaction_referral_rewards` | 0156 rejects terminal inserts and first transitions to cancelled/reversed; 0086 prevents reopening terminal rows | Fully fail-closed for new terminal transitions; no transaction-referral reversal writer is authorized |
+| `commission_component_accruals` | 0156 rejects reversed inserts and first transitions to reversed; 0086 prevents reopening reversed rows | This is a TAHAWY accounting projection, not a second beneficiary earning. It must be reconciled with allocation/component children, not independently reversed |
+| `commission_reserves` | Existing reserve terminal guards remain separate from beneficiary reward guards | A reserve reversal must remain tied to the exact reserve and cannot be used as a reward reversal or to silently restore reserve capacity |
+
+### Critical legacy/full-versus-partial distinction
+
+Migration 0072's legacy TAHAWY aggregation book permits one exact full reversal per claim (unique `compensates_entry_id` plus exact context/amount equality). Migration 0079 accepts that legacy reversal as the source-terminal prerequisite. The isolated prototype correctly demonstrates that two partial rows summing to the claim do **not** satisfy the production legacy trigger. Its prototype terminal guard is a simplified test fixture, not a production bridge. Do not weaken 0072/0079 or claim that the prototype proves production transition safety.
+
+### Review disposition
+
+- The new 0157 guard closes the claim-free Association TAHAWY first-transition path that would otherwise leave the minor-unit Association projection unreconciled.
+- The remaining registration-referral exception is intentionally still claim-scoped under 0079. This is a compatibility contract, not permission for a partial reversal; the source-family writer and cumulative exact-claim bridge remain unimplemented.
+- No direct terminal-state transition should be added as part of an evidence-only partial-reversal writer. The current source statuses and all historical rows remain unchanged.
+- The next implementation gate is not a status-trigger relaxation. It is a source-family-specific append-only evidence writer with exact source provenance, bounded cumulative amounts, durable idempotency, direct SQL enforcement and Worker/D1 concurrency/rollback proof. Only after that should a separately versioned bridge define whether and when the complete compensation set can authorize a terminal source transition.
+
+No schema, runtime code, tests, source status, reversal row, payout, reserve release, deployment or merge changed in this review.
