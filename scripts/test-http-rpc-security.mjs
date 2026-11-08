@@ -2255,6 +2255,11 @@ VALUES
     "direct SQL mutation of the original claim cap",
     "test TAHAWY claim cap is immutable",
   );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_tahawy_claim_caps WHERE id='rpc-decimal-claim';",
+    "direct SQL deletion of the original claim cap",
+    "test TAHAWY claim cap cannot be deleted",
+  );
   console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation, over-cap rejection, immutable claim caps, and append-only partial facts.");
 
   // D1 test-only source-lineage guard. It exercises real D1 trigger semantics
