@@ -1158,3 +1158,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added SQLite migration tests covering allowed/unsupported values, role separation and role-change behavior.
 - **Verification:** pending exact-head CI after these changes.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+**Verification completed:** CircleCI `ci/circleci: verify` passed on exact implementation head `f47415c45bc10a0fde230fd897632b1cdca700eb` (`https://app.circleci.com/workflow/b06433bc-9b19-407a-918c-b019e6d5af35/job/92748ea3-6eeb-41b5-b08f-9726e6b58438`). The configured job completed lint, typecheck, full tests, local D1 migration smoke test, Cloudflare Worker build, server-function transport checks, currency-precision runtime checks, HTTP/RPC security checks and production bundle build. No deployment occurred.
