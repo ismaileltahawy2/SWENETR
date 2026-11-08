@@ -73,3 +73,14 @@ Additional implementation safeguards have passed CircleCI on the active branch:
 - The shared storefront formatter still suppresses foreign-currency minor-unit integers. Future original-currency display requires an authenticated precision tuple; a converted equivalent additionally requires an independent, fresh, legally cleared display quote.
 
 No FX provider, quote ingestion, customer display-currency preference, precision registry, foreign-currency order support, settlement conversion, or payout capability was enabled.
+
+
+## 2026-11-08 — isolated read-only CBE provider implemented (not activated)
+
+Added `src/lib/commerce/cbe-official-rates-provider.ts` as an isolated read-only adapter for the approved official CBE public page. It performs one ordinary HTTPS GET to the exact CBE Official Exchange Rates page, follows redirects only while the final host remains `www.cbe.org.eg`, requires HTTP 200 and HTML/UTF-8, caps the response at 1 MiB while streaming, hashes the raw response bytes, invokes the strict 18-row parser, and rejects a publication date outside the caller-supplied freshness window.
+
+The adapter requires the trusted retrieval timestamp, Egypt-local date, and `maxAgeDays` as explicit inputs; it has no default freshness threshold, no database/cache dependency, and no financial writer. It does not calculate converted product prices, write quotes, alter products/orders, or connect to a customer-facing route. This is a provider primitive only, not production activation.
+
+Regression tests in `tests/cbe-official-rates-provider.test.ts` cover the official URL/method, attribution and response digest, same-host redirects, foreign-origin rejection, HTTP/content-type/encoding/body-size failures, parser rejection, stale-rate rejection, and mandatory freshness inputs. CircleCI passed on exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`: https://app.circleci.com/workflow/ef37a84c-f649-4d16-8efa-70c35a7bb9de/job/fab01953-4378-4268-84b4-75c4ef399037.
+
+**Still not approved/implemented:** no freshness threshold or weekend/holiday policy has been selected; no cache, customer display-currency preference, quote serving endpoint, product price conversion, precision activation, or storefront display has been connected. Original merchant price remains the only supported display. All FX financial boundaries remain disabled.
