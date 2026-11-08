@@ -129,10 +129,10 @@ export async function buildReferralV3FulfillmentBatchPlan(
     || !/^[0-9a-f]{64}$/.test(input.horizontalEligibilitySnapshotSha256)
     || !Number.isSafeInteger(input.verticalSourcePoolMinor) || input.verticalSourcePoolMinor < 0
     || !Number.isSafeInteger(input.horizontalSourcePoolMinor) || input.horizontalSourcePoolMinor < 0
-    || (input.verticalSourcePoolMinor + input.horizontalSourcePoolMinor <= 0
-      && BigInt(input.verticalSourcePoolTahawy) + BigInt(input.horizontalSourcePoolTahawy) <= 0n)
     || !/^(0|[1-9][0-9]*)$/.test(input.verticalSourcePoolTahawy)
-    || !/^(0|[1-9][0-9]*)$/.test(input.horizontalSourcePoolTahawy)) return null;
+    || !/^(0|[1-9][0-9]*)$/.test(input.horizontalSourcePoolTahawy)
+    || (input.verticalSourcePoolMinor + input.horizontalSourcePoolMinor <= 0
+      && BigInt(input.verticalSourcePoolTahawy) + BigInt(input.horizontalSourcePoolTahawy) <= 0n)) return null;
 
   try {
     const preflights = input.preflights ?? await loadReferralV3FulfillmentPreflights(
