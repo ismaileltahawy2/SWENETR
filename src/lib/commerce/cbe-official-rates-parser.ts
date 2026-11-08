@@ -64,12 +64,22 @@ function fail(code: CbeParseErrorCode, message: string): never {
   throw new CbeOfficialRatesParseError(code, message);
 }
 
+function decodeNumericHtmlEntity(value: string, radix: 10 | 16): string {
+  const codePoint = Number.parseInt(value, radix);
+  // Malformed remote HTML must not escape as a RangeError.
+  if (!Number.isInteger(codePoint) || codePoint <= 0 || codePoint > 0x10ffff
+    || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+    return "\uFFFD";
+  }
+  return String.fromCodePoint(codePoint);
+}
+
 function decodeHtmlText(value: string): string {
   return value
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
-    .replace(/<br\b[^>]*>/gi, " ")
+    .replace(/<!--[\\s\\S]*?-->/g, " ")
+    .replace(/<script\\b[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<br\\b[^>]*>/gi, " ")
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&")
@@ -77,9 +87,9 @@ function decodeHtmlText(value: string): string {
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_match, decimal: string) => String.fromCodePoint(Number(decimal)))
-    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/\s+/g, " ")
+    .replace(/&#(\\d+);/g, (_match, decimal: string) => decodeNumericHtmlEntity(decimal, 10))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex: string) => decodeNumericHtmlEntity(hex, 16))
+    .replace(/\\s+/g, " ")
     .trim();
 }
 
