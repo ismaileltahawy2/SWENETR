@@ -6,7 +6,8 @@ export type FxDisplaySourceId =
   | "daleelak_free_tier"
   | "exchangerate_api_open"
   | "exchangerate_dev_free"
-  | "fawaz_exchange_api_cc0";
+  | "fawaz_exchange_api_cc0"
+  | "afrirate_free";
 
 export type FxDisplaySourcePolicy = {
   id: FxDisplaySourceId;
@@ -19,7 +20,8 @@ export type FxDisplaySourcePolicy = {
     | "commercial_license_not_included_in_free_tier"
     | "no_redistribution_or_automated_access"
     | "egp_upstream_provenance_and_cache_terms_unconfirmed"
-    | "upstream_rate_data_license_and_provenance_unknown";
+    | "upstream_rate_data_license_and_provenance_unknown"
+    | "commercial_display_scope_and_rate_side_unconfirmed";
   evidence: string;
 };
 
@@ -77,6 +79,12 @@ export const FX_DISPLAY_SOURCE_POLICIES: Readonly<Record<FxDisplaySourceId, FxDi
       id: "fawaz_exchange_api_cc0",
       status: "blocked",
       reason: "upstream_rate_data_license_and_provenance_unknown",
+      evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
+    }),
+    afrirate_free: Object.freeze({
+      id: "afrirate_free",
+      status: "blocked",
+      reason: "commercial_display_scope_and_rate_side_unconfirmed",
       evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
     }),
   });
