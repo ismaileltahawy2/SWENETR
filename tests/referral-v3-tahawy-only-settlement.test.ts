@@ -266,5 +266,17 @@ test("cashless V3 claim can be reversed only with exact compensating facts and t
     `).run();
     expect(db.query("SELECT compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='cashless-reversal'").get())
       .toEqual({compensates_entry_id:"claim-cashless-a"});
+    expect(()=>db.query(`
+      INSERT INTO tahawy_aggregation_book_entries(
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      ) SELECT 'cashless-reversal-duplicate',account_user_id,'reversal',route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        choice_confirmed_at,choice_policy_version,'cashless-reversal-duplicate-key',id
+        FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'
+    `).run()).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='claim-cashless-a'").get())
+      .toEqual({count:1});
   } finally { db.close(); }
 });
