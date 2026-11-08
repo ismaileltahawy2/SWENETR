@@ -1331,3 +1331,6 @@ A final boundary audit found that the existing CBE-specific pure quote builder a
 
 
 The customer account display-currency settings page now follows the site's persisted language preference (`swenetr-language`) and renders Arabic RTL or English LTR copy, including currency names, labels, explanatory text, save feedback, and navigation. Non-Arabic selections use the site's existing English fallback. This closes the earlier Arabic-only page gap without changing the stored preference/API contract or enabling converted prices.
+
+
+**Exact-head verification after the isolation guard, CBE display-result rights gate, and bilingual account settings:** CircleCI ci/circleci: verify passed on `7e0527acd0c4ff0f73c1fb7200338a11e3c52f68`: https://app.circleci.com/workflow/0207f508-260a-4767-92da-897086e6f59a/job/dfcdd873-1e08-485d-ac8a-b8599288e729. The configured CI suite includes lint, typecheck, full Bun tests, local D1 migration smoke, Worker build/RPC checks, currency precision/security checks, and production bundle build. No browser-based visual/E2E test or hosted D1 test is claimed.
