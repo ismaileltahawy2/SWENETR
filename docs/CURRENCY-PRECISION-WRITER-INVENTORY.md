@@ -2289,3 +2289,17 @@ The order-placement and fulfillment handlers were read around their actual SQL w
 5. Reporting/comparison FX records reference both source and target definition releases; settlement remains separately disabled pending its own approval and writer.
 
 This is a static source trace, not a migration execution or test result. No product, order, ledger, schema, runtime code, currency registry, or production data was changed. The SIX artifact and internal registry-release activation gates remain open.
+
+
+## 2026-11-08 — referral settlement and TAHAWY denomination lineage trace
+
+Direct source inspection of `referral-settlement-writer.ts`, `referral-settlement-attribution.ts`, and `tahawy-units.ts` adds two downstream findings:
+
+- Referral settlement attribution's authoritative source-row shape carries allocation/order/reserve IDs, currency, minor-unit shares, and TAHAWY shares, but no minor-digit or currency-definition-release ID. The settlement writer verifies order/allocation currency equality and exact attribution amounts, then constructs settlement snapshots and destination rows from that incomplete tuple.
+- The settlement writer's expected settlement header records currency and attribution JSON; the inspected type does not include a currency precision/release identity. Consequently the settlement readback and child-row equality proof can establish consistency of the currently represented fields, but cannot establish that all amounts use the same immutable currency-definition release.
+- `tahawy-units.ts` explicitly defines TAHAWY as 100,000,000 per smallest configured minor unit and accepts only `currency + amountMinor`. It has no precision or definition-release parameter. This is a denomination assumption, not a versioned source-time fact; TAHAWY values cannot be safely compared across a future change in the parent currency's minor-unit definition unless the source release is preserved.
+- The owner-only Budget Surplus access helper is fail-closed for visibility, but authorization correctness does not repair missing monetary provenance in the ledger rows. Keep the access guard and treat the tuple lineage as a separate acceptance requirement.
+
+**Consolidated scope of the confirmed static gap:** product/order creation, commission allocation/component accruals, FX reporting conversion, referral attribution/settlement, and TAHAWY denomination all omit some or all of the immutable `currency + minor digits + currency-definition release ID` tuple. A production change must be a coordinated schema-and-writer migration across the full chain, not isolated field additions in one helper.
+
+No production schema, settlement record, reward, reserve, Budget Surplus entry, TAHAWY balance, payout, or runtime behavior was changed. This review is static source evidence only; it does not close hosted D1 transaction/readback acceptance or authorize financial activation.
