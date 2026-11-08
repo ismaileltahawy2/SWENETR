@@ -3992,3 +3992,13 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - The 100bp / 50-40-10 calculateCommissionAllocation helper is explicitly deprecated and not used by the inspected new-order path; migration 0151 retains 100bp compatibility for legacy snapshots. No retroactive rewrite was authorized by a direct user decision, so historical records were not deleted or recalculated.
 - Currency precision provenance remains separate and absent from the new commission writer.
 - Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a: CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-08 — live SIX List One source endpoint revalidated
+
+- Re-opened the SIX Financial Data Standards page. SIX identifies itself as the official ISO 4217 Maintenance Agency and links List One (XML) as the current currency/funds list, available online without charge. Official page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Retrieved the linked XML endpoint directly: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- Live response metadata observed: Last-Modified `Sat, 07 Nov 2026 04:00:36 GMT`; ETag `"b983-65fa7c562d10c-gzip"`. The ETag is response metadata, not a cryptographic checksum and is not treated as proof of byte identity.
+- Parsed the extracted XML response structure: 280 `ccyntry` records; Egypt is listed as Egyptian Pound, EGP, numeric code 818, minor unit 2; 13 records use `N.A.` for minor units. The parser/extraction result is source-content evidence, not a byte-preserving download.
+- The earlier user-provided candidate remains 47,491 bytes with SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. The current response's ETag prefix `b983` numerically corresponds to 47,491 when read as hexadecimal, but ETag semantics and transfer encoding were not independently established; this is only a size-like corroboration, not a hash match or byte-identity proof.
+- **Disposition:** the official endpoint and EGP 818/2 row are now independently corroborated. The original official response bytes, byte-for-byte comparison, official raw-byte SHA-256, and commercial reuse/licensing terms remain unresolved. No internal currency registry release, migration, seed, activation, currency expansion, historical backfill, or runtime writer change is authorized by this evidence.
