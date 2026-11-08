@@ -458,6 +458,13 @@ describe("isolated TAHAWY aggregation book", () => {
       idempotency_key: "reverse:wrong-route",
       route_choice: "direct_live_currency",
     }))).toThrow();
+    expect(() => insertEntry(claim({
+      id: "aggregation-reversal-wrong-choice-timestamp",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:wrong-choice-timestamp",
+      choice_confirmed_at: "2026-10-26T05:00:01Z",
+    }))).toThrow(/must exactly compensate its original claim/);
     insertEntry(claim({
       id: "aggregation-reversal-valid",
       entry_kind: "reversal",
