@@ -452,3 +452,5 @@ During review, the adapter contract was found to be calling the deprecated legac
 Added tests for UTC and numeric-offset instants, stale observations, future timestamps, impossible dates, ambiguous local timestamps, RFC3339 unknown offset, invalid offset bounds, and invalid freshness controls.
 
 **Verification:** CircleCI `ci/circleci: verify` passed on exact code-and-test head `3efbff25c69e0ec15652ce9fb03a039dc3452145`: https://app.circleci.com/workflow/28826e27-8bc2-45bf-b5d5-79028c6e483a/job/d6bf72ba-b982-4adf-95b8-a7d69279301f. No provider or customer-facing quote path was activated.
+
+Additional fail-closed regression coverage: the provider-contract test now iterates every currently listed source candidate and asserts that each one throws at the commercial-rights gate before its adapter's `fetchQuote` function is called. CircleCI passed this expanded test set on exact head `4ac65c54e89ba254f6f9689d023e27e61f593e08`: https://app.circleci.com/workflow/4176ba65-3f78-43ea-a7ef-75cb63ae2cad/job/ab9e68ae-0980-4832-a318-a781b5a01068.
