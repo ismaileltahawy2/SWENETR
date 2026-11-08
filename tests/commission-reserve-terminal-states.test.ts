@@ -2969,6 +2969,17 @@ test("held referral reserve commits only after exact tree and transaction compon
       .toEqual({ amount_minor: 4, reason: "no_referral_attribution" });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-referral-conserved'").get())
       .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
+
+    // A committed settlement is terminal: neither its attribution evidence nor its
+    // status can be rewritten, and the append-only record cannot be deleted.
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='preparing' WHERE id='settlement-referral-conserved'").run())
+      .toThrow(/referral settlement header facts are immutable/);
+    expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='{}' WHERE id='settlement-referral-conserved'").run())
+      .toThrow(/referral settlement header facts are immutable/);
+    expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-referral-conserved'").run())
+      .toThrow(/referral settlement records are append-only/);
+    expect(db.query("SELECT status,attribution_snapshot FROM commission_referral_settlements WHERE id='settlement-referral-conserved'").get())
+      .toEqual({ status: "committed", attribution_snapshot: '{"source":"verified-no-referral"}' });
   } finally {
     db.close();
   }
