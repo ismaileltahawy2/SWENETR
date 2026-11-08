@@ -11,6 +11,8 @@ import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } fr
 import { persistReferralV3EvidenceSnapshot } from "./referral-v3-evidence-snapshot-writer";
 import { buildReferralV3SettlementPersistencePayload } from "./referral-v3-settlement-persistence-payload";
 import { persistReferralV3SettlementPlan } from "./referral-v3-settlement-writer";
+import { persistReferralV3TahawyOnlyHold } from "./referral-v3-tahawy-hold-writer";
+import { persistReferralV3TahawyOnlySettlementPlan } from "./referral-v3-tahawy-only-settlement-writer";
 
 type D1Statement = {
   bind(...values: unknown[]): D1Statement;
@@ -77,11 +79,18 @@ export async function prepareReferralV3FulfillmentSettlement(
       return { ok: false, reason: "settlement_unverified" };
     }
 
-    const reserves = await db.prepare(
-      "SELECT id FROM commission_reserves WHERE allocation_id=? AND bucket_key='referral' AND reason='held_for_review' AND status='reserved' LIMIT 2",
-    ).bind(allocationId).all<ReserveRow>();
-    if (!Array.isArray(reserves.results) || reserves.results.length !== 1 || !clean(reserves.results[0]?.id)) {
-      return { ok: false, reason: "settlement_unverified" };
+    const tahawyOnly = enrollment.vertical_source_pool_minor === 0
+      && enrollment.horizontal_source_pool_minor === 0
+      && (BigInt(enrollment.vertical_source_pool_tahawy) + BigInt(enrollment.horizontal_source_pool_tahawy) > 0n);
+    let reserveId: string | null = null;
+    if (!tahawyOnly) {
+      const reserves = await db.prepare(
+        "SELECT id FROM commission_reserves WHERE allocation_id=? AND bucket_key='referral' AND reason='held_for_review' AND status='reserved' LIMIT 2",
+      ).bind(allocationId).all<ReserveRow>();
+      if (!Array.isArray(reserves.results) || reserves.results.length !== 1 || !clean(reserves.results[0]?.id)) {
+        return { ok: false, reason: "settlement_unverified" };
+      }
+      reserveId = reserves.results[0].id;
     }
 
     const evidence = await loadReferralV3FulfilledOrderEvidence(db as unknown as ReferralV3FulfilledOrderEvidenceDb, orderId, allocationId);
@@ -127,12 +136,42 @@ export async function prepareReferralV3FulfillmentSettlement(
       verticalMerchantRecipients, verticalCustomerRecipients, horizontalMerchantRecipients,
       verticalPoolTahawy: tahawyPools.vertical, horizontalPoolTahawy: tahawyPools.horizontal,
     });
+    if (tahawyOnly) {
+      const hold = await persistReferralV3TahawyOnlyHold(db as never, allocationId);
+      if (!hold.ok) return { ok: false, reason: "settlement_unverified" };
+      const cashlessSettlement = await persistReferralV3TahawyOnlySettlementPlan(db as never, {
+        enrollmentId: enrollment.id,
+        evidenceSnapshotId: evidenceWrite.snapshotId,
+        evidenceSnapshotSha256: evidenceWrite.snapshotSha256,
+        holdId: hold.holdId,
+        allocationId,
+        orderId,
+        currency: enrollment.currency,
+        policyVersion: "referral-channel-v3-sole-available-mechanism-transfer",
+        sourcePools: {
+          vertical: tahawyPools.vertical.toString(),
+          horizontal: tahawyPools.horizontal.toString(),
+        },
+        plan: tahawyPlan,
+      });
+      return cashlessSettlement.ok
+        ? {
+            ok: true,
+            repeated: cashlessSettlement.repeated,
+            evidenceRepeated: evidenceWrite.repeated,
+            lineCount: cashlessSettlement.lineCount,
+            transferCount: cashlessSettlement.transferCount,
+          }
+        : { ok: false, reason: "settlement_unverified" };
+    }
+
+    if (!reserveId) return { ok: false, reason: "settlement_unverified" };
     const payload = await buildReferralV3SettlementPersistencePayload({
       settlementId: `referral-v3-settlement:${allocationId}`,
       enrollmentId: enrollment.id,
       evidenceSnapshotId: evidenceWrite.snapshotId,
       evidenceSnapshotSha256: evidenceWrite.snapshotSha256,
-      reserveId: reserves.results[0].id,
+      reserveId,
       allocationId,
       orderId,
       currency: enrollment.currency,
