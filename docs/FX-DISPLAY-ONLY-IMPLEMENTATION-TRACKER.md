@@ -237,3 +237,10 @@ The owner approved a maximum CBE publication age of four calendar days, with no 
 - Stale/missing/invalid quotes must continue to fall back to the merchant's original price only.
 
 This closes the freshness-policy decision and its code enforcement only. It does not activate CBE ingestion, a quote cache/read model, customer display-currency preference, converted storefront prices, or any financial conversion. Existing EGP-only product/order and all commission/ledger/settlement boundaries remain unchanged.
+
+
+## 2026-11-08 — EGP-to-foreign display arithmetic primitive
+
+A pure helper now calculates an indicative EGP→foreign display amount from a direct CBE Sell quote using integer-only arithmetic. It preserves CBE's quote-unit convention, including JPY per 100, and applies half-up rounding only at the final target display precision. It is intentionally EGP-source-only while product creation and ordering remain EGP-only.
+
+The helper is not wired to a provider fetch, quote cache, account preference, API route or storefront. Target display digits are an input contract, not a precision authorization. CLDR 49 is a pinned presentation candidate under audit, not yet imported or activated. No financial conversion or ledger path is used.
