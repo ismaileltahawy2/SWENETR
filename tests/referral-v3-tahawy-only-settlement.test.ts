@@ -186,6 +186,7 @@ test("migration 0180 preserves populated historical aggregation claims and exact
     // Migration 0180 is a table rebuild; it must not discard historical FX evidence
     // merely because new claims are now restricted to the current EGP-only boundary.
     sqlite.query("INSERT INTO association_reward_tahawy(id,merchant_id,amount_tahawy,currency,status,order_id,allocation_id) VALUES ('historical-association-reward','historic-user','125','USD','held','historic-order','historic-allocation')").run();
+    sqlite.query("INSERT INTO association_pool_rewards(id,allocation_id,order_id,merchant_id,currency,amount_minor) VALUES ('historical-association-pool','historic-allocation','historic-order','historic-user','USD',12345)").run();
     sqlite.query("INSERT INTO exchange_rate_snapshots(id,source_currency,rate_source,effective_at) VALUES ('historical-fx-snapshot','USD','legacy-approved-provider','2026-10-31T12:00:00Z')").run();
     sqlite.query(`
       INSERT INTO tahawy_aggregation_book_entries(
