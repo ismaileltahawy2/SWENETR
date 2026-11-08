@@ -4627,3 +4627,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Verified the final executing merchant C is never a horizontal beneficiary and routed orders still fulfill after allowance exhaustion.
 - [x] CircleCI passed on exact code/test/RPC head `2c248d10a30ceb07560c93e49c767fb8fe487886`.
 - [ ] Hosted D1 concurrency/isolation remains open.
+
+
+### Fourth horizontal entitlement rejection after V2 materialization — 2026-11-08
+
+- [x] Ran the allowance sequence after existing V2 owner materialization, confirming held reward creation does not reset or duplicate entitlement slots.
+- [x] Verified A's fourth attempt is rejected while B receives its third, then both merchants' fourth attempts are rejected independently.
+- [x] Verified an open episode with restored positive stock still consumes the current episode's sequence; only a recorded restock event closes/resets the episode.
+- [x] CircleCI passed on exact code/test/RPC head `6f55e9632cf6ba25ae07a0b8867bdb192b02d187`.
