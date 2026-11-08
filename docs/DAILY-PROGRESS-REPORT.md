@@ -1089,3 +1089,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Corrected stale design-only status labels in the referral settlement design and V3 persistence/schema documents. Historical checkpoints were retained but explicitly superseded by current implementation checkpoints.
 - Confirmed current branch contains V3 enrollment/evidence, settlement plan/transfer/line persistence, legacy V2 writer exclusion, TAHAWY held aggregation/claim paths, and local Worker RPC integration behind a test-only opt-in binding.
 - No runtime code or financial policy changed in this documentation pass. Hosted Cloudflare D1 and deployed configuration remain unverified; V3 remains non-live and default-off.
+
+
+## 2026-11-08 — CBE freshness policy implemented
+
+- Owner approved a four-calendar-day maximum age for CBE Official Exchange Rates, measured in Egypt-local dates, with no weekend/public-holiday extension.
+- Replaced caller-configurable freshness age with a fixed non-overridable policy constant. Exact day-four acceptance and day-five rejection are covered in helper/provider tests.
+- Updated the controlling owner decision, FX implementation tracker, and financial acceptance matrix. No customer-facing FX or financial conversion path was activated.
+- CircleCI exact-head verification remains pending until the final documentation commits complete.
