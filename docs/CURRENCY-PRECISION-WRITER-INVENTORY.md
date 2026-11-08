@@ -2303,3 +2303,32 @@ Direct source inspection of `referral-settlement-writer.ts`, `referral-settlemen
 **Consolidated scope of the confirmed static gap:** product/order creation, commission allocation/component accruals, FX reporting conversion, referral attribution/settlement, and TAHAWY denomination all omit some or all of the immutable `currency + minor digits + currency-definition release ID` tuple. A production change must be a coordinated schema-and-writer migration across the full chain, not isolated field additions in one helper.
 
 No production schema, settlement record, reward, reserve, Budget Surplus entry, TAHAWY balance, payout, or runtime behavior was changed. This review is static source evidence only; it does not close hosted D1 transaction/readback acceptance or authorize financial activation.
+
+
+## 2026-11-08 — migration-level propagation matrix (DDL evidence)
+
+Reviewed the exact branch migration DDL for the root commerce schema, FX snapshots, commission/referral ledgers, TAHAWY books, and referral reserve settlement. This narrows the previous source trace into a table-level migration matrix:
+
+| Record/table | Current monetary identity evidenced in DDL | Missing provenance / required treatment |
+|---|---|---|
+| `products` | `price_minor`, `currency` | No stored minor digits or definition release; root tuple must be introduced only after registry activation |
+| `orders` | `unit_price_minor`, `total_minor`, `currency`, later `commission_basis_minor` | No minor digits or definition release; immutable snapshot trigger currently protects only represented commercial fields |
+| `commission_allocations` | `gross_minor`, component minor amounts, `currency`, commission-rate/split versions, TAHAWY strings | No currency minor digits or definition release; rate/split versions are not substitutes |
+| `commission_reserves` | allocation/bucket, `amount_minor`, reason/status | No explicit currency tuple; derive/copy from allocation under a strict FK/trigger contract |
+| `association_pool_rewards` | allocation/order, `amount_minor`, `currency`, eligibility evidence | Currency is guarded against allocation, but digits/release are absent |
+| `referral_tree_rewards`, `transaction_referral_rewards` | allocation/order, `amount_minor`, `currency`, rule and attribution evidence; referral tree later adds `amount_tahawy` | Currency equality exists; digits/release absent |
+| `budget_surplus_entries` | allocation, `amount_minor`, `currency`, bucket/reason | Currency equality exists; digits/release absent |
+| `commission_component_accruals`, `association_reward_tahawy`, `budget_surplus_tahawy_entries` | `amount_tahawy`, `currency`, allocation/order and rule/source context | Currency equality exists; digits/release absent; TAHAWY source denomination remains dependent on the allocation's missing tuple |
+| `tahawy_aggregation_book_entries` | `source_amount_minor`, `source_currency`, `source_minor_digits`, FX evidence | Better than other descendants, but still lacks `source_currency_definition_release_id`; reversal equality currently compares digits but cannot compare the definition release |
+| `exchange_rate_snapshots` | source/target currency, scaled rate, source and timestamps | No source/target minor digits or source/target definition-release IDs |
+| `currency_conversions` | source/target currency, source/target minor digits, amounts, rounding and conversion-rule versions | Has digits but lacks both source/target definition-release IDs; replay equality also lacks those IDs |
+| `commission_referral_settlements`, `commission_reserve_reclassifications`, `commission_referral_settlement_audit_events` | allocation/order/reserve references, amounts, `currency`, attribution/reclassification/audit evidence | No digits/release; source and destination equality guards currently compare currency and amounts only |
+| `stockout_route_fulfilled_evidence` and route/order snapshots | order/allocation/product/merchant/route identity | Non-monetary attribution evidence; preserve linkage, but do not add currency columns unless the record itself begins storing a monetary amount |
+
+**Important distinction:** several current triggers already enforce currency-code equality and amount conservation. Those are valuable invariants and must remain intact. They do not establish minor-unit exponent or immutable definition-release equality. The TAHAWY aggregation book's `source_minor_digits` is a partial existing provenance field, not proof of a complete tuple.
+
+**Migration sequencing constraint:** the eventual migration must add nullable provenance for legacy compatibility, enforce complete tuple presence only for new writes after an approved registry release is activated, and use parent-to-child equality checks. Do not backfill legacy rows. Existing records with absent source-time evidence stay explicitly unverified. Any table that stores money but is not in this matrix must be added after a full migration and writer inventory; this pass is targeted DDL evidence, not a claim that every schema object has been semantically audited.
+
+**Evidence files read:** `0002_commerce_core.sql`, `0018_currency_conversion_snapshots.sql`, `0063_budget_surplus_unearned_commission.sql`, `0064_fixed_commission_components_and_referral_ledgers.sql`, `0068_exact_tahawy_component_accrual_ledger.sql`, `0069_association_reward_tahawy_ledger.sql`, `0071_referral_tree_reward_tahawy.sql`, `0072_tahawy_aggregation_book.sql`, `0122_referral_reserve_reclassification_ledger.sql`, `0143_referral_settlement_actor_audit_ledger.sql`, and `0151_commission_rate_250bp_versioned.sql`.
+
+No migration was authored or executed. This is a schema/source audit record only; registry activation, production migration, historical backfill, settlement, payout, and deployment remain prohibited by the existing gates.
