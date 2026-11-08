@@ -44,7 +44,7 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(block.split("fetchCbeOfficialRates").length - 1).toBe(1);
     expect(block.split("addCbeIndicativeDisplayPrices").length - 1).toBe(1);
     expect(block.includes('setResponseHeader("Cache-Control", "private, no-store")')).toBe(true);
-    expect(block).not.toMatch(/\b(?:INSERT|UPDATE|DELETE)\s+INTO?\b/i);
+    expect(block).not.toMatch(/\b(?:INSERT\s+INTO|UPDATE\s+\w+|DELETE\s+FROM)\b/i);
     expect(block.includes("caches.default")).toBe(false);
     expect(api.split("fetchCbeOfficialRates").length - 1).toBe(2);
     expect(api.split("addCbeIndicativeDisplayPrices").length - 1).toBe(2);
