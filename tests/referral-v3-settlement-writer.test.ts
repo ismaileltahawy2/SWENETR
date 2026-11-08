@@ -129,6 +129,42 @@ function createDatabase(options: {
 
 
 
+
+test("concurrent TAHAWY-only hold writers converge on one immutable hold", async () => {
+  const sqlite = createDatabase({ verticalMinor: 0, horizontalMinor: 0 });
+  try {
+    const db = createD1Adapter(sqlite);
+    const results = await Promise.all([
+      persistReferralV3TahawyOnlyHold(db, "allocation-a"),
+      persistReferralV3TahawyOnlyHold(db, "allocation-a"),
+    ]);
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.filter((result) => result.ok && !result.repeated)).toHaveLength(1);
+    expect(results.filter((result) => result.ok && result.repeated)).toHaveLength(1);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_hold_lines WHERE hold_id='referral-v3-tahawy-hold:allocation-a'",
+    ).get()).toEqual({ count: 2 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("TAHAWY-only hold writer refuses mixed cash and TAHAWY pools", async () => {
+  const sqlite = createDatabase();
+  try {
+    const result = await persistReferralV3TahawyOnlyHold(createD1Adapter(sqlite), "allocation-a");
+    expect(result).toEqual({ ok: false, reason: "hold_unverified" });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("TAHAWY-only hold SQL guard rejects incomplete source-pool reservation", () => {
   const sqlite = createDatabase({ verticalMinor: 0, horizontalMinor: 0 });
   try {
