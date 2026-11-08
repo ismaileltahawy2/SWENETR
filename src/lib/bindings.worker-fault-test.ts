@@ -15,6 +15,7 @@ type TestAppEnv = {
 };
 
 let injectedCommitThenThrow = false;
+const requestBatchCounts = new Map<string, number>();
 let originalDatabase: D1Database | undefined;
 let wrappedDatabase: D1Database | undefined;
 
@@ -30,12 +31,21 @@ function withOneShotBatchAcknowledgementFault(database: D1Database): D1Database 
           const localTestEnabled =
             (env as unknown as TestAppEnv).SWENETR_TEST_FAULT_INJECTION ===
             "commit-then-throw-local-only";
-          const requestedForThisRequest =
-            getRequestHeader("x-swenetr-test-d1-batch-fault") === "commit-then-throw";
-          if (localTestEnabled && requestedForThisRequest && !injectedCommitThenThrow) {
+          const faultMode = getRequestHeader("x-swenetr-test-d1-batch-fault");
+          if (localTestEnabled && faultMode === "commit-then-throw" && !injectedCommitThenThrow) {
             injectedCommitThenThrow = true;
             console.error("[swenetr-test] SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW");
             throw new Error("Injected local-test D1 batch acknowledgement loss after commit.");
+          }
+          const requestId = getRequestHeader("x-swenetr-test-request-id");
+          if (localTestEnabled && faultMode === "commit-then-throw-at:2" && requestId) {
+            const batchCount = (requestBatchCounts.get(requestId) ?? 0) + 1;
+            requestBatchCounts.set(requestId, batchCount);
+            if (batchCount === 2) {
+              requestBatchCounts.delete(requestId);
+              console.error("[swenetr-test] SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND");
+              throw new Error("Injected local-test D1 second-batch acknowledgement loss after commit.");
+            }
           }
           return result;
         };
