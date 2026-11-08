@@ -4410,3 +4410,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Partial-reversal full-cap idempotent replay regression (2026-11-08): fixed the isolated SQLite prototype cap trigger so an already-seen source-scoped idempotency key is not counted as a second cap candidate. Added tests proving an identical replay after full source-cap consumption remains a single row, while a changed-provenance replay is rejected as an idempotency conflict. Exact-head CircleCI passed on test commit `24b75a5d57cfd162777744c3317f457c55fc84dc`; prototype note updated. Also rechecked `src/lib/commerce/partial-ledger-reversal.ts`: it is pure BigInt validation only, not a persistence/authorization/settlement writer. No production schema or financial state changed.
+
+
+- Partial-reversal terminal-source replay regression (2026-11-08): the isolated SQLite prototype now allows an identical same-source/same-key replay to remain a no-op after the source reaches `reversed`, while a changed payload with that key still conflicts and a new key remains blocked. Exact-head CircleCI passed on test commit `db7b7100684aa80333e9833d0421ec35546e813d`; prototype and schema-design notes updated. This is not production transition authorization or D1 concurrency evidence; source-family bridge and writer remain unimplemented.
