@@ -863,3 +863,10 @@ A focused read of `tests/tahawy-partial-compensation-legacy-bridge.test.ts` foun
 Corrected the harness to load real migration 0157 after the isolated bridge SQL and changed the Association test to assert that even an exactly compensated TAHAWY claim remains held while paired minor-unit reconciliation controls are absent; it also asserts the minor-unit projection remains held. This is a test-only correction; no production bridge or writer was added. Commit: `ef7a882ef449cb5472c4830b4a8a5ec6712f3f0d`.
 
 The exact-head CircleCI `ci/circleci: verify` status for that commit reports success. This verifies the configured pipeline's result only; the job log was not retrieved here. The test continues to use isolated test-only bridge SQL and must not be treated as production persistence evidence.
+
+
+## 2026-11-08 — replay-at-cap behavior and production-writer boundary
+
+The isolated SQLite prototype now exercises idempotency at the cumulative-cap boundary: after a source is fully consumed, an identical same-key retry remains a no-op, while a changed-provenance retry returns a payload conflict. The cap trigger excludes an already-seen source/key from candidate aggregation; the immutable unique key and payload-conflict trigger remain the authoritative replay boundary. Exact-head CI passed on test commit `24b75a5d57cfd162777744c3317f457c55fc84dc`.
+
+A source inventory also reconfirmed that `src/lib/commerce/partial-ledger-reversal.ts` is only a pure BigInt validator. It explicitly does not persist, authorize, or settle reversals. There is still no production partial-reversal persistence writer, source-family FK schema, atomic D1 batch, or complete first-primary readback contract. The new tests remain synthetic SQLite prototype evidence and do not establish D1 concurrency. No production migration or financial transition changed.
