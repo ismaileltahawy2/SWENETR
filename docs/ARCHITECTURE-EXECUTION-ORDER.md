@@ -843,3 +843,6 @@ A final boundary audit found that the existing CBE-specific pure quote builder a
 
 
 The customer account display-currency settings page now follows the site's persisted language preference (`swenetr-language`) and renders Arabic RTL or English LTR copy, including currency names, labels, explanatory text, save feedback, and navigation. Non-Arabic selections use the site's existing English fallback. This closes the earlier Arabic-only page gap without changing the stored preference/API contract or enabling converted prices.
+
+
+The FX isolation regression's explicit scan set has been expanded to include the general currency-conversion engine, commission restatement previews/summaries, budget-surplus access, referral distribution and settlement evidence/plans/destinations, TAHAWY aggregation, FX conversion evidence, gold-reference conversion, fulfilled-order reporting conversion, and the V3 enrollment/evidence/fulfillment/settlement writers and planners. It still checks direct source imports only, not runtime dynamic loading or transitive module graphs.
