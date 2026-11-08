@@ -320,3 +320,5 @@ Evidence:
 - ExchangeRate-API Open Access documentation: https://www.exchangerate-api.com/docs/free
 - ExchangeRate-API terms, especially License and Data Caching Policy: https://www.exchangerate-api.com/terms
 - Frankfurter license and upstream-provider terms: https://frankfurter.dev/license/
+
+The provider-neutral adapter contract additionally pins each source identifier to its expected HTTPS hostname (CBE, Frankfurter, AllRatesToday/Hugging Face, Daleelak, or ExchangeRate-API). A quote cannot self-identify a different target currency, source ID, or arbitrary HTTPS origin. Publication and retrieval timestamps are independently checked as explicit timezone-qualified instants; conversion uses exact BigInt rational arithmetic and presentation-only precision. All sources remain blocked before adapter invocation.
