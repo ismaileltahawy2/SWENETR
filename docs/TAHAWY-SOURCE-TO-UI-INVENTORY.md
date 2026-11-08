@@ -92,3 +92,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 ### V3 aggregation source-reserve lock — 2026-11-08
 
 After a V3 reward line is claimed, migration `0173_tahawy_v3_aggregation_reserve_lock.sql` locks the associated referral reserve against status release, amount changes, bucket/reason changes, allocation reassignment, and deletion. The regression verifies all four attempted mutations fail and the exact held reserve remains unchanged. Exact CircleCI passed on `d401016e6c5b9fc1ac95ea04ac246188e38c4f09`. This lock is a ledger-consistency guard only; it does not create a settlement, payout, issuance, or cash path.
+
+
+## 9. Cashless V3 TAHAWY-only referral source — implementation update (2026-11-08)
+
+The earlier source inventory above predates the cashless V3 source addition. Migration 0180 adds `referral_v3_tahawy_only_settlement_line` to the same account-scoped aggregation book. Its source facts are read server-side from the dedicated TAHAWY-only settlement line → committed settlement → held TAHAWY header/source line chain. The source claim stores `source_amount_minor='0'`, preserves the source currency (currently EGP only, two minor digits), and carries no FX snapshot.
+
+Cashless V3 fulfillment now supports positive TAHAWY pools when both minor-unit pools are zero, with no cash reserve. Owner preparation creates immutable beneficiary lines; only the exact beneficiary can claim a reward line into the aggregation book. Replays are idempotent, cross-account claims fail, and exact reversal compensation remains required. The claim is an accounting choice only: no live-wallet credit, SWENETR issuance, FX conversion, reserve release, or payout is enabled.
+
+The local Worker RPC test uses a one-minor-unit sale with zero rounded cash commission and positive exact TAHAWY to exercise fulfillment, settlement, beneficiary claim, replay, and cross-account rejection. CircleCI passed on `fb096b73704ea2eb346263faa832f2025f18b8f5`. The EGP/two-digit source precision gate and absence of a user-facing wallet UI remain unchanged; hosted D1 and production behavior are not established.
