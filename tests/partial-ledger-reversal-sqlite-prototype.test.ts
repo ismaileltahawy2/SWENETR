@@ -52,6 +52,30 @@ const schema = `
     amount_tahawy TEXT NOT NULL
   );
 
+  CREATE TRIGGER trg_partial_reversal_rejects_legacy_full_mixing
+  BEFORE INSERT ON source_partial_reversals
+  WHEN EXISTS (
+    SELECT 1
+    FROM legacy_claims claim
+    JOIN legacy_full_reversals reversal ON reversal.claim_id = claim.id
+    WHERE claim.source_id = NEW.source_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'legacy full and partial reversal evidence cannot be mixed');
+  END;
+
+  CREATE TRIGGER trg_legacy_full_reversal_rejects_partial_mixing
+  BEFORE INSERT ON legacy_full_reversals
+  WHEN EXISTS (
+    SELECT 1
+    FROM legacy_claims claim
+    JOIN source_partial_reversals partial ON partial.source_id = claim.source_id
+    WHERE claim.id = NEW.claim_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'legacy full and partial reversal evidence cannot be mixed');
+  END;
+
   CREATE TRIGGER trg_reversal_source_financial_facts_immutable
   BEFORE UPDATE OF amount_tahawy, currency, source_minor_digits, currency_definition_version
   ON reversal_sources
@@ -487,6 +511,27 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       .toThrow(/legacy TAHAWY claim requires its exact full compensation/);
     expect(db.query("SELECT status FROM reversal_sources WHERE id = 'source-1'").get())
       .toEqual({ status: "held" });
+  });
+
+  test("rejects a partial reversal when the source already has legacy full-reversal evidence", () => {
+    db.query("INSERT INTO legacy_claims (id, source_id, amount_tahawy) VALUES ('legacy-claim', 'source-1', '1000')").run();
+    db.query("INSERT INTO legacy_full_reversals (id, claim_id, amount_tahawy) VALUES ('legacy-reversal', 'legacy-claim', '1000')").run();
+
+    expect(() => insertReversal("mixed-partial", "1", "mixed-partial-key"))
+      .toThrow(/cannot be mixed/);
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects legacy full-reversal evidence when partial rows already exist for the source", () => {
+    db.query("INSERT INTO legacy_claims (id, source_id, amount_tahawy) VALUES ('legacy-claim', 'source-1', '1000')").run();
+    insertReversal("partial-before-legacy", "100", "partial-before-legacy-key");
+
+    expect(() => db.query(
+      "INSERT INTO legacy_full_reversals (id, claim_id, amount_tahawy) VALUES ('legacy-reversal', 'legacy-claim', '1000')",
+    ).run()).toThrow(/cannot be mixed/);
+    expect(db.query("SELECT COUNT(*) AS count FROM legacy_full_reversals").get())
+      .toEqual({ count: 0 });
   });
 
   test("legacy full compensation remains a distinct route to terminal state", () => {
