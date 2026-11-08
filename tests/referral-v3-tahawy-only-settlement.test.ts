@@ -53,14 +53,6 @@ function cashlessDb() {
       id TEXT PRIMARY KEY,settlement_id TEXT,recipient_id TEXT,disposition TEXT,
       subpath TEXT,amount_tahawy TEXT,amount_minor INTEGER,source_mechanism_tahawy TEXT
     );
-    CREATE TABLE commission_referral_v3_tahawy_holds(
-      id TEXT PRIMARY KEY,enrollment_id TEXT,evidence_snapshot_id TEXT,allocation_id TEXT,order_id TEXT,
-      policy_version TEXT,vertical_source_pool_tahawy TEXT,horizontal_source_pool_tahawy TEXT,
-      evidence_snapshot_sha256 TEXT,idempotency_key TEXT,status TEXT,created_at TEXT DEFAULT(datetime('now')),held_at TEXT
-    );
-    CREATE TABLE commission_referral_v3_tahawy_hold_lines(
-      id TEXT PRIMARY KEY,hold_id TEXT,source_mechanism TEXT,amount_tahawy TEXT,idempotency_key TEXT
-    );
   `);
   db.exec(migration("0072_tahawy_aggregation_book.sql"));
   db.exec(migration("0171_tahawy_aggregation_v3_settlement_line_sources.sql"));
