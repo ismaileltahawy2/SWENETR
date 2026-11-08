@@ -670,7 +670,7 @@ VALUES
     }
     const settlementIntegrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events e JOIN commission_allocations a ON a.id=e.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT b.gross_minor||':'||b.consumed_minor||':'||b.pending_minor FROM commission_referral_reserve_balances b JOIN commission_reserves cr ON cr.id=b.reserve_id JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss' AND cr.bucket_key='referral')||'|'||((SELECT COALESCE(SUM(amount_minor),0) FROM referral_tree_rewards r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')+(SELECT COALESCE(SUM(amount_minor),0) FROM transaction_referral_rewards r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')+(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss' AND b.bucket_key='referral')) AS state;";
     const readSettlementIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", settlementIntegrityQuery]);
-    const settlementBeforeReplay = readSettlementIntegrity().match(/fulfilled\\|1\\|1\\|1\\|(\\d+):(\\d+):(\\d+)\\|(\\d+)/);
+    const settlementBeforeReplay = readSettlementIntegrity().match(/fulfilled\|1\|1\|1\|(\d+):(\d+):(\d+)\|(\d+)/);
     if (!settlementBeforeReplay) {
       throw new Error("Settlement-writer lost-ack readback did not show one fulfilled allocation, one committed settlement/audit, and complete reserve conservation: " + readSettlementIntegrity());
     }
@@ -685,7 +685,7 @@ VALUES
     if (settlementReplay.response.status >= 500 || settlementReplay.okValue?.s !== 2) {
       throw new Error("Referral-settlement writer replay after lost acknowledgement failed: " + settlementReplay.body.slice(0, 1000));
     }
-    const settlementAfterReplay = readSettlementIntegrity().match(/fulfilled\\|1\\|1\\|1\\|(\\d+):(\\d+):(\\d+)\\|(\\d+)/);
+    const settlementAfterReplay = readSettlementIntegrity().match(/fulfilled\|1\|1\|1\|(\d+):(\d+):(\d+)\|(\d+)/);
     if (!settlementAfterReplay || settlementAfterReplay[0] !== settlementBeforeReplay[0]) {
       throw new Error("Settlement replay duplicated or changed the committed reserve/destination evidence: before=" + settlementBeforeReplay?.[0] + " after=" + settlementAfterReplay?.[0]);
     }
