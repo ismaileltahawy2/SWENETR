@@ -81,3 +81,6 @@ The synthetic source gross/consumed/pending snapshot is also immutable in the fi
 ## Alignment correction to migration 0123 semantics
 
 A direct read of migration 0123 confirms that `consumed_minor` includes every append-only reclassification row, including those whose destination has not yet been inserted; `pending_minor` is a subset of that total. The reversal-available amount is gross minus total reclassified amount. Pending is not subtracted a second time. The synthetic fixture was corrected to use this same interpretation and to enforce `pending_minor <= consumed_minor <= gross_minor`.
+
+
+The synthetic SQL source is explicitly constrained to the `referral` reserve bucket. Its net-consumption model follows migration 0123 and must not be generalized to Association or rounding reserve buckets, which have different source/destination contracts and require separate analysis.
