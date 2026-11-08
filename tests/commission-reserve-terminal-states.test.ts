@@ -2914,3 +2914,59 @@ test("commission allocation idempotency replay cannot create a second allocation
     db.close();
   }
 });
+
+
+test("held referral reserve commits only after exact tree and transaction components reach Budget Surplus", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-conserved", "allocation-reserve-test", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
+      .run("settlement-referral-conserved", "allocation-reserve-test", "order-reserve-test", "reserve-referral-conserved", "settlement-referral-conserved", "EGP", '{"source":"verified-no-referral"}');
+
+    const insertReclassification = db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    insertReclassification.run(
+      "reclass-tree-to-surplus",
+      "settlement-referral-conserved",
+      "allocation-reserve-test",
+      "reserve-referral-conserved",
+      "referral_tree",
+      "budget_surplus",
+      "surplus-referral-conserved",
+      2,
+      "EGP",
+      "reclass-tree-to-surplus",
+    );
+    insertReclassification.run(
+      "reclass-transaction-to-surplus",
+      "settlement-referral-conserved",
+      "allocation-reserve-test",
+      "reserve-referral-conserved",
+      "transaction_referral",
+      "budget_surplus",
+      "surplus-referral-conserved",
+      2,
+      "EGP",
+      "reclass-transaction-to-surplus",
+    );
+
+    db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+      .run("surplus-referral-conserved", "allocation-reserve-test", "referral", 4, "EGP", "no_referral_attribution", "surplus-referral-conserved");
+
+    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-referral-conserved'").run();
+
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-referral-conserved'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserve_reclassifications WHERE settlement_id='settlement-referral-conserved'").get())
+      .toEqual({ amount: 4 });
+    expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-referral-conserved'").get())
+      .toEqual({ amount_minor: 4, reason: "no_referral_attribution" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-referral-conserved'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
