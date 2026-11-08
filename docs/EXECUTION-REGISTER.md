@@ -4100,3 +4100,14 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Documentation commit `3dfe3f39bf69e214ff999745024dbb6c7e91df5b` — CircleCI `ci/circleci: verify = success` on exact SHA.
 - Follow-up documentation commit `98e13e607162a86f8c78094267d92a4627d38ff8` — CircleCI `ci/circleci: verify = success` on exact SHA.
 - No tests were modified or executed in this audit. No production migration, runtime writer, registry release/activation, historical backfill, settlement, payout, reserve release, deployment, merge, or money movement occurred. PR #72 remains separate and must not be merged based on documentation-only CI.
+
+
+## 2026-11-08 — FX writer and database trust-boundary audit
+
+- Rechecked CircleCI for exact documentation head `8ba3ad483cab5ada735f435085680e7ac6546f98`: `ci/circleci: verify = success` on the latest status read.
+- Reconciled exact branch source for the FX conversion writer, immutable conversion/rate schema, direct-SQL guards, and regression suites. The writer is reporting/comparison-only; application and migration 0052 independently reject settlement.
+- Confirmed the FX conversion payload/readback stores currency codes, minor digits, amounts, rounding and conversion-rule version, but no source/target currency-definition release IDs. Runtime `Intl` remains the current precision lookup and is not immutable accounting provenance.
+- Confirmed TAHAWY aggregation currently isolates currency + minor digits, and FX evidence trigger 0074 binds source currency/rate source/effective timestamp only; no currency-definition release identity is available to prevent same-code/same-digit cross-release grouping or replay.
+- Existing FX tests cover exact retry, concurrent retry, conflicts, lost acknowledgement, metadata mismatch, integer bounds, immutable rows, and settlement rejection. Added missing release-aware regression requirements to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation commit `bb2f2c7ccd7625d0722b2a4804fbc053b5acb51f`. Its exact-head CI status must be checked independently; no test execution is claimed for this documentation pass.
+- No production writer, arithmetic, migration, test, registry release/activation, FX quote, historical row, settlement, payout, reserve release, deployment, or merge was changed or performed. PR #72 remains Draft/open/unmerged.
