@@ -183,6 +183,10 @@ export async function fetchCbeOfficialRates(
     await response.body?.cancel();
     fail("unexpected_origin", "CBE response redirected outside the official HTTPS origin.");
   }
+  if (response.redirected || finalUrl.href !== new URL(requestUrl).href) {
+    await response.body?.cancel();
+    fail("unexpected_origin", "CBE fetcher followed an unvalidated redirect outside the manual redirect chain.");
+  }
 
   const contentType = response.headers.get("content-type") ?? "";
   if (!/text\\/html/i.test(contentType)) {
