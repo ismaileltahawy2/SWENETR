@@ -970,3 +970,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact test commit `7f69655cea9a16c9989691532654265315c72fa5`: CircleCI `ci/circleci: verify` passed (workflow `1e321706-b2e0-4c9b-b2f4-657b417c236a`, job `04cbf17f-50d0-45bd-9ba0-d20c2176aec9`).
 - This is database-level regression coverage, not a concurrency proof or an activated payout flow.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+## 2026-11-08 — Held referral reserve conservation positive-path regression
+
+- Added a positive-path migration-backed SQLite test with a fulfilled V2 allocation and the full 4-minor-unit held referral reserve.
+- The test reclassifies 2 minor units to each exact referral component, creates the matching 4-unit Budget Surplus destination, commits the settlement, and verifies the reserve view reports 4 gross / 4 consumed / 0 pending.
+- Exact test commit `40054e1d53cd048beb9518326734e74ab1b14a29`: CircleCI `ci/circleci: verify` passed (workflow `b902f1b1-00d4-42ba-80e8-ae2f3840f82e`, job `708e8945-4dc5-42cd-ba85-c559bbe940e0`).
+- No payout writer, live release, or hosted database mutation was introduced.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
