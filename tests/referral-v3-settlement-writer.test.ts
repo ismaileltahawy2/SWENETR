@@ -235,6 +235,62 @@ test("cashless V3 settlement persists beneficiary lines against the independent 
   }
 });
 
+test("cashless V3 settlement preserves the original TAHAWY pool through a complete mechanism transfer", async () => {
+  const sqlite = createDatabase({
+    verticalMinor: 0, horizontalMinor: 0,
+    verticalTahawy: "1000", horizontalTahawy: "0",
+    horizontalPresent: true, horizontalBeneficiaries: ["merchant-b"],
+  });
+  try {
+    const db = createD1Adapter(sqlite);
+    const hold = await persistReferralV3TahawyOnlyHold(db, "allocation-a");
+    expect(hold.ok).toBe(true);
+    if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
+    const input = {
+      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
+      policyVersion: POLICY,
+      sourcePools: { vertical: "1000", horizontal: "0" },
+      plan: {
+        ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a",
+        lines: [{
+          mechanism: "horizontal" as const, subpath: "horizontal_merchant" as const,
+          recipientId: "merchant-b", disposition: "reward" as const,
+          dispositionReason: "eligible_beneficiary" as const,
+          amountTahawy: "1000", depthFromRoot: null,
+        }],
+        poolTransfers: [{
+          sourceMechanism: "vertical" as const,
+          destinationMechanism: "horizontal" as const,
+          amountTahawy: "1000",
+        }],
+        totalInputTahawy: "1000", totalAccountedTahawy: "1000",
+      },
+    };
+    const result = await persistReferralV3TahawyOnlySettlementPlan(db, input);
+    expect(result).toEqual({
+      ok: true, repeated: false,
+      settlementId: "referral-v3-tahawy-only-settlement:allocation-a",
+      lineCount: 1, transferCount: 1,
+    });
+    expect(sqlite.query(
+      "SELECT source_mechanism,destination_mechanism,amount_tahawy FROM commission_referral_v3_tahawy_only_pool_transfers WHERE settlement_id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).get()).toEqual({
+      source_mechanism: "vertical", destination_mechanism: "horizontal", amount_tahawy: "1000",
+    });
+    expect(sqlite.query(
+      "SELECT source_mechanism,effective_mechanism,subpath,recipient_id,amount_tahawy FROM commission_referral_v3_tahawy_only_settlement_lines WHERE settlement_id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).get()).toEqual({
+      source_mechanism: "vertical", effective_mechanism: "horizontal",
+      subpath: "horizontal_merchant", recipient_id: "merchant-b", amount_tahawy: "1000",
+    });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("concurrent cashless V3 settlement writers converge on one exact committed settlement", async () => {
   const sqlite = createDatabase({
     verticalMinor: 0, horizontalMinor: 0,
