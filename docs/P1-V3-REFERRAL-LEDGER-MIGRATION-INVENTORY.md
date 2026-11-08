@@ -169,3 +169,18 @@ The transfer changes the effective destination pool only. It does not change the
 - V1/V2 settlement behavior and historical snapshots must remain unchanged. No existing reserve or payout is altered by this policy update.
 - The rule is owner-approved, but full financial acceptance remains gated on populated disposable-D1 integration, exact role-at-creation provenance, and end-to-end reserve conservation tests.
 
+
+
+### Cashless TAHAWY-only settlement and claim — implemented 2026-11-08
+
+The earlier “Remaining V3 blockers” entries describing the V3 writer/line ledger and TAHAWY-only claim route are historical checkpoints and are superseded for the target branch by the following implementation:
+
+- Migration 0180 adds `commission_referral_v3_tahawy_only_settlements`, `commission_referral_v3_tahawy_only_pool_transfers`, and `commission_referral_v3_tahawy_only_settlement_lines`. Source-pool conservation uses canonical decimal strings and digit-wise SQL arithmetic; no full-value SQLite INTEGER/REAL cast is used.
+- The settlement writer attributes each beneficiary line back to its original vertical/horizontal hold source, records any complete-pool mechanism transfer, persists the plan hash, and verifies exact header/line/transfer readback.
+- Cashless V3 enrollment and fulfillment are allowed only when cash minor-unit pools are both zero and at least one TAHAWY source pool is positive. The terminal guard requires no cash referral reserve in this case; mixed-unit allocations continue to require the cash reserve and separate TAHAWY hold.
+- The account aggregation book accepts the new cashless source type. Claim guards require the exact beneficiary, committed cashless settlement, fulfilled order, held independent TAHAWY source pool, exact source line and amount, and source currency. The claim records zero minor units and does not perform FX.
+- The existing reversal contract compensates the exact original claim, including the original choice-confirmation timestamp. Claims remain record-only and do not release the hold or authorize payout.
+- Local SQLite integration and the built local Worker RPC harness exercise a one-minor-unit order that creates zero cash commission but positive TAHAWY, owner preparation, beneficiary claim, idempotent replay, and cross-account rejection.
+- CircleCI `ci/circleci: verify` passed on exact code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`. This is local Worker/D1-emulator evidence, not hosted D1 or production acceptance.
+
+Remaining release gates: hosted D1 concurrency/isolation, production binding default-off verification, populated-history migration/replay/rollback rehearsal, legal/accounting readiness, and explicit owner release approval. V3 remains opt-in; V2 remains default. No payout, conversion, live-currency movement, reserve release, issuance, merge, or deployment is authorized.
