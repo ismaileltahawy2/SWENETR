@@ -2395,3 +2395,23 @@ Still missing for the approved future registry contract:
 The aggregation helper's release-free key is currently `currency:minorDigits`. The SQL aggregation book preserves `source_currency` and `source_minor_digits`, and migration 0074 binds the optional FX snapshot metadata, but the schema has no source definition-release ID. Consequently, same-code/same-digit balances from two distinct future releases would be co-grouped unless the schema, writer, and summary key are upgraded together. The current test suite proves currency and exponent isolation, not release isolation.
 
 **Disposition:** source/static audit and test inventory only. No FX writer, conversion arithmetic, TAHAWY helper, SQL migration, test, quote, ledger row, registry release, or financial behavior was changed or executed. Reporting/comparison only and the settlement fail-closed gate remain unchanged.
+
+
+## 2026-11-08 — referral settlement execution and partial-reversal production-boundary audit
+
+### Referral settlement execution paths
+
+- The active `settleHeldReferralReserve` writer builds its own expected settlement, uses `executeD1BatchWithReadback`, then verifies the complete persisted row sets and conservation totals through `exactReadback`. It writes held destinations and commits the settlement header; it does not release the reserve, mark rewards payable, or pay recipients.
+- The separate `executeReferralSettlementAtomicBatch` module requires a `withSession("first-primary")` interface, checks the canonical allocation-scoped idempotency identity, refuses a non-committed existing header, and requires complete readback after ambiguous acknowledgement. Its interface is stronger and more explicit about first-primary consistency.
+- The active writer does **not** call that first-primary module. Its local `Database` type is only `Pick<D1Database, "prepare" | "batch">`; the source contract itself does not enforce that the supplied database/session is first-primary. The shared `executeD1BatchWithReadback` helper explicitly delegates primary-backed consistency to its caller.
+- This is an integration/contract gap to resolve before treating the standalone first-primary module as the active settlement guarantee: choose one canonical execution boundary, route the active writer through it (or explicitly prove the caller always passes a first-primary-bound D1 object), and add an integration test that fails if a replica/stale read session is supplied. Do not silently assume the two modules are interchangeable.
+- Existing writer SQLite tests cover atomic rollback on final audit failure, same-key exact readback replay, ambiguous lost acknowledgement, actor/ownership rejection, and vertical merchant ancestry. The standalone first-primary batch tests cover command order and non-committed header handling. These are separate suites and do not yet prove that the production-facing writer uses the first-primary path.
+
+### Partial ledger reversal boundary
+
+- `partial-ledger-reversal.ts` remains a pure BigInt validator; it accepts an immutable source tuple including currency, source minor digits, and definition-version string, but has no persistence, authorization, or settlement behavior.
+- `partial-ledger-reversal-sqlite-prototype.test.ts` contains an isolated in-test schema and trigger prototype with source-scoped cap, immutable facts, exact idempotency conflict, transaction rollback, and legacy full-reversal separation. It is not a production migration, is not wired to the real TAHAWY source ledger, and does not establish a production writer.
+- The prototype's `egp-v1` fixture is test-local only. It is not approval to create or activate a currency registry release or backfill any production row.
+- Required before production adoption: identify the real source entitlement table and its lifecycle; define authorization/actor policy; implement one transactionally serialized append writer with canonical source identity, full provenance tuple, cumulative exact cap, idempotency conflict/readback, immutable audit, and failure/ambiguous-ack behavior; prove it against the real D1 schema and legacy terminal-state guards. Keep the existing full-reversal contract distinct.
+
+**Disposition:** source and test inspection only. No code, production migration, test, reserve state, partial reversal, payout, or settlement behavior was changed or executed.
