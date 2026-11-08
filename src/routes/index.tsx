@@ -552,9 +552,6 @@ function HomePage() {
           <a className="sw-nav-cta sw-nav-join-customer" href="/login?role=customer">
             {t("انضم كعميل", "Join as customer")} <Icon name="arrow" />
           </a>
-          <a className="sw-nav-cta" href="/account">
-            {t("حسابي", "My account")} <Icon name="arrow" />
-          </a>
         </div>
       </header>
 
@@ -953,6 +950,7 @@ function HomePage() {
           <a href="#network">{t("الشبكة", "Network")}</a>
           <a href="#catalog">{t("المتجر", "Store")}</a>
           <a href="/login">{t("تسجيل الدخول", "Sign in")}</a>
+          <a href="/account">{t("إعدادات حساب العميل", "Customer account settings")}</a>
           <a href="/dashboard">{t("لوحة التحكم", "Dashboard")}</a>
           <a href="/about">{t("من نحن", "About us")}</a>
           <a href="/contact">{t("اتصل بنا", "Contact us")}</a>
