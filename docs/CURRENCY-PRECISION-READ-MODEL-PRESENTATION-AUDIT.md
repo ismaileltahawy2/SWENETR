@@ -99,3 +99,24 @@ The public storefront's `money` helper also divides minor-unit values by 100 and
 Required contract is identical: server-provided verified exponent and definition release control display; legacy unknown provenance is visibly marked and is not silently rendered using two digits. The current EGP-only product-creation restriction remains unchanged until the registry and coordinated migration are separately approved.
 
 **Additional source check:** the inspected route files `index.tsx`, `dashboard.tsx`, and `developer.tsx` are the confirmed commerce money-formatting surfaces in this pass. This is not yet an exhaustive scan of every generated/export/reporting surface or non-route package.
+
+
+### Exact PR-branch consumer recheck — 2026-11-09 (inspected parent head `c583135627abbc800a14f93fd82658cf9ae3f70d`)
+
+The current PR branch source was re-read directly for `src/lib/api/commerce.functions.ts`, `src/routes/index.tsx`, `src/routes/dashboard.tsx`, and `src/routes/developer.tsx`. This confirms the following concrete consumer defects and dependencies:
+
+- `listProducts` returns `price_minor` and `currency` only. The public storefront `money` helper divides by 100 and caps display at two fraction digits. Both product cards and the selected-product panel use this helper. The order request path therefore displays a price without any source-time precision/release evidence.
+- `getMerchantDashboard` returns a single `salesMinor` aggregate using `SUM(orders.total_minor)` across all fulfilled orders for that merchant, without grouping by currency or definition release. The dashboard then formats the scalar using its helper's default EGP context and divides by 100. This is only interpretable under the existing EGP-only operating restriction; it must not be generalized to multiple currencies.
+- The same merchant dashboard helper divides all minor amounts by 100 and fixes the maximum fraction digits at two. It is used for product prices, order totals, and the sales aggregate; the order rows themselves do include currency, but the aggregate does not carry one.
+- `getOwnerBudgetSurplusLedger` returns row currency and amount but no precision exponent/release. Its total projection groups by currency and bucket only. The owner UI formats using runtime `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`, divides by `10 ** digits`, and keys rows by currency + bucket. Distinct definition releases with equal currency code would be conflated.
+- The owner TAHAWY surplus projection keeps exact decimal strings, which should be preserved; however its source currency context still lacks immutable currency-definition release identity.
+
+### Acceptance conditions for the eventual read-model migration
+
+1. Public product, merchant product/order, merchant aggregate, and owner ledger APIs must return explicit precision provenance state. A verified tuple is `(currency, minor_digits, currency_definition_release_id)`; legacy unknown rows must remain explicitly unknown.
+2. Merchant sales must be grouped by the complete tuple and never sum unlike currency contexts. The UI must render one total per verified context, not a default-EGP scalar.
+3. Owner Budget Surplus totals and row identities must include the complete tuple plus bucket. A same-code/same-exponent different-release case must remain separate.
+4. Storefront and dashboard formatting must use the server-provided tuple; runtime Intl may localize symbols/grouping only, not determine historical scaling.
+5. Keep the present EGP-only write gate and avoid widening currencies until a separately approved registry release and coordinated migration exist.
+
+**Disposition:** static exact-branch source inspection only; no tests run in this pass. No API, formatter, query, schema, financial record, claim, payout, reserve, FX, deployment, or merge changed. Parent-head CI success applies only to `c583135627abbc800a14f93fd82658cf9ae3f70d`; the documentation changes require exact-head CI verification.
