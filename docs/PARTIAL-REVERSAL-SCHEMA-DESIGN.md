@@ -810,3 +810,18 @@ Added `migrations/0156_fail_closed_terminal_source_transitions.sql` after all ex
 - Exact-head CircleCI verify succeeded on `d8d563f8b9dfd674ed13270d4b65e738ca976748`. This is configured CI evidence, not hosted production D1 or deployment evidence. No local tests were run.
 
 **Remaining gaps:** Association TAHAWY source reversal can still diverge from its minor-unit pool projection when unclaimed; Transaction Referral and component accrual reversal remain blocked pending their source-family compensation contracts; no production partial-reversal writer or currency-definition provenance has been implemented. No payout, reserve release, live-money transfer, deployment, or merge occurred.
+
+
+## 2026-11-08 — Association paired-projection reversal is now fail-closed
+
+A new additive migration, `0157_association_tahawy_reversal_requires_paired_controls.sql`, blocks every first UPDATE of an `association_reward_tahawy` row to `reversed`. This deliberately applies whether the source is claimed or unclaimed. The earlier 0079 guard only required a compensating TAHAWY aggregation-book entry for claimed rows; it did not prove that the paired `association_pool_rewards` minor-unit projection was reversed in the same transaction. Migration 0039 independently blocks that minor-unit projection until reviewed reconciliation controls exist.
+
+The new guard preserves existing historical terminal rows and does not change the 0039 pool guard, 0079 immutable claim/reversal facts, or any source amounts. It closes the one-sided first-transition path rather than pretending a paired reversal writer exists. A compensating TAHAWY book entry alone is no longer sufficient to transition the source row.
+
+Regression coverage in `tests/tahawy-aggregation-book.test.ts` now verifies:
+- an unclaimed Association TAHAWY reversal is rejected and both projections remain held;
+- a claimed source remains held even after an exact candidate claim-reversal is attempted;
+- the attempted reversal fact and source-state change are wrapped in one SQLite transaction and both roll back when the paired-source guard rejects the transition;
+- the existing claim/reversal source-context tests remain separate and continue to exercise the 0079 contract without 0157.
+
+**Boundary:** this is a fail-closed guard, not a paired compensation implementation. Association reversal remains unavailable until one source-scoped writer can validate both projections, serialize cumulative caps, authorize/audit the actor, append both compensation facts, transition both source rows atomically, and perform complete first-primary readback. No production partial-reversal writer, currency provenance migration, payout, reserve release, deployment, or merge was added. Exact-head CircleCI is required; no local tests were run in this pass.
