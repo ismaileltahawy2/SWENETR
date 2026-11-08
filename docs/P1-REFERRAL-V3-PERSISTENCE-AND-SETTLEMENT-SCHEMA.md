@@ -1,6 +1,6 @@
 # Referral V3 persistence and settlement schema
 
-Status: design-only; not an executable migration. The owner-approved V3 policy version is `referral-channel-v3-sole-available-mechanism-transfer` (2026-11-07). The pure planner implements the broad-mechanism transfer rule, but the V3 writer, replay, settlement, reserve reclassification, payout, and production activation remain unauthorized.
+Status: implementation reference for the opt-in V3 persistence/settlement path; this document's proposed schema sections are historical design context, and implemented migrations are recorded in the 2026-11-08 checkpoint below. The owner-approved V3 policy version is `referral-channel-v3-sole-available-mechanism-transfer` (2026-11-07). The pure planner implements the broad-mechanism transfer rule, but the V3 writer, replay, settlement, reserve reclassification, payout, and production activation remain unauthorized.
 
 ## 1. Immutable policy boundary
 
@@ -297,3 +297,17 @@ V3 claim source contract:
 - The owner-only preparation API persists evidence and the V3 plan; it does not release funds or pay rewards.
 
 Local Worker RPC proof on `0676954922ad2297614648bf8d392e39704dc783`: owner preparation, beneficiary claim, same-key replay, cross-account denial, held-reserve preservation, held component-accrual preservation, and no referral Budget Surplus writes. CircleCI passed. This is not hosted D1 or production deployment evidence.
+
+
+## Controlling implementation checkpoint — 2026-11-08
+
+This document began as a design-only schema contract. Its current status is superseded by the additive implementation on the active branch:
+
+- Migration 0166 implements opt-in enrollment and immutable three-path evidence snapshots.
+- Migration 0167 implements the V3 settlement-plan, transfer, and settlement-line persistence contract.
+- Migration 0168 prevents legacy V2 referral writers from materializing rows for V3-enrolled allocations.
+- Migrations 0170–0180 extend the held TAHAWY accrual, V3 settlement-line aggregation source, reserve conservation/locking, and TAHAWY-only settlement/claim paths.
+- The production fulfillment server-function has a guarded V3 branch and is exercised by the test-only local Worker/D1 RPC harness. The exact enabling value is only used in the dedicated local test configuration; tracked production/default configurations remain off.
+- V3 preparation and held settlement evidence do not release reserves or pay beneficiaries. No live currency or SWENETR units are moved.
+
+Do not use the earlier design-only statements in this file as a current inventory of missing tables or writers. Use the acceptance matrix and live fulfillment integration audit for current implementation/test status. Hosted Cloudflare D1 isolation/concurrency and deployed Worker configuration remain unverified; V3 remains non-live.
