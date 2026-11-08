@@ -1,0 +1,169 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import {
+  CBE_OFFICIAL_RATES_URL,
+  CbeOfficialRatesProviderError,
+  fetchCbeOfficialRates,
+} from "../src/lib/commerce/cbe-official-rates-provider";
+
+const fixture = readFileSync(
+  new URL("./fixtures/cbe-official-rates-normalized-20261107.html", import.meta.url),
+  "utf8",
+);
+const BASE_INPUT = {
+  retrievedAt: "2026-11-07T12:00:00.000Z",
+  todayEgyptLocalDate: "2026-11-07",
+  maxAgeDays: 4,
+};
+
+function makeResponse(
+  body: BodyInit | null = fixture,
+  options: {
+    status?: number;
+    contentType?: string;
+    url?: string;
+    redirected?: boolean;
+    contentLength?: string;
+  } = {},
+) {
+  const headers = new Headers();
+  if (options.contentType !== undefined) headers.set("content-type", options.contentType);
+  else headers.set("content-type", "text/html; charset=utf-8");
+  if (options.contentLength !== undefined) headers.set("content-length", options.contentLength);
+  const response = new Response(body, { status: options.status ?? 200, headers });
+  Object.defineProperty(response, "url", {
+    value: options.url ?? CBE_OFFICIAL_RATES_URL,
+  });
+  Object.defineProperty(response, "redirected", {
+    value: options.redirected ?? false,
+  });
+  return response;
+}
+
+function providerInput(
+  response: Response,
+  overrides: Partial<typeof BASE_INPUT> = {},
+) {
+  let calls = 0;
+  const input = {
+    ...BASE_INPUT,
+    ...overrides,
+    fetcher: async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls += 1;
+      expect(String(url)).toBe(CBE_OFFICIAL_RATES_URL);
+      expect(init?.method).toBe("GET");
+      expect((init?.headers as Record<string, string>).accept).toBe("text/html");
+      expect(init?.redirect).toBe("follow");
+      return response;
+    },
+  };
+  return { input, calls: () => calls };
+}
+
+async function expectProviderError(
+  response: Response,
+  code: string,
+  overrides: Partial<typeof BASE_INPUT> = {},
+) {
+  const { input } = providerInput(response, overrides);
+  try {
+    await fetchCbeOfficialRates(input);
+    throw new Error("Expected CBE provider to reject the supplied response.");
+  } catch (error) {
+    expect(error).toBeInstanceOf(CbeOfficialRatesProviderError);
+    expect((error as CbeOfficialRatesProviderError).code).toBe(code);
+  }
+}
+
+describe("fetchCbeOfficialRates", () => {
+  test("fetches only the official CBE page and returns a fresh attributed read-only observation", async () => {
+    const { input, calls } = providerInput(makeResponse());
+    const result = await fetchCbeOfficialRates(input);
+    expect(calls()).toBe(1);
+    expect(result.source).toBe("Central Bank of Egypt");
+    expect(result.sourceUrl).toBe(CBE_OFFICIAL_RATES_URL);
+    expect(result.retrievedAt).toBe(BASE_INPUT.retrievedAt);
+    expect(result.snapshot.publishedOn).toBe("2026-11-05");
+    expect(result.snapshot.rates).toHaveLength(18);
+    expect(result.snapshot.rates.find((rate) => rate.currencyCode === "JPY")?.quoteUnits).toBe(100);
+    expect(result.responseSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.redirected).toBe(false);
+    expect("db" in result).toBe(false);
+  });
+
+  test("allows same-host HTTPS redirects but rejects a foreign final origin", async () => {
+    const redirected = makeResponse(fixture, {
+      url: "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates?source=redirect",
+      redirected: true,
+    });
+    expect((await fetchCbeOfficialRates(providerInput(redirected).input)).redirected).toBe(true);
+    await expectProviderError(
+      makeResponse(fixture, { url: "https://rates.example.invalid/cbe" }),
+      "unexpected_origin",
+    );
+    await expectProviderError(
+      makeResponse(fixture, { url: "http://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates" }),
+      "unexpected_origin",
+    );
+  });
+
+  test("rejects non-200 responses and non-HTML content", async () => {
+    await expectProviderError(makeResponse("unavailable", { status: 503 }), "http_error");
+    await expectProviderError(makeResponse("{}", { contentType: "application/json" }), "invalid_content_type");
+    await expectProviderError(makeResponse("x", { contentType: "text/html; charset=windows-1256" }), "invalid_content_type");
+  });
+
+  test("rejects declared and streamed bodies larger than one mebibyte", async () => {
+    await expectProviderError(
+      makeResponse("x", { contentLength: String(1024 * 1024 + 1) }),
+      "response_too_large",
+    );
+    await expectProviderError(
+      makeResponse("x".repeat(1024 * 1024 + 1)),
+      "response_too_large",
+    );
+  });
+
+  test("rejects empty and invalid UTF-8 response bodies", async () => {
+    await expectProviderError(makeResponse(null), "empty_response");
+    await expectProviderError(
+      makeResponse(new Uint8Array([0xff, 0xfe])),
+      "invalid_encoding",
+    );
+  });
+
+  test("rejects stale CBE data using the caller-supplied freshness policy", async () => {
+    await expectProviderError(
+      makeResponse(),
+      "stale_rate",
+      { todayEgyptLocalDate: "2026-11-10", maxAgeDays: 2 },
+    );
+  });
+
+  test("requires explicit trusted timestamps and an explicit freshness threshold before network access", async () => {
+    let called = false;
+    const fetcher = async () => {
+      called = true;
+      return makeResponse();
+    };
+    await expect(fetchCbeOfficialRates({
+      ...BASE_INPUT,
+      retrievedAt: "not-a-timestamp",
+      fetcher,
+    })).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(fetchCbeOfficialRates({
+      ...BASE_INPUT,
+      maxAgeDays: undefined as unknown as number,
+      fetcher,
+    })).rejects.toMatchObject({ code: "invalid_freshness_policy" });
+    expect(called).toBe(false);
+  });
+
+  test("preserves strict parser failures instead of returning a partial quote set", async () => {
+    const malformed = fixture.replace("<td>Euro</td>", "<td>Unknown Currency</td>");
+    const { input } = providerInput(makeResponse(malformed));
+    await expect(fetchCbeOfficialRates(input)).rejects.toMatchObject({
+      code: "unknown_currency",
+    });
+  });
+});
