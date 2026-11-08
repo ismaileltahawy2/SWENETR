@@ -355,3 +355,13 @@ Evidence reviewed:
 - Terms of Service (effective 2026-10-08; revised 2026-10-18): https://exchangerate.dev/terms
 - Methodology: https://exchangerate.dev/methodology
 - Public Arabic conversion page listing EGP: https://exchangerate.dev/ar/convert
+
+### Follow-up: ExchangeRate.dev documentation consistency
+
+A second pass found public documentation inconsistencies that reinforce the blocked disposition:
+- Current English API reference/pricing/Terms state a 144-currency catalogue, 5,000 Free calls/month, and a 10 req/min limit.
+- The Arabic landing page still advertises 31 currencies, 465 pairs, and 10,000 calls/month, with a currency-specific list that includes EGP.
+- The public methodology defines `live`, `ecb_daily`, and `market_daily` as data classes, not upstream vendor identities. It does not identify the specific upstream supplier/licence for EGP in the inspected public material.
+- The terms distinguish commercial display (allowed on Free with visible linked credit) from redistribution (prohibited without separate written agreement). The exact boundary for any internal cache used to power SWENETR product display remains to be confirmed.
+
+For implementation planning, use the stricter current English Free-plan figures (5,000/month, 10/minute) provisionally, but do not rely on either page's currency count as proof of EGP API availability. Require an actual EGP/USD API response and provider-written confirmation of EGP upstream provenance/rights and display-cache conditions before changing the runtime source policy. No public request or account/key registration was performed.
