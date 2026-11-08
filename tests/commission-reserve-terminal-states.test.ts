@@ -3031,3 +3031,59 @@ test("incomplete referral reserve reclassification rolls back destination and le
     db.close();
   }
 });
+
+
+test("reserve reclassification idempotency replay cannot create or rewrite a second component row", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-reclass-idempotency", "allocation-reserve-test", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
+      .run("settlement-reclass-idempotency", "allocation-reserve-test", "order-reserve-test", "reserve-reclass-idempotency", "settlement-reclass-idempotency", "EGP", '{"source":"idempotency-test"}');
+
+    const insertReclassification = db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    insertReclassification.run(
+      "reclass-idempotency-original",
+      "settlement-reclass-idempotency",
+      "allocation-reserve-test",
+      "reserve-reclass-idempotency",
+      "referral_tree",
+      "budget_surplus",
+      "surplus-reclass-idempotency",
+      2,
+      "EGP",
+      "reclass-idempotency-key",
+    );
+
+    expect(() => insertReclassification.run(
+      "reclass-idempotency-replay",
+      "settlement-reclass-idempotency",
+      "allocation-reserve-test",
+      "reserve-reclass-idempotency",
+      "referral_tree",
+      "budget_surplus",
+      "surplus-reclass-idempotency-altered",
+      2,
+      "EGP",
+      "reclass-idempotency-key",
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-idempotency'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT id,component_key,destination_id,amount_minor,idempotency_key FROM commission_reserve_reclassifications WHERE settlement_id='settlement-reclass-idempotency'").get())
+      .toEqual({
+        id: "reclass-idempotency-original",
+        component_key: "referral_tree",
+        destination_id: "surplus-reclass-idempotency",
+        amount_minor: 2,
+        idempotency_key: "reclass-idempotency-key",
+      });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-reclass-idempotency'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
