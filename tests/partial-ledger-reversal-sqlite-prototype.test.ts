@@ -324,9 +324,9 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
 
   test("same-source same-key identical replay creates no duplicate row", () => {
     insertReversal("reversal-idempotent", "25", "stable-key");
-    insertReversal("reversal-idempotent", "25", "stable-key", {}, true);
-    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
-      .toEqual({ count: 1 });
+    insertReversal("replay-with-new-row-id", "25", "stable-key", {}, true);
+    expect(db.query("SELECT id, COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ id: "reversal-idempotent", count: 1 });
   });
 
   test("same-source same-key changed payload conflicts", () => {
