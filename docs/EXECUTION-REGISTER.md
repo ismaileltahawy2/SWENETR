@@ -4680,3 +4680,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Added a SQLite migration-backed test that inserts a valid preparing settlement, replays the same idempotency key with a distinct settlement ID and altered attribution snapshot, and asserts the replay is rejected without creating a second settlement record or mutating the original.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `09f7863d319fec1a327f145f0494d26038209a1a` (workflow `4b656682-67c6-456c-89b0-2699879a2c83`, job `74307039-d4e6-451a-ac18-71875743aad1`).
 - [ ] This is a database-level duplicate-write guard regression; it does not implement a payout writer, execute a release, or authorize live financial settlement.
+
+
+### Commission allocation idempotency replay regression — 2026-11-08
+
+- [x] Added a migration-backed SQLite test that attempts to create a second commission allocation for an already-allocated order using the same idempotency key, with a distinct allocation ID.
+- [x] The replay is rejected and the original allocation identity and amount remain unchanged.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `7f69655cea9a16c9989691532654265315c72fa5` (workflow `1e321706-b2e0-4c9b-b2f4-657b417c236a`, job `04cbf17f-50d0-45bd-9ba0-d20c2176aec9`).
+- [ ] This verifies the database guard only; it does not prove concurrent D1 behavior or implement a live settlement writer.
