@@ -1298,3 +1298,28 @@ No quote-fetch adapter or customer-facing conversion was enabled.
 Added `parsePositiveDecimalRate` to convert an original decimal text token into a reduced BigInt rational without passing through JavaScript `number`. It rejects numeric inputs, exponent notation, malformed/ambiguous decimals, non-positive rates, and more than 18 fractional digits. Tests cover reduction, trailing zeros, high precision, and rejection cases.
 
 This is deliberately a parser for the original decimal token, not a JSON-number coercion helper. A future provider adapter must preserve the raw decimal lexeme (or use a reviewed lossless JSON parser) before calling it. It must not call `String(parsedNumber)` and claim that the original provider precision was preserved. No provider client or API request was added.
+
+
+## 2026-11-08 — Fawaz exchange-api CC0 snapshot: upstream rights blocker
+
+The repository fawazahmed0/exchange-api was inspected directly through its GitHub source, including LICENSE, README, currscript.js, package.json, and .github/workflows/run.yml. Its repository LICENSE is CC0 1.0, which is broad for rights held by the affirmer, but section 4(c) expressly disclaims responsibility for clearing rights held by other persons and obtaining third-party permissions. The npm package metadata currently reports License: none, so the published artifact's own licensing metadata is not identical to the repository's CC0 declaration.
+
+The critical issue is upstream provenance. The build workflow consumes secret inputs CURRLINK, CURRLINK2, CURRLINK3, CURRLINK3KEY, and CRYPTOLINK. The source script fetches a primary currency feed, a second feed by browser interception, and a crypto feed; it parses source values through JavaScript floating-point numbers, combines them, and generates daily cross-rates. The exact source URLs are not published in the repository. In public issue #36, the maintainer stated that the service previously scraped Google/Bing and then switched to a stable paid API whose name is withheld because the URL contains API keys. In issue #147, an auditor asked for the rates' origin and the maintainer directed them to issue #36; no upstream provider identity or licence grant was disclosed.
+
+Consequences for SWENETR:
+- The repository's CC0 declaration cannot be treated as proof that the maintainer owns or can sublicense the upstream source observations.
+- No direct evidence was found that the hidden paid provider authorizes redistribution or commercial product display of its data through this generated snapshot.
+- The build script uses floating-point parsing/normalization, so it is not a suitable exact-decimal source for the current BigInt quote contract without an independent lossless source-token path.
+- The data is described as daily updated and does not carry per-pair effective-time/source/freshness metadata in the published API schema. It cannot meet a stronger provenance/freshness requirement merely because the files are dated.
+
+**Disposition: blocked.** Added runtime policy candidate `fawaz_exchange_api_cc0` with reason `upstream_rate_data_license_and_provenance_unknown`. Its documented origins are pinned in the quote validator to jsDelivr and the Cloudflare fallback (`latest` or ISO-date subdomain), with tests rejecting arbitrary lookalike subdomains. The policy still rejects it before any adapter network call.
+
+Evidence:
+- Repository and CC0 licence: https://github.com/fawazahmed0/exchange-api
+- Build script: https://github.com/fawazahmed0/exchange-api/blob/main/currscript.js
+- Daily publication workflow: https://github.com/fawazahmed0/exchange-api/blob/main/.github/workflows/run.yml
+- Maintainer's upstream-source explanation: https://github.com/fawazahmed0/exchange-api/issues/36
+- Auditor provenance question and maintainer referral: https://github.com/fawazahmed0/exchange-api/issues/147
+- Published package metadata: https://www.npmjs.com/package/@fawazahmed0/currency-api
+
+No API request, key, scraping, data ingestion, cache, or customer conversion was activated.
