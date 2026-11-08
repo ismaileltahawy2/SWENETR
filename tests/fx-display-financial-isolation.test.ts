@@ -23,6 +23,10 @@ describe("customer FX display / financial subsystem isolation", () => {
       "cbe-egp-display-quote",
       "cbe-egp-display-result",
       "cbe-egp-display-amount",
+      "cbe-official-rates-provider",
+      "cbe-official-rates-parser",
+      "cbe-official-rates-freshness",
+      "cbe-display-rate-selection",
     ];
     for (const relativePath of isolatedFinancialModules) {
       const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
