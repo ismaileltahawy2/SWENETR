@@ -1,0 +1,187 @@
+import { isCbeRateDateFresh } from "./cbe-official-rates-freshness";
+import {
+  parseCbeOfficialRatesPage,
+  type CbeOfficialRatesSnapshot,
+} from "./cbe-official-rates-parser";
+
+export const CBE_OFFICIAL_RATES_URL =
+  "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates";
+const MAX_RESPONSE_BYTES = 1024 * 1024;
+
+export type CbeOfficialRatesProviderInput = {
+  /** Injected fetch keeps transport deterministic in tests and server-only at call sites. */
+  fetcher: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  /** Trusted server timestamp; no browser-supplied clock is accepted. */
+  retrievedAt: string;
+  /** Egypt-local calendar date supplied by the server clock. */
+  todayEgyptLocalDate: string;
+  /** Mandatory owner-reviewed freshness policy; no default is inferred. */
+  maxAgeDays: number;
+};
+
+export type CbeOfficialRatesObservation = {
+  source: "Central Bank of Egypt";
+  sourceUrl: typeof CBE_OFFICIAL_RATES_URL;
+  retrievedAt: string;
+  responseSha256: string;
+  redirected: boolean;
+  snapshot: CbeOfficialRatesSnapshot;
+};
+
+export type CbeOfficialRatesProviderErrorCode =
+  | "invalid_input"
+  | "invalid_freshness_policy"
+  | "fetch_failed"
+  | "http_error"
+  | "unexpected_origin"
+  | "invalid_content_type"
+  | "response_too_large"
+  | "empty_response"
+  | "invalid_encoding"
+  | "stale_rate";
+
+export class CbeOfficialRatesProviderError extends Error {
+  constructor(readonly code: CbeOfficialRatesProviderErrorCode, message: string) {
+    super(message);
+    this.name = "CbeOfficialRatesProviderError";
+  }
+}
+
+function fail(code: CbeOfficialRatesProviderErrorCode, message: string): never {
+  throw new CbeOfficialRatesProviderError(code, message);
+}
+
+function isTimezoneQualifiedIsoTimestamp(value: unknown): value is string {
+  if (typeof value !== "string"
+    || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)) {
+    return false;
+  }
+  return Number.isFinite(Date.parse(value));
+}
+
+async function readBoundedBody(response: Response): Promise<Uint8Array> {
+  const declaredLength = response.headers.get("content-length");
+  if (declaredLength && /^\\d+$/.test(declaredLength)
+    && Number(declaredLength) > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    fail("response_too_large", "CBE response exceeds the 1 MiB read limit.");
+  }
+
+  if (!response.body) fail("empty_response", "CBE response has no readable body.");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        fail("response_too_large", "CBE response exceeds the 1 MiB read limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  if (totalBytes === 0) fail("empty_response", "CBE response body is empty.");
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+/**
+ * Reads the official public CBE HTML page once, validates its origin and strict
+ * table contract, and returns an attributed read-only observation. It has no
+ * database/cache dependency and cannot affect product, order, or financial data.
+ */
+export async function fetchCbeOfficialRates(
+  input: CbeOfficialRatesProviderInput,
+): Promise<CbeOfficialRatesObservation> {
+  if (!input || typeof input !== "object" || typeof input.fetcher !== "function") {
+    fail("invalid_input", "A server-side fetch implementation is required.");
+  }
+  if (!isTimezoneQualifiedIsoTimestamp(input.retrievedAt)
+    || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.todayEgyptLocalDate)) {
+    fail("invalid_input", "Trusted retrieval timestamp and Egypt-local date are required.");
+  }
+  if (!Number.isSafeInteger(input.maxAgeDays) || input.maxAgeDays < 0 || input.maxAgeDays > 30) {
+    fail("invalid_freshness_policy", "An explicit maxAgeDays value from 0 through 30 is required.");
+  }
+
+  let response: Response;
+  try {
+    response = await input.fetcher(CBE_OFFICIAL_RATES_URL, {
+      method: "GET",
+      headers: { accept: "text/html" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(12_000),
+    });
+  } catch (error) {
+    fail("fetch_failed", error instanceof Error ? error.message : String(error));
+  }
+
+  if (!response.ok || response.status !== 200) {
+    await response.body?.cancel();
+    fail("http_error", "CBE official rates returned HTTP " + response.status + ".");
+  }
+
+  let finalUrl: URL;
+  try {
+    finalUrl = new URL(response.url);
+  } catch {
+    await response.body?.cancel();
+    fail("unexpected_origin", "CBE response did not expose a verifiable final URL.");
+  }
+  if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "www.cbe.org.eg") {
+    await response.body?.cancel();
+    fail("unexpected_origin", "CBE response redirected outside the official HTTPS origin.");
+  }
+
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!/text\\/html/i.test(contentType)) {
+    await response.body?.cancel();
+    fail("invalid_content_type", "CBE official rates response must be HTML.");
+  }
+  const charset = contentType.match(/charset\\s*=\\s*["']?([^;"'\\s]+)/i)?.[1];
+  if (charset && !/^utf-?8$/i.test(charset)) {
+    await response.body?.cancel();
+    fail("invalid_content_type", "CBE response encoding must be UTF-8.");
+  }
+
+  const rawBytes = await readBoundedBody(response);
+  let html: string;
+  try {
+    html = new TextDecoder("utf-8", { fatal: true }).decode(rawBytes);
+  } catch {
+    fail("invalid_encoding", "CBE response is not valid UTF-8.");
+  }
+
+  const digest = await crypto.subtle.digest("SHA-256", rawBytes);
+  const responseSha256 = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  const snapshot = parseCbeOfficialRatesPage(html);
+  if (!isCbeRateDateFresh({
+    publishedOn: snapshot.publishedOn,
+    todayEgyptLocalDate: input.todayEgyptLocalDate,
+    maxAgeDays: input.maxAgeDays,
+  })) {
+    fail("stale_rate", "CBE publication date is outside the explicitly supplied freshness window.");
+  }
+
+  return {
+    source: "Central Bank of Egypt",
+    sourceUrl: CBE_OFFICIAL_RATES_URL,
+    retrievedAt: input.retrievedAt,
+    responseSha256,
+    redirected: response.redirected,
+    snapshot,
+  };
+}
