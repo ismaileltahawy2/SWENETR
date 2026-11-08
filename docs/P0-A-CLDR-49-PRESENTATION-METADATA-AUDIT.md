@@ -98,3 +98,6 @@ The owner approved CLDR 49 only for presentation formatting, with SIX/ISO 4217 r
 The repository now contains a narrow 18-entry presentation resolver pinned to JSON blob `3f66e0733c578ddea370fdcd2829263f31b40dfc`. It uses normal `_digits` only; no cash digits or cash rounding. The CLDR-bound CBE display amount wrapper resolves precision internally and does not accept caller-supplied digits. Unsupported codes fail closed.
 
 This implementation is not a financial precision registry, does not import the full CLDR dataset, and is not connected to a customer-facing preference, API, cache, product route or checkout. SIX-based financial precision and all EGP-only commerce/commission/ledger guards remain unchanged. Exact-head CI verification is pending.
+
+
+**Verification update — 2026-11-08:** The owner-approved narrow precision resolver and CBE display-result composition passed CircleCI on exact head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd`: https://app.circleci.com/workflow/472fddc1-5286-4b0d-9cf5-17b6ce76a144/job/0dde59d6-a703-402f-ad33-18bc7cb2a540. This is code/test verification only; no customer-facing activation occurred.
