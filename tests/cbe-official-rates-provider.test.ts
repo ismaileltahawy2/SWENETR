@@ -92,6 +92,15 @@ describe("fetchCbeOfficialRates", () => {
     expect("db" in result).toBe(false);
   });
 
+  test("derives the freshness calendar date in Africa/Cairo, not UTC", async () => {
+    const { input } = providerInput(makeResponse(), {
+      now: () => new Date("2026-11-07T22:30:00.000Z"),
+    });
+    const result = await fetchCbeOfficialRates(input);
+    expect(result.retrievedAt).toBe("2026-11-07T22:30:00.000Z");
+    expect(result.todayEgyptLocalDate).toBe("2026-11-08");
+  });
+
   test("follows only same-origin HTTPS redirects after validating the Location", async () => {
     const target = "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates/current";
     const calls: string[] = [];
