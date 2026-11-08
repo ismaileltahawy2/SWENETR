@@ -58,3 +58,12 @@ The source query for Referral Tree reads `amount_minor` and `currency` from the 
 ## Non-actions
 
 Static source review only. No code, migration, schema, endpoint, writer, or financial state was changed. No claim, settlement, payout, reserve release, registry activation, deployment, merge, or money movement occurred.
+
+
+## Database-side claim guards cross-check
+
+- Migration 0075 binds a TAHAWY claim to a source entitlement with the same beneficiary/account, TAHAWY amount and currency; for Referral Tree it also checks the source minor amount when supplied.
+- Migration 0077 blocks new claims against terminal Referral Tree or Association sources.
+- Migration 0152 strengthens the claim guard to require the exact declared source family, exact beneficiary and a source status of `held`.
+- Migration 0076 binds Association TAHAWY rewards to a fulfilled order and the allocation's Association TAHAWY pool; the aggregation-choice handler additionally joins the exact Association minor-unit pool row by order/allocation/merchant/currency.
+- These guards improve source identity and eligibility, but none supplies source-time currency minor digits or an immutable currency-definition release. The claim's exponent is still computed by runtime Intl in the application handler. The database also does not infer merchant role or authenticated session identity from `account_user_id`; those remain application-boundary facts.
