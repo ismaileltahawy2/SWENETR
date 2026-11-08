@@ -12,7 +12,6 @@ const fixture = readFileSync(
 );
 const BASE_INPUT = {
   now: () => new Date("2026-11-07T12:00:00.000Z"),
-  maxAgeDays: 4,
 };
 
 function makeResponse(
@@ -191,15 +190,15 @@ describe("fetchCbeOfficialRates", () => {
     );
   });
 
-  test("rejects stale CBE data using the caller-supplied freshness policy", async () => {
+  test("rejects CBE data more than four calendar days old", async () => {
     await expectProviderError(
       makeResponse(),
       "stale_rate",
-      { now: () => new Date("2026-11-10T12:00:00.000Z"), maxAgeDays: 2 },
+      { now: () => new Date("2026-11-10T12:00:00.000Z") },
     );
   });
 
-  test("requires a valid server clock and explicit freshness threshold before network access", async () => {
+  test("requires a valid server clock before network access", async () => {
     let called = false;
     const fetcher = async () => {
       called = true;
@@ -210,11 +209,6 @@ describe("fetchCbeOfficialRates", () => {
       now: () => new Date("invalid"),
       fetcher,
     })).rejects.toMatchObject({ code: "invalid_input" });
-    await expect(fetchCbeOfficialRates({
-      ...BASE_INPUT,
-      maxAgeDays: undefined as unknown as number,
-      fetcher,
-    })).rejects.toMatchObject({ code: "invalid_freshness_policy" });
     expect(called).toBe(false);
   });
 
