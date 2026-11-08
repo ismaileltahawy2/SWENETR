@@ -2469,7 +2469,7 @@ VALUES
     "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-race-claim','1000');",
     "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-race-source','rpc-decimal-race-beneficiary',100,'1000','EGP','held');",
     "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-race-claim','referral_tree_reward','rpc-decimal-race-source','rpc-decimal-race-beneficiary','1000','100','EGP');",
-  ].join("\\n");
+  ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", concurrentClaimSeed]);
   const concurrentInsert = (id, key) =>
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('" +
