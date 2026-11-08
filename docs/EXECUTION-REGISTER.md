@@ -4361,3 +4361,7 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Exact-head verification checkpoint: CircleCI `ci/circleci: verify = success` for `a79dcf19f88a1053cb4d144823d2c1f3a42ced75` after the CBE ingestion design and hosting-scheduler constraint documentation. This confirms the configured CI checks for that exact commit only; no remote D1, hosted Worker, provider ingestion, or production deployment was exercised.
+
+
+- P0-A cross-workstream reconciliation: the schema/UI inventory now references Association paired-projection guard 0157, the design-only CBE quote-evidence contract, and the absence of a provisioned Cron Trigger in the current app manifest/deploy contract (commit `00803c92cdbbe754080bf542a31b98084ae4fe0c`). No runtime or database behavior changed.
+- Exact-head CI checkpoint immediately before this inventory update: `5d9bcd56a1f672b2e2b4e0018c6b7f0c370077dc` CircleCI `ci/circleci: verify = success`. The new documentation head requires its own CI result.
