@@ -777,3 +777,19 @@ A second pass classified the remaining exported commerce server functions to avo
 - The referral reserve endpoint records the already-reviewed held-reserve settlement classification; it is not a payout path.
 
 **Remaining P0-A scope:** this API classification is bounded to the exported functions in `src/lib/api/commerce.functions.ts` and the inspected routes. Continue with every database amount-bearing table's readers, exports, fixtures, tests and any non-route consumers. No runtime code changed.
+
+
+## 2026-11-08 — test evidence mapped to amount-bearing API consumers
+
+Inspected the relevant checked-in test suites on the active branch. Coverage is substantial at the ledger/helper/migration layer, but it is not equivalent to exercising the exported server functions end to end.
+
+| Surface | Existing evidence | Remaining boundary |
+|---|---|---|
+| Product/order/commission currency and immutable order snapshot | `tests/commerce-ledger-sqlite.test.ts` covers product/order/allocation currency shape, order snapshot immutability, stale-price rejection, allocation currency matching, integer bounds, reserve conservation and payout fail-closed behavior. | It does not add minor digits or currency-definition release IDs to product/order rows or prove multi-currency UI formatting. |
+| Budget Surplus | `tests/budget-surplus-ledger.test.ts` covers currency mismatch, over-allocation, duplicate/immutable facts, fractional/unsafe minor amounts and pool conservation. | No server-handler/UI end-to-end test was found for `getOwnerBudgetSurplusLedger`; response still omits stored precision/release identity. |
+| FX reporting conversion | `tests/currency-conversion-writer.test.ts` covers exact/concurrent replay, lost acknowledgement, snapshot mismatch, precision mismatch, bounds, unsupported purposes, settlement rejection and direct SQL immutability. | No route-level test was found for `createOrderReportingConversion`; writer persists digits/rule versions but not definition-release IDs. |
+| TAHAWY claim/source context | `tests/tahawy-claim-source-context.integration.test.ts` and `tests/tahawy-aggregation-context-integrity.test.ts` cover source beneficiary, source amount/currency, order fulfillment, source family, claim/reversal context and terminal-state rules. | These are migration/helper integration fixtures, not direct authenticated Worker calls to `recordMyTahawyAggregationChoice`; source minor digits are still runtime-derived and no release ID is persisted. |
+| Merchant dashboard | `tests/merchant-dashboard-attribution.test.ts` verifies ownership/attribution scoping. | No direct dashboard monetary-format/read-model test was found; sales aggregation remains a single ungrouped `SUM(total_minor)`, valid only under the current EGP-only write boundary. |
+| Public storefront | `tests/order-placement-*` plus commerce SQLite tests cover order creation and snapshots. | No direct rendered UI test validates currency precision; current formatter is hardcoded to two digits. |
+
+**Test classification:** existing SQLite/D1 tests validate selected database invariants and pure writer contracts. They do not prove authenticated Worker endpoint integration, full production D1 deployment, or a multi-currency read/write lifecycle. The next test tranche should use the actual Worker handlers against a disposable D1 database and verify returned amount/currency/precision identity end to end, but only after an approved definition-release contract exists. No production code or test files changed in this pass.
