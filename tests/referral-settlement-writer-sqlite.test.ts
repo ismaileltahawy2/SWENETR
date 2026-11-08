@@ -185,7 +185,7 @@ test("rolls back every settlement fact when the final audit insert fails, then p
   }
 });
 
-test("resolves an acknowledgement lost after commit through exact primary readback", async () => {
+test("resolves an acknowledgement lost after the settlement commit and replays without duplicating evidence", async () => {
   const sqlite = createDatabase();
   try {
     const db = createD1Adapter(sqlite, { throwAfterCommitOnce: true });
@@ -193,6 +193,22 @@ test("resolves an acknowledgement lost after commit through exact primary readba
     expect(result).toMatchObject({ ok: true, repeated: true });
     expect(sqlite.query("SELECT status FROM commission_referral_settlements WHERE allocation_id=?").get(allocationId))
       .toEqual({ status: "committed" });
+
+    const countsAfterRecovery = {
+      settlements: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?").get(allocationId),
+      reclassifications: sqlite.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?").get(allocationId),
+      audits: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlement_audit_events WHERE allocation_id=?").get(allocationId),
+    };
+    expect(countsAfterRecovery.settlements).toEqual({ count: 1 });
+    expect(countsAfterRecovery.audits).toEqual({ count: 1 });
+
+    const retry = await settleHeldReferralReserve(db, actor, allocationId);
+    expect(retry).toMatchObject({ ok: true, repeated: true });
+    expect({
+      settlements: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?").get(allocationId),
+      reclassifications: sqlite.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?").get(allocationId),
+      audits: sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_settlement_audit_events WHERE allocation_id=?").get(allocationId),
+    }).toEqual(countsAfterRecovery);
   } finally {
     sqlite.close();
   }
