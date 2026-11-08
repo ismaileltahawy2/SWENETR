@@ -22,8 +22,8 @@ function isValidIsoCalendarDate(value: unknown): value is string {
 
 /**
  * Date-only freshness predicate for the CBE daily publication.
- * The threshold is mandatory and must come from an explicit reviewed policy.
- * This helper does not infer weekends or public holidays.
+ * The four-calendar-day threshold is fixed by owner-approved policy.
+ * Weekends and public holidays do not extend the threshold.
  */
 export function isCbeRateDateFresh(input: CbeRateDateFreshnessInput): boolean {
   try {
