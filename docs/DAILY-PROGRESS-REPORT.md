@@ -889,3 +889,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact code/test/RPC head `d8540df935b65752801bb4d5e6b0bb90ad847e85`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/de17771a-13a9-417e-9137-2ff92e4958a0/job/9b30d3e2-c3bf-4060-bcb4-830e20563cde.
 - Verification is full configured Bun tests, local Wrangler D1 migration/smoke, Cloudflare Worker build/diagnostics and local Worker RPC; hosted D1 concurrency/isolation and production behavior remain unverified.
 - **Hours:** no measured elapsed-hours figure available; historical 312-hour baseline unchanged.
+
+
+## 2026-11-08 — stockout entitlement slot uniqueness
+
+- Added a migration-level regression for the unique `(stockout_episode_id, entitlement_sequence)` invariant: two different orders cannot reserve the same episode slot. The test confirms the second insert is rejected and the first row remains unchanged.
+- Exact test head `065a79f76d08bb12f11ed6156478685fea4540ee`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/4d17705f-cb51-497a-b28e-f99570c81fb6/job/32a2f0ce-29e5-48f4-aed1-ebd7ff8870bb.
+- This is a SQLite schema-invariant test, not proof of hosted D1 concurrent transaction behavior.
