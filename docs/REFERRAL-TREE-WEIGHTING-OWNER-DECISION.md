@@ -3,7 +3,7 @@
 **Decision date:** 2026-11-07  
 **Repository:** ismaileltahawy2/SWENETR  
 **Target branch:** fix/commission-reserve-terminal-states  
-**Status:** OWNER-APPROVED POLICY; IMPLEMENTATION BLOCKED ON VERSIONED HISTORICAL COMPATIBILITY  
+**Status:** OWNER-APPROVED POLICY; VERSIONED IMPLEMENTATION PRESENT (see 2026-11-08 reconciliation)  
 **Authority:** Explicit owner confirmation: “الطريقة الاولى طبعا” — normalize the complete vertical referral pool across eligible levels using relative geometric weights.
 
 ## 1. Approved rule
@@ -107,3 +107,20 @@ This decision does not change:
 ## 6. Verification boundary
 
 This document records the owner's policy choice and implementation constraints. It does not claim that the splitter, schema, migration, settlement version selection, or tests have been changed or executed. Existing branch behavior remains legacy until the versioned rollout is implemented and verified.
+
+
+## Implementation reconciliation — 2026-11-08 (supersedes the earlier blocked status)
+
+**Status update:** OWNER-APPROVED POLICY; VERSIONED IMPLEMENTATION PRESENT AND CI-VERIFIED ON THE CURRENT BRANCH. The earlier statements in sections 3–6 that described the rollout as still pending are preserved as the original change-impact assessment, but they are no longer the current implementation status.
+
+Evidence inspected on branch head `bca66af620a124b440d81e6acf14d1a52165e291`:
+
+- `migrations/0161_registration_tree_weighting_version_snapshots.sql` adds distinct immutable versions to `orders`, `commission_allocations`, `referral_tree_rewards`, and `commission_referral_settlements`. Existing rows and implicit legacy writers default to v1; the order writer explicitly stamps v2 for new application-created orders. Database guards require exact order → allocation → reward/settlement version agreement and prohibit version mutation.
+- `src/lib/commerce/registration-referral-weighting.ts` implements both historical v1 (1:2:4 root-to-leaf) and approved v2 (4:2:1) using bigint weights and deterministic largest-remainder apportionment. Minor currency and TAHAWY adapters remain integer-only.
+- `src/lib/commerce/referral-v3-settlement-plan.ts` requires a known persisted weighting version and passes it to both minor-unit and TAHAWY vertical subpath allocation. Horizontal equal-share allocation remains separate.
+- `tests/registration-referral-weighting.test.ts` covers legacy/new weights, deterministic 500-minor-unit apportionment, one/two/three-level cases, TAHAWY conservation, empty ancestry, malformed identities, unknown versions, and bounded depth.
+- `tests/registration-tree-weighting-version-migration.test.ts` applies the migration to populated historical order/allocation/reward/settlement rows, proves v1 preservation, v2 propagation, stale-writer rejection, immutability, mismatch rejection, and a clean SQLite foreign-key check.
+
+**Verification:** the current branch head at the time of this reconciliation, `bca66af620a124b440d81e6acf14d1a52165e291`, had `ci/circleci: verify = success`. The migration/test coverage is repository CI evidence in its isolated SQLite environment; it is not a production/shared D1 migration rehearsal or hosted D1 acceptance.
+
+No weighting policy change is introduced here. No historical entitlement is recalculated, no held reserve is released, and no payout or deployment is authorized.
