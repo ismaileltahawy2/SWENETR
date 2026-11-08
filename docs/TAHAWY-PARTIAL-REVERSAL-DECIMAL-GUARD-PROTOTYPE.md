@@ -122,3 +122,6 @@ The disposable reversal table now rejects idempotency keys that are empty, conta
 
 
 The same-key identical-replay case was tightened to retry with a *different reversal row ID*. The assertion now proves that the `(source_id, idempotency_key)` uniqueness constraint—not merely the primary-key constraint—suppresses the duplicate while preserving the original row. Exact-head CircleCI reports success for test commit `5a3294851f810e03f7e3d0f7298b3f048269c376`. This verifies uniqueness behavior in the synthetic SQLite table only; it does not establish that a future production API returns the original result payload.
+
+
+The prototype key constraint was aligned more closely with the repository's existing TAHAWY idempotency hygiene: it rejects ASCII-whitespace-only keys (space, tab, LF, VT, FF, CR), not just empty strings, and rejects leading/trailing ASCII whitespace. Tests now use actual tab and newline characters. Existing migrations 0092/0094 establish the whitespace-only rejection precedent for TAHAWY ledgers; the prototype's stricter no-padding rule and 200-character ceiling remain test-fixture choices, not an approved production key contract. Exact-head CI is pending for test commit `80574d56217300714580b1f387c4d7076b5daf1b`.
