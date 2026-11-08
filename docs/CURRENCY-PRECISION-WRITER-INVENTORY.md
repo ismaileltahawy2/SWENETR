@@ -2550,3 +2550,12 @@ Read-only source review now links the current server projections to their UI con
 - User TAHAWY aggregation status: grouping currently uses source currency + minor digits, but no immutable definition release ID; issuance and live-currency settlement remain explicitly disabled.
 
 No UI formatter is accounting authority. Do not widen currency support, change precision, or backfill until the immutable tuple is present from product through order/allocation/each monetary descendant and every read model groups/renders by that tuple. Full details and exact source paths are in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`.
+
+
+## 2026-11-08 — FX snapshot ingestion boundary
+
+A bounded repository-tree and source search found the `exchange_rate_snapshots` schema and immutable read/validation path, plus FX evidence selection/freshness/source-allowlist helpers, but no production API handler, scheduled worker, adapter, migration seed, or application writer that captures and inserts live provider quotes into `exchange_rate_snapshots`. The only reviewed application endpoint, `createOrderReportingConversion`, consumes an already-existing snapshot by ID and creates a reporting conversion; it does not create the snapshot.
+
+Migration 0018 defines immutable snapshot facts (`source_currency`, `target_currency`, scaled rate, source label/reference, effective/captured timestamps) and immutable conversion rows. The source allowlist/freshness helpers explicitly do not authenticate a provider response or prove ingestion provenance. The absence of a discovered production ingestion path means quote evidence cannot currently be treated as operationally refreshed provider data merely because the conversion writer accepts a snapshot row.
+
+**Required before enabling FX ingestion:** define a trusted server-side provider adapter/allowlist; capture raw provider evidence and retrieval time; validate source/target pair, direction, rate scale, effective time and freshness; record immutable source reference/provenance and audit; add idempotent writer with first-primary readback and tests for spoofed, stale, replayed, conflicting and unavailable provider responses. Keep existing reporting/comparison-only conversion boundary and settlement prohibition. No provider integration, snapshot writer, secret, schedule, registry release, or runtime change was added.
