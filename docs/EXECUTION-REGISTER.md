@@ -4665,3 +4665,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Added a redirect-limit regression proving the provider stops after four redirect responses and does not issue a fifth request (configured maximum: three followed redirects).
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `27198371a3f988efa06c20f8dadc4cf8927ef041` (workflow `09955b46-0394-4742-a32f-8a4703b9ccf8`, job `696f04bc-b297-43a9-b33b-314b66b44908`).
 - [ ] The CBE freshness threshold/weekend/holiday policy remains unselected. Provider remains read-only and disconnected from product pricing, checkout, order snapshots, and financial ledgers.
+
+
+### CBE parser numeric-entity hardening — 2026-11-08
+
+- [x] Numeric HTML entities now validate Unicode scalar values before decoding; zero, surrogate code points, out-of-range values, and malformed numeric values are replaced safely instead of leaking a `RangeError`.
+- [x] Added malformed decimal/hex entity rejection tests and valid decimal/hex decoding assertions for currency labels.
+- [x] CircleCI passed for parser implementation commit `0028ccfee9db1d81552828d05554716dadee1296`.
+- [ ] CircleCI verification for the final added valid-entity regression test commit `45fcec05e691677a20417c02a5bc21c13bf34482` is not yet reported; retain as pending until exact-head evidence appears.
