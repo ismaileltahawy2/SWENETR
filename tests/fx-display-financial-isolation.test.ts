@@ -45,6 +45,9 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(block.split("addCbeIndicativeDisplayPrices").length - 1).toBe(1);
     expect(block.indexOf("actor.role !== \"customer\"")).toBeGreaterThan(block.indexOf("currentUser()"));
     expect(block.includes("isCustomerDisplayCurrency(targetCurrency)")).toBe(true);
+    expect(block.includes("rows.some((product) =>")).toBe(true);
+    expect(block.includes("Number.isSafeInteger(product.price_minor)")).toBe(true);
+    expect(block.includes("if (!hasEligibleEgpPrice) return { products: rows };")).toBe(true);
     expect(block.includes("if (!targetCurrency || targetCurrency === \"EGP\"")).toBe(true);
     expect(block.includes("return { products: rows };")).toBe(true);
     expect(block.includes('setResponseHeader("Cache-Control", "private, no-store")')).toBe(true);
