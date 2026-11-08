@@ -542,3 +542,6 @@ Evidence:
 - Published package metadata: https://www.npmjs.com/package/@fawazahmed0/currency-api
 
 No API request, key, scraping, data ingestion, cache, or customer conversion was activated.
+
+
+A new source-level isolation regression scans the authenticated commerce API, currency-conversion writer, commission allocators, TAHAWY FX legacy helper, and V3 fulfillment/settlement modules. It rejects direct imports of any customer FX display quote, freshness, source-policy, or display arithmetic module. This is a guard against accidental future coupling; it does not replace runtime authorization or prove indirect dependency graphs.
