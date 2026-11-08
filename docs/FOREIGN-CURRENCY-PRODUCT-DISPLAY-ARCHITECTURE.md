@@ -505,3 +505,13 @@ This is deliberately a parser for the original decimal token, not a JSON-number 
 The quote validator also now bounds untrusted provider metadata: source labels are limited to 120 characters and must not contain surrounding whitespace; source URLs are limited to 2,048 characters; exact rational numerator and denominator are each limited to 40 decimal digits. Regression tests cover oversized labels, URLs, and rate integers. These are parser/resource guards only and do not alter provider approval.
 
 The decimal-token parser now also caps the reduced numerator at 40 decimal digits, matching the provider quote contract's rational-size bound; the test suite includes a 41-digit rejection case.
+
+### Follow-up: ExchangeRate.dev documentation consistency
+
+A second pass found public documentation inconsistencies that reinforce the blocked disposition:
+- Current English API reference/pricing/Terms state a 144-currency catalogue, 5,000 Free calls/month, and a 10 req/min limit.
+- The Arabic landing page still advertises 31 currencies, 465 pairs, and 10,000 calls/month, with a currency-specific list that includes EGP.
+- The public methodology defines `live`, `ecb_daily`, and `market_daily` as data classes, not upstream vendor identities. It does not identify the specific upstream supplier/licence for EGP in the inspected public material.
+- The terms distinguish commercial display (allowed on Free with visible linked credit) from redistribution (prohibited without separate written agreement). The exact boundary for any internal cache used to power SWENETR product display remains to be confirmed.
+
+For implementation planning, use the stricter current English Free-plan figures (5,000/month, 10/minute) provisionally, but do not rely on either page's currency count as proof of EGP API availability. Require an actual EGP/USD API response and provider-written confirmation of EGP upstream provenance/rights and display-cache conditions before changing the runtime source policy. No public request or account/key registration was performed.
