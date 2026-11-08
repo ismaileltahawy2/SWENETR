@@ -4788,3 +4788,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Extended `docs/FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md` with these invariant-level rows and their evidence layers.
 - Exact baseline branch head before these documentation changes: `bca66af620a124b440d81e6acf14d1a52165e291`, CircleCI verify success. The code/test evidence described above is already present on that baseline; this documentation reconciliation adds no runtime behavior.
 - Remaining boundary: hosted Cloudflare D1 isolation/concurrency and deployed production binding state remain unverified. V3 remains opt-in/default-off; no production migration, payout, reserve release, merge, or deployment occurred.
+
+
+## 2026-11-08 — Referral settlement design/schema status reconciliation
+
+- Reconciled historical design-only wording in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md` and `docs/P1-REFERRAL-V3-PERSISTENCE-AND-SETTLEMENT-SCHEMA.md` with the current implementation inventory.
+- Current implementation evidence includes migrations 0166–0168 for V3 enrollment/evidence, settlement-plan persistence and legacy V2 writer exclusion; migrations 0170–0180 for TAHAWY hold/aggregation/reserve-conservation/TAHAWY-only settlement and claim paths; plus the guarded opt-in fulfillment handler and disposable local Worker/D1 RPC coverage.
+- The historical design-gate sections remain in place for provenance but are explicitly superseded by controlling 2026-11-08 checkpoints. The acceptance matrix remains the current invariant-level status index.
+- Limits remain: hosted Cloudflare D1 isolation/concurrency and deployed Worker variables are unverified; V3 is default-off/non-live; no reserve release, payout, SWENETR issuance, live-currency movement, production migration, merge, or deployment.
