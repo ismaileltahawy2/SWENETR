@@ -114,3 +114,8 @@ Extended the isolated prototype with two explicit database-level cases:
 - The same textual idempotency key may be used independently for a different source entitlement, confirming that uniqueness is source-scoped rather than global.
 
 The test-only change is commit `dfa79a3eaea6d02c67c23d65ced0c2b06344f20f`; exact-head CircleCI `ci/circleci: verify` reports success. This remains synthetic SQLite prototype coverage, not production persistence, Worker/D1 concurrency, or a production writer contract. No production schema, source state, payout, reserve release, deployment, or merge changed.
+
+
+## 2026-11-08 — idempotency-key input bounds
+
+The disposable reversal table now rejects idempotency keys that are empty, contain surrounding spaces, or exceed 200 characters. A focused test checks all three invalid inputs and confirms that none inserts a row. This is a prototype input-integrity constraint only; it does not establish the production API's key format, retention policy, or storage contract. Test commit `d4fd8743295c663a20f3f7729f7a55b77987d037` reports exact-head CircleCI `ci/circleci: verify = success`.
