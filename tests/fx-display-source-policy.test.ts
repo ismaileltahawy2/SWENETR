@@ -23,6 +23,10 @@ describe("commercial FX display source policy", () => {
       .toBe("blended_egp_provenance_rights_unconfirmed");
     expect(resolveFxDisplaySourcePolicy("allratestoday_cbe_mirror")?.reason)
       .toBe("non_commercial_data_license");
+    expect(resolveFxDisplaySourcePolicy("daleelak_free_tier")?.reason)
+      .toBe("commercial_license_not_included_in_free_tier");
+    expect(resolveFxDisplaySourcePolicy("exchangerate_api_open")?.reason)
+      .toBe("no_redistribution_or_automated_access");
   });
 
   test("fails closed for unknown provider identifiers", () => {
