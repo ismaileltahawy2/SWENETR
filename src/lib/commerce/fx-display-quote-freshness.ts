@@ -39,3 +39,27 @@ export function isFxDisplayQuoteFresh(input: FxDisplayFreshnessInput): boolean {
     return false;
   }
 }
+
+/** Validates both source publication and retrieval instants and their ordering. */
+export function isFxDisplayQuoteTimestampPairValid(input: {
+  publishedAt: string;
+  retrievedAt: string;
+  sourceId: string;
+  nowMs: number;
+  maxAgeMs: number;
+}): boolean {
+  if (!input || typeof input !== "object") return false;
+  if (!isFxDisplayQuoteFresh({
+    asOf: input.publishedAt,
+    sourceId: input.sourceId,
+    nowMs: input.nowMs,
+    maxAgeMs: input.maxAgeMs,
+  })) return false;
+  if (!isFxDisplayQuoteFresh({
+    asOf: input.retrievedAt,
+    sourceId: input.sourceId,
+    nowMs: input.nowMs,
+    maxAgeMs: Number.MAX_SAFE_INTEGER,
+  })) return false;
+  return Date.parse(input.retrievedAt) >= Date.parse(input.publishedAt);
+}
