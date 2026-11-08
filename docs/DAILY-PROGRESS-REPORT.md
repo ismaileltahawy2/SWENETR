@@ -1046,3 +1046,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update commit: `f38492e11961b6b85072a1940fb8ff9f060f6d2a`.
 - Hosted Cloudflare D1 concurrency/isolation remains unverified; V3 remains opt-in, with no production deployment, conversion, payout, or reserve release.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+## 2026-11-08 — TAHAWY reversal integrity
+
+- Added tests rejecting compensating reversals that alter the original choice timestamp or policy version.
+- Added explicit tests for the one-reversal-per-claim invariant and duplicate reversal attempts under a different entry ID or reused idempotency key. The database already enforces the invariant with `uq_tahawy_aggregation_single_reversal`; no schema change was necessary.
+- Test commits `defb52089273137e628c3c471948fa4ab75fc682` and `754c644b79940583c3b0220bd2e765318446e9c4` both passed CircleCI `ci/circleci: verify`.
+- Execution-register update: `e5bf38244d912ca4879f8253bc37c601c9ff8761`.
+- Hosted D1 concurrency/isolation and production compensation workflows remain unverified. No production activation, payout, conversion, or reserve release.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
