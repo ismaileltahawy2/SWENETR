@@ -961,3 +961,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact test commit `09f7863d319fec1a327f145f0494d26038209a1a`: CircleCI `ci/circleci: verify` passed (workflow `4b656682-67c6-456c-89b0-2699879a2c83`, job `74307039-d4e6-451a-ac18-71875743aad1`).
 - Scope remains database-level duplicate prevention; no payout writer or live release path was introduced.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+## 2026-11-08 — Commission allocation replay protection regression
+
+- Added a migration-backed SQLite test that replays commission allocation creation for an already allocated order using a new allocation ID and the same idempotency key.
+- The duplicate write is rejected; the original allocation row remains the only allocation for that order, with its original amount and idempotency key intact.
+- Exact test commit `7f69655cea9a16c9989691532654265315c72fa5`: CircleCI `ci/circleci: verify` passed (workflow `1e321706-b2e0-4c9b-b2f4-657b417c236a`, job `04cbf17f-50d0-45bd-9ba0-d20c2176aec9`).
+- This is database-level regression coverage, not a concurrency proof or an activated payout flow.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
