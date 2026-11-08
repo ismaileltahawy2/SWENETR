@@ -495,3 +495,9 @@ A follow-up source review caught a stale identifier left in the provider contrac
 Quote-shape/provenance validation was extracted into a pure `validateFxDisplayProviderQuote` function so its rules can be tested independently even while all commercial sources are blocked. Tests now cover a valid but unapproved quote shape, mismatched source and target, arbitrary HTTPS host, invalid rational rate, stale publication, retrieval-before-publication, future retrieval, and the new ExchangeRate.dev API-host pin. Passing this validator does **not** grant commercial approval; the runtime policy gate remains before all adapter network calls.
 
 No quote-fetch adapter or customer-facing conversion was enabled.
+
+## 2026-11-08 — Lossless decimal-rate boundary
+
+Added `parsePositiveDecimalRate` to convert an original decimal text token into a reduced BigInt rational without passing through JavaScript `number`. It rejects numeric inputs, exponent notation, malformed/ambiguous decimals, non-positive rates, and more than 18 fractional digits. Tests cover reduction, trailing zeros, high precision, and rejection cases.
+
+This is deliberately a parser for the original decimal token, not a JSON-number coercion helper. A future provider adapter must preserve the raw decimal lexeme (or use a reviewed lossless JSON parser) before calling it. It must not call `String(parsedNumber)` and claim that the original provider precision was preserved. No provider client or API request was added.
