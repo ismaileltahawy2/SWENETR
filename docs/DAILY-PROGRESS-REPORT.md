@@ -1037,3 +1037,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update commit: `7ebd8a184f4354c8fb0a9739d7fe2ae11317a043`.
 - Hosted D1 concurrency/isolation remains unverified; V3 stays opt-in and no conversion, payout, or reserve release was activated.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+## 2026-11-08 — Cashless TAHAWY-only transfer provenance regression
+
+- Added a migration-backed SQLite test for a complete vertical-to-horizontal TAHAWY-only mechanism transfer.
+- The independent hold retains the original vertical source pool; the committed settlement records one transfer and one horizontal beneficiary line whose source remains vertical and effective mechanism is horizontal. The full 1,000 TAHAWY is conserved and no cash reserve is created.
+- Exact test commit `5fa6d286de0f783564804175180ccfb590cb73b4`: CircleCI `ci/circleci: verify` passed (workflow `c8501dfb-6ac3-47b5-aefa-ff076c3e1cd4`, job `c5f14153-d699-4631-b0d1-d26e61335f7e`).
+- Execution-register update commit: `f38492e11961b6b85072a1940fb8ff9f060f6d2a`.
+- Hosted Cloudflare D1 concurrency/isolation remains unverified; V3 remains opt-in, with no production deployment, conversion, payout, or reserve release.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
