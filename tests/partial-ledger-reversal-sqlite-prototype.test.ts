@@ -5,6 +5,7 @@ let db: Database;
 
 const schema = `
   PRAGMA foreign_keys = ON;
+  PRAGMA recursive_triggers = ON;
 
   CREATE TABLE reversal_sources (
     id TEXT PRIMARY KEY,
@@ -481,6 +482,23 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       .toThrow(/immutable/);
     expect(() => db.query("DELETE FROM source_partial_reversals WHERE id = 'immutable'").run())
       .toThrow(/cannot be deleted/);
+  });
+
+  test("INSERT OR REPLACE cannot bypass append-only protection on the source/key unique constraint", () => {
+    insertReversal("replace-original", "10", "replace-stable-key");
+
+    expect(() => db.query(`
+      INSERT OR REPLACE INTO source_partial_reversals (
+        id, source_id, amount_tahawy, currency, source_minor_digits,
+        currency_definition_version, idempotency_key
+      ) VALUES ('replace-new-id', 'source-1', '10', 'EGP', 2, 'egp-v1', 'replace-stable-key')
+    `).run()).toThrow(/cannot be deleted/);
+
+    expect(db.query(
+      "SELECT id, amount_tahawy FROM source_partial_reversals WHERE source_id='source-1' AND idempotency_key='replace-stable-key'",
+    ).get()).toEqual({ id: "replace-original", amount_tahawy: "10" });
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 1 });
   });
 
   test("keeps cumulative caps isolated per source entitlement", () => {
