@@ -290,3 +290,6 @@ Implemented the first account-integrated layer without enabling live FX display:
 **Important non-activation:** this stores a preference only. It does not call the CBE provider, create/cache a quote, render a converted price, change product/order currency, or write any financial record. SIX accounting precision and all EGP-only commerce, commission, ledger, reserve, wallet, settlement and payout guards remain untouched.
 
 **Verification pending:** exact-head CircleCI, build/typecheck and the full migration suite must pass before this layer is marked verified.
+
+
+**Verification completed:** CircleCI `ci/circleci: verify` passed on exact implementation head `f47415c45bc10a0fde230fd897632b1cdca700eb` (`https://app.circleci.com/workflow/b06433bc-9b19-407a-918c-b019e6d5af35/job/92748ea3-6eeb-41b5-b08f-9726e6b58438`). The configured job includes lint, TypeScript typecheck, full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, generated server-function transport verification, currency-precision runtime check, HTTP/RPC security check and production bundle build. The customer preference migration tests and new server-function transport IDs were included in this run. This is repository verification only; no production deployment or live FX display activation occurred.
