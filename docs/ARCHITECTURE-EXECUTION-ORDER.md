@@ -813,3 +813,6 @@ The earlier P1 design status saying persistence and Worker integration were not 
 - CircleCI `ci/circleci: verify` passed on exact code/test/RPC head `d8540df935b65752801bb4d5e6b0bb90ad847e85`: https://app.circleci.com/workflow/de17771a-13a9-417e-9137-2ff92e4958a0/job/9b30d3e2-c3bf-4060-bcb4-830e20563cde.
 
 **Remaining gate:** hosted D1 concurrency/isolation for simultaneous entitlement reservations and restock/fulfillment races is not yet proven. Local SQLite/Wrangler D1 and Worker RPC evidence is not production acceptance. V3 remains opt-in; V2 remains default.
+
+
+**Concurrent restock replay correction — 2026-11-08:** the local Worker RPC harness now sends two identical restock calls concurrently. This exposed a zero-affected-row path where the losing request did not throw and was incorrectly returned as failed. `restockMerchantProduct` now performs exact idempotency readback on that path and returns the already-committed event as `repeated: true`. CircleCI passed on exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`. This closes the local identical-request replay case only; hosted D1 concurrent transaction behavior remains a separate release gate.
