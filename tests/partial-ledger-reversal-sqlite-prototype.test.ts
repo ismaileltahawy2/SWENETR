@@ -30,7 +30,10 @@ const schema = `
     currency TEXT NOT NULL,
     source_minor_digits INTEGER NOT NULL,
     currency_definition_version TEXT NOT NULL,
-    idempotency_key TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL CHECK (
+      length(idempotency_key) BETWEEN 1 AND 200
+      AND idempotency_key = trim(idempotency_key)
+    ),
     UNIQUE(source_id, idempotency_key)
   );
 
@@ -309,6 +312,14 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
     db.query("UPDATE reversal_sources SET status = 'reversed' WHERE id = 'source-1'").run();
     expect(() => insertReversal("terminal-source", "1"))
       .toThrow(/source context/);
+  });
+
+  test("rejects blank, padded, or oversized idempotency keys", () => {
+    expect(() => insertReversal("blank-key", "1", "")).toThrow();
+    expect(() => insertReversal("padded-key", "1", " padded-key ")).toThrow();
+    expect(() => insertReversal("oversized-key", "1", "k".repeat(201))).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 0 });
   });
 
   test("same-source same-key identical replay creates no duplicate row", () => {
