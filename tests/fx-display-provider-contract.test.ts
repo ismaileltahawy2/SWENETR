@@ -160,7 +160,7 @@ describe("provider-neutral FX product display contract", () => {
       sourceId: "afrirate_free",
       sourceName: "AfriRate / Central Bank of Egypt",
       sourceUrl: "https://afrirate.statotec.com/api/v1/rates/latest?country=EG&base=USD&quote=EGP",
-      dataClass: "official_reference",
+      dataClass: "market_daily",
       marketSession: "not_applicable",
     };
     expect(validateFxDisplayProviderQuote({
