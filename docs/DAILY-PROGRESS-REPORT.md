@@ -1104,3 +1104,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - CircleCI `ci/circleci: verify` passed on exact code/test head `1c59ac2e7160c52687e375fb75018e1f6d26e492`.
 - Four-day calendar freshness is fixed and non-overridable; exact day-four boundary passes and day-five data is rejected. Weekends and holidays receive no extension.
 - No customer-facing FX, product/order currency expansion, or financial conversion was activated.
+
+
+## 2026-11-08 — CBE owner-authorization documentation reconciliation
+
+- Reconciled older FX research wording that still treated separate written CBE reuse permission as a blocking project prerequisite. The owner's 2026-11-07 instruction already authorized use of the official publicly published CBE data for the narrow indicative product-display purpose as a project-level risk decision.
+- Preserved the distinction: this is not a legal opinion or a CBE-issued licence, and it does not permit hidden endpoint guessing, access-control/anti-automation bypass, or use of third-party aggregators.
+- The authorization is bounded to official CBE direct EGP pairs, recorded Buy/Sell direction, attribution, ordinary public HTTPS access, and original-price-only fallback on stale/invalid/unavailable data.
+- Added the owner-approved four-Egypt-calendar-day freshness ceiling with no weekend/public-holiday grace to the controlling architecture and provider evaluation documents.
+- Customer display-currency preference, approved precision context for the original amount, isolated quote/read model, and zero-financial-side-effect acceptance remain open before any customer-facing converted amount is enabled.
