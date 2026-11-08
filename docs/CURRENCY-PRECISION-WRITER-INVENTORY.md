@@ -2572,3 +2572,10 @@ Public-source research was performed for the previously approved preference to u
 **Rate semantics remain a required design decision, not an implementation assumption:** preserve the exact published side/type (buy vs sell vs official interbank reference), base/quote direction, unit convention (notably JPY per 100), publication/effective date, capture timestamp, and whether a value is published or derived. Do not silently use midpoint, invert a rate, or cross-rate a pair without recording the transformation and policy version. This supports the user's direction-sensitive conversion rule but does not select a particular CBE rate side for every business scenario.
 
 No production snapshot producer, scraper, third-party API integration, secret, schedule, or FX conversion was added. The source candidate is documented only; a separate adapter design and legal/terms review are still required.
+
+
+### CBE website copyright/attribution terms reviewed
+
+CBE's official English disclaimer (`https://www.cbe.org.eg/en/disclaimer`, last updated 2026-03-10) says, unless otherwise stated, site text, graphics and information are copyrighted by CBE. It permits users to use information obtained directly from the site, including printing/downloading, short personal-use extracts and hyperlinks; if information is distributed or reproduced, CBE must be clearly cited as the source and the information must be accurate. If data are transformed (examples include seasonal adjustment or calculating average rates), the transformation must be clearly stated. The disclaimer says all rights reserved 2026.
+
+This is stronger and more specific than treating the CBE data as unrestricted open data, but it still needs legal interpretation for automated commercial ingestion, retention, republication of complete tables, derivative/cross rates, and use in financial decision workflows. **Do not infer a blanket commercial API/republication license.** The future adapter should store source attribution and transformation provenance and display CBE attribution where rates are shown; legal review must approve the exact usage model before production ingestion.
