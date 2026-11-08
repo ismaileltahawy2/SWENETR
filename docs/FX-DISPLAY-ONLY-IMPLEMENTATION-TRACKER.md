@@ -266,3 +266,9 @@ Implemented on this branch:
 This is a pure isolated primitive only. It is not connected to account preference, API, cache, product storefront, checkout, product/order currency support, or any financial writer. SIX-derived financial precision, EGP-only transaction guards, commissions, ledgers, reserves, wallets, settlement and payout behavior are unchanged. No source data was imported as a full registry and no schema was changed.
 
 **Verification pending:** exact-head CircleCI and type/lint checks must pass before this implementation is marked verified.
+
+### Validated quote-to-display result composition — 2026-11-08
+
+Added `buildCbeEgpIndicativeDisplayResult` as a pure composition boundary. It first validates the observation and builds the attributed direct CBE quote, then resolves the pinned CLDR 49 precision tuple for the same currency, selects the matching rate row from that validated observation, and calculates the indicative amount through the CLDR-bound integer arithmetic helper. It returns the amount, quote provenance and precision provenance together, or no result for EGP identity/unsupported direct pairs. Stale or tampered observations fail closed.
+
+Focused tests cover USD and JPY composition, JPY per-100 denomination, unsupported targets and stale observations. This remains an isolated library primitive: no fetch, persistence, account preference, API, storefront, checkout, foreign-currency order support or financial writer is connected. Exact-head CircleCI verification is pending.
