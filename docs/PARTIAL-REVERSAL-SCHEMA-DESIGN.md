@@ -806,3 +806,18 @@ Do not duplicate a guard on `association_pool_rewards`: `0039` already rejects t
 Before authoring that migration, add an upgrade test applying every migration through `0155`, seed legitimate historical terminal rows *before* the new migration (including the `0150` table rebuild case), apply the candidate migration, and verify old rows remain untouched while new terminal INSERTs fail on every target table. Also verify all existing application writers still insert held rows and settlement commit/replay tests remain green. If a valid source-row fixture cannot reach the candidate trigger due earlier guards, build a realistic writer-generated fixture rather than weakening existing guards or asserting a generic failure. The migration must not be added until these tests prove trigger ordering and compatibility.
 
 **Disposition:** migration candidate only; not implemented. Current application paths create these rows held; no legitimate terminal INSERT writer or post-`0150` historical terminal backfill was found in the reviewed scope. Any implementation remains subject to exact-head CI and full D1 integration evidence.
+
+
+## Source-family boundaries for the eventual writer
+
+The production reversal writer must not treat every table as the same kind of earning:
+
+| Source family | Current financial representation | Existing reversal/claim contract | Required treatment |
+|---|---|---|---|
+| Referral Tree | Beneficiary minor amount plus TAHAWY amount on one reward row | TAHAWY aggregation supports this family; 0079 requires exact full claim reversal before terminal UPDATE when claimed | Partial rows must bind both amount representations and exact beneficiary/order/allocation; terminalization only at exact full compensation |
+| Association | Paired `association_pool_rewards` minor-unit row + `association_reward_tahawy` precision row | 0039 blocks minor-unit terminal state; 0079 protects claimed TAHAWY projection; 0072 supports TAHAWY claim only | One paired source identity and one atomic reconciliation across both projections; no one-sided reversal |
+| Transaction Referral | Beneficiary merchant minor-unit reward with route/role evidence | Not an allowed `0072` TAHAWY source family; 0086 only makes cancelled/reversed terminal after entry | Separate minor-currency source-scoped reversal contract; do not route it through TAHAWY claim compensation |
+| Component accrual | One TAHAWY aggregate row per allocation/component, derived from allocation snapshot | 0086 terminal immutability; 0091 payout fail-closed; no compensation-before-first-reversed guard | Component-level reconciliation against allocation snapshot and all underlying destinations; never infer it from one merchant's beneficiary reversal |
+| Association pool / commission reserve / commission allocation | Minor-unit pool, reserve bucket, and upstream allocation | Existing reviewed-reconciliation and payout guards | Keep distinct from beneficiary earnings; any correction must conserve the upstream allocation and reserve balance |
+
+The pure `validatePartialLedgerReversal` helper validates decimal arithmetic and currency/precision/version consistency only. Its generic input type does not establish which source family is being reversed, nor prove that the source family has the correct paired projections. The DB writer must add a discriminated source identity and source-specific evidence contract before invoking the arithmetic helper.
