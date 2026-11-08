@@ -51,3 +51,17 @@
 ## Explicit non-actions
 
 No production migration, deployed Worker configuration change, merge, deployment, reserve release, payout, SWENETR issuance, or live-currency movement was performed or authorized by this audit.
+
+
+## Additional P1 acceptance rows — referral weighting and stockout eligibility
+
+| Invariant / capability | Evidence present on branch | Evidence layer | State | Remaining boundary |
+|---|---|---|---|---|
+| Registration-tree v1/v2 arithmetic remains distinct; new orders use approved 4:2:1 and legacy orders retain 1:2:4 | `registration-referral-weighting.ts`, `referral-distribution.ts`, V3 settlement planner, migration 0161, `registration-referral-weighting.test.ts` | Pure arithmetic + SQLite migration tests + CI | TESTED — CI | Hosted D1 and deployed worker-version coexistence remain unverified |
+| Order → allocation → tree reward → settlement weighting-version chain is immutable and exact | Migration 0161; `registration-tree-weighting-version-migration.test.ts` populated historical rows, stale-writer rejection, mismatch/immutability checks and `PRAGMA foreign_key_check` | SQLite populated migration fixture + CI | TESTED — SQLite | No shared/production migration rehearsal |
+| Merchant/canonical-product stockout episodes open only when aggregate stock reaches zero; cancellation restoration does not reset allowance | Migration 0162 and `merchant-product-stockout-episodes-migration.test.ts` | SQLite migration tests + CI | TESTED — SQLite | Hosted D1 behavior remains unverified |
+| Explicit merchant restock closes the current episode; next depletion opens a new episode | Migration 0162, `restockMerchantProduct`, HTTP/RPC harness restock cases | SQLite + built local Worker RPC/local D1 | TESTED — local Worker/D1 and SQLite | Hosted D1 concurrency remains unverified |
+| Horizontal eligibility enforces three prior exact-product fulfilled sales and at most three post-stockout entitlements per merchant/canonical-product/episode | Pure evaluator/resolver, migrations 0163–0164, eligibility-ledger guard tests, V3 fulfillment batch eligibility guard | SQLite boundary/concurrency tests + local Worker RPC cases + CI | TESTED — SQLite and local Worker/D1 | Full deployed/hosted D1 lifecycle remains unverified |
+| Eligibility decisions are bound to the exact route hop, order, allocation, product identity, sales count, stock, episode, counter, and idempotent entitlement sequence | Migration 0164 SQL insert guard; V3 atomic fulfillment batch guard; fulfilled-order snapshot/read-back logic | SQLite SQL guard + built local Worker RPC | TESTED — SQLite and local Worker/D1 | Hosted D1 transaction isolation remains unverified |
+
+The earlier audit text saying the stockout episode/restock source was still missing is historical and superseded by migration 0162 and the connected server-function/eligibility implementation. The earlier owner-decision status saying registration-tree versioning was blocked is likewise superseded by migration 0161 and its populated migration test. Preserve those original notes as history; use the 2026-11-08 reconciliation sections as the current state.
