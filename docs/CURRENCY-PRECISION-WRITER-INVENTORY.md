@@ -2584,3 +2584,8 @@ This is stronger and more specific than treating the CBE data as unrestricted op
 ## 2026-11-08 — CBE quote ingestion design reference
 
 The design-only ingestion contract is now documented at `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`. It does not change the current boundary: no trusted provider fetcher or snapshot producer exists, no live quote freshness can be claimed, and no CBE commercial ingestion/republication permission has been established. The proposed evidence relation and pipeline are not migrations or implemented code. Legal/source semantics, currency-definition release approval, and explicit business direction mapping remain prerequisites.
+
+
+### 2026-11-08 — clarify component-accrual direct-status finding against migration 0156
+
+The earlier note above that migration 0068 permits `commission_component_accruals.status='reversed'` without linked compensation describes the base-table/base-migration behavior, but is not the effective branch-head behavior by itself. Migration 0156 adds a later fail-closed guard that rejects new reversed inserts and first transitions into `reversed`; migration 0086 preserves terminal immutability after a terminal state exists. Therefore the current branch blocks a new component-accrual reversal rather than permitting an unpaired transition. The remaining gap is the absence of a source-family compensation writer/bridge that could safely authorize such a transition; do not interpret the base 0068 constraint as a currently open direct transition path. This is a documentation precision correction based on static migration review; no migration or runtime behavior changed.
