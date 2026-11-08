@@ -920,3 +920,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Merchant A and merchant B now each prove independent slots 1, 2 and 3 within their own stockout episodes. The fourth attempt for each merchant is recorded ineligible as `post_stockout_allowance_exhausted`. The final executing merchant C is excluded throughout. Routed orders remain fulfillable after the allowance is exhausted; no fourth horizontal entitlement is created.
 - Exact code/test/RPC head `2c248d10a30ceb07560c93e49c767fb8fe487886`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/77f08652-bf40-4412-9ba6-90de2bf10289/job/4d39d10b-f7ca-4db1-8c8a-470798dac650.
 - This is end-to-end local Worker/D1-emulator evidence, not hosted D1 concurrency/isolation or production verification.
+
+
+## 2026-11-08 — allowance exhaustion verified after V2 materialization
+
+- Moved the three-slot/fourth-attempt sequence test after the existing V2 owner settlement materialization path, so the test now covers fulfillment reservations, held reward materialization, and subsequent exhausted attempts in one local Worker run.
+- Verified merchant A's fourth attempt is rejected while merchant B receives its third, followed by rejection of both merchants' fourth attempts. Positive stock restored without a restock event does not close the open episode or reset its counter.
+- Exact code/test/RPC head `6f55e9632cf6ba25ae07a0b8867bdb192b02d187`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/8da9e2b3-3a17-490f-a1fb-470b04e35e69/job/0d7f5966-dfbb-46d8-85e9-6959d784de8c.
