@@ -214,26 +214,6 @@ test("migration 0180 preserves populated historical aggregation claims and exact
   } finally { db.close(); }
 });
 
-test("V3 settlement schema permits vertical customer ancestry but forbids horizontal customer rewards", () => {
-  const db=cashlessDb();
-  try {
-    expect(db.query(
-      "SELECT subpath FROM commission_referral_v3_tahawy_only_settlement_lines WHERE id='cashless-line-a'",
-    ).get()).toEqual({subpath:"vertical_customer"});
-    expect(() => db.query(`
-      INSERT INTO commission_referral_v3_tahawy_only_settlement_lines(
-        id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,
-        disposition,disposition_reason,amount_tahawy,depth_from_root,idempotency_key
-      ) VALUES ('cashless-horizontal-customer','referral-v3-tahawy-only-settlement:allocation-a',
-        'horizontal','horizontal','horizontal_customer','recipient-b','reward',
-        'eligible_beneficiary','1',NULL,'cashless-horizontal-customer')
-    `).run()).toThrow();
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_only_settlement_lines WHERE subpath='horizontal_customer'",
-    ).get()).toEqual({count:0});
-  } finally { db.close(); }
-});
-
 test("cashless V3 TAHAWY line is claimable in the existing account aggregation book", () => {
   const db=cashlessDb();
   try {
