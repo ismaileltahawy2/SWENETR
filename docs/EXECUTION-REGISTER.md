@@ -4721,3 +4721,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The exact-destination trigger rejects the mismatch and the enclosing SQLite transaction rolls back both the reclassification row and destination ledger row; settlement remains `preparing` and reserve balance remains 4 gross / 0 consumed / 0 pending.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `81abbc0e71995505c106f9ff17f4529f67102c1a` (workflow `b37217c9-d33e-41ff-a505-bc70df413e58`, job `66d02f9c-c9d4-4919-8795-6df4d543291a`).
 - [ ] SQLite transaction evidence only; Hosted D1 concurrency/isolation remains unverified. No payout/release writer was enabled.
+
+
+### Committed referral settlement terminal immutability — 2026-11-08
+
+- [x] Extended the successful conserved-destination settlement regression to assert that a committed settlement cannot return to `preparing`, cannot rewrite its attribution snapshot, and cannot be deleted.
+- [x] The test also verifies the committed status and original attribution snapshot remain unchanged after all rejected mutations.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `b44dc4ac0bd1dd312a975d4e1ba966533141ebcb` (workflow `12f73754-2e8c-4fda-ba7c-25c847f90262`, job `3d907969-0ca5-4032-9b55-a5bcc4d2c07c`).
+- [ ] SQLite migration-level verification only; Hosted D1 concurrency/isolation remains unverified. No payout/release writer was enabled.
