@@ -27,6 +27,14 @@ The repository contains **two distinct lost-ack test seams**: a local Worker/D1 
 
 6. `src/lib/commerce/d1-batch-readback.ts` is a generic catch-and-readback wrapper. It does not itself acquire a `first-primary` session or establish read consistency. The separately defined `executeReferralSettlementAtomicBatch` abstraction does require a first-primary session and complete readback, but the inspected `settleHeldReferralReserve` path uses the generic wrapper directly. Its function comment says the caller must pass a primary-session database; the inspected function signature accepts the broad `Database` type and does not itself prove or enforce that condition. The inspected Worker server-function call sites in `src/lib/api/commerce.functions.ts` pass `requireDb().withSession("first-primary")` into this writer, including the merchant retry endpoint and the fulfillment path. Thus the current call sites satisfy the primary-session precondition by construction; the writer's broad structural type does not enforce it for future callers.
 
+## Actor and direct-SQL boundary observed in the settlement precedent
+
+The existing settlement writer checks the authenticated actor role is `merchant`, then resolves the exact allocation/order and requires `orders.merchant_id === actor.id` before it materializes settlement facts. The two inspected Worker call paths obtain the actor from the authenticated session and pass a `first-primary` D1 session to the writer.
+
+Migration 0143 adds durable audit linkage and requires the audit row to match the exact preparing settlement, allocation, order, actor user ID, action, status transition, idempotency key, and canonical commit timestamp. However, the trigger validates actor identity linkage to an existing user; it does not independently prove that the actor has the merchant role or owns the order. Those authorization checks are application-writer responsibilities in the current settlement path. This is not evidence of a public endpoint bypass, but it is a direct-SQL attribution boundary.
+
+A future partial-reversal writer must not copy the settlement audit table and assume it supplies database-enforced actor authorization. Its contract must explicitly decide how role/ownership is proven and whether direct SQL can create reversal evidence with a fabricated-but-valid user ID. Preserve the distinction between authenticated application authorization and database audit attribution.
+
 ## What is proven, and what is not
 
 **Proven by the existing source and configured test:**
