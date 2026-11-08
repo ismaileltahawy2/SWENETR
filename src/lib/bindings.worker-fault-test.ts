@@ -19,12 +19,16 @@ const requestBatchCounts = new Map<string, number>();
 let originalDatabase: D1Database | undefined;
 let wrappedDatabase: D1Database | undefined;
 
-function withOneShotBatchAcknowledgementFault(database: D1Database): D1Database {
-  if (originalDatabase === database && wrappedDatabase) return wrappedDatabase;
-  originalDatabase = database;
-  wrappedDatabase = new Proxy(database, {
+function wrapBatchTarget(database: D1Database): D1Database {
+  return new Proxy(database, {
     get(target, property) {
       const value = Reflect.get(target, property, target);
+      if (property === "withSession" && typeof value === "function") {
+        return (consistency: Parameters<D1Database["withSession"]>[0]) => {
+          const session = Reflect.apply(value, target, [consistency]) as D1Database;
+          return wrapBatchTarget(session);
+        };
+      }
       if (property === "batch" && typeof value === "function") {
         return async (statements: Parameters<D1Database["batch"]>[0]) => {
           const result = await Reflect.apply(value, target, [statements]);
@@ -53,6 +57,12 @@ function withOneShotBatchAcknowledgementFault(database: D1Database): D1Database 
       return typeof value === "function" ? value.bind(target) : value;
     },
   }) as D1Database;
+}
+
+function withOneShotBatchAcknowledgementFault(database: D1Database): D1Database {
+  if (originalDatabase === database && wrappedDatabase) return wrappedDatabase;
+  originalDatabase = database;
+  wrappedDatabase = wrapBatchTarget(database);
   return wrappedDatabase;
 }
 
