@@ -324,6 +324,42 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       .toThrow(/payload conflict/);
   });
 
+  test("same-source idempotency key rejects every changed provenance field", () => {
+    insertReversal("provenance-key-original", "25", "stable-provenance-key");
+
+    const conflictingPayloads = [
+      { currency: "USD" },
+      { sourceMinorDigits: 3 },
+      { currencyDefinitionVersion: "egp-v2" },
+    ] as const;
+
+    for (const [index, context] of conflictingPayloads.entries()) {
+      expect(() => insertReversal(
+        `provenance-key-conflict-${index}`,
+        "25",
+        "stable-provenance-key",
+        context,
+      )).toThrow(/idempotency key payload conflict/);
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM source_partial_reversals WHERE source_id='source-1' AND idempotency_key='stable-provenance-key'",
+    ).get()).toEqual({ count: 1 });
+  });
+
+  test("the same idempotency key is independently scoped to a different source", () => {
+    seedSource("500", "source-2");
+    insertReversal("source-one-key", "25", "shared-key");
+    insertReversal("source-two-key", "40", "shared-key", { sourceId: "source-2" });
+
+    expect(db.query(
+      "SELECT source_id, amount_tahawy FROM source_partial_reversals WHERE idempotency_key='shared-key' ORDER BY source_id",
+    ).all()).toEqual([
+      { source_id: "source-1", amount_tahawy: "25" },
+      { source_id: "source-2", amount_tahawy: "40" },
+    ]);
+  });
+
   test("direct SQL writes remain subject to source, context, format, and cumulative-cap guards", () => {
     expect(() => db.query(`
       INSERT INTO source_partial_reversals (
