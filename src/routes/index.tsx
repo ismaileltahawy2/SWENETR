@@ -1049,8 +1049,8 @@ function HomePage() {
               </button>
               <p className="sw-form-foot">
                 {t(
-                  "لن يتم تحصيل أي مبلغ إلكتروني. ستُسجل بيانات الطلب لأغراض اختبار دورة التجارة فقط.",
-                  "No online payment will be collected. Request details are recorded for testing the commerce workflow only.",
+                  "تُحسب عمولة SWENETR بنسبة 2.5% من قيمة البيع الإجمالية المؤهلة بعد اكتمال البيع، ويتحملها المشتري كبند مستقل ومعلن عند تفعيل الدفع. هذا طلب غير مدفوع؛ لن يُحصّل أي مبلغ إلكتروني الآن.",
+                  "A 2.5% SWENETR commission applies to eligible gross sale value after the sale is completed. The buyer bears it as a separately disclosed line item when payment is enabled. This is an unpaid request; no online payment is collected now.",
                 )}
               </p>
             </form>
