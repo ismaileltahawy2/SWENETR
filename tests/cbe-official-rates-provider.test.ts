@@ -190,6 +190,14 @@ describe("fetchCbeOfficialRates", () => {
     );
   });
 
+  test("accepts exactly four calendar days and rejects the fifth", async () => {
+    const { input } = providerInput(makeResponse(), {
+      now: () => new Date("2026-11-09T12:00:00.000Z"),
+    });
+    const result = await fetchCbeOfficialRates(input);
+    expect(result.freshnessMaxAgeDays).toBe(4);
+  });
+
   test("rejects CBE data more than four calendar days old", async () => {
     await expectProviderError(
       makeResponse(),
