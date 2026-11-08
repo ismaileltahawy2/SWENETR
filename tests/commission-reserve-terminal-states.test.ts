@@ -2919,11 +2919,14 @@ test("commission allocation idempotency replay cannot create a second allocation
 test("held referral reserve commits only after exact tree and transaction components reach Budget Surplus", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-referral-conserved", "product-reserve-test", "merchant-reserve-test", "Conservation Customer", "0000000000", "Conservation fixture address", 1, 1000, 1000, "fulfilled");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-conserved", "order-referral-conserved", "commission:referral-conserved", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-referral-conserved", "allocation-reserve-test", "referral", 4, "held_for_review");
+      .run("reserve-referral-conserved", "allocation-referral-conserved", "referral", 4, "held_for_review");
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
-      .run("settlement-referral-conserved", "allocation-reserve-test", "order-reserve-test", "reserve-referral-conserved", "settlement-referral-conserved", "EGP", '{"source":"verified-no-referral"}');
+      .run("settlement-referral-conserved", "allocation-referral-conserved", "order-referral-conserved", "reserve-referral-conserved", "settlement-referral-conserved", "EGP", '{"source":"verified-no-referral"}');
 
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -2931,7 +2934,7 @@ test("held referral reserve commits only after exact tree and transaction compon
     insertReclassification.run(
       "reclass-tree-to-surplus",
       "settlement-referral-conserved",
-      "allocation-reserve-test",
+      "allocation-referral-conserved",
       "reserve-referral-conserved",
       "referral_tree",
       "budget_surplus",
@@ -2943,7 +2946,7 @@ test("held referral reserve commits only after exact tree and transaction compon
     insertReclassification.run(
       "reclass-transaction-to-surplus",
       "settlement-referral-conserved",
-      "allocation-reserve-test",
+      "allocation-referral-conserved",
       "reserve-referral-conserved",
       "transaction_referral",
       "budget_surplus",
@@ -2954,7 +2957,7 @@ test("held referral reserve commits only after exact tree and transaction compon
     );
 
     db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
-      .run("surplus-referral-conserved", "allocation-reserve-test", "referral", 4, "EGP", "no_referral_attribution", "surplus-referral-conserved");
+      .run("surplus-referral-conserved", "allocation-referral-conserved", "referral", 4, "EGP", "no_referral_attribution", "surplus-referral-conserved");
 
     db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-referral-conserved'").run();
 
