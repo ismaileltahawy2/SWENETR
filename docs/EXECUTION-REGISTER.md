@@ -4635,3 +4635,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Verified A's fourth attempt is rejected while B receives its third, then both merchants' fourth attempts are rejected independently.
 - [x] Verified an open episode with restored positive stock still consumes the current episode's sequence; only a recorded restock event closes/resets the episode.
 - [x] CircleCI passed on exact code/test/RPC head `6f55e9632cf6ba25ae07a0b8867bdb192b02d187`.
+
+
+### Read-only CBE display provider primitive — 2026-11-08
+
+- [x] Added an isolated CBE public-page GET adapter with strict final-host, HTTP status, HTML/UTF-8, 1 MiB streaming cap, raw-response SHA-256, strict parser, and explicit freshness validation.
+- [x] Added provider tests for same-host redirects, off-host rejection, HTTP/content-type/encoding/size failures, parser failures, stale data, required caller-supplied timestamp/freshness policy, and response attribution.
+- [x] CircleCI passed on exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`.
+- [ ] No freshness threshold/weekend/holiday rule has been selected. No cache, quote endpoint, preference storage, product conversion, or storefront integration is active. No financial FX path is enabled.
