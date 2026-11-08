@@ -4060,3 +4060,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Direct SQL `INSERT OR REPLACE` negative cases now cover each protected fact family; the partial-row guard checks both primary-key and claim-scoped idempotency-key collisions.
 - Exact code/test head before this documentation checkpoint: `3fb53b417c48b26d83fc1b157c67334ca7cd8c82`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA.
 - All added tables/triggers remain disposable `rpc_test_*` fixtures. No production migration, runtime writer, source row, claim, ledger, payout, reserve, currency registry, deployment, or merge changed.
+
+## 2026-11-08 — final exact-head verification for this work round
+
+- Exact branch head after the D1 test hardening and documentation updates: `b4970f3567bdc20d0864fa1794ba7bfc0ed1bc23`.
+- GitHub combined status for CircleCI `ci/circleci: verify` = **Success** on that exact SHA. The checked-in workflow runs the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server-transport verification, HTTP/RPC security harness, and production bundle build.
+- The latest code/test changes were already present at code head `3fb53b417c48b26d83fc1b157c67334ca7cd8c82` (also CircleCI Success); commits after it in this checkpoint updated documentation only. The exact current head above was rechecked independently.
+- PR #72 remains Draft/open/unmerged. P0-A semantic reconciliation, production source-time currency precision release propagation, and a production partial-reversal table/writer remain open. All D1 partial-compensation work described in this round is disposable local test-fixture coverage only.
+- No production migration, registry activation, historical backfill, payout, reserve release, deployment, or money movement occurred.
