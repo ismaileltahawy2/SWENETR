@@ -892,3 +892,20 @@ Findings:
 - No reviewed workflow currently moves a commission reserve to `released`; no payout writer was found in the reviewed V3 orchestration. Reserve release/reversal therefore remains deliberately unavailable.
 
 Disposition: no code change is warranted in this pass. Enabling a terminal reserve transition would require a separately reviewed compensating/reconciliation design and dedicated authorization; do not weaken the existing triggers or manually update reserve rows. CI success does not establish hosted D1 concurrency or production migration state.
+
+### 2026-11-08 — V2 fallback and enrollment-boundary audit
+
+Reviewed the active branch's actual fulfillment and owner materialization entry points, the V3 enrollment lock migration, and the feature-flag/replay tests.
+
+Findings:
+
+- The active branch no longer contains the older standalone `src/lib/commerce/referral-settlement-writer.ts` module or its former SQLite test file. The legacy V2 owner materialization flow is implemented in `src/lib/api/commerce.functions.ts` (`materializeOwnerReferralEntitlements`); V3 persistence is handled by the dedicated V3 writers.
+- Migration `0168_v3_enrollment_locks_legacy_referral_writers.sql` blocks V2 inserts into the legacy settlement header, reserve-reclassification ledger, tree rewards, transaction-referral rewards, referral Budget Surplus, and referral TAHAWY surplus whenever the allocation has a V3 enrollment.
+- The same migration locks updates/deletes of the enrolled referral reserve. It permits only the single exact positive held referral reserve required by the atomic fulfillment batch; it rejects a second reserve. Enrollment itself is rejected if legacy settlement, reclassification, reward, or referral-surplus facts already exist.
+- The V2 owner materialization endpoint may still be callable as an API operation, but its first legacy settlement/reclassification writes cannot pass the database enrollment guards. It cannot bypass the V3 ownership boundary by relying only on application-level checks.
+- The fulfillment handler checks the protected V3 binding only while processing an accepted order. For an already-fulfilled retry, it independently looks up the persisted V3 enrollment, validates the original vertical/horizontal minor-unit and TAHAWY source pools against the commission snapshot, and requires the corresponding immutable V3 evidence snapshot. This replay verification does not depend on the current feature-flag value and does not create new ledger entries.
+- The owner V3 preparation endpoint requires a fulfilled order joined to its exact V3 enrollment and delegates to the V3 evidence/plan writer. That writer persists a held plan; it does not release reserves or pay beneficiaries.
+
+Regression evidence includes the integration test that attempts legacy V2 settlement, reclassification, tree reward, transaction reward, referral surplus, TAHAWY surplus, and duplicate reserve writes after enrollment and expects each to fail. The feature-flag tests verify default-off tracked configurations and exact-string opt-in. The integration adapter remains Bun SQLite/same-process evidence, not independent-client hosted D1 concurrency proof.
+
+Disposition: no runtime change is warranted. The V2 fallback is blocked by database invariants, and disabling the V3 flag after enrollment does not convert a fulfilled V3 order into a V2 replay. Keep hosted independent-client D1 concurrency as an outstanding acceptance gate. No payout, reserve release, live-currency movement, remote migration, merge, or deployment occurred.
