@@ -291,8 +291,8 @@ printf '%s' "$V3_RESERVE_UPDATE_TRIGGER_SQL" | grep -Fq 'NEW.allocation_id' || {
 
 # V3 TAHAWY aggregation integration smoke checks. The full behavioral cases live
 # in Bun SQLite tests; this local D1 check confirms Wrangler actually applied
-# migrations 0171-0179 and installed their production SQL objects.
-for TABLE in tahawy_aggregation_book_entries commission_referral_v3_settlements commission_referral_v3_settlement_lines commission_referral_v3_tahawy_holds commission_referral_v3_tahawy_hold_lines commission_reserves; do
+# migrations 0171-0180 and installed their production SQL objects.
+for TABLE in tahawy_aggregation_book_entries commission_referral_v3_settlements commission_referral_v3_settlement_lines commission_referral_v3_tahawy_holds commission_referral_v3_tahawy_hold_lines commission_referral_v3_tahawy_only_settlements commission_referral_v3_tahawy_only_pool_transfers commission_referral_v3_tahawy_only_settlement_lines commission_reserves; do
   V3_TAHAWY_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\\n' "$V3_TAHAWY_TABLE_CHECK"
   printf '%s' "$V3_TAHAWY_TABLE_CHECK" | grep -Fq "$TABLE" || {
@@ -319,6 +319,23 @@ for COLUMN in source_entitlement_type source_entitlement_id amount_tahawy source
     exit 1
   }
 done
+
+
+for TRIGGER in trg_referral_v3_tahawy_only_settlement_commit_guard trg_referral_v3_tahawy_only_line_insert_guard trg_tahawy_v3_tahawy_only_claim_hold_guard; do
+  CASHLESS_TAHAWY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$CASHLESS_TAHAWY_TRIGGER_CHECK"
+  printf '%s' "$CASHLESS_TAHAWY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: cashless TAHAWY V3 guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+CASHLESS_BOOK_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='tahawy_aggregation_book_entries';")"
+printf '%s\\n' "$CASHLESS_BOOK_SCHEMA_CHECK"
+printf '%s' "$CASHLESS_BOOK_SCHEMA_CHECK" | grep -Fq 'referral_v3_tahawy_only_settlement_line' || {
+  echo "D1 smoke check failed: account aggregation book does not accept the cashless V3 source type" >&2
+  exit 1
+}
 
 TAHAWY_REVERSAL_INDEX_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='uq_tahawy_aggregation_single_reversal';")"
 printf '%s\n' "$TAHAWY_REVERSAL_INDEX_CHECK"
