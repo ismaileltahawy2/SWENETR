@@ -2238,3 +2238,16 @@ Direct read of the current order/commission allocation path confirms:
 - This rate-version snapshot is independent of currency precision provenance: the writer still has no immutable currency minor_digits or definition_release_id input.
 
 Exact PR #72 head at this verification: 55e7e2ffbb669c9dff58193ac638370b53866b9a; CircleCI ci/circleci: verify = success.
+
+## Full SQL migration tree inventory and deterministic fixture ordering — 2026-11-08
+
+**Exact source head inspected:** `f706c7815be78c12c871ffbe767105047e7975b2`.
+
+- Fetched the complete recursive Git tree for this exact branch head (1,078 tree entries; response not truncated) and confirmed 159 SQL migration blobs under `migrations/`, spanning numbered prefixes 0001 through 0155.
+- Retrieved all 159 migration blob contents and performed a bounded static inventory of DDL/table references, trigger names, index names, and financial-domain references. The migration families cover: initial commerce/order schema; commission allocations, reserves and Association ledgers; currency-conversion and gold-reference snapshots; payout/terminal-state guards; integer-bound and component-conservation guards; referral-tree and TAHAWY books; stockout route/notification evidence; referral reserve reclassification; and v2 settlement attribution/route-role guards.
+- Confirmed duplicate numeric prefixes: `0116` (2 files), `0117` (2), `0118` (3), `0119` (2), `0122` (2), and `0123` (2). Prefixes `0054`, `0133`, and `0142` are absent from this tree. No historical filenames were changed.
+- Read the migration-loading loop in `tests/referral-settlement-writer-sqlite.test.ts`: it filters numbered SQL files and applies JavaScript `.sort()` order. Therefore this fixture applies duplicate-prefix files lexicographically by full filename, not by an independent migration registry. This confirms fixture order only; it does not by itself prove the production D1 deployment runner uses the same discovery/order implementation.
+- This is a complete **file-content retrieval and structural inventory pass**, not a complete semantic/AST proof of every SQL expression, trigger interaction, foreign-key lineage, or parent-child financial invariant. The earlier bounded direct reviews of 0150–0155 and selected historical migrations remain the deeper semantic evidence. P0-A stays open until the structured table/column/trigger dependency matrix is reconciled against every production writer, read model, export, fixture, and clean/populated D1 migration execution.
+- No SQL migration was edited or executed in this pass; no runtime code, schema, fixture, currency registry, order, ledger, balance, payout, reserve release, or production data changed.
+
+**Verification at inspected source head:** CircleCI `ci/circleci: verify` reported **Success** for exact SHA `f706c7815be78c12c871ffbe767105047e7975b2`. This result predates this documentation checkpoint and must not be carried forward to a later documentation commit without a new exact-head status check.
