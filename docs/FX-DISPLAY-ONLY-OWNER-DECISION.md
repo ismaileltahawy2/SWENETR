@@ -94,3 +94,17 @@ Added `selectCbeBankRateSide` / `selectCbeDisplayRate` as pure display-only help
 ### CBE redirect boundary hardened — 2026-11-08
 
 The provider now requests with manual redirect handling rather than automatic follow. It validates each `Location` before making the next request and permits only HTTPS `www.cbe.org.eg` with no credentials or nonstandard port, with a maximum of three redirects. Off-origin redirects are rejected before any request is sent to that destination. CircleCI passed on exact code/test head `9b281885ea36fd37b633be41175808e5e4980b56`: https://app.circleci.com/workflow/2fe1d140-291b-4a73-ac06-89ff4a084349/job/4cb6a61f-90bc-420f-a1cb-38347265caa0.
+
+
+## Owner-approved freshness policy — 2026-11-08
+
+The owner approved a **maximum age of four calendar days** for the CBE Official Exchange Rates publication used solely for indicative product-display quotes.
+
+- Age is calculated as the difference between the published CBE date and the current Egypt-local calendar date (`Africa/Cairo`).
+- A publication exactly four calendar days old remains eligible; on the fifth calendar day it is stale.
+- Friday/Saturday weekends and Egyptian public holidays do **not** extend the four-day limit. There is no automatic holiday/weekend grace period or inferred publication calendar.
+- Future-dated, invalid, ambiguous, or older-than-four-day observations fail closed.
+- If the quote is stale, missing, unsupported, or fails source validation, show the merchant's original price and currency only.
+- This policy applies only to display information. It does not authorize FX in checkout, order snapshots, commissions, reports, reserves, wallets, settlement, or payouts.
+
+The implementation now uses one non-overridable constant, `CBE_OFFICIAL_RATE_MAX_AGE_DAYS = 4`; provider callers cannot select a looser or different threshold. Exact four-day and fifth-day boundaries are covered by freshness and provider tests. This is not provider activation or customer-facing display activation.
