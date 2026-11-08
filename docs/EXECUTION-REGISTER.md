@@ -4287,3 +4287,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Added source-family reversal boundaries: Referral Tree (minor + TAHAWY on one row), Association (paired minor-unit + TAHAWY projections), Transaction Referral (minor-only; not an allowed 0072 claim family), component accrual (allocation/component aggregate, not beneficiary earning), and upstream Association pool/reserve/allocation ledgers. The generic BigInt helper validates arithmetic/context only; the DB writer must use a discriminated source-family identity and source-specific evidence contract. Documentation only.
+
+
+- Partial reversal currency provenance matrix: reviewed Referral Tree, Transaction Referral, Association minor-unit and TAHAWY projection, and component accrual schemas persist currency/amount but not source minor digits or immutable currency-definition release ID. The generic helper therefore cannot receive authoritative source-time precision/version for legacy rows. Do not infer from Intl/ICU or backfill; production partial reversal remains blocked until approved provenance strategy, with legacy unknowns preserved as NULL.
