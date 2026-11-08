@@ -174,3 +174,8 @@ The earlier status line and safe-sequence steps above are historical planning ch
 ### Remaining release gates
 
 Hosted D1 concurrency/isolation for simultaneous entitlement reservations and restock/fulfillment races remains unverified. The current evidence is local SQLite/Wrangler D1 and local Worker RPC, not production D1. No payout, reserve release, live-currency movement, or production deployment is enabled. V3 remains opt-in; V2 remains the default. Historical V1/V2 rows are not rewritten.
+
+
+### Additional sequence-uniqueness regression — 2026-11-08
+
+Added a direct migration-level regression proving that two different orders cannot reserve the same `entitlement_sequence` for one `stockout_episode_id`. The test isolates the unique database constraint from the evidence trigger, attempts two sequence-1 decisions for the same episode, expects the second insert to fail, and verifies the first reservation remains the only row. CircleCI passed on exact test head `065a79f76d08bb12f11ed6156478685fea4540ee`: https://app.circleci.com/workflow/4d17705f-cb51-497a-b28e-f99570c81fb6/job/32a2f0ce-29e5-48f4-aed1-ebd7ff8870bb. This proves the schema-level uniqueness invariant in SQLite; it is not a hosted D1 concurrency/isolation test.
