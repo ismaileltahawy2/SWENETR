@@ -767,3 +767,19 @@ The test change is committed but has not been executed locally in this pass. Cir
 A targeted review of `0038` and `0039` refines the source-family matrix: `association_pool_rewards` already has both an immutable terminal-state UPDATE guard (`0038`) and a fail-closed guard rejecting direct INSERT and first UPDATE into `cancelled` or `reversed` until reviewed reconciliation controls exist (`0039`). This differs from the TAHAWY projection table `association_reward_tahawy`, whose `0079` compensation guard is claim-dependent and UPDATE-only. The minor-unit Association guard must be preserved and integrated with any future paired TAHAWY reversal; it is not safe to reverse one projection independently.
 
 Added a regression in `tests/commission-reserve-terminal-states.test.ts` that checks direct terminal INSERT for both states, first UPDATE for both states, and unchanged held readback after rejection. The test uses the real full migration replay and a verified eligible merchant fixture. It is committed but awaits exact-head CI; no production migration changed.
+
+
+## 2026-11-08 — test-only bridge is not a production schema template
+
+The test-only `tahawy_claim_partial_compensations` prototype (in `tests/tahawy-partial-compensation-legacy-bridge.test.ts`) is intentionally narrow. It stores only `claim_entry_id`, a positive canonical `amount_tahawy`, idempotency key, and timestamp. Its source-family validation is implemented in test-only triggers joining the claim to Referral or Association source fixtures. It does not persist:
+
+- source entitlement family and source ID as first-class immutable columns;
+- the original source amount, source currency, minor digits, or currency-definition release tuple on each compensation fact;
+- the exact beneficiary/merchant and order/allocation identity as immutable compensation columns;
+- an authorized actor, role/ownership proof, review state, or audit correlation;
+- source-ledger reversal linkage for Transaction Referral, component accrual, Association minor-unit pool, reserve, or allocation sources;
+- the application writer's first-primary source read, serialized cumulative cap, atomic terminal transition, or complete lost-ack readback contract.
+
+The prototype's exact BigInt helper and SQLite decimal-string cap tests are useful arithmetic evidence only. The test bridge's recursive decimal-sum view is not a substitute for a production D1 writer contract or hosted-D1 concurrency proof. Do not copy this test schema verbatim into a production migration. A production proposal must decide whether compensation is claim-scoped or source-scoped, preserve exact source-time currency provenance (including unknown legacy NULL), link paired precision projections, and authorize the actor before any terminal source transition.
+
+**Disposition:** contract gap documented; no production schema/writer change. The Association minor-unit terminal guard regression and historical Transaction Referral rebuild regression are separate test changes and are verified only by their exact-head CircleCI status.
