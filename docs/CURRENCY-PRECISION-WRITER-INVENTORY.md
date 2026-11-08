@@ -2446,3 +2446,14 @@ Therefore, this is **not evidence of a current call-site replica-read bug**. The
 - `budget_surplus_tahawy_entries` is also a separate immutable owner-ledger family, not an aggregation beneficiary source. Do not net it against a beneficiary's partial reversal.
 - The prior synthetic partial-reversal prototype remains test-only and its legacy isolation test models (but does not execute) the real production 0072/0079 migration pair.
 - Disposition: static cross-family source review. No production migration, test, source row, claim, reversal, accrual, payout, or reserve state was changed or executed.
+
+
+### Commission-component accrual status transition gap
+
+- Migration 0068 defines `commission_component_accruals.status` as `held | eligible | payable | paid | reversed`; initial status defaults to `held`.
+- Migration 0091 rejects `eligible`, `payable`, and `paid` on INSERT/UPDATE. Migration 0086 only makes a row immutable *after* its status is already `reversed`; it does not reject a direct transition from `held` to `reversed`.
+- The active fulfillment endpoint inserts exactly four component accruals as `held` and checks their existence/amounts during fulfillment readback. The inspected cancellation branch changes order and commission referral status, restores stock, and writes an order event; it does not update component accrual statuses. No application writer for component-accrual reversal was found in this targeted call-site review.
+- Existing test coverage proves payout states are blocked and a pre-seeded reversed component accrual cannot be reopened. It does not prove that an ordinary held component accrual cannot be changed directly to `reversed`.
+- **Gap:** direct SQL can attempt `held → reversed` absent a further database guard. That would create a terminal status without a corresponding reviewed compensating entry. This is not evidence of an exposed application endpoint doing so; it is a database defense-in-depth gap.
+- Required next step: add a focused SQLite adversarial test demonstrating the current transition, then specify an additive guard that rejects the transition until a separately reviewed component-accrual compensation protocol exists. Do not reuse the referral/Association claim bridge automatically: component accruals are not valid source types in migration 0072.
+- Classification: static code/migration/test inspection only. No test executed and no production behavior changed.
