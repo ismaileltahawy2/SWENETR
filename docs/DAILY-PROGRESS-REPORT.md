@@ -827,3 +827,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Verified scope:** TAHAWY-only holds are persisted separately with exact source lines and idempotent readback; cash-backed mixed-unit settlements create and reference the TAHAWY hold in the same atomic batch; direct SQL cannot commit an incomplete hold; cash reserve and TAHAWY hold remain distinct.
 - **Still not verified/implemented:** TAHAWY-only beneficiary disposition/settlement lines, claim/reversal linkage and any release authorization; hosted D1 concurrency/isolation; production-generated Worker configuration; legal/accounting readiness. V3 remains opt-in and V2 default. No payout, FX conversion, live cash movement, production migration, merge, or deployment.
 - **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
+
+
+## 2026-11-08 — independent TAHAWY hold required for V3 aggregation claims
+
+- **Migration 0179:** replaced the V3 TAHAWY aggregation reserve-conservation guard. A claim from a V3 settlement line now requires the linked settlement's exact TAHAWY hold to be in held state, to match enrollment/evidence/allocation/order/policy and both source pools, and to contain the exact hold line for the line's TAHAWY source mechanism. The existing exact held cash-reserve conservation check remains in force.
+- **Reversal linkage:** existing append-only reversal rules remain bound to the original claim and exact source identity/amount/currency precision/FX metadata/policy/choice timestamp. Because the claim points to the immutable V3 settlement line, which points to the immutable settlement and hold, the hold identity is preserved transitively through compensation. No reserve or hold is released by this operation.
+- **Regression coverage:** the V3 aggregation-source tests now reject a claim if the hold is preparing, its source amount or mechanism differs, its allocation/order differs, or its source line is missing. The test fixture models the settlement → hold → source-line relation.
+- **CircleCI:** `ci/circleci: verify` passed on exact code/test head `dff9fe8a84d0cef5aaa776fba0a1b18065d832b3`: https://app.circleci.com/workflow/b7ba5b6f-6355-4d20-af82-ed73f25720ad/job/598fa327-fe30-438a-aeab-c2964298c97f.
+- **Remaining limitation:** cashless TAHAWY-only holds are reserved and immutable but do not yet have their own beneficiary settlement-line/claim route. Mixed cash+TAHAWY settlement claims are now linked to both independent holds. No payout, FX conversion, or live-currency transfer is authorized.
+- **Verification boundary:** CircleCI's configured full test suite and local Wrangler D1 smoke test passed. Hosted D1 concurrency/isolation, production configuration, and legal/accounting readiness remain unverified. V3 remains opt-in; V2 remains default.
+- **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
