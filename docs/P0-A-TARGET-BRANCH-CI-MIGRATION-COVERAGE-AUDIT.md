@@ -89,3 +89,11 @@ No local Bun test, populated-D1 compatibility test, CBE Worker network probe, or
 - [x] Captured current main/working-branch divergence and open-PR dependency graph.
 - [ ] Continue with populated historical migration/replay/rollback fixtures and a reviewed branch/PR integration plan. Hosted D1 concurrency/isolation and production Worker default-off inspection remain separate gates.
 - [ ] No merge, deployment, production migration, payout, reserve release, or V3 activation is authorized.
+
+
+### Production Worker V3 default-off source-config inspection — 2026-11-08
+
+- `app.manifest.json` declares `db: true`, `r2: false`, `kv: false`, and no Durable Object. It contains no V3 fulfillment flag.
+- `wrangler.jsonc` and `wrangler.cloudflare.jsonc` contain no `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED` binding. The local D1 and ordinary HTTP RPC test configs also omit it. The only tracked config that sets the exact value `"true"` is the isolated `wrangler.http-rpc-v3-test.jsonc`.
+- `tests/referral-v3-fulfillment-feature-flag.test.ts` asserts the non-test configs do not contain the V3 flag and that the isolated V3 RPC config is bound to its test-only placeholder database. It also asserts the feature gate returns false for missing, boolean, uppercase, or noncanonical values and true only for the exact string `"true"`.
+- This is repository-source evidence that the checked-in default remains V2/off. The deploy platform generates an authoritative Worker config externally; the actual generated production config and platform-side secret/binding values were not accessible in this audit. Therefore production default-off remains unverified until the generated config is inspected through an authorized platform read-only path.
