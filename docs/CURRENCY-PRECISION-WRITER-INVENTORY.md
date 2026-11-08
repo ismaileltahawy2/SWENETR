@@ -2539,3 +2539,14 @@ Parser checks on these exact bytes:
 Independent public cross-check: the current SIX maintenance-agency page still identifies SIX as the ISO 4217 Maintenance Agency, lists List One XML as the current currencies/funds source, and describes the 2026 Bulgaria EUR/BGN change. A separate public dataset snapshot also reports a SIX List One publication date of 2026-09-17 and 280 entries. These checks support the candidate's stated publication metadata and EGP facts, but they do **not** prove that the uploaded file is byte-identical to the official SIX download. No cryptographic signature or trusted checksum from SIX was located, and the original official download endpoint still has not been captured directly in this environment.
 
 **Disposition:** raw-byte integrity and parser evidence are now reproducible for the archived candidate; official-source authenticity and commercial reuse permission remain open. Do not activate a currency-definition release, distribute the full list, or assign release IDs. Preserve the calculated hash as evidence for this exact archived file only.
+
+
+## 2026-11-08 — UI/read-model precision dependency trace
+
+Read-only source review now links the current server projections to their UI consumers:
+- Public storefront: `listProducts` exposes `price_minor,currency`; storefront formatter divides by 100 and fixes two fraction digits. Current product creation hardcodes EGP and converts with two digits.
+- Merchant dashboard: `getMerchantDashboard` aggregates fulfilled `total_minor` without currency grouping; UI divides by 100 and displays default EGP. Safe only under today's EGP-only write boundary; not valid for mixed-currency expansion.
+- Owner Budget Surplus: server handler enforces owner identity and groups minor totals by currency/bucket, but omits stored minor digits and definition release. UI derives digits from current Intl runtime. TAHAWY amounts remain exact decimal strings.
+- User TAHAWY aggregation status: grouping currently uses source currency + minor digits, but no immutable definition release ID; issuance and live-currency settlement remain explicitly disabled.
+
+No UI formatter is accounting authority. Do not widen currency support, change precision, or backfill until the immutable tuple is present from product through order/allocation/each monetary descendant and every read model groups/renders by that tuple. Full details and exact source paths are in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`.
