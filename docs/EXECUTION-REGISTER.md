@@ -4461,3 +4461,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Net-cap semantics correction (2026-11-08): inspection of migration 0123 shows `consumed_minor` includes all reclassification rows, while `pending_minor` is a subset of that total. Therefore reversal capacity is gross minus total reclassification consumption; pending must not be subtracted twice. Corrected the synthetic fixture to enforce `pending_minor <= consumed_minor <= gross_minor` and updated design/audit language. Synthetic-only; no production changes.
+
+
+- Scope guard: constrained the disposable net-consumption prototype to the `referral` reserve bucket only. Its 0123 accounting semantics must not be generalized to Association or rounding buckets; those source families require separate contracts. No production changes.
