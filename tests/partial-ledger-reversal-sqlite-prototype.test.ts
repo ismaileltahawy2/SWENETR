@@ -363,6 +363,12 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
     insertReversal("terminal-replay-original", "1000", "terminal-replay-key");
     db.query("UPDATE reversal_sources SET status = 'reversed' WHERE id = 'source-1'").run();
     insertReversal("terminal-replay-retry", "1000", "terminal-replay-key", {}, true);
+    expect(() => insertReversal(
+      "terminal-replay-conflict",
+      "1000",
+      "terminal-replay-key",
+      { currency: "USD" },
+    )).toThrow(/idempotency key payload conflict/);
     expect(db.query(
       "SELECT id, amount_tahawy FROM source_partial_reversals WHERE source_id='source-1' AND idempotency_key='terminal-replay-key'",
     ).get()).toEqual({ id: "terminal-replay-original", amount_tahawy: "1000" });
