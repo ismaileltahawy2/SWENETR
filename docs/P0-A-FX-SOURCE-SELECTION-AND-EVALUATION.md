@@ -497,3 +497,12 @@ This owner instruction:
 - Requires original-price-only fallback whenever the CBE observation is stale, missing, malformed, unsupported, or cannot be verified.
 
 The read-only CBE parser/provider and freshness tests are implemented on the active branch. This does **not** activate customer-facing converted prices. The explicit customer display-currency preference, authoritative precision context for the original foreign-currency amount, isolated display quote/read model, and end-to-end no-financial-side-effect acceptance remain separate prerequisites. Existing EGP-only product/order/commission controls remain unchanged.
+
+
+## 2026-11-08 — CLDR 49 presentation metadata provenance completed
+
+The CLDR 49 source evaluation has now captured the exact official release provenance and the relevant normal currency digits for the CBE-supported 18-currency set. The official archive SHA-512, signed CLDR source release commit, versioned JSON tag, exact `currencyData.json` blob SHA, and Unicode License V3 notice are recorded in `docs/P0-A-CLDR-49-PRESENTATION-METADATA-AUDIT.md`.
+
+This closes the provenance-evidence collection step for evaluating CLDR as a presentation-only metadata candidate. It does **not** make CLDR the financial precision authority, authorize non-EGP product/order/commission support, or activate a precision registry. Only normal `_digits` is relevant to ordinary product-price formatting; cash digits/rounding must not be substituted. EGP falls back to CLDR's default two digits in this release; all other 17 CBE parser currencies have explicit entries.
+
+No CLDR data was imported into SWENETR and no runtime behavior changed.
