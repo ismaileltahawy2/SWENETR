@@ -493,6 +493,57 @@ test("Association reward facts are immutable and payout states remain blocked", 
 });
 
 
+test("Association minor-unit rewards reject direct terminal INSERT and first UPDATE", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    for (const status of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        `association-direct-${status}`,
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "association-eligible-merchant",
+        "association-eligible-product",
+        1,
+        "EGP",
+        status,
+        "terminal-insert-fixture",
+      )).toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+    }
+
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-held-terminal-guard",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "held",
+      "terminal-update-fixture",
+    );
+
+    for (const status of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "UPDATE association_pool_rewards SET status=? WHERE id='association-held-terminal-guard'",
+      ).run(status)).toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+      expect(db.query(
+        "SELECT status FROM association_pool_rewards WHERE id='association-held-terminal-guard'",
+      ).get()).toEqual({ status: "held" });
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-direct-cancelled','association-direct-reversed')",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("Association reward writes cannot reward the selling merchant itself", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
