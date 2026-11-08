@@ -43,6 +43,10 @@ describe("customer FX display / financial subsystem isolation", () => {
     const block = api.slice(start, end);
     expect(block.split("fetchCbeOfficialRates").length - 1).toBe(1);
     expect(block.split("addCbeIndicativeDisplayPrices").length - 1).toBe(1);
+    expect(block.indexOf("actor.role !== \"customer\"")).toBeGreaterThan(block.indexOf("currentUser()"));
+    expect(block.includes("isCustomerDisplayCurrency(targetCurrency)")).toBe(true);
+    expect(block.includes("if (!targetCurrency || targetCurrency === \"EGP\"")).toBe(true);
+    expect(block.includes("return { products: rows };")).toBe(true);
     expect(block.includes('setResponseHeader("Cache-Control", "private, no-store")')).toBe(true);
     expect(block).not.toMatch(/\b(?:INSERT\s+INTO|UPDATE\s+\w+|DELETE\s+FROM)\b/i);
     expect(block.includes("caches.default")).toBe(false);
