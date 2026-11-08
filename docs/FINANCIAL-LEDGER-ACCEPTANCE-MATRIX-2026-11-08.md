@@ -65,3 +65,13 @@ No production migration, deployed Worker configuration change, merge, deployment
 | Eligibility decisions are bound to the exact route hop, order, allocation, product identity, sales count, stock, episode, counter, and idempotent entitlement sequence | Migration 0164 SQL insert guard; V3 atomic fulfillment batch guard; fulfilled-order snapshot/read-back logic | SQLite SQL guard + built local Worker RPC | TESTED — SQLite and local Worker/D1 | Hosted D1 transaction isolation remains unverified |
 
 The earlier audit text saying the stockout episode/restock source was still missing is historical and superseded by migration 0162 and the connected server-function/eligibility implementation. The earlier owner-decision status saying registration-tree versioning was blocked is likewise superseded by migration 0161 and its populated migration test. Preserve those original notes as history; use the 2026-11-08 reconciliation sections as the current state.
+
+
+## 2026-11-08 — CBE freshness policy acceptance
+
+| Invariant / capability | Evidence | Layer | State | Boundary |
+|---|---|---|---|---|
+| CBE Official Exchange Rates publication age is capped at four Egypt-local calendar days, with no weekend/holiday grace | `CBE_OFFICIAL_RATE_MAX_AGE_DAYS = 4`; `cbe-official-rates-freshness.test.ts`; provider boundary tests in `cbe-official-rates-provider.test.ts` | Pure unit + provider integration tests; CircleCI pending on documentation/test-bearing head | IMPLEMENTED; CI VERIFICATION PENDING | No quote cache or customer-facing serving path is activated |
+| Caller cannot weaken or override the owner-approved age limit | Provider input no longer exposes `maxAgeDays`; freshness helper owns the fixed constant | Type-level API boundary + tests | IMPLEMENTED; CI VERIFICATION PENDING | CBE data remains display-only and non-financial |
+
+Exact four-day age is eligible; fifth-day age is stale. Weekends/public holidays do not extend the threshold. Stale or unsupported quotes require original-price-only fallback.
