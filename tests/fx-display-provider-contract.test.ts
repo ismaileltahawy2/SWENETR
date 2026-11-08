@@ -152,6 +152,32 @@ describe("provider-neutral FX product display contract", () => {
     })).toBe(false);
   });
 
+
+  test("pins the Fawaz snapshot candidate to its documented CDN and dated fallback hosts", () => {
+    const quote: FxDisplayProviderQuote = {
+      ...validUnapprovedQuote,
+      sourceId: "fawaz_exchange_api_cc0",
+      sourceName: "Fawaz exchange-api snapshot",
+      sourceUrl: "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/egp.json",
+    };
+    const input = {
+      expectedSourceId: "fawaz_exchange_api_cc0" as const,
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    };
+    expect(validateFxDisplayProviderQuote({ ...input, quote })).toBe(true);
+    expect(validateFxDisplayProviderQuote({
+      ...input, quote: { ...quote, sourceUrl: "https://latest.currency-api.pages.dev/v1/currencies/egp.json" },
+    })).toBe(true);
+    expect(validateFxDisplayProviderQuote({
+      ...input, quote: { ...quote, sourceUrl: "https://2026-11-08.currency-api.pages.dev/v1/currencies/egp.json" },
+    })).toBe(true);
+    expect(validateFxDisplayProviderQuote({
+      ...input, quote: { ...quote, sourceUrl: "https://evil.currency-api.pages.dev/v1/currencies/egp.json" },
+    })).toBe(false);
+  });
+
   test("pins the ExchangeRate.dev candidate to its documented API origin", () => {
     const quote: FxDisplayProviderQuote = {
       ...validUnapprovedQuote,
