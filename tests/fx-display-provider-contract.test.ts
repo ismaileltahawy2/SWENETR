@@ -102,6 +102,30 @@ describe("provider-neutral FX product display contract", () => {
     })).toBe(true);
   });
 
+
+  test("pins the ExchangeRate.dev candidate to its documented API origin", () => {
+    const quote: FxDisplayProviderQuote = {
+      ...validUnapprovedQuote,
+      sourceId: "exchangerate_dev_free",
+      sourceName: "ExchangeRate.dev",
+      sourceUrl: "https://api.exchangerate.dev/v1/latest/EGP?symbols=USD",
+    };
+    expect(validateFxDisplayProviderQuote({
+      quote,
+      expectedSourceId: "exchangerate_dev_free",
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    })).toBe(true);
+    expect(validateFxDisplayProviderQuote({
+      quote: { ...quote, sourceUrl: "https://exchangerate.dev/v1/latest/EGP?symbols=USD" },
+      expectedSourceId: "exchangerate_dev_free",
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    })).toBe(false);
+  });
+
   test("rejects source, target, host, rate and timestamp mismatches", () => {
     const base = {
       expectedSourceId: "frankfurter_blended_egp" as const,
