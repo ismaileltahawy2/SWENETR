@@ -2316,7 +2316,12 @@ VALUES
     "test partial compensation source facts are immutable",
   );
   expectSqlGuardRejection(
-    "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';",
+    "UPDATE rpc_test_association_tahawy_sources SET amount_tahawy='999' WHERE id='rpc-association-held';",
+    "direct SQL mutation of immutable Association TAHAWY source facts",
+    "test partial compensation source facts are immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';
     "direct SQL deletion of immutable Association pool source facts",
     "test partial compensation source facts cannot be deleted",
   );
@@ -2349,7 +2354,7 @@ VALUES
   if (!/1\|1\|0\|0\|0/.test(sourceLineageState)) {
     throw new Error("D1 source-lineage trigger accepted a mismatched beneficiary or Association pool join: " + sourceLineageState);
   }
-  console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected wrong beneficiary, TAHAWY/minor amount, currency, released source status, and broken Association pool links.");
+  console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected missing context, wrong beneficiary/link, mismatched TAHAWY/minor amount or currency, released source status, and direct source/context mutation.");
 
   // Design-only D1 prototype for the immutable product -> order -> allocation
   // currency tuple. All objects use rpc_test_* names; no production schema changes.
