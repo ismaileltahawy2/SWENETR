@@ -2533,7 +2533,7 @@ export const prepareOwnerReferralV3Settlement = createServerFn({ method: "POST" 
       ok: true as const,
       repeated: prepared.repeated,
       evidenceRepeated: prepared.evidenceRepeated,
-      settlementId: "referral-v3-settlement:" + rows.results[0].allocation_id,
+      settlementId: prepared.settlementId,
       lineCount: prepared.lineCount,
       transferCount: prepared.transferCount,
       financialBoundary: {
@@ -3178,7 +3178,7 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
  */
 export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" })
   .validator(z.object({
-    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line"]),
+    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward", "referral_v3_settlement_line", "referral_v3_tahawy_only_settlement_line"]),
     sourceEntitlementId: z.string().trim().min(1).max(512),
     routeChoice: z.enum(["swenetr_threshold", "direct_live_currency"]),
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
@@ -3229,12 +3229,17 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       source = await db.prepare(
         "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
-    } else {
-      // V3 reward lines are the authoritative source for both vertical and
-      // horizontal referrals. A claim is accepted only while the committed V3
-      // settlement still has its exact referral reserve held for review.
+    } else if (data.sourceEntitlementType === "referral_v3_settlement_line") {
+      // Cash-backed mixed-unit V3 reward lines require both their exact held
+      // TAHAWY hold and the still-reserved cash referral pool.
       source = await db.prepare(
         "SELECT l.id,l.recipient_id AS beneficiary_user_id,l.amount_tahawy,s.currency,CASE WHEN l.disposition='reward' AND l.subpath IN ('vertical_merchant','vertical_customer','horizontal_merchant') AND s.status='committed' AND o.status='fulfilled' THEN 'held' ELSE 'not_held' END AS status,CAST(l.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM commission_referral_v3_settlement_lines l JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id JOIN commission_reserves r ON r.id=s.reserve_id AND r.allocation_id=s.allocation_id AND r.bucket_key='referral' AND r.reason='held_for_review' AND r.status='reserved' AND r.amount_minor=s.vertical_source_pool_minor+s.horizontal_source_pool_minor JOIN orders o ON o.id=s.order_id WHERE l.id=? LIMIT 1"
+      ).bind(data.sourceEntitlementId).first<Source>();
+    } else {
+      // TAHAWY-only V3 lines are backed by the independent immutable hold; they
+      // intentionally have no cash reserve and carry a zero minor-unit source.
+      source = await db.prepare(
+        "SELECT l.id,l.recipient_id AS beneficiary_user_id,l.amount_tahawy,s.currency,CASE WHEN l.disposition='reward' AND s.status='committed' AND h.status='held' AND o.status='fulfilled' AND hl.amount_tahawy=CASE l.source_mechanism WHEN 'vertical' THEN h.vertical_source_pool_tahawy ELSE h.horizontal_source_pool_tahawy END THEN 'held' ELSE 'not_held' END AS status,'0' AS amount_minor,o.status AS order_status FROM commission_referral_v3_tahawy_only_settlement_lines l JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_referral_v3_tahawy_holds h ON h.id=s.hold_id JOIN commission_referral_v3_tahawy_hold_lines hl ON hl.hold_id=h.id AND hl.source_mechanism=l.source_mechanism JOIN orders o ON o.id=s.order_id WHERE l.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     }
 
