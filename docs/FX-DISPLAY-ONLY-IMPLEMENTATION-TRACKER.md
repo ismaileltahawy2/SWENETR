@@ -244,3 +244,10 @@ This closes the freshness-policy decision and its code enforcement only. It does
 A pure helper now calculates an indicative EGP→foreign display amount from a direct CBE Sell quote using integer-only arithmetic. It preserves CBE's quote-unit convention, including JPY per 100, and applies half-up rounding only at the final target display precision. It is intentionally EGP-source-only while product creation and ordering remain EGP-only.
 
 The helper is not wired to a provider fetch, quote cache, account preference, API route or storefront. Target display digits are an input contract, not a precision authorization. CLDR 49 is a pinned presentation candidate under audit, not yet imported or activated. No financial conversion or ledger path is used.
+
+
+## 2026-11-08 — Direct CBE EGP display-quote resolver
+
+Added `src/lib/commerce/cbe-egp-display-quote.ts` as a pure resolver from a validated CBE observation to a direct EGP→foreign indicative quote. It accepts only the official CBE source/series, exact source URL, valid digest and retrieval timestamp, current four-day freshness, and an exact currency row. It selects the CBE Sell side, preserves the published quote units, and returns source/publication/retrieval provenance. It returns no quote for EGP identity or unsupported direct pairs and rejects stale or malformed/tampered evidence.
+
+The resolver does not fetch, cache, persist, format, or serve quotes; it does not construct inverse/cross rates or touch financial data. It is not connected to an account preference, API endpoint, or storefront.
