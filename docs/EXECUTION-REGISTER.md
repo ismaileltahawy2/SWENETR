@@ -4584,3 +4584,14 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Included a legacy non-EGP referral claim with a populated FX snapshot and asserted full-row equality across migrations 0171, 0175, 0177, 0179 and 0180; explicitly checked FX metadata, reversal linkage/timestamp, and foreign-key integrity.
 - [x] CircleCI passed on exact test head `97f901fd35dff568c0979399906f0d90e3f50969`.
 - [ ] A true rollback/replay rehearsal remains unproven; no rollback runner or reversible down-migration contract has been established. Do not claim rollback safety from applying migrations twice.
+
+
+### Horizontal stockout entitlement persistence and merchant restock RPC — 2026-11-08
+
+- [x] Migration 0162 adds merchant/canonical-product stockout episodes and append-only restock events; aggregate inventory across listings determines stockout, explicit replenishment closes the episode, cancellation restoration does not.
+- [x] `restockMerchantProduct` is owner-authenticated, quantity/idempotency guarded, and writes stock plus immutable restock evidence atomically.
+- [x] Migrations 0163–0164 persist per-merchant/order eligibility decisions and enforce exact sales, stock, route, episode, count-before, and entitlement-sequence evidence with uniqueness guards.
+- [x] Fulfillment atomically reserves eligible horizontal entitlement slots and the referral pool; V2 owner materialization and V3 settlement consume the same immutable eligibility evidence. Final executor excluded; horizontal beneficiaries are prior merchants only.
+- [x] Local Worker RPC regression covers successful restock, exact replay, altered replay rejection, cross-merchant denial, and episode closure.
+- [x] CircleCI passed on exact code/test/RPC head `d8540df935b65752801bb4d5e6b0bb90ad847e85`.
+- [ ] Hosted D1 concurrency/isolation for simultaneous entitlement reservations and restock/fulfillment races remains open. Do not infer production acceptance from local D1/SQLite.
