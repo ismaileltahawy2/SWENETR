@@ -319,3 +319,12 @@ This owner instruction:
 - Requires original-price-only fallback whenever the CBE observation is stale, missing, malformed, unsupported, or cannot be verified.
 
 The read-only CBE parser/provider and freshness tests are implemented on the active branch. This does **not** activate customer-facing converted prices. The explicit customer display-currency preference, authoritative precision context for the original foreign-currency amount, isolated display quote/read model, and end-to-end no-financial-side-effect acceptance remain separate prerequisites. Existing EGP-only product/order/commission controls remain unchanged.
+
+
+## 2026-11-08 — Isolated EGP-to-foreign display arithmetic primitive
+
+Added `src/lib/commerce/cbe-egp-display-amount.ts` and focused tests. The helper accepts an EGP source amount in minor units, one matching direct CBE currency row, and a separately supplied target presentation-digit count. It uses the CBE **Sell** value for EGP→foreign conversion, preserves the source quote denomination (including JPY per 100), uses `BigInt` throughout, and rounds only the final presentation amount half-up.
+
+The helper is deliberately one-directional because current product creation/order support is EGP-only. It does not implement foreign→EGP original-price precision, foreign-to-foreign pairs, a source fetch, cache, quote persistence, account preference, UI rendering, or any database/financial writer. The target digit count is validated structurally but not authorized by this helper; CLDR 49 remains an unelected presentation candidate and must be separately approved before a caller supplies its digits.
+
+Tests cover direct Sell-side arithmetic, JPY-100 denomination, half-up rounding, zero input, mismatched/identity targets, malformed rate scale, invalid precision, and invalid quote denomination. This is a pure display primitive only; it does not activate converted prices or lift EGP-only commerce gates.
