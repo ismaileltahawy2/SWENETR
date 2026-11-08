@@ -221,6 +221,15 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
       ? {ok:true,repeated:false,settlementId,lineCount:verified.lines.length,transferCount:verified.transfers.length}
       : {ok:false,reason:"settlement_unverified"};
   } catch {
-    return {ok:false,reason:"settlement_unverified"};
+    try {
+      // A D1 batch may commit while its acknowledgement is lost. Recover only
+      // from the exact immutable header, plan digest, lines, and transfers.
+      const committed = await readBack();
+      return committed
+        ? {ok:true,repeated:true,settlementId,lineCount:committed.lines.length,transferCount:committed.transfers.length}
+        : {ok:false,reason:"settlement_unverified"};
+    } catch {
+      return {ok:false,reason:"settlement_unverified"};
+    }
   }
 }
