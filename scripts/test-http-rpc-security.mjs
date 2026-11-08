@@ -142,6 +142,8 @@ INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key
 VALUES ('rpc-canonical-association-no-eligible','SWENETR Test Brand','RPC No Eligible Model','new','rpc-association-no-eligible-key','verified',datetime('now'));
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-stockout','SWENETR Test Brand','RPC Stockout Model','new','["SWENETR Test Brand","RPC Stockout Model","2020","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-restock','SWENETR Test Brand','RPC Restock Model','new','["SWENETR Test Brand","RPC Restock Model","2026","new"]','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -166,6 +168,9 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,delete
 VALUES ('rpc-product-deleted','rpc-merchant-a','RPC deleted fixture',1000,'EGP',2,'active',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-ownerless',NULL,'RPC ownerless fixture',1000,'EGP',2,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-restock-owner','rpc-merchant-a','RPC explicit restock fixture',1000,'EGP',1,'active','rpc-canonical-restock');
+UPDATE products SET stock=0 WHERE id='rpc-product-restock-owner';
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-origin','rpc-merchant-a','RPC stockout origin fixture',1000,'EGP',0,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -375,6 +380,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
+  const restockMerchantProductId = findRpcId("restockMerchantProduct");
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
@@ -2412,6 +2418,50 @@ INSERT INTO orders (
   }
 
   console.log("[http-rpc-security] cashless TAHAWY-only fulfillment and settlement used independent holds, produced no cash reserve, allowed only the exact beneficiary claim, and kept replay/cross-account protections.");
+
+  const restockPayload = {
+    productId: "rpc-product-restock-owner",
+    quantity: 5,
+    idempotencyKey: "7f1b4c1a-0d55-4c7b-9f5a-1b2d3c4e5f60",
+  };
+  const restockResult = await postServerFunction(
+    restockMerchantProductId, restockPayload,
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (restockResult.response.status >= 500 || restockResult.okValue?.s !== 2) {
+    throw new Error("Owner merchant restock RPC failed: HTTP " + restockResult.response.status + " " + restockResult.body.slice(0, 1200));
+  }
+  const restockReplay = await postServerFunction(
+    restockMerchantProductId, restockPayload,
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (restockReplay.response.status >= 500 || restockReplay.okValue?.s !== 2) {
+    throw new Error("Exact merchant restock replay was not idempotent: " + restockReplay.body.slice(0, 1200));
+  }
+  const restockChangedReplay = await postServerFunction(
+    restockMerchantProductId, { ...restockPayload, quantity: 6 },
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (restockChangedReplay.response.status >= 500 || restockChangedReplay.okValue?.s !== 3) {
+    throw new Error("Changed merchant restock payload reused an idempotency key: " + restockChangedReplay.body.slice(0, 1200));
+  }
+  const restockWrongOwner = await postServerFunction(
+    restockMerchantProductId,
+    { ...restockPayload, idempotencyKey: "8f2c5d2b-1e66-4d8c-8a6b-2c3e4d5f6071" },
+    { cookie: "swenetr_session=rpc-session-merchant-b" },
+  );
+  if (restockWrongOwner.response.status >= 500 || restockWrongOwner.okValue?.s !== 3) {
+    throw new Error("Non-owner merchant was able to restock another merchant's listing: " + restockWrongOwner.body.slice(0, 1200));
+  }
+  const restockState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", configPath, "--command",
+    "SELECT p.stock||'|'||e.status||'|'||e.closed_by_restock_event_id||'|'||(SELECT COUNT(*) FROM merchant_product_restock_events r WHERE r.product_id=p.id) FROM products p JOIN merchant_product_stockout_episodes e ON e.merchant_id=p.owner_id AND e.canonical_product_id=p.canonical_product_id WHERE p.id='rpc-product-restock-owner';",
+  ]);
+  if (!restockState.includes("5|closed|") || !restockState.includes("|1")) {
+    throw new Error("Restock did not atomically add stock, close the exact episode, and preserve one event: " + restockState);
+  }
+  console.log("[http-rpc-security] authenticated merchant restock closed its exact stockout episode, exact replay was idempotent, altered replay was rejected, and cross-merchant restock was denied.");
 
   console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
 
