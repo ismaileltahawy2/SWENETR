@@ -23,7 +23,8 @@ export type FxDisplaySourcePolicy = {
     | "egp_upstream_provenance_and_cache_terms_unconfirmed"
     | "upstream_rate_data_license_and_provenance_unknown"
     | "production_commercial_use_requires_paid_plan"
-    | "source_series_cache_and_lossless_rate_representation_unconfirmed";
+    | "source_series_cache_and_lossless_rate_representation_unconfirmed"
+    | "owner_accepted_limited_indicative_display_risk";
   evidence: string;
 };
 
@@ -37,8 +38,8 @@ export const FX_DISPLAY_SOURCE_POLICIES: Readonly<Record<FxDisplaySourceId, FxDi
   Object.freeze({
     cbe_official_page: Object.freeze({
       id: "cbe_official_page",
-      status: "blocked",
-      reason: "commercial_reuse_not_confirmed",
+      status: "approved",
+      reason: "owner_accepted_limited_indicative_display_risk",
       evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
     }),
     frankfurter_cbe_provider: Object.freeze({
