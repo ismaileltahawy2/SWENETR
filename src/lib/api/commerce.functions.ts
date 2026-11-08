@@ -27,6 +27,7 @@ import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput
 import { HORIZONTAL_REFERRAL_ELIGIBILITY_RULE_VERSION, resolveEligibleHorizontalRouteReferrers, type HorizontalReferralEligibilityReason } from "../commerce/horizontal-referral-eligibility";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
+import { isCustomerDisplayCurrency } from "../commerce/customer-display-currency";
 import { buildReferralV3FulfillmentBatchPlan, isReferralV3FulfillmentEnabled, loadReferralV3FulfillmentPreflights } from "../commerce/referral-v3-fulfillment-batch-plan";
 import { resolveReferralV3ReplaySourcePools } from "../commerce/referral-v3-replay-allocation";
 import { prepareReferralV3FulfillmentSettlement } from "../commerce/referral-v3-fulfillment-settlement";
@@ -4012,11 +4013,7 @@ export const setMyDisplayCurrencyPreference = createServerFn({ method: "POST" })
     if (actor.role !== "customer") {
       return { ok: false as const, message: "تفضيل عملة العرض متاح لحسابات العملاء فقط." };
     }
-    const allowed = new Set([
-      "EGP", "USD", "EUR", "GBP", "CAD", "DKK", "NOK", "SEK", "CHF",
-      "JPY", "SAR", "KWD", "AED", "AUD", "BHD", "OMR", "QAR", "JOD", "CNY",
-    ]);
-    if (data.displayCurrency !== null && !allowed.has(data.displayCurrency)) {
+    if (data.displayCurrency !== null && !isCustomerDisplayCurrency(data.displayCurrency)) {
       return { ok: false as const, message: "عملة العرض غير مدعومة. اختر عملة من القائمة المعتمدة." };
     }
     const db = requireDb();
