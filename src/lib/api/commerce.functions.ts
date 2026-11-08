@@ -367,6 +367,20 @@ export const restockMerchantProduct = createServerFn({ method: "POST" })
           .bind(eventId,data.idempotencyKey),
       ]);
       if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+        // A competing exact request can commit first while this batch's
+        // conditional UPDATE/INSERT statements safely affect zero rows.
+        // Resolve that lost race through the same idempotency readback used
+        // for thrown batch errors instead of returning a false failure.
+        const concurrentWinner = await db.prepare(
+          "SELECT id,merchant_id,product_id,quantity_added FROM merchant_product_restock_events WHERE idempotency_key=? LIMIT 1",
+        ).bind(data.idempotencyKey).first<{
+          id:string;merchant_id:string;product_id:string;quantity_added:number;
+        }>();
+        if (concurrentWinner && concurrentWinner.merchant_id === actor.id
+          && concurrentWinner.product_id === data.productId
+          && concurrentWinner.quantity_added === data.quantity) {
+          return { ok: true as const, repeated: true as const, eventId: concurrentWinner.id };
+        }
         return { ok: false as const, message: "لم يتم تسجيل إضافة المخزون وسجل إعادة التزويد معًا؛ لم نعتبر العملية ناجحة." };
       }
     } catch {
