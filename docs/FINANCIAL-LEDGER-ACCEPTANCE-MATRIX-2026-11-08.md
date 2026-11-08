@@ -80,3 +80,13 @@ Exact four-day age is eligible; fifth-day age is stale. Weekends/public holidays
 ### CBE freshness verification result — exact head 2026-11-08
 
 The owner-approved four-calendar-day policy and exact boundary tests are implemented. CircleCI `ci/circleci: verify` passed on exact code/test head `1c59ac2e7160c52687e375fb75018e1f6d26e492`. This verifies the repository CI suite on that SHA only; no quote serving, cache, storefront conversion, or financial FX path is active.
+
+
+### Isolated CBE display arithmetic primitive
+
+| Invariant / capability | Evidence | Layer | State | Boundary |
+|---|---|---|---|---|
+| EGP→foreign indicative amount uses the matching direct CBE Sell quote, exact decimal scaling, quote denomination and final half-up presentation rounding | `src/lib/commerce/cbe-egp-display-amount.ts`; `tests/cbe-egp-display-amount.test.ts` | Pure integer-arithmetic unit tests; CI pending on current code-bearing head | IMPLEMENTED; CI VERIFICATION PENDING | No provider orchestration, precision authorization, quote storage, UI or financial writer |
+| JPY per-100 source denomination is conserved in the display calculation | JPY-100 fixture case in the focused helper test | Pure unit test | IMPLEMENTED; CI VERIFICATION PENDING | Foreign-to-foreign and foreign-to-EGP calculations remain out of scope |
+
+This primitive is EGP-source-only because the current product/order path remains EGP-only. It does not activate customer-facing converted amounts.
