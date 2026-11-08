@@ -4134,3 +4134,13 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Migration 0150 permits NULL for a receiver-only/terminal target, preserves aggregate reward identity, keeps reward facts immutable, and retains the payout-disabled guards. The existing settlement writer still commits held/reclassification state only through its guarded protocol; this audit does not authorize payout.
 - Remaining proof boundary: the full D1 migration/Worker suite and adversarial direct-SQL fixtures are the evidence for the deployed trigger chain. This pass inspected source only and did not execute the tests or production database.
 - No migration, trigger, referral writer, reward, reserve, settlement, or financial state changed.
+
+
+## 2026-11-08 — settlement primary-consistency and partial-reversal boundary checkpoint
+
+- Audited the active referral reserve writer separately from the standalone first-primary atomic-batch abstraction.
+- The active `settleHeldReferralReserve` path uses the generic `executeD1BatchWithReadback` helper and its declared database interface does not encode `withSession("first-primary")`. The separate `executeReferralSettlementAtomicBatch` does enforce that session, but the active writer does not call it. This is now recorded as a P0 integration contract gap requiring caller/session proof or one canonical execution path plus an adversarial integration test.
+- Confirmed referral settlement currently creates held destinations and commits immutable reserve reclassification/audit evidence; this is not payout or reserve release.
+- Confirmed partial ledger reversal is still a pure validator plus isolated SQLite prototype. No production reversal table/writer/authorization/real-source integration is established by that prototype.
+- Added the exact boundaries and acceptance requirements to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- No code, migration, test, database, reserve, settlement, payout, or financial state was changed or executed.
