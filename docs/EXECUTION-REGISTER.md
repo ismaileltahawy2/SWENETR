@@ -4705,3 +4705,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The commit guard rejects the incomplete settlement; the surrounding transaction rolls back both the reclassification and destination rows, leaves the settlement `preparing`, and restores the reserve view to 4 gross / 0 consumed / 0 pending.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `14f74ae7af7ad5419bd68804e1e9072ef690bf7d` (workflow `99461643-1f91-4a2d-a726-0976bf27abcf`, job `c7828482-ebb8-43af-8285-7bb54066c7d3`).
 - [ ] This proves rollback behavior in the local SQLite test harness only; Hosted D1 transaction/isolation remains unverified.
+
+
+### Reserve reclassification idempotency replay guard — 2026-11-08
+
+- [x] Added a migration-backed regression that inserts a valid `referral_tree` reclassification, then replays the same idempotency key using a different row ID and altered destination ID.
+- [x] The replay is rejected; exactly one original row remains with its original destination and amount, and the reserve balance remains 4 gross / 0 consumed / 0 pending.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `e217349c673ee4b18456526b866931321d0225ee` (workflow `bacb72e0-16fe-45ed-907b-f50d82a60c72`, job `f3677493-c5fd-457c-af44-509f4fd6979f`).
+- [ ] This remains SQLite migration-level evidence; Hosted D1 concurrency/isolation and live payout remain unverified and disabled.
