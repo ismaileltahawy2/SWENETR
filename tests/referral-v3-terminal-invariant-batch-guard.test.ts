@@ -196,6 +196,33 @@ test("V3 terminal invariant guard rejects an extra referral reserve row",()=>{
 });
 
 
+
+test("V3 terminal invariant guard accepts exact TAHAWY-only pools with no cash reserve", () => {
+  const { sqlite, adapter } = createDb();
+  try {
+    sqlite.exec(`
+      DELETE FROM commission_reserves WHERE allocation_id='allocation-1';
+      UPDATE commission_allocations
+      SET referral_tree_share_minor=0,transaction_referral_share_minor=0,referral_share_minor=0
+      WHERE id='allocation-1';
+      UPDATE commission_referral_v3_policy_enrollments
+      SET vertical_source_pool_minor=0,horizontal_source_pool_minor=0,
+          vertical_source_pool_tahawy='1000',horizontal_source_pool_tahawy='2000'
+      WHERE allocation_id='allocation-1';
+      UPDATE commission_allocations
+      SET referral_tree_share_tahawy='1000',transaction_referral_share_tahawy='2000'
+      WHERE id='allocation-1';
+    `);
+    const statement = buildReferralV3TerminalInvariantBatchGuard(adapter, input) as BoundStatement;
+    sqlite.query(statement.sql).run(...statement.values);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE bucket_key='referral'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("V3 terminal invariant guard rejects zero minor-unit pools without a referral reserve",()=>{
   const { sqlite, adapter } = createDb();
   try {
