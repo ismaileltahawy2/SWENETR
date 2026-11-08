@@ -165,3 +165,10 @@ Before implementation, obtain separate explicit approval for:
 5. Schema/API proposal and operational cadence/cost.
 
 Until all gates pass, this document is design only. No production FX provider is connected, no quote is ingested, and no financial conversion or settlement is enabled by this proposal.
+
+
+## 10. Current hosting/provisioning constraint
+
+The current `app.manifest.json` opts into D1 only (`db: true`; R2/KV disabled; no Durable Object). The root `wrangler.jsonc` is explicitly a local build/dev placeholder; deployment generates a fresh authoritative config from trusted platform metadata and ignores this file. The isolated `wrangler.cloudflare.jsonc` test config contains no scheduled trigger. No Cron Trigger or other scheduled Worker binding is present in the reviewed repository configuration.
+
+Therefore the scheduled-job option in section 5 is **not currently provisioned by this repository's deployment contract**. Do not add a local `triggers.crons` entry and assume it will reach deployment. A production schedule would require a separately reviewed platform provisioning capability and explicit infrastructure approval. Until then, only a manually invoked, owner-authorized server operation could be considered for a future design, and that too remains unimplemented and unapproved.
