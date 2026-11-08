@@ -4737,3 +4737,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The database rejects the altered timestamp; the valid exact-match reversal path remains covered by the same test suite.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `77229043becae3cdaf79c371bb742a1ade2822b2` (workflow `b4201b9a-2f75-4ddc-9505-4d800cdac039`, job `fc16cca8-4d86-4fd7-bc5d-14e9a9f33aef`).
 - [ ] SQLite migration-level evidence only; Hosted D1 concurrency/isolation remains unverified. This is a ledger integrity test, not a live conversion or payout test.
+
+### Concurrent TAHAWY-only V3 settlement writer convergence — 2026-11-08
+
+- [x] Added a migration-backed SQLite regression that invokes two cashless V3 settlement writers concurrently against the same immutable input.
+- [x] Exactly one writer reports a new settlement and the other reports an idempotent repeat; one committed settlement header and one beneficiary line remain, with the original 1,000-TAHAWY vertical pool preserved and no cash reserve created.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `b836754bc0479c491855d607e4688cf1a91175bd` (workflow `01d7d905-6f3c-4232-9c9e-2027db3d8636`, job `3649765c-05f2-4070-a0a3-2dce73abee2c`).
+- [ ] This is SQLite migration-backed writer evidence only. It does not establish hosted Cloudflare D1 concurrency/isolation, activate V3 outside the local test harness, or authorize conversion, payout, or reserve release.
