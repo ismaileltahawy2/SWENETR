@@ -1,0 +1,321 @@
+# SWENETR — Architecture Governance and Dependency-Ordered Priority
+
+**Status:** Owner-directed working rule, recorded 2026-10-27.  
+**Applies to:** Every future owner request, change, feature, migration, test, UI change, and integration.  
+**Authority:** This document governs *ordering and intake only*. It does not silently approve new business rules, erase history, authorize deployment, or activate financial operations. The Master Project Plan preserves the full approved vision; the Execution Register remains the task/evidence ledger; ERROR-TRIAGE remains the single active defect index.
+
+## 1. Operating rule: document first, implement second
+
+Every new request is first recorded as a requirement/change proposal with:
+1. Exact owner wording or a faithful summary, date, and approval status.
+2. Affected architecture layers, data contracts, financial/security invariants, and existing decisions.
+3. Dependencies, conflicts, migration impact, and whether it changes historical data or behavior.
+4. Priority and reason, acceptance criteria, required automated tests, and evidence needed to call it complete.
+5. Status: `PROPOSED`, `OWNER-APPROVED`, `IN PROGRESS`, `BLOCKED`, `CODED`, `TESTED`, or `ACCEPTED`.
+
+An idea is not approved merely because it was discussed. A new approved request is added to the roadmap and ranked; it does not automatically interrupt the active P0 task. No accepted requirement is deleted: when a later decision supersedes one, mark the older decision **SUPERSEDED** and link the replacement. Do not change code to satisfy two conflicting rules at once.
+
+Before implementation, write a small change-impact note: source-of-truth files, server/API contracts, schema/migration, data/financial effects, security implications, regression tests, rollback/compensation approach, and documentation to update. Prefer one coherent vertical slice over parallel unrelated feature work.
+
+## 2. Architecture boundaries
+
+- **Repository readiness:** `README.md` says the full application source migration is incomplete and the repository must not be treated as deployable. The current Master Plan now labels the earlier deployed-MVP statements as historical and repeats the current blocked/not-accepted release gate. The documentary contradiction is therefore reconciled; actual source/configuration/platform-binding completeness and release readiness remain unverified. Do not deploy or infer deployability from historical deployment records.
+- **Product/source of truth:** one shared merchant/product/order/inventory model; do not create duplicate module-specific sources of truth.
+- **Server trust boundary:** server-derived identity, tenant/owner scope, amounts, eligibility, and trusted configuration; client state or route visibility is never authorization.
+- **Transaction integrity:** atomic writes, idempotency, concurrency-safe state transitions, immutable snapshots, append-only audit evidence, and explicit compensating entries for reversals.
+- **Financial separation:** keep project commission, registration-referral tree, transaction-referral/reroute, Association, TAHAWY aggregation, ordinary live-currency wallets, and Budget Surplus distinct. Shared orchestration does not mean shared balances.
+- **Policy immutability:** current approved commission split is 50% project / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association. Older 50/40/10 references are historical and superseded for current implementation. Only the owner can personally and directly authorize a split change.
+- **TAHAWY/SWENETR:** 100,000,000 eligible TAHAWY represents one planned SWENETR unit, not a fiat exchange rate. No buying/selling SWENETR. Ordinary-holder conversion/threshold paths remain gated by the latest owner decision plus legal, accounting, security, FX, reconciliation, and explicit activation gates. The owner's separate exception applies only to the project's own 50% share and does not by itself change any financial calculation or move money.
+- **No false completion:** code exists, unit tests pass, local Worker/D1 integration passes, CI passes, and production acceptance are different statuses. Cite exact commit and observed check. Never infer the reason for a failed CI run without logs.
+
+## 3. Ordered implementation queue
+
+### P0 — Re-establish one reliable source of truth and protect the foundation
+1. Keep governance/source instructions scoped and evidence-based. Root `AGENTS.md` now carries an explicit notice that its inherited scroll-scrub/Higgsfield template text is legacy scaffold material, not SWENETR architecture authority; retain the underlying historical text and assess files individually. The README/Master-Plan readiness wording is now aligned: earlier deployment statements are historical, while current source/configuration/platform-binding completeness remains unverified and release readiness blocked.
+2. Keep Master Plan, Execution Register, Error Triage, commission policy, wallet policy, owner-control contract, and test plan consistent. Preserve history; label superseded decisions instead of erasing them.
+3. Verify current branch head and status for the exact commit before planning around CI. Diagnose one reproducible failure at a time; do not add unrelated features while a P0 regression is unresolved.
+4. Review migration order and dependencies, immutable order/commission snapshots, schema constraints, clean local migration chain, and local-only test isolation. No production migration or data mutation.
+5. Harden and prove server-side authentication, owner/tenant authorization, CSRF/origin/session rules, rate limits, direct RPC transport, idempotency, and fail-closed behavior.
+6. Complete real local Worker + disposable D1 integration for order creation, final-stock concurrency, cancellation/fulfillment races, commission accrual, rollback, and ledger invariants.
+
+### P1 — Close financial correctness and accounting invariants
+1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, the current 2.5% total commission (superseding the historical 1% rate), and exact 50/20/20/10 conservation including remainders and large values.
+2. Prove eligibility and isolation for each component; verified referral ancestry and transaction reroute are separate evidence paths. Test reversal/compensation and no double consumption.
+3. Prove Association exact-product identity, three confirmed completed-sale threshold, seller exclusion, deduplication, eligibility races, and reserve conservation.
+4. Prove TAHAWY aggregation source ownership, source/terminal-state guards, idempotent retry, concurrent claims, reversal compensation, immutable records, and unchanged wallets/Budget Surplus.
+5. Keep the owner project-share exception as audited policy metadata only until a separately designed, reviewed, and tested financial path exists. No payout or money movement is enabled by the setting.
+
+### P2 — Finish dependable core commerce and operational acceptance
+1. Authenticated merchant/customer journeys, product lifecycle, inventory, orders, pricing, stock restoration, and privacy/tenant isolation.
+2. Product canonical identity and verified matching, durable outbox/notifications, stockout routing limits, customer consent, cancellation/return/dispute handling.
+3. Reconciliation, backup/restore drills, privacy/terms, support and legal/accounting review before any pilot or financial activation.
+
+### P3 — Build approved user-facing capability on stable contracts
+1. Owner control-center modules, merchant dashboards, Store OS/POS, barcode/QR, multilingual RTL/English UI, accessibility, responsive black/gold brand.
+2. Expose only features with real data contracts and tested authorization. Mark unconnected modules as unavailable, not live. UI must not imply that a policy setting performs a financial operation.
+
+### P4 — Future integrations and scale
+1. Referral/agency/dropshipping, alternative suppliers, Local Brand Launchpad, external channels, payments, shipping, multi-agent orchestration, government/trade gateway, globalization.
+2. Each integration requires owner-approved scope, lawful/technical permission, cost assessment, server-side contract, test doubles/isolated tests, audit, reconciliation, and failure/reversal handling.
+
+## 4. Change-control checklist (required for every future addition)
+
+- [ ] Capture requirement, provenance/date, and approved/proposed status.
+- [ ] Check existing decisions and mark any superseded rule explicitly.
+- [ ] Identify architecture layer, data owners, server contracts, schema and migration impact.
+- [ ] Identify security, privacy, financial, concurrency, idempotency, reversal, and audit effects.
+- [ ] Rank by dependency and risk; explain why it belongs before the next task.
+- [ ] Define acceptance criteria and regression tests before coding.
+- [ ] Implement the smallest coherent slice; do not bundle unrelated refactors/features.
+- [ ] Update Master Plan + Execution Register + relevant domain document; update Error Triage only for active defects.
+- [ ] Run the narrow regression test, then required CI suite; record exact commit and observed result.
+- [ ] Keep unresolved items blocked/open; never infer production acceptance from CI.
+
+## 5. Current next task
+
+The previous route-chain design-only gate is superseded by the implementation evidence now present on the target branch. Do not repeat that work as if it were still unimplemented. Current source/evidence state:
+
+- **Journey schema and evidence:** migration 0136 adds order-scoped journey sessions, ordered hops, append-only journey events, and nullable journey/terminal-hop/snapshot-hash links on legacy route intent/evidence. Populated pre-0136 SQLite upgrade tests preserve legacy single-edge rows and leave new journey fields NULL; no historical journeys are inferred.
+- **Runtime route journey:** the order API accepts a journey session, validates the selected starting edge and resolved terminal edge, binds the journey to the order/idempotency request, and writes order-bound fulfillment evidence. The pure route attribution projection supports A→B→C and excludes the final executing merchant.
+- **Held referral materialization:** an owner-only writer creates deterministic settlement/reclassification/held-destination facts in one D1 batch, verifies exact read-back, and supports replay/competing-request checks. An owner-only read-only audit verifies the committed materialization. These paths do not release the reserve or pay beneficiaries.
+- **Worker/D1 evidence:** the recorded disposable local Worker/D1 RPC suite covers owner authorization, injected batch rollback, competing requests, exact replay, verified vertical ancestry, one-hop and multi-hop A→B→C, plus read-only preview/audit no-write and tamper checks. Exact CI evidence is recorded in the Execution Register. This is not remote/production D1 verification.
+
+The active dependency-ordered work is now:
+
+1. **P0 — Finish repository and migration acceptance:** reconcile the complete active-branch migration/trigger/FK inventory and duplicate numeric prefixes; complete the branch/PR dependency graph without mass-merging or deleting; retain populated legacy-upgrade fixtures; close any remaining reproducible Worker/D1 rollback, concurrency, authorization, and route/order idempotency gaps. Keep all D1 execution isolated; no shared preview/production mutation.
+2. **P0-A — CBE display-source gate:** the selected source remains the CBE Official Exchange Rates page for indicative product display only. Basic direct GET/host/HTML/series-marker checks have now passed in isolated local Workerd under CircleCI (diagnostic commit `2a8d7aa9cce8e6bb20ba78d29a9e84bacd796e46`). The remaining gate is an authentic official-page fixture, publication-date freshness, exact table/row/unit validation, deterministic parser tests, and fail-closed behavior. Do not enable a production provider, cache, schema, or customer conversion before those checks pass. FX remains excluded from all financial ledgers and settlement.
+3. **P1 — Versioned registration-tree weighting:** the owner-approved new rule is one actual verified ancestor account per level on the referred account's parent chain, weighted root-to-leaf 2:1 for two levels and 4:2:1 for three levels. Current historical implementation uses the inverse 1:2:4 direction. Do not flip the splitter in place. Add a distinct immutable weighting version at order placement, copy it to allocation/reward/settlement evidence, and make preview/materialization/replay/read-back select by the persisted version. Preserve legacy held/committed history; prove populated migration compatibility and deterministic minor-unit/TAHAWY apportionment before activation.
+4. **P1 — Referral policy/schema reconciliation:** the existing runtime settlement materializer is tied to its persisted referral-channel policy version. Any later four-subpath or revised channel rule must be explicitly owner-approved, versioned, supported by authoritative evidence loaders and a matching reserve/reclassification schema, and replay-safe. Do not wire pure arithmetic into financial writes or infer a missing customer/merchant subpath.
+5. **P1 — Separate stockout compensation requirement:** design and test the three-entitlement same-product compensation rule independently. It is not implemented by the three-route attempt ceiling or Association's three-sale eligibility threshold.
+
+Do not enable payout, release reserves, run production migrations, merge draft integration branches, or deploy without the separate owner authorization and evidence gates. Continue one dependency-ready task at a time; update the Execution Register with exact commits and observed checks, and distinguish CI/local disposable D1 evidence from production acceptance.
+
+
+## Owner decision sequence — currency-scoped TAHAWY, isolated wallets, SWENETR backing — 2026-10-27
+
+This ordered sequence is authoritative for implementation order. It records approved requirements; it does not authorize monetary movement or activation.
+
+### P0-A — Reconcile data contracts before changing runtime behavior
+1. Inventory every TAHAWY source, recipient reward, aggregation-book entry, wallet balance, reserve/surplus entry, claim/reversal, FX snapshot, SWENETR unit balance, and UI/report consumer. Trace schema → server write → ledger → read model → UI.
+2. Verify currency code and minor-unit precision are mandatory and immutable at each source entry; partition TAHAWY by source_currency + source_minor_digits. Mixed-origin TAHAWY (e.g. 500 units from USD/EUR/SAR transactions) must remain separate currency-context balances. Do not sum unlike currencies into a convertible balance.
+3. Mark every assumed TAHAWY-to-SWENETR ratio/threshold as planning-only unless independently approved in a reconciled denomination contract. Existing 100,000,000 TAHAWY-per-live-currency-minor-unit rule does not define a universal SWENETR ratio.
+4. Acceptance: migration-chain tests; mixed-currency/precision tests; ownership/source linkage; immutable audit history; no change to existing balances; exact current-head CI status.
+
+### P0-B — Model and prove mutually exclusive user choices
+1. Keep the ordinary live-currency wallet separate from the user's SWENETR wallet. For a direct-currency choice, credit only the original transaction currency under its currency-specific minor-unit rules. For a future SWENETR choice, consume the exact source entitlement once and credit only the separate SWENETR ledger after all gates are approved.
+2. Implement source-entitlement claims as idempotent, atomic, auditable entries with explicit compensation/reversal linkage. Prevent a retry, race, or reversal from consuming/crediting both routes or counting the same entitlement twice.
+3. Acceptance: 0/1/many sources, mixed currencies, concurrent choices, duplicate retries, reversal/compensation, insufficient/held/reversed entitlements, and isolated disposable Worker/D1 tests.
+
+### P0-C — Restricted multi-currency SWENETR backing subledger; valuation remains blocked
+1. Design a dedicated future-conversion/backing ledger partitioned by original currency. It is not ordinary Budget Surplus, not the project's 50% commission share, and not an Association/referral remainder. Only an approved future SWENETR-route claim can move an entitlement into this restricted ledger; use double-entry reconciliation and never double count.
+2. Developer/owner reporting must retain each source currency and valuation evidence. User-facing aggregate USD value is allowed only after every input is converted through an approved, timestamped FX basis; never add nominal USD/EUR/SAR amounts directly.
+3. Before any operational SWENETR valuation, specify and test the FX source and fallback, timestamp/staleness, valuation frequency, eligible backing assets, liabilities/fees/held/reversed treatment, total outstanding-unit denominator, rounding/precision, custody, reconciliation, and disclosure. Until then, no live SWENETR price, issuance, mining, redemption, cash-out, settlement, or trading.
+4. Permanent current restriction: no buying/selling SWENETR with live currencies. Any future trading requires a separate legal/accounting/security review and direct owner authorization.
+
+### P1 — Complete commission component separation and allocation proofs
+1. Finish independent 20% transaction-referral and 20% registration-referral paths; never release the combined compatibility reserve into an unverified recipient path.
+2. Finish Association and referral floor-remainder conservation, reversals, race handling, and arbitrary-precision pool caps.
+3. Prove exact 50/20/20/10 commission conservation and all ledger boundaries before considering financial activation.
+
+### P2 and later — Only after P0/P1 gates
+Continue core commerce, user-facing owner/merchant/customer modules, integrations and scale in the already defined P2–P4 order. Do not skip ahead because a UI or isolated unit test exists.
+
+### Next action, single workstream at a time
+**Start at P0-A, task 1:** produce the schema-to-UI inventory and identify exact gaps; then finish P0-A before altering wallet writes. After each slice: add targeted regression tests, run CI, record the exact commit and status, update this queue and the Execution Register, then advance to the next numbered task. If a test fails, stop feature progression and fix that failure first. No merge/deploy or financial activation.
+
+
+## Owner-approved change — 2.5% SWENETR conversion fee (2026-10-27)
+
+- Future approved TAHAWY-to-SWENETR conversion must apply a **2.5% fee to gross SWENETR conversion value**, borne by the user and deducted from the user's net conversion result. Record the fee as additional project income.
+- Treat the fee as its own ledger/accounting component; it is not part of the sales commission split and cannot change the fixed 50/20/20/10 policy. Do not post it to Budget Surplus, the project's 50% commission entitlement, Association/referral ledgers, or the restricted backing ledger.
+- Preserve source-currency partitions and valuation evidence. Never sum raw nominal values across currencies. A common-currency fee basis requires approved timestamped FX, and the fee requires explicit precision/rounding and reconciliation rules.
+- Required acceptance tests: 2.5% calculation boundaries; source-currency partitioning; fee plus net-result conservation; retry idempotency; failed/cancelled conversion; reversal/compensation; no double counting; ledger isolation; and owner-only reconciliation.
+- **Activation gate:** denomination and valuation remain unresolved. Document the policy now, but do not implement/activate monetary debits, fee income credits, or conversion execution until legal, accounting, FX, security, disclosure, reconciliation and explicit owner-approval gates are satisfied.
+
+
+## P0 continuation update — fulfillment concurrency and replay — 2026-11-05
+
+The current P0 commerce slice now includes exact Association TAHAWY child-ledger conservation in both the final fulfillment guard and the read-only fulfilled-order retry path. The implementation and regression tests passed CircleCI on `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`.
+
+**Next ordered task:** isolated D1 concurrency and ambiguous-response testing for two simultaneous fulfillment requests on one accepted order. Required result: one allocation, one `commission_allocated` event, four exact component accruals, one fulfilled transition, and no duplicate or partially committed child-ledger entries. Until this is proven, record live concurrency as unverified. No deployment, production data mutation, payout, reserve release, or settlement is authorized by this test work.
+
+## P0-A task 1 completion record — TAHAWY source-to-UI inventory — 2026-11-06
+
+Repository inspection is recorded in `docs/TAHAWY-SOURCE-TO-UI-INVENTORY.md`. The inventory covers exact TAHAWY arithmetic, four commission component accruals, Association rewards, Budget Surplus TAHAWY, the aggregation book, account-scoped API functions, and inspected dashboard/developer route consumers.
+
+Confirmed constraints and gaps:
+- The aggregation book currently accepts only Association TAHAWY and registration-tree reward source types; it does not support direct source claims from the project or transaction-referral commission components.
+- The claim writer is deliberately restricted to EGP with two minor digits. This is fail-closed behavior while authoritative currency precision metadata is unavailable; do not generalize it.
+- The account status reader groups by currency context but fails closed when FX provenance is present because FX-aware aggregation is not implemented.
+- The direct-live-currency choice is explicitly rejected by the current writer. There is no complete account-level cash settlement writer.
+- No dedicated SWENETR wallet/issuance ledger or connected user wallet UI was identified. The owner-only developer page is a Budget Surplus report, not an account wallet.
+- The aggregation helper's historical planned SWENETR ratio is not a reconciled denomination. Any derived units remain planning-only; threshold choice, issuance, trading, and cash settlement remain disabled.
+
+**P0-A task 1 status:** source inventory documented; exact-head CircleCI for the inventory and register commits is pending at this record. This is not production verification.
+
+**Next dependency-ready task — P0-A task 2:** trace every source writer and every currency-precision metadata provider into the TAHAWY source rows. Reconcile the existing EGP-only guard with the authoritative currency precision registry plan, identify missing immutable minor-digit snapshots at each source, and add tests for mixed currencies and precision contexts before any multi-currency write support. Keep source-type eligibility (project share and transaction-referral components) explicitly unresolved until the approved wallet policy mapping is reconciled; do not infer eligibility or alter balances.
+
+
+## P0-A task 2 progress — source writer and precision provenance trace — 2026-11-06
+
+The active writer/migration trace is recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. Confirmed:
+
+- New product/order and buyer-paid commission snapshots remain EGP-only; migrations 0153/0154 bind the immutable order snapshot to its allocation.
+- Fulfillment writes four held TAHAWY commission component rows; Association TAHAWY and both minor-unit/TAHAWY Budget Surplus rows derive currency from the allocation.
+- Registration-tree and transaction-referral reward rows preserve currency and immutable allocation lineage; registration-tree also stores exact TAHAWY, but neither reward schema has a precision-registry release.
+- The aggregation claim writer is EGP-only and stores literal 2 digits; preserve this fail-closed boundary.
+- Reporting FX resolves precision through runtime `Intl`, persists digits and rate/rule context, but does not pin a currency metadata release. Settlement remains rejected.
+
+**P0-A task 2 remains IN PROGRESS.** Missing source-time precision snapshots on downstream ledgers are not permission to infer historical values. Next: finish the repository-wide writer/read call graph, inspect the runtime diagnostic artifact, and resolve authoritative dataset/version/licensing before proposing an additive precision-context schema. Keep `legacy_unknown`, EGP-only product creation, and all no-settlement/no-issuance gates intact. No code or financial behavior change is authorized by this audit.
+
+
+### P0-A task 2 — call-graph completion findings and remaining gate — 2026-11-06
+
+The follow-up source call-graph findings are recorded in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md. The product creation path remains EGP/2-digit only. The only application use of runtime currency precision metadata is the merchant-authenticated fulfilled-order reporting conversion service; commission/referral/Association/TAHAWY/Surplus ledgers do not call it. Gold and TAHAWY FX helpers accept precision from callers and are not precision authorities. No exchange-rate snapshot creation writer was found in the inspected application API.
+
+**New risk recorded:** runtime ICU/Intl precision can disagree with the existing diagnostic source-labelled vectors for some codes. Reporting conversion is not settlement, but a mismatch can still misstate a reporting amount. Do not expand or reuse this helper for ledger accounting. The diagnostic vector is not a licensed, origin-authenticated production registry.
+
+**Next gate:** establish the source/approval lifecycle of exchange-rate snapshots and obtain an owner decision on whether non-EGP reporting conversions should be disabled pending approved precision metadata. No runtime change is authorized by this audit. Preserve EGP-only product creation, historical immutability, no issuance, no cash settlement, and no currency expansion.
+
+
+### P0-A task 2 — FX snapshot provenance dependency — 2026-11-06
+
+Migration review confirms exchange_rate_snapshots does not carry precision digits or a registry version; gold_reference_price_snapshots carries digits but no registry version or provider-approval proof; currency_conversions persists observed digits but not the metadata release that produced them. Migration 0074 validates linkage of TAHAWY FX evidence to its source currency and timestamp, not provider authenticity.
+
+The inspected application API reads a selected exchange-rate snapshot but has no snapshot ingestion writer. The source/approval path for exchange-rate and gold-reference rows remains an explicit dependency. Next, trace the trusted insertion/approval mechanism (including external jobs/manual administration) before designing any schema changes. Do not infer quote authenticity from rate_source text. No settlement or issuance activation.
+
+
+### P0-A task 2 — owner decision: temporary non-EGP reporting target block — 2026-11-06
+
+**Decision:** Approved by the project owner on 2026-11-06. New reporting conversions whose target currency is not EGP are temporarily disabled until an authoritative, versioned currency-precision source and its provenance/licensing are approved.
+
+**Implementation boundary:** enforce the target-currency restriction in both the fulfilled-order reporting orchestration and the persistence writer, before any historical-retry reuse path. Keep the existing EGP-target reporting path. Do not change source order currency rules, product creation, commission arithmetic, FX snapshot ingestion, or any settlement/issuance behavior. Existing immutable conversion rows remain stored and readable through read-only history paths; a create/retry request must not use a historical non-EGP-target row to bypass the temporary block. No historical rows are rewritten or deleted.
+
+**Acceptance evidence required:** EGP-target conversion creation and exact retry still work; non-EGP target creation is rejected at both server orchestration and writer boundaries; a non-EGP-target historical row remains readable through the read-only lookup path but cannot be returned as success by a create/retry operation; no writes occur on rejected requests. CircleCI must pass on the exact resulting head. This is a temporary reporting-integrity safeguard, not removal of multi-currency support.
+
+
+### P0-A task 2 — temporary reporting guard completed; ingestion provenance remains blocked — 2026-11-06
+
+The approved non-EGP reporting-target restriction is implemented in the reporting orchestration and persistence writer, before historical retry reuse. EGP-target reporting remains enabled; immutable history is preserved and remains available through read-only lookup. The separate comparison purpose is unchanged. Regression tests were added, and CircleCI `ci/circleci: verify` passed on implementation commit `72395cfcd67e312905e619946db65c96f7047190`.
+
+Evidence records: `docs/P0-A-NON-EGP-REPORTING-GUARD.md` and `docs/P0-A-FX-SNAPSHOT-INGESTION-AUDIT.md`.
+
+**Next dependency:** identify the real operational ingestion/import/approval path for exchange-rate and gold-reference snapshots, including provider authentication, trusted server-controlled allowlist configuration, source response evidence/digest, precision metadata release, and owner review. The inspected application API has no snapshot writer; the FX source allowlist/evidence helpers are not wired into a production ingestion caller. Do not create guessed snapshots, retrofit legacy provenance, seed a currency registry, or re-enable non-EGP reporting until this dependency and the separate dataset licensing/authority gate are resolved. No settlement or issuance activation.
+
+
+## 2026-11-06 — P0-A FX and gold source candidate strategy
+
+The next source-selection dependency is documented in `docs/P0-A-FX-SOURCE-SELECTION-AND-EVALUATION.md`. Use a multi-source architecture rather than treating one vendor as authoritative for all price domains: Xe is the preferred global FX reference candidate for controlled evaluation; CBE official rates are the EGP reference candidate; LBMA is a licence-gated gold benchmark; OER is a comparison candidate but its free plan is not presumed eligible for business software.
+
+This is evaluation-only. No provider is production-approved, no API credentials/accounts/licences are connected, and no paid spend is authorized. First obtain permitted real sample data and compare aligned pairs/series against explicit thresholds. Verify CBE ingestion permissions and LBMA licence requirements. Do not implement a snapshot writer or precision-registry seed until the source, legal terms, authentication, precision release and owner approval are evidenced.
+
+Keep the existing non-EGP reporting guard. Keep reference/reporting rates separate from settlement quotes. Preserve immutable history. The earlier deal-local → gold → cross-rate fallback policy is not superseded by this note; review it separately before any code change. P0 Worker/D1 and migration acceptance remains ahead of unrelated P2/P3 work, and no payout, settlement, issuance or deployment is authorized.
+
+
+## Owner-approved change — normalized registration-referral tree weighting — 2026-11-07
+
+**Status:** OWNER-APPROVED POLICY; implementation remains BLOCKED pending versioned historical compatibility.
+
+The owner selected normalized distribution of the complete pool assigned to each eligible vertical ancestry subpath. For n verified beneficiaries in root-to-leaf order, relative weights are 2^(n-1), 2^(n-2), ..., 2, 1. Thus two levels use 2:1; three levels use 4:2:1. The immediate lower level has half the relative weight of its parent. Largest-remainder apportionment preserves every integer minor unit / TAHAWY unit; ties are resolved deterministically root-to-leaf.
+
+Apply the weighting separately after the existing channel/subpath allocator has assigned each vertical subpath's pool. Do not combine merchant-vertical and customer-vertical subpath pools or transfer value between them in the tree splitter. Horizontal stockout/reroute remains a separate merchant-only channel with its own distribution rule. This approval does not change eligibility, pool sizes, channel allocation, or the 50/20/20/10 commission split.
+
+**P1 ordered change-impact plan (after active P0 Worker/D1 and migration acceptance, and after the referral-chain identity dependency):**
+1. Add a dedicated immutable tree-weighting version to the order snapshot at placement. Do not overload commission split, referral-channel, or referral-edge versions.
+2. Preserve the current ascending 1:2:4 root-to-leaf algorithm as the legacy interpretation for existing orders/allocations/rewards/settlements. New orders alone receive the owner-approved parent-half-child version.
+3. Copy the order version unchanged into the allocation at fulfillment and into every tree reward/settlement evidence record. Add database equality/immutability guards.
+4. Make preview, materialization, replay, and read-back select the splitter strictly by persisted version. Missing/unknown versions fail closed.
+5. Add populated migration tests for existing orders, allocations, held rewards, and committed settlements; test pre-deployment accepted orders fulfilled after rollout; test new 2:1 / 4:2:1 minor-unit and TAHAWY distributions, deterministic remainders, retries, reversals, reserve conservation, and no payout reinterpretation.
+6. Do not enable payout, release reserves, alter production data, merge, or deploy as part of this change.
+
+**Implementation status — 2026-11-07:** the versioned weighting implementation and immutable snapshot chain are now present on fix/commission-reserve-terminal-states: historical v1 remains root-to-leaf 1:2:4; current application-created orders explicitly snapshot v2 root-to-leaf 4:2:1; fulfillment copies the order version into allocations; the owner settlement preview/materializer/read-back use and persist that exact version. Migration 0161 adds guarded version columns to orders, allocations, tree rewards, and settlement headers. All implicit defaults remain v1 so older workers cannot mislabel legacy arithmetic as v2; a legacy worker attempting to process a v2 order is blocked by equality guards. The edge-level referral_tree_edges.rule_version and allocation-level referral_channel_rule_version remain separate concepts. Exact-head CircleCI validation is tracked in docs/EXECUTION-REGISTER.md.
+
+The three-entitlement same-product stockout compensation requirement remains a separate unresolved P1 item; do not infer it from the three-route-attempt cap or Association eligibility.
+
+
+## Owner clarification — registration-referral beneficiary set — 2026-11-07
+
+A registration-referral event rewards only the actual verified ancestor chain of the newly registered account: at most one account per ancestry level, in root-to-leaf order. It does **not** distribute the event's pool across all accounts sharing a depth/level, siblings, cousins, or other accounts outside that specific chain. Apply the approved normalized geometric weights only to the verified ancestors in that chain. Missing, ambiguous, duplicate, or cyclic ancestry fails closed; do not invent peer beneficiaries. This clarifies the beneficiary set without changing the approved pool, 2:1 / 4:2:1 weighting, channel allocation, historical versioning, or payout gates.
+
+
+## P0 integration gate — referral PR migration conflicts refreshed 2026-11-07
+
+The separate referral PR lineage (#60, #64–#72) is not safe for bulk integration into the active `fix/commission-reserve-terminal-states` branch. The conflicts are not limited to one migration: #65/#66 compete for migration 0150; #65 and #68 compete for 0151; and PR #72 adds migrations 0153, 0154, and 0155 whose numeric prefixes are already occupied on the active branch by the buyer-paid order snapshot, allocation/order guard, and referral-channel rule-version migrations. PR #64's 0146/0147 route-chain schema also differs from active migration 0136's order-scoped journey model.
+
+Do not overwrite or renumber any existing migration. Any chosen feature must be ported to a new unique migration number after dependency and populated-data review. PR #72's customer-ancestry exclusion is not authorized by the separate owner decision excluding customers from horizontal transaction referrals; vertical registration-referral eligibility must remain independently governed. See the exact filename, patch, and policy-boundary audit in `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md`.
+
+
+## P0-A CBE diagnostic progression — 2026-11-07
+
+The isolated diagnostic branch now passes both basic local Workerd transport and strict live-table structure checks. It captures the bounded official table fragment and validates one table, exact Currency/Buy/Sell headers, 18 reviewed unique currency labels, 19 total rows including the header, four-decimal Buy/Sell strings, positive values, Buy ≤ Sell using scaled `BigInt`, explicit publication date, and JPY-100 unit metadata. Exact diagnostic commit `aea4c28d8963cc7049e8a884cf3029f809a9d9fd` passed CircleCI. The table and parsed summary are stored as CI artifacts but have not been independently inspected byte-for-byte in this review. This remains a diagnostic-only live-source contract check, not the production parser or immutable fixture-backed test. Keep P0-A gated on raw artifact review, a pinned source fixture, parser regression tests, freshness policy, and production-runtime validation. No FX provider/cache/display conversion is enabled.
+
+
+## CBE diagnostic exact-head correction — 2026-11-07
+
+The first diagnostic extractor was over-escaped and its earlier green checks do not prove table extraction; that evidence was explicitly withdrawn. The corrected extractor and runner passed exact-head CircleCI on isolated diagnostic commit `eddafd7a7534c33813b566547b9fc448a0ea5ee8`. The successful job establishes the bounded live table fragment passed strict structural assertions (one table, exact headers, 18 unique reviewed rows, four-decimal positive Buy/Sell values, exact integer ordering, publication-date presence, and JPY-100 scale). CI artifacts were generated but have not been independently reviewed or pinned as a fixture. The P0-A gate is therefore narrowed to artifact review, immutable fixture-backed parser tests, freshness policy, and production-runtime validation; no production provider/cache/display conversion is enabled.
+
+
+## P0-A parser milestone — strict CBE parser and live Workerd check — 2026-11-07
+
+A pure read-only parser now exists at `src/lib/commerce/cbe-official-rates-parser.ts`, with normalized-fixture regression tests. It validates official-series identity, explicit EGP denomination, matching publication/last-updated dates, exact 18-row table contract, known unique currencies, decimal precision, exact Buy/Sell ordering, and JPY-100 unit scale. Active-branch CircleCI passed on `0fd2798bae14c4356e5ef9e617a9f981e3e07888`. The same parser also ran against the live official response inside isolated local Workerd and passed the diagnostic exact-head CI on `c1cdd347baf98c9d1fb8efc421faf65cf606fac5`.
+
+Remaining P0-A gates: inspect and pin the raw table artifact; define a source-date freshness threshold that safely handles Egyptian weekends/holidays; test stale/missing dates; and separately validate production Worker egress. The parser is not wired into product display, no provider/cache/UI is active, and FX remains outside all financial systems.
+
+
+## P0-A freshness primitive — policy still open — 2026-11-07
+
+A pure date-only freshness helper now requires an explicit maximum age and Egypt-local current date, validates calendar dates, and rejects future observations. Its focused tests passed CircleCI on `d289d1b47ebe63f7d5a9aca1a5a895acf30217e7`. It intentionally has no default threshold and does not infer Friday/Saturday weekends or public holidays. Keep provider activation blocked until the owner-approved age/weekend/holiday policy is supplied and freshness is wired into the display-only path.
+
+
+## P1 follow-up — exact equal-share remainder handling for horizontal transaction referrals — 2026-11-07
+
+**Observed discrepancy:** the legacy distributeTransactionReferralPool path divides the pool by the number of eligible prior merchants using integer floor shares and leaves any indivisible remainder undistributed for Budget Surplus. The V3 planner currently routes horizontal merchants through generic largest-remainder apportionment, which awards a leftover minor unit/TAHAWY unit to the first merchant in route order (for example, 99 minor units across two merchants becomes 50/49). That is not strictly equal entitlement.
+
+**Approved policy boundary:** horizontal transaction referral remains equal-share among the verified prior participating merchants, with the final executing merchant excluded. Every eligible merchant receives the same integer amount. Any indivisible remainder stays in the horizontal transaction-referral component and is reclassified to Budget Surplus; it must not be awarded to one merchant by route-order tie-breaking or transferred into a vertical registration-referral subpath.
+
+**Implementation completed:** the V3 minor-currency and TAHAWY horizontal allocators now use exact floor-equal shares. Indivisible remainder is emitted as a horizontal Budget Surplus line; it is never awarded to the first merchant by route-order tie-breaking. Vertical registration-tree weighting and its root-to-leaf largest-remainder behavior are unchanged. Regression coverage verifies 99 minor units across two merchants → 49/49 plus 1 surplus, 101 TAHAWY across two merchants → 50/50 plus 1 surplus, exact pool conservation, and existing zero-remainder/one-recipient/no-beneficiary cases. Exact-head CircleCI validation passed for the allocator isolation/refactor commit 9cfd6262629387eb652f049843743e09c6253b72 and the final documentation head 34477c30799e8b5b849b6a9eaf76b739be75cb6f. No commission percentages, beneficiary identities, route order, or payout gates changed.
+
+
+## 2026-11-07 — P1 V3 referral-ledger gate ordering
+
+The current P1 referral work remains preparation-only. Migration 0168 establishes the V3 enrollment ownership boundary against six legacy V2 posting families; the reserve update lock checks source and destination allocation IDs; and the atomic composer requires typed capabilities from all four mandatory batch guards. Exact-head CircleCI passed before the architecture/master-plan checkpoint was appended. The V2 `updateOrderStatus` path remains active and V3 is not wired live.
+
+An additional cross-ledger audit identified an unresolved TAHAWY-only referral entitlement gap: component-level accruals exist, but the current aggregation book does not accept horizontal transaction-referral entitlements and minor-zero reward rows cannot be created under the positive-amount guard. Keep this as a design gate; do not change recipient attribution, denomination, reserve identity, or payout behavior without the owner's explicit decision.
+
+Release order remains: settle TAHAWY-only entitlement design; run hosted D1 concurrency tests; complete typed V3 handler adapter and compatibility proof; run populated migration/replay/rollback tests; then seek explicit release approval. No deployment, V3 settlement, payout, or issuance is authorized by this checkpoint.
+
+## 2026-11-08 — P1 V3 handler integration status clarification
+
+The prior checkpoint's phrase "complete typed V3 handler adapter" is now satisfied in code: `updateOrderStatus` delegates to the shared V3 atomic batch planner only behind the exact protected Worker binding value `SWENETR_REFERRAL_V3_FULFILLMENT_ENABLED="true"`. Missing or noncanonical values leave V2 as the default path. The planner is covered by SQLite migration integration for both route states and rollback on route/role drift; V3 fulfilled-order replay now validates immutable original source pools rather than applying V2 transfer semantics.
+
+This is an opt-in integration seam, not a release or activation. The Worker binding has not been configured, the deployed server-function/D1 branch has not been exercised, hosted D1 concurrency remains unverified, and the TAHAWY-only recipient entitlement gap remains an ordered design gate. No live V3 activation, reserve release, reward posting, or payout is authorized.
+
+### 2026-11-08 — Local Worker RPC proof added; hosted D1 gate remains separate
+
+The actual opt-in `updateOrderStatus` branch has now been exercised through the built local Cloudflare Worker RPC transport with a disposable local D1 database and a test-only exact-`"true"` binding. The scenario verifies a vertical-only registration path, preserved 5/5 V3 source pools, no legacy V2 referral materialization, and an unchanged successful fulfilled-order replay. CircleCI passed on `3058d73964f7b33984c94cec9e5f50177634e006`.
+
+This closes the local Worker integration gap only. It does not close hosted D1 concurrency/transaction isolation, production binding inspection, the TAHAWY-only recipient/aggregation design gate, or release approval. Keep the production binding unconfigured/default-off and preserve V2 as the default live path.
+
+### 2026-11-08 — V3 referral TAHAWY aggregation source approved and implemented
+
+The owner approved horizontal referral TAHAWY joining the same TAHAWY aggregation book as vertical registration-referral TAHAWY. V3 reward-line source support is implemented with immutable source identity, exact owner/amount/currency/order/settlement/reserve guards, idempotent account claims, and owner-only plan preparation. Local Worker RPC and CircleCI passed on `0676954922ad2297614648bf8d392e39704dc783`.
+
+This is record-only aggregation, not payment. Keep the V3 referral reserve held, all component accruals held, SWENETR issuance disabled, and live-currency settlement disabled. Hosted D1 and platform deployment settings remain separate verification gates.
+
+
+### 2026-11-08 — cashless TAHAWY-only V3 settlement/claim completed; next gate remains P0 acceptance
+
+The previous open-gate notes describing TAHAWY-only beneficiary settlement/aggregation as unimplemented are superseded by the current branch implementation. Migration 0180 adds cashless TAHAWY-only settlement headers, source-attributed beneficiary lines, and full-source-pool transfer records. The existing account-scoped TAHAWY aggregation book accepts the new source type, with zero minor-unit source amount, preserved EGP source currency, exact beneficiary/hold/order/settlement guards, idempotent claim, cross-account rejection, and exact reversal compensation. V3 fulfillment can now enroll and settle positive TAHAWY pools even when both minor-unit referral pools are zero, without creating a cash reserve. A real local Worker RPC test covers a one-minor-unit sale with zero rounded cash commission and positive exact TAHAWY through fulfillment, owner preparation, beneficiary claim, replay, and cross-account denial.
+
+CircleCI `ci/circleci: verify` passed on exact code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`. This closes the cashless TAHAWY recipient/claim implementation gate on the target branch, not the hosted D1 or production gates.
+
+**Next dependency-ordered workstream:** return to P0 repository/migration acceptance: reconcile the complete active-branch migration/trigger/FK inventory and numeric-prefix collisions; validate branch/PR dependencies without mass-merging; expand populated historical migration/replay/rollback fixtures; and verify hosted D1 concurrency/isolation plus production Worker default-off configuration. Keep V2 as the default and V3 opt-in. No payout, FX conversion, live-currency movement, reserve release, SWENETR issuance, merge, or deployment is authorized without the remaining evidence and explicit owner release approval.
+
+
+### 2026-11-08 — horizontal stockout entitlement implementation closed; P0 release evidence remains
+
+The earlier P1 design checkpoint stating that stockout entitlement persistence and Worker integration were not implemented is superseded. Migrations 0162–0164 now provide aggregate merchant/canonical-product stockout episodes, append-only restock events, and immutable fulfillment-time eligibility/entitlement decisions. The authenticated restock RPC updates stock and records the exact event atomically; explicit restock closes the episode, while cancellation restoration does not. Eligibility is independently rechecked in SQL against three prior fulfilled sales, exact verified product identity, aggregate stock, route-hop membership, episode counter and unique sequence. Only prior route merchants can qualify; the final executing merchant is excluded. The route-attempt cap and post-stockout entitlement cap remain separate counters.
+
+The local Worker RPC harness now exercises owner restock, exact replay, changed-payload rejection, cross-merchant denial and episode closure. The complete configured CI suite and local Worker harness passed on exact code/test/RPC head `d8540df935b65752801bb4d5e6b0bb90ad847e85`. The P1 implementation gate is closed at the local/CI evidence level.
+
+**Next dependency-ordered P0 work:** do not merge or rebase the highly diverged working branch. Continue with populated migration-history coverage and a documented rollback/recovery rehearsal strategy (the repository currently has no down-migration/rollback runner); then pursue hosted D1 concurrency/isolation and production-generated Worker binding inspection through an isolated, authorized environment. V3 remains opt-in, V2 remains default. No payout, reserve release, production migration, merge, or deployment is authorized.
