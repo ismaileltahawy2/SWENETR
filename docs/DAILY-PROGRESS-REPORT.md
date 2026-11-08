@@ -1174,3 +1174,21 @@ Sources reviewed:
 - CBE disclaimer: https://www.cbe.org.eg/en/disclaimer
 - AllRatesToday CBE API/data description: https://allratestoday.com/central-bank-rates-api/cbe
 - AllRatesToday dataset license metadata: https://huggingface.co/datasets/AllRatesToday/central-bank-exchange-rates
+
+## 2026-11-08 — Frankfurter commercial-use and EGP provenance review
+
+Frankfurter is a promising no-key, zero-cost candidate, but the license boundary is more nuanced than its MIT software license:
+
+- Frankfurter's current license page says its software/docs are MIT, but its rate data are collected from central banks and official institutions; it does not own the rates or grant rights the upstream provider does. Where a provider publishes terms, those terms apply.
+- Its FAQ says the default blended rates are free for commercial use and local caching is permitted. However, the same license page expressly keeps provider terms relevant, and the CBE provider page links directly to the CBE disclaimer as its terms.
+- Frankfurter lists EGP coverage (1994–present, 28 providers) and a CBE provider series (2024–present, 19 currencies). Its provider-specific CBE endpoint therefore remains subject to CBE terms. The CBE disclaimer does not affirmatively grant commercial redistribution rights.
+- Do not infer that a blended EGP output is automatically cleared merely because Frankfurter describes blended rates as commercially usable; Frankfurter also states it cannot grant rights the upstream provider does not. Written clarification from Frankfurter is required on whether its commercial-use permission covers blended EGP outputs that may incorporate CBE observations, or choose a separately licensed EGP provider.
+
+**Current decision:** no production FX endpoint or ingestion is activated. Keep the customer preference layer active as a preference only; show original merchant prices only. Next technical step is a provider-neutral adapter contract and source eligibility matrix, with each pair/provider route blocked until its own commercial-use terms are established.
+
+Sources:
+- Frankfurter license and upstream-provider terms: https://frankfurter.dev/license/
+- Frankfurter commercial-use FAQ and API coverage: https://frankfurter.dev/
+- EGP coverage: https://frankfurter.dev/currencies/egp/
+- CBE provider page and linked terms: https://frankfurter.dev/providers/cbe/
+- CBE disclaimer: https://www.cbe.org.eg/en/disclaimer
