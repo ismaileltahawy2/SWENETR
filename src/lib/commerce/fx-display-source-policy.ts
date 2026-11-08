@@ -21,7 +21,6 @@ export type FxDisplaySourcePolicy = {
     | "no_redistribution_or_automated_access"
     | "egp_upstream_provenance_and_cache_terms_unconfirmed"
     | "upstream_rate_data_license_and_provenance_unknown"
-    | "commercial_display_scope_and_rate_side_unconfirmed"
     | "production_commercial_use_requires_paid_plan";
   evidence: string;
 };
