@@ -621,3 +621,9 @@ Exact branch head before this documentation correction: `d0e89adf34655af43d5c3da
 - The idempotency uniqueness test is isolated on a separate below-cap claim. It verifies exact-payload and changed-payload duplicate inserts are rejected while the cumulative total remains far below the cap, and that the same key is accepted on another claim. The distinct-key race's actual winning key is read back dynamically.
 - Exact code/test head: `403078fa924f28f00b0dfb7b35c52f7100cb202c`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA.
 - Scope remains disposable local D1 only. This does not create production tables/writers, API replay semantics, hosted D1 proof, commit-then-lost-ack recovery, source terminal-state transition/rollback, or authoritative source-time precision provenance. No production or financial data changed.
+
+## 2026-11-08 — direct SQL REPLACE conflict-path hardening
+
+SQLite's `INSERT OR REPLACE` conflict mode can otherwise turn an apparent append-only table into a delete-and-insert path. The disposable D1 prototype now adds duplicate-detecting `BEFORE INSERT` guards and direct SQL rejection cases for replacement attempts against the claim cap, partial-compensation rows, claim-source context, Referral source facts, Association TAHAWY source facts, and Association pool source facts. The existing update/delete guards remain in place. The partial-row guard checks both primary-key reuse and reuse of the same `(claim_id,idempotency_key)` pair.
+
+Exact code/test head: `3fb53b417c48b26d83fc1b157c67334ca7cd8c82`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA. This is local D1 prototype evidence only; it does not create production schema or establish hosted D1/production writer behavior.
