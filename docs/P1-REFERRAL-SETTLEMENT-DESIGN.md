@@ -774,3 +774,10 @@ Added a regression to `tests/referral-reserve-reclassification-migration.test.ts
 Added a concurrency regression to `tests/referral-settlement-writer-sqlite.test.ts`: two simultaneous calls for the same allocation and authenticated merchant must resolve as one new commit plus one idempotent repeat, with exactly one settlement header, exactly two component reclassification rows, one Budget Surplus destination, and the conserved reserve balance `gross=400, consumed=400, pending=0`.
 
 The test uses the repository's SQLite-backed D1 adapter and exercises application-level interleaving plus the database uniqueness/atomic-batch guards. It is **not** a live Cloudflare D1 multi-isolate or distributed-concurrency test; that remains an explicit verification gap. Exact-head CircleCI `ci/circleci: verify` succeeded on test commit `bfb1ae7a8bcc38d57d3eecaecaad9df3ed464c78`. No production writer, migration, payout, reserve release, deployment, or merge changed.
+
+
+### Cross-projection rollback fault injection — 2026-11-08
+
+Added a SQLite-backed D1-adapter fault-injection test that creates a verified merchant ancestry (therefore producing a tree reward and path contribution), then aborts the batch at the `referral_tree_rewards` insert. The assertions require rollback of the settlement header, reserve reclassification rows, Budget Surplus destination, tree reward/path projections, and audit event; the reserve balance must remain gross=400, consumed=0, pending=400. This complements the audit-insert failure test, which used an unattributed reserve and therefore did not exercise rollback after reward projection writes.
+
+Exact-head CircleCI `ci/circleci: verify` succeeded on test commit `73703e92b8924016948d978ba34a0d39bb429e46`. This remains SQLite adapter evidence, not a live Cloudflare D1 fault-injection run. No production settlement writer, schema migration, payout, release, deployment, or merge was changed.
