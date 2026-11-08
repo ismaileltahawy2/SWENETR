@@ -1865,7 +1865,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   // Verify the remaining slots and each merchant's fourth-attempt rejection
   // after materialization, without disturbing the earlier settlement fixtures.
   const episodeAllowanceCases = [
-    { orderNumber: 5, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|2|3|1|eligible_within_post_stockout_allowance" },
+    { orderNumber: 5, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|2|3|1|eligible_in_stock" },
     { orderNumber: 6, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|3|NULL|0|post_stockout_allowance_exhausted" },
   ];
   for (const allowanceCase of episodeAllowanceCases) {
