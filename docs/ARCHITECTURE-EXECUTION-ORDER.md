@@ -614,3 +614,8 @@ Exact PR #72 head `b2ed3824f46c01a0b5a7478228478b6c4d544b8d` has CircleCI verify
 ## 2026-11-08 — CBE quote ingestion design artifact
 
 Created `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` as a design-only contract. It specifies a trusted server-side ingestion boundary, source evidence, exact published buy/sell/reference side and unit semantics, exact arithmetic, proposed immutable evidence linkage, idempotency/full readback, fail-closed parser behavior, test requirements, and legal/business approval gates. This does not authorize a provider integration or production schema change. Continue the P0-A currency source/read-model inventory and legal/source verification before implementation.
+
+
+## 2026-11-08 — hosting gate for FX ingestion
+
+Current `app.manifest.json` provisions D1 only. The deploy path regenerates Wrangler config from platform metadata and ignores the root local-dev `wrangler.jsonc`; the isolated Worker test config has no scheduled trigger. No production Cron Trigger capability is present in the reviewed repository contract. Do not add a cron declaration and infer that it is deployed. Any schedule requires separately approved platform provisioning. FX ingestion remains design-only.
