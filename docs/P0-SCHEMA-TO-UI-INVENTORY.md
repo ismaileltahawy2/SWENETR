@@ -713,3 +713,17 @@ No historical migration was edited. No migration or test was executed in this so
 - [x] Confirmed `tests/currency-conversion-writer.test.ts` inserts rate snapshots as test fixtures; fixture creation is not evidence of production provisioning.
 - [x] Reconciled this with the 55-file application source scan: production handler/writer read snapshots but no creator was found.
 - [ ] Identify the trusted FX source, authorized snapshot-capture boundary, validation/freshness policy, and audit controls before treating reporting FX as operational. No guessed endpoint or seed data should be introduced.
+
+
+### 2026-11-08 — revalidation of historical migration fixtures and stockout side effects
+
+A direct source read of the current branch test files closes three previously listed fixture follow-ups. This is a test-source inspection, not a local test execution.
+
+- `tests/migration-historical-backfill.test.ts` now constructs a populated pre-`0005` database, inserts legacy merchants plus customer/supplier controls, applies `0005_merchant_association_pool.sql`, and verifies only existing merchants are backfilled. It then inserts a new merchant and verifies the post-migration trigger enrolls that merchant.
+- The same test file constructs a populated pre-`0064` database with a legacy 50/40/10 allocation, applies `0064_fixed_commission_components_and_referral_ledgers.sql`, and verifies the original aggregate referral share remains 40, the newly introduced v2 subcomponents remain zero, TAHAWY snapshots remain NULL, and the legacy rule version is preserved.
+- The same test file constructs a populated pre-`0071` database with a held referral reward, applies `0071_referral_tree_reward_tahawy.sql`, and verifies the original reward identity, amount, currency, attribution, and status remain unchanged. The added `amount_tahawy='0'` is a compatibility default only; the test also verifies that field cannot be rewritten.
+- `tests/stockout-referral-routes-migration.test.ts` covers the `0115` third-attempt side effect: a third notified route may transition to `listing_hidden`, the origin product becomes paused and soft-deleted, and a fourth attempt is rejected. A separate injected product-update failure proves the route transition and origin listing update roll back together.
+
+**Checklist reconciliation:** the earlier unchecked follow-ups for populated `0005`, `0064`, and `0071` fixtures and the `0115` pause/rollback test are superseded by the concrete test coverage above. The broader migration census remains open: this does not prove every trigger replacement, every historical rebuild, all 159 migration files, every production reader/writer, or Worker/D1 partial-reversal persistence.
+
+**Verification boundary:** the preceding exact branch head `f706c7815be78c12c871ffbe767105047e7975b2` reports CircleCI `ci/circleci: verify = success`. The checked-in workflow declares adaptation checks, lint, typecheck, the full Bun test command, local D1 migration smoke test, HTTP/RPC security tests, and production build. The CI result applies only to that exact SHA; this documentation-only follow-up requires its own exact-head status check. No production schema, migration, runtime financial behavior, historical financial row, reserve, reward, payout, or deployment was changed by this review.
