@@ -21,7 +21,8 @@ export type FxDisplaySourcePolicy = {
     | "no_redistribution_or_automated_access"
     | "egp_upstream_provenance_and_cache_terms_unconfirmed"
     | "upstream_rate_data_license_and_provenance_unknown"
-    | "commercial_display_scope_and_rate_side_unconfirmed";
+    | "commercial_display_scope_and_rate_side_unconfirmed"
+    | "production_commercial_use_requires_paid_plan";
   evidence: string;
 };
 
@@ -84,7 +85,7 @@ export const FX_DISPLAY_SOURCE_POLICIES: Readonly<Record<FxDisplaySourceId, FxDi
     afrirate_free: Object.freeze({
       id: "afrirate_free",
       status: "blocked",
-      reason: "commercial_display_scope_and_rate_side_unconfirmed",
+      reason: "production_commercial_use_requires_paid_plan",
       evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
     }),
   });
