@@ -335,3 +335,17 @@ Tests cover direct Sell-side arithmetic, JPY-100 denomination, half-up rounding,
 Added `src/lib/commerce/cbe-egp-display-quote.ts` as a pure resolver from a validated CBE observation to a direct EGP→foreign indicative quote. It accepts only the official CBE source/series, exact source URL, valid digest and retrieval timestamp, current four-day freshness, and an exact currency row. It selects the CBE Sell side, preserves the published quote units, and returns source/publication/retrieval provenance. It returns no quote for EGP identity or unsupported direct pairs and rejects stale or malformed/tampered evidence.
 
 The resolver does not fetch, cache, persist, format, or serve quotes; it does not construct inverse/cross rates or touch financial data. It is not connected to an account preference, API endpoint, or storefront.
+
+## 2026-11-08 — Owner-approved CLDR presentation precision and composed CBE read model
+
+The owner approved SIX/ISO 4217 as the financial/accounting precision authority and CLDR 49 normal `_digits` strictly for localized indicative presentation. The optional CBE display path is limited to the exact 18 direct currencies published by the CBE parser. The narrow resolver is pinned to CLDR JSON blob `3f66e0733c578ddea370fdcd2829263f31b40dfc`; it does not use cash digits or cash rounding and fails closed outside the CBE allowlist.
+
+Added:
+- `src/lib/commerce/cbe-display-precision.ts`: immutable 18-currency presentation-only precision mapping.
+- `calculateCbeEgpToForeignDisplayAmount`: caller cannot supply/override target digits.
+- `buildCbeEgpIndicativeDisplayResult`: composes a validated, fresh, attributed CBE observation, direct CBE Sell quote, CLDR precision provenance and integer-only indicative amount.
+- Focused tests for all 18 precision values, exact allowlist, USD/JPY arithmetic, JPY per-100 denomination, unsupported codes and stale observations.
+
+CircleCI passed on exact code/test head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd` and documentation head `707421b3a9a6a5f35752a77d1f20552c741ab755`.
+
+This remains an isolated pure read-model primitive. It is not connected to account preference, cache, API, storefront, checkout or product/order currency support. Existing EGP-only guards and all financial precision/commission/ledger/reserve/wallet/settlement/payout behavior remain unchanged. SIX List One reuse/licensing and full financial registry activation remain separate gates.
