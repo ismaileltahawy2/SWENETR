@@ -4611,3 +4611,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Verified one stock increase/event, exact replay, changed-payload rejection, and cross-merchant denial.
 - [x] CircleCI passed on exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`.
 - [ ] Hosted D1 concurrency/isolation remains unverified.
+
+
+### Horizontal entitlement persistence through real Worker fulfillment — 2026-11-08
+
+- [x] Extended local Worker RPC stockout route flow through fulfillment and asserted the persisted decision: prior merchant has 3 exact-product fulfilled sales, open episode, count-before 0, sequence 1, eligible decision; final executing merchant is excluded.
+- [x] CircleCI passed on exact code/test/RPC head `d4b725ddd01f966bddb36c08681a78c4d9798e8d`.
+- [ ] Hosted D1 concurrency and full four-order episode exhaustion remain unverified.
