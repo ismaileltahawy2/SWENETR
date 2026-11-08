@@ -767,3 +767,10 @@ A targeted audit of migrations 0014–0041, 0082/0090, 0122/0123 and the referra
 The fulfillment/replay guards correctly consume the `pending_minor` amount plus actual held reward/surplus destination rows, rather than summing the gross source reserve again. The Association reserve path is separate and still uses its own unreclassified pool accounting. Do not add a generic reserve-status update to the referral settlement or partial-reversal writer: it would rewrite source history and conflict with terminal immutability. Any future operator-facing balance must use the net view/destination ledger, not raw reserve status alone.
 
 Added a regression to `tests/referral-reserve-reclassification-migration.test.ts` asserting that after a fully committed 400-minor-unit referral reclassification, the source reserve remains `reserved` while its balance view is gross=400, consumed=400, pending=0 (commit `b1c06bd5895a352cc2b27a5d6e5262a0b08c0ba2`). This test documents the distinction; exact-head CI verification is required.
+
+
+### Concurrent duplicate settlement attempts — 2026-11-08
+
+Added a concurrency regression to `tests/referral-settlement-writer-sqlite.test.ts`: two simultaneous calls for the same allocation and authenticated merchant must resolve as one new commit plus one idempotent repeat, with exactly one settlement header, exactly two component reclassification rows, one Budget Surplus destination, and the conserved reserve balance `gross=400, consumed=400, pending=0`.
+
+The test uses the repository's SQLite-backed D1 adapter and exercises application-level interleaving plus the database uniqueness/atomic-batch guards. It is **not** a live Cloudflare D1 multi-isolate or distributed-concurrency test; that remains an explicit verification gap. Exact-head CircleCI `ci/circleci: verify` succeeded on test commit `bfb1ae7a8bcc38d57d3eecaecaad9df3ed464c78`. No production writer, migration, payout, reserve release, deployment, or merge changed.
