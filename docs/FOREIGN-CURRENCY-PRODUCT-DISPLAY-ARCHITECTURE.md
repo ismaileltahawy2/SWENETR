@@ -357,3 +357,6 @@ Added migration `0181_customer_display_currency_preference.sql` after migration 
 Added authenticated no-store preference read/write server functions and a customer `/account` settings page. Customer login now routes to that page. The preference UI explains that the original merchant-listed price remains authoritative and that no converted display amount will appear until source rights and runtime quote activation are approved.
 
 This layer persists preference only. It does not fetch CBE data, render converted prices, change any product/order/commission currency, or write to financial records. The EGP-only transaction/commission safeguards remain unchanged.
+
+
+**Verification completed — 2026-11-08:** CircleCI passed on exact implementation head `f47415c45bc10a0fde230fd897632b1cdca700eb` (`https://app.circleci.com/workflow/b06433bc-9b19-407a-918c-b019e6d5af35/job/92748ea3-6eeb-41b5-b08f-9726e6b58438`). The configured branch verification includes full tests, D1 migration smoke test, Worker build, server-function transport verification, runtime currency-precision checks, HTTP/RPC security checks and production build. This does not authorize CBE source reuse or activate live converted-price rendering.
