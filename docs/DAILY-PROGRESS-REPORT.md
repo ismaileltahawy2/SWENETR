@@ -1241,3 +1241,11 @@ Added tests for:
 The provider-neutral quote contract now delegates to this tested arithmetic helper after its commercial-source gate, target allowlist, quote-source/target matching, pinned HTTPS host, and timestamp/freshness checks.
 
 **Verification:** CircleCI `ci/circleci: verify` passed on exact code-and-test head `ef2497490ac5f36318239213116ed6bc8affb0d2`: https://app.circleci.com/workflow/a0e05263-ab58-4557-8925-cc107a4e7187/job/4060c829-5957-4a1c-bc10-08e88afec3a9. This is a pure calculation and policy-boundary test; no FX provider was activated and no customer-facing converted price was enabled.
+
+## 2026-11-08 — Dedicated product-display freshness boundary
+
+During review, the adapter contract was found to be calling the deprecated legacy `fx-quote-freshness.ts` helper, whose own contract explicitly forbids reuse in product-display flows. Corrected this before activation: added independent `fx-display-quote-freshness.ts` with strict timezone-qualified timestamp validation, impossible-date rejection, explicit future-skew handling, source identifier validation, and maximum-age checks. The display quote adapter now uses only this dedicated helper; the deprecated legacy helper remains untouched.
+
+Added tests for UTC and numeric-offset instants, stale observations, future timestamps, impossible dates, ambiguous local timestamps, RFC3339 unknown offset, invalid offset bounds, and invalid freshness controls.
+
+**Verification:** CircleCI `ci/circleci: verify` passed on exact code-and-test head `3efbff25c69e0ec15652ce9fb03a039dc3452145`: https://app.circleci.com/workflow/28826e27-8bc2-45bf-b5d5-79028c6e483a/job/d6bf72ba-b982-4adf-95b8-a7d69279301f. No provider or customer-facing quote path was activated.
