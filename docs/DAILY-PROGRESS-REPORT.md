@@ -1136,3 +1136,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - CircleCI passed on code/test head `e07aa078f7af76f35a0974af2a1f20352f9b2078` and subsequent documentation head `716b316c9f187a67f58905bf6340dba41788d024`.
 - The EGP→foreign display arithmetic and direct CBE quote resolver are CI-verified. The resolver preserves source provenance, Sell side, quote units and freshness; the arithmetic uses BigInt and final half-up rounding.
 - No customer-facing quote, cache, preference, foreign-currency commerce or financial FX path was activated.
+
+## 2026-11-08 — CLDR 49 display precision and CBE quote composition
+
+- Owner approved the precision split: SIX/ISO 4217 remains the financial/accounting precision authority; CLDR 49 normal `_digits` is permitted only for indicative presentation formatting.
+- Limited the optional CBE display precision resolver to the exact 18 currencies in the strict CBE Official Exchange Rates parser. Pinned the CLDR JSON source blob `3f66e0733c578ddea370fdcd2829263f31b40dfc`; no cash digits/rounding or full CLDR import.
+- Added `cbe-display-precision.ts`, the precision-bound amount wrapper, and `cbe-egp-display-result.ts` to compose a validated CBE observation, direct Sell-side quote, precision provenance and BigInt display amount.
+- Added tests covering all 18 digits, exact allowlist, USD/JPY, JPY per 100, unsupported targets and stale observations.
+- CircleCI `ci/circleci: verify` passed on exact code/test head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd` and final documentation head `707421b3a9a6a5f35752a77d1f20552c741ab755`.
+- No customer-facing display, preference, API/cache, foreign-currency product/order support, financial precision registry, or financial writer was activated. SIX source licensing/reuse and registry seeding remain separate gates.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
