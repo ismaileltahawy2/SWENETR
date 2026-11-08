@@ -436,3 +436,5 @@ Added `parsePositiveDecimalRate` to convert an original decimal text token into 
 This is deliberately a parser for the original decimal token, not a JSON-number coercion helper. A future provider adapter must preserve the raw decimal lexeme (or use a reviewed lossless JSON parser) before calling it. It must not call `String(parsedNumber)` and claim that the original provider precision was preserved. No provider client or API request was added.
 
 The quote validator also now bounds untrusted provider metadata: source labels are limited to 120 characters and must not contain surrounding whitespace; source URLs are limited to 2,048 characters; exact rational numerator and denominator are each limited to 40 decimal digits. Regression tests cover oversized labels, URLs, and rate integers. These are parser/resource guards only and do not alter provider approval.
+
+The decimal-token parser now also caps the reduced numerator at 40 decimal digits, matching the provider quote contract's rational-size bound; the test suite includes a 41-digit rejection case.
