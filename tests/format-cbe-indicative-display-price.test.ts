@@ -8,6 +8,11 @@ describe("CBE indicative display price formatting", () => {
     expect(formatCbeIndicativeDisplayPrice(12_345, "KWD", "en-US")).toContain("12.345");
   });
 
+  test("preserves the exact minor-unit fraction for large safe integers", () => {
+    expect(formatCbeIndicativeDisplayPrice(Number.MAX_SAFE_INTEGER, "USD", "en-US")?.endsWith(".91"))
+      .toBe(true);
+  });
+
   test("rejects unsupported currencies and unsafe amounts", () => {
     expect(formatCbeIndicativeDisplayPrice(12_345, "XXX", "en-US")).toBeNull();
     expect(formatCbeIndicativeDisplayPrice(Number.MAX_SAFE_INTEGER + 1, "USD", "en-US")).toBeNull();
