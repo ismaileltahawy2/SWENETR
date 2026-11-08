@@ -2415,3 +2415,14 @@ The aggregation helper's release-free key is currently `currency:minorDigits`. T
 - Required before production adoption: identify the real source entitlement table and its lifecycle; define authorization/actor policy; implement one transactionally serialized append writer with canonical source identity, full provenance tuple, cumulative exact cap, idempotency conflict/readback, immutable audit, and failure/ambiguous-ack behavior; prove it against the real D1 schema and legacy terminal-state guards. Keep the existing full-reversal contract distinct.
 
 **Disposition:** source and test inspection only. No code, production migration, test, reserve state, partial reversal, payout, or settlement behavior was changed or executed.
+
+
+### Correction after call-site trace — first-primary is supplied by current server callers
+
+The prior subsection correctly noted that the writer's local TypeScript interface does not encode first-primary consistency, but its wording could imply the current production call sites fail to provide it. Exact call-site tracing in `src/lib/api/commerce.functions.ts` shows both current entry paths supply a first-primary session:
+
+- `updateOrderStatus` creates `requireDb().withSession("first-primary")` before either fulfillment settlement call.
+- `settleMyFulfilledReferralReserve` independently creates `requireDb().withSession("first-primary")` before invoking the writer.
+- The active writer's generic `prepare/batch` interface accepts that session object and its readbacks use the same passed object.
+
+Therefore, this is **not evidence of a current call-site replica-read bug**. The narrower residual is API-contract hardening: the exported writer's own type cannot prevent a future caller from passing an ordinary/non-primary D1 binding. Add a branded first-primary session type or centralize execution in the explicit first-primary abstraction when implementation is next authorized, and add a test at the server-function boundary. The standalone `executeReferralSettlementAtomicBatch` remains a separate, currently unused execution abstraction; do not treat it as the path the active writer presently executes.
