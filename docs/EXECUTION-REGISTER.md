@@ -4144,3 +4144,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed partial ledger reversal is still a pure validator plus isolated SQLite prototype. No production reversal table/writer/authorization/real-source integration is established by that prototype.
 - Added the exact boundaries and acceptance requirements to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - No code, migration, test, database, reserve, settlement, payout, or financial state was changed or executed.
+
+
+### Follow-up qualification — referral settlement primary session
+
+- Traced both active server-function call sites in `commerce.functions.ts`. `updateOrderStatus` creates a first-primary D1 session before fulfillment and passes it to the referral writer; the direct `settleMyFulfilledReferralReserve` endpoint also creates a first-primary session before calling the same writer.
+- Therefore no current call-site replica-read defect was established. The residual is type-level future-caller hardening: the exported writer accepts a generic prepare/batch interface and cannot independently enforce first-primary provenance. The separate first-primary batch abstraction is not the active writer path.
+- Corrected the writer inventory to distinguish verified current call-site behavior from the narrower API-contract hardening recommendation.
