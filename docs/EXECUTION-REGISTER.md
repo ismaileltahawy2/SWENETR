@@ -4554,3 +4554,16 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Added regression coverage for release, amount mutation, bucket reclassification, and deletion; each attempt is rejected and the reserve remains `reserved` with the original amount and referral/held-for-review identity.
 - [x] Exact CircleCI `ci/circleci: verify` passed on `d401016e6c5b9fc1ac95ea04ac246188e38c4f09`.
 - [ ] Hosted D1 transaction/trigger behavior and deployed Worker bindings remain unverified. No payout, reserve release, SWENETR issuance, or live-currency movement is enabled.
+
+
+### Cashless TAHAWY-only V3 settlement and account claim — 2026-11-08
+
+- [x] Added migration 0180 with a separate append-only TAHAWY-only settlement header, source-attributed beneficiary lines, and full-source-pool transfer facts. Cashless records do not require or fabricate a row in `commission_reserves`.
+- [x] Extended the existing account-scoped TAHAWY aggregation book source contract with `referral_v3_tahawy_only_settlement_line`; claim source minor amount is exactly `0`, source currency is preserved, and FX fields remain null under the existing EGP/two-digit fail-closed boundary.
+- [x] Added SQL claim guards for exact account owner, beneficiary line, committed settlement, fulfilled order, held TAHAWY source pool, exact source-mechanism hold line, and exact source amount/currency.
+- [x] Extended V3 enrollment/atomic fulfillment/terminal invariant gates so a positive TAHAWY source pool is valid when both cash minor-unit pools are zero, but only with no cash reserve and exact TAHAWY conservation.
+- [x] Integrated owner-only settlement preparation and authenticated beneficiary claim/replay into the existing Worker RPC path. A one-minor-unit sale fixture verifies zero rounded cash commission with positive exact TAHAWY.
+- [x] Added direct-SQL claim/reversal regressions, cashless settlement writer/readback tests, cashless orchestrator integration, atomic fulfillment/terminal-invariant coverage, and local Worker RPC checks for replay and cross-account denial.
+- [x] CircleCI `ci/circleci: verify` passed on exact code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`: https://app.circleci.com/workflow/110cc0b0-1254-46d1-bc2c-8aa81047d0ff/job/69be85d0-c0fa-4fd1-9bd8-c8c701615f2d.
+- [ ] Hosted D1 concurrency/isolation, production-generated Worker binding inspection, populated-history migration/replay/rollback, and legal/accounting readiness remain open.
+- [ ] No cash payout, live-currency transfer, FX conversion, SWENETR issuance, reserve release, V3 activation, merge, or deployment is authorized. V2 remains the default.
