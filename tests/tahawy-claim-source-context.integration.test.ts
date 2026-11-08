@@ -30,6 +30,10 @@ const migration0152 = readFileSync(
   join(migrationDirectory, "0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql"),
   "utf8",
 );
+const migration0156 = readFileSync(
+  join(migrationDirectory, "0156_fail_closed_terminal_source_transitions.sql"),
+  "utf8",
+);
 
 /**
  * Focused source-context integration harness.
@@ -105,6 +109,16 @@ function createSourceFixtureSchema() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    -- Focused status-only source tables for the 0156 fail-closed guard tests.
+    CREATE TABLE transaction_referral_rewards (
+      id TEXT PRIMARY KEY,
+      status TEXT NOT NULL
+    );
+    CREATE TABLE commission_component_accruals (
+      id TEXT PRIMARY KEY,
+      status TEXT NOT NULL
+    );
+
     INSERT INTO users (id) VALUES
       ('beneficiary-1'),
       ('beneficiary-other'),
@@ -176,6 +190,10 @@ function createSourceFixtureSchema() {
       ('association-eligible', 'allocation-association', 'order-fulfilled',
        'association-beneficiary', 'product-1', '2500', 'EGP',
        'commission-split-v2-50-20-20-10', '{}', 'eligible');
+    INSERT INTO transaction_referral_rewards (id,status)
+      VALUES ('transaction-historical-reversed','reversed');
+    INSERT INTO commission_component_accruals (id,status)
+      VALUES ('component-historical-reversed','reversed');
   `);
 }
 
@@ -235,11 +253,69 @@ beforeEach(() => {
   db.exec(migration0117);
   db.exec(migration0119);
   db.exec(migration0152);
+  db.exec(migration0156);
 });
 
 afterEach(() => db.close());
 
 describe("TAHAWY claim source-context guards against realistic source fixtures", () => {
+  test("0156 rejects direct terminal inserts and first unreviewed terminal updates", () => {
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE id='transaction-historical-reversed'",
+    ).get()).toEqual({ status: "reversed" });
+    expect(db.query(
+      "SELECT status FROM commission_component_accruals WHERE id='component-historical-reversed'",
+    ).get()).toEqual({ status: "reversed" });
+
+    expect(() => db.query(`
+      INSERT INTO referral_tree_rewards (
+        id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+        amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,amount_tahawy
+      ) VALUES (
+        'referral-terminal-insert','allocation-referral','order-fulfilled',
+        'beneficiary-1','beneficiary-other',0,100,'EGP','referral-tree-v1',
+        '{}','{}','reversed','100000'
+      )
+    `).run()).toThrow(/must be created held; terminal insertion requires reviewed reconciliation/);
+
+    expect(() => db.query(`
+      INSERT INTO association_reward_tahawy (
+        id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
+        currency,rule_version,eligibility_snapshot,status
+      ) VALUES (
+        'association-terminal-insert','allocation-association','order-fulfilled',
+        'association-beneficiary','product-1','2500','EGP',
+        'commission-split-v2-50-20-20-10','{}','reversed'
+      )
+    `).run()).toThrow(/must be created held; terminal insertion requires paired reconciliation/);
+
+    expect(() => db.query(
+      "INSERT INTO transaction_referral_rewards (id,status) VALUES ('transaction-terminal-insert','cancelled')",
+    ).run()).toThrow(/must be created held; terminal insertion requires reviewed reconciliation/);
+
+    expect(() => db.query(
+      "INSERT INTO commission_component_accruals (id,status) VALUES ('component-terminal-insert','reversed')",
+    ).run()).toThrow(/must be created held; terminal insertion requires reviewed reconciliation/);
+
+    db.query("INSERT INTO transaction_referral_rewards (id,status) VALUES ('transaction-held','held')").run();
+    for (const status of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "UPDATE transaction_referral_rewards SET status=? WHERE id='transaction-held'",
+      ).run(status)).toThrow(/cannot be cancelled or reversed before reviewed compensation controls exist/);
+      expect(db.query(
+        "SELECT status FROM transaction_referral_rewards WHERE id='transaction-held'",
+      ).get()).toEqual({ status: "held" });
+    }
+
+    db.query("INSERT INTO commission_component_accruals (id,status) VALUES ('component-held','held')").run();
+    expect(() => db.query(
+      "UPDATE commission_component_accruals SET status='reversed' WHERE id='component-held'",
+    ).run()).toThrow(/cannot be reversed before reviewed compensation controls exist/);
+    expect(db.query(
+      "SELECT status FROM commission_component_accruals WHERE id='component-held'",
+    ).get()).toEqual({ status: "held" });
+  });
+
   test("accepts a referral claim when beneficiary, held source, fulfilled order, amount and currency match", () => {
     insertClaim();
 
