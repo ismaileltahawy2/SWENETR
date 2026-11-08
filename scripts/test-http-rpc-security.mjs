@@ -2084,6 +2084,10 @@ VALUES
     CREATE TRIGGER rpc_test_tahawy_claim_caps_no_delete
     BEFORE DELETE ON rpc_test_tahawy_claim_caps
     BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_caps_no_replace
+    BEFORE INSERT ON rpc_test_tahawy_claim_caps
+    WHEN EXISTS (SELECT 1 FROM rpc_test_tahawy_claim_caps WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap cannot be replaced'); END;
     CREATE TABLE rpc_test_tahawy_partial_rows (
       id TEXT PRIMARY KEY,
       claim_id TEXT NOT NULL REFERENCES rpc_test_tahawy_claim_caps(id),
@@ -2101,6 +2105,14 @@ VALUES
     CREATE TRIGGER rpc_test_tahawy_partial_rows_no_delete
     BEFORE DELETE ON rpc_test_tahawy_partial_rows
     BEGIN SELECT RAISE(ABORT,'test partial compensation facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_tahawy_partial_rows_no_replace
+    BEFORE INSERT ON rpc_test_tahawy_partial_rows
+    WHEN EXISTS (
+      SELECT 1 FROM rpc_test_tahawy_partial_rows existing
+      WHERE existing.id=NEW.id
+         OR (existing.claim_id=NEW.claim_id AND existing.idempotency_key=NEW.idempotency_key)
+    )
+    BEGIN SELECT RAISE(ABORT,'test partial compensation facts cannot be replaced'); END;
     -- Disposable D1 fixtures mirror only the production source columns used by
     -- the aggregation claim handler. They are not production tables or migrations.
     CREATE TABLE rpc_test_referral_sources (
@@ -2148,6 +2160,10 @@ VALUES
     CREATE TRIGGER rpc_test_tahawy_claim_source_context_no_delete
     BEFORE DELETE ON rpc_test_tahawy_claim_source_context
     BEGIN SELECT RAISE(ABORT,'test partial compensation source context cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_source_context_no_replace
+    BEFORE INSERT ON rpc_test_tahawy_claim_source_context
+    WHEN EXISTS (SELECT 1 FROM rpc_test_tahawy_claim_source_context WHERE claim_id=NEW.claim_id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source context cannot be replaced'); END;
     CREATE VIEW rpc_test_tahawy_partial_totals AS
     WITH RECURSIVE
     items AS (
@@ -2280,6 +2296,16 @@ VALUES
     "direct SQL deletion of the original claim cap",
     "test TAHAWY claim cap cannot be deleted",
   );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','1');",
+    "direct SQL REPLACE of the original claim cap",
+    "test TAHAWY claim cap cannot be replaced",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-replace','rpc-decimal-claim','1','decimal-a');",
+    "direct SQL REPLACE of an appended partial-compensation fact",
+    "test partial compensation facts cannot be replaced",
+  );
   console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation, over-cap rejection, immutable claim caps, and append-only partial facts.");
 
   // D1 test-only source-lineage guard. It exercises real D1 trigger semantics
@@ -2334,6 +2360,11 @@ VALUES
     "DELETE FROM rpc_test_tahawy_claim_source_context WHERE claim_id='rpc-source-referral-valid';",
     "direct SQL deletion of immutable claim source context",
     "test partial compensation source context cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP');",
+    "direct SQL REPLACE of immutable claim source context",
+    "test partial compensation source context cannot be replaced",
   );
   for (const item of [
     ["rpc-source-referral-wrong-tahawy", "referral-wrong-tahawy"],
