@@ -1146,3 +1146,15 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - CircleCI `ci/circleci: verify` passed on exact code/test head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd` and final documentation head `707421b3a9a6a5f35752a77d1f20552c741ab755`.
 - No customer-facing display, preference, API/cache, foreign-currency product/order support, financial precision registry, or financial writer was activated. SIX source licensing/reuse and registry seeding remain separate gates.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+## 2026-11-08 — Customer display preference persistence
+
+- Added migration `0181_customer_display_currency_preference.sql` after the actual current migration head `0180`; the earlier temporary `0159` filename was removed before acceptance to preserve sequential migration order.
+- Added a nullable customer-only preference with database-level allowlist/role triggers; NULL preserves original-price-only behavior.
+- Added strict shared currency allowlist and unit tests.
+- Added authenticated no-store preference read/write API functions.
+- Added customer `/account` settings UI and changed customer login/registration redirect to that page.
+- The UI stores a preference only. No converted amount is rendered and no live CBE fetch occurs; source-use rights remain an independent gate.
+- Added SQLite migration tests covering allowed/unsupported values, role separation and role-change behavior.
+- **Verification:** pending exact-head CI after these changes.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
