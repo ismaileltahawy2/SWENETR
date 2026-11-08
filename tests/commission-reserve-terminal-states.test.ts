@@ -2828,3 +2828,56 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
     db.close();
   }
 });
+
+
+test("referral settlement idempotency replay cannot create a second settlement record", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "reserve-settlement-idempotency",
+      "allocation-reserve-test",
+      "referral",
+      4,
+      "held_for_review",
+    );
+
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)",
+    );
+    insertSettlement.run(
+      "settlement-idempotency-original",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "reserve-settlement-idempotency",
+      "settlement-idempotency-key",
+      "EGP",
+      '{"review":"first-attempt"}',
+    );
+
+    expect(() => insertSettlement.run(
+      "settlement-idempotency-replay",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "reserve-settlement-idempotency",
+      "settlement-idempotency-key",
+      "EGP",
+      '{"review":"replayed-attempt"}',
+    )).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-reserve-test'",
+    ).get()).toEqual({ count: 1 });
+    expect(db.query(
+      "SELECT id,idempotency_key,status FROM commission_referral_settlements WHERE allocation_id='allocation-reserve-test'",
+    ).get()).toEqual({
+      id: "settlement-idempotency-original",
+      idempotency_key: "settlement-idempotency-key",
+      status: "preparing",
+    });
+  } finally {
+    db.close();
+  }
+});
