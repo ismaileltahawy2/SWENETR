@@ -1,10 +1,12 @@
+export const CBE_OFFICIAL_RATE_MAX_AGE_DAYS = 4;
+
 export type CbeRateDateFreshnessInput = {
   /** CBE's published rate date, interpreted as an Egypt-local calendar date. */
   publishedOn: string;
   /** Current Egypt-local calendar date, supplied by the caller. */
   todayEgyptLocalDate: string;
-  /** Explicit policy input; there is intentionally no default threshold. */
-  maxAgeDays: number;
+  /** Fixed owner-approved calendar-day limit; weekends/holidays do not extend it. */
+  maxAgeDays?: number;
 };
 
 function isValidIsoCalendarDate(value: unknown): value is string {
@@ -28,7 +30,8 @@ function isValidIsoCalendarDate(value: unknown): value is string {
 export function isCbeRateDateFresh(input: CbeRateDateFreshnessInput): boolean {
   try {
     if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
-    const { publishedOn, todayEgyptLocalDate, maxAgeDays } = input;
+    const { publishedOn, todayEgyptLocalDate } = input;
+    const maxAgeDays = CBE_OFFICIAL_RATE_MAX_AGE_DAYS;
     if (!isValidIsoCalendarDate(publishedOn) || !isValidIsoCalendarDate(todayEgyptLocalDate)) return false;
     if (!Number.isSafeInteger(maxAgeDays) || maxAgeDays < 0 || maxAgeDays > 30) return false;
 
