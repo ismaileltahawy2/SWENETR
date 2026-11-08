@@ -1,0 +1,53 @@
+# SWENETR Financial Ledger Acceptance Matrix — 2026-11-08
+
+**Branch:** `fix/commission-reserve-terminal-states`  
+**Audit basis:** branch head `7ac140067baea64e9b999d6d4afc3a86718b0da6`  
+**Observed branch CI:** CircleCI `ci/circleci: verify = success` on that exact SHA.  
+**Purpose:** consolidate financial evidence by invariant and stop adding isolated regressions where an existing proof already covers the same invariant.
+
+## Status vocabulary
+
+- **TESTED — SQLite:** migration-backed or writer behavior passed in the repository's SQLite test environment.
+- **TESTED — local Worker/D1:** built Worker RPC exercised against the disposable local D1 emulator through the repository's integration harness.
+- **CI PASS:** the exact branch head has a successful CircleCI verify status; this does not upgrade the test environment to hosted D1.
+- **UNVERIFIED:** no evidence in the reviewed branch documents the required environment or end-to-end behavior.
+- **NOT ENABLED:** intentionally absent or default-off; not a defect to “fix” without owner authorization.
+
+## Acceptance matrix
+
+| Financial invariant / capability | Evidence present on branch | Evidence layer | State | Remaining boundary |
+|---|---|---|---|---|
+| TAHAWY aggregation claim binds to the immutable source entitlement, recipient, amount, currency precision, FX snapshot and confirmed choice | `tests/tahawy-aggregation-context-integrity.test.ts`; migration-backed aggregation-book tests; migration 0171 V3 source binding | SQLite migration-backed tests; CircleCI | TESTED — SQLite | Hosted D1 behavior is not established |
+| TAHAWY reversal preserves the original choice timestamp and policy version | Regressions recorded in Execution Register; commit `defb52089273137e628c3c471948fa4ab75fc682` | SQLite + CircleCI | TESTED — SQLite | Hosted D1 behavior is not established |
+| One source claim can have at most one immutable compensating reversal, including changed entry/idempotency identities | `tests/tahawy-aggregation-context-integrity.test.ts`; commit `754c644b79940583c3b0220bd2e765318446e9c4`; unique partial index `uq_tahawy_aggregation_single_reversal` | SQLite migration-backed + CircleCI | TESTED — SQLite | Hosted D1 behavior is not established |
+| Association TAHAWY terminal status cannot be reopened after reversal | Existing guard in migration 0080 and regression in `tests/tahawy-aggregation-book.test.ts` | SQLite migration-backed + CircleCI | TESTED — SQLite | Do not add a duplicate migration/test without a newly demonstrated gap |
+| V3 enrollment is additive and cannot claim allocations already materialized by legacy V2 settlement families | Migration 0168 populated-ledger regression covers six legacy families; recorded in V3 integration audit | SQLite migration-backed + CircleCI | TESTED — SQLite | Historical production data rehearsal remains unverified |
+| V3 fulfillment captures immutable, order-bound merchant/customer/route evidence and fails closed on changed or missing evidence | `tests/referral-v3-fulfillment-settlement-sqlite.integration.test.ts`; four SQL guards; route-present and verified-absent paths | SQLite atomic-composer integration + CircleCI | TESTED — SQLite | Hosted D1 transaction semantics remain unverified |
+| V3 fulfillment handler branch executes through actual server-function RPC, with source pools unchanged and V2 materialization excluded | `docs/P1-V3-LIVE-FULFILLMENT-INTEGRATION-AUDIT.md`; local Worker RPC harness, commit `3058d73964f7b33984c94cec9e5f50177634e006` | Built local Worker + disposable local D1 RPC | TESTED — local Worker/D1 | This is not a deployed Worker or hosted D1 |
+| Concurrent duplicate V3 fulfillment requests converge to one terminal fulfillment and one set of financial rows | Local Worker RPC barrier test; commit `81ac31577f4a9d2388e6f55d0186e16c92ab9f0a` | Built local Worker + disposable local D1 RPC | TESTED — local Worker/D1 | Hosted D1 concurrency/isolation remains unverified |
+| V3 settlement plan preserves original source-pool provenance and conserves minor units and TAHAWY independently | `tests/referral-v3-settlement-writer.test.ts`; migrations 0166–0180; cashless transfer and competing-plan cases recorded in Execution Register | SQLite writer/migration tests + CircleCI | TESTED — SQLite | Hosted D1 writer isolation remains unverified |
+| V3 TAHAWY referral-line claim is owner-prepared, beneficiary-bound, idempotent, and cannot consume an unreserved/insufficient reserve | V3 TAHAWY aggregation RPC regression; migrations 0171–0172; documented in V3 integration audit | Built local Worker + disposable local D1 RPC; SQLite SQL guards | TESTED — local Worker/D1 and SQLite | No live payout, SWENETR issuance, or currency movement |
+| Referral reserve remains held throughout V3 planning and TAHAWY aggregation preparation | V3 settlement and claim RPC assertions; reserve conservation SQL guard; reserve status read-back | Local Worker/D1 + SQLite | TESTED — local Worker/D1 and SQLite | Release/reclassification/payout intentionally not implemented in this phase |
+| Tracked Wrangler configs keep V3 opt-in disabled except the dedicated test-only Worker config | `tests/referral-v3-fulfillment-feature-flag.test.ts` and tracked-config regression; documented in V3 audit | CI config regression | TESTED — CI | Platform-generated Worker variables are not visible from repository CI |
+| Horizontal multi-hop referral settlement uses persisted journey evidence, equal prior-merchant allocation, and excludes the executing merchant | `tests/referral-v3-fulfillment-settlement-sqlite.integration.test.ts`; `tests/referral-settlement-destinations.test.ts`; journey evidence audit | SQLite integrated settlement tests | TESTED — SQLite | Separate owner-approved three-entitlement post-stockout compensation rule remains a distinct design/acceptance item |
+| Hosted Cloudflare D1 transaction isolation, concurrent writes, and production binding state | No hosted D1 acceptance evidence in the reviewed branch | Hosted environment | UNVERIFIED | Requires a separately isolated, explicitly authorized staging D1 and credentials; do not use production |
+| Production V3 activation, reserve release/reclassification, beneficiary payout, TAHAWY-to-live-currency movement | No production activation or money movement was performed; V3 remains default-off | Production | NOT ENABLED | Requires separate owner approval, legal/accounting/security gates, and a dedicated activation/payout acceptance plan |
+
+## Consolidated findings
+
+1. The financial work is not “just repeating the same test.” The current evidence covers different invariants: source ownership, immutable choice evidence, one-time reversal, legacy/V3 ownership exclusion, fulfillment evidence, route-chain attribution, pool conservation, idempotent persistence, and reserve non-consumption. These should be treated as a finite acceptance set, not as an invitation to keep adding nearby tests.
+2. The branch has stronger evidence than SQLite-only tests: the actual opt-in server-function handler has been exercised through a built local Worker RPC against disposable local D1, including replay and a synchronized duplicate-fulfillment race. This is still not hosted Cloudflare D1.
+3. The exact branch head `7ac140067baea64e9b999d6d4afc3a86718b0da6` reports CircleCI success. That confirms the configured verify job on this SHA; it does not prove hosted D1, production binding state, or financial activation.
+4. The current V3 flow persists immutable plans and TAHAWY claims while keeping the referral reserve `reserved` and component accruals `held`. It does not release reserves, post beneficiary payouts, issue SWENETR units, or move live currency.
+5. Do not reopen the already-covered TAHAWY timestamp/policy/reversal and Association terminal-state checks unless a concrete failing case or changed requirement is found. In particular, migration 0080 already protects the Association terminal state; a duplicate migration was correctly removed.
+
+## Work sequencing from this checkpoint
+
+1. **Close the documentation-level financial acceptance review** against this matrix. Keep each invariant linked to its existing test family and exact evidence commit; do not create another test for a row already covered.
+2. **Keep hosted D1 as an explicit blocker**, not a presumed failure or a presumed pass. It needs a disposable staging database and approved credentials. No production D1 access or mutation is authorized by this matrix.
+3. **Resolve the next dependency-ordered P1 items separately:** versioned registration-tree weighting reconciliation, referral policy/schema reconciliation, and the independent three-entitlement post-stockout compensation design. These are not solved merely by V3 settlement-writer tests.
+4. After the above review, move to the next architecture-priority task rather than extending TAHAWY test coverage without a demonstrated gap.
+
+## Explicit non-actions
+
+No production migration, deployed Worker configuration change, merge, deployment, reserve release, payout, SWENETR issuance, or live-currency movement was performed or authorized by this audit.
