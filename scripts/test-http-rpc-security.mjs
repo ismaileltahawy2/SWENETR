@@ -2678,6 +2678,19 @@ VALUES
   }
   console.log("[http-rpc-security] disposable D1 rejects INSERT OR REPLACE against an existing partial compensation key and preserves the original row.");
 
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-a','rpc-decimal-same-key-race-claim','51','different-replace-key');",
+    "D1 INSERT OR REPLACE against an existing partial compensation row ID with a different key",
+    "test partial compensation facts cannot be replaced",
+  );
+  const sameIdReplaceReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(id)||'|'||MIN(amount_tahawy)||'|'||MIN(idempotency_key) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!sameIdReplaceReadback.includes("1|rpc-decimal-same-key-race-a|50|same-key-race-stable") &&
+      !sameIdReplaceReadback.includes("1|rpc-decimal-same-key-race-b|50|same-key-race-stable")) {
+    throw new Error("D1 INSERT OR REPLACE by conflicting row ID changed or removed the immutable fact: " + sameIdReplaceReadback);
+  }
+  console.log("[http-rpc-security] disposable D1 also rejects REPLACE by primary row ID when the idempotency key differs.");
+
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
