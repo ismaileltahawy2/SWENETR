@@ -328,3 +328,10 @@ Added `src/lib/commerce/cbe-egp-display-amount.ts` and focused tests. The helper
 The helper is deliberately one-directional because current product creation/order support is EGP-only. It does not implement foreign→EGP original-price precision, foreign-to-foreign pairs, a source fetch, cache, quote persistence, account preference, UI rendering, or any database/financial writer. The target digit count is validated structurally but not authorized by this helper; CLDR 49 remains an unelected presentation candidate and must be separately approved before a caller supplies its digits.
 
 Tests cover direct Sell-side arithmetic, JPY-100 denomination, half-up rounding, zero input, mismatched/identity targets, malformed rate scale, invalid precision, and invalid quote denomination. This is a pure display primitive only; it does not activate converted prices or lift EGP-only commerce gates.
+
+
+## 2026-11-08 — Direct CBE EGP display-quote resolver
+
+Added `src/lib/commerce/cbe-egp-display-quote.ts` as a pure resolver from a validated CBE observation to a direct EGP→foreign indicative quote. It accepts only the official CBE source/series, exact source URL, valid digest and retrieval timestamp, current four-day freshness, and an exact currency row. It selects the CBE Sell side, preserves the published quote units, and returns source/publication/retrieval provenance. It returns no quote for EGP identity or unsupported direct pairs and rejects stale or malformed/tampered evidence.
+
+The resolver does not fetch, cache, persist, format, or serve quotes; it does not construct inverse/cross rates or touch financial data. It is not connected to an account preference, API endpoint, or storefront.
