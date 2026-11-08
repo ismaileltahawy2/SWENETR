@@ -83,7 +83,7 @@ function AccountPage() {
       .catch(() => {
         if (active) {
           const savedLanguage = window.localStorage.getItem("swenetr-language");
-          setMessage(savedLanguage === "ar"
+          setMessage(savedLanguage === null || savedLanguage === "ar"
             ? "تعذر تحميل إعدادات الحساب. حاول مرة أخرى."
             : "Could not load account settings. Please try again.");
         }
