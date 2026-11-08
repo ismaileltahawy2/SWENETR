@@ -2266,3 +2266,26 @@ Direct reads of `src/lib/commerce/currency-conversion-writer.ts` and `src/lib/co
 - The existing currency-registry gate remains controlling: SIX source-byte integrity/licensing review and an explicit internal release/activation decision must precede any production schema/writer migration. A coordinated migration must add source/target definition-release identity to conversion snapshots, stored conversion rows, replay equality, and all parent/child financial source tuples; historical rows with unknown provenance remain unverified.
 
 **Disposition:** confirmed static-source finding; no code or schema change is authorized by this inspection. Keep reporting/comparison conversion only, settlement disabled, and partial compensation prototype-only. No currency release, historical backfill, production migration, payout, reserve release, deployment, or money movement occurred.
+
+
+## 2026-11-08 — order creation and fulfillment tuple propagation trace
+
+**Exact runtime source inspected:** `src/lib/api/commerce.functions.ts` at the current PR branch head used for this review.
+
+The order-placement and fulfillment handlers were read around their actual SQL write boundaries. Findings:
+
+- The in-memory `Product` API type contains `price_minor` and `currency`, but no stored minor-digit or currency-definition-release fields.
+- Order placement computes the merchant-listed amount and conditionally decrements stock only while product ID, owner, price, currency, canonical identity, status, and stock still match the pre-read. This correctly protects the currently represented price/currency tuple against a basic stale-read race, but it cannot compare exponent or definition-release identity because those fields are absent from the product type and conditional UPDATE predicate.
+- The `orders` INSERT persists unit price, total, commission basis, and currency, but no immutable minor-digit or currency-definition-release ID. Thus the order snapshot is immutable for the currently stored fields, not a complete currency-definition provenance tuple.
+- The fulfillment handler creates `commission_allocations` with currency and gross/commission component amounts, but the inspected INSERT does not carry an order-derived minor-digit or definition-release ID. `commission_component_accruals` similarly persist currency and rule version, not the currency-definition release.
+- The order reporting-conversion handler resolves both exponents through `getCurrencyMinorDigits` at request time, then writes a conversion without a source-time definition release. The order's stored currency therefore does not prove which historical currency definition supplied its exponent.
+- This is an end-to-end lineage break at the product → order → allocation/component accrual → reporting conversion boundaries. It is not safe to patch only the FX writer: the source tuple must be introduced coherently at the product/order root, copied atomically through allocation and every monetary descendant, included in stale-write checks and idempotent replay equality, and read back from authoritative persisted rows.
+
+**Required acceptance tests before any implementation gate can close:**
+1. Product listing tuple includes currency code, minor digits, and approved definition-release ID; listing updates change all tuple members atomically and affect only new orders.
+2. Order placement's conditional stock claim compares the complete tuple and snapshots it immutably; retry returns the exact original order tuple even after later listing changes.
+3. Fulfillment copies the order tuple to allocation, commission component accruals, reserves, Association rewards, referral records, and Budget Surplus records where monetary amounts are stored.
+4. Every retry/reconciliation path compares all tuple members; mismatches fail closed and no path substitutes current Intl metadata for missing historical provenance.
+5. Reporting/comparison FX records reference both source and target definition releases; settlement remains separately disabled pending its own approval and writer.
+
+This is a static source trace, not a migration execution or test result. No product, order, ledger, schema, runtime code, currency registry, or production data was changed. The SIX artifact and internal registry-release activation gates remain open.
