@@ -4123,3 +4123,14 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Important boundary: these are pure resolver/planner/eligibility functions. They do not alone prove database transaction authorization, exact product-sales query correctness, or settlement/payout execution. Existing migration and writer guards must continue to be checked as the authoritative persistence boundary.
 - Relevant source/test files reviewed: `referral-distribution.ts`, `referral-ancestry-resolver.ts`, `referral-settlement-plan.ts`, `referral-settlement-snapshot.ts`, `transaction-referral-target.ts`, `stockout-referral-eligibility.ts`, and their focused tests.
 - No referral policy, writer, migration, fixture, reward, reserve, or financial state was changed. No tests were run in this static pass.
+
+
+## 2026-11-08 — referral persistence-guard cross-check
+
+- Cross-checked the referral source resolver against the later database boundaries, rather than relying on pure helpers alone.
+- Migration 0153 rejects customer registration ancestry in new settlement snapshots, requires referral-tree beneficiaries to exist in a verified merchant ancestry, and rejects non-merchant path kinds.
+- Migration 0154 replaces the attribution snapshot trigger with the v2 sequential route-evidence validation. It binds participants to fulfilled orders, allocations, chains, hop order, terminal order identity, and exact source/receiver merchant IDs.
+- Migration 0155 independently requires the horizontal beneficiary set to equal the distinct original/source merchants in the route participant snapshot; receiver-only terminal executor is excluded. It preserves all route participants as evidence.
+- Migration 0150 permits NULL for a receiver-only/terminal target, preserves aggregate reward identity, keeps reward facts immutable, and retains the payout-disabled guards. The existing settlement writer still commits held/reclassification state only through its guarded protocol; this audit does not authorize payout.
+- Remaining proof boundary: the full D1 migration/Worker suite and adversarial direct-SQL fixtures are the evidence for the deployed trigger chain. This pass inspected source only and did not execute the tests or production database.
+- No migration, trigger, referral writer, reward, reserve, settlement, or financial state changed.
