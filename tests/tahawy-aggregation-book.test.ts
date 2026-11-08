@@ -557,23 +557,20 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
-  test("rejects claiming a reversed Association entitlement", () => {
-    seedAssociationEntitlement("reversed-association-source");
-    db.query(
+  test("blocks an unclaimed Association TAHAWY reversal and preserves both held projections", () => {
+    const sourceId = "reversed-association-source";
+    seedAssociationEntitlement(sourceId);
+
+    expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run("reversed-association-source");
+    ).run(sourceId)).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
 
-    expect(() => insertEntry(claim({
-      id: "reversed-association-claim",
-      account_user_id: "association-beneficiary",
-      source_entitlement_type: "association_reward_tahawy",
-      source_entitlement_id: "reversed-association-source",
-      amount_tahawy: "1000",
-      source_currency: "EGP",
-      source_amount_minor: "1000",
-      idempotency_key: "aggregate:reversed-association-source",
-    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
-
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id = ?",
+    ).get("association-legacy-reward-" + sourceId)).toEqual({ status: "held" });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
     ).get()).toEqual({ count: 0 });
@@ -596,7 +593,7 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
     ).run("claimed-association-source")).toThrow(
-      /requires a compensating reversal before source reversal/,
+      /requires paired minor-unit and TAHAWY reconciliation controls/,
     );
 
     expect(db.query(
