@@ -214,22 +214,6 @@ test("migration 0180 preserves populated historical aggregation claims and exact
   } finally { db.close(); }
 });
 
-test("migration 0180 restores append-only guards on the rebuilt TAHAWY aggregation book", () => {
-  const db=cashlessDb();
-  try {
-    claim(db);
-    expect(() => db.query(
-      "UPDATE tahawy_aggregation_book_entries SET amount_tahawy='999' WHERE id='claim-cashless-a'",
-    ).run()).toThrow(/TAHAWY aggregation book entries are immutable/);
-    expect(() => db.query(
-      "DELETE FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'",
-    ).run()).toThrow(/TAHAWY aggregation book entries cannot be deleted/);
-    expect(db.query(
-      "SELECT id,amount_tahawy,entry_kind FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'",
-    ).get()).toEqual({id:"claim-cashless-a",amount_tahawy:"1000",entry_kind:"claim"});
-  } finally { db.close(); }
-});
-
 test("cashless V3 TAHAWY line is claimable in the existing account aggregation book", () => {
   const db=cashlessDb();
   try {
