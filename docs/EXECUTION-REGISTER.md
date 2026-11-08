@@ -4030,3 +4030,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Scope limit: this is not a production/remote D1 migration, populated production-data compatibility test, or live financial operation. The local harness's selected schema smoke checks do not replace the full semantic/parent-child trigger audit or the production-shaped partial-reversal persistence and fault-injection gates.
 - CircleCI configuration also runs UI/adaptation checks, lint, typecheck, the complete Bun test suite, Cloudflare Worker build, server-transport verification, HTTP/RPC security tests, and production bundle build on this branch. No manual local test execution is claimed.
 - No production migration, registry release/activation, historical backfill, payout, reserve release, deployment, or merge occurred.
+
+## 2026-11-08 — local D1 smoke coverage extended for current referral policy guards
+
+- Updated `scripts/test-d1-local.sh` to assert the commission-rate snapshot columns and immutable/matching triggers from 0151; exact-held-source TAHAWY claim guard from 0152; customer-referral exclusion guards from 0153; transaction-referral route-participant table and source/immutability/commit guards from 0150; and horizontal source-only beneficiary guard from 0155. The existing snapshot-v2 guard check covers the trigger replaced by 0154.
+- Trigger and table identifiers were checked against the exact migration source files before adding the assertions. The script remains local-only and retains the test-only Wrangler configuration, placeholder database ID, repeated migration-apply no-op check, and complete migration-ledger assertion.
+- Exact code/test head before this documentation checkpoint: `253dda0daa59454c623a63860a0e0ef21b5f18e9`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA. The configured job runs the full Bun suite, local D1 migration smoke test, Worker build, server-transport and HTTP/RPC security checks, and production build.
+- This adds schema-presence assertions only. It does not add production D1 writes or change financial behavior. The evidence remains local-emulator CI, not remote/production D1.
+- No production migration, currency registry release/activation, historical backfill, payout, reserve release, deployment, or merge occurred.
