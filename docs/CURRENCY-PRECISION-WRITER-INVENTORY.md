@@ -2251,3 +2251,18 @@ Exact PR #72 head at this verification: 55e7e2ffbb669c9dff58193ac638370b53866b9a
 - No SQL migration was edited or executed in this pass; no runtime code, schema, fixture, currency registry, order, ledger, balance, payout, reserve release, or production data changed.
 
 **Verification at inspected source head:** CircleCI `ci/circleci: verify` reported **Success** for exact SHA `f706c7815be78c12c871ffbe767105047e7975b2`. This result predates this documentation checkpoint and must not be carried forward to a later documentation commit without a new exact-head status check.
+
+
+## 2026-11-08 — exact-head FX writer and reversal-context source trace
+
+**Exact PR source head inspected:** `a892cf195aa3c5e6be995e4d73573f358a55fd7c`.
+
+Direct reads of `src/lib/commerce/currency-conversion-writer.ts` and `src/lib/commerce/partial-ledger-reversal.ts` confirm the following concrete boundary:
+
+- `persistCurrencyConversion` resolves source and target minor digits through `getCurrencyMinorDigits` at write time, which delegates to runtime Intl metadata. Its stored-row mapping, SELECT/readback, and INSERT persist currency codes and minor digits but no immutable currency-definition release/version ID.
+- The conversion idempotency/readback identity therefore cannot compare a source/target registry-release identity. A later runtime metadata change is not represented in the stored conversion fact.
+- The pure partial-ledger-reversal validator requires each original, prior reversal, and candidate to carry an identical non-empty `currencyDefinitionVersion`, alongside currency and source minor digits. It does not read or persist those facts; its module documentation explicitly delegates serialization and persistence to a future database writer.
+- This proves a cross-layer contract gap: the reversal validator's versioned context cannot be authoritatively populated from the inspected FX conversion writer's persisted shape. It must not be bridged by assigning a guessed version or by treating current Intl metadata as historical source evidence.
+- The existing currency-registry gate remains controlling: SIX source-byte integrity/licensing review and an explicit internal release/activation decision must precede any production schema/writer migration. A coordinated migration must add source/target definition-release identity to conversion snapshots, stored conversion rows, replay equality, and all parent/child financial source tuples; historical rows with unknown provenance remain unverified.
+
+**Disposition:** confirmed static-source finding; no code or schema change is authorized by this inspection. Keep reporting/comparison conversion only, settlement disabled, and partial compensation prototype-only. No currency release, historical backfill, production migration, payout, reserve release, deployment, or money movement occurred.
