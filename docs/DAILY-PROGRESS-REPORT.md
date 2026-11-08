@@ -879,3 +879,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The first fixture iteration failed because the Association source was missing its matching source-pool amount record; that approach was replaced with a simpler historical referral source fixture. The final test head passed.
 - Evidence remains synthetic populated SQLite and CI only, not hosted/production D1 or rollback rehearsal.
 - **Hours:** no measured elapsed-hours figure available; historical 312-hour baseline unchanged.
+
+
+## 2026-11-08 — horizontal stockout entitlement and restock RPC verification
+
+- Confirmed the persisted horizontal stockout entitlement path is implemented, not merely a pure evaluator: migrations 0162–0164 create stockout episodes, append-only restock events, and immutable per-merchant eligibility/entitlement decisions with SQL guards.
+- Added an authenticated Worker RPC regression for `restockMerchantProduct`: owner restock succeeds, exact replay is idempotent, changed quantity under the same idempotency key is rejected, and a different merchant cannot restock the listing. The test also verifies the exact stockout episode is closed and only one restock event exists.
+- Verified the broader rule chain: three prior fulfilled sales for the exact canonical product; aggregate stock across the merchant's listings; up to three entitlement reservations during an open stockout episode; cancellation stock restoration does not reset the counter; explicit replenishment closes the episode; next stockout begins a new episode. The separate three-route-attempt limit is not reused as the commission entitlement counter.
+- Exact code/test/RPC head `d8540df935b65752801bb4d5e6b0bb90ad847e85`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/de17771a-13a9-417e-9137-2ff92e4958a0/job/9b30d3e2-c3bf-4060-bcb4-830e20563cde.
+- Verification is full configured Bun tests, local Wrangler D1 migration/smoke, Cloudflare Worker build/diagnostics and local Worker RPC; hosted D1 concurrency/isolation and production behavior remain unverified.
+- **Hours:** no measured elapsed-hours figure available; historical 312-hour baseline unchanged.
