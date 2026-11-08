@@ -52,13 +52,23 @@ export type FxDisplayQuoteResult = {
   rateDenominator: bigint;
 };
 
-function validHttpsSourceUrl(value: string): boolean {
+const SOURCE_HOSTS: Readonly<Record<FxDisplaySourceId, string>> = Object.freeze({
+  cbe_official_page: "www.cbe.org.eg",
+  frankfurter_cbe_provider: "api.frankfurter.dev",
+  frankfurter_blended_egp: "api.frankfurter.dev",
+  allratestoday_cbe_mirror: "huggingface.co",
+  daleelak_free_tier: "getdaleelak.com",
+  exchangerate_api_open: "open.er-api.com",
+});
+
+function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolean {
   try {
     const url = new URL(value);
     return url.protocol === "https:"
       && url.username === ""
       && url.password === ""
-      && url.port === "";
+      && url.port === ""
+      && url.hostname === SOURCE_HOSTS[sourceId];
   } catch {
     return false;
   }
@@ -93,7 +103,7 @@ export async function fetchApprovedFxDisplayQuote(
   if (!quote || quote.sourceId !== request.adapter.sourceId
     || quote.targetCurrency !== request.targetCurrency
     || typeof quote.sourceName !== "string" || quote.sourceName.trim() === ""
-    || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl)
+    || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl, quote.sourceId)
     || typeof quote.rateNumerator !== "bigint" || quote.rateNumerator <= 0n
     || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) {
     return null;
