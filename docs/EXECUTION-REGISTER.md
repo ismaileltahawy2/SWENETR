@@ -4151,3 +4151,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Traced both active server-function call sites in `commerce.functions.ts`. `updateOrderStatus` creates a first-primary D1 session before fulfillment and passes it to the referral writer; the direct `settleMyFulfilledReferralReserve` endpoint also creates a first-primary session before calling the same writer.
 - Therefore no current call-site replica-read defect was established. The residual is type-level future-caller hardening: the exported writer accepts a generic prepare/batch interface and cannot independently enforce first-primary provenance. The separate first-primary batch abstraction is not the active writer path.
 - Corrected the writer inventory to distinguish verified current call-site behavior from the narrower API-contract hardening recommendation.
+
+
+### 2026-11-08 — referral reserve and actor-audit adversarial checkpoint
+
+- Static cross-check of migrations 0122/0123/0130/0132/0143 and the active writer/tests confirmed append-only reclassification, component caps, destination completeness, net-pool conservation, reward attribution immutability, audit timestamp binding, and atomic writer rollback/retry coverage.
+- Recorded a narrower defense-in-depth gap: migration 0143 does not bind `actor_user_id` to the fulfilled order's owning merchant or require merchant role at the database trigger level. Current application writer performs role/ownership checks, so no current endpoint authorization failure was demonstrated; direct-SQL actor attribution remains insufficiently constrained.
+- Recorded that audit rows must be interpreted only when joined to a committed settlement with matching timestamp; a standalone direct-SQL audit insert can otherwise remain attached to a preparing header.
+- Follow-up: add an adversarial test and a new additive migration to bind audit actor to the source merchant, after the existing currency-provenance governance gate. No implementation/test/migration was changed or run in this checkpoint.
