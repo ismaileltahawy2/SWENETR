@@ -4038,3 +4038,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Exact code/test head before this documentation checkpoint: `253dda0daa59454c623a63860a0e0ef21b5f18e9`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA. The configured job runs the full Bun suite, local D1 migration smoke test, Worker build, server-transport and HTTP/RPC security checks, and production build.
 - This adds schema-presence assertions only. It does not add production D1 writes or change financial behavior. The evidence remains local-emulator CI, not remote/production D1.
 - No production migration, currency registry release/activation, historical backfill, payout, reserve release, deployment, or merge occurred.
+
+## 2026-11-08 — D1 partial-compensation prototype guard hardening
+
+- Updated the disposable `rpc_test_*` D1 fixture in `scripts/test-http-rpc-security.mjs`: missing claim-source context now fails closed; claim caps, partial evidence rows, and claim-source context reject direct-SQL updates/deletes; positive cap/race/idempotency fixtures carry valid held Referral source lineage.
+- Corrected the concurrency/idempotency proof so the actual winning race key is read back dynamically. Duplicate-key exact/changed-payload attempts run against a separate below-cap claim, ensuring rejection is attributable to the unique key constraint rather than the cumulative cap. Reuse of the same key on another claim remains allowed.
+- Exact code/test head before this documentation checkpoint: `88560474e16351149c93eb991cb4b2f81b357167`; CircleCI `ci/circleci: verify` = **Success** on that exact SHA.
+- This remains disposable local D1 test evidence only. No production partial-reversal table/writer, source precision-release propagation, API replay/recovery behavior, hosted D1 verification, or terminal-state bridge was added. No production or financial data changed.
