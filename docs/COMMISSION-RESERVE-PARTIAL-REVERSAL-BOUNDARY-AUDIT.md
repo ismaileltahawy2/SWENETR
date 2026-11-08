@@ -1,7 +1,7 @@
 # Commission reserve partial-reversal boundary audit
 
 Date: 2026-11-08
-Reviewed branch head: d73a997bf5af40b5e39c6ab52d1ff80adb44a51a
+Reviewed branch head: e3230b091bb623da9e7eba340f55da6bff87be3c
 Status: static migration and fixture audit; no production reversal implementation
 
 ## Authoritative reserve source
@@ -64,3 +64,12 @@ This was a static review of migration SQL and the existing Bun SQLite fixture. N
 Added `tests/commission-reserve-partial-reversal-sqlite-prototype.test.ts`. It uses a deliberately synthetic reserve-shaped source table; it does not alter or extend production `commission_reserves`. The fixture tests exact minor-unit source caps, per-source isolation, source currency/precision/version matching, reserved-state gating, safe-integer bounds, same-key duplicate suppression and changed-payload conflict, both REPLACE collision dimensions, append-only facts, and transaction rollback after a later audit failure.
 
 The direct-SQL duplicate attempt is rejected by the unique constraint even when its payload is identical. That proves no duplicate row is appended; it does **not** implement the API contract that an exact retry returns the original persisted result. The prototype also does not simulate post-commit acknowledgement loss, Worker authorization, or hosted Cloudflare D1 concurrency. Those remain separate gates.
+
+
+## Net-consumption cap refinement
+
+The synthetic fixture now distinguishes gross reserve amount from already consumed and pending reclassification amounts. Its direct-SQL cumulative cap is calculated against:
+
+`gross amount - consumed amount - pending amount`
+
+New cases verify a partly consumed/pending source can only reverse its remaining net amount, a fully consumed or fully pending source rejects any new reversal, and consumed plus pending cannot exceed gross. These cases close a gap in the earlier prototype: a gross-only cap could permit double compensation after an existing settlement. The fixture still uses synthetic in-memory SQLite and does not replace the production 0123 balance contract or prove hosted D1 behavior.
