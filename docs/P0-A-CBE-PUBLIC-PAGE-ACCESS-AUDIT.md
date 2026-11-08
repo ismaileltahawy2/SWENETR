@@ -252,3 +252,6 @@ The direct official-page access probe and strict parser now have an isolated app
 Provider tests cover transport identity, redirect host, HTTP/content type, response size, UTF-8, parser errors, stale publication dates, required timestamps/threshold, and response digest. CircleCI passed on exact provider/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`: https://app.circleci.com/workflow/ef37a84c-f649-4d16-8efa-70c35a7bb9de/job/fab01953-4378-4268-84b4-75c4ef399037.
 
 The adapter is not imported by a product runtime route and has no DB/cache dependency. No converted amount is calculated or served. The owner must still choose the maximum publication age and holiday/weekend behavior before any quote can be used; no threshold default was added. The provider implementation is therefore a tested read-only primitive, not a customer-facing or production-enabled feed.
+
+
+**Redirect hardening follow-up:** the read-only adapter now uses `redirect: "manual"` and validates every redirect target before following it. Only HTTPS `www.cbe.org.eg` is allowed; credentials and nonstandard ports are rejected; redirect count is capped at three. A regression confirms an off-origin Location is rejected after the first response without issuing a request to the foreign host. CircleCI passed on exact code/test head `9b281885ea36fd37b633be41175808e5e4980b56`.
