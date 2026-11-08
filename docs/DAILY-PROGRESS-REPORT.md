@@ -838,3 +838,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Remaining limitation:** cashless TAHAWY-only holds are reserved and immutable but do not yet have their own beneficiary settlement-line/claim route. Mixed cash+TAHAWY settlement claims are now linked to both independent holds. No payout, FX conversion, or live-currency transfer is authorized.
 - **Verification boundary:** CircleCI's configured full test suite and local Wrangler D1 smoke test passed. Hosted D1 concurrency/isolation, production configuration, and legal/accounting readiness remain unverified. V3 remains opt-in; V2 remains default.
 - **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
+
+
+## 2026-11-08 — TAHAWY hold concurrency and cashless-boundary verification
+
+- Added concurrent same-allocation TAHAWY-only hold-writer coverage. Two same-key writers must converge on one held header and exactly two source lines, with one initial write and one verified replay.
+- Added a fail-closed boundary test proving the cashless-only hold writer refuses mixed cash/TAHAWY pools; those must use the atomic mixed-unit settlement writer so the cash reserve and TAHAWY hold are linked together rather than double-reserved.
+- **CircleCI:** `ci/circleci: verify` passed on exact code/test head `886b966aea680b7abcbf7980d2590ae87a0ca45c`: https://app.circleci.com/workflow/ed2ed91e-f487-41e7-b14b-843aa6036dab/job/6c036f8d-05af-43ad-9c02-208297022201.
+- Verification includes the configured full test suite and local Wrangler D1 migration smoke/re-apply checks. Hosted D1 concurrency and production remain unverified; the test is SQLite-backed concurrency coverage, not remote D1 evidence.
+- TAHAWY-only beneficiary settlement/claim lines remain a separate unimplemented stage. The current cashless hold does not authorize or create a reward payout, live-currency transfer, FX conversion, or token issuance.
+- **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
