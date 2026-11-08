@@ -4650,3 +4650,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Encoded the approved EGP-pair display direction: foreign→EGP uses CBE buy; EGP→foreign uses CBE sell.
 - [x] Preserved quote units (including JPY per 100 units); helper does not calculate amounts or support foreign-to-foreign cross rates.
 - [x] CircleCI passed on exact code/test head `f2c4ab8626266bc987ed8d5a93d410ecabd53617`.
+
+
+### CBE redirect-origin hardening — 2026-11-08
+
+- [x] Replaced automatic redirects with manual Location validation; only same-origin HTTPS CBE redirects are followed.
+- [x] Rejects off-host, non-HTTPS, credential-bearing, nonstandard-port, and over-limit redirect paths before making the next request.
+- [x] CircleCI passed on exact code/test head `9b281885ea36fd37b633be41175808e5e4980b56`.
