@@ -4345,3 +4345,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Architecture execution order now carries the CBE-specific FX evidence contract (commit `bffd40478faf92b13a0194cd101ff2d2fe53eb45`): retain buy/sell/official-reference type, quote direction, per-100 unit conventions, publication/effective and capture timestamps, and explicit derived-rate provenance. Do not assume midpoint/inversion/cross-rate. Third-party mirror is not source of record. Documentation only; no feed integration.
+
+
+- CBE website usage terms reviewed (2026-11-08): official CBE disclaimer permits use of information obtained directly from its website subject to accurate source attribution when distributed/reproduced and clear disclosure of transformations; it reserves copyright and says all rights reserved 2026. This does not establish a blanket commercial API or full-table republication license. Automated commercial ingestion, retention, complete-table redistribution and derivative-rate use require legal review; adapter should preserve attribution and transformation provenance. Recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` (commit `0a1f26c1130e3ff5335fef6edc0953edfc4eee0f`). No feed integration.
