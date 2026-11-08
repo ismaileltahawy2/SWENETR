@@ -1323,3 +1323,8 @@ Evidence:
 - Published package metadata: https://www.npmjs.com/package/@fawazahmed0/currency-api
 
 No API request, key, scraping, data ingestion, cache, or customer conversion was activated.
+
+
+### CBE display-result runtime gate closed by default
+
+A final boundary audit found that the existing CBE-specific pure quote builder and amount composer predated the provider-neutral source-policy gate. The CBE transport reader remains available for isolated source inspection and parser tests, but the final customer-facing result composer now calls assertFxDisplaySourceApproved("cbe_official_page") before returning any converted amount. Since CBE remains blocked in the current commercial-rights policy, valid USD/JPY display-result attempts fail closed; unsupported/EGP identity targets still return no secondary amount, and stale observations are rejected. Tests were changed to assert this blocked state rather than imply that a customer amount is currently available. The separate CBE quote-shape and arithmetic tests remain for future approved-source work.
