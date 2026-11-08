@@ -4169,3 +4169,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - These are database fail-closed controls, not evidence of a completed payout/reconciliation workflow. No reserve release, payment execution, TAHAWY redemption, or live-money transfer is enabled by this audit.
 - Remaining work: direct-SQL adversarial coverage across every payout-related status/table, verify all historical aliases/legacy tables remain guarded, and resolve the audit actor-to-source-merchant binding gap documented in the currency/writer inventory.
 - Static source review only; no migrations, tests, code, or financial state were changed or executed.
+
+
+### TAHAWY source-family scope refinement
+
+- Confirmed the production aggregation book supports only referral-tree and TAHAWY Association reward sources. The partial-compensation prototype is limited to those same families and is not production wiring.
+- Commission component accruals and TAHAWY Budget Surplus are distinct ledgers. Component accruals are audit-only under migration 0068/0091, with payout states blocked; no reviewed partial-compensation bridge was identified for them. Their `reversed` enum value requires an explicit future policy decision before any workflow may use it.
+- Keep Budget Surplus outside beneficiary compensation totals. No production behavior changed.
