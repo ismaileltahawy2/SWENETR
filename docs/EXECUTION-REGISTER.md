@@ -4407,3 +4407,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Partial-reversal prototype key whitespace validation refinement (2026-11-08): aligned whitespace-only rejection with the existing TAHAWY ledger precedent in migrations 0092/0094 by testing actual ASCII tab and newline characters in addition to spaces; also rejects surrounding ASCII whitespace. The 200-character maximum and no-padding rule are explicitly prototype-only choices, not an approved production key contract. Test commit `80574d56217300714580b1f387c4d7076b5daf1b` is awaiting exact-head CI at documentation time.
+
+
+- Partial-reversal full-cap idempotent replay regression (2026-11-08): fixed the isolated SQLite prototype cap trigger so an already-seen source-scoped idempotency key is not counted as a second cap candidate. Added tests proving an identical replay after full source-cap consumption remains a single row, while a changed-provenance replay is rejected as an idempotency conflict. Exact-head CircleCI passed on test commit `24b75a5d57cfd162777744c3317f457c55fc84dc`; prototype note updated. Also rechecked `src/lib/commerce/partial-ledger-reversal.ts`: it is pure BigInt validation only, not a persistence/authorization/settlement writer. No production schema or financial state changed.
