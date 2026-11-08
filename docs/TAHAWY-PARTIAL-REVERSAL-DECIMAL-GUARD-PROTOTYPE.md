@@ -105,3 +105,12 @@ The disposable source schema also now enforces canonical positive integer source
 ## 2026-11-06 — exact-head CI status correction
 
 The isolated SQLite prototype test file is included in the repository's full Bun test suite. CircleCI `ci/circleci: verify` reports success for exact PR #72 head `af972c6086653528f5c2c079b98fd827e00b0d51`; the configured workflow includes `bun run test`. The prototype tests are therefore CI-verified on that SHA, although no direct local Bun execution is claimed. This does not change their scope: the schema is synthetic, not a production migration, and it does not prove production Worker/D1 concurrency, production writer idempotency/readback, or source terminal-transition atomicity.
+
+
+## 2026-11-08 — source-scoped idempotency provenance cases
+
+Extended the isolated prototype with two explicit database-level cases:
+- Reusing one source/idempotency key with a changed currency, minor-digit precision, or currency-definition version is rejected as a payload conflict; the original fact remains the only row for that key.
+- The same textual idempotency key may be used independently for a different source entitlement, confirming that uniqueness is source-scoped rather than global.
+
+The test-only change is commit `dfa79a3eaea6d02c67c23d65ced0c2b06344f20f`; exact-head CircleCI `ci/circleci: verify` reports success. This remains synthetic SQLite prototype coverage, not production persistence, Worker/D1 concurrency, or a production writer contract. No production schema, source state, payout, reserve release, deployment, or merge changed.
