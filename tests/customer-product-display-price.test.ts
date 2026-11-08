@@ -62,7 +62,7 @@ describe("customer product display price enrichment", () => {
   });
 
   test("omits display amount when the CBE publication is stale", async () => {
-    const stale = await observation("2026-11-10T12:00:00.000Z");
+    const stale = { ...(await observation()), todayEgyptLocalDate: "2026-11-10" };
     const product = { id: "p6", price_minor: 10_000, currency: "EGP" };
     const [result] = addCbeIndicativeDisplayPrices([product], "USD", stale);
     expect(result).toEqual(product);
