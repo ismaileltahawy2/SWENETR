@@ -4053,3 +4053,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Idempotency duplicate checks run on a separate below-cap claim and use the same claim-scoped key for exact and changed payloads; cross-claim reuse is separately accepted. The race test reads the actual winning key rather than assuming the first process wins.
 - Exact code/test head before this documentation checkpoint: `403078fa924f28f00b0dfb7b35c52f7100cb202c`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA.
 - Evidence remains local D1 prototype coverage, not production persistence or API behavior. No production source, currency registry, ledger, claim, payout, reserve, deployment, or merge changed.
+
+## 2026-11-08 — D1 test-only REPLACE-path protection
+
+- Added duplicate-detecting `BEFORE INSERT` guards to the disposable D1 claim-cap, partial-row, claim-context, Referral source, Association TAHAWY source, and Association pool source fixtures. These prevent `INSERT OR REPLACE` from bypassing append-only update/delete protections.
+- Direct SQL `INSERT OR REPLACE` negative cases now cover each protected fact family; the partial-row guard checks both primary-key and claim-scoped idempotency-key collisions.
+- Exact code/test head before this documentation checkpoint: `3fb53b417c48b26d83fc1b157c67334ca7cd8c82`; CircleCI `ci/circleci: verify` = **Success** for that exact SHA.
+- All added tables/triggers remain disposable `rpc_test_*` fixtures. No production migration, runtime writer, source row, claim, ledger, payout, reserve, currency registry, deployment, or merge changed.
