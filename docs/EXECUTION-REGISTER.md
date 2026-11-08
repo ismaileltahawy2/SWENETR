@@ -4744,3 +4744,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Exactly one writer reports a new settlement and the other reports an idempotent repeat; one committed settlement header and one beneficiary line remain, with the original 1,000-TAHAWY vertical pool preserved and no cash reserve created.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `b836754bc0479c491855d607e4688cf1a91175bd` (workflow `01d7d905-6f3c-4232-9c9e-2027db3d8636`, job `3649765c-05f2-4070-a0a3-2dce73abee2c`).
 - [ ] This is SQLite migration-backed writer evidence only. It does not establish hosted Cloudflare D1 concurrency/isolation, activate V3 outside the local test harness, or authorize conversion, payout, or reserve release.
+
+### Cashless TAHAWY-only mechanism-transfer provenance — 2026-11-08
+
+- [x] Added a migration-backed SQLite regression for a full vertical-to-horizontal TAHAWY-only transfer: the original vertical pool is reserved in the independent hold, the settlement records the transfer, and the resulting horizontal beneficiary line retains `source_mechanism=vertical` with `effective_mechanism=horizontal`.
+- [x] The settlement writer persists exactly one transfer and one beneficiary line while preserving the full 1,000-TAHAWY source amount; no cash reserve is created.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `5fa6d286de0f783564804175180ccfb590cb73b4` (workflow `c8501dfb-6ac3-47b5-aefa-ff076c3e1cd4`, job `c5f14153-d699-4631-b0d1-d26e61335f7e`).
+- [ ] Hosted Cloudflare D1 concurrency/isolation remains unverified; this SQLite regression does not activate V3 or authorize conversion, payout, or reserve release.
