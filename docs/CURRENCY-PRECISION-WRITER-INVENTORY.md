@@ -2522,3 +2522,20 @@ Therefore, this is **not evidence of a current call-site replica-read bug**. The
 ### Licensing clarification from ISO (2026-11-08)
 
 ISO's official ISO 4217 page states that ISO permits free-of-charge use of its country, currency, and language codes: `https://www.iso.org/iso-4217-currency-codes.html`. This is positive evidence for using the code values themselves. It does not by itself establish permission to reproduce or redistribute SIX's exact XLS/XML files, the full list layout, entity/fund groupings, or any additional SIX-curated content. SIX's statement that the lists are available free of charge establishes free access, not necessarily an unrestricted reuse license. Keep legal review open for the exact data artifact and intended commercial redistribution/use; do not treat the code-use statement as blanket approval for the raw List One file.
+
+
+## 2026-11-08 — revalidated archived List One candidate bytes
+
+Recovered the previously uploaded Library artifact `list-one(1).xml` (47,491 bytes; file version 1) and inspected the raw bytes in the working container. Recomputed SHA-256:
+
+`33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`
+
+Parser checks on these exact bytes:
+- XML declaration is UTF-8; root element is `ISO_4217`.
+- `Pblshd="2026-09-17"`.
+- XML parses successfully; 280 `CcyNtry` elements.
+- Exactly one EGP row: `EGYPT / Egyptian Pound / EGP / 818 / 2`.
+
+Independent public cross-check: the current SIX maintenance-agency page still identifies SIX as the ISO 4217 Maintenance Agency, lists List One XML as the current currencies/funds source, and describes the 2026 Bulgaria EUR/BGN change. A separate public dataset snapshot also reports a SIX List One publication date of 2026-09-17 and 280 entries. These checks support the candidate's stated publication metadata and EGP facts, but they do **not** prove that the uploaded file is byte-identical to the official SIX download. No cryptographic signature or trusted checksum from SIX was located, and the original official download endpoint still has not been captured directly in this environment.
+
+**Disposition:** raw-byte integrity and parser evidence are now reproducible for the archived candidate; official-source authenticity and commercial reuse permission remain open. Do not activate a currency-definition release, distribute the full list, or assign release IDs. Preserve the calculated hash as evidence for this exact archived file only.
