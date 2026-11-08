@@ -4,7 +4,7 @@ import {
   assertFxDisplaySourceApproved,
   type FxDisplaySourceId,
 } from "./fx-display-source-policy";
-import { isFxQuoteFresh } from "./fx-quote-freshness";
+import { isFxDisplayQuoteFresh } from "./fx-display-quote-freshness";
 
 /**
  * Provider-neutral read-only quote contract for product presentation.
@@ -106,9 +106,9 @@ export async function fetchApprovedFxDisplayQuote(
     || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) {
     return null;
   }
-  if (!isFxQuoteFresh({
+  if (!isFxDisplayQuoteFresh({
     asOf: quote.publishedAt,
-    source: quote.sourceId,
+    sourceId: quote.sourceId,
     nowMs: request.nowMs,
     maxAgeMs: request.maxAgeMs,
   })) return null;
