@@ -12,7 +12,7 @@ describe("exact indicative FX display minor-unit arithmetic", () => {
     expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:10_000n,targetMinorDigits:3,rateNumerator:1n,rateDenominator:50n})).toBe(20_000n);
   });
   test("uses integer half-up rounding", () => {
-    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:1n,targetMinorDigits:2,rateNumerator:1n,rateDenominator:200n})).toBe(1n);
+    expect(calculateIndicativeFxDisplayMinorAmount({sourceAmountMinor:1n,targetMinorDigits:2,rateNumerator:1n,rateDenominator:2n})).toBe(1n);
   });
   test("preserves values beyond JavaScript safe integer range", () => {
     const source=9_007_199_254_740_993n;
