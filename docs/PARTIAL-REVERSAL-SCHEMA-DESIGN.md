@@ -692,3 +692,15 @@ This inventory distinguishes status vocabulary from permitted transitions. A sta
 - No production reversal writer or payout/release workflow is authorized by this inventory. Search results and migration inspection must be reconciled against all application status-update call sites and test fixtures before a migration is proposed.
 
 **Disposition:** migration/source-level static inventory only. No local tests were run for this pass. No source status, ledger row, compensation fact, payout, reserve release, balance, production migration, deployment, or merge changed.
+
+
+## 2026-11-08 — application writer cross-check
+
+The primary commerce server function `updateOrderStatus` was inspected at this branch head:
+
+- Order cancellation is accepted only from `pending` or `accepted`, through a `first-primary` session and one atomic batch that changes the order status, restores stock once, writes the cancellation event, and inserts a fail-closed sentinel if the exact cancellation event is absent. It also sets the legacy `orders.commission_status='cancelled'` only when a referral code exists. That legacy order field is not a commission allocation/reward/reserve reversal row.
+- Migration 0012 prevents cancellation of an order that already has a commission allocation. The fulfillment path creates the commission allocation while the order is still accepted, then fulfills the order in the same batch. Therefore the inspected application cancellation path does not reverse a fulfilled order's financial allocation.
+- Fulfillment creates the commission component accruals in `held` state and routes referral reserve settlement through `settleHeldReferralReserve`; settlement commits reserve reclassification to held destinations and explicitly does not pay out. The settlement writer's only observed status mutation in this path is its own `preparing -> committed` header transition.
+- The inspected commerce API contains no production call path that updates the financial source ledgers to `reversed` or `cancelled`. This is a bounded inspection of the primary commerce server function and settlement writer, not a proof that no other module, admin tool, migration, or future caller can do so. The SQL guards remain the direct-SQL authority.
+
+**Disposition:** application call-site cross-check only; no tests executed locally. No order, allocation, reward, reserve, accrual, claim, payout, balance, schema, or runtime code changed.
