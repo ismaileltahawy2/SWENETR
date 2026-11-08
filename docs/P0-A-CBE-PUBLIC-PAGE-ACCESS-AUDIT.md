@@ -322,3 +322,36 @@ Evidence:
 - Frankfurter license and upstream-provider terms: https://frankfurter.dev/license/
 
 The provider-neutral adapter contract additionally pins each source identifier to its expected HTTPS hostname (CBE, Frankfurter, AllRatesToday/Hugging Face, Daleelak, or ExchangeRate-API). A quote cannot self-identify a different target currency, source ID, or arbitrary HTTPS origin. Publication and retrieval timestamps are independently checked as explicit timezone-qualified instants; conversion uses exact BigInt rational arithmetic and presentation-only precision. All sources remain blocked before adapter invocation.
+
+## 2026-11-08 — ExchangeRate.dev candidate rights and coverage review
+
+A new provider candidate was reviewed: **ExchangeRate.dev** (Nusantara Ventures, LLC).
+
+Published terms reviewed on 2026-11-08:
+- The Free plan is $0/month, 5,000 API calls/month, 10 requests/minute, and a 15-minute delay; visible linked credit is required.
+- The provider's terms expressly permit commercial display on the integrator's own website/app on the Free plan only with a visible link reading **“Rates by Exchangerate.dev”** on each page/screen displaying the data.
+- The same terms prohibit reselling, redistributing, sublicensing, or passing raw/derived rates through SWENETR's own API, SDK, feed, file export, or dataset without a separate written agreement. A display-only integration must not expose a SWENETR rate feed or bulk export.
+- Its documentation labels rates indicative and prohibits use for settlement, regulated trading, financial reporting, or as an authoritative source. This candidate could only ever support the separately scoped product-display estimate, never transaction pricing or any financial writer.
+- Its API documentation describes source/effective-time/freshness metadata and a 144-currency catalogue; an Arabic public conversion page visibly lists EGP. This is not yet proof that the exact EGP/USD quote route is available on the intended endpoint or which upstream source supplies EGP.
+
+**Disposition: blocked, not approved.** The free-plan display grant is promising, but the following remain unverified:
+1. A live EGP-base response from the documented API with EGP/USD availability, exact quote direction, source class, effective timestamp, and stale/derived flags.
+2. The provenance and licensing/redistribution rights of the upstream observations used specifically for EGP. The API provider's own display grant does not automatically prove it has all upstream rights needed for that EGP observation.
+3. Whether internal caching for this exact product-display use is permitted, retention limits, and whether a linked credit adjacent to the converted product price satisfies the provider's requirement.
+4. Whether any EGP quote is a direct observation or derived cross; do not silently use a derived quote where the architecture requires a direct source.
+5. Whether the provider's current Free-plan limits and terms remain stable enough for the zero-cost operating policy.
+
+Runtime policy entry added:
+- `exchangerate_dev_free` — `blocked`
+- reason: `egp_upstream_provenance_and_cache_terms_unconfirmed`
+- pinned API origin: `api.exchangerate.dev`
+
+The candidate is included in the exhaustive blocked-provider regression test. No API request, key creation, cache, scheduled job, provider adapter, customer price conversion, or public attribution UI was activated. The user-facing display remains original merchant price only.
+
+Evidence reviewed:
+- Documentation: https://exchangerate.dev/docs
+- API reference and metadata: https://exchangerate.dev/docs/api-reference
+- Free-plan pricing and commercial-use terms: https://exchangerate.dev/pricing
+- Terms of Service (effective 2026-10-08; revised 2026-10-18): https://exchangerate.dev/terms
+- Methodology: https://exchangerate.dev/methodology
+- Public Arabic conversion page listing EGP: https://exchangerate.dev/ar/convert
