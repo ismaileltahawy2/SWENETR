@@ -935,3 +935,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added tests for transport/origin controls, response-size and encoding limits, parser failure, stale data, and mandatory trusted timestamps/threshold. The adapter has no database or cache dependency and is not connected to product/order/runtime display.
 - Exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/ef37a84c-f649-4d16-8efa-70c35a7bb9de/job/fab01953-4378-4268-84b4-75c4ef399037.
 - Owner freshness threshold and weekend/holiday policy remain open. No FX conversion is served and no financial ledger is touched.
+
+
+## 2026-11-08 — CBE rate-side direction encoded
+
+- Added a pure display-only selector for the previously approved rate-side direction: foreign currency→EGP selects the CBE bank-buy rate; EGP→foreign currency selects the bank-sell rate. The helper preserves quote denomination (including JPY per 100 units) and does not calculate or settle an amount.
+- Added tests for both directions and quote units. Foreign-to-foreign cross rates remain out of scope.
+- Exact code/test head `f2c4ab8626266bc987ed8d5a93d410ecabd53617`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/93b15851-e0be-4a4c-ac2b-4430b9d23d64/job/d25aa110-4595-4b62-8322-4a4d549b2120.
