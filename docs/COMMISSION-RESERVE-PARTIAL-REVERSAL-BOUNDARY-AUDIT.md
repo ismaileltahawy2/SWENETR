@@ -57,3 +57,10 @@ Therefore:
 ## Verification limits
 
 This was a static review of migration SQL and the existing Bun SQLite fixture. No test command was executed in this audit. No production schema, writer, source state, settlement, payout, reserve release, deployment, or money movement changed. CircleCI exact-head status for the reviewed head is tracked separately; success does not turn this static audit into hosted Cloudflare D1 evidence.
+
+
+## Disposable minor-unit SQL prototype
+
+Added `tests/commission-reserve-partial-reversal-sqlite-prototype.test.ts`. It uses a deliberately synthetic reserve-shaped source table; it does not alter or extend production `commission_reserves`. The fixture tests exact minor-unit source caps, per-source isolation, source currency/precision/version matching, reserved-state gating, safe-integer bounds, same-key duplicate suppression and changed-payload conflict, both REPLACE collision dimensions, append-only facts, and transaction rollback after a later audit failure.
+
+The direct-SQL duplicate attempt is rejected by the unique constraint even when its payload is identical. That proves no duplicate row is appended; it does **not** implement the API contract that an exact retry returns the original persisted result. The prototype also does not simulate post-commit acknowledgement loss, Worker authorization, or hosted Cloudflare D1 concurrency. Those remain separate gates.
