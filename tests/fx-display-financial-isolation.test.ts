@@ -54,6 +54,23 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(api.split("addCbeIndicativeDisplayPrices").length - 1).toBe(2);
   });
 
+
+  test("keeps the merchant-listed price primary and labels the CBE amount as secondary and indicative", () => {
+    const home = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+    const priceStart = home.indexOf('<div className="sw-product-price-stack">');
+    const priceEnd = home.indexOf("</div>", priceStart);
+    expect(priceStart).toBeGreaterThanOrEqual(0);
+    expect(priceEnd).toBeGreaterThan(priceStart);
+    const priceBlock = home.slice(priceStart, priceEnd);
+    expect(priceBlock.indexOf("listedPriceMinor(product.price_minor)"))
+      .toBeGreaterThanOrEqual(0);
+    expect(priceBlock.indexOf("display_price_minor"))
+      .toBeGreaterThan(priceBlock.indexOf("listedPriceMinor(product.price_minor)"));
+    expect(priceBlock.includes("CBE Sell-side indicative")).toBe(true);
+    expect(priceBlock.includes("product.display_rate_date")).toBe(true);
+    expect(priceBlock.includes("cbe-exchange-rates")).toBe(true);
+  });
+
   test("financial handlers, writers and settlement planners do not import display-only FX modules", () => {
     const forbidden = [
       "fx-display-provider-contract",
