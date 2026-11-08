@@ -2348,3 +2348,18 @@ Read the six relevant test files on this branch. Existing tests prove important 
 **Required test groups for the eventual proposal:** (A) registry artifact/release validation and activation authorization; (B) product/order tuple creation, atomic CAS, immutability and retry; (C) fulfillment/allocation/child propagation with injected failure and lost-ack readback; (D) per-table direct-SQL mismatch/mutation guards; (E) FX source/target release binding and replay conflicts; (F) TAHAWY claim/reversal exact tuple comparison; (G) legacy NULL preservation and unknown-provenance read behavior; (H) full D1 Worker transaction tests in addition to SQLite fixture tests.
 
 No tests were modified or executed in this pass. The exact-head CircleCI check is recorded separately; it must not be interpreted as running any new tuple-specific tests because this commit changes documentation only.
+
+
+## 2026-11-08 — additional TAHAWY, FX, and commission helper review
+
+Additional exact-head source review found three further contract boundaries:
+
+1. **TAHAWY aggregation remains currency+digits scoped, not release scoped.** `TahawyCurrencyContextEntry` and `summarizeTahawyAggregationByCurrencyContext` group by `source_currency:source_minor_digits`. This correctly prevents mixing unlike currently-known contexts, but two records with the same code/digits and different future definition releases would still be merged. Extend the context key and returned summary with the immutable source definition-release ID only after the registry gate is approved. Legacy entries with unknown release must remain isolated/unknown, never silently grouped with a current release.
+
+2. **TAHAWY FX arithmetic accepts digits but no definition identity.** `ConvertTahawyInput` accepts source/target currency, source/target digits, and a scaled rate. It is pure arithmetic and does not persist or authorize settlement; nevertheless callers cannot prove the source and target exponent definitions used by the quote. The persisted quote/conversion evidence must bind both currency-definition releases, and the arithmetic/writer boundary must reject missing or conflicting provenance for new eligible records. Preserve exact fractional remainder behavior; do not replace it with rounded whole-unit-only conversion.
+
+3. **Commission helper contains historical and current rate surfaces.** `commission-allocation.ts` retains deprecated 1% / 50-40-10 compatibility arithmetic while exposing the current 250bp fee constants. The helper's historical allocation result type and rule version are not proof that the live order writer uses the current owner-approved 2.5% distribution or the full 50/20/20/10 split. Keep rate-version provenance distinct from currency-definition provenance, and audit the exact order/fulfillment writer and migration constraints before changing this helper. Do not rewrite historical rows or reinterpret the deprecated compatibility function.
+
+**TAHAWY acceptance extension:** include same currency + same digits + different release IDs as a rejected cross-context aggregation case; include source/target release mismatch and absent-release tests for TAHAWY FX quote replay; verify legacy unknown-release balances remain separately visible and are not converted/combined by implicit current metadata.
+
+This pass is source inspection and documentation only. No arithmetic helper, writer, migration, ledger, balance, or test was changed or executed.
