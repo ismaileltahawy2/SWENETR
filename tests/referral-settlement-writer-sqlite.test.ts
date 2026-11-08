@@ -132,6 +132,38 @@ test("settles an unattributed held reserve atomically to private Budget Surplus 
   }
 });
 
+test("concurrent same-allocation settlement attempts commit one conserved destination set", async () => {
+  const sqlite = createDatabase();
+  try {
+    const db = createD1Adapter(sqlite);
+    const results = await Promise.all([
+      settleHeldReferralReserve(db, actor, allocationId),
+      settleHeldReferralReserve(db, actor, allocationId),
+    ]);
+
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect(results.filter((result) => result.ok && result.repeated)).toHaveLength(1);
+    expect(results.filter((result) => result.ok && !result.repeated)).toHaveLength(1);
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ count: 2 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral'",
+    ).get(allocationId)).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    expect(sqlite.query(
+      "SELECT status FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ status: "committed" });
+  } finally {
+    sqlite.close();
+  }
+});
+
 test("rolls back every settlement fact when the final audit insert fails, then permits exact retry", async () => {
   const sqlite = createDatabase();
   try {
