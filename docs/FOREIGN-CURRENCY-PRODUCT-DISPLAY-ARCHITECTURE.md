@@ -517,3 +517,28 @@ A second pass found public documentation inconsistencies that reinforce the bloc
 For implementation planning, use the stricter current English Free-plan figures (5,000/month, 10/minute) provisionally, but do not rely on either page's currency count as proof of EGP API availability. Require an actual EGP/USD API response and provider-written confirmation of EGP upstream provenance/rights and display-cache conditions before changing the runtime source policy. No public request or account/key registration was performed.
 
 The provider quote contract now requires explicit observation provenance: `dataClass` (official reference, live indicative, daily reference, or market daily), `isDerived`, `isStale`, and `marketSession`. The current display resolver accepts only non-stale, non-derived quotes and carries those provenance fields into its result. This prevents a provider's fallback/cross calculation or closed-market stale value from being presented as a direct fresh quote without an explicit future architecture change. These fields do not affect financial pricing.
+
+
+## 2026-11-08 — Fawaz exchange-api CC0 snapshot: upstream rights blocker
+
+The repository fawazahmed0/exchange-api was inspected directly through its GitHub source, including LICENSE, README, currscript.js, package.json, and .github/workflows/run.yml. Its repository LICENSE is CC0 1.0, which is broad for rights held by the affirmer, but section 4(c) expressly disclaims responsibility for clearing rights held by other persons and obtaining third-party permissions. The npm package metadata currently reports License: none, so the published artifact's own licensing metadata is not identical to the repository's CC0 declaration.
+
+The critical issue is upstream provenance. The build workflow consumes secret inputs CURRLINK, CURRLINK2, CURRLINK3, CURRLINK3KEY, and CRYPTOLINK. The source script fetches a primary currency feed, a second feed by browser interception, and a crypto feed; it parses source values through JavaScript floating-point numbers, combines them, and generates daily cross-rates. The exact source URLs are not published in the repository. In public issue #36, the maintainer stated that the service previously scraped Google/Bing and then switched to a stable paid API whose name is withheld because the URL contains API keys. In issue #147, an auditor asked for the rates' origin and the maintainer directed them to issue #36; no upstream provider identity or licence grant was disclosed.
+
+Consequences for SWENETR:
+- The repository's CC0 declaration cannot be treated as proof that the maintainer owns or can sublicense the upstream source observations.
+- No direct evidence was found that the hidden paid provider authorizes redistribution or commercial product display of its data through this generated snapshot.
+- The build script uses floating-point parsing/normalization, so it is not a suitable exact-decimal source for the current BigInt quote contract without an independent lossless source-token path.
+- The data is described as daily updated and does not carry per-pair effective-time/source/freshness metadata in the published API schema. It cannot meet a stronger provenance/freshness requirement merely because the files are dated.
+
+**Disposition: blocked.** Added runtime policy candidate `fawaz_exchange_api_cc0` with reason `upstream_rate_data_license_and_provenance_unknown`. Its documented origins are pinned in the quote validator to jsDelivr and the Cloudflare fallback (`latest` or ISO-date subdomain), with tests rejecting arbitrary lookalike subdomains. The policy still rejects it before any adapter network call.
+
+Evidence:
+- Repository and CC0 licence: https://github.com/fawazahmed0/exchange-api
+- Build script: https://github.com/fawazahmed0/exchange-api/blob/main/currscript.js
+- Daily publication workflow: https://github.com/fawazahmed0/exchange-api/blob/main/.github/workflows/run.yml
+- Maintainer's upstream-source explanation: https://github.com/fawazahmed0/exchange-api/issues/36
+- Auditor provenance question and maintainer referral: https://github.com/fawazahmed0/exchange-api/issues/147
+- Published package metadata: https://www.npmjs.com/package/@fawazahmed0/currency-api
+
+No API request, key, scraping, data ingestion, cache, or customer conversion was activated.
