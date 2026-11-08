@@ -876,3 +876,19 @@ Confirmed safeguards:
 Regression test added in `tests/referral-v3-tahawy-only-settlement.test.ts`: after an exact cashless claim and valid compensating reversal, a second reversal for the same claim is rejected and the ledger still contains exactly one reversal.
 
 Verification: CircleCI `ci/circleci: verify` passed on `ee7a5da988cd24e9cd1fc69223fd8dcf77152a9d`. The new duplicate-reversal assertion is included in that exact-head CI run. This remains repository CI evidence, not hosted independent-client D1 concurrency evidence. No source entitlement, claim, hold, reserve, payout, or wallet balance was changed by this review; no live-currency movement, issuance, merge, or deployment occurred.
+
+
+### 2026-11-08 — reserve terminal-transition and V3 lock audit
+
+Reviewed the reserve status guards (migrations 0014–0017, 0029, 0040–0041), legacy V2 reclassification (0122–0123), V3 settlement ledger (0167–0168), and TAHAWY claim locks (0172–0173).
+
+Findings:
+- New commission reserves must be inserted as `reserved`; the schema does not authorize direct insertion as released or reversed.
+- Migration 0029 deliberately rejects every transition into `reversed` until a reviewed reversal/reconciliation workflow exists. The repository currently has no authorized reserve-reversal writer; this is an intentional fail-closed boundary, not a missing payout path to work around.
+- Terminal `released`/`reversed` reserve states cannot be reopened (0014). Migration 0040 repeats the same trigger name with `IF NOT EXISTS`, so it does not replace the earlier definition; the earlier definition is stricter because it protects both terminal states. This is migration redundancy, not a weakened guard.
+- V2 reserve reclassification is append-only and can commit only when the full reserve is exactly conserved into held reward/surplus destinations. It does not release the reserve.
+- V3 enrollment prevents legacy V2 reclassification and locks any update/delete of the enrolled referral reserve. It allows at most one exact, positive, `held_for_review`, `reserved` referral reserve for the enrolled allocation.
+- V3 mixed-unit settlement requires the exact reserve to remain `reserved`; TAHAWY aggregation claims recheck its identity and amount against immutable source pools. After a claim, migration 0173 blocks reserve status/fact changes and deletion. TAHAWY-only settlements use their independent TAHAWY hold and do not fabricate a cash reserve.
+- No reviewed workflow currently moves a commission reserve to `released`; no payout writer was found in the reviewed V3 orchestration. Reserve release/reversal therefore remains deliberately unavailable.
+
+Disposition: no code change is warranted in this pass. Enabling a terminal reserve transition would require a separately reviewed compensating/reconciliation design and dedicated authorization; do not weaken the existing triggers or manually update reserve rows. CI success does not establish hosted D1 concurrency or production migration state.
