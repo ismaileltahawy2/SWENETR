@@ -9,6 +9,7 @@ const schema = `
 
   CREATE TABLE reserve_sources (
     id TEXT PRIMARY KEY,
+    bucket_key TEXT NOT NULL CHECK (bucket_key = 'referral'),
     amount_minor INTEGER NOT NULL CHECK (
       typeof(amount_minor) = 'integer'
       AND amount_minor > 0
@@ -121,9 +122,9 @@ function seedReserve(
 ) {
   db.query(`
     INSERT INTO reserve_sources (
-      id, amount_minor, consumed_minor, pending_minor, currency, source_minor_digits,
+      id, bucket_key, amount_minor, consumed_minor, pending_minor, currency, source_minor_digits,
       currency_definition_version, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, 'referral', ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
     amountMinor,
