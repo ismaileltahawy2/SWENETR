@@ -73,3 +73,6 @@ The synthetic fixture now distinguishes gross reserve amount from already consum
 `gross amount - consumed amount - pending amount`
 
 New cases verify a partly consumed/pending source can only reverse its remaining net amount, a fully consumed or fully pending source rejects any new reversal, and consumed plus pending cannot exceed gross. These cases close a gap in the earlier prototype: a gross-only cap could permit double compensation after an existing settlement. The fixture still uses synthetic in-memory SQLite and does not replace the production 0123 balance contract or prove hosted D1 behavior.
+
+
+The synthetic source gross/consumed/pending snapshot is also immutable in the fixture. This prevents the test model itself from allowing a caller to rewrite consumption totals to manufacture additional reversal capacity.
