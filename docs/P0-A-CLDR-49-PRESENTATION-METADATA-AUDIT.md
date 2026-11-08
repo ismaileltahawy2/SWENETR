@@ -90,3 +90,11 @@ Added `src/lib/commerce/cbe-egp-display-amount.ts` and focused tests. The helper
 The helper is deliberately one-directional because current product creation/order support is EGP-only. It does not implement foreign→EGP original-price precision, foreign-to-foreign pairs, a source fetch, cache, quote persistence, account preference, UI rendering, or any database/financial writer. The target digit count is validated structurally but not authorized by this helper; CLDR 49 remains an unelected presentation candidate and must be separately approved before a caller supplies its digits.
 
 Tests cover direct Sell-side arithmetic, JPY-100 denomination, half-up rounding, zero input, mismatched/identity targets, malformed rate scale, invalid precision, and invalid quote denomination. This is a pure display primitive only; it does not activate converted prices or lift EGP-only commerce gates.
+
+## 2026-11-08 — Owner approval and bounded resolver implementation
+
+The owner approved CLDR 49 only for presentation formatting, with SIX/ISO 4217 remaining the financial/accounting precision authority, and the CBE display quote scope fixed to the exact 18 direct CBE currencies.
+
+The repository now contains a narrow 18-entry presentation resolver pinned to JSON blob `3f66e0733c578ddea370fdcd2829263f31b40dfc`. It uses normal `_digits` only; no cash digits or cash rounding. The CLDR-bound CBE display amount wrapper resolves precision internally and does not accept caller-supplied digits. Unsupported codes fail closed.
+
+This implementation is not a financial precision registry, does not import the full CLDR dataset, and is not connected to a customer-facing preference, API, cache, product route or checkout. SIX-based financial precision and all EGP-only commerce/commission/ledger guards remain unchanged. Exact-head CI verification is pending.
