@@ -541,3 +541,14 @@ Evidence:
 - CBE bank page: https://www.fexant.com/bank/CBE
 - CBE USD/EGP history: https://www.fexant.com/currency-pair/CBE/USD-EGP
 - Help Center: https://www.fexant.com/support
+
+
+## 2026-11-08 — Apply the user's owner-approved CBE display-only decision
+
+The prior user decision was retrieved and applied to the runtime policy: treat CBE's public government-published data as available for SWENETR's limited indicative product-price display without waiting for separate written permission. This is an owner-accepted operational risk assumption, **not** a legal conclusion or proof that CBE grants a commercial redistribution licence. The permitted scope is only an indicative secondary price display; it does not authorize transaction pricing, binding quotes, orders, financial records, commissions, ledgers, reserves, wallets, settlement, or payouts.
+
+The CBE official source policy is now the sole approved source (`cbe_official_page`, reason `owner_accepted_limited_indicative_display_risk`). Its existing CBE parser/provider and display quote/result path may be used for a direct EGP→foreign indicative display, using the already-established CBE Sell side and CLDR-49 target precision. All other nine reviewed provider candidates remain blocked.
+
+**Explicit storage constraint from the same decision:** no caching and no persistent storage of CBE rate snapshots. A future customer display request must fetch one CBE observation for that request, validate its publication date and source evidence, compute the display amount in memory, return the result, and discard the observation. Do not add D1/KV/R2 storage, Cache API, edge cache, in-memory cross-request cache, scheduled ingestion, or rate snapshot tables unless the user separately authorizes that change. Avoid repeated fetches within one page load: one observation should serve all eligible EGP products in that response.
+
+Current implementation status: source policy and pure display-result boundary now reflect the owner decision, and tests again verify CBE USD Sell-side and JPY-per-100 result composition. The product listing/API is **not yet wired** to fetch CBE or return converted prices. No customer-facing converted amount is currently rendered, and no cache/storage was introduced. Before wiring the page, add a server-only authenticated customer read path that fetches CBE once per request, returns optional display amounts only for the saved preference and eligible EGP products, and always falls back to the original merchant-listed price if the fetch/validation/target pair fails. Keep the CBE API key-free direct page reader as it is; do not introduce an aggregator key for this approved CBE path.
