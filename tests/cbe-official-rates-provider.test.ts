@@ -53,7 +53,7 @@ function providerInput(
       expect(String(url)).toBe(CBE_OFFICIAL_RATES_URL);
       expect(init?.method).toBe("GET");
       expect((init?.headers as Record<string, string>).accept).toBe("text/html");
-      expect(init?.redirect).toBe("follow");
+      expect(init?.redirect).toBe("manual");
       return response;
     },
   };
@@ -91,18 +91,57 @@ describe("fetchCbeOfficialRates", () => {
     expect("db" in result).toBe(false);
   });
 
-  test("allows same-host HTTPS redirects but rejects a foreign final origin", async () => {
-    const redirected = makeResponse(fixture, {
-      url: "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates?source=redirect",
-      redirected: true,
+  test("follows only same-origin HTTPS redirects after validating the Location", async () => {
+    const target = "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates/current";
+    const calls: string[] = [];
+    const result = await fetchCbeOfficialRates({
+      ...BASE_INPUT,
+      fetcher: async (url, init) => {
+        calls.push(String(url));
+        expect(init?.redirect).toBe("manual");
+        if (calls.length === 1) {
+          return new Response(null, {
+            status: 302,
+            headers: { location: target },
+          });
+        }
+        return makeResponse(fixture, { url: target });
+      },
     });
-    expect((await fetchCbeOfficialRates(providerInput(redirected).input)).redirected).toBe(true);
+    expect(calls).toEqual([CBE_OFFICIAL_RATES_URL, target]);
+    expect(result.redirected).toBe(true);
+  });
+
+  test("rejects an off-origin redirect before making a request to that origin", async () => {
+    let calls = 0;
+    await expect(fetchCbeOfficialRates({
+      ...BASE_INPUT,
+      fetcher: async () => {
+        calls += 1;
+        return new Response(null, {
+          status: 302,
+          headers: { location: "https://rates.example.invalid/cbe" },
+        });
+      },
+    })).rejects.toMatchObject({ code: "unexpected_origin" });
+    expect(calls).toBe(1);
+  });
+
+  test("rejects foreign final origins, non-HTTPS URLs, credentials, and nonstandard ports", async () => {
     await expectProviderError(
       makeResponse(fixture, { url: "https://rates.example.invalid/cbe" }),
       "unexpected_origin",
     );
     await expectProviderError(
       makeResponse(fixture, { url: "http://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates" }),
+      "unexpected_origin",
+    );
+    await expectProviderError(
+      makeResponse(fixture, { url: "https://user:pass@www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates" }),
+      "unexpected_origin",
+    );
+    await expectProviderError(
+      makeResponse(fixture, { url: "https://www.cbe.org.eg:8443/en/economic-research/statistics/cbe-exchange-rates" }),
       "unexpected_origin",
     );
   });
