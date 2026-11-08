@@ -2170,6 +2170,38 @@ INSERT INTO orders (
   'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
   'commission-split-v2-50-20-20-10',25,25,0,1025,1000
 );
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-customer-v3-cashless','RPC V3 Cashless Customer','rpc-customer-v3-cashless@example.invalid','unused','unused','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-referrer-v3-cashless','RPC V3 Cashless Referrer','rpc-referrer-v3-cashless@example.invalid','unused','unused','customer');
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-referrer-v3-cashless','rpc-referrer-v3-cashless',datetime('now','+1 day'));
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-v3-cashless','rpc-merchant-a','RPC V3 cashless precision fixture',1,'EGP',4,'active');
+INSERT INTO referral_tree_edges (
+  id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,
+  rule_version,verified_at,parent_role_at_creation,child_role_at_creation
+) VALUES (
+  'rpc-v3-cashless-referral-edge','rpc-referrer-v3-cashless','rpc-customer-v3-cashless',
+  'RPC-V3-CASHLESS-TEST-CODE','verified','{"source":"isolated_worker_rpc_cashless_test"}',
+  'registration-tree-v2-parent-double-child',datetime('now'),'customer','customer'
+);
+INSERT INTO orders (
+  id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+  quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+  customer_user_id,referral_tree_rule_version,commission_snapshot_required,
+  commission_policy_version,commission_transaction_kind,commission_rate_rule_version,
+  commission_rate_basis_points,commission_payer_rule_version,commission_payer,
+  commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+  seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+) VALUES (
+  'rpc-order-v3-cashless','rpc-product-v3-cashless','rpc-merchant-a','RPC V3 Cashless Customer',
+  '01000000079','Local cashless TAHAWY test',1,1,1,1,'EGP','accepted','pending',
+  'rpc-customer-v3-cashless','registration-tree-v2-parent-double-child',1,
+  'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+  'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+  'commission-split-v2-50-20-20-10',0,0,0,1,1
+);
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", v3SeedSqlPath]);
 
