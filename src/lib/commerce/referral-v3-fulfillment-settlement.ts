@@ -54,7 +54,7 @@ export async function prepareReferralV3FulfillmentSettlement(
   orderId: string,
   allocationId: string,
 ): Promise<
-  | { ok: true; repeated: boolean; evidenceRepeated: boolean; lineCount: number; transferCount: number }
+  | { ok: true; settlementId: string; repeated: boolean; evidenceRepeated: boolean; lineCount: number; transferCount: number }
   | { ok: false; reason: "settlement_unverified" }
 > {
   try {
@@ -157,6 +157,7 @@ export async function prepareReferralV3FulfillmentSettlement(
       return cashlessSettlement.ok
         ? {
             ok: true,
+            settlementId: cashlessSettlement.settlementId,
             repeated: cashlessSettlement.repeated,
             evidenceRepeated: evidenceWrite.repeated,
             lineCount: cashlessSettlement.lineCount,
@@ -186,6 +187,7 @@ export async function prepareReferralV3FulfillmentSettlement(
     return settlement.ok
       ? {
           ok: true,
+          settlementId: payload.settlement.id,
           repeated: settlement.repeated,
           evidenceRepeated: evidenceWrite.repeated,
           lineCount: settlement.lineCount,
