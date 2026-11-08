@@ -360,3 +360,16 @@ This layer persists preference only. It does not fetch CBE data, render converte
 
 
 **Verification completed — 2026-11-08:** CircleCI passed on exact implementation head `f47415c45bc10a0fde230fd897632b1cdca700eb` (`https://app.circleci.com/workflow/b06433bc-9b19-407a-918c-b019e6d5af35/job/92748ea3-6eeb-41b5-b08f-9726e6b58438`). The configured branch verification includes full tests, D1 migration smoke test, Worker build, server-function transport verification, runtime currency-precision checks, HTTP/RPC security checks and production build. This does not authorize CBE source reuse or activate live converted-price rendering.
+
+## 2026-11-08 — CBE commercial-reuse rights gate reviewed
+
+A targeted review of the official CBE website disclaimer found that CBE claims copyright over website text, graphics and information. Its stated permitted uses describe printing/downloading for personal use, short extracts for personal use, and hyperlinks; where information is distributed or reproduced, CBE must be cited, the information must remain accurate, and transformations (including calculated average rates) must be disclosed. The disclaimer ends with “All rights reserved 2026”. This is not an affirmative commercial redistribution/API license for a commercial marketplace.
+
+The public AllRatesToday CBE mirror is not a substitute for permission: the surfaced dataset metadata identifies the data license as CC BY-NC 4.0 (non-commercial), even though the repository's SDK code is MIT. Code license and underlying rate-data license are separate. Do not use that mirrored dataset/API for SWENETR commercial customer display without a separate commercial grant.
+
+**Gate decision for implementation:** keep the CBE parser/provider and pure calculation tests as isolated research/test primitives only. Do not connect the live provider to customer requests, scheduled ingestion, shared cache, storefront rendering, or any production endpoint until written commercial reuse permission is obtained from CBE or a different source provides an explicit commercial license. The customer preference may be saved, but the storefront must continue to show the merchant-listed price only. This is a rights-risk engineering gate, not a legal opinion.
+
+Sources reviewed:
+- CBE disclaimer: https://www.cbe.org.eg/en/disclaimer
+- AllRatesToday CBE API/data description: https://allratestoday.com/central-bank-rates-api/cbe
+- AllRatesToday dataset license metadata: https://huggingface.co/datasets/AllRatesToday/central-bank-exchange-rates
