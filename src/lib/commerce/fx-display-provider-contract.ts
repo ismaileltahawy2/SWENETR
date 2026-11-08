@@ -75,6 +75,33 @@ function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolea
 }
 
 /**
+ * Pure quote-shape validation. This does not approve a source commercially;
+ * callers must still pass the source-policy gate before any provider fetch.
+ */
+export function validateFxDisplayProviderQuote(input: {
+  quote: FxDisplayProviderQuote | null;
+  expectedSourceId: FxDisplaySourceId;
+  expectedTargetCurrency: string;
+  nowMs: number;
+  maxAgeMs: number;
+}): boolean {
+  const quote = input?.quote;
+  if (!quote || quote.sourceId !== input.expectedSourceId
+    || quote.targetCurrency !== input.expectedTargetCurrency
+    || typeof quote.sourceName !== "string" || quote.sourceName.trim() === ""
+    || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl, quote.sourceId)
+    || typeof quote.rateNumerator !== "bigint" || quote.rateNumerator <= 0n
+    || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) return false;
+  return isFxDisplayQuoteTimestampPairValid({
+    publishedAt: quote.publishedAt,
+    retrievedAt: quote.retrievedAt,
+    sourceId: quote.sourceId,
+    nowMs: input.nowMs,
+    maxAgeMs: input.maxAgeMs,
+  });
+}
+
+/**
  * Resolves a read-only indicative amount. Commercial source approval is checked
  * before invoking the adapter, so blocked providers cannot make network calls.
  * This contract is not imported by financial writers and never persists a quote.
@@ -98,18 +125,10 @@ export async function fetchApprovedFxDisplayQuote(
     targetCurrency: request.targetCurrency,
     signal: request.signal,
   });
-  if (!quote || quote.sourceId !== request.adapter.sourceId
-    || quote.targetCurrency !== request.targetCurrency
-    || typeof quote.sourceName !== "string" || quote.sourceName.trim() === ""
-    || typeof quote.sourceUrl !== "string" || !validHttpsSourceUrl(quote.sourceUrl, quote.sourceId)
-    || typeof quote.rateNumerator !== "bigint" || quote.rateNumerator <= 0n
-    || typeof quote.rateDenominator !== "bigint" || quote.rateDenominator <= 0n) {
-    return null;
-  }
-  if (!isFxDisplayQuoteTimestampPairValid({
-    publishedAt: quote.publishedAt,
-    retrievedAt: quote.retrievedAt,
-    sourceId: quote.sourceId,
+  if (!validateFxDisplayProviderQuote({
+    quote,
+    expectedSourceId: request.adapter.sourceId,
+    expectedTargetCurrency: request.targetCurrency,
     nowMs: request.nowMs,
     maxAgeMs: request.maxAgeMs,
   })) return null;
