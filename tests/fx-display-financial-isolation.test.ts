@@ -74,6 +74,26 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(priceBlock.includes("cbe-exchange-rates")).toBe(true);
   });
 
+
+  test("keeps checkout preview and order payload bound to the original merchant price and product ID", () => {
+    const home = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+    expect(home.includes("calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity)"))
+      .toBe(true);
+    const orderStart = home.indexOf("const result = await placeOrder({");
+    const orderEnd = home.indexOf("if (result.ok)", orderStart);
+    expect(orderStart).toBeGreaterThanOrEqual(0);
+    expect(orderEnd).toBeGreaterThan(orderStart);
+    const payload = home.slice(orderStart, orderEnd);
+    expect(payload.includes("productId: selectedProduct.id")).toBe(true);
+    expect(payload.includes("display_price_minor")).toBe(false);
+    expect(payload.includes("display_currency")).toBe(false);
+    const modalStart = home.indexOf('<div className="sw-modal-product">');
+    const modalEnd = home.indexOf("</div>", modalStart);
+    const modal = home.slice(modalStart, modalEnd);
+    expect(modal.includes("selectedProduct.price_minor")).toBe(true);
+    expect(modal.includes("display_price_minor")).toBe(false);
+  });
+
   test("financial handlers, writers and settlement planners do not import display-only FX modules", () => {
     const forbidden = [
       "fx-display-provider-contract",
