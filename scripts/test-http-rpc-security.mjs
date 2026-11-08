@@ -79,14 +79,15 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false, d1BatchFaultRequestId } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
     accept: "application/json",
   };
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
-  if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = "commit-then-throw";
+  if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = typeof d1BatchFault === "string" ? d1BatchFault : "commit-then-throw";
+  if (d1BatchFaultRequestId) headers["x-swenetr-test-request-id"] = d1BatchFaultRequestId;
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
@@ -240,6 +241,10 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-ack-loss','rpc-product-fulfill','rpc-merchant-a','RPC Ack Loss Customer','01000000999','Local Worker integration test',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-settlement-ack-loss','rpc-product-fulfill','rpc-merchant-a','RPC Settlement Ack Loss Customer','01000000998','Local Worker integration test',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -645,7 +650,46 @@ VALUES
     if (afterReplay !== beforeReplay) {
       throw new Error("Replay changed the recovered allocation, TAHAWY, referral settlement, or held reward evidence: before=" + beforeReplay + " after=" + afterReplay);
     }
-    console.log("[http-rpc-security] real D1 batch commit-then-throw recovered and replayed without duplicate allocation or TAHAWY rows; referral rewards remain held.");
+    console.log("[http-rpc-security] real D1 fulfillment-batch commit-then-throw recovered and replayed without duplicate allocation or TAHAWY rows; referral rewards remain held.");
+
+    // Target the second D1 batch in one request: fulfillment commits first,
+    // then the referral-settlement writer commits and loses its acknowledgement.
+    const settlementFault = await postServerFunction(id, {
+      orderId: "rpc-order-settlement-ack-loss",
+      status: "fulfilled",
+    }, {
+      cookie: "swenetr_session=rpc-session-merchant-a",
+      d1BatchFault: "commit-then-throw-at:2",
+      d1BatchFaultRequestId: "rpc-settlement-writer-ack-loss",
+    });
+    if (settlementFault.response.status >= 500 || settlementFault.okValue?.s !== 2) {
+      throw new Error("Referral-settlement writer second-batch commit-then-throw recovery failed: " + settlementFault.body.slice(0, 1200));
+    }
+    if (!logStream.join("").includes("SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND")) {
+      throw new Error("The Worker did not confirm the second-batch post-commit D1 acknowledgement fault.");
+    }
+    const settlementIntegrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events e JOIN commission_allocations a ON a.id=e.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')||'|'||(SELECT b.gross_minor||':'||b.consumed_minor||':'||b.pending_minor FROM commission_referral_reserve_balances b JOIN commission_reserves cr ON cr.id=b.reserve_id JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss' AND cr.bucket_key='referral')||'|'||((SELECT COALESCE(SUM(amount_minor),0) FROM referral_tree_rewards r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')+(SELECT COALESCE(SUM(amount_minor),0) FROM transaction_referral_rewards r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss')+(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-settlement-ack-loss' AND b.bucket_key='referral')) AS state;";
+    const readSettlementIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", settlementIntegrityQuery]);
+    const settlementBeforeReplay = readSettlementIntegrity().match(/fulfilled\\|1\\|1\\|1\\|(\\d+):(\\d+):(\\d+)\\|(\\d+)/);
+    if (!settlementBeforeReplay) {
+      throw new Error("Settlement-writer lost-ack readback did not show one fulfilled allocation, one committed settlement/audit, and complete reserve conservation: " + readSettlementIntegrity());
+    }
+    const [, grossText, consumedText, pendingText, accountedText] = settlementBeforeReplay;
+    if (Number(grossText) !== Number(consumedText) || Number(pendingText) !== 0 || Number(grossText) !== Number(accountedText)) {
+      throw new Error("Settlement-writer lost-ack readback violated gross/consumed/pending or destination conservation: " + settlementBeforeReplay[0]);
+    }
+    const settlementReplay = await postServerFunction(id, {
+      orderId: "rpc-order-settlement-ack-loss",
+      status: "fulfilled",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (settlementReplay.response.status >= 500 || settlementReplay.okValue?.s !== 2) {
+      throw new Error("Referral-settlement writer replay after lost acknowledgement failed: " + settlementReplay.body.slice(0, 1000));
+    }
+    const settlementAfterReplay = readSettlementIntegrity().match(/fulfilled\\|1\\|1\\|1\\|(\\d+):(\\d+):(\\d+)\\|(\\d+)/);
+    if (!settlementAfterReplay || settlementAfterReplay[0] !== settlementBeforeReplay[0]) {
+      throw new Error("Settlement replay duplicated or changed the committed reserve/destination evidence: before=" + settlementBeforeReplay?.[0] + " after=" + settlementAfterReplay?.[0]);
+    }
+    console.log("[http-rpc-security] referral-settlement writer's own local D1 batch commit-then-throw recovered by full readback; same-order replay preserved one conserved settlement.");
   }
 
     // Drop the caller-facing response after the Worker has committed fulfillment.
