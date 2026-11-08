@@ -4657,3 +4657,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Replaced automatic redirects with manual Location validation; only same-origin HTTPS CBE redirects are followed.
 - [x] Rejects off-host, non-HTTPS, credential-bearing, nonstandard-port, and over-limit redirect paths before making the next request.
 - [x] CircleCI passed on exact code/test head `9b281885ea36fd37b633be41175808e5e4980b56`.
+
+
+### CBE redirect-chain boundary regressions — 2026-11-08
+
+- [x] Added deterministic coverage for relative same-origin `Location` resolution against the current request URL.
+- [x] Added a redirect-limit regression proving the provider stops after four redirect responses and does not issue a fifth request (configured maximum: three followed redirects).
+- [ ] CircleCI `ci/circleci: verify` is pending for test commit `27198371a3f988efa06c20f8dadc4cf8927ef041`; do not mark these tests verified until the exact run completes successfully.
+- [ ] The CBE freshness threshold/weekend/holiday policy remains unselected. Provider remains read-only and disconnected from product pricing, checkout, order snapshots, and financial ledgers.
