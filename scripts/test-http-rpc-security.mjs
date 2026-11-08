@@ -2424,12 +2424,16 @@ INSERT INTO orders (
     quantity: 5,
     idempotencyKey: "7f1b4c1a-0d55-4c7b-9f5a-1b2d3c4e5f60",
   };
-  const restockResult = await postServerFunction(
-    restockMerchantProductId, restockPayload,
-    { cookie: "swenetr_session=rpc-session-merchant-a" },
-  );
-  if (restockResult.response.status >= 500 || restockResult.okValue?.s !== 2) {
-    throw new Error("Owner merchant restock RPC failed: HTTP " + restockResult.response.status + " " + restockResult.body.slice(0, 1200));
+  const [restockResult, concurrentRestockReplay] = await Promise.all([
+    postServerFunction(restockMerchantProductId, restockPayload,
+      { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(restockMerchantProductId, restockPayload,
+      { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  for (const result of [restockResult, concurrentRestockReplay]) {
+    if (result.response.status >= 500 || result.okValue?.s !== 2) {
+      throw new Error("Concurrent exact owner-restock requests did not converge idempotently: HTTP " + result.response.status + " " + result.body.slice(0, 1200));
+    }
   }
   const restockReplay = await postServerFunction(
     restockMerchantProductId, restockPayload,
