@@ -2620,6 +2620,50 @@ VALUES
   }
   console.log("[http-rpc-security] disposable D1 enforces claim-scoped idempotency-key uniqueness: duplicate same-key attempts (same or changed payload) are rejected, while the same key is valid on a different claim. API replay behavior remains unimplemented/unproven.");
 
+  // Concurrent same-key inserts must leave exactly one immutable fact. This
+  // tests D1 uniqueness under two independent Wrangler processes, not API replay.
+  const sameKeyRaceSeed = [
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-same-key-race-claim','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-same-key-race-source','rpc-decimal-same-key-race-beneficiary',100,'1000','EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-same-key-race-claim','referral_tree_reward','rpc-decimal-same-key-race-source','rpc-decimal-same-key-race-beneficiary','1000','100','EGP');",
+  ].join("\\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sameKeyRaceSeed]);
+  const sameKeyRaceSql = [
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-a','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-b','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
+  ];
+  const sameKeyRaceInitial = await Promise.all(sameKeyRaceSql.map((sql) => runWranglerAsync(raceArgs(sql))));
+  const sameKeyRaceSettled = await Promise.all(sameKeyRaceInitial.map(async (result, index) =>
+    result.code !== 0 && isSqliteLock(result)
+      ? await runWranglerAsync(raceArgs(sameKeyRaceSql[index]))
+      : result
+  ));
+  const sameKeyRaceSuccesses = sameKeyRaceSettled.filter((result) => result.code === 0).length;
+  const sameKeyRaceConflicts = sameKeyRaceSettled.filter((result) =>
+    result.code !== 0 && /cannot be replaced|UNIQUE constraint failed/i.test(result.stderr + result.stdout)
+  ).length;
+  if (sameKeyRaceSuccesses !== 1 || sameKeyRaceConflicts !== 1) {
+    throw new Error("Concurrent same-key D1 inserts did not produce one persisted fact and one uniqueness conflict: " +
+      JSON.stringify(sameKeyRaceSettled.map((result) => ({ code: result.code, stdout: result.stdout.slice(-1000), stderr: result.stderr.slice(-1000) }))));
+  }
+  const sameKeyRaceReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id||'|'||amount_tahawy||'|'||idempotency_key FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!sameKeyRaceReadback.includes("rpc-decimal-same-key-race-a|50|same-key-race-stable") &&
+      !sameKeyRaceReadback.includes("rpc-decimal-same-key-race-b|50|same-key-race-stable")) {
+    throw new Error("Concurrent same-key D1 readback did not return exactly one expected immutable fact: " + sameKeyRaceReadback);
+  }
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-changed','rpc-decimal-same-key-race-claim','51','same-key-race-stable');",
+    "changed-payload reuse of a concurrently committed D1 idempotency key",
+    "test partial compensation facts cannot be replaced",
+  );
+  const sameKeyRaceFinal = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-same-key-race-claim') FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
+  if (!/1\\|50/.test(sameKeyRaceFinal)) {
+    throw new Error("Same-key D1 race or changed-payload conflict altered the single committed fact: " + sameKeyRaceFinal);
+  }
+  console.log("[http-rpc-security] disposable D1 same-key concurrent insert test persisted exactly one 50-unit row, rejected the competing duplicate and changed-payload reuse, and verified durable readback; API-level replay remains unimplemented.");
+
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
