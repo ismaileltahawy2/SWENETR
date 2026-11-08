@@ -988,3 +988,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact test commit `14f74ae7af7ad5419bd68804e1e9072ef690bf7d`: CircleCI `ci/circleci: verify` passed (workflow `99461643-1f91-4a2d-a726-0976bf27abcf`, job `c7828482-ebb8-43af-8285-7bb54066c7d3`).
 - Hosted D1 behavior and any live payout/release flow remain out of scope.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+## 2026-11-08 — Reserve reclassification idempotency replay guard
+
+- Added a SQLite regression for a repeated reserve-reclassification idempotency key carrying a changed row ID and destination ID.
+- The duplicate attempt is rejected, the original immutable reclassification remains the only row, and the reserve balance is unchanged at 4 gross / 0 consumed / 0 pending.
+- Test commit `e217349c673ee4b18456526b866931321d0225ee`: CircleCI `ci/circleci: verify` passed (workflow `bacb72e0-16fe-45ed-907b-f50d82a60c72`, job `f3677493-c5fd-457c-af44-509f4fd6979f`).
+- Execution-register update commit: `c15e317bda1f0184fc3489a156fc270a93a905f2`.
+- No Hosted D1 write, payout writer, or live financial release was enabled.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
