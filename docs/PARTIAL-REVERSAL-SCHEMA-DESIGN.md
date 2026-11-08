@@ -854,3 +854,12 @@ Migration 0072's legacy TAHAWY aggregation book permits one exact full reversal 
 - The next implementation gate is not a status-trigger relaxation. It is a source-family-specific append-only evidence writer with exact source provenance, bounded cumulative amounts, durable idempotency, direct SQL enforcement and Worker/D1 concurrency/rollback proof. Only after that should a separately versioned bridge define whether and when the complete compensation set can authorize a terminal source transition.
 
 No schema, runtime code, tests, source status, reversal row, payout, reserve release, deployment or merge changed in this review.
+
+
+## 2026-11-08 — legacy bridge test now retains production Association pair guard
+
+A focused read of `tests/tahawy-partial-compensation-legacy-bridge.test.ts` found that its test-only bridge replaced the real 0079 claim guards but loaded only migrations 0072 and 0079. Its Association test therefore allowed an exact TAHAWY partial-compensation total to reverse `association_reward_tahawy` while leaving the paired `association_pool_rewards` row held. That test setup did not model the production 0157 paired-projection freeze and could be misread as evidence that the Association bridge was complete.
+
+Corrected the harness to load real migration 0157 after the isolated bridge SQL and changed the Association test to assert that even an exactly compensated TAHAWY claim remains held while paired minor-unit reconciliation controls are absent; it also asserts the minor-unit projection remains held. This is a test-only correction; no production bridge or writer was added. Commit: `ef7a882ef449cb5472c4830b4a8a5ec6712f3f0d`.
+
+The exact-head CircleCI `ci/circleci: verify` status for that commit reports success. This verifies the configured pipeline's result only; the job log was not retrieved here. The test continues to use isolated test-only bridge SQL and must not be treated as production persistence evidence.
