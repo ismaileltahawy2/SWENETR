@@ -155,3 +155,21 @@ Two direct-SQL trigger regressions assert that each rejected insert leaves the o
 A SQLite-specific integrity edge was added to the prototype: `INSERT OR REPLACE` can delete a conflicting row as part of conflict resolution, so ordinary UPDATE/DELETE rejection alone is not a complete append-only test. The prototype now enables `PRAGMA recursive_triggers = ON` and verifies that a same-source/same-key replacement using a different row ID is rejected by the immutable-delete trigger, leaving the original row and amount intact.
 
 This is synthetic SQLite trigger coverage only. Production D1 schema must independently prove its supported conflict semantics and must not rely on this prototype pragma as a substitute for D1/Worker integration tests. No production schema, writer, or financial state changed. Test commit: `c3d3154f51bf8101fba4902cadb2f368e4a858ea`; exact-head CI pending.
+
+
+## 2026-11-08 — D1 REPLACE collisions by key and row identity
+
+The disposable D1/SQLite integration fixture now rejects both replacement routes independently: a conflicting `(claim_id, idempotency_key)` with a new row ID, and a conflicting primary row ID with a different idempotency key. Each case reads the claim rows back and asserts that the original winner's ID, amount, and key remain intact. Test commit `46a7b6c672491367470de44e9dc96d41dbf205b8`; exact-head CI pending. This is test-fixture evidence only and does not add a production no-replace trigger or writer.
+
+## Release gates still open
+
+The partial-reversal work is not production-ready. The following evidence is still required before any production schema/writer implementation or source-state transition:
+
+1. A production source-family contract mapping actual source rows, currency-definition provenance, actor/ownership authorization, and paired ledger projections.
+2. A versioned migration/bridge reviewed against migrations 0039, 0072, 0079, 0086, 0143, 0156, and 0157, preserving all existing terminal and legacy guards.
+3. A source-scoped Worker writer using one atomic D1 batch and first-primary authoritative reads; exact same-key replay must return the persisted original result, changed payload must conflict, and distinct keys must remain under the cumulative source cap.
+4. Fault injection after commit but before acknowledgement, followed by primary-session readback that proves either the complete commit or a safe retry; audit/readback failure must roll back the complete batch.
+5. A hosted Cloudflare D1/Worker concurrency run or an explicitly documented platform-supported equivalent. Local Wrangler/SQLite process races are not hosted-D1 proof.
+6. Exact-head CI success and independent review of the resulting production migration/writer diff.
+
+No hosted Cloudflare credentials or deployment authorization are available in this workflow. Therefore gates 3–5 cannot honestly be marked complete by extending the synthetic fixture, and no production implementation, migration, payout, reserve release, source status change, deployment, or merge is authorized by these prototype commits.
