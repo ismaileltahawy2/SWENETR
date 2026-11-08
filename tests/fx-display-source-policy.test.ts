@@ -31,6 +31,8 @@ describe("commercial FX display source policy", () => {
       .toBe("egp_upstream_provenance_and_cache_terms_unconfirmed");
     expect(resolveFxDisplaySourcePolicy("fawaz_exchange_api_cc0")?.reason)
       .toBe("upstream_rate_data_license_and_provenance_unknown");
+    expect(resolveFxDisplaySourcePolicy("afrirate_free")?.reason)
+      .toBe("commercial_display_scope_and_rate_side_unconfirmed");
   });
 
   test("fails closed for unknown provider identifiers", () => {
