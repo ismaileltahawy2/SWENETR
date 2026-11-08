@@ -75,7 +75,7 @@ export function buildReferralV3TerminalInvariantBatchGuard(
         AND json_extract(s.snapshot_json,'$.orderId')=s.order_id
         AND json_extract(s.snapshot_json,'$.merchantId')=s.merchant_id
         AND json_extract(s.snapshot_json,'$.customerId')=s.customer_user_id
-        AND a.referral_share_minor>0
+        AND (a.referral_share_minor>0 OR a.referral_tree_share_tahawy<>'0' OR a.transaction_referral_share_tahawy<>'0')
         AND a.rule_version='commission-split-v2-50-20-20-10'
         AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4
         AND EXISTS (
@@ -107,14 +107,24 @@ export function buildReferralV3TerminalInvariantBatchGuard(
             AND ca.idempotency_key='commission:' || a.id || ':association'
         )
         AND (
-          SELECT COUNT(*) FROM commission_reserves r
-          WHERE r.allocation_id=a.id AND r.bucket_key='referral'
-        )=1
-        AND EXISTS (
-          SELECT 1 FROM commission_reserves r
-          WHERE r.allocation_id=a.id AND r.bucket_key='referral'
-            AND r.amount_minor=a.referral_share_minor
-            AND r.reason='held_for_review' AND r.status='reserved'
+          (
+            a.referral_share_minor>0
+            AND (SELECT COUNT(*) FROM commission_reserves r
+              WHERE r.allocation_id=a.id AND r.bucket_key='referral')=1
+            AND EXISTS (
+              SELECT 1 FROM commission_reserves r
+              WHERE r.allocation_id=a.id AND r.bucket_key='referral'
+                AND r.amount_minor=a.referral_share_minor
+                AND r.reason='held_for_review' AND r.status='reserved'
+            )
+          )
+          OR
+          (
+            a.referral_share_minor=0
+            AND (a.referral_tree_share_tahawy<>'0' OR a.transaction_referral_share_tahawy<>'0')
+            AND (SELECT COUNT(*) FROM commission_reserves r
+              WHERE r.allocation_id=a.id AND r.bucket_key='referral')=0
+          )
         )
         AND NOT EXISTS (SELECT 1 FROM commission_referral_v3_settlements v3 WHERE v3.allocation_id=a.id)
         AND NOT EXISTS (SELECT 1 FROM commission_referral_settlements legacy WHERE legacy.allocation_id=a.id)
