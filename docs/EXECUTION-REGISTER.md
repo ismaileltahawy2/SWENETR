@@ -4281,3 +4281,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Documented a narrow candidate for a post-0155 additive terminal-INSERT hardening migration: block initial cancelled/reversed Referral Tree and Transaction Referral rows, initial reversed Association TAHAWY rows, and initial reversed component accrual rows; do not duplicate Association minor-unit guards already provided by 0039. This would not solve first UPDATE compensation gaps or paired Association projection reconciliation. Require a full upgrade fixture through 0155 with historical terminal rows preserved, valid source rows reaching the new guards, and application writer/settlement regression tests before implementation. Candidate only; no production migration authored.
+
+
+- Corrected three legacy Association claim fixtures in `tests/tahawy-aggregation-book.test.ts`: they previously passed `source_amount_minor: null` despite migration 0119 requiring the exact paired `association_pool_rewards.amount_minor`. The fixtures now pass the actual seeded amount `1000`; the separate missing-source-amount rejection test remains null. Added an explicit null-source-amount rejection test for both Referral and Association in `tests/tahawy-claim-source-context.integration.test.ts`. This aligns test fixtures with the current DB contract; exact-head CI pending.
