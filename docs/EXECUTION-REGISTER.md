@@ -4688,3 +4688,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The replay is rejected and the original allocation identity and amount remain unchanged.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `7f69655cea9a16c9989691532654265315c72fa5` (workflow `1e321706-b2e0-4c9b-b2f4-657b417c236a`, job `04cbf17f-50d0-45bd-9ba0-d20c2176aec9`).
 - [ ] This verifies the database guard only; it does not prove concurrent D1 behavior or implement a live settlement writer.
+
+
+### Held referral reserve exact-destination conservation — 2026-11-08
+
+- [x] Added a migration-backed positive-path SQLite regression using an explicit fulfilled V2 allocation and its full held referral reserve.
+- [x] Reclassified the exact 2-minor-unit `referral_tree` and 2-minor-unit `transaction_referral` components to one Budget Surplus destination; the destination row is accepted only after both component reclassifications exist.
+- [x] Committed the settlement and asserted total reclassification equals the 4-minor-unit source reserve, Budget Surplus equals 4, and the reserve balance view reports `gross=4`, `consumed=4`, `pending=0`.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `40054e1d53cd048beb9518326734e74ab1b14a29` (workflow `b902f1b1-00d4-42ba-80e8-ae2f3840f82e`, job `708e8945-4dc5-42cd-ba85-c559bbe940e0`).
+- [ ] This validates the local SQLite migration contract only; it does not activate a payout writer or establish Hosted D1 concurrency/isolation.
