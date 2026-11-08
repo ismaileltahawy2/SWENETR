@@ -179,3 +179,10 @@ Hosted D1 concurrency/isolation for simultaneous entitlement reservations and re
 ### Additional sequence-uniqueness regression — 2026-11-08
 
 Added a direct migration-level regression proving that two different orders cannot reserve the same `entitlement_sequence` for one `stockout_episode_id`. The test isolates the unique database constraint from the evidence trigger, attempts two sequence-1 decisions for the same episode, expects the second insert to fail, and verifies the first reservation remains the only row. CircleCI passed on exact test head `065a79f76d08bb12f11ed6156478685fea4540ee`: https://app.circleci.com/workflow/4d17705f-cb51-497a-b28e-f99570c81fb6/job/32a2f0ce-29e5-48f4-aed1-ebd7ff8870bb. This proves the schema-level uniqueness invariant in SQLite; it is not a hosted D1 concurrency/isolation test.
+
+
+### Concurrent restock idempotency race fixed — 2026-11-08
+
+The new local Worker RPC race test exposed a real edge case: when two identical restock requests read the same pre-update stock, the losing D1 batch could return zero affected rows without throwing. The handler previously returned a false failure even though the winning request had already committed the exact idempotency event. The zero-change branch now performs the same exact idempotency readback as the exception branch; if merchant, product and quantity match, it returns the existing event as `repeated: true`. Changed payloads and other merchants remain rejected.
+
+The Worker RPC harness now sends two identical restock calls concurrently with `Promise.all`, then replays the same payload, tries an altered quantity under the same key, and tries cross-merchant access. It verifies one stock increase, one immutable event, and closure of the correct episode. CircleCI passed on exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`: https://app.circleci.com/workflow/8f8ee02a-e94d-47d8-87d4-52c845ffcc7b/job/b03d33a8-d2db-4114-ab50-fdd62e4fd0d9. This is local Worker/D1-emulator concurrency evidence only; hosted D1 remains open.
