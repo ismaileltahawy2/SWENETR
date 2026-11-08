@@ -1063,3 +1063,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Removed a redundant draft migration and recorded the audit in `docs/EXECUTION-REGISTER.md`.
 - Cleanup commit `730338d2b9830c2eb6cee7648c0b90642a61f021` passed CircleCI.
 - Hosted D1 behavior remains unverified; no production payout, conversion, or activation.
+
+
+## 2026-11-08 — Financial-ledger acceptance consolidation
+
+- Created `docs/FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md` to close the current evidence review by financial invariant and test layer, reducing repeated isolated regression work.
+- At audit start, branch head `7ac140067baea64e9b999d6d4afc3a86718b0da6` had an observed successful CircleCI verify status.
+- Evidence now classified separately as SQLite migration/writer tests, built local Worker RPC against disposable local D1, and exact-SHA CircleCI. None of these is represented as hosted Cloudflare D1 or production acceptance.
+- The review identifies already-covered TAHAWY immutable choice/reversal, Association terminal-state, V3 legacy-ownership, fulfillment-evidence, settlement conservation, reserve-held, and replay/concurrency invariants. No new test was added because the review did not establish a new code-level gap.
+- Open: hosted D1 isolation/concurrency and production binding state; separately ordered P1 work for registration-tree weighting versioning, referral policy/schema reconciliation, and post-stockout three-entitlement compensation design.
+- V3 remains opt-in/default-off. No reserve release, payout, SWENETR issuance, live-currency movement, production migration, merge, or deployment occurred.
