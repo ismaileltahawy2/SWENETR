@@ -1219,64 +1219,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("A-to-B-to-C fulfillment did not allocate independent horizontal entitlement sequences to the two prior stockout merchants only: " + firstMultiHopEntitlements);
   }
 
-  // Exhaust both prior merchants' three-slot allowances through successive
-  // fulfilled A-to-B-to-C orders, then verify that the next order is still
-  // fulfilled but creates no fourth horizontal entitlement for either merchant.
-  const episodeAllowanceCases = [
-    { orderNumber: 3, a: "rpc-merchant-a|3|2|3|1|eligible_within_post_stockout_allowance", b: "rpc-merchant-b|3|1|2|1|eligible_within_post_stockout_allowance" },
-    { orderNumber: 4, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|2|3|1|eligible_within_post_stockout_allowance" },
-    { orderNumber: 5, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|3|NULL|0|post_stockout_allowance_exhausted" },
-  ];
-  for (const allowanceCase of episodeAllowanceCases) {
-    const journeyKey = "10000000-0000-4000-8000-" + String(50 + allowanceCase.orderNumber).padStart(12, "0");
-    const journeyStart = await postServerFunction(startJourneyId, {
-      routeId: persistedRouteId,
-      terminalRouteId: downstreamRouteId,
-      idempotencyKey: journeyKey,
-    });
-    if (journeyStart.response.status >= 500 || journeyStart.okValue?.s !== 2) {
-      throw new Error("Could not start repeated A-to-B-to-C journey " + allowanceCase.orderNumber + ": " + journeyStart.body.slice(0, 900));
-    }
-    const journeyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-      "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + journeyKey + "';"]);
-    const journeyId = journeyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
-    if (!journeyId) throw new Error("Could not recover repeated journey ID: " + journeyIdOutput);
 
-    const orderKey = "10000000-0000-4000-8000-" + String(60 + allowanceCase.orderNumber).padStart(12, "0");
-    const checkout = await postServerFunction(placeOrderId, {
-      productId: "rpc-product-stockout-receiver-c",
-      stockoutRouteId: persistedRouteId,
-      journeyId,
-      customerName: "Allowance Customer " + allowanceCase.orderNumber,
-      phone: "010000000" + String(60 + allowanceCase.orderNumber),
-      address: "Local entitlement allowance test",
-      quantity: 1,
-      referralCode: "",
-      idempotencyKey: orderKey,
-    });
-    if (checkout.response.status >= 500 || checkout.okValue?.s !== 2) {
-      throw new Error("Repeated A-to-B-to-C checkout " + allowanceCase.orderNumber + " failed: " + checkout.body.slice(0, 900));
-    }
-    const orderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-      "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + orderKey + "';"]);
-    const orderId = orderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
-    if (!orderId) throw new Error("Could not recover repeated routed order ID: " + orderIdOutput);
-    const accepted = await postServerFunction(id, { orderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-    if (accepted.response.status >= 500 || accepted.okValue?.s !== 2) {
-      throw new Error("Final merchant C could not accept entitlement-order " + allowanceCase.orderNumber + ": " + accepted.body.slice(0, 900));
-    }
-    const fulfilled = await postServerFunction(id, { orderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
-    if (fulfilled.response.status >= 500 || fulfilled.okValue?.s !== 2) {
-      throw new Error("Final merchant C could not fulfill entitlement-order " + allowanceCase.orderNumber + ": " + fulfilled.body.slice(0, 900));
-    }
-    const decisionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-      "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM horizontal_referral_eligibility_decisions WHERE order_id='" + orderId + "' ORDER BY merchant_id;"]);
-    if (!decisionState.includes(allowanceCase.a) || !decisionState.includes(allowanceCase.b)
-      || decisionState.includes("rpc-merchant-c|")) {
-      throw new Error("Wrong per-merchant three-slot allowance outcome for routed order " + allowanceCase.orderNumber + ": " + decisionState);
-    }
-  }
-  console.log("[http-rpc-security] local Worker RPC proved independent A/B stockout entitlement sequences 1–3, excluded final executor C, and denied fourth horizontal entitlements while allowing the routed sales to fulfill.");
 
   console.log("[http-rpc-security] complete A-to-B-to-C route discovery, journey resolution, checkout snapshot binding, and terminal C fulfillment are covered through Worker RPC.");
 
@@ -1917,6 +1860,64 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Multi-hop referral settlement replay was not idempotent: " + settlementMultiHopReplay.body.slice(0, 1000));
   }
   console.log("[http-rpc-security] multi-hop A-to-B-to-C settlement split the horizontal reward between A and B, excluded executing merchant C, and kept all entitlements held.");
+
+  // Existing V2 materialization above consumes A's third slot and B's second.
+  // Verify the remaining slots and each merchant's fourth-attempt rejection
+  // after materialization, without disturbing the earlier settlement fixtures.
+  const episodeAllowanceCases = [
+    { orderNumber: 5, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|2|3|1|eligible_within_post_stockout_allowance" },
+    { orderNumber: 6, a: "rpc-merchant-a|3|3|NULL|0|post_stockout_allowance_exhausted", b: "rpc-merchant-b|3|3|NULL|0|post_stockout_allowance_exhausted" },
+  ];
+  for (const allowanceCase of episodeAllowanceCases) {
+    const journeyKey = "10000000-0000-4000-8000-" + String(50 + allowanceCase.orderNumber).padStart(12, "0");
+    const journeyStart = await postServerFunction(startJourneyId, {
+      routeId: persistedRouteId,
+      terminalRouteId: downstreamRouteId,
+      idempotencyKey: journeyKey,
+    });
+    if (journeyStart.response.status >= 500 || journeyStart.okValue?.s !== 2) {
+      throw new Error("Could not start repeated A-to-B-to-C journey " + allowanceCase.orderNumber + ": " + journeyStart.body.slice(0, 900));
+    }
+    const journeyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+      "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + journeyKey + "';"]);
+    const journeyId = journeyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+    if (!journeyId) throw new Error("Could not recover repeated journey ID: " + journeyIdOutput);
+
+    const orderKey = "10000000-0000-4000-8000-" + String(60 + allowanceCase.orderNumber).padStart(12, "0");
+    const checkout = await postServerFunction(placeOrderId, {
+      productId: "rpc-product-stockout-receiver-c",
+      stockoutRouteId: persistedRouteId,
+      journeyId,
+      customerName: "Allowance Customer " + allowanceCase.orderNumber,
+      phone: "010000000" + String(60 + allowanceCase.orderNumber),
+      address: "Local entitlement allowance test",
+      quantity: 1,
+      referralCode: "",
+      idempotencyKey: orderKey,
+    });
+    if (checkout.response.status >= 500 || checkout.okValue?.s !== 2) {
+      throw new Error("Repeated A-to-B-to-C checkout " + allowanceCase.orderNumber + " failed: " + checkout.body.slice(0, 900));
+    }
+    const orderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+      "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + orderKey + "';"]);
+    const orderId = orderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+    if (!orderId) throw new Error("Could not recover repeated routed order ID: " + orderIdOutput);
+    const accepted = await postServerFunction(id, { orderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+    if (accepted.response.status >= 500 || accepted.okValue?.s !== 2) {
+      throw new Error("Final merchant C could not accept entitlement-order " + allowanceCase.orderNumber + ": " + accepted.body.slice(0, 900));
+    }
+    const fulfilled = await postServerFunction(id, { orderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+    if (fulfilled.response.status >= 500 || fulfilled.okValue?.s !== 2) {
+      throw new Error("Final merchant C could not fulfill entitlement-order " + allowanceCase.orderNumber + ": " + fulfilled.body.slice(0, 900));
+    }
+    const decisionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+      "SELECT merchant_id||'|'||prior_fulfilled_sales||'|'||entitlement_count_before||'|'||COALESCE(entitlement_sequence,'NULL')||'|'||eligible||'|'||reason FROM horizontal_referral_eligibility_decisions WHERE order_id='" + orderId + "' ORDER BY merchant_id;"]);
+    if (!decisionState.includes(allowanceCase.a) || !decisionState.includes(allowanceCase.b)
+      || decisionState.includes("rpc-merchant-c|")) {
+      throw new Error("Wrong per-merchant three-slot allowance outcome for routed order " + allowanceCase.orderNumber + ": " + decisionState);
+    }
+  }
+  console.log("[http-rpc-security] V2 owner materialization consumed the earlier held entitlements; subsequent Worker fulfillments proved A/B fourth attempts are rejected independently and final executor C stays excluded.");
 
   const multiHopAuditStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
