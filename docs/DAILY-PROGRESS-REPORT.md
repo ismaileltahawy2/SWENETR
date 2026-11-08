@@ -942,3 +942,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added a pure display-only selector for the previously approved rate-side direction: foreign currency→EGP selects the CBE bank-buy rate; EGP→foreign currency selects the bank-sell rate. The helper preserves quote denomination (including JPY per 100 units) and does not calculate or settle an amount.
 - Added tests for both directions and quote units. Foreign-to-foreign cross rates remain out of scope.
 - Exact code/test head `f2c4ab8626266bc987ed8d5a93d410ecabd53617`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/93b15851-e0be-4a4c-ac2b-4430b9d23d64/job/d25aa110-4595-4b62-8322-4a4d549b2120.
+
+
+## 2026-11-08 — CBE parser malformed numeric-entity hardening
+
+- Hardened HTML numeric-entity decoding so malformed Unicode scalar values (zero, surrogate code points, and values above U+10FFFF) are replaced safely rather than allowing a remote CBE page to throw a raw `RangeError`.
+- Added parser regressions for malformed decimal and hexadecimal entities, plus positive controls proving valid decimal and hexadecimal entities still decode in currency labels.
+- Exact implementation commit `0028ccfee9db1d81552828d05554716dadee1296`: CircleCI passed.
+- Exact final parser test commit `45fcec05e691677a20417c02a5bc21c13bf34482`: CircleCI passed.
+- Execution-register documentation commit `0dc6ed7056dc5a97b37f5d68a8dab5d400dae264`: CircleCI passed.
+- Scope remains isolated to the read-only parser. No rate freshness policy, product-price conversion, order snapshot rewrite, checkout integration, or financial ledger movement was enabled.
+- **Hours:** no measured elapsed-hours figure available; historical 312-hour baseline unchanged.
