@@ -4455,3 +4455,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Net-consumption cap refinement (2026-11-08): corrected the disposable reserve-shaped SQL fixture so reversal capacity is gross minus committed consumed minus pending reclassification, not gross amount alone. Added tests for exact remaining net capacity, one-unit overrun, fully consumed/fully pending sources, and consumed+pending exceeding gross. Updated boundary audit and schema design. Synthetic in-memory SQLite only; no production 0123 view/writer/schema or reserve state changed. Exact-head CI pending.
+
+
+- Follow-up integrity tightening: made the synthetic gross/consumed/pending source snapshot immutable and added a direct-SQL mutation rejection case. This keeps the prototype's net-cap basis from being caller-rewritten. CI for the new exact head must be checked.
