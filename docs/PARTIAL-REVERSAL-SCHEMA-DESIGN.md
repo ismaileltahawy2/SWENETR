@@ -960,14 +960,19 @@ Consequently, the first disposable reserve-shaped prototype must model source co
 
 A separate SQLite test fixture now exercises the proposed minor-unit mechanics against a synthetic reserve-shaped source: exact per-source cumulative cap, source-local idempotency namespace, currency/exponent/definition-version matching, reserved-state allow-list, safe-integer boundaries, duplicate-key suppression versus changed-payload conflict, both `INSERT OR REPLACE` collision dimensions, append-only facts, and rollback after a later audit failure.
 
-This is not a migration-backed test of production `commission_reserves`. The real table remains blocked by missing source-time currency-definition provenance and by the need to subtract committed/pending reclassification consumption before considering any reversal. Exact API replay result reconciliation, commit-then-lost-ack recovery, authenticated Worker execution, and hosted D1 concurrency are not demonstrated by this synthetic SQLite fixture. No production schema, writer, status, balance, settlement, payout, release, or money movement changed.
+This is not a migration-backed test of production `commission_reserves`. The real table remains blocked by missing source-time currency-definition provenance and by the need to subtract total reclassification consumption (committed plus pending; pending is a subset, not an additional amount) before considering any reversal. Exact API replay result reconciliation, commit-then-lost-ack recovery, authenticated Worker execution, and hosted D1 concurrency are not demonstrated by this synthetic SQLite fixture. No production schema, writer, status, balance, settlement, payout, release, or money movement changed.
 
 
 ## Net-consumption enforcement in disposable reserve fixture — 2026-11-08
 
-The synthetic reserve-shaped test source now records gross, consumed and pending minor-unit amounts separately. The partial-reversal cap is applied to the remaining net amount only: gross minus committed consumption minus pending reclassification. Regression cases cover exact net remainder, one unit beyond it, fully consumed and fully pending sources, and impossible consumed-plus-pending totals. This specifically prevents the gross-only cap from authorizing a second compensation after the original reserve has already been reclassified.
+The synthetic reserve-shaped test source now records gross, consumed and pending minor-unit amounts separately. The partial-reversal cap is applied to the remaining net amount only: gross minus total reclassification consumption. In alignment with migration 0123, the consumed total includes pending reclassification rows, while pending is a reported subset. Regression cases cover exact net remainder, one unit beyond it, fully committed and fully pending sources, and invalid pending-greater-than-total states. This specifically prevents the gross-only cap from authorizing a second compensation after the original reserve has already been reclassified.
 
 This is still a test-only in-memory SQLite model. It does not alter production migration 0123, create a production reserve balance writer, or prove consistency against hosted D1.
 
 
 The disposable fixture also makes the gross/consumed/pending source snapshot immutable, so a test caller cannot mutate the net-consumption basis to manufacture new reversal capacity.
+
+
+### Migration 0123 pending/consumed semantics clarification
+
+The 0123 view sums all reclassification rows into `consumed_minor`; `pending_minor` is the subset without a materialized destination. Consequently, pending is already included in consumed and must not be subtracted twice. The synthetic fixture now models that exact relationship and caps reversals at gross minus consumed total.
