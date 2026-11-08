@@ -2626,7 +2626,7 @@ VALUES
     "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-same-key-race-claim','1000');",
     "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-decimal-same-key-race-source','rpc-decimal-same-key-race-beneficiary',100,'1000','EGP','held');",
     "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-decimal-same-key-race-claim','referral_tree_reward','rpc-decimal-same-key-race-source','rpc-decimal-same-key-race-beneficiary','1000','100','EGP');",
-  ].join("\\n");
+  ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sameKeyRaceSeed]);
   const sameKeyRaceSql = [
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-same-key-race-a','rpc-decimal-same-key-race-claim','50','same-key-race-stable');",
@@ -2659,7 +2659,7 @@ VALUES
   );
   const sameKeyRaceFinal = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT COUNT(*)||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-same-key-race-claim') FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-same-key-race-claim';"]);
-  if (!/1\\|50/.test(sameKeyRaceFinal)) {
+  if (!/1\|50/.test(sameKeyRaceFinal)) {
     throw new Error("Same-key D1 race or changed-payload conflict altered the single committed fact: " + sameKeyRaceFinal);
   }
   console.log("[http-rpc-security] disposable D1 same-key concurrent insert test persisted exactly one 50-unit row, rejected the competing duplicate and changed-payload reuse, and verified durable readback; API-level replay remains unimplemented.");
