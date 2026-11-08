@@ -2078,6 +2078,12 @@ VALUES
         AND substr(amount_tahawy,1,1) GLOB '[1-9]'
       )
     );
+    CREATE TRIGGER rpc_test_tahawy_claim_caps_immutable_update
+    BEFORE UPDATE ON rpc_test_tahawy_claim_caps
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap is immutable'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_caps_no_delete
+    BEFORE DELETE ON rpc_test_tahawy_claim_caps
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY claim cap cannot be deleted'); END;
     CREATE TABLE rpc_test_tahawy_partial_rows (
       id TEXT PRIMARY KEY,
       claim_id TEXT NOT NULL REFERENCES rpc_test_tahawy_claim_caps(id),
@@ -2089,6 +2095,12 @@ VALUES
       idempotency_key TEXT NOT NULL,
       UNIQUE(claim_id,idempotency_key)
     );
+    CREATE TRIGGER rpc_test_tahawy_partial_rows_immutable_update
+    BEFORE UPDATE ON rpc_test_tahawy_partial_rows
+    BEGIN SELECT RAISE(ABORT,'test partial compensation facts are immutable'); END;
+    CREATE TRIGGER rpc_test_tahawy_partial_rows_no_delete
+    BEFORE DELETE ON rpc_test_tahawy_partial_rows
+    BEGIN SELECT RAISE(ABORT,'test partial compensation facts cannot be deleted'); END;
     -- Disposable D1 fixtures mirror only the production source columns used by
     -- the aggregation claim handler. They are not production tables or migrations.
     CREATE TABLE rpc_test_referral_sources (
@@ -2112,6 +2124,12 @@ VALUES
       account_user_id TEXT NOT NULL, source_amount_tahawy TEXT NOT NULL,
       source_amount_minor TEXT NOT NULL, source_currency TEXT NOT NULL
     );
+    CREATE TRIGGER rpc_test_tahawy_claim_source_context_immutable_update
+    BEFORE UPDATE ON rpc_test_tahawy_claim_source_context
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source context is immutable'); END;
+    CREATE TRIGGER rpc_test_tahawy_claim_source_context_no_delete
+    BEFORE DELETE ON rpc_test_tahawy_claim_source_context
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source context cannot be deleted'); END;
     CREATE VIEW rpc_test_tahawy_partial_totals AS
     WITH RECURSIVE
     items AS (
@@ -2149,11 +2167,7 @@ VALUES
       AND digit_pos=1 AND carry=0 AND partial_text='';
     CREATE TRIGGER rpc_test_tahawy_partial_source_guard
     BEFORE INSERT ON rpc_test_tahawy_partial_rows
-    WHEN EXISTS (
-      SELECT 1 FROM rpc_test_tahawy_claim_source_context context
-      WHERE context.claim_id=NEW.claim_id
-    )
-    AND NOT EXISTS (
+    WHEN NOT EXISTS (
       SELECT 1
       FROM rpc_test_tahawy_claim_source_context context
       JOIN rpc_test_tahawy_claim_caps claim ON claim.id=context.claim_id
@@ -2226,13 +2240,28 @@ VALUES
   if (!decimalGuardState.includes("2|" + maxClaimAmount)) {
     throw new Error("D1 exact-decimal cap trigger did not roll back the over-cap direct SQL insert: " + decimalGuardState);
   }
-  console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation and rejected direct-SQL over-cap insertion.");
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_partial_rows SET amount_tahawy='1' WHERE id='rpc-decimal-a';",
+    "direct SQL mutation of an appended partial-compensation fact",
+    "test partial compensation facts are immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_tahawy_partial_rows WHERE id='rpc-decimal-a';",
+    "direct SQL deletion of an appended partial-compensation fact",
+    "test partial compensation facts cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_claim_caps SET amount_tahawy='1' WHERE id='rpc-decimal-claim';",
+    "direct SQL mutation of the original claim cap",
+    "test TAHAWY claim cap is immutable",
+  );
+  console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation, over-cap rejection, immutable claim caps, and append-only partial facts.");
 
   // D1 test-only source-lineage guard. It exercises real D1 trigger semantics
   // against disposable tables shaped after the production source columns; it
   // does not create a production writer or claim that precision provenance exists.
   const sourceLineageSeed = [
-    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-source-referral-valid','1000'),('rpc-source-referral-wrong-beneficiary','1000'),('rpc-source-referral-wrong-tahawy','1000'),('rpc-source-referral-wrong-minor','1000'),('rpc-source-referral-wrong-currency','1000'),('rpc-source-referral-released','1000'),('rpc-source-association-valid','1000'),('rpc-source-association-wrong-link','1000'),('rpc-source-association-wrong-minor','1000'),('rpc-source-association-wrong-currency','1000');",
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-source-referral-valid','1000'),('rpc-source-referral-wrong-beneficiary','1000'),('rpc-source-referral-wrong-tahawy','1000'),('rpc-source-referral-wrong-minor','1000'),('rpc-source-referral-wrong-currency','1000'),('rpc-source-referral-released','1000'),('rpc-source-association-valid','1000'),('rpc-source-association-wrong-link','1000'),('rpc-source-association-wrong-minor','1000'),('rpc-source-association-wrong-currency','1000'),('rpc-source-missing-context','1000');",
     "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'1000','EGP','held'),('rpc-referral-released','rpc-beneficiary-a',100,'1000','EGP','released');",
     "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held'),('rpc-association-usd','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant','1000','USD','held');",
     "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-usd-mismatch','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant',100,'EGP','held');",
@@ -2253,6 +2282,21 @@ VALUES
     "D1 Association pool allocation-link mismatch",
     "test partial compensation source linkage mismatch",
   );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-missing-context-row','rpc-source-missing-context','1','source-missing-context');",
+    "D1 missing claim source context",
+    "test partial compensation source linkage mismatch",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';",
+    "direct SQL mutation of immutable claim source context",
+    "test partial compensation source context is immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_tahawy_claim_source_context WHERE claim_id='rpc-source-referral-valid';",
+    "direct SQL deletion of immutable claim source context",
+    "test partial compensation source context cannot be deleted",
+  );
   for (const item of [
     ["rpc-source-referral-wrong-tahawy", "referral-wrong-tahawy"],
     ["rpc-source-referral-wrong-minor", "referral-wrong-minor"],
@@ -2268,8 +2312,8 @@ VALUES
     );
   }
   const sourceLineageState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-wrong-beneficiary')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-wrong-link');"]);
-  if (!/1\|1\|0\|0/.test(sourceLineageState)) {
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-wrong-beneficiary')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-wrong-link')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-missing-context');"]);
+  if (!/1\|1\|0\|0\|0/.test(sourceLineageState)) {
     throw new Error("D1 source-lineage trigger accepted a mismatched beneficiary or Association pool join: " + sourceLineageState);
   }
   console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected wrong beneficiary, TAHAWY/minor amount, currency, released source status, and broken Association pool links.");
