@@ -2973,3 +2973,61 @@ test("held referral reserve commits only after exact tree and transaction compon
     db.close();
   }
 });
+
+
+test("incomplete referral reserve reclassification rolls back destination and ledger rows atomically", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-referral-rollback", "product-reserve-test", "merchant-reserve-test", "Rollback Customer", "0000000000", "Rollback fixture address", 1, 1000, 1000, "fulfilled");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-rollback", "order-referral-rollback", "commission:referral-rollback", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-rollback", "allocation-referral-rollback", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
+      .run("settlement-referral-rollback", "allocation-referral-rollback", "order-referral-rollback", "reserve-referral-rollback", "settlement-referral-rollback", "EGP", '{"source":"rollback-test"}');
+
+    const insertReclassification = db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    const insertSurplus = db.query(
+      "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    );
+
+    expect(() => db.transaction(() => {
+      insertReclassification.run(
+        "reclass-tree-rollback",
+        "settlement-referral-rollback",
+        "allocation-referral-rollback",
+        "reserve-referral-rollback",
+        "referral_tree",
+        "budget_surplus",
+        "surplus-referral-rollback",
+        2,
+        "EGP",
+        "reclass-tree-rollback",
+      );
+      insertSurplus.run(
+        "surplus-referral-rollback",
+        "allocation-referral-rollback",
+        "referral",
+        2,
+        "EGP",
+        "no_referral_attribution",
+        "surplus-referral-rollback",
+      );
+      db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-referral-rollback'").run();
+    })()).toThrow(/complete conserved held destinations/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-referral-rollback'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='surplus-referral-rollback'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-referral-rollback'").get())
+      .toEqual({ status: "preparing" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-referral-rollback'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
