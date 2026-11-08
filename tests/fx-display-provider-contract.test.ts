@@ -16,7 +16,6 @@ const blockedAdapter: FxDisplayProviderAdapter = {
 const request = {
   targetCurrency: "USD",
   sourceAmountMinor: 12_345n,
-  sourceMinorDigits: 2,
   nowMs,
   maxAgeMs: 86_400_000,
   adapter: blockedAdapter,
