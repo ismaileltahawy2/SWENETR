@@ -2126,6 +2126,10 @@ VALUES
     CREATE TRIGGER rpc_test_referral_sources_no_delete
     BEFORE DELETE ON rpc_test_referral_sources
     BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_referral_sources_no_replace
+    BEFORE INSERT ON rpc_test_referral_sources
+    WHEN EXISTS (SELECT 1 FROM rpc_test_referral_sources WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be replaced'); END;
     CREATE TABLE rpc_test_association_tahawy_sources (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
       merchant_id TEXT NOT NULL, amount_tahawy TEXT NOT NULL,
@@ -2137,6 +2141,10 @@ VALUES
     CREATE TRIGGER rpc_test_association_tahawy_sources_no_delete
     BEFORE DELETE ON rpc_test_association_tahawy_sources
     BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_association_tahawy_sources_no_replace
+    BEFORE INSERT ON rpc_test_association_tahawy_sources
+    WHEN EXISTS (SELECT 1 FROM rpc_test_association_tahawy_sources WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be replaced'); END;
     CREATE TABLE rpc_test_association_pool_sources (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
       merchant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL,
@@ -2148,6 +2156,10 @@ VALUES
     CREATE TRIGGER rpc_test_association_pool_sources_no_delete
     BEFORE DELETE ON rpc_test_association_pool_sources
     BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
+    CREATE TRIGGER rpc_test_association_pool_sources_no_replace
+    BEFORE INSERT ON rpc_test_association_pool_sources
+    WHEN EXISTS (SELECT 1 FROM rpc_test_association_pool_sources WHERE id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be replaced'); END;
     CREATE TABLE rpc_test_tahawy_claim_source_context (
       claim_id TEXT PRIMARY KEY REFERENCES rpc_test_tahawy_claim_caps(id),
       source_type TEXT NOT NULL, source_id TEXT NOT NULL,
@@ -2342,14 +2354,29 @@ VALUES
     "test partial compensation source facts are immutable",
   );
   expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'999','EGP','held');",
+    "direct SQL REPLACE of immutable Referral source facts",
+    "test partial compensation source facts cannot be replaced",
+  );
+  expectSqlGuardRejection(
     "UPDATE rpc_test_association_tahawy_sources SET amount_tahawy='999' WHERE id='rpc-association-held';",
     "direct SQL mutation of immutable Association TAHAWY source facts",
     "test partial compensation source facts are immutable",
   );
   expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','999','EGP','held');",
+    "direct SQL REPLACE of immutable Association TAHAWY source facts",
+    "test partial compensation source facts cannot be replaced",
+  );
+  expectSqlGuardRejection(
     "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';",
     "direct SQL deletion of immutable Association pool source facts",
     "test partial compensation source facts cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "INSERT OR REPLACE INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',99,'EGP','held');",
+    "direct SQL REPLACE of immutable Association pool source facts",
+    "test partial compensation source facts cannot be replaced",
   );
   expectSqlGuardRejection(
     "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';",
