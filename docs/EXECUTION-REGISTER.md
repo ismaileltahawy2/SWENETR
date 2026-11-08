@@ -4602,3 +4602,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Added migration-level regression: two different orders cannot reserve the same entitlement sequence for one stockout episode; the second insert fails and the first reservation remains intact.
 - [x] CircleCI passed on exact test head `065a79f76d08bb12f11ed6156478685fea4540ee`.
 - [ ] Hosted D1 simultaneous-writer behavior remains unverified; SQLite uniqueness coverage is not a substitute for remote transaction-isolation testing.
+
+
+### Concurrent merchant restock idempotency race — 2026-11-08
+
+- [x] Added concurrent identical restock RPC calls to the local Worker harness.
+- [x] Fixed the zero-affected-row race: exact idempotency readback now recognizes the competing committed event and returns `repeated: true` instead of a false failure.
+- [x] Verified one stock increase/event, exact replay, changed-payload rejection, and cross-merchant denial.
+- [x] CircleCI passed on exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`.
+- [ ] Hosted D1 concurrency/isolation remains unverified.
