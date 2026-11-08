@@ -2881,3 +2881,36 @@ test("referral settlement idempotency replay cannot create a second settlement r
     db.close();
   }
 });
+
+
+test("commission allocation idempotency replay cannot create a second allocation for one order", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "allocation-reserve-replay",
+      "order-reserve-test",
+      "commission:reserve-test",
+      "EGP",
+      1000,
+      10,
+      5,
+      4,
+      1,
+    )).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-reserve-test'",
+    ).get()).toEqual({ count: 1 });
+    expect(db.query(
+      "SELECT id,idempotency_key,commission_minor FROM commission_allocations WHERE order_id='order-reserve-test'",
+    ).get()).toEqual({
+      id: "allocation-reserve-test",
+      idempotency_key: "commission:reserve-test",
+      commission_minor: 10,
+    });
+  } finally {
+    db.close();
+  }
+});
