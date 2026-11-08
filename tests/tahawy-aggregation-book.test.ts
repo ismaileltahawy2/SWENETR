@@ -644,4 +644,38 @@ describe("isolated TAHAWY aggregation book", () => {
     ).get(claimId)).toEqual({ count: 0 });
   });
 
+  test("0157 preserves an already-terminal historical Association TAHAWY row without rewriting its paired pool projection", () => {
+    const sourceId = "historical-divergent-association-source";
+    const minorRewardId = "association-legacy-reward-" + sourceId;
+    seedAssociationEntitlement(sourceId);
+
+    // Model a terminal row that predates 0157. Drop only the new guard so the
+    // fixture can represent that historical state; retain the 0080 terminal
+    // immutability trigger and all source/ledger rows.
+    db.query("DROP TRIGGER trg_association_tahawy_no_unpaired_reversal").run();
+    db.query("UPDATE association_reward_tahawy SET status='reversed' WHERE id=?").run(sourceId);
+
+    // Reinstall the current guard after the historical state exists.
+    db.exec(readFileSync(join(migrationDirectory, "0157_association_tahawy_reversal_requires_paired_controls.sql"), "utf8"));
+
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id=?",
+    ).get(sourceId)).toEqual({ status: "reversed" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id=?",
+    ).get(minorRewardId)).toEqual({ status: "held" });
+
+    // The migration is intentionally fail-closed for new transitions, not a
+    // historical backfill. Existing terminal history remains immutable.
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status='held' WHERE id=?",
+    ).run(sourceId)).toThrow(/terminal status is immutable/);
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id=?",
+    ).get(sourceId)).toEqual({ status: "reversed" });
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id=?",
+    ).get(minorRewardId)).toEqual({ status: "held" });
+  });
+
 });
