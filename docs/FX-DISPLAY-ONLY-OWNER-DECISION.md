@@ -108,3 +108,15 @@ The owner approved a **maximum age of four calendar days** for the CBE Official 
 - This policy applies only to display information. It does not authorize FX in checkout, order snapshots, commissions, reports, reserves, wallets, settlement, or payouts.
 
 The implementation now uses one non-overridable constant, `CBE_OFFICIAL_RATE_MAX_AGE_DAYS = 4`; provider callers cannot select a looser or different threshold. Exact four-day and fifth-day boundaries are covered by freshness and provider tests. This is not provider activation or customer-facing display activation.
+
+## 2026-11-08 — Owner approval: separate accounting and presentation precision
+
+Approved policy:
+
+1. SIX, as ISO 4217 Maintenance Agency, remains the source authority for financial/accounting currency precision. CLDR data must not be used to authorize or calculate product/order/commission/ledger/reserve/wallet/settlement/payout amounts.
+2. CLDR 49 normal `_digits` may be used only for localized indicative presentation formatting, pinned to the audited `cldr-json` 49.0.0 metadata file blob `3f66e0733c578ddea370fdcd2829263f31b40dfc`. Do not use CLDR cash digits or cash rounding for merchant-listed product amounts.
+3. The optional CBE display quote path remains limited to the exact 18 currencies directly published by the CBE Official Exchange Rates parser. This does not activate other ISO/CLDR currencies or imply foreign-currency product/order support.
+4. Unsupported or stale quote: show the original merchant price only. Without explicit customer display-currency selection, show the original merchant price only.
+5. This approval does not authorize financial registry seeding, SIX data redistribution, foreign-currency commerce, checkout conversion, cross rates, or production display activation.
+
+The corresponding narrow CLDR 49 precision resolver and CBE display arithmetic wrapper are implemented as isolated pure functions. Exact-head CI verification remains required before acceptance.
