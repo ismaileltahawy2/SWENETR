@@ -115,6 +115,10 @@ function createDatabase() {
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
   sqlite.exec(migration("0167_referral_v3_settlement_plan_ledger.sql"));
   sqlite.exec(migration("0168_v3_enrollment_locks_legacy_referral_writers.sql"));
+  sqlite.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
+  sqlite.exec(migration("0178_link_tahawy_hold_to_mixed_v3_settlements.sql"));
+  sqlite.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
+  sqlite.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
   return sqlite;
 }
 
@@ -203,6 +207,60 @@ test("V3 fulfillment settlement orchestrator persists one verified absent-path p
   } finally {
     sqlite.close();
   }
+});
+
+
+test("V3 cashless TAHAWY-only fulfillment settlement persists beneficiary lines without a cash reserve", async () => {
+  const sqlite=createDatabase();
+  try {
+    sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('customer-a','customer'),('referrer-a','customer')").run();
+    sqlite.query(`
+      INSERT INTO referral_tree_edges(id,parent_user_id,child_user_id,status,rule_version,parent_role_at_creation,child_role_at_creation)
+      VALUES ('edge-customer-referrer','referrer-a','customer-a','verified',?,'customer','customer')
+    `).run(TREE_RULE);
+    sqlite.query(`
+      INSERT INTO orders(id,status,merchant_id,customer_user_id,product_id,canonical_product_id)
+      VALUES ('order-cashless','accepted','merchant-a','customer-a','product-a',NULL)
+    `).run();
+    const eligibilitySnapshot=JSON.stringify({
+      policyVersion:HORIZONTAL_RULE,canonicalProductId:null,executingMerchantId:"merchant-a",decisions:[],
+    });
+    const eligibilityDigest=await sha256(eligibilitySnapshot);
+    sqlite.query(`
+      INSERT INTO commission_allocations(
+        id,order_id,status,currency,rule_version,referral_channel_rule_version,referral_tree_rule_version,
+        referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,
+        referral_tree_share_tahawy,transaction_referral_share_tahawy,horizontal_referral_rule_version,
+        horizontal_referral_eligibility_snapshot,horizontal_referral_eligibility_snapshot_sha256
+      ) VALUES ('allocation-cashless','order-cashless','pending','EGP','commission-split-v2-50-20-20-10',
+        'referral-channel-v2-full-share-to-sole-verified-path',?,0,0,0,'1000','0',?,?,?)
+    `).run(TREE_RULE,HORIZONTAL_RULE,eligibilitySnapshot,eligibilityDigest);
+    sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='order-cashless'").run();
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_policy_enrollments(
+        id,allocation_id,order_id,policy_version,currency,vertical_source_pool_minor,
+        horizontal_source_pool_minor,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,
+        tree_weighting_rule_version,horizontal_referral_rule_version,
+        horizontal_eligibility_snapshot_sha256,idempotency_key
+      ) VALUES ('referral-v3-enrollment:allocation-cashless','allocation-cashless','order-cashless',?,'EGP',
+        0,0,'1000','0',?,?,?,'referral-v3-enrollment:allocation-cashless')
+    `).run(POLICY,TREE_RULE,HORIZONTAL_RULE,eligibilityDigest);
+    const db=createD1Adapter(sqlite);
+    const result=await prepareReferralV3FulfillmentSettlement(db as never,"order-cashless","allocation-cashless");
+    expect(result).toMatchObject({ok:true,repeated:false,evidenceRepeated:false,lineCount:1,transferCount:0});
+    if(!result.ok) throw new Error("Expected cashless TAHAWY-only V3 settlement");
+    expect(result.settlementId).toBe("referral-v3-tahawy-only-settlement:allocation-cashless");
+    expect(sqlite.query("SELECT status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-cashless'").get())
+      .toEqual({status:"held",vertical_source_pool_tahawy:"1000",horizontal_source_pool_tahawy:"0"});
+    expect(sqlite.query("SELECT status FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-cashless'").get())
+      .toEqual({status:"committed"});
+    expect(sqlite.query("SELECT recipient_id,source_mechanism,amount_tahawy FROM commission_referral_v3_tahawy_only_settlement_lines WHERE settlement_id=? AND disposition='reward'")
+      .get(result.settlementId)).toEqual({recipient_id:"referrer-a",source_mechanism:"vertical",amount_tahawy:"1000"});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-cashless' AND bucket_key='referral'").get())
+      .toEqual({count:0});
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_referral_v3_settlements WHERE allocation_id='allocation-cashless'").get())
+      .toEqual({count:0});
+  } finally { sqlite.close(); }
 });
 
 test("V3 fulfillment settlement keeps transferred pools held when the remaining evidence path is unverified", async () => {
