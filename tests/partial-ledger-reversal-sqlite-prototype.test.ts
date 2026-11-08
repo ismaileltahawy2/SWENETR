@@ -79,14 +79,22 @@ const schema = `
   CREATE TRIGGER trg_partial_reversal_source_context
   BEFORE INSERT ON source_partial_reversals
   WHEN
-    NOT EXISTS (
-      SELECT 1
-      FROM reversal_sources source
-      WHERE source.id = NEW.source_id
-        AND source.currency = NEW.currency
-        AND source.source_minor_digits = NEW.source_minor_digits
-        AND source.currency_definition_version = NEW.currency_definition_version
-        AND source.status = 'held'
+    (
+      NOT EXISTS (
+        SELECT 1
+        FROM reversal_sources source
+        WHERE source.id = NEW.source_id
+          AND source.currency = NEW.currency
+          AND source.source_minor_digits = NEW.source_minor_digits
+          AND source.currency_definition_version = NEW.currency_definition_version
+          AND source.status = 'held'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM source_partial_reversals prior
+        WHERE prior.source_id = NEW.source_id
+          AND prior.idempotency_key = NEW.idempotency_key
+      )
     )
     OR typeof(NEW.amount_tahawy) <> 'text'
     OR length(NEW.amount_tahawy) = 0
@@ -347,6 +355,17 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       "full-cap-conflict-key",
       { currency: "USD" },
     )).toThrow(/idempotency key payload conflict/);
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 1 });
+  });
+
+  test("exact replay remains idempotent after the source reaches a terminal state", () => {
+    insertReversal("terminal-replay-original", "1000", "terminal-replay-key");
+    db.query("UPDATE reversal_sources SET status = 'reversed' WHERE id = 'source-1'").run();
+    insertReversal("terminal-replay-retry", "1000", "terminal-replay-key", {}, true);
+    expect(db.query(
+      "SELECT id, amount_tahawy FROM source_partial_reversals WHERE source_id='source-1' AND idempotency_key='terminal-replay-key'",
+    ).get()).toEqual({ id: "terminal-replay-original", amount_tahawy: "1000" });
     expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
       .toEqual({ count: 1 });
   });
