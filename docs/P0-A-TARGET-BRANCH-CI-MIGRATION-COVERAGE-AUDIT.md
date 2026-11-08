@@ -52,3 +52,38 @@ The package test command also runs `tests/*.test.ts`, but this audit did not enu
 - `migrations/0154_commission_allocation_order_snapshot_guard.sql`
 
 No local Bun test, populated-D1 compatibility test, CBE Worker network probe, or production verification is claimed by this audit.
+
+
+## 2026-11-08 follow-up — migration inventory and branch/PR dependency audit
+
+**Audited working branch:** `fix/commission-reserve-terminal-states`.  
+**Code/test/RPC head:** `fb096b73704ea2eb346263faa832f2025f18b8f5` — CircleCI `ci/circleci: verify` SUCCESS.  
+**Latest documentation head at this audit:** `e71673ab039d81c957e27253acfe6fffee0ad598` — CircleCI `ci/circleci: verify` SUCCESS: https://app.circleci.com/workflow/26c23094-ed23-4d47-85e9-8849e1907d04/job/20ca680a-0d68-4516-b8b4-e3cd1e2a1605.
+
+### Migration filename inventory
+
+- Current branch contains **168 numbered SQL migration files**, with **161 unique numeric prefixes**.
+- Six repeated-prefix groups are present:
+  - `0116`: stockout receiver merchant guard; TAHAWY source reservation guard.
+  - `0117`: stockout notification status guard; TAHAWY fulfilled-order claim guard.
+  - `0118`: Association TAHAWY remainder; stockout notification identity; stockout notification append-only.
+  - `0119`: stockout notification audit scoping; TAHAWY source-amount guard.
+  - `0122`: Association three-sale eligibility; referral reserve reclassification ledger.
+  - `0123`: referral reserve net-pool conservation; stockout real-sales requirement.
+- The 0118 order is intentionally significant: both stockout identity migrations use `CREATE TRIGGER IF NOT EXISTS` for the same trigger name; the append-only migration adds the no-delete trigger, and 0119 explicitly drops/recreates both with the final stockout-only scope. Preserve the current lexical order; do not rewrite or renumber applied files.
+- Missing prefixes in the 0001–0180 range are `0054`, `0137`–`0152`, `0169`, and `0174`. These are gaps, not failed migrations. Do not backfill or renumber them without a reviewed dependency plan.
+- The local D1 harness applies migrations twice, then requires every one of the 168 full migration filenames in `d1_migrations`. CircleCI success on the exact code/test/RPC head above includes this local migration-ledger and smoke check, including migrations 0177–0180. This does not prove a populated production/hosted D1 migration.
+
+### Branch and open-PR graph
+
+- GitHub compare of `main` against `fix/commission-reserve-terminal-states` reports **diverged**: working branch ahead by 4,693 commits and behind by 30, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`; current main head `92b4da810167adc9410b89ad5f8c18e15cb5737a`. The compare response is capped at 300 changed files (21,130 reported changes). This is not a safe direct merge/rebase candidate.
+- The repository currently has 53 open PRs, all drafts. Six draft PRs (#36–#41) use the active working branch as their base; other finance/route work is stacked across multiple feature branches. The working branch itself has no open PR targeting `main` in the current open-PR list.
+- No branch, PR, merge base, or migration was modified as part of this read-only graph audit. Do not mass-merge, close, rebase, or port stacked PRs. Resolve one dependency chain at a time after a file-level conflict and policy review.
+
+### P0 disposition
+
+- [x] Enumerated current migration files, duplicate numeric prefixes, and gaps.
+- [x] Confirmed the 0118/0119 trigger-order dependency from the exact SQL bodies.
+- [x] Captured current main/working-branch divergence and open-PR dependency graph.
+- [ ] Continue with populated historical migration/replay/rollback fixtures and a reviewed branch/PR integration plan. Hosted D1 concurrency/isolation and production Worker default-off inspection remain separate gates.
+- [ ] No merge, deployment, production migration, payout, reserve release, or V3 activation is authorized.
