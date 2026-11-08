@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { calculateCbeEgpToForeignDisplayMinor } from "../src/lib/commerce/cbe-egp-display-amount";
+import {
+  calculateCbeEgpToForeignDisplayAmount,
+  calculateCbeEgpToForeignDisplayMinor,
+} from "../src/lib/commerce/cbe-egp-display-amount";
 import type { CbeOfficialRate } from "../src/lib/commerce/cbe-official-rates-parser";
 
 const usd: CbeOfficialRate = {
@@ -108,5 +111,37 @@ describe("calculateCbeEgpToForeignDisplayMinor", () => {
       targetMinorDigits: 0,
       rate: { ...jpy, quoteUnits: 10 as 1 | 100 },
     })).toThrow(RangeError);
+  });
+});
+
+
+describe("CLDR-bound CBE display amount", () => {
+  test("resolves USD precision internally and calculates the display equivalent", () => {
+    expect(calculateCbeEgpToForeignDisplayAmount({
+      sourceAmountMinor: 10_000n,
+      targetCurrency: "USD",
+      rate: usd,
+    })).toBe(207n);
+  });
+
+  test("uses zero digits for JPY and preserves the CBE per-100 quote", () => {
+    expect(calculateCbeEgpToForeignDisplayAmount({
+      sourceAmountMinor: 10_000n,
+      targetCurrency: "JPY",
+      rate: jpy,
+    })).toBe(31_008n);
+  });
+
+  test("fails closed for currencies outside the direct CBE display allowlist", () => {
+    expect(calculateCbeEgpToForeignDisplayAmount({
+      sourceAmountMinor: 10_000n,
+      targetCurrency: "EGP",
+      rate: usd,
+    })).toBeNull();
+    expect(calculateCbeEgpToForeignDisplayAmount({
+      sourceAmountMinor: 10_000n,
+      targetCurrency: "XXX",
+      rate: usd,
+    })).toBeNull();
   });
 });
