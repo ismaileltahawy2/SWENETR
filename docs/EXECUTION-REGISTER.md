@@ -4272,3 +4272,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Added Association minor-unit terminal guard regression: `tests/commission-reserve-terminal-states.test.ts` now checks that `association_pool_rewards` rejects direct INSERT and first UPDATE into both `cancelled` and `reversed`, preserving the held row after rejection. This validates the combined `0038` terminal immutability + `0039` fail-closed reconciliation controls; distinct from the UPDATE-only, claim-dependent `association_reward_tahawy` guard in `0079`. Test committed; exact-head CI pending. No production migration changed.
+
+
+- Production boundary clarified for the test-only `tahawy_claim_partial_compensations` bridge: it stores only claim ID, TAHAWY amount, idempotency key and timestamp; it lacks first-class source identity/family, source minor amount/currency/precision/definition release, immutable beneficiary/order/allocation context, actor authorization/audit, other ledger-family linkage, and the production first-primary/atomic/readback writer. Do not copy this test bridge into production. A production schema/writer proposal must resolve these contracts first. Documentation-only commit; no production schema or writer changed.
