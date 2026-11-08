@@ -4365,3 +4365,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 - P0-A cross-workstream reconciliation: the schema/UI inventory now references Association paired-projection guard 0157, the design-only CBE quote-evidence contract, and the absence of a provisioned Cron Trigger in the current app manifest/deploy contract (commit `00803c92cdbbe754080bf542a31b98084ae4fe0c`). No runtime or database behavior changed.
 - Exact-head CI checkpoint immediately before this inventory update: `5d9bcd56a1f672b2e2b4e0018c6b7f0c370077dc` CircleCI `ci/circleci: verify = success`. The new documentation head requires its own CI result.
+
+
+- Exact-head CI failure investigation (2026-11-08): `b0c8f83b2f452835f97c21e6cccbe9ffbf1c4927` reports `ci/circleci: verify = failure` (CircleCI job 6645). GitHub compare against the preceding successful head `5d9bcd56a1f672b2e2b4e0018c6b7f0c370077dc` shows the two-commit delta changed only `docs/P0-SCHEMA-TO-UI-INVENTORY.md` and `docs/EXECUTION-REGISTER.md` (documentation additions; no source, test, migration, or configuration changes). The CircleCI job page is not accessible through the available read-only connection, so the failing step/root cause is unknown and must not be inferred. The next documentation checkpoint has its own CI run; do not label the failed exact head as verified.
