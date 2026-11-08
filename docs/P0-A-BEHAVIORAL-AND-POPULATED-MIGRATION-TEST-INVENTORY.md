@@ -39,3 +39,11 @@ No application code, SQL migration, provider integration, cache, financial ledge
 Continue with the exact-head CircleCI status, then audit whether the test suite's current migrations and fixtures include the exact stockout compensation rule (three entitlements after stockout), horizontal merchant-only attribution, vertical half-step ancestry, and no customer horizontal referral. Any uncovered behavior should be added as tests only after comparing against the current architecture decisions; do not change policy based on inferred intent.
 
 Keep FX display fail-closed: original product price only until an ordinary CBE retrieval path and authentic official response fixture are independently verified. FX must remain outside orders, commission calculations, settlement, payout, wallets, and financial reporting.
+
+
+## 2026-11-08 — migration 0180 historical FX evidence preservation
+
+- Extended `tests/referral-v3-tahawy-only-settlement.test.ts` so legacy TAHAWY claim and exact reversal rows are seeded against the original 0072 schema, before subsequent migrations 0171, 0175, 0177, 0179 and 0180 are applied.
+- The populated fixture now includes a legacy referral reward claim/reversal with non-EGP source currency and a populated historical FX snapshot (snapshot ID, rule version, provider label, effective timestamp, context). The test compares the complete `SELECT * ORDER BY id` row set before/after the migration chain, explicitly verifies the preserved FX fields and compensation link/timestamp, and runs `PRAGMA foreign_key_check`.
+- CircleCI `ci/circleci: verify` passed on exact test head `97f901fd35dff568c0979399906f0d90e3f50969`: https://app.circleci.com/workflow/f47026ee-23b5-4882-89db-2d107c720f12/job/c2886b3c-c322-465d-a2e8-ae807629e40a.
+- This is populated synthetic SQLite migration evidence only. It does not establish hosted/production D1 history, a rollback path, or production financial acceptance.
