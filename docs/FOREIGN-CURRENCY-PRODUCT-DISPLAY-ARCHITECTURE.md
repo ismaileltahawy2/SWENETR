@@ -391,3 +391,9 @@ Sources:
 - EGP coverage: https://frankfurter.dev/currencies/egp/
 - CBE provider page and linked terms: https://frankfurter.dev/providers/cbe/
 - CBE disclaimer: https://www.cbe.org.eg/en/disclaimer
+
+## 2026-11-08 — Runtime source-rights fail-closed gate
+
+Added `fx-display-source-policy.ts` and focused tests. The current candidate identifiers (direct CBE page, Frankfurter CBE provider route, Frankfurter blended EGP route, and AllRatesToday CBE mirror) are all explicitly blocked. Unknown source identifiers also fail closed. Any future source activation requires a reviewed code change that records a commercial-use approval and its evidence; MIT licensing of an API client cannot be treated as a data license.
+
+The policy is intentionally not wired to customer requests because there is no production quote endpoint yet. The customer preference remains a saved presentation preference only. This guard is an additional defense against accidental source activation while the provider rights question is resolved.
