@@ -909,3 +909,15 @@ Findings:
 Regression evidence includes the integration test that attempts legacy V2 settlement, reclassification, tree reward, transaction reward, referral surplus, TAHAWY surplus, and duplicate reserve writes after enrollment and expects each to fail. The feature-flag tests verify default-off tracked configurations and exact-string opt-in. The integration adapter remains Bun SQLite/same-process evidence, not independent-client hosted D1 concurrency proof.
 
 Disposition: no runtime change is warranted. The V2 fallback is blocked by database invariants, and disabling the V3 flag after enrollment does not convert a fulfilled V3 order into a V2 replay. Keep hosted independent-client D1 concurrency as an outstanding acceptance gate. No payout, reserve release, live-currency movement, remote migration, merge, or deployment occurred.
+
+### 2026-11-08 — V2 horizontal eligibility filter audit
+
+A focused source-to-ledger trace was completed for the V2-default owner materialization path:
+
+- `loadReferralSettlementPreviewEvidence` reloads the immutable fulfillment-time horizontal decision rows and fails closed if their evidence is not verified.
+- For the current horizontal eligibility policy, it supplies only the persisted `eligibleHorizontalMerchantIds` to `buildVersionedVerifiedReferralAttributionPlan`; the plan builder validates that this is a unique subset of the ordered, persisted route referrers before distributing the horizontal pool.
+- `buildReferralSettlementDestinations` maps only the resulting positive plan rewards back to the corresponding persisted prior-hop merchant and its immediate receiving merchant. The final executing merchant is not emitted as a beneficiary.
+- The regression tests cover a multi-hop journey with only one eligible prior merchant, zero eligible prior merchants (horizontal pool remains in its own surplus), duplicate eligibility IDs, and an outsider ID. This confirms that the legacy V2 owner materializer does not bypass the fulfillment-time three-slot eligibility ledger by rediscovering every route merchant as eligible.
+- The same allocation is protected from V2 materialization after V3 enrollment by the previously audited database guards.
+
+Disposition: no code change required. The V2 eligibility-filter path is verified by source inspection and existing unit/integration coverage. This does not extend the evidence to independent-client hosted D1 contention or production state.
