@@ -4358,3 +4358,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 - FX ingestion hosting constraint (2026-11-08): reviewed `app.manifest.json`, root `wrangler.jsonc`, isolated `wrangler.cloudflare.jsonc`, and package scripts. Current manifest provisions D1 only; the root Wrangler file is a local placeholder ignored by deployment, and no Cron Trigger/scheduled Worker binding exists. A local cron declaration would not establish production scheduling. Added this limitation to `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` (commit `8141a19682dc0abc43dfb85f7d23bb870f189f70`). Any future scheduled ingestion requires explicit platform provisioning support and infrastructure approval; no config or deployment changed.
 - Exact CircleCI verification for the documentation head before this hosting note: `cce8f3771d1480b9a0965ab73ffe35a4079567c7` = success. The latest head after the hosting note still requires its own exact-head CI check.
+
+
+- Exact-head verification checkpoint: CircleCI `ci/circleci: verify = success` for `a79dcf19f88a1053cb4d144823d2c1f3a42ced75` after the CBE ingestion design and hosting-scheduler constraint documentation. This confirms the configured CI checks for that exact commit only; no remote D1, hosted Worker, provider ingestion, or production deployment was exercised.
