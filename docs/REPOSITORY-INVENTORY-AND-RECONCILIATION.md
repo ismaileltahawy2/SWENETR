@@ -549,3 +549,14 @@ PR #72 also adds `0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.
 **Owner-policy boundary:** PR #72's migration 0153 rejects customer ancestry and requires merchant-only ancestry. The owner explicitly rejected customer participation in *horizontal transaction referral*. That decision does not, by itself, settle whether a customer account may be a registration-referral ancestor in the *vertical registration tree*. Keep the two channels separate; do not merge this PR migration or change vertical eligibility until that distinct policy is explicitly resolved. The approved beneficiary-cardinality rule remains one actual verified ancestor per level on the target account's chain.
 
 **Disposition:** the active branch's migrations 0153–0157 remain authoritative for their existing full filenames and historical behavior. Any selected PR-stack functionality must be ported as new uniquely numbered migrations after a dependency review, with populated-database tests covering both existing active migrations and the imported feature. Do not rewrite or renumber existing migrations.
+
+
+### 2026-11-08 — active migration and branch graph reconciliation
+
+The active working branch now contains 168 numbered SQL files through 0180, with 161 unique numeric prefixes. Repeated-prefix groups remain 0116, 0117, 0118, 0119, 0122, and 0123. The 0118/0119 sequence is intentionally ordered: two 0118 migrations use `IF NOT EXISTS` for the same identity-trigger name, the second adds the no-delete guard, and 0119 drops/recreates the final scoped trigger pair. The other repeated-prefix groups are separate schema domains. Missing prefixes in the 0001–0180 range are 0054, 0137–0152, 0169, and 0174. Do not renumber or backfill these historical gaps.
+
+CircleCI passed on code/test/RPC head `fb096b73704ea2eb346263faa832f2025f18b8f5`, including the local D1 harness that applies migrations twice and verifies every full migration filename appears in `d1_migrations`. The latest documentation head `e71673ab039d81c957e27253acfe6fffee0ad598` also passed CircleCI. This remains local-emulator evidence.
+
+GitHub compare reports `main` and `fix/commission-reserve-terminal-states` are diverged: 4,693 commits ahead, 30 behind, merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`, and a 300-file compare response cap. The repository has 53 open draft PRs; six (#36–#41) directly target the working branch as their base, while other PRs form additional stacked chains. No open PR currently proposes the active working branch directly into main. No merge/rebase/PR action was taken. The branch remains an isolated implementation line until a reviewed dependency-aware integration plan exists.
+
+**Current P0 status:** source inventory and branch graph captured; populated historical migration/replay/rollback evidence, hosted D1 concurrency/isolation, production Worker default-off inspection, and explicit release approval remain open.
