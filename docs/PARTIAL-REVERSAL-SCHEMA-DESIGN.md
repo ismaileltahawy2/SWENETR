@@ -729,3 +729,27 @@ For every source table with a terminal state, add a disposable-D1 test pair for 
 Test fixture review is also required before adding terminal-INSERT guards: identify historical migrations/backfills that intentionally insert terminal facts and preserve those migration semantics without opening runtime insertion paths. Run the complete Bun suite, lint, adapted checks, disposable Wrangler/D1 tests, and hosted D1 integration suite where available; record exact commit SHA and CI result separately.
 
 **Disposition:** source-tree/API-surface review and test-plan design only. No new migration or writer was implemented; no tests were run locally in this pass. No financial state, ledger, payout, reserve, balance, deployment, or merge changed.
+
+
+## 2026-11-08 — historical terminal-row compatibility audit
+
+### Migration and fixture evidence
+
+- `0064` creates `referral_tree_rewards` and `transaction_referral_rewards` with terminal values permitted by their CHECK constraints; initial default is held. `0066` blocks payout-state INSERT/UPDATE only, not cancelled/reversed INSERT.
+- `0068` creates `commission_component_accruals` with held/eligible/payable/paid/reversed in the CHECK constraint; `0091` blocks eligible/payable/paid INSERT/UPDATE, but not reversed INSERT. `0086` only makes an already-reversed row immutable and does not prove compensation on first reversal.
+- `0069` creates Association TAHAWY rows with held/eligible/payable/paid/reversed; `0093` blocks payout-state INSERT/UPDATE, but not reversed INSERT. `0079` is an UPDATE-only claim-compensation guard for Association and Referral Tree.
+- `0079` requires a matching legacy full reversal before a claimed Referral Tree source can be cancelled/reversed, and before a claimed Association TAHAWY source can be reversed. It does not protect terminal INSERT. `0080` prevents reopening Referral Tree cancelled/reversed and Association reversed rows. `0086` prevents reopening Transaction Referral cancelled/reversed and component accrual reversed rows.
+- `0150` rebuilds `transaction_referral_rewards` to make target nullable and copies each historical row's status and facts verbatim with `INSERT ... SELECT`; its comment explicitly says preserve every historical scalar value and do not synthesize backfill. It reinstalls the terminal UPDATE guard, but does not add terminal INSERT or compensation-before-terminal enforcement.
+- `0152` only permits a new aggregation claim against an exact beneficiary source in status held. It does not stop terminal source rows being inserted; it prevents those rows from being newly claimed.
+
+### Historical-row and test-fixture implications
+
+The repository tests intentionally seed already-reversed/cancelled Referral Tree and Association TAHAWY rows in a disposable SQLite fixture to verify that new aggregation claims reject terminal sources. These are test fixtures, not evidence of a production historical backfill. `0150` is the concrete production migration preserving existing Transaction Referral statuses during table rebuild. No reviewed migration performs a production backfill that newly manufactures a terminal Referral Tree, Association TAHAWY, or component-accrual row. This remains a bounded review of the named migrations, not an exhaustive proof across every historical SQL script or operator procedure.
+
+The current partial-compensation test suites also remain prototypes: the legacy bridge suite installs test-only bridge triggers after applying selected real migrations; the SQLite prototype uses generic test source tables. Neither proves the production ledgers are protected by the proposed partial-reversal contract. The source-context integration suite applies real migrations and seeds terminal source fixtures, but tests claim rejection rather than terminal INSERT authorization.
+
+### Safe migration sequencing constraint
+
+Do not add a terminal-INSERT guard to an old migration that runs before `0150`'s historical `INSERT ... SELECT`; doing so could reject legitimate preserved rows and break upgrade compatibility. If a later additive guard is approved, it must be introduced after all existing table rebuild/backfill migrations, tested against an upgrade fixture containing each legitimate historical status, and distinguish trusted migration copy from ordinary runtime inserts without relying on a caller-controlled flag. The same source-family compensation proof must apply to both first UPDATE and direct INSERT; a generic status-only guard is insufficient.
+
+**Disposition:** static review only. No production migration changed and no tests run locally in this pass. The exact-head CircleCI success is separate evidence and does not validate this new design note or a production reversal implementation.
