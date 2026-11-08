@@ -19,6 +19,10 @@ type Product = {
   category: string;
   price_minor: number;
   currency: string;
+  display_price_minor?: number;
+  display_currency?: string;
+  display_rate_date?: string;
+  display_rate_side?: "sell";
   stock: number;
   status: string;
   created_at: string;
@@ -765,13 +769,34 @@ function HomePage() {
                   </div>
                   <p>{product.description}</p>
                   <div className="sw-product-buy">
-                    <strong>
-                      {money(
-                        listedPriceMinor(product.price_minor),
-                        product.currency,
-                        language === "ar" ? "ar-EG" : "en-EG",
+                    <div className="sw-product-price-stack">
+                      <strong>
+                        {money(
+                          listedPriceMinor(product.price_minor),
+                          product.currency,
+                          language === "ar" ? "ar-EG" : "en-EG",
+                        )}
+                      </strong>
+                      {product.display_price_minor !== undefined
+                        && product.display_currency
+                        && product.display_rate_date
+                        && product.display_rate_side === "sell" && (
+                        <small className="sw-product-indicative-price">
+                          ≈ {money(product.display_price_minor, product.display_currency, language === "ar" ? "ar-EG" : "en-EG")}
+                          <span>
+                            {t("استرشادي وفق سعر البيع لدى CBE", "CBE Sell-side indicative")}
+                            {" · "}{product.display_rate_date}
+                          </span>
+                          <a
+                            href="https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            CBE
+                          </a>
+                        </small>
                       )}
-                    </strong>
+                    </div>
                     <button
                       disabled={product.stock < 1}
                       onClick={() => { setOrderQuantity(1); setSelectedProduct(product); }}
