@@ -1363,3 +1363,6 @@ Evidence:
 ### AfriRate Free plan commercial-use disposition
 
 The pricing page changes the practical assessment: Free is described as suitable for personal projects, side tools, and most embed widgets; Starter ($9.99/month) is the tier described for side businesses and small production apps; Pro ($29/month) is for production apps and B2B integrations. Because SWENETR is intended to be a commercial production platform, the Free tier cannot be treated as approved for production customer display even though the general terms allow building with the API and edge caching for your own product. Under the project's free-tools-first rule, AfriRate Free is therefore blocked with runtime reason `production_commercial_use_requires_paid_plan`. Starter is the lowest published tier that appears aimed at production use, but no paid plan was selected or purchased. The remaining technical questions (exact CBE source series, bid/ask mapping, attribution) would still need written clarification before any paid-tier integration.
+
+
+**Exact-head CI after AfriRate review, nine-source policy matrix, expanded financial-isolation scan, and quote-provenance validation:** CircleCI ci/circleci: verify passed on `570e0cef88430c9ab24d3b6994ea96efa5056c0c`: https://app.circleci.com/workflow/f9bb02df-228f-4ed3-938a-279e47aabb5d/job/e919a725-c868-4bf8-ac83-61bb77c79d64.
