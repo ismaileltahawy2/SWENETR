@@ -4639,9 +4639,9 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 
 ### Read-only CBE display provider primitive — 2026-11-08
 
-- [x] Added an isolated CBE public-page GET adapter with strict final-host, HTTP status, HTML/UTF-8, 1 MiB streaming cap, raw-response SHA-256, strict parser, and explicit freshness validation.
-- [x] Added provider tests for same-host redirects, off-host rejection, HTTP/content-type/encoding/size failures, parser failures, stale data, required caller-supplied timestamp/freshness policy, and response attribution.
-- [x] CircleCI passed on exact code/test head `cc37dd029d5902b762980d8565f16cb4f3379f5a`.
+- [x] Added an isolated CBE public-page GET adapter with manual same-origin redirect validation, strict final URL/origin, HTTP status, HTML/UTF-8, 1 MiB streaming cap, raw-response SHA-256, strict parser, server-derived UTC retrieval timestamp/Cairo date, and explicit freshness validation.
+- [x] Added provider tests for same-host manual redirects, off-host/automatic redirect rejection, HTTP/content-type/encoding/size failures, parser failures, stale data, server-clock-derived time, required freshness policy, and response attribution.
+- [x] CircleCI passed on exact code/test head `1b9e5c5fa1e2c892470b7fdeb20731376fae5ef2`.
 - [ ] No freshness threshold/weekend/holiday rule has been selected. No cache, quote endpoint, preference storage, product conversion, or storefront integration is active. No financial FX path is enabled.
 
 
