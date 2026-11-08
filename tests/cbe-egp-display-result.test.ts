@@ -26,31 +26,20 @@ async function observation(now = "2026-11-07T12:00:00.000Z") {
 }
 
 describe("buildCbeEgpIndicativeDisplayResult", () => {
-  test("composes the validated CBE quote and CLDR 49 precision for USD", async () => {
-    const result = buildCbeEgpIndicativeDisplayResult({
+  test("blocks a CBE-derived customer amount while commercial source approval is absent", async () => {
+    await expect(buildCbeEgpIndicativeDisplayResult({
       observation: await observation(),
       sourceAmountMinor: 10_000n,
       targetCurrency: "USD",
-    });
-    expect(result?.amountMinor).toBeGreaterThan(0n);
-    expect(result?.precision).toMatchObject({
-      currencyCode: "USD", minorDigits: 2, release: "CLDR-49",
-    });
-    expect(result?.quote).toMatchObject({
-      baseCurrency: "EGP", quoteCurrency: "USD", rateSide: "sell",
-      purpose: "indicative_product_display",
-    });
+    })).rejects.toThrow("FX display source is not approved for commercial activation");
   });
 
-  test("preserves JPY per-100 denomination and CLDR zero-digit display", async () => {
-    const result = buildCbeEgpIndicativeDisplayResult({
+  test("also blocks a CBE-derived JPY amount before returning a display result", async () => {
+    await expect(buildCbeEgpIndicativeDisplayResult({
       observation: await observation(),
       sourceAmountMinor: 10_000n,
       targetCurrency: "JPY",
-    });
-    expect(result?.precision.minorDigits).toBe(0);
-    expect(result?.quote.quoteUnits).toBe(100);
-    expect(result?.amountMinor).toBeGreaterThan(0n);
+    })).rejects.toThrow(RangeError);
   });
 
   test("returns no secondary amount for EGP identity or unsupported currencies", async () => {
