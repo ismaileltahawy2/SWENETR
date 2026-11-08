@@ -4079,3 +4079,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Production source-time currency precision remains incomplete: product/order/allocation and financial-descendant rows do not yet carry the complete immutable `currency + minor digits + currency-definition release ID` tuple. The current EGP/2 writer and runtime Intl precision lookup are not a substitute for that provenance.
 - **Next safe gate:** close the source-time currency precision evidence/schema/writer design and the production Worker/D1 transaction/readback contract before authoring any production partial-compensation migration or writer. Do not enable partial compensation, change source terminal states, release reserves, pay out, merge, or deploy based on prototype coverage.
 - No production schema, runtime financial behavior, source row, claim, reversal, reserve, payout, or currency registry was changed in this review.
+
+## 2026-11-08 — partial-compensation exact replay after terminal transition
+
+- Updated only the disposable SQLite bridge prototype in `tests/tahawy-partial-compensation-legacy-bridge.test.ts`.
+- The prototype's source guard now distinguishes an exact already-persisted claim-scoped idempotency key + amount from a new append. Exact replay is allowed to resolve to the existing immutable row even after the source has reached its terminal state; a changed payload remains rejected.
+- Expanded the regression case to replay both component keys after the cumulative amount reaches the exact claim cap, then replay again after the referral source transitions to `reversed`. The row count must remain unchanged; changed-payload reuse must still fail.
+- Exact code/test head `b60e6668f19509e4cea2a25b3caff0f241ba25a5`: CircleCI `ci/circleci: verify = success` on the latest status recheck. An earlier transient failure status was superseded by the later Success; no failure root cause is inferred.
+- This improves prototype-level retry semantics only. It does not add a production partial-compensation table, Worker/D1 writer, concurrent transaction proof, primary readback, currency-definition release provenance, or terminal-state bridge migration. No production financial state changed.
+- PR #72 remains open, Draft, and unmerged. No payout, reserve release, production migration, deployment, or money movement occurred.
