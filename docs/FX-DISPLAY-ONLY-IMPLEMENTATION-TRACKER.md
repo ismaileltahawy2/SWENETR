@@ -224,3 +224,16 @@ The controlling architecture clarification is recorded in `docs/FOREIGN-CURRENCY
 - A foreign-currency product/deal capability and its immutable precision/transaction support are separate prerequisites from the optional indicative display equivalent. The display quote must not bypass the existing EGP-only product/order/commission application and SQL guards.
 - Once an original foreign price is independently precision-approved and supported, a missing/stale quote removes only the secondary equivalent; it must not hide the original amount. Until precision is approved, retain the existing fail-closed formatter.
 - This is documentation-only. No preference field, UI, schema, provider, quote cache, FX ingestion, currency activation, financial behavior, or deployment was changed.
+
+
+## 2026-11-08 — Owner-approved four-calendar-day freshness policy implemented
+
+The owner approved a maximum CBE publication age of four calendar days, with no weekend or public-holiday extension. The implementation now enforces this as a fixed, non-overridable policy constant:
+
+- `CBE_OFFICIAL_RATE_MAX_AGE_DAYS = 4` in `cbe-official-rates-freshness.ts`.
+- The provider no longer accepts caller-supplied freshness thresholds. Its output records the fixed four-day policy.
+- Age uses Egypt-local calendar dates. Exactly four days old is accepted; five days old, future dates, and invalid dates are rejected. Friday/Saturday and public holidays do not add grace days.
+- Tests cover the exact four-day boundary and fifth-day rejection in both the pure freshness helper and provider integration.
+- Stale/missing/invalid quotes must continue to fall back to the merchant's original price only.
+
+This closes the freshness-policy decision and its code enforcement only. It does not activate CBE ingestion, a quote cache/read model, customer display-currency preference, converted storefront prices, or any financial conversion. Existing EGP-only product/order and all commission/ledger/settlement boundaries remain unchanged.
