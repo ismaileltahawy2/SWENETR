@@ -427,3 +427,5 @@ Evidence:
 - Frankfurter license and upstream-provider terms: https://frankfurter.dev/license/
 
 The provider-neutral adapter contract additionally pins each source identifier to its expected HTTPS hostname (CBE, Frankfurter, AllRatesToday/Hugging Face, Daleelak, or ExchangeRate-API). A quote cannot self-identify a different target currency, source ID, or arbitrary HTTPS origin. Publication and retrieval timestamps are independently checked as explicit timezone-qualified instants; conversion uses exact BigInt rational arithmetic and presentation-only precision. All sources remain blocked before adapter invocation.
+
+The EGP source amount scale is fixed inside the adapter contract at 2 minor digits (EGP piastre scale); callers cannot override it. Only the target's presentation digits come from the pinned CLDR-49 display table. This prevents a client/request from silently changing the source-price scale.
