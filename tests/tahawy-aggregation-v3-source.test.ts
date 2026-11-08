@@ -33,14 +33,27 @@ function database(applyReserveGuards = true) {
       id TEXT PRIMARY KEY, allocation_id TEXT, bucket_key TEXT, reason TEXT,
       status TEXT, amount_minor INTEGER
     );
+    CREATE TABLE commission_referral_v3_tahawy_holds (
+      id TEXT PRIMARY KEY, enrollment_id TEXT, evidence_snapshot_id TEXT,
+      allocation_id TEXT, order_id TEXT, policy_version TEXT,
+      vertical_source_pool_tahawy TEXT, horizontal_source_pool_tahawy TEXT,
+      evidence_snapshot_sha256 TEXT, status TEXT
+    );
+    CREATE TABLE commission_referral_v3_tahawy_hold_lines (
+      id TEXT PRIMARY KEY, hold_id TEXT, source_mechanism TEXT,
+      amount_tahawy TEXT, idempotency_key TEXT
+    );
     CREATE TABLE commission_referral_v3_settlements (
       id TEXT PRIMARY KEY, allocation_id TEXT, order_id TEXT, currency TEXT,
       reserve_id TEXT NOT NULL REFERENCES commission_reserves(id), status TEXT, vertical_source_pool_minor INTEGER,
-      horizontal_source_pool_minor INTEGER
+      horizontal_source_pool_minor INTEGER, enrollment_id TEXT, evidence_snapshot_id TEXT,
+      policy_version TEXT, vertical_source_pool_tahawy TEXT, horizontal_source_pool_tahawy TEXT,
+      tahawy_hold_id TEXT REFERENCES commission_referral_v3_tahawy_holds(id)
     );
     CREATE TABLE commission_referral_v3_settlement_lines (
       id TEXT PRIMARY KEY, settlement_id TEXT, recipient_id TEXT,
-      disposition TEXT, subpath TEXT, amount_tahawy TEXT, amount_minor INTEGER
+      disposition TEXT, subpath TEXT, amount_tahawy TEXT, amount_minor INTEGER,
+      source_mechanism_tahawy TEXT
     );
   `);
   db.exec(readFileSync(aggregationMigration, "utf8"));
@@ -80,6 +93,7 @@ function database(applyReserveGuards = true) {
     db.exec(readFileSync(reserveConservationMigration, "utf8"));
     db.exec(readFileSync(reserveLockMigration, "utf8"));
     db.exec(readFileSync(reversalTimestampMigration, "utf8"));
+    db.exec(readFileSync(new URL("../migrations/0179_tahawy_claim_requires_independent_hold.sql", import.meta.url).pathname, "utf8"));
   }
   return db;
 }
@@ -95,6 +109,12 @@ function seedV3Source(db: Database, overrides: {
   disposition?: string;
   subpath?: string;
   reserveAmountMinor?: number;
+  holdStatus?: string;
+  holdAllocationId?: string;
+  holdOrderId?: string;
+  holdLineAmountTahawy?: string;
+  holdLineSourceMechanism?: string;
+  omitHoldLine?: boolean;
 } = {}) {
   const values = {
     recipientId: "recipient-a",
@@ -107,6 +127,12 @@ function seedV3Source(db: Database, overrides: {
     disposition: "reward",
     subpath: "horizontal_merchant",
     reserveAmountMinor: 500,
+    holdStatus: "held",
+    holdAllocationId: "allocation-v3",
+    holdOrderId: "order-v3",
+    holdLineAmountTahawy: undefined as string | undefined,
+    holdLineSourceMechanism: undefined as string | undefined,
+    omitHoldLine: false,
     ...overrides,
   };
   db.query("INSERT INTO orders(id,status) VALUES ('order-v3',?)").run(values.orderStatus);
@@ -114,18 +140,43 @@ function seedV3Source(db: Database, overrides: {
     INSERT INTO commission_reserves(id,allocation_id,bucket_key,reason,status,amount_minor)
     VALUES ('reserve-v3','allocation-v3','referral','held_for_review',?,?)
   `).run(values.reserveStatus, values.reserveAmountMinor);
+  const tahawySourceMechanism = values.subpath.startsWith("vertical_") ? "vertical" : "horizontal";
+  const verticalTahawy = tahawySourceMechanism === "vertical" ? values.amountTahawy : "0";
+  const horizontalTahawy = tahawySourceMechanism === "horizontal" ? values.amountTahawy : "0";
+  const holdId = "hold-v3";
+  db.query(`
+    INSERT INTO commission_referral_v3_tahawy_holds(
+      id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,
+      vertical_source_pool_tahawy,horizontal_source_pool_tahawy,evidence_snapshot_sha256,status
+    ) VALUES (?, 'enrollment-v3','evidence-v3',?,?,?,?,?,?,?)
+  `).run(
+    holdId, values.holdAllocationId, values.holdOrderId, "referral-channel-v3-sole-available-mechanism-transfer",
+    verticalTahawy, horizontalTahawy, "a".repeat(64), values.holdStatus,
+  );
+  if (!values.omitHoldLine) {
+    const holdLineSource = values.holdLineSourceMechanism ?? tahawySourceMechanism;
+    const holdLineAmount = values.holdLineAmountTahawy ?? values.amountTahawy;
+    db.query(`
+      INSERT INTO commission_referral_v3_tahawy_hold_lines(
+        id,hold_id,source_mechanism,amount_tahawy,idempotency_key
+      ) VALUES ('hold-line-v3',?,?,?,'hold-line-v3-key')
+    `).run(holdId, holdLineSource, holdLineAmount);
+  }
   db.query(`
     INSERT INTO commission_referral_v3_settlements(
       id,allocation_id,order_id,currency,reserve_id,status,
-      vertical_source_pool_minor,horizontal_source_pool_minor
-    ) VALUES ('settlement-v3','allocation-v3','order-v3',?,'reserve-v3',?,0,500)
-  `).run(values.currency, values.settlementStatus);
+      vertical_source_pool_minor,horizontal_source_pool_minor,enrollment_id,evidence_snapshot_id,
+      policy_version,vertical_source_pool_tahawy,horizontal_source_pool_tahawy,tahawy_hold_id
+    ) VALUES ('settlement-v3','allocation-v3','order-v3',?,'reserve-v3',?,0,500,
+      'enrollment-v3','evidence-v3','referral-channel-v3-sole-available-mechanism-transfer',?,?,?)
+  `).run(values.currency, values.settlementStatus, verticalTahawy, horizontalTahawy, holdId);
   db.query(`
     INSERT INTO commission_referral_v3_settlement_lines(
-      id,settlement_id,recipient_id,disposition,subpath,amount_tahawy,amount_minor
-    ) VALUES ('v3-line-horizontal-a','settlement-v3',?,?,?,?,?)
+      id,settlement_id,recipient_id,disposition,subpath,amount_tahawy,amount_minor,source_mechanism_tahawy
+    ) VALUES ('v3-line-horizontal-a','settlement-v3',?,?,?,?,?,?)
   `).run(
-    values.recipientId, values.disposition, values.subpath, values.amountTahawy, values.amountMinor,
+    values.recipientId, values.disposition, values.subpath, values.amountTahawy,
+    values.amountMinor, tahawySourceMechanism,
   );
 }
 
@@ -238,11 +289,33 @@ test("V3 aggregation claim requires a fulfilled committed reward and an unreleas
   }
 });
 
+
+test("V3 aggregation claim requires the exact independent TAHAWY hold", () => {
+  for (const overrides of [
+    { holdStatus: "preparing" },
+    { holdLineAmountTahawy: "1249" },
+    { holdLineSourceMechanism: "vertical" },
+    { holdAllocationId: "other-allocation" },
+    { holdOrderId: "other-order" },
+    { omitHoldLine: true },
+  ]) {
+    const db = database();
+    try {
+      seedV3Source(db, overrides);
+      expect(() => insertClaim(db)).toThrow(/exact held TAHAWY source pool and its conserved referral cash reserve/);
+      expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line'").get())
+        .toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
+
 test("V3 aggregation rejects a held reserve that does not conserve both original source pools", () => {
   const db = database();
   try {
     seedV3Source(db, { reserveAmountMinor: 499 });
-    expect(() => insertClaim(db)).toThrow(/exact conserved referral reserve/);
+    expect(() => insertClaim(db)).toThrow(/exact held TAHAWY source pool and its conserved referral cash reserve/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line'").get())
       .toEqual({ count: 0 });
   } finally {
