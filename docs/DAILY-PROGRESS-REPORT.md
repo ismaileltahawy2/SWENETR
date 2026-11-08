@@ -1018,3 +1018,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update commit: `7fbc5de407728367b9eaa4fd08d418dd4336be4b`.
 - Hosted D1 concurrency/isolation and live payout remain unverified/disabled.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+## 2026-11-08 — TAHAWY claim reversal timestamp integrity
+
+- Added a regression for a compensating TAHAWY aggregation reversal that changes only the original claim's `choice_confirmed_at` timestamp.
+- The altered reversal is rejected; the same suite continues to cover a valid exact-match reversal and duplicate reversal rejection.
+- Test commit `77229043becae3cdaf79c371bb742a1ade2822b2`: CircleCI `ci/circleci: verify` passed (workflow `b4201b9a-2f75-4ddc-9505-4d800cdac039`, job `fc16cca8-4d86-4fd7-bc5d-14e9a9f33aef`).
+- Execution-register update commit: `62c2338d366ae0f534a2c62abfd448475c0afd6b`.
+- Hosted D1 concurrency/isolation remains unverified; no conversion or payout path was activated.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
