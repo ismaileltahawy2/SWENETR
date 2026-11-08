@@ -953,3 +953,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register documentation commit `0dc6ed7056dc5a97b37f5d68a8dab5d400dae264`: CircleCI passed.
 - Scope remains isolated to the read-only parser. No rate freshness policy, product-price conversion, order snapshot rewrite, checkout integration, or financial ledger movement was enabled.
 - **Hours:** no measured elapsed-hours figure available; historical 312-hour baseline unchanged.
+
+
+## 2026-11-08 — Referral settlement idempotency regression
+
+- Added a migration-backed SQLite regression proving a duplicate referral-settlement idempotency key cannot create a second settlement row or rewrite the first attempt's snapshot.
+- Exact test commit `09f7863d319fec1a327f145f0494d26038209a1a`: CircleCI `ci/circleci: verify` passed (workflow `4b656682-67c6-456c-89b0-2699879a2c83`, job `74307039-d4e6-451a-ac18-71875743aad1`).
+- Scope remains database-level duplicate prevention; no payout writer or live release path was introduced.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
