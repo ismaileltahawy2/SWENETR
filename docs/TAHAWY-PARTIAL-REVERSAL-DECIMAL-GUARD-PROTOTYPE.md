@@ -119,3 +119,6 @@ The test-only change is commit `dfa79a3eaea6d02c67c23d65ced0c2b06344f20f`; exact
 ## 2026-11-08 — idempotency-key input bounds
 
 The disposable reversal table now rejects idempotency keys that are empty, contain surrounding spaces, or exceed 200 characters. A focused test checks all three invalid inputs and confirms that none inserts a row. This is a prototype input-integrity constraint only; it does not establish the production API's key format, retention policy, or storage contract. Test commit `d4fd8743295c663a20f3f7729f7a55b77987d037` reports exact-head CircleCI `ci/circleci: verify = success`.
+
+
+The same-key identical-replay case was tightened to retry with a *different reversal row ID*. The assertion now proves that the `(source_id, idempotency_key)` uniqueness constraint—not merely the primary-key constraint—suppresses the duplicate while preserving the original row. Exact-head CircleCI reports success for test commit `5a3294851f810e03f7e3d0f7298b3f048269c376`. This verifies uniqueness behavior in the synthetic SQLite table only; it does not establish that a future production API returns the original result payload.
