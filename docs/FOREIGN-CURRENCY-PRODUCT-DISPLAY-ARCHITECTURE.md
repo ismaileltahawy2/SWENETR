@@ -349,3 +349,11 @@ Added:
 CircleCI passed on exact code/test head `f1a05a7e6766fac560f4fe9844a651af8a2ac0cd` and documentation head `707421b3a9a6a5f35752a77d1f20552c741ab755`.
 
 This remains an isolated pure read-model primitive. It is not connected to account preference, cache, API, storefront, checkout or product/order currency support. Existing EGP-only guards and all financial precision/commission/ledger/reserve/wallet/settlement/payout behavior remain unchanged. SIX List One reuse/licensing and full financial registry activation remain separate gates.
+
+## 2026-11-08 — Customer preference storage layer implemented
+
+Added migration `0181_customer_display_currency_preference.sql` after migration `0180`. The nullable `users.customer_display_currency` field is explicitly a customer presentation preference; NULL means no preference. Database triggers restrict it to customer-role accounts and the exact 19-value presentation allowlist (EGP plus the 18 direct CBE display currencies). A customer role cannot be changed while a non-null display preference remains attached.
+
+Added authenticated no-store preference read/write server functions and a customer `/account` settings page. Customer login now routes to that page. The preference UI explains that the original merchant-listed price remains authoritative and that no converted display amount will appear until source rights and runtime quote activation are approved.
+
+This layer persists preference only. It does not fetch CBE data, render converted prices, change any product/order/commission currency, or write to financial records. The EGP-only transaction/commission safeguards remain unchanged.
