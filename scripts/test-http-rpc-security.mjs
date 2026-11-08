@@ -2338,6 +2338,81 @@ INSERT INTO orders (
   }
   console.log("[http-rpc-security] owner-only V3 settlement preparation exposed an immutable held reward line; beneficiary claimed it into the same TAHAWY aggregation book, exact replay was idempotent, and cross-account access was denied without reserve release.");
 
+  // A one-minor-unit sale produces zero rounded cash commission but a positive
+  // exact TAHAWY commission. It must follow the dedicated cashless hold/settlement
+  // route without inventing a one-minor-unit reserve.
+  const cashlessV3Fulfillment = await postServerFunction(id,
+    { orderId: "rpc-order-v3-cashless", status: "fulfilled" },
+    { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (cashlessV3Fulfillment.response.status >= 500
+    || !(cashlessV3Fulfillment.okValue?.t === 2 && cashlessV3Fulfillment.okValue?.s === 2)) {
+    throw new Error("TAHAWY-only V3 fulfillment did not complete: HTTP " + cashlessV3Fulfillment.response.status + " " + cashlessV3Fulfillment.body.slice(0, 1400));
+  }
+  const cashlessState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT o.status||'|'||a.referral_share_minor||'|'||a.referral_tree_share_minor||':'||a.transaction_referral_share_minor||'|'||a.referral_tree_share_tahawy||':'||a.transaction_referral_share_tahawy||'|'||(SELECT COUNT(*) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_policy_enrollments e WHERE e.allocation_id=a.id) FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-v3-cashless';",
+  ]);
+  if (!cashlessState.includes("fulfilled|0|0:0|500000:500000|0|1")) {
+    throw new Error("TAHAWY-only fulfillment did not preserve zero cash/positive exact source pools without a cash reserve: " + cashlessState);
+  }
+  const prepareCashlessV3 = await postServerFunction(
+    prepareV3SettlementId, { orderId: "rpc-order-v3-cashless" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" },
+  );
+  if (prepareCashlessV3.response.status >= 500 || prepareCashlessV3.okValue?.s !== 2
+    || prepareCashlessV3.okValue?.v?.financialBoundary?.liveCurrencyMoved !== false) {
+    throw new Error("Owner-only cashless V3 TAHAWY settlement preparation failed: HTTP " + prepareCashlessV3.response.status + " " + prepareCashlessV3.body.slice(0, 1400));
+  }
+  const cashlessLineLookup = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT 'CASHLESSSOURCE:'||hex(l.id)||':END' FROM commission_referral_v3_tahawy_only_settlement_lines l JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id WHERE s.order_id='rpc-order-v3-cashless' AND l.disposition='reward' AND l.subpath='vertical_customer' AND l.recipient_id='rpc-referrer-v3-cashless' ORDER BY l.id LIMIT 1;",
+  ]);
+  const encodedCashlessLineId = cashlessLineLookup.match(/CASHLESSSOURCE:([0-9A-F]+):END/)?.[1];
+  if (!encodedCashlessLineId) {
+    throw new Error("Cashless V3 settlement did not materialize the verified customer referral line: " + cashlessLineLookup);
+  }
+  const cashlessLineId = Buffer.from(encodedCashlessLineId, "hex").toString("utf8");
+  const cashlessAggregationPayload = {
+    sourceEntitlementType: "referral_v3_tahawy_only_settlement_line",
+    sourceEntitlementId: cashlessLineId,
+    routeChoice: "swenetr_threshold",
+    idempotencyKey: "rpc:aggregation:v3-cashless-referral-line",
+  };
+  const cashlessClaim = await postServerFunction(
+    aggregationChoiceId, cashlessAggregationPayload,
+    { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
+  );
+  if (cashlessClaim.response.status >= 500 || cashlessClaim.okValue?.s !== 2) {
+    throw new Error("Cashless TAHAWY-only beneficiary claim failed: HTTP " + cashlessClaim.response.status + " " + cashlessClaim.body.slice(0, 1400));
+  }
+  const cashlessClaimReplay = await postServerFunction(
+    aggregationChoiceId, cashlessAggregationPayload,
+    { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
+  );
+  if (cashlessClaimReplay.response.status >= 500 || cashlessClaimReplay.okValue?.s !== 2) {
+    throw new Error("Cashless TAHAWY-only claim replay was not idempotent: HTTP " + cashlessClaimReplay.response.status + " " + cashlessClaimReplay.body.slice(0, 1200));
+  }
+  const cashlessCrossAccount = await postServerFunction(
+    aggregationChoiceId,
+    { ...cashlessAggregationPayload, idempotencyKey: "rpc:aggregation:v3-cashless-cross-account" },
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (cashlessCrossAccount.response.status >= 500 || cashlessCrossAccount.okValue?.s !== 3) {
+    throw new Error("Cross-account cashless TAHAWY-only claim was not denied: " + cashlessCrossAccount.body.slice(0, 1200));
+  }
+  const cashlessClaimState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim')||'|'||(SELECT source_amount_minor||':'||source_currency FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim' LIMIT 1)||'|'||(SELECT status FROM commission_referral_v3_tahawy_holds WHERE allocation_id='rpc-order-v3-cashless' OR allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-v3-cashless'))||'|'||(SELECT COUNT(*) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-v3-cashless' AND r.bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_referral_v3_tahawy_only_settlements s WHERE s.order_id='rpc-order-v3-cashless' AND s.status='committed');",
+  ]);
+  if (!cashlessClaimState.includes("1|0:EGP|held|0|1")) {
+    throw new Error("Cashless V3 claim changed cash reserves or failed exact TAHAWY book persistence: " + cashlessClaimState);
+  }
+
+  console.log("[http-rpc-security] cashless TAHAWY-only fulfillment and settlement used independent holds, produced no cash reserve, allowed only the exact beneficiary claim, and kept replay/cross-account protections.");
+
   console.log("[http-rpc-security] opt-in V3 Worker RPC preserved source pools and replay state, and two synchronized fulfillment requests produced one winner with no duplicate or partial writes.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
