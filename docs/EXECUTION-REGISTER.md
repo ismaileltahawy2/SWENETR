@@ -4398,3 +4398,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Partial-reversal prototype idempotency-key bounds (2026-11-08): constrained the synthetic SQLite prototype to reject empty, space-padded, and over-200-character idempotency keys, with a regression asserting no row is inserted for invalid values. Test commit `d4fd8743295c663a20f3f7729f7a55b77987d037` has exact-head CircleCI `ci/circleci: verify = success`; prototype documentation updated. Scope remains isolated SQLite only; production key contract and D1/Worker behavior remain unimplemented and unverified.
+
+
+- Partial-reversal source-key replay assertion strengthened (2026-11-08): identical same-source/same-key replay now uses a different reversal row ID, proving the composite `(source_id, idempotency_key)` uniqueness constraint suppresses the duplicate independently of the row primary key. Exact-head CircleCI passed on test commit `5a3294851f810e03f7e3d0f7298b3f048269c376`; prototype note updated. This remains isolated SQLite behavior and does not establish production API replay response semantics.
