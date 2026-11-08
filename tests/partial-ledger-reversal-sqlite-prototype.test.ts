@@ -32,7 +32,8 @@ const schema = `
     currency_definition_version TEXT NOT NULL,
     idempotency_key TEXT NOT NULL CHECK (
       length(idempotency_key) BETWEEN 1 AND 200
-      AND idempotency_key = trim(idempotency_key)
+      AND length(trim(idempotency_key, char(9)||char(10)||char(11)||char(12)||char(13)||' ')) > 0
+      AND idempotency_key = trim(idempotency_key, char(9)||char(10)||char(11)||char(12)||char(13)||' ')
     ),
     UNIQUE(source_id, idempotency_key)
   );
@@ -314,8 +315,11 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       .toThrow(/source context/);
   });
 
-  test("rejects blank, padded, or oversized idempotency keys", () => {
+  test("rejects blank, ASCII-whitespace-only, padded, or oversized idempotency keys", () => {
     expect(() => insertReversal("blank-key", "1", "")).toThrow();
+    expect(() => insertReversal("spaces-key", "1", "   ")).toThrow();
+    expect(() => insertReversal("tabs-key", "1", "\\t\\t")).toThrow();
+    expect(() => insertReversal("newline-key", "1", "\\n")).toThrow();
     expect(() => insertReversal("padded-key", "1", " padded-key ")).toThrow();
     expect(() => insertReversal("oversized-key", "1", "k".repeat(201))).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
