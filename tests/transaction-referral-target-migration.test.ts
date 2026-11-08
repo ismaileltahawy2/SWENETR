@@ -40,20 +40,6 @@ test("transaction referral target is nullable and normalized route-role evidence
       "trg_transaction_referral_route_participants_no_delete",
       "trg_transaction_referral_route_participant_source_guard",
     ]));
-    expect(db.query(
-      "SELECT id,status,eligibility_snapshot FROM transaction_referral_rewards WHERE id IN ('historical-cancelled-reward','historical-reversed-reward') ORDER BY id",
-    ).all()).toEqual([
-      {
-        id: "historical-cancelled-reward",
-        status: "cancelled",
-        eligibility_snapshot: '{"legacy":"cancelled"}',
-      },
-      {
-        id: "historical-reversed-reward",
-        status: "reversed",
-        eligibility_snapshot: '{"legacy":"reversed"}',
-      },
-    ]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
@@ -167,6 +153,20 @@ test("table rebuild preserves existing scalar target values without historical b
       amount_minor: 10,
       eligibility_snapshot: '{"legacy":true}',
     });
+    expect(db.query(
+      "SELECT id,status,eligibility_snapshot FROM transaction_referral_rewards WHERE id IN ('historical-cancelled-reward','historical-reversed-reward') ORDER BY id",
+    ).all()).toEqual([
+      {
+        id: "historical-cancelled-reward",
+        status: "cancelled",
+        eligibility_snapshot: '{"legacy":"cancelled"}',
+      },
+      {
+        id: "historical-reversed-reward",
+        status: "reversed",
+        eligibility_snapshot: '{"legacy":"reversed"}',
+      },
+    ]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
     db.close();
