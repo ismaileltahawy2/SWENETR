@@ -4401,3 +4401,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Partial-reversal source-key replay assertion strengthened (2026-11-08): identical same-source/same-key replay now uses a different reversal row ID, proving the composite `(source_id, idempotency_key)` uniqueness constraint suppresses the duplicate independently of the row primary key. Exact-head CircleCI passed on test commit `5a3294851f810e03f7e3d0f7298b3f048269c376`; prototype note updated. This remains isolated SQLite behavior and does not establish production API replay response semantics.
+
+
+- Finance inventory accuracy correction (2026-11-08): clarified that migration 0068's base schema does not itself require compensation for `commission_component_accruals.status='reversed'`, but the effective branch-head migration 0156 blocks new reversed inserts and first transitions, with 0086 retaining terminal immutability. The current path is fail-closed; the remaining gap is the missing reviewed compensation writer/bridge, not an enabled unpaired status transition. Documentation-only; no schema/runtime behavior changed.
