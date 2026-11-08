@@ -57,6 +57,7 @@ describe("customer FX display / financial subsystem isolation", () => {
       "fx-display-minor-amount",
       "fx-display-quote-freshness",
       "fx-display-source-policy",
+      "customer-product-display-price",
       "cbe-egp-display-quote",
       "cbe-egp-display-result",
       "cbe-egp-display-amount",
