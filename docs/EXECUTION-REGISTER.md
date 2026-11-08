@@ -4766,3 +4766,15 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Confirmed `0080_tahawy_source_terminal_states_immutable.sql` already prevents reopening reversed `association_reward_tahawy` rows; `tests/tahawy-aggregation-book.test.ts` contains a migration-backed regression for that behavior. No additional trigger migration is required.
 - A redundant draft migration was removed before handoff. The cleanup commit passed CircleCI; no schema behavior was added by that draft.
 - The existing tests and guards continue to be SQLite migration-backed. Hosted D1 execution/isolation remains unverified.
+
+
+## 2026-11-08 — Consolidated financial-ledger acceptance matrix
+
+- Added `docs/FINANCIAL-LEDGER-ACCEPTANCE-MATRIX-2026-11-08.md` to consolidate the current TAHAWY, V3 fulfillment, settlement-plan, reserve-conservation, horizontal-route, and legacy/V3 ownership evidence by invariant rather than by individual test commit.
+- Audit baseline before this documentation commit: branch head `7ac140067baea64e9b999d6d4afc3a86718b0da6`; observed `ci/circleci: verify = success` on that exact SHA.
+- Confirmed evidence layers separately: SQLite migration/writer tests; built local Worker RPC against disposable local D1; and CircleCI on the exact branch SHA. Local Worker/D1 evidence is not hosted Cloudflare D1 acceptance.
+- The matrix records TAHAWY immutable-choice/reversal guards, single compensating reversal, Association terminal-state protection, migration-0168 exclusion of six legacy V2 materialization families, V3 fulfillment evidence/guards, local Worker RPC replay and synchronized duplicate fulfillment, independent minor-unit/TAHAWY source-pool conservation, owner/beneficiary-bound TAHAWY aggregation claims, reserve-held invariants, and test-only V3 opt-in configuration.
+- Explicitly retained as unverified: hosted D1 transaction isolation/concurrency and platform-generated production binding state. Explicitly not enabled: production V3 activation, reserve release, beneficiary payout, SWENETR issuance, and live-currency movement.
+- Avoid duplicate tests for already-covered TAHAWY choice timestamp/policy, one-time reversal, and Association terminal-state invariants unless a new failing case or changed requirement is demonstrated.
+- Remaining dependency-ordered financial work is separate: registration-tree weighting version reconciliation, referral policy/schema reconciliation, and the three-entitlement post-stockout compensation design. The matrix does not claim these are complete.
+- No production migration, Worker environment change, merge, deployment, reserve release, payout, or currency movement was performed.
