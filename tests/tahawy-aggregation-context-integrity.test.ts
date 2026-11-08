@@ -266,6 +266,52 @@ describe("TAHAWY aggregation source precision integrity", () => {
   });
 
 
+  test("rejects a second compensating reversal for the same immutable claim", () => {
+    const claimId = "single-reversal-claim";
+    insertClaim(claimId, {
+      source_entitlement_id: "single-reversal-source",
+      idempotency_key: "aggregate:single-reversal-source",
+    });
+    insertClaim("single-reversal-first", {
+      entry_kind: "reversal",
+      source_entitlement_id: "single-reversal-source",
+      compensates_entry_id: claimId,
+      idempotency_key: "reverse:single-reversal-first",
+    });
+
+    expect(() => insertClaim("single-reversal-second", {
+      entry_kind: "reversal",
+      source_entitlement_id: "single-reversal-source",
+      compensates_entry_id: claimId,
+      idempotency_key: "reverse:single-reversal-second",
+    })).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE compensates_entry_id = ? AND entry_kind = 'reversal'",
+    ).get(claimId)).toEqual({ count: 1 });
+  });
+
+  test("allows an exact reversal replay only through its original idempotency key", () => {
+    const claimId = "reversal-idempotency-claim";
+    insertClaim(claimId, {
+      source_entitlement_id: "reversal-idempotency-source",
+      idempotency_key: "aggregate:reversal-idempotency-source",
+    });
+    const reversalId = "reversal-idempotency-entry";
+    const reversal = {
+      entry_kind: "reversal",
+      source_entitlement_id: "reversal-idempotency-source",
+      compensates_entry_id: claimId,
+      idempotency_key: "reverse:reversal-idempotency-source",
+    } as const;
+    insertClaim(reversalId, reversal);
+
+    expect(() => insertClaim("reversal-idempotency-replay-new-id", reversal)).toThrow();
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE compensates_entry_id = ? AND entry_kind = 'reversal'",
+    ).get(claimId)).toEqual({ count: 1 });
+  });
+
   test("allows referral source cancellation after an exact compensating reversal is recorded", () => {
     const sourceId = "compensated-referral-source";
     const claimId = "compensated-referral-claim";
