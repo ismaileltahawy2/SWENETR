@@ -4814,3 +4814,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - CircleCI context `ci/circleci: verify`: SUCCESS on that exact SHA.
 - Covered: fixed four-calendar-day Egypt-local freshness limit, exact day-four acceptance, day-five stale rejection, no caller override, and provider's reported freshness policy.
 - This is repository CI verification, not deployment or customer-facing activation. No quote cache/serving, product conversion, or financial FX writer was introduced.
+
+
+## 2026-11-08 — CBE owner-authorization documentation reconciliation
+
+- Reconciled older FX research wording that still treated separate written CBE reuse permission as a blocking project prerequisite. The owner's 2026-11-07 instruction already authorized use of the official publicly published CBE data for the narrow indicative product-display purpose as a project-level risk decision.
+- Preserved the distinction: this is not a legal opinion or a CBE-issued licence, and it does not permit hidden endpoint guessing, access-control/anti-automation bypass, or use of third-party aggregators.
+- The authorization is bounded to official CBE direct EGP pairs, recorded Buy/Sell direction, attribution, ordinary public HTTPS access, and original-price-only fallback on stale/invalid/unavailable data.
+- Added the owner-approved four-Egypt-calendar-day freshness ceiling with no weekend/public-holiday grace to the controlling architecture and provider evaluation documents.
+- Customer display-currency preference, approved precision context for the original amount, isolated quote/read model, and zero-financial-side-effect acceptance remain open before any customer-facing converted amount is enabled.
