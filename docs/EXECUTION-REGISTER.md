@@ -4833,3 +4833,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - The caller-supplied target digits are only shape-validated; this code does not authorize CLDR or any currency precision. CLDR 49 remains an evaluated presentation candidate only.
 - No converted price is rendered or served; no customer preference or quote read model is connected. Current EGP-only product/order guards remain unchanged.
 - CircleCI exact-head verification for this code/test change is pending.
+
+
+## 2026-11-08 — Direct CBE EGP display-quote resolver
+
+- Added `src/lib/commerce/cbe-egp-display-quote.ts` to build a direct EGP→foreign indicative quote only from a validated CBE Official Exchange Rates observation.
+- The resolver enforces exact source/series/URL, four-day freshness, canonical retrieval timestamp, SHA-256 digest shape, exact target row, CBE Sell side, and source quote denomination. It rejects malformed/tampered evidence and returns no quote for EGP identity or unsupported direct pairs.
+- Added `tests/cbe-egp-display-quote.test.ts` for direct USD quote provenance, JPY-100 denomination, unsupported pair/identity fallback, stale data, malformed target and tampered evidence.
+- The resolver has no fetch, cache, persistence, account preference, API, UI, or financial dependencies. No cross-rate or inverse quote is constructed.
+- Exact-head CI for the resolver/test changes is pending.
