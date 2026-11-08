@@ -753,3 +753,27 @@ This pass traced the current storefront, merchant dashboard, owner Budget Surplu
 - The current UI precision helpers are presentation code only. They must not be reused for amount parsing, rounding, ledger arithmetic, migration defaults, or historical backfill.
 
 **Disposition:** this closes the bounded read-model/UI source trace for the four surfaces above, not the entire repository-wide P0-A audit. Still open: every remaining amount-bearing component/consumer and export/connector, all fixture builders, FX snapshot provisioning, approved currency-definition source authenticity/licensing, immutable release design, and hosted Worker/D1 evidence. No runtime code or financial behavior changed.
+
+
+## 2026-11-08 — remaining commerce API amount-bearing surface classification
+
+A second pass classified the remaining exported commerce server functions to avoid confusing financial read models with ordinary counts or policy metadata.
+
+| API | Monetary fields / behavior | Classification |
+|---|---|---|
+| `getPublicStats` | Returns registration/product/order/completed counts only; no amounts or currency totals. | Not a currency formatter/read model. |
+| `createOrderReportingConversion` | Derives fulfilled order amount/currency server-side, reads immutable FX snapshot, obtains source/target minor digits from runtime `getCurrencyMinorDigits`, then persists purpose `reporting`. | Reporting-only conversion writer; settlement remains rejected by existing writer/DB guard. It still lacks immutable source/target definition-release identity. |
+| `recordMyTahawyAggregationChoice` | Derives beneficiary, amount, currency and source order from Referral Tree or paired Association sources; derives `source_minor_digits` from runtime `getCurrencyMinorDigits`; writes an append-only claim row with exact source amount/currency but no definition-release ID. | A claim/route-choice ledger writer, not a cash settlement. Its persisted precision is runtime-derived and cannot be treated as immutable source-time provenance. |
+| `updateOwnerProjectShareException` | Changes owner policy metadata with explicit confirmation, idempotency, audit and readback; does not write monetary amounts. | Policy-control writer only; not a fund disposition or transfer. |
+| `settleMyFulfilledReferralReserve` | Authenticated merchant call delegates to the held-reserve settlement routine through a first-primary session. | Reserve classification/settlement workflow already covered by the referral settlement writer contract; not an external payout. |
+| `getOwnerBudgetSurplusLedger` | Returns owner-only minor-unit entries/totals grouped by currency/bucket and exact TAHAWY decimal strings/counts. | Owner-only read model; no precision/release tuple in minor-unit response and no financial disposition path. |
+
+### Read/write boundary conclusions
+
+- Public aggregate stats are counts, not monetary aggregates.
+- The only currently exposed order FX conversion endpoint is explicitly `reporting`; it cannot be reinterpreted as settlement or a user cash conversion.
+- The TAHAWY choice endpoint creates an append-only claim record after verifying the source is held, the order fulfilled, beneficiary matches, and source amount/currency are server-derived. It nevertheless snapshots the minor-digit exponent using mutable runtime metadata and has no currency-definition release ID. This is an open provenance defect to address only after an approved registry release; do not infer a release ID or backfill.
+- Owner project-share exception endpoint mutates policy metadata, not ledger balances. It must not be described as permission to move or withdraw project funds.
+- The referral reserve endpoint records the already-reviewed held-reserve settlement classification; it is not a payout path.
+
+**Remaining P0-A scope:** this API classification is bounded to the exported functions in `src/lib/api/commerce.functions.ts` and the inspected routes. Continue with every database amount-bearing table's readers, exports, fixtures, tests and any non-route consumers. No runtime code changed.
