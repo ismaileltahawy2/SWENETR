@@ -2517,3 +2517,8 @@ Therefore, this is **not evidence of a current call-site replica-read bug**. The
 - SIX Amendment 70 (official historical PDF: `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/amendments/dl_currency_iso_amendment_70.pdf`) states EGP numeric code 818 and minor unit 2, but this is a historical amendment, not a substitute for the current List One row.
 
 **Disposition:** source discovery only. Do not create/activate a currency-definition release, assign release IDs, backfill legacy rows, or change runtime precision. The existing hard gate remains until the original current List One bytes are acquired, checksum and parser validation are recorded, the current EGP row is evidenced, and legal/licensing review plus explicit release activation approval are complete.
+
+
+### Licensing clarification from ISO (2026-11-08)
+
+ISO's official ISO 4217 page states that ISO permits free-of-charge use of its country, currency, and language codes: `https://www.iso.org/iso-4217-currency-codes.html`. This is positive evidence for using the code values themselves. It does not by itself establish permission to reproduce or redistribute SIX's exact XLS/XML files, the full list layout, entity/fund groupings, or any additional SIX-curated content. SIX's statement that the lists are available free of charge establishes free access, not necessarily an unrestricted reuse license. Keep legal review open for the exact data artifact and intended commercial redistribution/use; do not treat the code-use statement as blanket approval for the raw List One file.
