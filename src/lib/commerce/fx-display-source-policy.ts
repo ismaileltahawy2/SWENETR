@@ -2,7 +2,9 @@ export type FxDisplaySourceId =
   | "cbe_official_page"
   | "frankfurter_cbe_provider"
   | "frankfurter_blended_egp"
-  | "allratestoday_cbe_mirror";
+  | "allratestoday_cbe_mirror"
+  | "daleelak_free_tier"
+  | "exchangerate_api_open";
 
 export type FxDisplaySourcePolicy = {
   id: FxDisplaySourceId;
@@ -11,7 +13,9 @@ export type FxDisplaySourcePolicy = {
     | "commercial_reuse_not_confirmed"
     | "upstream_provider_terms_apply"
     | "blended_egp_provenance_rights_unconfirmed"
-    | "non_commercial_data_license";
+    | "non_commercial_data_license"
+    | "commercial_license_not_included_in_free_tier"
+    | "no_redistribution_or_automated_access";
   evidence: string;
 };
 
@@ -45,6 +49,18 @@ export const FX_DISPLAY_SOURCE_POLICIES: Readonly<Record<FxDisplaySourceId, FxDi
       id: "allratestoday_cbe_mirror",
       status: "blocked",
       reason: "non_commercial_data_license",
+      evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
+    }),
+    daleelak_free_tier: Object.freeze({
+      id: "daleelak_free_tier",
+      status: "blocked",
+      reason: "commercial_license_not_included_in_free_tier",
+      evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
+    }),
+    exchangerate_api_open: Object.freeze({
+      id: "exchangerate_api_open",
+      status: "blocked",
+      reason: "no_redistribution_or_automated_access",
       evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
     }),
   });
