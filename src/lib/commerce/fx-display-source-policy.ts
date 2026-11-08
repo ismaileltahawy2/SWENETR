@@ -7,7 +7,8 @@ export type FxDisplaySourceId =
   | "exchangerate_api_open"
   | "exchangerate_dev_free"
   | "fawaz_exchange_api_cc0"
-  | "afrirate_free";
+  | "afrirate_free"
+  | "fexant_free";
 
 export type FxDisplaySourcePolicy = {
   id: FxDisplaySourceId;
@@ -21,7 +22,8 @@ export type FxDisplaySourcePolicy = {
     | "no_redistribution_or_automated_access"
     | "egp_upstream_provenance_and_cache_terms_unconfirmed"
     | "upstream_rate_data_license_and_provenance_unknown"
-    | "production_commercial_use_requires_paid_plan";
+    | "production_commercial_use_requires_paid_plan"
+    | "commercial_display_and_temporary_cache_scope_unconfirmed";
   evidence: string;
 };
 
@@ -85,6 +87,12 @@ export const FX_DISPLAY_SOURCE_POLICIES: Readonly<Record<FxDisplaySourceId, FxDi
       id: "afrirate_free",
       status: "blocked",
       reason: "production_commercial_use_requires_paid_plan",
+      evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
+    }),
+    fexant_free: Object.freeze({
+      id: "fexant_free",
+      status: "blocked",
+      reason: "commercial_display_and_temporary_cache_scope_unconfirmed",
       evidence: "docs/P0-A-CBE-PUBLIC-PAGE-ACCESS-AUDIT.md",
     }),
   });
