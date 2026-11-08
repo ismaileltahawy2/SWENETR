@@ -10,6 +10,7 @@ import {
 import { persistReferralV3SettlementPlan } from "../src/lib/commerce/referral-v3-settlement-writer";
 import { enrollAcceptedAllocationInReferralV3 } from "../src/lib/commerce/referral-v3-enrollment-writer";
 import { persistReferralV3TahawyOnlyHold } from "../src/lib/commerce/referral-v3-tahawy-hold-writer";
+import { persistReferralV3TahawyOnlySettlementPlan } from "../src/lib/commerce/referral-v3-tahawy-only-settlement-writer";
 import { persistReferralV3EvidenceSnapshot } from "../src/lib/commerce/referral-v3-evidence-snapshot-writer";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence } from "../src/lib/commerce/referral-v3-order-evidence";
 
@@ -23,6 +24,7 @@ function createDatabase(options: {
   horizontalPresent?: boolean;
   horizontalUnverified?: boolean;
   horizontalBeneficiaries?: string[];
+  verticalCustomerBeneficiaries?: string[];
   verticalMinor?: number;
   horizontalMinor?: number;
   verticalTahawy?: string;
@@ -69,6 +71,8 @@ function createDatabase(options: {
   sqlite.exec(migration("0176_referral_v3_tahawy_commit_conservation.sql"));
   sqlite.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
   sqlite.exec(migration("0178_link_tahawy_hold_to_mixed_v3_settlements.sql"));
+  sqlite.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
+  sqlite.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
   sqlite.query("INSERT INTO users(id,role) VALUES ('merchant-a','merchant'),('merchant-b','merchant'),('merchant-c','merchant'),('customer-a','customer')").run();
   sqlite.query("INSERT INTO orders(id,status,merchant_id,customer_user_id) VALUES ('order-a','accepted','merchant-a','customer-a')").run();
   sqlite.query(`INSERT INTO commission_allocations(
@@ -98,7 +102,14 @@ function createDatabase(options: {
       ruleVersion: POLICY, treeWeightingRuleVersion: TREE_RULE, orderId: "order-a", merchantId: "merchant-a", customerId: "customer-a",
       evidence: {
         verticalMerchant: absent("merchant-a", "referral_tree_edges.role_bound.merchant.fulfilled_order", "vm"),
-        verticalCustomer: absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
+        verticalCustomer: options.verticalCustomerBeneficiaries
+          ? {
+              state: "verified_present", orderId: "order-a", subjectId: "customer-a",
+              source: "referral_tree_edges.role_bound.customer.fulfilled_order",
+              evidenceIds: ["vc"], beneficiaryIds: options.verticalCustomerBeneficiaries,
+              snapshotDigest: "e".repeat(64), authoritativeComplete: true,
+            }
+          : absent("customer-a", "referral_tree_edges.role_bound.customer.fulfilled_order", "vc"),
         horizontalMerchant: options.horizontalPresent
           ? {
               state: "verified_present", orderId: "order-a", subjectId: "merchant-a",
@@ -160,6 +171,102 @@ test("TAHAWY-only hold writer refuses mixed cash and TAHAWY pools", async () => 
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM commission_referral_v3_tahawy_holds WHERE allocation_id='allocation-a'",
     ).get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("cashless V3 settlement persists beneficiary lines against the independent TAHAWY hold", async () => {
+  const sqlite = createDatabase({
+    verticalMinor: 0, horizontalMinor: 0,
+    verticalTahawy: "1000", horizontalTahawy: "0",
+    verticalCustomerBeneficiaries: ["merchant-b"],
+  });
+  try {
+    const db = createD1Adapter(sqlite);
+    const hold = await persistReferralV3TahawyOnlyHold(db, "allocation-a");
+    expect(hold.ok).toBe(true);
+    if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
+    const plan = {
+      ruleVersion: POLICY,
+      treeWeightingRuleVersion: TREE_RULE,
+      orderId: "order-a",
+      lines: [{
+        mechanism: "vertical" as const, subpath: "vertical_customer" as const,
+        recipientId: "merchant-b", disposition: "reward" as const,
+        dispositionReason: "eligible_beneficiary" as const,
+        amountTahawy: "1000", depthFromRoot: 0,
+      }],
+      poolTransfers: [],
+      totalInputTahawy: "1000",
+      totalAccountedTahawy: "1000",
+    };
+    const input = {
+      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId,
+      allocationId: "allocation-a", orderId: "order-a", currency: "EGP",
+      policyVersion: POLICY,
+      sourcePools: { vertical: "1000", horizontal: "0" },
+      plan,
+    };
+    const first = await persistReferralV3TahawyOnlySettlementPlan(db, input);
+    const replay = await persistReferralV3TahawyOnlySettlementPlan(db, input);
+    expect(first).toEqual({
+      ok: true, repeated: false,
+      settlementId: "referral-v3-tahawy-only-settlement:allocation-a",
+      lineCount: 1, transferCount: 0,
+    });
+    expect(replay).toEqual({ ...first, repeated: true });
+    expect(sqlite.query(
+      "SELECT status,vertical_source_pool_tahawy,horizontal_source_pool_tahawy FROM commission_referral_v3_tahawy_only_settlements WHERE allocation_id='allocation-a'",
+    ).get()).toEqual({
+      status: "committed", vertical_source_pool_tahawy: "1000", horizontal_source_pool_tahawy: "0",
+    });
+    expect(sqlite.query(
+      "SELECT source_mechanism,effective_mechanism,subpath,recipient_id,amount_tahawy FROM commission_referral_v3_tahawy_only_settlement_lines WHERE settlement_id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).get()).toEqual({
+      source_mechanism: "vertical", effective_mechanism: "vertical",
+      subpath: "vertical_customer", recipient_id: "merchant-b", amount_tahawy: "1000",
+    });
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM commission_reserves").get()).toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("cashless V3 settlement SQL rejects a beneficiary outside the immutable evidence snapshot", async () => {
+  const sqlite = createDatabase({
+    verticalMinor: 0, horizontalMinor: 0,
+    verticalTahawy: "1000", horizontalTahawy: "0",
+    verticalCustomerBeneficiaries: ["merchant-b"],
+  });
+  try {
+    const db = createD1Adapter(sqlite);
+    const hold = await persistReferralV3TahawyOnlyHold(db, "allocation-a");
+    expect(hold.ok).toBe(true);
+    if (!hold.ok) throw new Error("TAHAWY-only hold did not persist");
+    const settlementId = "referral-v3-tahawy-only-settlement:allocation-a";
+    const plan = {
+      policyVersion: POLICY, orderId: "order-a", allocationId: "allocation-a",
+      enrollmentId: "enrollment-a", evidenceSnapshotId: "evidence-a",
+      evidenceSnapshotSha256: "d".repeat(64), holdId: hold.holdId, currency: "EGP",
+      sourcePools: { verticalTahawy: "1000", horizontalTahawy: "0" },
+      transfers: [], lines: [],
+    };
+    sqlite.query(`
+      INSERT INTO commission_referral_v3_tahawy_only_settlements(
+        id,hold_id,enrollment_id,evidence_snapshot_id,allocation_id,order_id,policy_version,currency,
+        vertical_source_pool_tahawy,horizontal_source_pool_tahawy,plan_json,plan_sha256,idempotency_key,status
+      ) VALUES (?,?,'enrollment-a','evidence-a','allocation-a','order-a',?,'EGP','1000','0',?,? ,?,'preparing')
+    `).run(settlementId,hold.holdId,POLICY,JSON.stringify(plan),"c".repeat(64),settlementId);
+    expect(() => sqlite.query(`
+      INSERT INTO commission_referral_v3_tahawy_only_settlement_lines(
+        id,settlement_id,source_mechanism,effective_mechanism,subpath,recipient_id,
+        disposition,disposition_reason,amount_tahawy,depth_from_root,idempotency_key
+      ) VALUES ('bad-line',?,'vertical','vertical','vertical_customer','recipient-b',
+        'reward','eligible_beneficiary','1000',0,'bad-line')
+    `).run(settlementId)).toThrow(/TAHAWY-only settlement line must match the exact verified evidence disposition/);
   } finally {
     sqlite.close();
   }
