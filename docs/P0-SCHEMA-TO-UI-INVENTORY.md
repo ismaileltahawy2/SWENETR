@@ -819,3 +819,27 @@ This is an operational completeness gap: no claim should be made that a live, re
 - FX provider evidence: `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` now specifies a design-only ingestion contract. Existing snapshot schema has no rate-side, published-unit, response-digest, parser-version, or source-attribution columns; the proposed separate evidence relation is not implemented.
 - Hosting: current `app.manifest.json` opts into D1 only; deployment regenerates Wrangler config and does not trust the local root config. No Cron Trigger is provisioned, so scheduled quote ingestion is not available under the current repository deployment contract.
 - The latest P0-A boundary remains unchanged: no source-time currency-definition release IDs, no production provider ingestion, no currency registry activation, no multi-currency UI, and no financial settlement conversion. No backfill or live-money movement.
+
+
+## 2026-11-08 — fixture lineage and presentation-consumer reconciliation
+
+This pass read the current branch versions of the storefront, merchant dashboard, owner dashboard, and the principal populated SQLite fixture builders. It is source inspection only; no local tests were executed.
+
+### UI consumer confirmation
+
+- `src/routes/index.tsx` has one storefront money formatter and consumes `price_minor` plus `currency` for product cards and the order form. The formatter uses `Intl.NumberFormat`; the product card/order form still receives no stored minor-digit or immutable definition-release identity.
+- `src/routes/dashboard.tsx` formats merchant product and order values through a two-fraction-digit EGP-oriented formatter. The merchant sales aggregate remains a scalar `salesMinor`, so it cannot safely represent multiple currencies or distinct currency-definition releases.
+- `src/routes/developer.tsx` derives minor digits from the current runtime `Intl.NumberFormat` metadata when rendering owner Budget Surplus minor-unit entries/totals. This is display-only and does not establish historical precision provenance.
+- The storefront's public-statistics widgets display counts only; they are not monetary read models.
+
+### Fixture lineage findings
+
+- `tests/migration-historical-backfill.test.ts` builds populated legacy databases for migrations 0005, 0064 and 0071. Its inserted product/order/allocation/reward facts preserve historical currency and amount fields, but do not carry an immutable currency minor-digit + definition-release tuple. These fixtures validate legacy preservation, not a future currency registry contract.
+- `tests/commerce-ledger-sqlite.test.ts` creates a full-migration SQLite database and seeds EGP products, orders and allocations. The fixture and Association-sales seeder use currency/amount facts but no immutable minor-digit or definition-release identity. Existing currency and amount immutability assertions therefore do not prove precision-release immutability.
+- `tests/tahawy-aggregation-book.test.ts` seeds Referral and Association source entitlements through product → order → commission allocation → reward rows. The claim fixture defaults `source_minor_digits` to `"2"`; neither the source entitlement rows nor the claim schema fixture carries an immutable currency-definition release ID. Its source-context and immutability tests must not be interpreted as validating an authoritative source-time release.
+- `tests/partial-ledger-reversal-sqlite-prototype.test.ts` defines a separate synthetic schema with `currency_definition_version` and tests mismatched currency/precision/version rejection. This is deliberately isolated prototype evidence. Values such as `egp-v1` and `jpy-v1` are synthetic test identifiers, not approved production registry releases and must not be copied into production rows.
+- The above fixtures cover meaningful amount, currency, immutability, lineage, and rollback constraints, but the production schema/writer path still lacks the immutable definition-release tuple. Test fixture support cannot substitute for that missing production contract.
+
+### P0-A disposition
+
+The bounded UI and fixture pass confirms the current EGP/two-digit product-creation boundary is the only reason the storefront/dashboard formatting is presently coherent. It does not authorize multi-currency writes, a registry seed/release, runtime precision changes, or historical backfill. The remaining dependency order is unchanged: establish approved source authenticity/licensing and immutable registry release → propagate the exact tuple from product through order, allocation, every monetary descendant and read model → reconcile fixture builders and direct authenticated Worker/D1 tests → only then revisit production partial-reversal persistence/writer. No runtime code, migration, financial state, payout, reserve release, deployment, or merge was changed in this pass.
