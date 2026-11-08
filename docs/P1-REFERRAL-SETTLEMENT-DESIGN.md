@@ -859,3 +859,20 @@ Implementation commits:
 - `b1887188c0bcd90ce9aa51292aa925065f02b077` — recovery verifier scope correction so the catch path can invoke it.
 
 CircleCI `ci/circleci: verify` passed on `b1887188c0bcd90ce9aa51292aa925065f02b077`. This is repository CI evidence for the configured suite; it is not evidence of independent-client hosted D1 concurrency or production database behavior. No payout, hold release, reserve release, remote migration, merge, or deployment occurred.
+
+
+### 2026-11-08 — TAHAWY claim/reversal lifecycle cross-check
+
+Reviewed the cashless V3 claim path in `recordMyTahawyAggregationChoice`, the account-scoped ledger summary, and migration 0180's source/claim/reversal guards.
+
+Confirmed safeguards:
+- Claim source, beneficiary, amount, source currency, fulfilled order, committed settlement, and still-held TAHAWY pool are derived/checked server-side; client input cannot choose a financial amount or beneficiary.
+- The cashless V3 claim requires the exact committed reward line and matching held source-pool line; it records zero source minor units and does not require/create a cash reserve.
+- A source claim is unique per entitlement; a reversal must point to the exact original claim and preserve account, route, source, amount, currency precision, FX provenance, confirmation timestamp, and policy version.
+- A partial unique index permits at most one reversal per claim. Claims/reversals are append-only; source reward cannot be released or reversed until the matching compensation entry exists.
+- The direct-live-currency option is explicitly rejected by the current endpoint; the ledger-choice operation is not a payout or SWENETR issuance operation.
+- The account summary groups by currency and precision, does not combine unlike currencies, and fails closed if FX provenance is present pending a separately approved conversion path.
+
+Regression test added in `tests/referral-v3-tahawy-only-settlement.test.ts`: after an exact cashless claim and valid compensating reversal, a second reversal for the same claim is rejected and the ledger still contains exactly one reversal.
+
+Verification: CircleCI `ci/circleci: verify` passed on `ee7a5da988cd24e9cd1fc69223fd8dcf77152a9d`. The new duplicate-reversal assertion is included in that exact-head CI run. This remains repository CI evidence, not hosted independent-client D1 concurrency evidence. No source entitlement, claim, hold, reserve, payout, or wallet balance was changed by this review; no live-currency movement, issuance, merge, or deployment occurred.
