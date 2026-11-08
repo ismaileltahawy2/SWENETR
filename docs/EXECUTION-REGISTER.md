@@ -4595,3 +4595,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Local Worker RPC regression covers successful restock, exact replay, altered replay rejection, cross-merchant denial, and episode closure.
 - [x] CircleCI passed on exact code/test/RPC head `d8540df935b65752801bb4d5e6b0bb90ad847e85`.
 - [ ] Hosted D1 concurrency/isolation for simultaneous entitlement reservations and restock/fulfillment races remains open. Do not infer production acceptance from local D1/SQLite.
+
+
+### Stockout entitlement sequence uniqueness — 2026-11-08
+
+- [x] Added migration-level regression: two different orders cannot reserve the same entitlement sequence for one stockout episode; the second insert fails and the first reservation remains intact.
+- [x] CircleCI passed on exact test head `065a79f76d08bb12f11ed6156478685fea4540ee`.
+- [ ] Hosted D1 simultaneous-writer behavior remains unverified; SQLite uniqueness coverage is not a substitute for remote transaction-isolation testing.
