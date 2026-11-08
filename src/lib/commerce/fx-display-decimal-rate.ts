@@ -27,7 +27,7 @@ export function parsePositiveDecimalRate(value: unknown): ExactDecimalRate | nul
   if (fraction.length > 18) return null;
   const digits = (whole + fraction).replace(/^0+/, "") || "0";
   const numerator = BigInt(digits);
-  if (numerator <= 0n) return null;
+  if (numerator <= 0n || numerator.toString().length > 40) return null;
   const denominator = 10n ** BigInt(fraction.length);
   const divisor = gcd(numerator, denominator);
   return {
