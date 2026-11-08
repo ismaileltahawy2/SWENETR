@@ -2108,16 +2108,34 @@ VALUES
       amount_minor INTEGER NOT NULL, amount_tahawy TEXT NOT NULL,
       currency TEXT NOT NULL, status TEXT NOT NULL
     );
+    CREATE TRIGGER rpc_test_referral_sources_immutable_update
+    BEFORE UPDATE ON rpc_test_referral_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts are immutable'); END;
+    CREATE TRIGGER rpc_test_referral_sources_no_delete
+    BEFORE DELETE ON rpc_test_referral_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
     CREATE TABLE rpc_test_association_tahawy_sources (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
       merchant_id TEXT NOT NULL, amount_tahawy TEXT NOT NULL,
       currency TEXT NOT NULL, status TEXT NOT NULL
     );
+    CREATE TRIGGER rpc_test_association_tahawy_sources_immutable_update
+    BEFORE UPDATE ON rpc_test_association_tahawy_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts are immutable'); END;
+    CREATE TRIGGER rpc_test_association_tahawy_sources_no_delete
+    BEFORE DELETE ON rpc_test_association_tahawy_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
     CREATE TABLE rpc_test_association_pool_sources (
       id TEXT PRIMARY KEY, allocation_id TEXT NOT NULL, order_id TEXT NOT NULL,
       merchant_id TEXT NOT NULL, amount_minor INTEGER NOT NULL,
       currency TEXT NOT NULL, status TEXT NOT NULL
     );
+    CREATE TRIGGER rpc_test_association_pool_sources_immutable_update
+    BEFORE UPDATE ON rpc_test_association_pool_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts are immutable'); END;
+    CREATE TRIGGER rpc_test_association_pool_sources_no_delete
+    BEFORE DELETE ON rpc_test_association_pool_sources
+    BEGIN SELECT RAISE(ABORT,'test partial compensation source facts cannot be deleted'); END;
     CREATE TABLE rpc_test_tahawy_claim_source_context (
       claim_id TEXT PRIMARY KEY REFERENCES rpc_test_tahawy_claim_caps(id),
       source_type TEXT NOT NULL, source_id TEXT NOT NULL,
@@ -2270,9 +2288,9 @@ VALUES
   const sourceLineageSeed = [
     "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-source-referral-valid','1000'),('rpc-source-referral-wrong-beneficiary','1000'),('rpc-source-referral-wrong-tahawy','1000'),('rpc-source-referral-wrong-minor','1000'),('rpc-source-referral-wrong-currency','1000'),('rpc-source-referral-released','1000'),('rpc-source-association-valid','1000'),('rpc-source-association-wrong-link','1000'),('rpc-source-association-wrong-minor','1000'),('rpc-source-association-wrong-currency','1000'),('rpc-source-missing-context','1000');",
     "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'1000','EGP','held'),('rpc-referral-released','rpc-beneficiary-a',100,'1000','EGP','released');",
-    "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held'),('rpc-association-usd','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant','1000','USD','held');",
-    "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-usd-mismatch','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant',100,'EGP','held');",
-    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-referral-wrong-beneficiary','referral_tree_reward','rpc-referral-held','rpc-beneficiary-b','1000','100','EGP'),('rpc-source-referral-wrong-tahawy','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','999','100','EGP'),('rpc-source-referral-wrong-minor','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','99','EGP'),('rpc-source-referral-wrong-currency','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','USD'),('rpc-source-referral-released','referral_tree_reward','rpc-referral-released','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-association-valid','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-link','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-minor','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','99','EGP'),('rpc-source-association-wrong-currency','association_reward_tahawy','rpc-association-usd','rpc-association-merchant','1000','100','USD');",
+    "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held'),('rpc-association-usd','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant','1000','USD','held'),('rpc-association-wrong-link','rpc-allocation-wrong','rpc-order-wrong','rpc-association-merchant','1000','EGP','held');",
+    "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-usd-mismatch','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-wrong-link','rpc-allocation-other','rpc-order-wrong','rpc-association-merchant',100,'EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-referral-wrong-beneficiary','referral_tree_reward','rpc-referral-held','rpc-beneficiary-b','1000','100','EGP'),('rpc-source-referral-wrong-tahawy','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','999','100','EGP'),('rpc-source-referral-wrong-minor','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','99','EGP'),('rpc-source-referral-wrong-currency','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','USD'),('rpc-source-referral-released','referral_tree_reward','rpc-referral-released','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-association-valid','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-link','association_reward_tahawy','rpc-association-wrong-link','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-minor','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','99','EGP'),('rpc-source-association-wrong-currency','association_reward_tahawy','rpc-association-usd','rpc-association-merchant','1000','100','USD');",
   ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sourceLineageSeed]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -2282,8 +2300,6 @@ VALUES
     "D1 source beneficiary mismatch",
     "test partial compensation source linkage mismatch",
   );
-  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "UPDATE rpc_test_association_pool_sources SET allocation_id='rpc-allocation-other' WHERE id='rpc-association-pool-a';"]);
   expectSqlGuardRejection(
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-association-wrong-link-row','rpc-source-association-wrong-link','1','source-association-wrong-link');",
     "D1 Association pool allocation-link mismatch",
@@ -2295,7 +2311,17 @@ VALUES
     "test partial compensation source linkage mismatch",
   );
   expectSqlGuardRejection(
-    "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';",
+    "UPDATE rpc_test_referral_sources SET amount_tahawy='999' WHERE id='rpc-referral-held';",
+    "direct SQL mutation of immutable Referral source facts",
+    "test partial compensation source facts are immutable",
+  );
+  expectSqlGuardRejection(
+    "DELETE FROM rpc_test_association_pool_sources WHERE id='rpc-association-pool-a';",
+    "direct SQL deletion of immutable Association pool source facts",
+    "test partial compensation source facts cannot be deleted",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_tahawy_claim_source_context SET source_amount_tahawy='999' WHERE claim_id='rpc-source-referral-valid';
     "direct SQL mutation of immutable claim source context",
     "test partial compensation source context is immutable",
   );
