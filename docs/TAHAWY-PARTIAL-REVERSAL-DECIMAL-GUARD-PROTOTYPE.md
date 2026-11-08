@@ -139,3 +139,12 @@ Test commit `24b75a5d57cfd162777744c3317f457c55fc84dc` reports exact-head Circle
 A second idempotency boundary was added to the prototype. Once a full-source reversal fact exists and the source is moved to its terminal `reversed` state by the prototype's separate transition model, an identical retry with the same source/key is still treated as a no-op. A changed-payload retry with that key still raises the idempotency conflict, while a new key cannot append against the terminal source. The source-context trigger therefore permits an existing source/key to reach the immutable idempotency/unique-key checks, without opening new-key writes against a terminal source. Exact-head CircleCI passed on test commit `db7b7100684aa80333e9833d0421ec35546e813d`.
 
 This is a prototype replay contract only. It does not authorize or implement production terminal transitions; migrations 0079, 0156, and 0157 remain unchanged, and the production bridge/writer remains absent.
+
+
+## 2026-11-08 — legacy full/partial evidence mutual exclusion
+
+The isolated SQLite prototype now rejects both directions of mixed evidence for the same source:
+- inserting a partial reversal when a legacy full-reversal fact already exists for one of that source's claims;
+- inserting legacy full-reversal evidence after any partial reversal exists for that source.
+
+Two direct-SQL trigger regressions assert that each rejected insert leaves the opposite evidence table unchanged. This closes a missing case in the prototype test matrix; it does not change the production migrations or make the prototype's simplified legacy model equivalent to migrations 0072/0079. Production still requires a versioned, reviewed bridge and source-family-specific atomic writer. Test commit: `c11cd4112a2c9130b227460a90f543aef9e7428f`. Exact-head CI status was not yet available when this note was written.
