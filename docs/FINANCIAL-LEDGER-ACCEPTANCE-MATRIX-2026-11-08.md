@@ -114,3 +114,6 @@ Acceptance boundary: this proves the isolated pure helpers and configured reposi
 ## 2026-11-08 — Customer display preference is isolated from financial acceptance
 
 A nullable customer-only display preference is stored in `users.customer_display_currency` under migration `0181`, with DB-level allowlist and role guards. Authenticated GET/POST functions and the customer account settings page expose only this presentation preference. The preference is not consumed by transaction, commission, ledger, reserve, wallet, settlement or payout writers. No FX amount is fetched or rendered at this stage. This work does not relax any EGP-only commerce or financial acceptance criterion.
+
+
+**Verification completed:** The customer preference storage/API/account page layer passed the configured CircleCI verification on exact head `f47415c45bc10a0fde230fd897632b1cdca700eb` (`https://app.circleci.com/workflow/b06433bc-9b19-407a-918c-b019e6d5af35/job/92748ea3-6eeb-41b5-b08f-9726e6b58438`). This verifies repository tests and builds, not live CBE source rights, customer-facing FX quote activation or any financial writer integration.
