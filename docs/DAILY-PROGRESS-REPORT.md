@@ -1226,3 +1226,18 @@ Evidence:
 - ExchangeRate-API Open Access documentation: https://www.exchangerate-api.com/docs/free
 - ExchangeRate-API terms, especially License and Data Caching Policy: https://www.exchangerate-api.com/terms
 - Frankfurter license and upstream-provider terms: https://frankfurter.dev/license/
+
+## 2026-11-08 — Exact FX display arithmetic isolated and tested
+
+Extracted `calculateIndicativeFxDisplayMinorAmount` into `fx-display-minor-amount.ts`. The pure helper accepts only BigInt source minor units and a positive exact rational rate; it fixes the source scale at EGP's two minor digits and accepts only a target display scale from 0 to 3. It performs half-up rounding entirely with integer arithmetic and has no provider, source-rights, persistence, order, commission, or financial-writer dependency.
+
+Added tests for:
+- EGP-to-target rational conversion;
+- zero-, two-, and three-digit target scales;
+- exact half-unit rounding;
+- amounts beyond JavaScript's safe integer range;
+- negative amounts, unsupported precision, zero/invalid rates.
+
+The provider-neutral quote contract now delegates to this tested arithmetic helper after its commercial-source gate, target allowlist, quote-source/target matching, pinned HTTPS host, and timestamp/freshness checks.
+
+**Verification:** CircleCI `ci/circleci: verify` passed on exact code-and-test head `ef2497490ac5f36318239213116ed6bc8affb0d2`: https://app.circleci.com/workflow/a0e05263-ab58-4557-8925-cc107a4e7187/job/4060c829-5957-4a1c-bc10-08e88afec3a9. This is a pure calculation and policy-boundary test; no FX provider was activated and no customer-facing converted price was enabled.
