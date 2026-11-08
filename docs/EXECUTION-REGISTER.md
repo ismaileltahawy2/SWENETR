@@ -4672,4 +4672,4 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Numeric HTML entities now validate Unicode scalar values before decoding; zero, surrogate code points, out-of-range values, and malformed numeric values are replaced safely instead of leaking a `RangeError`.
 - [x] Added malformed decimal/hex entity rejection tests and valid decimal/hex decoding assertions for currency labels.
 - [x] CircleCI passed for parser implementation commit `0028ccfee9db1d81552828d05554716dadee1296`.
-- [ ] CircleCI verification for the final added valid-entity regression test commit `45fcec05e691677a20417c02a5bc21c13bf34482` is not yet reported; retain as pending until exact-head evidence appears.
+- [x] CircleCI `ci/circleci: verify` passed on exact final parser test commit `45fcec05e691677a20417c02a5bc21c13bf34482` (workflow `6369cdbf-a102-4652-9b1b-23457efa3de4`, job `7e074704-ed1e-419b-9f9f-eeeead63ee5a`).
