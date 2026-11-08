@@ -183,7 +183,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   const hasEligibleEgpPrice = rows.some((product) =>
     product.currency === "EGP"
     && Number.isSafeInteger(product.price_minor)
-    && product.price_minor >= 0
+    && product.price_minor > 0
   );
   if (!hasEligibleEgpPrice) return { products: rows };
 
