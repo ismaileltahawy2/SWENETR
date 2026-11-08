@@ -4425,3 +4425,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - D1 disposable partial-compensation REPLACE guard (2026-11-08): added a direct-SQL `INSERT OR REPLACE` attempt against the concurrently committed same-key row in `scripts/test-http-rpc-security.mjs`. The test requires the no-replace trigger to reject the operation and verifies the exact original row ID, amount, and idempotency key remain persisted. Test commit `cd6e4c4845ad4d3954c32cdb9304b55d34f47010`; plan note `a412c950b1ae98ebba64f6e66bcfaa7fa7257ff6`. Exact-head CI pending. Disposable local D1 only; hosted D1 and production writer remain unproven.
+
+
+- D1 partial-row REPLACE identity-collision coverage (2026-11-08): added a second `INSERT OR REPLACE` regression where the primary row ID collides but the idempotency key differs. The test requires rejection and verifies the original row ID, amount, and key remain unchanged. Test commit `46a7b6c672491367470de44e9dc96d41dbf205b8`; plan note `708b07e085472375fc343868ef53c4300ee1dd04`. Exact-head CI pending. Both REPLACE collision paths are still disposable local D1 fixtures, not hosted D1 or production writer proof.
