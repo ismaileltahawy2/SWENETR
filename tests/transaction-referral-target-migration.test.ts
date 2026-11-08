@@ -90,7 +90,9 @@ test("table rebuild preserves existing scalar target values without historical b
   try {
     const migrationDir = new URL("../migrations/", import.meta.url).pathname;
     const files = readdirSync(migrationDir)
-      .filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0150_transaction_referral_target_and_route_roles.sql")
+      .filter((name) => /^\d+_.*\.sql$/.test(name)
+        && name !== "0150_transaction_referral_target_and_route_roles.sql"
+        && name !== "0156_fail_closed_terminal_source_transitions.sql")
       .sort();
     for (const file of files) {
       const sql = readFileSync(join(migrationDir, file), "utf8");
@@ -144,6 +146,17 @@ test("table rebuild preserves existing scalar target values without historical b
       "utf8",
     );
     db.exec(targetMigration);
+    db.exec(readFileSync(
+      join(migrationDir, "0156_fail_closed_terminal_source_transitions.sql"),
+      "utf8",
+    ));
+
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='cancelled' WHERE id='historical-reward'",
+    ).run()).toThrow(/cannot be cancelled or reversed before reviewed compensation controls exist/);
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE id='historical-reward'",
+    ).get()).toEqual({ status: "held" });
 
     expect(db.query(
       "SELECT beneficiary_merchant_id,referred_to_merchant_id,amount_minor,eligibility_snapshot FROM transaction_referral_rewards WHERE id='historical-reward'",
