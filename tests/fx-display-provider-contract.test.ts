@@ -154,6 +154,28 @@ describe("provider-neutral FX product display contract", () => {
 
 
 
+
+  test("pins Fexant free candidate to its documented CBE API endpoint", () => {
+    const quote: FxDisplayProviderQuote = {
+      ...validUnapprovedQuote,
+      sourceId: "fexant_free",
+      sourceName: "Fexant / Central Bank of Egypt",
+      sourceUrl: "https://www.fexant.com/api/v1/banks/CBE/rates",
+      dataClass: "official_reference",
+      marketSession: "not_applicable",
+    };
+    const input = {
+      expectedSourceId: "fexant_free" as const,
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    };
+    expect(validateFxDisplayProviderQuote({ ...input, quote })).toBe(true);
+    expect(validateFxDisplayProviderQuote({
+      ...input, quote: { ...quote, sourceUrl: "https://fexant.example/api/v1/banks/CBE/rates" },
+    })).toBe(false);
+  });
+
   test("pins AfriRate Free to its documented API origin", () => {
     const quote: FxDisplayProviderQuote = {
       ...validUnapprovedQuote,
