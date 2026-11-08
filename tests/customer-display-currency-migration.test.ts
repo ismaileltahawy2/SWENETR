@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { CUSTOMER_DISPLAY_CURRENCY_CODES } from "../src/lib/commerce/customer-display-currency";
 
 function migratedDatabase() {
   const db = new Database(":memory:");
@@ -28,13 +29,13 @@ describe("customer display currency preference migration", () => {
     const db = migratedDatabase();
     try {
       insertUser(db, "customer-unset", "customer");
-      insertUser(db, "customer-usd", "customer", "USD");
-      insertUser(db, "customer-egp", "customer", "EGP");
-      expect(db.query("SELECT id,customer_display_currency FROM users ORDER BY id").all()).toEqual([
-        { id: "customer-egp", customer_display_currency: "EGP" },
-        { id: "customer-unset", customer_display_currency: null },
-        { id: "customer-usd", customer_display_currency: "USD" },
-      ]);
+      for (const code of CUSTOMER_DISPLAY_CURRENCY_CODES) {
+        insertUser(db, "customer-" + code.toLowerCase(), "customer", code);
+      }
+      const rows = db.query("SELECT customer_display_currency FROM users WHERE customer_display_currency IS NOT NULL ORDER BY customer_display_currency").all() as Array<{ customer_display_currency: string }>;
+      expect(rows.map((row) => row.customer_display_currency)).toEqual([...CUSTOMER_DISPLAY_CURRENCY_CODES].sort());
+      expect(db.query("SELECT customer_display_currency FROM users WHERE id='customer-unset'").get())
+        .toEqual({ customer_display_currency: null });
     } finally { db.close(); }
   });
 
