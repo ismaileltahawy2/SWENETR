@@ -4336,3 +4336,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - FX snapshot producer audit (2026-11-08): repository-tree and source review found immutable `exchange_rate_snapshots` schema/read path and FX source/freshness selection helpers, but no production provider ingestion handler, scheduled capture job, adapter, seed or snapshot writer. `createOrderReportingConversion` consumes a pre-existing snapshot only. The source allowlist/freshness helpers do not authenticate provider responses or prove ingestion provenance. Recorded the operational gap and required adapter/evidence/idempotency/readback controls in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` and P0 inventory (commits `c33b960be20a6f9dc98d446b4c86f7a56843904c`, `b2305755ad7d0316252503643b8b29cd6654994f`). No provider integration or runtime change; reporting/comparison-only conversion boundary retained.
+
+
+- Architecture queue updated to include missing FX snapshot ingestion as a P0-A dependency (commit `15a51df475a29a38a8375fb1a5b863e05e7796e5`): no production FX quote producer was found, so provider freshness cannot be claimed; trusted ingestion design, provenance, validation, immutable write and first-primary readback must precede operational FX enablement. No provider connection/secrets/schedule or runtime change. Exact latest head CI pending at time of update.
