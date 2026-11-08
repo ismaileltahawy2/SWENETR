@@ -11,8 +11,7 @@ const fixture = readFileSync(
   "utf8",
 );
 const BASE_INPUT = {
-  retrievedAt: "2026-11-07T12:00:00.000Z",
-  todayEgyptLocalDate: "2026-11-07",
+  now: () => new Date("2026-11-07T12:00:00.000Z"),
   maxAgeDays: 4,
 };
 
@@ -82,7 +81,9 @@ describe("fetchCbeOfficialRates", () => {
     expect(calls()).toBe(1);
     expect(result.source).toBe("Central Bank of Egypt");
     expect(result.sourceUrl).toBe(CBE_OFFICIAL_RATES_URL);
-    expect(result.retrievedAt).toBe(BASE_INPUT.retrievedAt);
+    expect(result.retrievedAt).toBe("2026-11-07T12:00:00.000Z");
+    expect(result.todayEgyptLocalDate).toBe("2026-11-07");
+    expect(result.freshnessMaxAgeDays).toBe(4);
     expect(result.snapshot.publishedOn).toBe("2026-11-05");
     expect(result.snapshot.rates).toHaveLength(18);
     expect(result.snapshot.rates.find((rate) => rate.currencyCode === "JPY")?.quoteUnits).toBe(100);
@@ -175,11 +176,11 @@ describe("fetchCbeOfficialRates", () => {
     await expectProviderError(
       makeResponse(),
       "stale_rate",
-      { todayEgyptLocalDate: "2026-11-10", maxAgeDays: 2 },
+      { now: () => new Date("2026-11-10T12:00:00.000Z"), maxAgeDays: 2 },
     );
   });
 
-  test("requires explicit trusted timestamps and an explicit freshness threshold before network access", async () => {
+  test("requires a valid server clock and explicit freshness threshold before network access", async () => {
     let called = false;
     const fetcher = async () => {
       called = true;
@@ -187,7 +188,7 @@ describe("fetchCbeOfficialRates", () => {
     };
     await expect(fetchCbeOfficialRates({
       ...BASE_INPUT,
-      retrievedAt: "not-a-timestamp",
+      now: () => new Date("invalid"),
       fetcher,
     })).rejects.toMatchObject({ code: "invalid_input" });
     await expect(fetchCbeOfficialRates({
