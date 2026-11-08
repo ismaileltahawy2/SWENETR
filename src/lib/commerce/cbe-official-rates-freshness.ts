@@ -5,8 +5,6 @@ export type CbeRateDateFreshnessInput = {
   publishedOn: string;
   /** Current Egypt-local calendar date, supplied by the caller. */
   todayEgyptLocalDate: string;
-  /** Fixed owner-approved calendar-day limit; weekends/holidays do not extend it. */
-  maxAgeDays?: number;
 };
 
 function isValidIsoCalendarDate(value: unknown): value is string {
