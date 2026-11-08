@@ -4269,3 +4269,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Added a migration regression fixture in `tests/transaction-referral-target-migration.test.ts`: before applying `0150`, seed held/cancelled/reversed Transaction Referral reward rows with distinct beneficiaries; after table rebuild, assert both terminal statuses and exact eligibility snapshots survive, while preserving scalar target and FK assertions. This protects the known historical copy path and does not change runtime terminal insertion policy. Commit: `54a27e01a6ebc81927387eb8b097e9b9f78a2058`; documentation follow-up commit: `4c4ae3fe8e39e7056de4e1661228372104bea8d9`. Test not run locally; exact-head CircleCI pending.
+
+
+- Added Association minor-unit terminal guard regression: `tests/commission-reserve-terminal-states.test.ts` now checks that `association_pool_rewards` rejects direct INSERT and first UPDATE into both `cancelled` and `reversed`, preserving the held row after rejection. This validates the combined `0038` terminal immutability + `0039` fail-closed reconciliation controls; distinct from the UPDATE-only, claim-dependent `association_reward_tahawy` guard in `0079`. Test committed; exact-head CI pending. No production migration changed.
