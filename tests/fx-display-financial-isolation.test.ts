@@ -70,6 +70,7 @@ describe("customer FX display / financial subsystem isolation", () => {
     expect(priceBlock.indexOf("display_price_minor"))
       .toBeGreaterThan(priceBlock.indexOf("listedPriceMinor(product.price_minor)"));
     expect(priceBlock.includes("CBE Sell-side indicative")).toBe(true);
+    expect(priceBlock.includes("formatCbeIndicativeDisplayPrice(product.display_price_minor")).toBe(true);
     expect(priceBlock.includes("product.display_rate_date")).toBe(true);
     expect(priceBlock.includes("cbe-exchange-rates")).toBe(true);
   });
@@ -109,6 +110,7 @@ describe("customer FX display / financial subsystem isolation", () => {
       "cbe-official-rates-parser",
       "cbe-official-rates-freshness",
       "cbe-display-rate-selection",
+      "format-cbe-indicative-display-price",
     ];
     for (const relativePath of isolatedFinancialModules) {
       const source = readFileSync(new URL(relativePath, import.meta.url), "utf8");
