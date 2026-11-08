@@ -4111,3 +4111,15 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Existing FX tests cover exact retry, concurrent retry, conflicts, lost acknowledgement, metadata mismatch, integer bounds, immutable rows, and settlement rejection. Added missing release-aware regression requirements to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit `bb2f2c7ccd7625d0722b2a4804fbc053b5acb51f`. Its exact-head CI status must be checked independently; no test execution is claimed for this documentation pass.
 - No production writer, arithmetic, migration, test, registry release/activation, FX quote, historical row, settlement, payout, reserve release, deployment, or merge was changed or performed. PR #72 remains Draft/open/unmerged.
+
+
+## 2026-11-08 — referral policy source reconciliation (static)
+
+- Verified the current pure referral distribution implementation against the recorded owner rules:
+  - Vertical merchant registration ancestry uses root-to-leaf weights 1:2:4:8…, so each lower/nearer level receives twice its immediately higher/older ancestor; the subject merchant is excluded from its own upstream beneficiary list.
+  - Horizontal transaction referral distributes equally across distinct eligible source/referring merchants. Route snapshot construction derives beneficiaries from original/source merchants only; the terminal receiving/executing merchant is excluded unless it sourced an earlier hop.
+  - Customer ancestry is retained only as an empty legacy compatibility slot and the snapshot builder rejects a non-empty customer ancestry payload. The settlement plan keeps customer rewards permanently empty/zero and directs the vertical pool to eligible merchant ancestry.
+  - Stockout eligibility constants enforce at least three fulfilled sales for the exact product, zero stock, and a maximum of three referral hops; the origin merchant mutation guard returns false. Association's pure eligibility guard independently requires three fulfilled sales, verified exact identity/match, and excludes the original seller.
+- Important boundary: these are pure resolver/planner/eligibility functions. They do not alone prove database transaction authorization, exact product-sales query correctness, or settlement/payout execution. Existing migration and writer guards must continue to be checked as the authoritative persistence boundary.
+- Relevant source/test files reviewed: `referral-distribution.ts`, `referral-ancestry-resolver.ts`, `referral-settlement-plan.ts`, `referral-settlement-snapshot.ts`, `transaction-referral-target.ts`, `stockout-referral-eligibility.ts`, and their focused tests.
+- No referral policy, writer, migration, fixture, reward, reserve, or financial state was changed. No tests were run in this static pass.
