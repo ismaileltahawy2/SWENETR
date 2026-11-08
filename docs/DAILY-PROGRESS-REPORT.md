@@ -855,3 +855,17 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The source/test head `886b966aea680b7abcbf7980d2590ae87a0ca45c` remains CircleCI-successful.
 - A later documentation-only commit `4d5eb0edcf068a6bf1bce95275595777d5af7c65` reports CircleCI failure (run #6352). The available GitHub status does not expose the failed step or logs, so its cause is unknown and must not be attributed to the source changes or dismissed as a flake.
 - No source files changed between those two heads. Keep the successful code/test SHA distinct from the later documentation SHA in any verification statement. The current branch-head check is not green until a subsequent exact head passes.
+
+
+## 2026-11-08 — cashless TAHAWY-only V3 settlement and claim path
+
+- **Verified code/test/RPC head:** `fb096b73704ea2eb346263faa832f2025f18b8f5`, branch `fix/commission-reserve-terminal-states`.
+- **CircleCI:** `ci/circleci: verify = success` for that exact head: https://app.circleci.com/workflow/110cc0b0-1254-46d1-bc2c-8aa81047d0ff/job/69be85d0-c0fa-4fd1-9bd8-c8c701615f2d.
+- **Migration 0180:** added the separate TAHAWY-only settlement header, source-attributed lines, and complete-pool transfer facts; expanded the existing aggregation book source contract for cashless V3 beneficiary lines.
+- **Fulfillment:** enrollment and atomic V3 fulfillment now permit positive TAHAWY source pools with both cash minor-unit pools at zero. The terminal invariant requires no cash referral reserve in this case. Mixed-unit cash-backed settlement behavior remains separate and unchanged.
+- **Owner preparation:** the existing owner-only preparation endpoint now routes cashless allocations through the TAHAWY-only settlement writer, which persists evidence-bound lines and transfer provenance, enforces exact arbitrary-precision source-pool conservation in SQL, and verifies idempotent readback.
+- **Beneficiary claim:** the existing account aggregation endpoint can claim the exact cashless reward line, storing zero minor units and the original source currency. SQL rejects a wrong account, amount, source line, missing/unheld hold, non-committed settlement, or unfulfilled order. Exact reversal compensation remains mandatory.
+- **End-to-end local Worker RPC:** added a one-minor-unit EGP order whose rounded cash commission is zero while the exact TAHAWY commission remains positive. The harness fulfilled it through the real opt-in Worker RPC, prepared the cashless settlement as owner, claimed as the beneficiary, verified replay, rejected cross-account access, and confirmed no referral cash reserve was created.
+- **Verification boundary:** full configured Bun suite, local Wrangler D1 migration/smoke checks, and local Worker RPC security harness passed in CircleCI. This does not prove hosted D1 concurrency/isolation, production-generated Worker configuration, or legal/accounting readiness.
+- **Still blocked:** hosted D1 concurrency/isolation, production binding default-off inspection, populated-history migration/replay/rollback rehearsal, and explicit release approval. V3 remains opt-in; V2 remains default. No payout, FX conversion, live-currency movement, reserve release, SWENETR issuance, merge, or deployment.
+- **Hours:** no measured elapsed-hours figure is available; historical 312-hour baseline remains unchanged.
