@@ -34,7 +34,7 @@ describe("commercial FX display source policy", () => {
     expect(resolveFxDisplaySourcePolicy("afrirate_free")?.reason)
       .toBe("production_commercial_use_requires_paid_plan");
     expect(resolveFxDisplaySourcePolicy("fexant_free")?.reason)
-      .toBe("commercial_display_and_temporary_cache_scope_unconfirmed");
+      .toBe("source_series_cache_and_lossless_rate_representation_unconfirmed");
   });
 
   test("fails closed for unknown provider identifiers", () => {
