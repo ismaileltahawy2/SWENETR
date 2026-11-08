@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { FX_DISPLAY_SOURCE_POLICIES } from "../src/lib/commerce/fx-display-source-policy";
 import {
   fetchApprovedFxDisplayQuote,
+  validateFxDisplayProviderQuote,
   type FxDisplayProviderAdapter,
   type FxDisplayProviderQuote,
 } from "../src/lib/commerce/fx-display-provider-contract";
@@ -12,6 +13,18 @@ const blockedAdapter: FxDisplayProviderAdapter = {
   async fetchQuote(): Promise<FxDisplayProviderQuote> {
     throw new Error("blocked adapter must never be called");
   },
+};
+
+
+const validUnapprovedQuote: FxDisplayProviderQuote = {
+  sourceId: "frankfurter_blended_egp",
+  targetCurrency: "USD",
+  sourceName: "Frankfurter blended EGP",
+  sourceUrl: "https://api.frankfurter.dev/v1/latest?base=EGP&symbols=USD",
+  publishedAt: "2026-11-08T07:59:00.000Z",
+  retrievedAt: "2026-11-08T07:59:30.000Z",
+  rateNumerator: 1n,
+  rateDenominator: 50n,
 };
 
 const request = {
@@ -76,6 +89,44 @@ describe("provider-neutral FX product display contract", () => {
     };
     // Approval is intentionally blocked today, so source policy is the first gate.
     await expect(fetchApprovedFxDisplayQuote({ ...request, adapter })).rejects.toThrow(RangeError);
+  });
+
+
+  test("validates a well-formed quote independently of commercial approval", () => {
+    expect(validateFxDisplayProviderQuote({
+      quote: validUnapprovedQuote,
+      expectedSourceId: "frankfurter_blended_egp",
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    })).toBe(true);
+  });
+
+  test("rejects source, target, host, rate and timestamp mismatches", () => {
+    const base = {
+      expectedSourceId: "frankfurter_blended_egp" as const,
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    };
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, sourceId: "frankfurter_cbe_provider" },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, targetCurrency: "EUR" },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, sourceUrl: "https://evil.example/rates" },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, rateNumerator: 0n },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, retrievedAt: "2026-11-08T07:58:00.000Z" },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, publishedAt: "2026-11-07T07:59:00.000Z" },
+    })).toBe(false);
   });
 
   test("documents exact quote shape without allowing floating point rates", () => {
