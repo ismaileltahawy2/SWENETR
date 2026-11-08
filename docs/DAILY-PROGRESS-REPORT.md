@@ -1129,3 +1129,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Preserves source, series, date, retrieval timestamp, digest, quote units and four-day freshness evidence; unsupported, stale or malformed observations fail closed.
 - Added focused tests for USD, JPY per 100, unsupported pairs, identity, stale data and tampered evidence.
 - No fetch/cache/API/preference/UI integration or financial data path was connected. Exact-head CI is pending.
+
+
+## 2026-11-08 — CBE display primitives exact-head CI verified
+
+- CircleCI passed on code/test head `e07aa078f7af76f35a0974af2a1f20352f9b2078` and subsequent documentation head `716b316c9f187a67f58905bf6340dba41788d024`.
+- The EGP→foreign display arithmetic and direct CBE quote resolver are CI-verified. The resolver preserves source provenance, Sell side, quote units and freshness; the arithmetic uses BigInt and final half-up rounding.
+- No customer-facing quote, cache, preference, foreign-currency commerce or financial FX path was activated.
