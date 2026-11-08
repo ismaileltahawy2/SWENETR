@@ -843,3 +843,31 @@ This pass read the current branch versions of the storefront, merchant dashboard
 ### P0-A disposition
 
 The bounded UI and fixture pass confirms the current EGP/two-digit product-creation boundary is the only reason the storefront/dashboard formatting is presently coherent. It does not authorize multi-currency writes, a registry seed/release, runtime precision changes, or historical backfill. The remaining dependency order is unchanged: establish approved source authenticity/licensing and immutable registry release → propagate the exact tuple from product through order, allocation, every monetary descendant and read model → reconcile fixture builders and direct authenticated Worker/D1 tests → only then revisit production partial-reversal persistence/writer. No runtime code, migration, financial state, payout, reserve release, deployment, or merge was changed in this pass.
+
+
+## 2026-11-08 — numbered migration currency/precision triage
+
+A recursive tree read at the current branch checkpoint found **161 numbered SQL migration files through 0157**, representing **154 distinct numeric prefixes**. Duplicate prefixes are 0116×2, 0117×2, 0118×3, 0119×2, 0122×2 and 0123×2. All 161 migration blobs were retrieved and triaged for table definitions, amount/currency fields, precision/release identifiers and trigger presence. This is a structural inventory pass, not a claim that every trigger body or parent/child invariant has completed semantic review.
+
+### Confirmed precision-bearing exceptions
+
+- Migration 0018 stores `source_minor_digits` and `target_minor_digits` on immutable `currency_conversions` rows. The linked `exchange_rate_snapshots` store currency pair/rate/source/timestamps but no currency-definition release identity. The conversion digits are not a registry release.
+- Migration 0019 stores `minor_digits` on immutable `gold_reference_price_snapshots`; the corresponding conversion row links to two price snapshots but has no definition-release ID.
+- Migration 0072 stores `source_minor_digits` on TAHAWY aggregation claims/reversals and requires reversal equality against the original claim. It does not store an authoritative currency-definition release ID, and exact copying of an initial runtime-derived exponent does not prove source-time authority.
+
+### Confirmed production lineage gap
+
+The reviewed commerce and financial descendants carry amount/currency facts and numerous immutability, cap, reserve, terminal-state and parent-identity guards, but no immutable currency-definition release tuple was found in the numbered migration tree for:
+- product/order snapshots and commission allocations;
+- commission reserves, Association minor-unit rewards and Association TAHAWY accruals;
+- referral-tree and transaction-referral rewards, including path-contribution rows;
+- commission component TAHAWY accruals and Budget Surplus minor-unit/TAHAWY entries;
+- referral settlement headers and reserve-reclassification destinations.
+
+Migrations 0150–0155 add transaction-referral route/role evidence, commission-rate versioning and customer/terminal-executor attribution constraints; they do not add currency precision provenance. Migration 0151's 100bp/250bp commission-rate version is intentionally independent from the 50/20/20/10 split version and is not a currency-definition release. Migrations 0156 and 0157 are fail-closed source-terminal/Association-paired-projection guards, not reversal writers.
+
+No immutable currency-definition registry/release table or production release seed was found in the 161-file migration inventory. No migration or historical backfill was added.
+
+### Remaining semantic review
+
+The triage narrows the schema work but does not close P0-A. Next review must inspect the exact trigger bodies and all writer/read-model parent-child joins for each amount-bearing descendant, including historical rebuilds and duplicate-prefix migration ordering. Then the approved source artifact/legal gate and owner-approved immutable release design must precede any coordinated source-time tuple propagation. Do not infer that the presence of `minor_digits` on FX/TAHAWY rows solves the missing product→order→allocation→descendant provenance. No runtime code, migration, financial state, payout, reserve release, deployment or merge changed in this pass.
