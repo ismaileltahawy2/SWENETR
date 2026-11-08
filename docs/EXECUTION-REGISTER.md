@@ -4697,3 +4697,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Committed the settlement and asserted total reclassification equals the 4-minor-unit source reserve, Budget Surplus equals 4, and the reserve balance view reports `gross=4`, `consumed=4`, `pending=0`.
 - [x] CircleCI `ci/circleci: verify` passed on exact test commit `40054e1d53cd048beb9518326734e74ab1b14a29` (workflow `b902f1b1-00d4-42ba-80e8-ae2f3840f82e`, job `708e8945-4dc5-42cd-ba85-c559bbe940e0`).
 - [ ] This validates the local SQLite migration contract only; it does not activate a payout writer or establish Hosted D1 concurrency/isolation.
+
+
+### Incomplete referral reserve settlement atomic rollback — 2026-11-08
+
+- [x] Added a SQLite transaction regression that creates one valid component reclassification and matching Budget Surplus destination, then attempts to commit before the second referral component is conserved.
+- [x] The commit guard rejects the incomplete settlement; the surrounding transaction rolls back both the reclassification and destination rows, leaves the settlement `preparing`, and restores the reserve view to 4 gross / 0 consumed / 0 pending.
+- [x] CircleCI `ci/circleci: verify` passed on exact test commit `14f74ae7af7ad5419bd68804e1e9072ef690bf7d` (workflow `99461643-1f91-4a2d-a726-0976bf27abcf`, job `c7828482-ebb8-43af-8285-7bb54066c7d3`).
+- [ ] This proves rollback behavior in the local SQLite test harness only; Hosted D1 transaction/isolation remains unverified.
