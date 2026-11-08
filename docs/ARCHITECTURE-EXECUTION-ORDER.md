@@ -602,3 +602,10 @@ This dependency is ordered after completing the current amount-bearing source/re
 ## 2026-11-08 — CBE rate semantics added to FX adapter requirements
 
 The Central Bank of Egypt official exchange-rates page is the preferred public-government source candidate, with IMF SDDS metadata as secondary methodology evidence. The future adapter must preserve the exact CBE publication side/type (buy, sell, or official interbank reference), quote direction, unit convention (including JPY per 100), publication/effective date and capture timestamp. The system must not collapse buy/sell into an assumed midpoint, invert rates, or synthesize cross-rates without recording the derivation and policy version. A third-party JSON mirror is not approved as source of record. This is a design constraint only; no endpoint integration or scrape has been enabled.
+
+
+## 2026-11-08 — Association paired-projection guard checkpoint
+
+Migration 0157 and the complete-migration SQLite regression tests close the unpaired Association TAHAWY first-transition path: no Association TAHAWY source can enter `reversed` until reviewed controls exist for both the minor-unit pool reward and TAHAWY projection. This does not implement reversal. Keep 0039 and 0079 intact; do not weaken either guard. A future paired writer must validate both source identities/amounts/currency contexts, append both compensation facts, transition both projections in one atomic transaction, authorize/audit the actor, and perform complete first-primary readback.
+
+Exact PR #72 head `b2ed3824f46c01a0b5a7478228478b6c4d544b8d` has CircleCI verify success. No production payout, deployment, or merge.
