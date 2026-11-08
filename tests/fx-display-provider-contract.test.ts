@@ -103,6 +103,25 @@ describe("provider-neutral FX product display contract", () => {
   });
 
 
+
+  test("rejects oversized provider-controlled metadata and rational integers", () => {
+    const base = {
+      expectedSourceId: "frankfurter_blended_egp" as const,
+      expectedTargetCurrency: "USD",
+      nowMs,
+      maxAgeMs: 86_400_000,
+    };
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, sourceName: "x".repeat(121) },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, sourceUrl: "https://api.frankfurter.dev/" + "x".repeat(2048) },
+    })).toBe(false);
+    expect(validateFxDisplayProviderQuote({
+      ...base, quote: { ...validUnapprovedQuote, rateNumerator: 10n ** 40n },
+    })).toBe(false);
+  });
+
   test("pins the ExchangeRate.dev candidate to its documented API origin", () => {
     const quote: FxDisplayProviderQuote = {
       ...validUnapprovedQuote,
