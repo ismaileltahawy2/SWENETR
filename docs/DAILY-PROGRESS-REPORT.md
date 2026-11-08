@@ -905,3 +905,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The local Worker RPC test now sends two identical restock calls concurrently, then tests exact replay, changed-payload rejection and cross-merchant denial. It verifies stock increased once, one event exists, and the exact stockout episode closed.
 - Exact code/test/RPC head `cf167ebf9694f3637a021fe5f218dbbca4f4d1a8`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/8f8ee02a-e94d-47d8-87d4-52c845ffcc7b/job/b03d33a8-d2db-4114-ab50-fdd62e4fd0d9.
 - This remains local Worker/D1-emulator evidence; hosted D1 concurrency/isolation is not established.
+
+
+## 2026-11-08 — horizontal entitlement verified through Worker fulfillment
+
+- Extended the real local Worker RPC stockout flow through A→B order fulfillment. The test now verifies the persisted horizontal decision for merchant A: exactly three prior fulfilled sales of the canonical product, open stockout episode, entitlement count-before 0, sequence 1, eligible result. The final executing merchant B is excluded from the horizontal entitlement rows.
+- Exact code/test/RPC head `d4b725ddd01f966bddb36c08681a78c4d9798e8d`: CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/d7c1c17d-b965-4c6e-a841-0efe0185e3af/job/4fcdcece-bf06-4b44-adcf-8fda8ffbb378.
+- This confirms local Worker fulfillment-time persistence, not hosted D1 concurrent sequence reservation or the complete three-slot/fourth-attempt flow.
