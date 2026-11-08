@@ -1008,3 +1008,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Execution-register update commit: `6b7b75c7e34e8ee35ce44f6a5b9d5fe7436bc721`.
 - Hosted D1 concurrency/isolation and live payout remain unverified/disabled.
 - **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
+
+
+## 2026-11-08 — Committed referral settlement immutability
+
+- Extended the positive conserved-destination test: after commit, attempts to reopen the settlement, rewrite its attribution snapshot, or delete the settlement are rejected.
+- The original `committed` status and attribution snapshot are asserted to remain intact.
+- Test commit `b44dc4ac0bd1dd312a975d4e1ba966533141ebcb`: CircleCI `ci/circleci: verify` passed (workflow `12f73754-2e8c-4fda-ba7c-25c847f90262`, job `3d907969-0ca5-4032-9b55-a5bcc4d2c07c`).
+- Execution-register update commit: `7fbc5de407728367b9eaa4fd08d418dd4336be4b`.
+- Hosted D1 concurrency/isolation and live payout remain unverified/disabled.
+- **Hours:** no measured elapsed-hours figure available; historical baseline unchanged.
