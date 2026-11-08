@@ -106,7 +106,8 @@ const schema = `
   END;
 
   CREATE TRIGGER reserve_source_financial_facts_immutable
-  BEFORE UPDATE OF amount_minor, currency, source_minor_digits, currency_definition_version
+  BEFORE UPDATE OF amount_minor, consumed_minor, pending_minor, currency,
+    source_minor_digits, currency_definition_version
   ON reserve_sources
   BEGIN
     SELECT RAISE(ABORT, 'reserve source financial facts are immutable');
@@ -233,6 +234,18 @@ describe("disposable minor-unit reserve partial-reversal SQL prototype", () => {
   test("rejects source consumption totals above the gross reserve", () => {
     expect(() => seedReserve("over-consumed-reserve", 100, { consumedMinor: 80, pendingMinor: 21 }))
       .toThrow();
+  });
+
+  test("keeps the synthetic source gross and consumption snapshot immutable", () => {
+    expect(() => db.query(
+      "UPDATE reserve_sources SET consumed_minor = 1 WHERE id='reserve-1'",
+    ).run()).toThrow(/financial facts are immutable/);
+    expect(() => db.query(
+      "UPDATE reserve_sources SET pending_minor = 1 WHERE id='reserve-1'",
+    ).run()).toThrow(/financial facts are immutable/);
+    expect(db.query(
+      "SELECT amount_minor, consumed_minor, pending_minor FROM reserve_sources WHERE id='reserve-1'",
+    ).get()).toEqual({ amount_minor: 1000, consumed_minor: 0, pending_minor: 0 });
   });
 
   test("same-key exact payload does not append twice; changed payload is a conflict", () => {
