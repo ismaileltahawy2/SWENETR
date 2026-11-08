@@ -758,3 +758,12 @@ PR #72 exact head `e0a30ae5e3e2797f28d8b2797f6b9eb3d1205550` reports CircleCI `c
 A second-pass audit found that the pure TAHAWY referral planner still contained the historical customer/merchant split even though new settlement snapshots and the minor-unit planner were merchant-only. The helper is now hardened independently: it rejects non-empty customer ancestry, non-zero customerTreeShareMinor, customerTreeRewards, or non-merchant path contributions; when merchant paths exist, the full exact TAHAWY vertical pool is distributed across merchant chains, otherwise it remains unearned. The former customer/merchant TAHAWY test was replaced with merchant-only conservation and forged-customer-input rejection coverage.
 
 Exact PR #72 head 609f9681d3196062abe6a0260296fd5781a170ad: CircleCI ci/circleci: verify = success. No TAHAWY payout, conversion, or live wallet transfer occurred.
+
+
+### Source reserve status versus net consumed balance — 2026-11-08
+
+A targeted audit of migrations 0014–0041, 0082/0090, 0122/0123 and the referral settlement reader/fulfillment guards confirms that a committed referral settlement does **not** transition the original `commission_reserves` source row out of `reserved`. That is deliberate under the current append-only source-fact model: the reserve row remains the immutable gross source record, while `commission_referral_reserve_balances` reports gross, consumed, and pending amounts. After complete reclassification, the expected balance is gross=400, consumed=400, pending=0, so the net held amount is zero even though the source row's historical status remains `reserved`.
+
+The fulfillment/replay guards correctly consume the `pending_minor` amount plus actual held reward/surplus destination rows, rather than summing the gross source reserve again. The Association reserve path is separate and still uses its own unreclassified pool accounting. Do not add a generic reserve-status update to the referral settlement or partial-reversal writer: it would rewrite source history and conflict with terminal immutability. Any future operator-facing balance must use the net view/destination ledger, not raw reserve status alone.
+
+Added a regression to `tests/referral-reserve-reclassification-migration.test.ts` asserting that after a fully committed 400-minor-unit referral reclassification, the source reserve remains `reserved` while its balance view is gross=400, consumed=400, pending=0 (commit `b1c06bd5895a352cc2b27a5d6e5262a0b08c0ba2`). This test documents the distinction; exact-head CI verification is required.
