@@ -842,3 +842,20 @@ A focused source-level comparison of the two V3 persistence writers found an ope
 **Recommended P0/P1 hardening before hosted D1 validation:** give the TAHAWY-only writer the same catch-path exact readback semantics as the mixed writer, and add a deterministic test adapter that commits the batch then throws. Assert that the first call returns the verified committed result, that a replay returns `repeated: true`, and that header/line/transfer tampering or partial commit still fails closed. This is a caller-observability and retry-recovery consistency improvement; it must not release a claim, pay a beneficiary, mutate the hold, or alter the financial policy.
 
 This is a source/test coverage finding only. No runtime code or database schema was changed in this checkpoint. Hosted independent-client D1 concurrency and production recovery remain separate gates.
+
+
+### 2026-11-08 — cashless acknowledgement recovery implemented
+
+The TAHAWY-only settlement writer now mirrors the mixed writer's recovery contract: after any exception occurring once its exact readback verifier has been constructed, it attempts a readback and returns success only if the committed header, immutable plan facts/digest, complete line set, and complete transfer set match the intended payload exactly. If the batch rolled back, the row is absent, or any persisted fact differs, it remains fail-closed as `settlement_unverified`.
+
+Regression coverage was added to `tests/referral-v3-settlement-writer.test.ts`:
+- Commit-then-throw adapter simulates a lost batch acknowledgement; the first call recovers the committed result and a replay remains idempotent.
+- Injected cashless settlement-line insert failure verifies transaction rollback and fail-closed behavior; the independent TAHAWY hold remains held.
+- The tests assert one settlement header and one line after recovery, with no duplicate persistence.
+
+Implementation commits:
+- `745b219a91aa84d3d43a7456bd2442edd41f9df5` — recovery readback path.
+- `ac67068f0b6a9d358396790f63c18285e7b5a2f6` — regression tests and injected failure adapter.
+- `b1887188c0bcd90ce9aa51292aa925065f02b077` — recovery verifier scope correction so the catch path can invoke it.
+
+CircleCI `ci/circleci: verify` passed on `b1887188c0bcd90ce9aa51292aa925065f02b077`. This is repository CI evidence for the configured suite; it is not evidence of independent-client hosted D1 concurrency or production database behavior. No payout, hold release, reserve release, remote migration, merge, or deployment occurred.
