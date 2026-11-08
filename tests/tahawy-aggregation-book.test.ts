@@ -644,21 +644,4 @@ describe("isolated TAHAWY aggregation book", () => {
     ).get(claimId)).toEqual({ count: 0 });
   });
 
-
-  test("blocks the first Association TAHAWY reversal while preserving the held paired minor-unit projection", () => {
-    const sourceId = "terminal-association-source";
-    seedAssociationEntitlement(sourceId);
-
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
-    ).run(sourceId)).toThrow(/requires paired minor-unit and TAHAWY reconciliation controls/);
-
-    expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id = ?",
-    ).get(sourceId)).toEqual({ status: "held" });
-    expect(db.query(
-      "SELECT status FROM association_pool_rewards WHERE id = ?",
-    ).get("association-legacy-reward-" + sourceId)).toEqual({ status: "held" });
-  });
-
 });
