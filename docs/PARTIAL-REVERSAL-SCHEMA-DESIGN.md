@@ -968,3 +968,6 @@ This is not a migration-backed test of production `commission_reserves`. The rea
 The synthetic reserve-shaped test source now records gross, consumed and pending minor-unit amounts separately. The partial-reversal cap is applied to the remaining net amount only: gross minus committed consumption minus pending reclassification. Regression cases cover exact net remainder, one unit beyond it, fully consumed and fully pending sources, and impossible consumed-plus-pending totals. This specifically prevents the gross-only cap from authorizing a second compensation after the original reserve has already been reclassified.
 
 This is still a test-only in-memory SQLite model. It does not alter production migration 0123, create a production reserve balance writer, or prove consistency against hosted D1.
+
+
+The disposable fixture also makes the gross/consumed/pending source snapshot immutable, so a test caller cannot mutate the net-consumption basis to manufacture new reversal capacity.
