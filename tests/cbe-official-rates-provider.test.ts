@@ -137,6 +137,16 @@ describe("fetchCbeOfficialRates", () => {
     expect(calls).toBe(1);
   });
 
+  test("rejects fetchers that followed redirects automatically instead of exposing the validated chain", async () => {
+    await expectProviderError(
+      makeResponse(fixture, {
+        url: "https://www.cbe.org.eg/en/economic-research/statistics/cbe-exchange-rates/current",
+        redirected: true,
+      }),
+      "unexpected_origin",
+    );
+  });
+
   test("rejects foreign final origins, non-HTTPS URLs, credentials, and nonstandard ports", async () => {
     await expectProviderError(
       makeResponse(fixture, { url: "https://rates.example.invalid/cbe" }),
