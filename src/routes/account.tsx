@@ -81,7 +81,12 @@ function AccountPage() {
         setLoaded(true);
       })
       .catch(() => {
-        if (active) setMessage(t("تعذر تحميل إعدادات الحساب. حاول مرة أخرى.", "Could not load account settings. Please try again."));
+        if (active) {
+          const savedLanguage = window.localStorage.getItem("swenetr-language");
+          setMessage(savedLanguage === "ar"
+            ? "تعذر تحميل إعدادات الحساب. حاول مرة أخرى."
+            : "Could not load account settings. Please try again.");
+        }
       });
     return () => { active = false; };
   }, []);
