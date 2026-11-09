@@ -1,0 +1,157 @@
+# TAHAWY V3 Compensation — Source-Line Return Ledger Specification
+
+**Date:** 2026-11-09  
+**Status:** DESIGN ONLY — owner-approved outcome B; no schema or runtime implementation  
+**Parent:** [TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md](./TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md)
+
+## 1. Purpose
+
+Specify the accounting contract for returning the backing of one reversed TAHAWY aggregation claim to its original entitlement destination, without reopening the original source line for another aggregation claim.
+
+This is not a payout, wallet credit, FX conversion, TAHAWY issuance, or Budget Surplus posting. The destination is an internal, source-linked entitlement/pool ledger. Any later payout or use requires its own separately approved workflow.
+
+## 2. Verified source granularity
+
+The inspected migrations establish:
+
+- Cash-backed V3: one commission_referral_v3_settlements row points to one commission_reserves row whose amount equals the combined vertical and horizontal cash source pools. Individual commission_referral_v3_settlement_lines carry beneficiary, mechanism, amount_minor, and amount_tahawy.
+- TAHAWY hold: one commission_referral_v3_tahawy_holds row represents the allocation-level TAHAWY source pools. commission_referral_v3_tahawy_hold_lines represent the full non-zero vertical/horizontal mechanism pools.
+- Cashless V3: commission_referral_v3_tahawy_only_settlements has no cash reserve. Its reward lines carry TAHAWY amounts only and the aggregation book records source_amount_minor='0'.
+- Aggregation claim/reversal records are per source entitlement line. A reversal does not free the unique source-claim index.
+- The existing cash reserve lock is triggered by the existence of any claim against a V3 settlement line. The hold ledger is append-only and only allows its initial preparing → held transition.
+
+Consequently, a line reversal is not permission to release the entire reserve or an entire mechanism hold. The return must be line-specific.
+
+## 3. Return legs
+
+### 3.1 Cash-backed V3 line
+
+A verified reversed claim may create two separate return legs, each tied to the same source line but conserved independently:
+
+1. **Cash entitlement leg:** exact commission_referral_v3_settlement_lines.amount_minor, with the settlement currency and approved minor-digit precision, returned to the beneficiary's original cash-entitlement ledger. This is not a wallet credit.
+2. **TAHAWY pool leg:** exact commission_referral_v3_settlement_lines.amount_tahawy, returned to the exact original vertical or horizontal TAHAWY source pool identified by the line's source-mechanism field and immutable settlement/hold evidence.
+
+Never release the full commission_reserves.amount_minor for one line. Other reward lines, active claims, and unallocated pool amounts remain reserved.
+
+### 3.2 Cashless V3 line
+
+Create only the TAHAWY pool leg for the exact line amount and mechanism. There is no cash leg, no cash reserve, and no cash entitlement amount. Any implementation that creates or touches commission_reserves for this source type is invalid.
+
+### 3.3 Source preservation
+
+- Keep the original claim and reversal immutable.
+- Keep the original settlement line immutable.
+- Keep the original reserve row and TAHAWY hold/hold-line rows as historical reservation evidence. Do not delete them or rewrite their financial facts.
+- Keep source-claim uniqueness occupied after the return. The same source line can never be claimed again under the original identity.
+- Record the returned amount as a separate append-only journal entry. A return journal is not a new aggregation claim.
+
+## 4. Proposed data model (names are provisional)
+
+### 4.1 Compensation case
+
+A case header should identify:
+- case ID and deterministic idempotency key;
+- original aggregation claim ID and exact compensating reversal ID;
+- source entitlement type and source line ID;
+- beneficiary ID;
+- V3 settlement ID;
+- reserve ID when cash-backed, otherwise NULL;
+- hold ID and exact hold-line ID when a TAHAWY leg exists;
+- source mechanism (vertical/horizontal);
+- canonical evidence snapshot JSON + SHA-256;
+- reason code, requester ID, lifecycle state, timestamps.
+
+Unique constraints must prevent two open/completed cases from returning the same original claim.
+
+### 4.2 Approval record
+
+Approval must be a separate append-only row bound to:
+- case ID;
+- evidence snapshot hash;
+- exact per-instrument amounts;
+- exact destination ledger/pool IDs;
+- authorization policy version;
+- approver identity and timestamp;
+- approval idempotency key.
+
+Requester and approver must be distinct. The approver must be the configured project owner or a separately authorized administrator. The executor must be a server-controlled accounting process. The current ordinary account-role type does not itself establish an owner role; the implementation must use a fail-closed configured owner identity/permission source, not a client-supplied role.
+
+Any change to source facts, amount, destination, or evidence invalidates the approval.
+
+### 4.3 Append-only return journal
+
+Use one row per return instrument, not one ambiguous net amount. Suggested fields:
+- journal entry ID, case ID, claim ID, reversal ID;
+- source entitlement type/line ID, settlement ID, reserve ID nullable;
+- hold ID and hold-line ID;
+- instrument kind (cash_entitlement or tahawy_source_pool);
+- source mechanism (vertical or horizontal) for TAHAWY;
+- destination ledger/account ID and destination kind;
+- exactly one amount field: integer minor units for cash or canonical positive decimal-string TAHAWY units;
+- currency and minor digits for cash; no fabricated cash denomination for TAHAWY-only source;
+- approval ID, idempotency key, created timestamp, immutable evidence hash.
+
+Enforce one cash leg and one TAHAWY leg at most per eligible claim, with unique source/instrument and unique idempotency keys. Use integer arithmetic; never use floating point. A failed transaction must leave no partial leg.
+
+The existing tahawy_aggregation_book_entries remains exclusively the claim/reversal book. The generic commission_reserve_reclassifications table must not be reused for V3 without proving its settlement foreign-key, component, destination, and balance-projection contracts support V3. No such compatibility has yet been established.
+
+## 5. Balance projection and conservation
+
+A V3-specific projection is required. The inspected V3 migrations do not define a compensation-return balance projection.
+
+For cash-backed sources, calculate the remaining reserved cash from the original aggregate reserve less the exact line-level cash returns and any other explicitly accounted V3 dispositions. A return for one line must not change the reserve balance attributed to another line. Keep the original reserve row as immutable source evidence; do not mark the entire reserve released while any linked source line remains backed.
+
+For TAHAWY, calculate the remaining held amount separately for vertical and horizontal mechanisms: original hold-line amount less the sum of exact line-level TAHAWY returns for that mechanism. The hold row remains immutable historical evidence; its held status must not be misrepresented as the current net amount. Expose net held/returned totals through a separately defined projection.
+
+Before closing a case, enforce:
+- cash returns for a settlement do not exceed its original cash source pool;
+- TAHAWY returns per mechanism do not exceed that mechanism's original hold-line amount;
+- no source line/instrument has more than one return;
+- active claims and untouched lines remain fully backed;
+- cash and TAHAWY amounts are never netted or cross-converted;
+- cashless settlements have exactly zero cash-return entries.
+
+If the complete existing V3 source-pool allocation and all other dispositions cannot be reconciled, block the case. Do not infer a remainder or post a balancing plug.
+
+## 6. Execution and recovery
+
+1. Read-only eligibility check builds the canonical snapshot.
+2. Independent approver signs the exact snapshot and destination amounts.
+3. A single D1 transaction inserts the approved case transition and all required return legs, guarded by uniqueness and source-balance checks.
+4. A deterministic retry returns the already-created case/journal IDs only when the request and snapshot match exactly.
+5. A conflicting idempotency key, changed payload, stale snapshot, duplicate claim/case, or partial backing mismatch is rejected.
+6. If a cross-system boundary is later introduced, use an outbox with explicit pending/confirmed/failed states and reconciliation; never present a one-leg success as a completed two-leg return.
+7. A return entry never triggers payout, wallet mutation, FX, TAHAWY issuance, or Budget Surplus.
+
+## 7. Required acceptance matrix
+
+| Scenario | Required result |
+|---|---|
+| Cash-backed, one reversed line | Return only that line's cash and TAHAWY amounts |
+| Cash-backed, another line still actively claimed | Other line remains fully backed; aggregate reserve is not released |
+| Cash-backed, multiple reversed lines | Each line returned once; totals remain within original source pools |
+| Cashless, one reversed line | Return only TAHAWY; zero cash rows and no reserve creation/update |
+| Two claims in same mechanism | Return only the reversed line's amount; preserve other claim |
+| Same idempotency key, same payload | Same case and journal IDs |
+| Same key, changed payload | Reject |
+| Different keys, same claim/instrument | Reject |
+| Concurrent approvals/executions | At most one approved disposition and one return per instrument |
+| Missing/wrong/stale approval or requester=approver | Reject without ledger writes |
+| Evidence changes after approval | Reject and require new review |
+| Wrong destination or mechanism | Reject |
+| Amount exceeds source line or remaining pool | Reject |
+| Crash between return legs | Full rollback in one D1 transaction; no partial success |
+| Reversal missing/incorrect/duplicated | Reject |
+| Reclaim same source after return | Reject; source uniqueness remains occupied |
+| Wallet, project share, merchant payable, Budget Surplus, FX, payout, issuance | No change |
+
+## 8. Implementation gate
+
+This specification is not an implementation authorization. Before migration/API work:
+- verify the complete V3 settlement-line allocation sums and existing reserve projection;
+- confirm the exact business meaning and identifiers for the original beneficiary cash-entitlement destination and TAHAWY mechanism pool;
+- review the proposed schema against all existing V3 triggers and historical fixtures;
+- finalize the authority source and recovery contract;
+- implement populated disposable D1 and authenticated Worker/RPC tests first or alongside the migration in the approved sequence.
+
+No production database, live balance, reserve, hold, payout, wallet, or issuance is changed by this document.
