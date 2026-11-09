@@ -4895,3 +4895,10 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Strengthened the owner-only persisted preview endpoint test to whitelist its only INSERT targets: `commission_rate_restatement_previews` and `commission_rate_restatement_preview_components`. Updates/deletes remain prohibited in that handler; no receivable, collection, payout, or settlement write is enabled.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** on commit `71157522c9aab4c330a022c88b0b58c47a833371`.
 - **Scope:** populated synthetic in-memory SQLite and static server-handler security tests. This does not authorize or execute a historical restatement, receivable, cash collection, beneficiary payout, or production write.
+
+
+## P0 restatement batch preview privacy and currency aggregation guard — 2026-11-09
+
+- [x] Strengthened the owner-only historical batch preview security test to assert that legacy-unknown currency precision prevents monetary aggregation, that the handler does not select customer phone or delivery address, and that cash collection/settlement remain disabled.
+- [x] Exact-head CircleCI `ci/circleci: verify` reports **success** on commit `01ca5de0cda34c28c653a86d1dff271f0052ff0d`.
+- **Scope:** static handler security assertions plus the full configured CI suite. No production query, restatement execution, receivable, collection, payout, or deployment occurred.
