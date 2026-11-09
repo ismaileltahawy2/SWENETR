@@ -891,6 +891,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] concurrent same-key requests converged to one order; mismatched-payload key reuse was rejected without changing state.");
 
+  // Simulate a corrupted persisted snapshot below the normal database guard.
+  // An idempotent retry must fail closed instead of returning the altered fee.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable; UPDATE orders SET buyer_commission_minor=26 WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
+  const corruptedSnapshotRetry = await postServerFunction(placeOrderId, sameKeyPayload);
+  if (corruptedSnapshotRetry.response.status >= 500
+    || !(corruptedSnapshotRetry.okValue?.t === 2 && corruptedSnapshotRetry.okValue?.s === 3)) {
+    throw new Error("Idempotent retry did not fail closed on a corrupted persisted buyer-fee snapshot: HTTP "
+      + corruptedSnapshotRetry.response.status + " " + corruptedSnapshotRetry.body.slice(0, 900));
+  }
+  const afterCorruptedSnapshotRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sameKeyStateQuery]);
+  if (!afterCorruptedSnapshotRetry.includes("2|1|1")) {
+    throw new Error("Corrupted-snapshot retry changed stock/order/event state: " + afterCorruptedSnapshotRetry);
+  }
+  console.log("[http-rpc-security] idempotent retry rejected a corrupted persisted buyer-fee snapshot without changing stock, orders, or events.");
+
   // Verify the actual Worker/D1 order snapshot, not only the order/event count.
   // The merchant's 1,000-minor-unit gross remains unchanged; the buyer pays
   // a separate 25-minor-unit 2.50% fee, with no seller commission.
