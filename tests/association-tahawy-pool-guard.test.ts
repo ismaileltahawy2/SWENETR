@@ -439,13 +439,14 @@ describe("Association TAHAWY mixed-length decimal aggregation regression (migrat
     addSecondEligibleMerchant("merchant-mixed-no-carry", "product-mixed-no-carry", "mixed-no-carry");
     insertAssociationReward("20", "z-twenty-reward", "held", "merchant-mixed-no-carry", "product-mixed-no-carry");
 
+    addSecondEligibleMerchant("merchant-mixed-overage", "product-mixed-overage", "mixed-overage");
     expect(() => insertAssociationReward(
       "1",
       "zz-over-cap",
       "held",
-      "merchant-mixed-no-carry",
-      "product-mixed-no-carry",
-    )).toThrow();
+      "merchant-mixed-overage",
+      "product-mixed-overage",
+    )).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
     expect(db.query(
       "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
     ).all()).toEqual([{ amount_tahawy: "100" }, { amount_tahawy: "20" }]);
