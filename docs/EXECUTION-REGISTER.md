@@ -4846,3 +4846,8 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - `freeall/currency-codes` package code is MIT but its data updater downloads SIX XML; software MIT does not independently license the upstream dataset. Its bundled data publish date is 2024-06-25: https://github.com/freeall/currency-codes
 - Unicode's terms generally license Unicode data files under Unicode License v3; CLDR releases are immutable, but CLDR fraction digits may deviate from ISO minor units. Use CLDR for localization/cash display only, not ledger precision: https://www.unicode.org/copyright.html ; https://www.unicode.org/reports/tr35/dev/tr35-numbers.html
 - Recommended design: retain SIX/ISO as factual authority; assess a small reviewed supported-currency allowlist of factual code/numeric/minor-unit rows after legal review; CLDR separately for locale display. No artifact imported, no release minted, no activation, no code or money changes.
+
+
+### P0-A API/read-model source trace — 2026-11-09
+
+Inspected `commerce.functions.ts`, conversion/TAHAWY/reward writers, storefront, merchant dashboard and owner Budget Surplus route at PR branch head `4ad3aebe832dbd0c2f906291568a38925d434a23`. Confirmed: product/order DTOs lack precision/release fields; order stock CAS and replay lack that tuple; public and merchant views use `/100` and 2 digits; owner ledger derives current Intl precision; FX conversion stores digits but no source/target release IDs; TAHAWY context grouping keys only currency+digits; referral rewards/reclassifications carry currency but not inherited precision provenance. Added explicit regression acceptance to the inventory and architecture execution order. No Bun tests executed; source inspection only.
