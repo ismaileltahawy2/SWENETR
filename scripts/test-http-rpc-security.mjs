@@ -548,6 +548,21 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Historical preview retry duplicated or damaged the immutable preview record: " + persistedLegacyPreviewStateAfterRetry);
   }
 
+  const injectedPreviewFailureSetup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "CREATE TRIGGER rpc_fail_restatement_preview_component BEFORE INSERT ON commission_rate_restatement_preview_components WHEN NEW.component_key='referral_aggregate' AND NEW.restatement_id IN (SELECT id FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd') BEGIN SELECT RAISE(ABORT,'injected restatement preview component failure'); END;"]);
+  const injectedPreviewFailure = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (injectedPreviewFailure.response.status >= 500 || injectedPreviewFailure.body.includes('"balanced"')) {
+    throw new Error("Injected component failure did not fail safely through the actual Worker RPC: HTTP " + injectedPreviewFailure.response.status + " " + injectedPreviewFailure.body.slice(0, 1200));
+  }
+  const failedPreviewAtomicState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components c JOIN commission_rate_restatement_previews p ON p.id=c.restatement_id WHERE p.source_allocation_id='rpc-legacy-commission-allocation-usd') AS state;"]);
+  if (!failedPreviewAtomicState.includes("0|0")) {
+    throw new Error("Failed Worker preview left an orphan header/component: " + failedPreviewAtomicState);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER rpc_fail_restatement_preview_component;"]);
+  console.log("[http-rpc-security] injected Worker preview component failure rolled back its header and every component.");
+
   const concurrentPreviewResponses = await Promise.all([
     postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
     postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
