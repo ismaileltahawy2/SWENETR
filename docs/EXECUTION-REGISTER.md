@@ -4623,3 +4623,13 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Referral Tree partial-compensation compatibility (2026-11-09): migration 0148 makes aggregate path-contribution evidence append-only and requires its original amount sum to equal the aggregate reward at settlement commit; 0122/0123 preserve the original reserve reclassification; 0130 constrains reward amount/context updates; 0152 requires exact held beneficiary for TAHAWY claims; 0079/0072 require one exact full TAHAWY claim reversal before source terminalization. Therefore partial compensation must be separate immutable aggregate-reward facts, must not mutate original reward/path/reclassification rows, and must leave the source held until full compensation plus any exact TAHAWY claim reversal and approved destination proof can commit atomically. Authorization, reverse reserve destination, and TAHAWY mirror policy remain unresolved. Static review only.
+
+
+## 2026-11-09 — source-time precision and compensation actor cross-check
+
+- Reviewed the current currency precision snapshot contract and registry plan against the live branch writer traces.
+- Confirmed product/order/allocation/reserve/reward/reclassification lineage does not yet persist a provable source-time precision + immutable registry-release tuple; TAHAWY claim-time runtime precision is not a substitute.
+- Confirmed the existing merchant settlement actor gate and beneficiary TAHAWY claim gate authorize different operations and neither authorizes compensation. Migration 0143 remains settlement audit linkage only.
+- Kept source-family reversal writers/endpoints blocked; preserved migrations 0072, 0079, 0156 and 0157.
+- Updated docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md.
+- Classification: static review/documentation only; no code, migration, schema, financial state, test, merge, or deployment change.
