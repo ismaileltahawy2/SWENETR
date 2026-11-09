@@ -1510,3 +1510,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Strengthened `tests/commerce-security.test.ts`: batch historical preview must expose `legacy_unknown` precision, disable minor-unit monetary totals, avoid selecting customer phone/address, and keep collection/settlement disabled.
 - Exact-head CircleCI success: `01ca5de0cda34c28c653a86d1dff271f0052ff0d` — [workflow/job](https://app.circleci.com/workflow/af746c25-8605-4022-a931-58d978d81775/job/58f91345-7d26-486a-8c49-eb98b1df532d).
 - No production or shared D1 access, historical restatement execution, receivable posting, cash collection, payout, merge, or deployment occurred.
+
+
+### 2026-11-09 — restatement preview batch rollback and replay test
+
+- Added a transaction-level failure injection at the final preview component. The regression requires zero header/component rows after rollback, then retries the same source/target idempotency key and requires one header plus five balanced components; a duplicate retry must not add rows.
+- Code commit: `13688d71e65cfcbd97ea91124ab377f4c80d229e`.
+- Exact-head CircleCI was pending when this note was written. The test is committed but **not yet verified**; evidence is limited to the in-memory SQLite harness until CI completes. This does not prove remote D1 concurrency or live RPC race behavior.
