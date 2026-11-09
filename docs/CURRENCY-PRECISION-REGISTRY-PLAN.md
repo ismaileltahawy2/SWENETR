@@ -308,3 +308,8 @@ This is the implementation shape for the approved listing-pinned policy; it is n
 - Test activation of release B while listing A remains orderable; suspend A blocks new order; reinstate A requires a new event; orders already created under A remain unchanged; cross-purpose event does not affect transaction eligibility; unauthorized and ambiguous actors fail closed.
 
 **Unresolved before implementation:** the project owner/legal reviewer must approve exact source-use scope and operational release approval workflow. This model does not decide whether reinstatement is allowed for all reasons, nor whether high-risk suspensions require an additional independent approver. No production schema/code change authorized.
+
+
+### FX, gold and TAHAWY release binding
+
+Registry release identity must be carried beyond products/orders: exchange-rate snapshots and ordinary conversions need source/target definition release IDs; gold price snapshots need the currency release that defines their `minor_digits`, and gold conversions must preserve both legs; TAHAWY aggregation must pin the source release along with FX snapshot identity. Current writer's runtime `Intl` precision is transitional only and is not historical provenance. Resolve release IDs from trusted server-side immutable evidence, never caller-supplied payload. Keep settlement blocked until separately authorized.
