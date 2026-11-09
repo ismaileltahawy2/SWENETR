@@ -104,3 +104,94 @@ test("0133 makes the commission rate snapshot immutable", () => {
     db.close();
   }
 });
+
+function quoteSqlIdentifier(value: string) {
+  return `"${value.replaceAll('"', '""')}"`;
+}
+
+function snapshotAllocationDependents(db: Database) {
+  const tables = db.query(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+  ).all() as Array<{ name: string }>;
+
+  const dependentRows: Record<string, unknown[]> = {};
+  for (const { name } of tables) {
+    const table = quoteSqlIdentifier(name);
+    const foreignKeys = db.query(`PRAGMA foreign_key_list(${table})`).all() as Array<{
+      table: string;
+      from: string;
+      to: string;
+    }>;
+    const allocationColumns = [...new Set(
+      foreignKeys
+        .filter((foreignKey) => foreignKey.table === "commission_allocations" && foreignKey.to === "id")
+        .map((foreignKey) => foreignKey.from),
+    )];
+    if (allocationColumns.length === 0) continue;
+
+    const predicate = allocationColumns.map((column) => `${quoteSqlIdentifier(column)} = ?`).join(" OR ");
+    const rows = db.query(`SELECT * FROM ${table} WHERE ${predicate} ORDER BY rowid`)
+      .all("rate-legacy-allocation", "rate-legacy-allocation") as unknown[];
+    dependentRows[name] = rows;
+  }
+
+  const externalTriggers = db.query(
+    `SELECT name, tbl_name, sql FROM sqlite_master
+     WHERE type='trigger'
+       AND tbl_name <> 'commission_allocations'
+       AND lower(COALESCE(sql, '')) LIKE '%commission_allocations%'
+     ORDER BY name`,
+  ).all();
+
+  const dependentViews = db.query(
+    `SELECT name, sql FROM sqlite_master
+     WHERE type='view' AND lower(COALESCE(sql, '')) LIKE '%commission_allocations%'
+     ORDER BY name`,
+  ).all();
+
+  return { dependentRows, externalTriggers, dependentViews };
+}
+
+test("0133 preserves every populated child ledger and external schema dependency", () => {
+  const db = createDatabaseBeforeRateRebuild();
+  try {
+    seedAcceptedOrder(db, "dependent-ledgers");
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "rate-legacy-allocation",
+      "rate-order-dependent-ledgers",
+      "rate-dependent-ledgers-key",
+      "EGP",
+      100_000,
+      1_000,
+      500,
+      400,
+      100,
+    );
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "rate-dependent-reserve",
+      "rate-legacy-allocation",
+      "referral",
+      400,
+      "held_for_review",
+    );
+
+    const before = snapshotAllocationDependents(db);
+    const migration = readFileSync(
+      join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"),
+      "utf8",
+    );
+    db.transaction(() => db.exec(migration))();
+
+    expect(snapshotAllocationDependents(db)).toEqual(before);
+    expect(db.query(
+      "SELECT name FROM sqlite_master WHERE type='index' AND name='idx_commission_allocations_status_created'",
+    ).get()).toEqual({ name: "idx_commission_allocations_status_created" });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
