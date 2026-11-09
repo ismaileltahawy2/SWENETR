@@ -5504,3 +5504,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Specified exact TAHAWY destination conservation, independent minor-unit conservation, and one atomic writer/verifier shared by normal success, replay, and ambiguous-ack recovery.
 - Recorded unresolved owner/accounting classification, release authority, currency-definition provenance, cohort versioning, zero-minor derivation, and legacy compatibility decisions as approval gates.
 - No production source, migration, schema, test, claim lookup, historical backfill, payout, reserve release, deployment, merge, or money movement changed. No local Bun run is claimed.
+
+
+### Association zero-minor claim-path audit — 2026-11-09
+
+- Re-read the current `commerce.functions.ts` source and confirmed that both the TAHAWY and minor-unit Association writers omit zero-value reward rows.
+- Confirmed the Association TAHAWY aggregation-choice SELECT requires an INNER JOIN to `association_pool_rewards`; a future valid zero-minor pairing with no minor reward row would not pass the current application-level claim lookup, despite migration 0152 checking the TAHAWY source/beneficiary independently.
+- Added this as a separate claim/read-model approval gate in the design proposal. The existing INNER JOIN and claim behavior were not changed.
+- Also re-confirmed that current fulfillment success/recovery predicates do not read back exact TAHAWY reward, surplus, held-liability, cohort, or pair identities.
+- Static source inspection only. No runtime source, schema, migration, test, claim, payout, deployment, merge, or money movement changed; no local Bun run is claimed.
