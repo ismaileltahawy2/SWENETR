@@ -4775,3 +4775,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Corrected P0 schema/UI and architecture docs: product listing tuple is prospectively editable; order tuple and all financial descendants are immutable. A legacy product with unknown provenance cannot create a new precision-dependent order until a reviewed prospective edit/revalidation establishes a verified tuple.
 - Documented migration 0098 as the effective final order commercial-snapshot trigger definition to extend, preserving its narrow commission-basis initialization exception; allocation tuple immutability must extend effective 0034/0035 controls.
 - Documentation consistency pass only. No schema, code, test, product/order record or financial state changed.
+
+
+### EGP registry release wording corrected
+
+- Found stale snapshot-contract wording that could imply `EGP / 2 / egp-v1` is an already provisioned/activated server registry entry. Clarified it is only a conceptual draft reference; current hard-coded EGP/2 behavior is not immutable registry provenance.
+- Reordered the gate explicitly: byte-preserving official source evidence and legal-use review → immutable registry proposal → explicit owner approval/activation → coordinated product/order/allocation/descendant/read-model migration. No release ID may be assigned before those gates.
+- Canonical persisted tuple remains `currency_minor_digits` + `currency_definition_release_id`; older version-field names are superseded draft terminology.
+- Documentation-only correction; no runtime, schema, seed, financial row or activation changed.
