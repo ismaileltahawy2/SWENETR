@@ -78,9 +78,14 @@ function emptyReferralSettlementSnapshot(
     reserveId,
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    sellerMerchantId: null,
+    sellerMerchantId: "merchant-1",
     merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    merchantAncestries: [],
+    merchantAncestries: [{
+      merchantId: "merchant-1",
+      userIds: [],
+      edgeIds: [],
+      ruleVersions: [],
+    }],
     transactionReferral: {
       merchantIds: [],
       beneficiaryMerchantIds: [],
