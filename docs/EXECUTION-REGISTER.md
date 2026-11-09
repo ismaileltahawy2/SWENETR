@@ -4651,3 +4651,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Clarified that these safeguards do not provide currency-definition release provenance; future tuple checks must be additive and included in retry/claim equality.
 - Updated `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`.
 - Static migration inspection/documentation only; no migration or runtime code changed; no tests run in this subtask.
+
+
+## 2026-11-09 — financial descendant currency provenance matrix
+
+- Completed an exact schema-level pass over product/order/allocation roots and Association, reserve, surplus, referral, settlement/reclassification, path-contribution, TAHAWY, FX and gold descendants.
+- Corrected a lineage nuance: `commission_reserves` stores `amount_minor` and `allocation_id` but has no currency column; its currency is inherited through the exact allocation. Avoid duplicate currency/precision facts there unless a read/query contract justifies them.
+- Distinguished monetary aggregates from amount-free route-role evidence. Referral Tree path contributions carry amounts but remain aggregate-attribution evidence, while transaction route participant rows contain no amount/currency and must not become synthetic monetary rows.
+- Recorded the exact multi-parent matching requirements and preserved existing conservation, immutability, settlement and terminal fail-closed guards in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Static migration/schema inspection and documentation only. No application/schema changes, registry provisioning, historical backfill, financial movement or tests.
