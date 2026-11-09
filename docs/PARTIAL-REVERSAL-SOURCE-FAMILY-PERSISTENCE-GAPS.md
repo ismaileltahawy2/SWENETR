@@ -846,3 +846,14 @@ Migration `0163_referral_settlement_ledger_no_replace.sql` rejects duplicate set
 A migration-chain test disables recursive triggers and attempts replacement by a new ID and by the existing ID for both tables. It verifies the original reclassification amount/idempotency and preparing settlement header remain unchanged. The test is authored but awaits exact-head CI; no local Bun execution is claimed.
 
 No reserve release, compensation, payout, hosted D1 migration, deployment, merge, or money movement occurred.
+
+
+## Remaining financial-ledger REPLACE hardening — 2026-11-09
+
+A broader inventory found the same append-only conflict-resolution exposure in the core commission allocation, Association minor-unit and TAHAWY reward projections, commission reserve, Budget Surplus, TAHAWY aggregation book, and referral-settlement actor-audit ledgers. Their existing UPDATE/DELETE immutability, eligibility, conservation, and terminal-state triggers do not independently prevent SQLite `INSERT OR REPLACE` when `recursive_triggers=OFF`.
+
+Migration `0164_financial_ledgers_no_replace.sql` adds source-specific BEFORE INSERT identity guards across those tables. The guards cover primary IDs and each table's canonical unique identity: allocation order/idempotency; Association order/merchant or allocation/merchant; reserve allocation/bucket/reason; surplus allocation/bucket/idempotency; aggregation source claim or compensating-entry identity; and settlement audit settlement/idempotency.
+
+Regression tests were added to the existing migration-backed Budget Surplus, Association TAHAWY, and TAHAWY aggregation suites. They disable recursive triggers, attempt same-ID and natural-identity replacements, and verify original amounts and rows remain unchanged. The tests are authored, not locally executed; exact-head CircleCI is the execution evidence still required.
+
+No payout, reserve release, TAHAWY conversion, compensation, hosted D1 migration, deployment, merge, or money movement occurred.
