@@ -214,3 +214,8 @@ Keep SIX/ISO 4217 as the owner-selected factual authority for the currency code 
 CLDR may be pinned separately for localized display names/symbols and cash display rules under Unicode License v3, with the license/notice retained. Do not let CLDR `digits`, `cashDigits`, `rounding`, or `cashRounding` silently change the ledger exponent or historical order snapshot. Cash rounding is a separate payment/settlement policy and is not currently approved by this source review.
 
 **Disposition:** source research refined; no legal opinion/permission received, no new source artifact imported, no registry release created, and no data/code/migration/financial state changed. Existing EGP/2/egp-v1 and EGP-only product creation remain untouched.
+
+
+### Additional precision roots: gold-reference quotes
+
+The currency registry release must also be referenced by `gold_reference_price_snapshots`: those rows persist a currency and `minor_digits`, and `gold_reference_conversions` links source/target quote snapshots. Both legs must retain the exact source-time currency-definition release; quote effective time, gold purity, quote scale and currency exponent are separate dimensions. Same-currency identity and millisecond timestamp protections remain intact. No production gold FX caller was found in the reviewed modules; no gold settlement is authorized.
