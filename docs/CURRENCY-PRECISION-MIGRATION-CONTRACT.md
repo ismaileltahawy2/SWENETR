@@ -66,8 +66,8 @@ For child financial rows, copy the parent's tuple exactly. A child cannot choose
 | Association | `association_pool_rewards`, `association_reward_tahawy` | Exact copy of allocation tuple; eligibility/canonical product guards retained |
 | Reserves | `commission_reserves` (monetary base table); `commission_referral_reserve_balances` (derived SQL view) | Reserve amount inherits currency/precision through `allocation_id`; the view must project the same parent tuple without storing duplicate facts |
 | Surplus | `budget_surplus_entries`, `budget_surplus_tahawy_entries` | Exact allocation tuple; existing bucket caps/conservation retained |
-| Referral | `referral_tree_rewards`, `transaction_referral_rewards`, `referral_tree_reward_path_contributions` | Exact allocation tuple; beneficiary, ancestry, route, target and role evidence retained |
-| Referral settlement | `commission_referral_settlements`, `commission_reserve_reclassifications`, `commission_referral_settlement_audit_events` | Exact allocation tuple; source/destination conservation and audit-before-commit remain enforced |
+| Referral | `referral_tree_rewards`, `transaction_referral_rewards`, `referral_tree_reward_path_contributions` (monetary aggregate/evidence); `transaction_referral_reward_route_participants` (amount-free route evidence) | Monetary rows match the allocation tuple; route-role rows remain linked to exact reward/settlement/allocation identity without synthetic precision fields |
+| Referral settlement | `commission_referral_settlements`, `commission_reserve_reclassifications` (monetary/header records); `commission_referral_settlement_audit_events` (amount-free audit) | Settlement/reclassification must match the allocation tuple; audit events retain immutable settlement/allocation/order/actor linkage and do not need synthetic precision columns |
 | TAHAWY | `commission_component_accruals`, `association_reward_tahawy`, `tahawy_aggregation_book_entries` | Source currency tuple retained in addition to exact TAHAWY strings; reversal matches every original field |
 | FX | `exchange_rate_snapshots`, `currency_conversions` | Source and target definition release IDs/digits bound to snapshot; settlement purpose remains rejected |
 | Read models | Owner, merchant, customer, reporting, dashboard queries | Return tuple and verification state; never infer digits from Intl/ICU |
@@ -512,3 +512,8 @@ A targeted migration cross-check corrects the propagation matrix's object types:
 - `commission_referral_settlement_audit_events` is a base append-only audit table created by migration `0143`, but it stores actor/action, settlement/allocation/order IDs and timestamp—not a monetary amount or currency. It needs immutable parent identity linkage, not synthetic money precision columns.
 
 This corrects the earlier matrix row without changing the underlying financial design. Static migration inspection only; no schema, view, writer, test, or financial state changed.
+
+
+### Matrix refinement — monetary rows versus amount-free audit/route evidence
+
+The propagation matrix now distinguishes monetary descendants from amount-free evidence objects. `commission_referral_settlement_audit_events` and `transaction_referral_reward_route_participants` do not store an amount or currency and must not receive invented minor-unit precision fields. Their integrity requirement is immutable linkage to the exact settlement, allocation, order and reward identities. Conversely, `commission_referral_settlements`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions` carry monetary context or amounts and must preserve the parent tuple and conservation rules.
