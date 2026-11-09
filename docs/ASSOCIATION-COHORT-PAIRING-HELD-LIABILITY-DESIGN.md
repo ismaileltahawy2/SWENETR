@@ -231,3 +231,16 @@ A held-liability row is an outstanding obligation, not a mutable status bucket. 
 - A disposition to earned Association fractional surplus is allowed only after an explicit policy classification and only for the exact eligible remainder. A held suppressed-member share or unresolved amount must not be relabeled as surplus merely to close the conservation equation.
 
 These are proposed security and accounting-integrity constraints, not approval to create a release endpoint, disposition table, migration, or operational workflow. Until the owner/accounting authority matrix and classification policy are approved, held liabilities remain held and non-claimable.
+
+
+## 16. Alignment with the owner-approved reversal authorization policy — 2026-11-09
+
+The owner-approved policy in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md` is authoritative for roles and separation of duties. The earlier wording in section 9 that described the initiator/approver matrix as wholly unresolved is superseded by that policy and must not be read as reopening the approved role decision:
+
+- A legitimate transaction participant may request and provide evidence, but cannot approve or execute their own request.
+- The project owner or explicitly delegated financial approver approves/rejects the exact canonical request.
+- The accounting agent executes only an approved, validated instruction through an authorized writer and cannot self-approve.
+- The independent audit agent reviews authorization, lineage, arithmetic, idempotency, conservation, and readback, and cannot modify source facts or approve its own audit exception.
+- Incompatible request, approval, execution, and independent-audit duties must be separated for the same operation. Server-side authenticated identity and effective policy/capability version are authoritative.
+
+What remains unresolved is narrower: the Association-specific accounting classification and permitted later disposition of a held liability, including whether it can ever be released or reclassified, the evidence threshold, and any additional approval threshold. The owner-approved referral-reserve exception destination is specific to referral reserves and must not be copied to Association TAHAWY by analogy. Until an Association-specific disposition policy is approved, Association held amounts remain held and non-claimable. This proposal still does not authorize implementation or financial movement.
