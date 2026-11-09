@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 type OrderFixtureOptions = {
@@ -13,7 +14,7 @@ type OrderFixtureOptions = {
 function applyCommissionRateMigration(db: Database) {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const migration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
-  db.transaction(() => db.exec(migration))();
+  applyTestMigration(db, file, migration);
 }
 
 function createMigratedDatabase(options: OrderFixtureOptions = {}) {
@@ -27,7 +28,7 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.transaction(() => db.exec(migration))();
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
