@@ -5712,3 +5712,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Verified the original settlement/actor/idempotency evidence is unchanged after rejected attempts.
 - [ ] Await exact-head CircleCI verification; no local Bun execution is claimed.
 - Scope: no settlement commit, authorization, payout, compensation, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Association eligibility evidence REPLACE hardening — 2026-11-09
+
+- Added migration 0167 to reject SQLite `INSERT OR REPLACE` collisions against `merchant_association_memberships` and `canonical_product_identities`. Both records participate directly in Association eligibility; replacement could otherwise bypass the intended membership/identity review UPDATE path or reset its provenance.
+- Added migration-chain regression coverage with `PRAGMA recursive_triggers=OFF`: membership replacement, canonical identity same-ID replacement, and canonical-key collision using a new ID are rejected; original records remain unchanged.
+- The application paths inspected use `INSERT OR IGNORE` for canonical identity creation and reviewed `UPDATE` plus append-only event insertion for identity status changes; the new guards preserve those paths.
+- [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
+- Scope: no eligibility status change, reward creation, reversal, payout, hosted D1 migration, deployment, merge, or money movement.
