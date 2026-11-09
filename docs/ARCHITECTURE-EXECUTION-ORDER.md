@@ -859,3 +859,8 @@ The batch-recovery helper performs its readback only after `db.batch()` rejects;
 ### Association TAHAWY remainder destination must be explicit — 2026-11-09
 
 The `commission_component_accruals` row is an immutable audit/accrual snapshot (migration 0068); its `held` status is not a separate allocation-level destination. Migration 0091 blocks payout transitions. Fulfillment creates a TAHAWY remainder surplus row only when at least one positive beneficiary floor reward is expected. Thus an empty cohort or a positive pool smaller than the cohort count can leave no beneficiary row and no remainder/held-destination row, despite the component snapshot recording the full amount. The future design must add an explicit held/remainder destination with approved accounting classification and exact independent TAHAWY conservation. The aggregate-cap triggers only prevent over-allocation; they do not require exact equality. No implementation authorized.
+
+
+### Association acceptance-test scope gate — 2026-11-09
+
+The current `association-tahawy-pool-guard` suite applies migrations in in-memory Bun SQLite and verifies selected row guards, the decimal upper cap, and a manually inserted floor/remainder example. It does not exercise the production fulfillment writer, conditional-insert affected counts, exact persisted cohort/reward/pair IDs, mandatory success-path readback, or all-zero/empty-cohort destination behavior. Treat it as schema-guard coverage only. Before enabling any Association writer change, add writer-level tests for all-zero floor, empty cohort, missing remainder, eligibility race, exact independent denomination totals, pair/cohort completeness, rollback, and ambiguous acknowledgement. No tests or runtime were changed in this review.
