@@ -483,3 +483,12 @@ A conflict was identified between the earlier rollout step saying to add "produc
 Migration `0098_order_snapshot_guard_exception.sql` drops and recreates the commercial snapshot trigger originally introduced by `0062`; therefore a future migration must extend the **effective final guard** (or add a separate conjunctive trigger) to include `currency_minor_digits` and `currency_definition_release_id`, while preserving the narrowly scoped legacy commission-basis initialization exception. Allocation immutability is protected by both `0034` and `0035`; the future migration must ensure the new tuple is immutable under the effective allocation guard(s), without dropping existing amount, identity, idempotency or no-delete controls.
 
 This correction resolves the design-document conflict only. No schema or product/order writer was changed.
+
+
+### Registry provisioning gate correction — EGP / 2 / egp-v1 is not an activated release
+
+The earlier sentence naming `EGP / 2 / egp-v1` as the initial server definition and the earlier rollout step saying to establish it are conceptual draft references only. They must not be interpreted as evidence that an internal registry row or operational release currently exists, or as authorization to create/activate one. The migration contract and registry plan control: SIX raw-byte acquisition/authenticity and commercial-use review remain open, and a separate internal release proposal plus explicit owner activation are required. The present EGP-only writer's literal exponent 2 is not registry provenance.
+
+Accordingly, implementation ordering is corrected to: close source-artifact/legal evidence; prepare the immutable registry proposal and canonical release-ID lifecycle; obtain explicit owner approval/activation; only then implement the coordinated product-current-tuple → immutable order → allocation → descendants/read-model migration. Until those gates pass, do not assign `egp-v1` or any new release ID to product/order/financial rows, and do not replace the current EGP-only behavior with an unprovisioned registry lookup.
+
+This addendum also confirms that persisted field vocabulary is `currency_minor_digits` plus `currency_definition_release_id`; earlier `currency_definition_version` names in this document are superseded draft terminology and must be normalized before any migration.
