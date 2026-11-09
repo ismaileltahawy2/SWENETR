@@ -622,3 +622,8 @@ The exact user-supplied List One bytes match the `unitsml/iso4217` mirror's `raw
 ### Immutable release governance event model — proposed
 
 The detailed design is in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. Core contract: immutable release + per-currency rows; append-only purpose-scoped governance events; new product/edit requires active approved release; existing listing checks its pinned release and effective suspension only; supersession alone does not block; suspension blocks future orders only; history remains immutable. All order tuple/eligibility checks occur on the same first-primary session and inside the stock CAS/insert batch. Explicit actor, capability, reason, evidence and replay checks are mandatory. Design only; no schema/code migration authorized.
+
+
+### FX and gold conversion release lineage requirement — 2026-11-09
+
+The ordinary FX writer currently stores minor digits but resolves them from runtime `Intl`; exchange-rate snapshots and currency conversion rows have no currency-definition release IDs. The gold quote chain stores `minor_digits` and exact source/target quote snapshot FKs but also lacks definition release IDs. Add source and target release identity to trusted immutable evidence and idempotency equality; do not trust client-provided release IDs. TAHAWY aggregation's FX snapshot consistency trigger must be extended to include source release identity. Settlement remains blocked at DB boundary. Static audit only.
