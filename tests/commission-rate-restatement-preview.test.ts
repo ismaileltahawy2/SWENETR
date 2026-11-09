@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { calculateCommissionRateRestatementPreview } from "../src/lib/commerce/commission-restatement-preview";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -135,6 +136,110 @@ test("0134 makes preview headers and components immutable and idempotent", () =>
       .toThrow(/commission restatement preview components are immutable/);
     expect(() => db.query("DELETE FROM commission_rate_restatement_previews WHERE id='restatement-preview'").run())
       .toThrow(/commission restatement previews cannot be deleted/);
+  } finally {
+    db.close();
+  }
+});
+
+test("0134 SQL reconciliation matches the pure calculator across rounding boundaries", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    const grossSamples = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001];
+    for (let index = 0; index < grossSamples.length; index += 1) {
+      const grossMinor = grossSamples[index];
+      const suffix = "rounding-" + index;
+      const sourceCommissionMinor = Number((BigInt(grossMinor) * 100n + 5_000n) / 10_000n);
+      const targetCommissionMinor = Number((BigInt(grossMinor) * 250n + 5_000n) / 10_000n);
+      const remainder = sourceCommissionMinor % 10;
+      const projectShareMinor = Math.floor(sourceCommissionMinor * 50 / 100) +
+        ([1, 3, 5].includes(remainder) ? 1 : 0);
+      const referralShareMinor = Math.floor(sourceCommissionMinor * 40 / 100) +
+        ([2, 4, 7, 9].includes(remainder) ? 1 : 0);
+      const associationPoolMinor = Math.floor(sourceCommissionMinor * 10 / 100) +
+        ([6, 7, 8, 9].includes(remainder) ? 1 : 0);
+      const merchantId = "rounding-merchant-" + suffix;
+      const productId = "rounding-product-" + suffix;
+      const orderId = "rounding-order-" + suffix;
+      const allocationId = "rounding-allocation-" + suffix;
+      const previewId = "rounding-preview-" + suffix;
+
+      db.query(
+        "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+      ).run(merchantId, "Rounding Merchant", suffix + "@example.test", "hash", "salt", "merchant");
+      db.query(
+        "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')",
+      ).run(productId, merchantId, "Rounding Product", grossMinor, "EGP", 2);
+      db.query(
+        "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')",
+      ).run(orderId, productId, merchantId, "Buyer", "0000000000", "Test", 1, grossMinor, grossMinor, grossMinor, "EGP");
+      db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(allocationId, orderId, allocationId + "-key", "EGP", grossMinor, sourceCommissionMinor, projectShareMinor, referralShareMinor, associationPoolMinor);
+
+      db.query(
+        "INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        previewId,
+        allocationId,
+        orderId,
+        previewId + "-key",
+        "commission-rate-v1-100bp",
+        "commission-rate-v2-250bp",
+        "commission-split-v1-50-40-10",
+        "commission-split-v2-50-20-20-10",
+        "EGP",
+        grossMinor,
+        sourceCommissionMinor,
+        targetCommissionMinor,
+        targetCommissionMinor - sourceCommissionMinor,
+      );
+
+      const sqlComponents = db.query(
+        `SELECT component_key AS componentKey,
+                reconciliation_role AS reconciliationRole,
+                source_minor AS sourceMinor,
+                target_minor AS targetMinor,
+                delta_minor AS deltaMinor
+         FROM commission_rate_restatement_preview_expected_components
+         WHERE restatement_id = ?
+         ORDER BY CASE component_key
+           WHEN 'project' THEN 0
+           WHEN 'referral_aggregate' THEN 1
+           WHEN 'association' THEN 2
+           WHEN 'referral_tree_target' THEN 3
+           ELSE 4 END`,
+      ).all(previewId);
+      const calculated = calculateCommissionRateRestatementPreview({
+        allocationId,
+        orderId,
+        currency: "EGP",
+        grossMinor,
+        commissionMinor: sourceCommissionMinor,
+        commissionRateRuleVersion: "commission-rate-v1-100bp",
+        splitRuleVersion: "commission-split-v1-50-40-10",
+      });
+      expect(sqlComponents).toEqual(calculated.components);
+
+      for (const [componentIndex, component] of sqlComponents.entries()) {
+        db.query(
+          "INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) VALUES (?,?,?,?,?,?,?)",
+        ).run(
+          previewId + "-component-" + componentIndex,
+          previewId,
+          component.componentKey,
+          component.reconciliationRole,
+          component.sourceMinor,
+          component.targetMinor,
+          component.deltaMinor,
+        );
+      }
+      expect(db.query(
+        "SELECT component_count,reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE restatement_id=?",
+      ).get(previewId)).toEqual({
+        component_count: 5,
+        reconciliation_state: "balanced",
+      });
+    }
   } finally {
     db.close();
   }
