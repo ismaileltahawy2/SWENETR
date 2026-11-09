@@ -690,3 +690,8 @@ Read-only inspection on code head `0d251b3e8bf7fecbc57183177cf539b909ce2259` con
 ### P0-A read-model dependency — 2026-11-09
 
 The storefront and merchant dashboard currently divide minor amounts by 100 and cap display at two digits; the developer ledger derives digits from current runtime Intl. Neither path is pinned to the historical source release. Include storefront, dashboard, owner ledger and reports in the coordinated precision propagation contract; no isolated formatter patch is safe before persisted source tuples exist.
+
+
+### P0-A reversal-validator contract alignment — 2026-11-09
+
+The pure partial-reversal validator currently calls its provenance field `currencyDefinitionVersion`; the canonical persisted design vocabulary is `currency_definition_release_id`. Align the future API/persistence contract to the immutable release ID and do not create parallel version/release columns. The pure validator is not production provenance evidence.
