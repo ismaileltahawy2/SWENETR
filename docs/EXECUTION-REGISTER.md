@@ -4907,3 +4907,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Separated that closed policy question from the still-open P0-A1 source/legal gate: the supplied List One candidate matches the cited public mirror byte-for-byte and is usable as an internal parser/schema fixture, but direct SIX byte/signature/latestness evidence and commercial reuse rights remain unproven. No full-table vendoring, registry seed/release/activation or currency enablement.
 - P0-A2 through P0-A8 remain design/acceptance work: product tuple and prospective edit, immutable order snapshot/CAS/replay, allocation and descendant inheritance, FX two-leg release binding, TAHAWY source/grouping release binding, read models/formatters, and reversal vocabulary alignment.
 - No schema, runtime code, tests or financial state changed. No Bun tests executed. Exact-head CircleCI for the new documentation head is pending; PR #72 remains open and Draft. No merge, deployment, payout, reserve release or money movement.
+
+
+### P0-A canonical release-identity vocabulary reconciliation — 2026-11-09
+
+- Updated `CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` to use `currency_definition_release_id` and `source_currency_definition_release_id` consistently for persisted release identity. Removed the superseded `*_version` / `*Version` field vocabulary from that contract.
+- Refreshed `CURRENCY-PRECISION-WRITER-INVENTORY.md` branch/checkpoint metadata and added a reconciliation note distinguishing canonical persisted release IDs from historical draft wording and synthetic prototype fields. Those prototype fixtures are not production schema evidence and must not be copied as parallel columns.
+- Reconfirmed that `egp-v1` is a placeholder only; no production registry release is provisioned or activated. The product writer remains EGP-only with literal exponent 2 and no source-time release provenance.
+- GitHub readback confirmed both document updates. Exact-head CircleCI `ci/circleci: verify` is **success** for `b326acc668e712cc1779d133ea82cfd5b66da413` only. This is documentation-head CI, not proof of runtime currency-provenance behavior.
+- No application code, migration, schema, fixture, financial state, payout, deployment or merge changed. P0-A1 legal/source evidence and the coordinated P0-A2–A8 schema/writer/read-model implementation gates remain open.
