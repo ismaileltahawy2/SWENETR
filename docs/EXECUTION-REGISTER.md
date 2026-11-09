@@ -4851,3 +4851,8 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 ### P0-A API/read-model source trace — 2026-11-09
 
 Inspected `commerce.functions.ts`, conversion/TAHAWY/reward writers, storefront, merchant dashboard and owner Budget Surplus route at PR branch head `4ad3aebe832dbd0c2f906291568a38925d434a23`. Confirmed: product/order DTOs lack precision/release fields; order stock CAS and replay lack that tuple; public and merchant views use `/100` and 2 digits; owner ledger derives current Intl precision; FX conversion stores digits but no source/target release IDs; TAHAWY context grouping keys only currency+digits; referral rewards/reclassifications carry currency but not inherited precision provenance. Added explicit regression acceptance to the inventory and architecture execution order. No Bun tests executed; source inspection only.
+
+
+### P0-A test coverage audit — 2026-11-09
+
+Inspected order stock-claim, order idempotency, concurrency, historical migration, schema and currency minor-unit tests. Existing tests cover stale price/owner/currency code/canonical identity and stock rollback, but not minor-digit/release CAS, pinned superseded release, explicit suspension, authorized prospective edits, unknown legacy provenance, or release-aware replay. Runtime Intl helper tests do not establish immutable registry-release semantics. Added a regression matrix to the precision writer inventory. Static test-source review only; no test execution claimed.
