@@ -48,7 +48,7 @@ function requestIp(): string | null {
   const ip = getRequestHeader("cf-connecting-ip");
   return ip && ip.trim() ? ip : null;
 }
-async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
+async function incrementRateLimit(db: Pick<ReturnType<typeof requireDb>, "prepare">, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
   await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
   await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
@@ -74,10 +74,9 @@ function requireDb() {
   if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
   return DB;
 }
-async function currentUser(): Promise<PublicUser | null> {
+async function currentUser(db: Pick<ReturnType<typeof requireDb>, "prepare"> = requireDb()): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
-  const db = requireDb();
   const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
