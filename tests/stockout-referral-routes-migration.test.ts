@@ -2478,3 +2478,153 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
     db.close();
   }
 });
+
+
+test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfillment, and identity-audit evidence", () => {
+  const db = createDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+       referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+      VALUES ('order-intent-replace','receiver-product','merchant-b','Test Customer',
+        '0123456789','Test delivery address',1,100,100,100,'EGP','pending',
+        NULL,'not_applicable','canonical-1','order-intent-replace-key',NULL)`).run();
+
+    db.query(`INSERT INTO stockout_route_order_intents
+      (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+      VALUES ('intent-replace','route-1','order-intent-replace','order-intent-replace-key',
+        'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`).run();
+
+    function isolateNoReplace(table: string, guard: string) {
+      const rows = db.query(`
+        SELECT name FROM sqlite_schema
+        WHERE type='trigger' AND tbl_name=? AND upper(sql) LIKE '%BEFORE INSERT%'
+          AND name<>?
+      `).all(table, guard) as Array<{ name: string }>;
+      for (const row of rows) {
+        db.exec(`DROP TRIGGER "${row.name.replace(/"/g, '""')}"`);
+      }
+    }
+
+    isolateNoReplace("stockout_route_order_intents", "trg_stockout_route_order_intents_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_intents
+      SELECT 'intent-replacement',route_id,order_id,idempotency_key,original_product_id,
+        original_merchant_id,receiving_product_id,receiving_merchant_id,
+        canonical_product_id,manufacturing_year,created_at
+      FROM stockout_route_order_intents WHERE id='intent-replace'`).run())
+      .toThrow(/stockout route order intent identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_chains
+      (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+       created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-replace-evidence','origin-product','merchant-a','canonical-1',
+        '2025','merchant-a','manual','chain-replace-evidence-key')`).run();
+
+    db.query(`INSERT INTO stockout_route_hops
+      (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,
+       manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-replace-evidence','chain-replace-evidence',1,NULL,'origin-product',
+        'merchant-a','receiver-product','merchant-b','canonical-1','2025',
+        'merchant-a','manual','hop-replace-evidence-key')`).run();
+
+    isolateNoReplace("stockout_route_legacy_hop_links", "trg_stockout_route_legacy_hop_links_no_replace");
+    db.query(`INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('route-1','chain-replace-evidence','hop-replace-evidence')`).run();
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_legacy_hop_links
+      SELECT route_id,chain_id,hop_id FROM stockout_route_legacy_hop_links
+      WHERE route_id='route-1'`).run())
+      .toThrow(/legacy hop link identities cannot be replaced/);
+
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+       canonical_product_id,idempotency_key,status)
+      VALUES ('order-snapshot-replace','receiver-product','merchant-b','Test Customer',
+        '01000000000','Test Address',1,10000,10000,10000,'EGP','canonical-1',
+        'order-snapshot-replace-key','pending')`).run();
+
+    db.query(`INSERT INTO stockout_route_order_snapshots
+      (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+       root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-replace','order-snapshot-replace','chain-replace-evidence',
+        'hop-replace-evidence',1,'origin-product','merchant-a','canonical-1',
+        '2025','snapshot-replace-key')`).run();
+
+    isolateNoReplace("stockout_route_order_snapshots", "trg_stockout_route_order_snapshots_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_snapshots
+      SELECT 'snapshot-replacement',order_id,chain_id,terminal_hop_id,hop_count,
+        root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+        idempotency_key,created_at
+      FROM stockout_route_order_snapshots WHERE id='snapshot-replace'`).run())
+      .toThrow(/stockout order snapshot identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_order_snapshot_hops
+      (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-snapshot-replace',1,'snapshot-replace',
+        'chain-replace-evidence','hop-replace-evidence')`).run();
+
+    isolateNoReplace("stockout_route_order_snapshot_hops", "trg_stockout_route_order_snapshot_hops_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_snapshot_hops
+      SELECT order_id,sequence_no,snapshot_id,chain_id,hop_id,created_at
+      FROM stockout_route_order_snapshot_hops
+      WHERE order_id='order-snapshot-replace'`).run())
+      .toThrow(/snapshot hop identities cannot be replaced/);
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-snapshot-replace'").run();
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor)
+      VALUES ('allocation-snapshot-replace','order-snapshot-replace',
+        'allocation-snapshot-replace-key','EGP',10000,100,50,40,10)`).run();
+
+    db.query(`INSERT INTO stockout_route_order_fulfillment_evidence
+      (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-replace','snapshot-replace','order-snapshot-replace',
+        'allocation-snapshot-replace','chain-replace-evidence',
+        'hop-replace-evidence',1)`).run();
+
+    isolateNoReplace("stockout_route_order_fulfillment_evidence",
+      "trg_stockout_route_order_fulfillment_evidence_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_fulfillment_evidence
+      SELECT 'fulfillment-replacement',snapshot_id,order_id,allocation_id,chain_id,
+        terminal_hop_id,hop_count,evidence_at
+      FROM stockout_route_order_fulfillment_evidence WHERE id='fulfillment-replace'`).run())
+      .toThrow(/stockout route fulfillment evidence identities cannot be replaced/);
+
+    db.query(`INSERT INTO canonical_product_identity_events
+      (id,canonical_product_id,actor_user_id,previous_status,new_status,note)
+      VALUES ('canonical-event-replace','canonical-1','merchant-a',
+        'verified','held','test identity review event')`).run();
+
+    isolateNoReplace("canonical_product_identity_events",
+      "trg_canonical_product_identity_events_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO canonical_product_identity_events
+      SELECT 'canonical-event-replacement',canonical_product_id,actor_user_id,
+        previous_status,new_status,note,created_at
+      FROM canonical_product_identity_events WHERE id='canonical-event-replace'`).run())
+      .toThrow(/canonical product identity audit events cannot be replaced/);
+
+    expect(db.query("SELECT id,order_id FROM stockout_route_order_intents").all())
+      .toEqual([{ id: "intent-replace", order_id: "order-intent-replace" }]);
+    expect(db.query("SELECT route_id,hop_id FROM stockout_route_legacy_hop_links").all())
+      .toEqual([{ route_id: "route-1", hop_id: "hop-replace-evidence" }]);
+    expect(db.query("SELECT id,order_id FROM stockout_route_order_snapshots").all())
+      .toEqual([{ id: "snapshot-replace", order_id: "order-snapshot-replace" }]);
+    expect(db.query("SELECT order_id,sequence_no,hop_id FROM stockout_route_order_snapshot_hops").all())
+      .toEqual([{ order_id: "order-snapshot-replace", sequence_no: 1, hop_id: "hop-replace-evidence" }]);
+    expect(db.query("SELECT id,allocation_id FROM stockout_route_order_fulfillment_evidence").all())
+      .toEqual([{ id: "fulfillment-replace", allocation_id: "allocation-snapshot-replace" }]);
+    expect(db.query("SELECT id,note FROM canonical_product_identity_events").all())
+      .toEqual([{ id: "canonical-event-replace", note: "test identity review event" }]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
