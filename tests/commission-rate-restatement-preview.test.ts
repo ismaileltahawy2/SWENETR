@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
-import { calculateCommissionRateRestatementPreview } from "../src/lib/commerce/commission-restatement-preview";
 import { expect, test } from "bun:test";
+import { calculateCommissionRateRestatementPreview } from "../src/lib/commerce/commission-restatement-preview";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
