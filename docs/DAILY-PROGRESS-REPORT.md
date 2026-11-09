@@ -891,3 +891,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - No direct user instruction authorizing retroactive historical recalculation/deletion was found; historical rows were not rewritten.
 - The commission rate/version snapshot does not provide currency minor-digit or definition-release provenance.
 - Exact PR #72 head 55e7e2ffbb669c9dff58193ac638370b53866b9a: CircleCI ci/circleci: verify = success.
+
+
+## 2026-11-09 — PR #72 exact-head verification and reversal boundary checkpoint
+
+- PR #72 remains Draft/open/unmerged. Its current exact head is `8abd46e540596820c9b1eec2eeb76ec002fe45e4`; GitHub reports CircleCI `ci/circleci: verify = success` for that exact SHA (job: https://app.circleci.com/workflow/fca572ee-1179-4759-ad98-f9663facfdb6/job/fbbf8221-d1f3-476b-b6df-17c267930d66).
+- The current PR scope includes the source-family boundary audit, reserve net-consumption prototype, Association paired-projection guards, and exact arbitrary-precision TAHAWY pool cap. These remain static/design or synthetic-fixture evidence where explicitly stated; the production partial-reversal writer, source-time currency-definition release provenance, actor/source-owner authorization, exact API replay, hosted D1 concurrency, and production reversal bridge are not implemented/proven.
+- Reconfirmed migration 0157 blocks new Association TAHAWY reversal transitions until paired minor-unit and TAHAWY reconciliation controls exist. Migration 0158 restores complete seller/eligibility context guards for both Association projections. Migration 0159 uses text-digit arithmetic to enforce the exact TAHAWY Association pool cap without SQLite 64-bit/REAL arithmetic.
+- The referral-reserve prototype correctly scopes itself to the referral bucket and uses the migration 0123 interpretation: consumed amount includes all reclassification rows, pending is a subset, and remaining capacity is gross minus total reclassified amount. It is not a production reserve writer.
+- P0-A remains open: full structured migration, caller, read-model, component/export, fixture, and populated-database reconciliation is not complete. No production financial schema/writer, ledger/source state, payout, reserve release, registry activation, deployment, merge, or money movement changed in this checkpoint.
