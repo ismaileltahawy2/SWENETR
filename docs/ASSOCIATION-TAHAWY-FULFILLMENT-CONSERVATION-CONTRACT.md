@@ -1,0 +1,97 @@
+# Association TAHAWY Fulfillment Conservation Contract
+
+Date: 2026-11-09
+Branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`
+Design status: proposal for source-bound fulfillment accounting; no production schema or writer authorization
+Reviewed exact head before this document: `e0fa2b9d97f7f9957a3208d7e0d2a33ea2eabeb0`
+
+## 1. Problem statement
+
+The fulfillment writer creates positive `association_reward_tahawy` rows using a floor share derived from the in-memory eligible merchant cohort. Each INSERT re-checks eligibility in SQL. The fractional remainder is written to `budget_surplus_tahawy_entries` only if the persisted reward-row count equals the expected count.
+
+A conditional INSERT can affect zero rows without aborting the D1 batch. If eligibility changes between cohort calculation and the guarded INSERT, one or more beneficiary rows can be omitted. The remainder INSERT then fails its row-count predicate. The omitted floor shares and the fractional remainder have no explicit persisted TAHAWY held-liability destination. If the floor share is zero, no beneficiary reward is inserted and the fractional-remainder path is skipped entirely.
+
+The current fulfillment guard and acknowledgement-recovery readback reconcile the minor-unit Association pool and the four component-accrual snapshots. They do not reconcile the TAHAWY Association pool to beneficiary rewards plus TAHAWY surplus/held destinations, nor verify each conditional TAHAWY INSERT's affected-row count.
+
+This is a confirmed static persistence-contract gap, not evidence of an observed production discrepancy.
+
+## 2. Immutable source and arithmetic
+
+For one commission allocation, define:
+
+- `A`: the exact non-negative TAHAWY Association pool from the immutable allocation snapshot, represented as a canonical decimal integer string and parsed with BigInt in application code.
+- `E`: the durable, immutable eligible-merchant cohort captured for this fulfillment attempt, including each merchant ID and its exact matched product ID / canonical product identity evidence.
+- `n`: the number of members in `E`.
+- When `n > 0`, `q = A / n` using integer floor division and `r = A % n`.
+- When `n = 0`, no beneficiary share is computed; the entire positive pool remains held for explicit classification.
+
+No SQLite INTEGER, REAL, CAST-to-number, JavaScript Number, or floating-point arithmetic may be used for TAHAWY pool sums or comparisons. Canonical decimal-string / BigInt semantics must be preserved.
+
+The cohort must be frozen and replay-stable. A retry must not silently recalculate a different cohort from current membership/product state. Current eligibility may still be checked at write time as a safety guard, but a failed guard must produce an explicit held outcome for that frozen cohort member rather than silently deleting their expected share.
+
+## 3. Required destination model
+
+Every positive TAHAWY unit in `A` must be accounted for exactly once in one of these mutually exclusive destinations:
+
+1. **Beneficiary reward** — one immutable `association_reward_tahawy` row for a frozen cohort member when `q > 0` and the write-time eligibility guard succeeds.
+2. **Fractional remainder surplus** — `budget_surplus_tahawy_entries` with component `association`, only for the mathematically confirmed remainder `r` after every expected positive floor reward has been persisted.
+3. **Held/review liability** — a dedicated positive, append-only, source-bound TAHAWY holding/exception projection for any amount not safely awarded or classified as surplus. This includes zero-floor pools, empty cohorts, and shares suppressed by a conditional eligibility race.
+
+The held/review projection is a design requirement, not an existing table or approved production migration. Its ownership, release/reclassification permissions, read model, and exact schema must be reviewed before implementation. Do not substitute the minor-unit `commission_reserves` table: it stores integer minor units and is not a TAHAWY denomination ledger. Do not silently place unresolved race amounts in Budget Surplus; unresolved liability is not the same as a confirmed surplus entitlement.
+
+## 4. Conservation postcondition
+
+The same exact source-bound postcondition must be enforced by the normal fulfillment path, duplicate/replay path, and commit-then-lost-ack recovery readback:
+
+`sum(beneficiary_reward_tahawy) + sum(association_fractional_surplus_tahawy) + sum(association_held_review_tahawy) = A`
+
+All sums are exact arbitrary-precision decimal integers. The postcondition must additionally prove:
+
+- Every beneficiary reward belongs to the same allocation/order/currency/rule version and a member of the frozen cohort with the exact matched product evidence.
+- No beneficiary receives more than the frozen floor share `q`; no duplicate beneficiary destination exists for the same allocation.
+- The surplus destination is exactly `r` and exists only when all expected positive floor rewards were persisted. It must not be emitted for an empty cohort or zero-floor pool.
+- Every frozen cohort member without a persisted reward has an explicit held amount of `q` when `q > 0`; a conditional eligibility failure must not make that amount disappear.
+- For `q = 0`, the full positive `A` remains held/reviewed; no zero-value reward row is created.
+- For `n = 0`, the full positive `A` remains held/reviewed pending an independently approved no-eligible-beneficiary classification.
+- The sum of all destinations never exceeds `A`; no source amount can be represented in two destinations.
+- The Association minor-unit projection remains separately conserved and paired by the same allocation/order/merchant identity where applicable. TAHAWY equality does not replace the migration 0039/0157 paired-control requirement.
+
+## 5. Atomic execution and replay requirements
+
+Before enabling a writer:
+
+1. Persist the immutable cohort evidence and a stable fulfillment/allocation-scoped operation identity.
+2. Prepare beneficiary, surplus, held-liability, audit, and fulfillment transition statements as one atomic primary D1 batch.
+3. Check the affected-row result of every conditional beneficiary and destination insert. A zero-row result must either be represented by the matching held-liability row or abort the batch; it cannot be accepted as a complete distribution.
+4. Add a final SQL guard/sentinel whose predicate evaluates the complete TAHAWY conservation equation and cohort outcome matrix, not merely the component accrual snapshot.
+5. Make exact same-key/same-payload replay return the original persisted result. Same-key/different-payload must conflict. The replay result must run the same complete readback predicate.
+6. On ambiguous acknowledgement, read back all source, beneficiary, surplus, held, audit, and paired minor-unit rows from the primary session. Accept success only when the exact postcondition holds; otherwise fail closed.
+7. Preserve append-only source facts and historical terminal rows. No direct status reversal or generic partial-reversal writer may bypass migrations 0079, 0156, or 0157.
+
+## 6. Required regression matrix
+
+Use exact decimal strings and cover at least:
+
+- Empty eligible cohort with positive `A`.
+- One eligible merchant; exact full award.
+- Multiple eligible merchants where `A` divides evenly.
+- Multiple eligible merchants with a positive fractional remainder.
+- Positive pool smaller than cohort size (`q = 0)).
+- A conditional eligibility INSERT suppressed for one frozen cohort member.
+- Multiple conditional INSERTs suppressed in one batch.
+- Missing fractional-remainder destination.
+- Missing held destination for a suppressed share.
+- Duplicate reward / duplicate held / duplicate surplus attempts.
+- Same-key exact replay and same-key changed-payload conflict.
+- Commit succeeds but acknowledgement is lost; recovery readback proves every destination.
+- Deliberately corrupted or incomplete destination rows cause the fulfillment guard to reject success.
+- Very large TAHAWY values beyond SQLite signed 64-bit range.
+- Paired minor-unit Association projection mismatch remains fail-closed.
+
+Run these against the migration-backed local D1/Worker harness first. Hosted Cloudflare D1 concurrency and exact-head CI remain separate evidence gates.
+
+## 7. Explicit non-actions and release gates
+
+This contract does not authorize or implement a production table, migration, Worker writer, payout, entitlement release, surplus transfer, historical backfill, currency registry activation, merge, or deployment.
+
+Before implementation, review and approve the held-liability destination semantics and source-owner authorization; complete source-time currency-definition provenance; preserve the paired Association projection controls; then implement and test the coordinated writer/readback. Keep Association TAHAWY held and payout-disabled until all gates pass.
