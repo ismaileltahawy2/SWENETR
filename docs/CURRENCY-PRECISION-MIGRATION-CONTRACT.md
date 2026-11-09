@@ -517,3 +517,20 @@ This corrects the earlier matrix row without changing the underlying financial d
 ### Matrix refinement — monetary rows versus amount-free audit/route evidence
 
 The propagation matrix now distinguishes monetary descendants from amount-free evidence objects. `commission_referral_settlement_audit_events` and `transaction_referral_reward_route_participants` do not store an amount or currency and must not receive invented minor-unit precision fields. Their integrity requirement is immutable linkage to the exact settlement, allocation, order and reward identities. Conversely, `commission_referral_settlements`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions` carry monetary context or amounts and must preserve the parent tuple and conservation rules.
+
+
+## 2026-11-09 — TAHAWY release identity is part of the immutable context
+
+The production TAHAWY aggregation implementation currently groups and validates source contexts using currency code plus minor-unit exponent only. A registry-release identity is therefore a required addition to this contract, not an optional display attribute.
+
+### Required contract extension
+
+- Define one immutable currency-definition release identity for every known source precision snapshot. The identity must resolve to reviewed registry metadata and its source artifact provenance; a runtime `Intl` result is not a release identity.
+- Preserve pre-existing financial rows whose release cannot be reconstructed as explicitly unknown. A nullable compatibility field may be needed for old rows, but new production writes must fail closed unless their authoritative source allocation supplies a verified release identity.
+- Include the release identity in TAHAWY claim source context, exact reversal equality, aggregation grouping/sorting, and FX source/target snapshot and retry equality. Two releases with the same currency code and exponent remain separate contexts.
+- Historical unknown claims must remain segregated from known releases and must not be treated as matching a new known-release reversal. Define a reviewed legacy compensation policy before enabling any release-dependent reversal/payout path for such claims.
+- Extend acceptance tests without removing current guards for beneficiary, source entitlement, amount, currency, exponent, FX evidence, order fulfillment, terminal source state, and idempotency.
+
+### Schema design decisions still open
+
+The final registry primary-key representation (canonical immutable release ID versus a composite key referencing registry version and artifact hash), effective-interval representation, and treatment of historical unknown TAHAWY claims remain design/legal/financial-policy gates. This contract records the mandatory invariant but does not select a registry implementation or authorize a migration.
