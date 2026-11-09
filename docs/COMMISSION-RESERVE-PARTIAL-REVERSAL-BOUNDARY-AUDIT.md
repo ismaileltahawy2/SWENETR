@@ -195,3 +195,19 @@ Only after the destination and lifecycle are approved should the design proceed 
 - full migration-chain trigger inventory and regression tests for 0029/0122/0123 and terminal immutability.
 
 **Current decision:** design-only. The next blocker is a source-specific financial destination/lifecycle decision, not a missing SQL statement. No production writer/table/migration is approved.
+
+
+## Owner-approved financial destination — 2026-11-09
+
+The project owner approved the following source-specific financial destination policy for a valid reduction of a held referral reserve:
+
+1. The reduced amount is recorded in a **separate owner-controlled referral settlement/exception liability ledger**. It is not project revenue, project profit, Budget Surplus, a referral reward, or an automatically spendable balance.
+2. The amount remains segregated and unavailable for payout, reallocation, netting, or use until a separately authorized and audited disposition is recorded.
+3. A buyer commission refund is a distinct correction path, permitted only when evidence and the applicable transaction/commission policy establish that the buyer is actually owed a refund. It is not the default destination of every reduced referral entitlement.
+4. The accounting record must preserve exact source reserve, allocation/order, amount, denomination and source-time precision provenance, reason/evidence, requester, owner/authorized approver, accounting executor, independent auditor, timestamps, policy version and immutable linkage to any later disposition.
+5. The exception liability must not be silently transferred to project share, Budget Surplus, another beneficiary, or any reward ledger. Any later disposition requires its own explicit authority and audit evidence.
+6. If the reserve has entered settlement preparation, compensation and settlement must be serialized; no partial reserve correction may race the preparing settlement. After settlement commit, the reserve is fully reclassified and any correction must target the exact reward/surplus destination that received the amount, not reopen or reuse the reserve.
+
+This approval closes the **business destination choice** for a held reserve reduction. It does not approve a production table/writer, reserve status transition, settlement reduction, claim reversal, payout, refund execution, or money movement. It also does not decide source-specific requester eligibility, reason/evidence predicates, or the distinct lifecycle effects of `cancelled` versus `reversed`; those remain technical/policy gates to specify before implementation.
+
+**Disposition:** destination policy approved; implementation remains blocked pending the unified cross-ledger conservation design, immutable currency release provenance, server-derived authorization, exact idempotency/replay, atomic first-primary execution/readback, full migration-chain tests, and hosted Worker/D1 evidence.
