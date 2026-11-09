@@ -67,3 +67,19 @@ Static source review only. No code, migration, schema, endpoint, writer, or fina
 - Migration 0152 strengthens the claim guard to require the exact declared source family, exact beneficiary and a source status of `held`.
 - Migration 0076 binds Association TAHAWY rewards to a fulfilled order and the allocation's Association TAHAWY pool; the aggregation-choice handler additionally joins the exact Association minor-unit pool row by order/allocation/merchant/currency.
 - These guards improve source identity and eligibility, but none supplies source-time currency minor digits or an immutable currency-definition release. The claim's exponent is still computed by runtime Intl in the application handler. The database also does not infer merchant role or authenticated session identity from `account_user_id`; those remain application-boundary facts.
+
+
+## Source-time precision and actor-policy cross-check — 2026-11-09
+
+A focused comparison of the current branch's currency snapshot contract, registry plan, and writer traces confirms that the precision gap is upstream of every candidate partial-reversal family:
+
+- Product creation is currently EGP-only and applies a two-digit conversion assumption, but the product row does not persist an immutable precision/registry-release tuple.
+- Orders copy currency and integer minor-unit amounts, but do not snapshot precision or the currency-definition release. Commission allocations and downstream reserve/reward/reclassification rows inherit currency without a provable source-time precision release.
+- The current TAHAWY claim API calls the runtime getCurrencyMinorDigits helper when a claim is created. Its persisted source_minor_digits therefore records the runtime answer at claim time, not necessarily the historical precision used when the earning was created.
+- The registry plan explicitly remains design-only: source selection is approved, but no internal registry release is seeded or activated. No migration or writer may fabricate a release for historical records.
+
+This makes source-time precision provenance a shared prerequisite, not a per-reversal field that can be supplied later. Legacy rows lacking verifiable provenance must remain readable/auditable and fail closed for precision-dependent partial reversal.
+
+The actor review also remains source-family specific. The existing settlement endpoint is authenticated merchant-only and verifies order ownership; the TAHAWY claim endpoint is authenticated beneficiary-only and permits a claim choice on a held source after fulfillment. Neither contract grants reversal authority. Migration 0143's settlement actor event is audit linkage, not a reusable compensation capability. A future matrix must separately specify requester, approver, source owner/beneficiary consent where applicable, platform emergency authority, conflict-of-interest restrictions, and whether dual approval is required; none is inferred by this audit.
+
+**Disposition:** no new implementation gate has been cleared. Keep all production reversal writers/endpoints absent, preserve migrations 0072/0079/0156/0157, and complete the ordered precision registry/source propagation design before revisiting source-specific compensation. Static inspection only; no tests executed and no schema, code, ledger, balance, or deployment changed.
