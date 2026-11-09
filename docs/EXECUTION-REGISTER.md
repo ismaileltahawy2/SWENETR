@@ -5212,3 +5212,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Updated the handler to use `currentUser(db)` before product reads and order writes; added a source-contract test for the required ordering and same-handle call.
 - Source and test readback verified. No Bun execution in this pass; mark as source change + static readback only, not runtime-tested.
 - This is not DB-authenticated-principal enforcement and does not grant reversal approval/execution capability. No schema, financial calculation, allocation, reserve, payout, refund, or money-movement behavior was changed.
+
+
+### Second first-primary actor-binding correction — stockout referral — 2026-11-09
+
+- The seven-site scan of `withSession("first-primary")` in `commerce.functions.ts` found `createStockoutReferral` resolving `currentUser()` before opening the primary session used by route preflight, batch writes and readback.
+- Reordered the handler to open the first-primary handle first and call `currentUser(db)` before merchant-role validation or route access. Added a source-contract test for this ordering.
+- Source/test edits are present on the branch; runtime/Bun execution is not claimed. This corrects session consistency but does not create database-native principal proof or reversal authority.
+- No schema/migration, commission, reserve, payout, refund, money movement, deployment or merge.
