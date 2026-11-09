@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
@@ -17,7 +18,7 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
 
     if (migration.replace(/--.*$/gm, "").trim()) {
-      db.transaction(() => db.exec(migration))();
+      applyTestMigration(db, file, migration);
     }
   }
 
