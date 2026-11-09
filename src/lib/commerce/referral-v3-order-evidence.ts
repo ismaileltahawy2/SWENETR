@@ -3,6 +3,17 @@ export type ReferralV3Subpath =
   | "vertical_customer"
   | "horizontal_merchant";
 
+export type ReferralV3EvidenceKey =
+  | "verticalMerchant"
+  | "verticalCustomer"
+  | "horizontalMerchant";
+
+const EVIDENCE_KEY_BY_SUBPATH: Record<ReferralV3Subpath, ReferralV3EvidenceKey> = {
+  vertical_merchant: "verticalMerchant",
+  vertical_customer: "verticalCustomer",
+  horizontal_merchant: "horizontalMerchant",
+};
+
 export type ReferralV3Evidence =
   | {
       state: "verified_present";
@@ -47,7 +58,7 @@ export type ReferralV3OrderEvidence = {
 export type ReferralV3VerifiedSnapshot = {
   ruleVersion: "referral-channel-v3-sole-available-mechanism-transfer";
   orderId: string;
-  evidence: Record<ReferralV3Subpath, ReferralV3Evidence>;
+  evidence: Record<ReferralV3EvidenceKey, ReferralV3Evidence>;
   snapshotCanonicalMaterial: string;
 };
 
@@ -86,7 +97,7 @@ export function validateReferralV3OrderEvidence(
     throw new TypeError("V3 order evidence contains an unsupported referral path or field");
   }
   const keys = Object.keys(expected) as ReferralV3Subpath[];
-  const evidence = {} as Record<ReferralV3Subpath, ReferralV3Evidence>;
+  const evidence = {} as Record<ReferralV3EvidenceKey, ReferralV3Evidence>;
 
   for (const key of keys) {
     const item = supplied[key];
@@ -126,12 +137,13 @@ export function validateReferralV3OrderEvidence(
     } else if (item.authoritativeComplete !== true || !isSha256(item.snapshotDigest) || item.evidenceIds.length === 0) {
       throw new TypeError(`V3 ${key} verified evidence requires authoritative completeness, evidence IDs, and a snapshot digest`);
     }
-    evidence[key] = item;
+    evidence[EVIDENCE_KEY_BY_SUBPATH[key]] = item;
   }
 
   const digestMaterial = keys.map((key) => {
-    const item = evidence[key];
-    return [key, item.state, item.orderId, item.subjectId, item.source,
+    const evidenceKey = EVIDENCE_KEY_BY_SUBPATH[key];
+    const item = evidence[evidenceKey];
+    return [evidenceKey, item.state, item.orderId, item.subjectId, item.source,
       item.evidenceIds, item.beneficiaryIds, item.snapshotDigest ?? null];
   });
   return {
