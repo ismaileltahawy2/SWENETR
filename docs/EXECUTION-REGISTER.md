@@ -5155,3 +5155,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Reviewed `tests/migration-historical-backfill.test.ts`: populated historical fixtures cover migrations 0005, 0064 and 0071 only. They do not carry a populated legacy financial dataset through the complete migration tail.
 - Updated `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md` with this precise boundary and a test-only acceptance plan. Clean-install migration harness exists; populated full-chain upgrade and complete trigger inventory remain OPEN.
 - Static source review only. No Bun tests executed, no migration/schema/writer changes, no currency registry activation, no historical backfill, and no financial movement.
+
+
+### Persisted role/session authorization schema cross-check — 2026-11-09
+
+- Read migration `0002_commerce_core.sql`: persisted user roles are limited to customer/merchant/supplier; sessions persist session ID, user ID, expiry and creation time. No DB-verifiable authenticated-principal, financial-approver capability, delegation, or independent-audit capability is defined there.
+- Reconciled this with `currentUser(db)`: cookie/session authentication is resolved in application code. A stored role/session row does not make direct SQL actor claims independently authenticated or prove source-specific financial authority.
+- Extended `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md`. Owner-approved role separation remains a policy contract; technical enforcement remains open.
+- Static review only; no auth schema/trigger/endpoint/writer changes, no Bun execution, and no financial movement.
