@@ -835,7 +835,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "UPDATE user_notifications SET user_id='merchant-b' WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit identity is immutable/);
+    ).toThrow(/stockout notification audit fields are immutable/);
 
     expect(() =>
       db.query(
@@ -916,6 +916,10 @@ test("0115 final-route listing pause failure rolls back the route terminal trans
   const db = createDatabase();
 
   try {
+    insertRoute(db, { id: "route-0115-attempt-1", attemptNo: 1, idempotencyKey: "route-0115-attempt-1-key" });
+    markRouteNotified(db, "route-0115-attempt-1");
+    insertRoute(db, { id: "route-0115-attempt-2", attemptNo: 2, idempotencyKey: "route-0115-attempt-2-key" });
+    markRouteNotified(db, "route-0115-attempt-2");
     insertRoute(db, {
       id: "route-0115-rollback",
       attemptNo: 3,
