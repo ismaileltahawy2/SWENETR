@@ -17,7 +17,7 @@ function createDatabaseBeforeRateRebuild() {
   )) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
-      db.transaction(() => db.exec(sql))();
+      applyTestMigration(db, file, sql);
     }
   }
   return db;
