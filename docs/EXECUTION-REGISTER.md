@@ -4660,3 +4660,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Distinguished monetary aggregates from amount-free route-role evidence. Referral Tree path contributions carry amounts but remain aggregate-attribution evidence, while transaction route participant rows contain no amount/currency and must not become synthetic monetary rows.
 - Recorded the exact multi-parent matching requirements and preserved existing conservation, immutability, settlement and terminal fail-closed guards in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Static migration/schema inspection and documentation only. No application/schema changes, registry provisioning, historical backfill, financial movement or tests.
+
+
+## 2026-11-09 — conversion retry and TAHAWY FX helper audit
+
+- Traced `createOrderReportingConversion` through the immutable conversion writer, stored-row readback, and retry equality contract.
+- Confirmed source/target digits are re-derived from runtime Intl and are included in replay equality, but no currency-definition release IDs are read, inserted, or compared. The required release tuple must extend API payload, DB projection, insert, readback and retry equality as one coordinated change.
+- Confirmed TAHAWY context grouping currently uses currency + exponent only. The pure TAHAWY FX helper accepts digits without release IDs and has no production persistence caller identified in the inspected API module; exact fractional remainder handling remains mandatory if a future persistence path is approved.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with exact bounded findings and limits.
+- Static source inspection/documentation only; no runtime or financial action and no tests in this subtask.
