@@ -815,7 +815,7 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query(
         "UPDATE user_notifications SET route_id='route-2' WHERE id='notification-origin'",
       ).run(),
-    ).toThrow(/audit identity is immutable/);
+    ).toThrow(/stockout notification audit fields are immutable/);
 
     expect(() =>
       db.query(
