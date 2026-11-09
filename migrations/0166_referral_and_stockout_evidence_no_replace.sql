@@ -118,3 +118,15 @@ WHEN EXISTS (
   WHERE existing.id=NEW.id
 )
 BEGIN SELECT RAISE(ABORT, 'canonical product identity audit events cannot be replaced'); END;
+
+
+CREATE TRIGGER IF NOT EXISTS trg_stockout_notifications_no_replace
+BEFORE INSERT ON user_notifications
+WHEN EXISTS (
+  SELECT 1 FROM user_notifications existing
+  WHERE existing.id=NEW.id
+     OR (existing.route_id=NEW.route_id
+         AND existing.user_id=NEW.user_id
+         AND existing.kind=NEW.kind)
+)
+BEGIN SELECT RAISE(ABORT, 'stockout notification audit identities cannot be replaced'); END;
