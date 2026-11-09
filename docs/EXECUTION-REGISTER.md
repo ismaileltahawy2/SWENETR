@@ -5450,3 +5450,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Requires one exact SQL postcondition across normal success, replay, and commit-then-lost-ack recovery, with checked affected-row counts, complete cohort outcomes, append-only evidence, and paired minor-unit Association reconciliation.
 - Records the regression matrix for empty/zero-floor cohorts, fractional remainder, eligibility races, missing destinations, idempotency conflicts, lost acknowledgement, large decimal values, and paired-projection mismatch.
 - No runtime code, migration, fixture, test, ledger state, payout, reserve release, deployment, merge, or money movement changed. This document does not authorize production implementation.
+
+
+### Association TAHAWY race arithmetic and exact-decimal test-coverage refinement — 2026-11-09
+
+- Refined the design contract's race outcome: when any frozen-cohort positive floor reward is suppressed, hold both that member's exact floor share and the entire fractional remainder; do not classify the remainder as Budget Surplus for a partially successful cohort. Fully successful cohorts may classify exactly the remainder as surplus.
+- Corrected the regression matrix's `q = 0` notation and added a concrete conservation example (`A=1000`, `n=3`, `q=333`, `r=1`) for both complete and eligibility-race outcomes.
+- Static comparison of migration `0159_exact_association_tahawy_decimal_pool_sum.sql` with `tests/association-tahawy-pool-guard.test.ts` found a coverage gap: visible existing cases exercise equal-length three-digit floor amounts and equal-length large 19-digit values, but do not visibly cover mixed-length operands with carry across the shorter operand boundary. This is a test-coverage gap, not a proven migration defect.
+- Required next test-only slice: migration-backed mixed-length no-carry, cross-boundary carry, exact equality/one-unit overage, mixed-length reward-plus-surplus, and large-plus-one-digit cases. Do not change production trigger logic absent a failing regression.
+- No runtime source, migration, test, ledger, payout, deployment, merge, or money movement changed in this documentation refinement.
