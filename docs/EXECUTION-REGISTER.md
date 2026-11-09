@@ -5150,5 +5150,5 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Rechecked CircleCI on prior head `770278bc491cd4f28139b04526de1e4cea4865d3`: `ci/circleci: verify = success`.
 - [x] Recorded current behavior and required invariants in `docs/TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md`: no implicit source reopening; no duplicate entitlement; exact reserve/hold backing; append-only evidence; conservation; independent authorization; idempotency/concurrency; and no implied payout/issuance.
 - [x] Added the ordered design gate to `docs/ARCHITECTURE-EXECUTION-ORDER.md`. The owner outcome remains unselected among permanent source consumption, backing release without reopening, or a separately identified successor entitlement.
-- [ ] CircleCI verification pending for design commit `15a24b97cb4bb1b51505ffc910d1668c085510b3` and architecture-order commit `91338b1d4731d89334d33bf35ad54bb98682b4cf`.
+- [x] CircleCI `ci/circleci: verify` reports **success** for design commit `15a24b97cb4bb1b51505ffc910d1668c085510b3`, architecture-order commit `91338b1d4731d89334d33bf35ad54bb98682b4cf`, and this execution-register update's parent/head `09a61b134086aa37e3ad7073e02d9be7e08da0b2`.
 - **Boundary:** documentation only. No schema, endpoint, UI, production D1, reserve/hold status, payout, wallet, TAHAWY issuance, FX, or Budget Surplus changed.
