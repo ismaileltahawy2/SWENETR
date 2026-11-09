@@ -5676,7 +5676,7 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - Scope: no compensation writer, payout, reserve release, TAHAWY conversion, hosted D1 migration, deployment, merge, or money movement.
 
 - [x] Extended 0164 to protect aggregate Referral Tree and Transaction Referral reward rows; added a populated-row replacement regression for Referral Tree and a trigger-inventory assertion for Transaction Referral.
-- [ ] A populated Transaction Referral aggregate-row replacement regression remains a follow-up test gap; route-role child evidence already has a dedicated replacement regression.
+- [x] Closed the populated Transaction Referral aggregate-row replacement test gap with a migration-chain regression covering both new-ID natural-key and same-ID conflicts while recursive triggers are disabled.
 
 
 ### Referral-family compensation granularity review — 2026-11-09
