@@ -547,6 +547,23 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!persistedLegacyPreviewStateAfterRetry.includes("1|5|balanced")) {
     throw new Error("Historical preview retry duplicated or damaged the immutable preview record: " + persistedLegacyPreviewStateAfterRetry);
   }
+
+  const concurrentPreviewResponses = await Promise.all([
+    postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+    postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+  ]);
+  for (const [index, response] of concurrentPreviewResponses.entries()) {
+    if (response.response.status >= 500 || !response.body.includes("balanced")
+      || !response.body.includes("financialWritesPerformed")) {
+      throw new Error("Concurrent owner restatement preview request " + index + " did not reconcile the winning immutable preview: HTTP " + response.response.status + " " + response.body.slice(0, 1200));
+    }
+  }
+  const concurrentPreviewState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components c JOIN commission_rate_restatement_previews p ON p.id=c.restatement_id WHERE p.source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE source_allocation_id='rpc-legacy-commission-allocation-usd') AS state;"]);
+  if (!concurrentPreviewState.includes("1|5|balanced")) {
+    throw new Error("Concurrent restatement preview requests did not converge to exactly one balanced five-component record: " + concurrentPreviewState);
+  }
+  console.log("[http-rpc-security] concurrent owner restatement preview RPCs converged to one immutable balanced preview without duplicate components.");
   console.log("[http-rpc-security] persisted a balanced 1% to 2.5% preview, proved five-component conservation, unchanged financial ledgers, and idempotent replay.");
 
 
