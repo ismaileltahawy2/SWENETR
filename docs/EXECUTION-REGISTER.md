@@ -5411,3 +5411,10 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The remaining confirmed gap is downstream: conditional reward/remainder inserts are not all checked for affected-row counts, and the normal resolved-batch path lacks exact Association TAHAWY cohort/pair/conservation readback. The existing guard/readback contract also does not prove TAHAWY pool equality. Keep the previously documented fail-closed writer/test requirements.
 - Rechecked `ci/circleci: verify` for the exact current PR head `7ebe978cf689458bdb3b447d8ef9b8faed7a49bf`: **success**. This supersedes the earlier transient failure observation for this same SHA; no root cause for that transient status is inferred. [Exact-head CircleCI job](https://app.circleci.com/workflow/f1990ccc-7f4e-4d9f-90f9-c436b8d5bf71/job/66313182-8ecb-4ec6-b224-ab92b09ab656).
 - PR #72 remains open, Draft, and unmerged. No source/schema/test changes, no Bun execution by this review, no hosted D1 verification, and no financial action occurred.
+
+
+### Fulfillment replay/readback does not yet prove Association TAHAWY destinations — 2026-11-09
+
+- The already-fulfilled idempotent replay predicate in `commerce.functions.ts` verifies component accrual snapshots and minor-unit Association conservation, but not Association TAHAWY reward totals, held/remainder destination, exact cohort, or pairing. It can therefore accept replay without proving where the Association TAHAWY pool was distributed.
+- The batch-rejection readback predicate has the same missing TAHAWY/cohort/pair checks. The resolved-batch path checks allocation and order transition results but not per-row Association/TAHAWY/remainder insert counts or the conditional `fulfillment_guard` sentinel result.
+- This is a confirmed static contract gap, not evidence of an observed production ledger discrepancy. Required future design: a shared exact postcondition across normal success, replay and ambiguous acknowledgement, plus checked affected-row counts and explicit TAHAWY held remainder. No code/schema/test change or runtime test was performed.
