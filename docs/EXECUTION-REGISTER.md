@@ -4940,3 +4940,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Reconciled product lifecycle wording with the owner-approved release policy: new products use the active approved release; existing listings keep their pinned release for new orders after supersession unless the owner explicitly suspends that release for transaction use; legacy unknown-provenance listings remain readable but cannot create precision-dependent new orders.
 - Canonical persisted identity remains `currency_definition_release_id`; this documentation change does not create a registry release, migration, currency activation, backfill, product edit path, writer, or financial behavior.
 - Verification: documentation-only update. No Bun tests were run. Exact-head CI must be checked separately.
+
+
+### Currency release lifecycle contract correction — exact checkpoint 2026-11-09
+
+- Updated `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`: removed the stale statement that `EGP / 2 / egp-v1` is an initial production definition. It is now explicitly a synthetic historical fixture/placeholder; no production release is provisioned or activated.
+- Reconciled the snapshot contract with the approved listing lifecycle: new products use the active approved release; an existing listing retains its pinned release for new orders after supersession; only an explicit audited owner suspension blocks new orders on that release; unknown-provenance legacy listings remain readable but cannot create precision-dependent orders.
+- Exact checkpoint after the two documentation commits: `2689c7f7cf698ec5d730585fbce89279e28d8abb`. The combined-status endpoint returned no status entries for this SHA at check time; do not label it CI-passed.
+- PR #72 remains open, Draft and unmerged. Compare reports ahead 1072 / behind 0 with merge base equal to base SHA; PR metadata currently reports `mergeable=false`. This discrepancy is not sufficient to claim a content conflict; investigate only with fresh GitHub mergeability evidence.
+- Documentation-only changes. No runtime code, SQL, migration, fixture, currency activation, backfill, financial state, payout, reserve release, deployment, or merge changed. No Bun tests were run.
