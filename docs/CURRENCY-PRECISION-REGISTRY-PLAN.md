@@ -148,3 +148,34 @@ A separate classification pass was run over the exact uploaded candidate XML byt
 - This leaves 155 coded, non-fund, numeric-minor-unit entries as a *candidate review set only*. That count is not an eligibility decision: business-currency classification, legal use, special monetary/accounting units, and SWENETR's supported-currency policy still require review before any definition can be marked eligible.
 
 **Disposition:** parsed and grouped locally from the uploaded candidate file. No row was imported into application code or a database; no migration, registry seed/release, activation, product/order, or financial behavior changed. The prior raw-byte and commercial-reuse gates remain in force.
+
+
+## 2026-11-09 — Proposed canonical release identity and lifecycle (design recommendation; not approved for activation)
+
+The release identity must distinguish the immutable source dataset/import decision from an individual currency row and from the time at which SWENETR authorizes operational use. Do not overload one version string or timestamp for all three meanings.
+
+### Recommended relational identity
+
+1. `currency_definition_releases`: one immutable internal release record per reviewed import. Use a generated, stable `release_id` as the primary key (the canonical value later referenced by financial roots). Retain source authority, source artifact URL, source publication identifier/date, retrieval timestamp, exact byte length and SHA-256 when byte-preserving acquisition is available, parser/importer version, normalized content digest, legal-review reference, and owner-review evidence. A human-readable release label is metadata, not the key.
+2. `currency_definitions`: one normalized row per `(release_id, currency_code)`, with numeric code, minor-unit exponent (nullable for source `N.A.`), classification, source row references, and any source-supported effective dates. Enforce uniqueness on `(release_id, currency_code)`. Do not use country/entity rows as separate currency definitions: List One repeats codes across entities, so retain those source rows as separate provenance/mapping records if needed.
+3. `currency_definition_release_events`: append-only lifecycle evidence for proposal, review, owner approval, activation, suspension and supersession. Each event records actor/process, timestamp, action, reason and referenced evidence. Do not mutate an immutable release row's `status` or `active` flag to represent lifecycle changes.
+4. The active release for a given operational purpose is derived from the latest valid owner-authorized activation event under explicit scope rules. Activation must be server-enforced and must not be inferred from a release's existence, publication date or import completion.
+
+### Why a surrogate release ID is preferable
+
+The artifact SHA-256 identifies exact bytes; it is not by itself the business identity of a reviewed SWENETR release. A single artifact may be re-parsed by a corrected importer, or reviewed under a different legal/policy decision, without changing the bytes. Conversely, a source may republish changed bytes under the same publication date. A stable internal `release_id` can point to the exact artifact hash and the exact parser/review decision while allowing those cases to be distinguished. Enforce uniqueness for exact acquisition identity (at minimum source authority + source URL/publication identity + artifact hash + parser/importer version) and make any re-review/re-import decision explicit rather than overwriting a prior release.
+
+### Effective-time separation
+
+- `source_published_at` is the date/time asserted by the source artifact; retain its original granularity and timezone semantics.
+- `currency_valid_from` / `currency_valid_to` may be populated only when an authoritative source explicitly supports those per-definition effective boundaries. Do not infer an exponent's historical effective date from a List One publication date or from a withdrawal date in List Three.
+- `activated_at` is the SWENETR owner-authorized operational activation instant. It is not a claim about when the currency definition became historically valid.
+- For product price edits, the existing prospective-only rule remains: new product price/definition snapshot affects new orders only; existing orders and descendants remain bound to their captured release.
+
+### Canonical field vocabulary
+
+Use `currency_definition_release_id` for the immutable release FK and `currency_minor_digits` for the exponent snapshot across products, orders, allocations, and monetary descendants. For FX/gold pairs use explicit `source_currency_definition_release_id` and `target_currency_definition_release_id`. For TAHAWY source facts use `source_currency_definition_release_id`. Older draft references to `currency_definition_version` should be treated as conceptual shorthand and normalized before any migration is authored; do not introduce both names as parallel persisted columns.
+
+### Explicitly not authorized
+
+This is a proposed schema/lifecycle recommendation only. It does not create or activate a release, settle the unresolved SIX commercial-use question, validate the candidate XML as byte-identical to the official download, alter `EGP / 2 / egp-v1`, or authorize schema/code changes. The current EGP-only product path remains unchanged until all acquisition, licensing, review and owner-activation gates pass.
