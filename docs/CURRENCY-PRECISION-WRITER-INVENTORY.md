@@ -2918,3 +2918,43 @@ A recursive source scan of every `src/lib/api/*.ts` file at the exact PR head fo
 This scan is scoped to `src/lib/api/*.ts`; it does not claim there are no additional writers in `src/lib/commerce`, worker bindings or connector-specific code. Those separate writer families (settlement, TAHAWY claims, FX/gold conversion, partial-reversal prototypes) remain tracked in their own inventory sections. The production API write boundary is concentrated in one commerce handler, so a future tuple rollout must update its create/order/fulfillment batch and exact readback as one coordinated change. Stock-only/cancellation writes must not mutate the product's currency tuple or historical order tuple.
 
 **Disposition:** static SQL enumeration only. No source, schema or financial rows changed; no tests run.
+
+
+## 2026-11-09 — targeted source-time precision writer audit (P0-A)
+
+**Audited source snapshot:** branch `feat/partial-reversal-on-referral-settlement-stack-20261104`, code head `0d251b3e8bf7fecbc57183177cf539b909ce2259`.  
+**Method:** read-only inspection of `commerce.functions.ts`, currency helper/writer, selected migrations, and the recursive repository tree. No test command was run.
+
+### Confirmed writer-chain findings
+
+1. **Product creation is hard-coded to EGP / 2 digits.** `createProduct` validates the submitted major-unit price with `majorToMinorUnits(price, 2)`, then inserts `price_minor` and literal `currency='EGP'`. The `products` schema stores currency but no `currency_minor_digits` or `currency_definition_release_id`. This is a working EGP-only writer, not a versioned currency registry integration.
+2. **Order placement snapshots currency but not precision provenance.** `placeOrder` reads `price_minor,currency`, uses a stock compare-and-swap that rechecks those fields, then inserts `unit_price_minor,total_minor,commission_basis_minor,currency`. It does not read or persist a product precision/release tuple. The idempotent replay query returns amount/currency only. Order immutability guards protect the current commercial snapshot, but there is no precision/release value in that snapshot to preserve.
+3. **Fulfillment and commission allocation inherit currency without its definition.** The fulfillment path creates `commission_allocations` with order currency and gross minor units, then component accruals with currency and TAHAWY amounts. Association pool rewards, referral reserve and Budget Surplus rows likewise use order/allocation currency. The reviewed insert paths do not persist source-time minor digits or definition release IDs on these descendants.
+4. **TAHAWY aggregation is partially stronger but incomplete.** `recordMyTahawyAggregationChoice` derives source currency and source amount from a held, fulfilled entitlement, then calls `getCurrencyMinorDigits` and stores `source_minor_digits`. Migration 0072 makes that source context immutable and requires exact claim/reversal matching, but there is no `currency_definition_release_id`; a runtime metadata update can therefore make the same currency/digit pair ambiguous across historical releases.
+5. **Reporting conversion uses runtime Intl, not a pinned release.** `createOrderReportingConversion` resolves source and target digits through `getCurrencyMinorDigits`. `persistCurrencyConversion` independently resolves them again, compares caller digits, and persists the digits with conversion rule version. It does not persist currency registry release IDs, so it proves runtime consistency at write time, not durable source-version provenance.
+6. **No product price/currency edit writer was found in the reviewed `commerce.functions.ts` API module.** The only product update in that module is stock/status handling. This does not prove no other module exists; the repository-wide writer inventory remains incomplete.
+
+### Schema evidence
+
+- Migration 0002 creates `products.price_minor/currency` and `orders.unit_price_minor/total_minor/currency`; no precision/release fields exist there.
+- Migration 0050 validates three-letter uppercase currency-code shape only. Its own comment leaves currency support/precision to runtime metadata.
+- Migrations 0008/0009/0062/0098 protect order/commission snapshot consistency and immutability, but their protected fields are currency and amounts, not minor digits or a currency-definition release.
+- Migration 0018 stores source/target minor digits in `currency_conversions`, but no currency-definition release identity. Migration 0072 stores `source_minor_digits` for TAHAWY aggregation claims but no definition release.
+- Migration 0064 creates the Referral Tree and Transaction Referral monetary facts with currency but no precision/release tuple; the reviewed Association and component accrual writers follow the same pattern.
+
+### P0-A disposition and next work
+
+**Confirmed:** the product → order → commission allocation → reward/reserve/surplus chain lacks an immutable source-time precision/release tuple. Current EGP/2 behavior is hard-coded at product creation; other precision-sensitive flows use runtime Intl metadata without a persisted release identity.
+
+**Do not patch one writer in isolation.** The required next deliverable is a coordinated source-of-truth and schema/writer/read-model contract covering:
+- product precision/release selection and authorized prospective product edits;
+- order immutable snapshot and exact idempotent replay equality;
+- commission allocation, reserve, reward, Association, Budget Surplus, component-accrual and settlement descendant inheritance;
+- FX conversion source and target release IDs in persistence and replay identity;
+- TAHAWY aggregation source release provenance;
+- dashboards, reports, and all formatting/read models;
+- legacy rows with unknown provenance remaining readable but ineligible for precision-dependent operations.
+
+The owner-approved rule remains: prospective product changes affect new orders only; historical orders and descendants retain their original snapshot. A legacy product with unknown registry provenance must not create a new precision-dependent order until it is prospectively revalidated with trusted currency/release data.
+
+**Acceptance still open:** exhaustive repository-wide writer/read-model trace; authoritative registry source/release/licensing decision; full schema and populated legacy migration compatibility; stale-release CAS rejection; same-currency/same-exponent/different-release isolation; descendant inheritance; exact replay; complete SQLite migration-chain tests; separate Worker/local-D1 and hosted-D1 evidence. No schema, runtime, migration, product, order, reserve, reward, payout, or financial state changed in this audit.
