@@ -5047,3 +5047,14 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Bind exact reserve/allocation/order, amount/denomination/source-time precision release, reason/evidence, requester, approver, executor, independent auditor, policy version, timestamps and immutable later disposition.
 - This closes destination choice only. It does not authorize schema/writer, status transition, payout/refund execution, money movement or weakening 0029/0122/0123. Preparing settlement must serialize; after commit, correction targets exact reward/surplus destination.
 - Requester eligibility, source-specific evidence/reason predicates and cancelled-vs-reversed consequences remain open. Implementation gate remains closed pending unified conservation, provenance, authorization, idempotency, atomic readback, migration and hosted D1 evidence.
+
+
+### Referral reserve exception-liability component conservation refinement — 2026-11-09
+
+- Converted the owner-approved segregated exception-liability destination into a source-accounting constraint: each approved reduction must consume an exact, named immutable referral component (referral_tree or transaction_referral); no guessed/proportional split and no mutation of the allocation snapshot.
+- Per-component conservation must include committed/pending reward and Budget Surplus reclassifications, committed/pending exception-liability destination rows, and remaining uncommitted capacity. Aggregate conservation must still account for the immutable gross referral reserve exactly once.
+- Migration 0122 currently permits only reward/surplus destinations and requires full gross plus exact component-share reclassification at commit; migration 0123 counts reclassification rows only. A separately reviewed forward-only compatibility contract must include exact liability destination rows in component and aggregate conservation and in complete readback. Do not relax the current exact-full accounting guard before that replacement proof exists.
+- Pending reclassification/compensation terms must remain explicit and must not be subtracted twice. Liability approval without a committed, exact destination row is not committed accounting.
+- Before preparing, a valid compensation may reserve exact component capacity; during preparing, compensation and settlement must serialize on one first-primary session; after committed, corrections target the exact reward/surplus destination, never reopen the reserve.
+- The liability ledger is segregated and not revenue, Budget Surplus, reward, or spendable balance. This refinement does not authorize reserve status changes, payout, refund execution, money movement, or weakening 0029/0122/0123.
+- Requester eligibility, reason/evidence taxonomy, and cancelled versus reversed semantics remain open. Static design review only; no tests executed and no schema/writer/migration changed.
