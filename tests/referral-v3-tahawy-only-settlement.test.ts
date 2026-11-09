@@ -214,6 +214,37 @@ test("migration 0180 preserves populated historical aggregation claims and exact
   } finally { db.close(); }
 });
 
+test("cashless V3 held source facts, hold lines, settlement lines, and committed header are immutable", () => {
+  const db=cashlessDb();
+  try {
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_tahawy_holds SET vertical_source_pool_tahawy='999' WHERE id='referral-v3-tahawy-hold:allocation-a'",
+    ).run()).toThrow(/identity and source facts are immutable/);
+    expect(() => db.query(
+      "DELETE FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'",
+    ).run()).toThrow(/TAHAWY holds are append-only/);
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_tahawy_hold_lines SET amount_tahawy='999' WHERE hold_id='referral-v3-tahawy-hold:allocation-a'",
+    ).run()).toThrow(/TAHAWY hold lines are immutable/);
+    expect(() => db.query(
+      "DELETE FROM commission_referral_v3_tahawy_hold_lines WHERE hold_id='referral-v3-tahawy-hold:allocation-a'",
+    ).run()).toThrow(/TAHAWY hold lines are append-only/);
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_tahawy_only_settlement_lines SET amount_tahawy='999' WHERE id='cashless-line-a'",
+    ).run()).toThrow(/TAHAWY-only settlement lines are immutable/);
+    expect(() => db.query(
+      "DELETE FROM commission_referral_v3_tahawy_only_settlement_lines WHERE id='cashless-line-a'",
+    ).run()).toThrow(/TAHAWY-only settlement lines are append-only/);
+    expect(() => db.query(
+      "UPDATE commission_referral_v3_tahawy_only_settlements SET vertical_source_pool_tahawy='999' WHERE id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).run()).toThrow(/TAHAWY-only settlement header facts are immutable/);
+    expect(() => db.query(
+      "DELETE FROM commission_referral_v3_tahawy_only_settlements WHERE id='referral-v3-tahawy-only-settlement:allocation-a'",
+    ).run()).toThrow(/TAHAWY-only settlements are append-only/);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally { db.close(); }
+});
+
 test("cashless V3 TAHAWY line is claimable in the existing account aggregation book", () => {
   const db=cashlessDb();
   try {
