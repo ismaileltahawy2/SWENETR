@@ -723,3 +723,8 @@ Acceptance includes stale tuple CAS rejection without stock/order/event mutation
 ### P0-A schema lineage design refinement — 2026-11-09
 
 A targeted SQL trace maps the tuple propagation path: products → orders → commission_allocations → Association/Referral/Transaction Referral/component accrual/Surplus descendants; reserves inherit denomination through allocation; reserve reclassification links settlement/allocation/reserve; TAHAWY aggregation uses a polymorphic source entitlement; FX conversion uses source/target currency pairs. Existing triggers mostly prove currency-code equality and financial conservation, not source-time minor digits or release identity. Do not duplicate tuple columns on every child by default: use immutable FK ancestry where provable, but persist explicit source/target release IDs for polymorphic TAHAWY claims and FX pairs. Preserve migration 0098's narrow exception and all conservation/terminal-state guards. Static schema inspection only.
+
+
+### P0-A gold FX precision-release dependency — 2026-11-09
+
+Gold-reference snapshots already persist `minor_digits` and conversions link both exact price snapshots with currency/effective-time guards, but neither snapshot nor conversion pins the currency-definition release. Add source/target release provenance to the gold snapshot/conversion chain and align the pure helper payload before any production caller is introduced. Preserve same-currency identity and millisecond timestamp guards. Gold valuation remains reporting/FX evidence, not physical-gold settlement.
