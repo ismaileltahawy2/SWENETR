@@ -147,9 +147,9 @@ test("fulfilled order evidence composes authoritative absence across all three V
   expect(result.status).toBe("resolved");
   if (result.status !== "resolved") throw new Error("expected resolved V3 evidence");
   expect(result.snapshot.ruleVersion).toBe("referral-channel-v3-sole-available-mechanism-transfer");
-  expect(result.snapshot.evidence.vertical_merchant.state).toBe("verified_absent");
-  expect(result.snapshot.evidence.vertical_customer.state).toBe("verified_absent");
-  expect(result.snapshot.evidence.horizontal_merchant.state).toBe("verified_absent");
+  expect(result.snapshot.evidence.verticalMerchant.state).toBe("verified_absent");
+  expect(result.snapshot.evidence.verticalCustomer.state).toBe("verified_absent");
+  expect(result.snapshot.evidence.horizontalMerchant.state).toBe("verified_absent");
   expect(result.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
 });
 
@@ -162,9 +162,9 @@ test("merchant role mismatch remains unverified in the composed V3 snapshot", as
 
   expect(result.status).toBe("unverified");
   if (result.status !== "unverified") throw new Error("expected unverified V3 evidence");
-  expect(result.snapshot?.evidence.vertical_merchant.state).toBe("unverified");
-  expect(result.snapshot?.evidence.vertical_customer.state).toBe("verified_absent");
-  expect(result.snapshot?.evidence.horizontal_merchant.state).toBe("verified_absent");
+  expect(result.snapshot?.evidence.verticalMerchant.state).toBe("unverified");
+  expect(result.snapshot?.evidence.verticalCustomer.state).toBe("verified_absent");
+  expect(result.snapshot?.evidence.horizontalMerchant.state).toBe("verified_absent");
   expect(result.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
 });
 
@@ -197,5 +197,5 @@ test("allocation mismatch or failed horizontal read cannot be treated as verifie
   );
   expect(failedHorizontal.status).toBe("unverified");
   if (failedHorizontal.status !== "unverified") throw new Error("expected unverified V3 evidence");
-  expect(failedHorizontal.snapshot?.evidence.horizontal_merchant.state).toBe("unverified");
+  expect(failedHorizontal.snapshot?.evidence.horizontalMerchant.state).toBe("unverified");
 });
