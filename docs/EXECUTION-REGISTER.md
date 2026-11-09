@@ -5403,3 +5403,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The suite does not call the production fulfillment writer and therefore does not verify conditional insert affected-row counts, exact cohort identity, ordinary success-path readback, or persisted TAHAWY pool equality.
 - Missing cases include positive pool smaller than cohort count (all floor shares zero), empty eligible cohort with positive pool, failed/missing remainder insert, and paired cross-projection exact identity. The existing manually seeded remainder test does not exercise writer behavior.
 - Existing coverage is database-guard unit coverage, not end-to-end fulfillment protocol evidence. No tests were run or changed in this review.
+
+
+### Association cohort denominator cross-check and exact-head CI reconciliation — 2026-11-09
+
+- Re-read the production fulfillment candidate query and distribution construction in `src/lib/api/commerce.functions.ts` at exact head `7ebe978cf689458bdb3b447d8ef9b8faed7a49bf`. `candidateRows` is the single result set used both to build `distribution.eligibleMerchantIds` and `matchedProductByMerchant`; therefore the suspected denominator mismatch (eligible IDs without a matched product) is **not established by this code path**. Do not report it as a defect absent a different source of divergence.
+- The remaining confirmed gap is downstream: conditional reward/remainder inserts are not all checked for affected-row counts, and the normal resolved-batch path lacks exact Association TAHAWY cohort/pair/conservation readback. The existing guard/readback contract also does not prove TAHAWY pool equality. Keep the previously documented fail-closed writer/test requirements.
+- Rechecked `ci/circleci: verify` for the exact current PR head `7ebe978cf689458bdb3b447d8ef9b8faed7a49bf`: **success**. This supersedes the earlier transient failure observation for this same SHA; no root cause for that transient status is inferred. [Exact-head CircleCI job](https://app.circleci.com/workflow/f1990ccc-7f4e-4d9f-90f9-c436b8d5bf71/job/66313182-8ecb-4ec6-b224-ab92b09ab656).
+- PR #72 remains open, Draft, and unmerged. No source/schema/test changes, no Bun execution by this review, no hosted D1 verification, and no financial action occurred.
