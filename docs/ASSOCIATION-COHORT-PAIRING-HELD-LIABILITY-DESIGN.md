@@ -216,3 +216,18 @@ Required fixture extension, after separate review and before any migration propo
 4. Keep the existing divergent dual-projection fixture unchanged. It tests a different historical condition and must not be repurposed as a one-sided fixture.
 
 No synthetic counterpart, automatic pair inference, cohort membership backfill, claim repair, reward status rewrite, or historical payout is authorized. One-sided legacy records remain explicitly unresolved historical liabilities until an owner/accounting-approved classification and a source-proven remediation contract exist.
+
+
+## 15. Held-liability disposition lifecycle — additional control requirements
+
+A held-liability row is an outstanding obligation, not a mutable status bucket. Any future disposition mechanism must preserve the original liability fact and record every subsequent decision as a separate append-only event. The design must enforce the following before implementation:
+
+- Each disposition event references one exact liability ID, allocation, cohort/member (when applicable), source component, currency, and source-time precision/release identity. It must not resolve by merchant/product similarity or by a caller-supplied amount alone.
+- The sum of all accepted disposition amounts for a liability must never exceed its original positive amount. Any remaining balance must be derived exactly from the original amount minus prior accepted dispositions using arbitrary-precision decimal-integer arithmetic; no floating point or SQLite numeric coercion.
+- A disposition must have a closed reason/policy code, evidence or review-case reference, authenticated initiating actor, and separately authorized approver where the disposition changes accounting ownership or moves value to another destination. The server derives actor identity and role from the authenticated session; client-supplied actor IDs are never authoritative.
+- Initiator and approver must be distinct for owner-sensitive release/reclassification. The exact authority matrix, emergency exception policy, and whether any disposition may be automated remain owner/accounting decisions; until approved, no release or reclassification path exists.
+- Idempotency is scoped to the exact liability and disposition operation. Exact replay returns the persisted event; same-key/different-payload conflicts. Concurrent competing dispositions must be serialized or rejected by a database-enforced outstanding-balance guard.
+- Disposition events, approval evidence, and liability source facts are immutable and non-deletable. Corrections require a new compensating event with explicit linkage; never update or erase the original event.
+- A disposition to earned Association fractional surplus is allowed only after an explicit policy classification and only for the exact eligible remainder. A held suppressed-member share or unresolved amount must not be relabeled as surplus merely to close the conservation equation.
+
+These are proposed security and accounting-integrity constraints, not approval to create a release endpoint, disposition table, migration, or operational workflow. Until the owner/accounting authority matrix and classification policy are approved, held liabilities remain held and non-claimable.
