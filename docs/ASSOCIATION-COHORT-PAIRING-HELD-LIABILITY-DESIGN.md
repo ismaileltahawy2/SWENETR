@@ -195,3 +195,24 @@ The exact 0072 claim-book schema is more permissive than the 0119 trigger:
 A future design may therefore evaluate a narrowly scoped zero-minor branch without creating a zero-value `association_pool_rewards` record: store canonical `source_amount_minor = '0'` in the claim book, and replace the 0119 source guard only through a reviewed forward migration so that the zero branch is accepted exclusively when an immutable cohort member/pairing-evidence record proves all of the following: exact source TAHAWY reward ID, allocation/order/beneficiary/matched-product/canonical-product identity, frozen source currency and precision evidence, and an explicit zero-minor entitlement disposition. Positive-minor claims must continue to require the exact positive `association_pool_rewards` row. The application claim resolver must enforce the same two-branch predicate; a database-only relaxation or application-only relaxation is insufficient.
 
 This is a design candidate, not an approval. It must be reconciled with the existing source-amount security intent, exact account ownership, idempotent single-claim uniqueness, reversal equality (which already copies `source_amount_minor` exactly), and the P0 immutable currency-definition release workstream. Do not accept NULL for a new claim merely because 0072 permits it; the proposed new zero case is the explicit canonical string `'0'` plus independently persisted cohort proof. No trigger, claim schema, or application query changed.
+
+
+## 14. Legacy one-sided Association rows: migration-tail preservation boundary
+
+The current historical fixture demonstrates a populated dual projection (one minor-unit reward plus one TAHAWY reward) and a pre-existing claim. It does not demonstrate that a one-sided legacy row can be safely paired, claimed, or backfilled.
+
+The migration evidence supports a narrower conclusion:
+
+- Migration 0039 blocks new Association minor-unit reward transitions into cancelled/reversed; it does not create a missing counterpart.
+- Migration 0157 blocks a new TAHAWY Association transition to reversed; it deliberately leaves historical terminal rows untouched.
+- Migration 0158 validates new Association reward context (fulfilled order, allocation/currency, active Association membership, seller-owned active product, verified canonical identity, and seller exclusion). It is an INSERT-time guard, not a historical reconciliation process.
+- Migration 0119 makes new TAHAWY aggregation claims require an exact matching minor-unit reward source. Thus a TAHAWY-only legacy row without a minor reward cannot be newly claimed under the current contract; the existing claim-book row, if any, must be preserved as historical fact.
+- A minor-only legacy reward has no TAHAWY reward identity to claim through the Association TAHAWY claim path. Do not synthesize a TAHAWY reward or infer one from amount/currency/product similarity.
+
+Required fixture extension, after separate review and before any migration proposal:
+1. Seed a valid minor-only Association reward before the relevant migration tail; assert its exact identity, amount, status, currency and eligibility snapshot survive unchanged.
+2. Seed a valid TAHAWY-only Association reward without a matching minor row and without a new aggregation claim; assert its exact identity, amount, status and source context survive unchanged through 0157/0158.
+3. Add a separate TAHAWY-only historical case with a pre-existing claim only if the pre-0119 schema/order permits the historical claim to exist; preserve the claim verbatim and assert that no new claim can be inserted after 0119 without the required source evidence.
+4. Keep the existing divergent dual-projection fixture unchanged. It tests a different historical condition and must not be repurposed as a one-sided fixture.
+
+No synthetic counterpart, automatic pair inference, cohort membership backfill, claim repair, reward status rewrite, or historical payout is authorized. One-sided legacy records remain explicitly unresolved historical liabilities until an owner/accounting-approved classification and a source-proven remediation contract exist.
