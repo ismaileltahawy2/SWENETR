@@ -3100,3 +3100,26 @@ Migration 0019 defines `gold_reference_price_snapshots` with `currency` and `min
 ### Owner approval — existing listing pinned to superseded currency release (2026-11-09)
 
 Approved policy: a verified existing listing remains orderable against its exact pinned release after a newer release becomes active; supersession alone never invalidates it. New product creation/authorized prospective edits select the active release. Blocking an old pinned release requires explicit owner-controlled suspension with immutable actor/reason/effective-time evidence and a fail-closed order guard. Unknown-provenance legacy listings remain readable but cannot create new precision-dependent orders until prospective revalidation. Historical orders and descendants retain their exact original tuple. No automatic ingestion, additional currency activation, backfill, payout or deploy is approved.
+
+
+### Product creation and order gate implementation contract — 2026-11-09
+
+Exact source trace of `src/lib/api/commerce.functions.ts` at the reviewed branch head:
+
+- `createProduct` accepts a major-unit `price`, validates with `majorToMinorUnits(price, 2)`, and inserts literal `currency='EGP'`; it does not select or persist a currency-definition release or minor-digit tuple. No product-edit handler exists in this API module.
+- `listProducts` and `getMerchantDashboard` select product `price_minor` and `currency` only; the shared `Product` type has no precision/release fields.
+- `placeOrder` first reads product price/currency/stock and later performs a stock CAS on owner, price, currency and canonical product identity. The CAS does not compare precision/release; the order INSERT stores currency but not the tuple. Idempotent replay reads amount/currency and does not compare the tuple.
+- The product `status` currently has active/paused semantics. Do not overload it for currency-release suspension: pausing a listing and suspending an old currency definition are distinct controls with different scope and evidence.
+
+**Required sequence after this approved policy:**
+1. Define immutable `currency_definition_releases` and immutable per-currency definition rows; a release must be identified independently of a currency code. Keep source artifact provenance, checksum, retrieval/effective timestamps, reviewer/approval evidence and source-use decision.
+2. Define an owner-controlled release-suspension event/record scoped to one release and transaction purpose, append-only, with authenticated actor, effective role/capability version, reason code, evidence reference, correlation/idempotency key, effective timestamp and immutable review trail. No client-supplied actor/role or self-approval.
+3. Define product tuple fields and binding: `(currency, currency_minor_digits, currency_definition_release_id)` plus the exact row identity inside the release. Product creation must choose an active approved release. An authorized prospective product edit must create an immutable product-price/currency history event and change only the current product tuple; it must not rewrite orders.
+4. Define listing eligibility as: verified tuple exists; release is approved for new-order use; and no explicit effective suspension applies to that release. Supersession alone is not a disqualifier. Existing listing may continue against its pinned release. Legacy unknown provenance fails closed for new orders.
+5. `placeOrder` must read the complete product tuple and release eligibility on the same first-primary session. Its stock CAS must compare the full tuple as well as owner, price, currency, canonical identity and stock. If tuple or eligibility changes between read and CAS, reject without decrementing stock, inserting order, or writing order events.
+6. Order insert snapshots the exact tuple; idempotency lookup/readback compares it. Existing order snapshot trigger (0098) must be extended while preserving its single commission-basis initialization exception. No replay may silently resolve today's release.
+7. Descendants inherit through validated immutable FK ancestry where available; explicit source/target release IDs are required for polymorphic TAHAWY claims, FX conversion pairs and gold-reference quote legs. Read models/formatters consume source tuple, not runtime Intl.
+
+**Migration safety:** additive nullable columns first for legacy compatibility; no fabricated backfill of old rows. New writes require complete tuple. Backfill only when an immutable source artifact and row mapping prove the exact historical definition; otherwise preserve unknown. Build full-chain `createMigratedDatabase()` tests and inspect `sqlite_master` after all migrations. Test populated legacy DBs, not only clean DBs. No implementation is authorized by this design note alone.
+
+Static source/migration inspection only. No tests were executed; no code/schema/financial state changed.
