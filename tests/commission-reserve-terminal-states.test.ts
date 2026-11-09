@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 function createMigratedDatabase() {
   const db = new Database(":memory:");
@@ -13,7 +14,7 @@ function createMigratedDatabase() {
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.transaction(() => db.exec(migration))();
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -41,7 +42,7 @@ function createEligibleAssociationRewardDatabase() {
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.transaction(() => db.exec(migration))();
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
   const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
@@ -1648,7 +1649,7 @@ test("referral reward ledgers reject zero-value entries", () => {
         "test-v1", "test eligibility", "held",
       )).toThrow(/transaction referral rewards must have a positive amount/);
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const sql of saved) applyTestMigration(db, file, sql);
     }
 
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-zero-reward'").get())
@@ -1726,7 +1727,7 @@ test("referral ledgers cannot transition into payout states before review contro
         "transaction-referral-test-v1", "review-fixture", "held",
       );
     } finally {
-      for (const sql of savedCaps) db.transaction(() => db.exec(sql))();
+      for (const sql of savedCaps) applyTestMigration(db, file, sql);
     }
 
     for (const status of ["eligible", "payable", "paid"] as const) {
@@ -1785,7 +1786,7 @@ test("TAHAWY Association payout kill switch rejects every payout state on INSERT
         "commission-split-v2-50-20-20-10", "test-only payout-gate fixture", "held",
       );
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const sql of saved) applyTestMigration(db, file, sql);
     }
 
     for (const status of ["eligible", "payable", "paid"] as const) {
@@ -2017,7 +2018,7 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
       expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id IN ('transaction-fractional','transaction-unsafe')").get())
         .toEqual({ count: 0 });
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const sql of saved) applyTestMigration(db, file, sql);
     }
   } finally {
     db.close();
@@ -2255,7 +2256,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
         "UPDATE transaction_referral_rewards SET amount_minor=? WHERE id='transaction-cap-v2-valid'",
       ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
     } finally {
-      for (const sql of unsafeValueGuards) db.transaction(() => db.exec(sql))();
+      for (const sql of unsafeValueGuards) applyTestMigration(db, file, sql);
     }
     expect(db.query(
       "SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-cap-v2-valid'",
@@ -2369,7 +2370,7 @@ test("referral reward ledgers reject direct payout-state inserts as well as tran
         )).toThrow(/transaction referral payout is disabled until reroute proof and reconciliation controls pass/);
       }
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const sql of saved) applyTestMigration(db, file, sql);
     }
 
     expect(db.query(
@@ -2489,7 +2490,7 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
         "SELECT order_id,currency FROM transaction_referral_rewards WHERE id='transaction-update-binding'",
       ).get()).toEqual({ order_id: "order-reserve-test", currency: "EGP" });
     } finally {
-      for (const sql of saved) db.transaction(() => db.exec(sql))();
+      for (const sql of saved) applyTestMigration(db, file, sql);
     }
 
     expect(db.query(
