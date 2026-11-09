@@ -5194,3 +5194,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Required cash return routing by original source_mechanism_minor and TAHAWY return routing by original source_mechanism_tahawy; effective_mechanism is not a return destination.
 - [x] Added cross-mechanism transfer to the required acceptance matrix.
 - **Boundary:** read-only code review and documentation only; no runtime or financial behavior changed.
+
+
+### V3 compensation — source-aware line identity and owner authorization (2026-11-09)
+
+- [x] Reviewed source-aware line materialization: cash and TAHAWY source-origin projections are independent, paired by segment, and persisted as exact line rows with deterministic identities.
+- [x] Required compensation to bind to the exact persisted source-line ID, not a beneficiary/subpath aggregate; sibling rows must not be merged.
+- [x] Verified the existing owner-only V3 endpoint's authorization pattern: authenticated actor ID + configured SWENETR_OWNER_USER_ID + canReadBudgetSurplus fail-closed comparison.
+- [x] Required reuse of that owner identity check; ordinary customer/merchant/supplier role labels are not sufficient authority.
+- **Boundary:** read-only code review and documentation only.
