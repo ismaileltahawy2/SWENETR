@@ -4861,3 +4861,8 @@ Inspected order stock-claim, order idempotency, concurrency, historical migratio
 ### Candidate ISO artifact inspected — 2026-11-09
 
 Read-only inspection of Library `list-one(1).xml` v1: 47,491 bytes, publication header 2026-09-17, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; 280 entries, 178 distinct codes, 264 numeric minor-unit rows, 16 N.A./missing minor units, 10 fund-marked rows. EGP 818/2. Source URL/acquisition authenticity and reuse rights remain unverified; no registry release/import/activation occurred.
+
+
+### Source chain strengthened by byte-level mirror match — 2026-11-09
+
+User-supplied List One XML bytes produce Git blob SHA-1 `1b8df1bec436592b955286d4e39c72518be9e444`, identical to `unitsml/iso4217:main/raw/list-one.xml`. The mirror fetch script references SIX's official List One XML download URL. This corroborates source lineage, but no direct SIX download/signature/latestness proof or full dataset reuse licence was obtained. Internal parser/test fixture use only; production release remains gated.
