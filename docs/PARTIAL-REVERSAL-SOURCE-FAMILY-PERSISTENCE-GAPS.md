@@ -415,3 +415,35 @@ A future Association correction must atomically link: source allocation/order, e
 The design must specify whether a partial correction is possible in each projection and how the paired amount is derived without mutable runtime currency metadata. If the TAHAWY claim is already recorded, the current 0072 book only permits exact-full claim compensation; partial claim correction remains unsupported until a separately versioned proportional protocol exists. A paired Association writer must not bypass 0157 by updating only the minor-unit row or by writing the TAHAWY claim reversal first.
 
 **Disposition:** Association remains excluded from generic partial reversal. Preserve 0032/0038/0057/0079/0157/0158/0159. No paired writer or schema is approved; static review only, tests not executed.
+
+
+## Transaction Referral — aggregate/route-role compensation contract refinement — 2026-11-09
+
+A follow-up inspection of migrations 0150/0155 and the route-role and settlement-writer SQLite test sources confirms the following source boundary.
+
+### Authoritative monetary unit and non-monetary route evidence
+
+- There is one monetary `transaction_referral_rewards` aggregate per (allocation, beneficiary merchant), with immutable amount, beneficiary, optional first direct receiver, currency, rule and eligibility snapshot.
+- `transaction_referral_reward_route_participants` is an append-only evidence set, not a set of independently payable or refundable rows. It records each exact source/receiver hop and binds it to the aggregate reward, settlement, allocation/order, order snapshot, chain, fulfillment evidence, hop, sequence, role, rule, evidence snapshot and deterministic path identity.
+- The horizontal beneficiary set contains only merchants that referred onward. The terminal executing/receiving merchant remains in route evidence and is excluded from the beneficiary cohort. Migration 0155 validates the snapshot beneficiary set against source merchants and prevents adding the terminal executor as a beneficiary.
+- Migration 0150 rebuilds the aggregate reward table with nullable receiver target, restores immutable facts, no-delete, exact allocation/currency, positive safe-integer amount, fixed component cap, settlement reclassification and complete route-role evidence guards. Terminal statuses remain immutable; migration 0156 blocks first terminal inserts/updates pending reviewed compensation controls.
+
+### Compensation must target the aggregate and its full evidence closure
+
+A correction must name one exact aggregate reward and bind the complete route-role set, not reverse one hop or one role row. Required source closure includes:
+1. exact reward ID, allocation, order, beneficiary and amount/currency/rule;
+2. exact committed referral settlement and reserve reclassification row/destination;
+3. complete immutable route-role row set and the source attribution snapshot;
+4. all route hops, order snapshot and fulfillment evidence used to derive the horizontal beneficiary cohort;
+5. source-time currency minor digits and immutable currency-definition release identity inherited through the allocation;
+6. any relevant dependent component-accrual projection and audit/authorization evidence.
+
+The amount cannot be recalculated from current route data or current merchant relationships. Route-role evidence remains immutable even if a compensation is approved. A destination correction must reconcile the exact reward and the already committed reserve reclassification, without treating role rows as separate money or releasing the same reserve amount twice.
+
+### Multi-row atomic protocol and lifecycle
+
+A future writer needs one first-primary session and one atomic operation for request/decision/execution evidence, aggregate compensation, any destination-side offset, linked reclassification accounting and audit. It must prove exact full-payload replay, changed-actor/payload conflict, lost acknowledgement recovery, rollback, concurrent duplicate exclusion, and exact readback of the entire aggregate-plus-role closure.
+
+The current settlement writer's SQLite tests cover successful full settlement, same-key retry, same-allocation concurrency, injected rollback, post-commit lost acknowledgement recovery, actor/ownership rejection and complete route-role evidence. They do not establish any reversal protocol, reversal authorization, compensation destination, partial netting, hosted D1 concurrency or post-commit reversal replay.
+
+**Disposition:** Transaction Referral remains excluded from generic partial reversal. No role-row status mutation, route-role deletion, aggregate terminal transition, reserve reuse or standalone writer is authorized. Source-specific requester/evidence and financial destination semantics must be approved before implementation. Static review only; no Bun tests executed.
