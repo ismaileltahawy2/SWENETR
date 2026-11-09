@@ -790,3 +790,18 @@ A source-family comparison of migrations 0064, 0066, 0067, 0084, 0086, 0095, 009
 Both families need an append-only compensation fact with source-family-specific child identity, original reward ID, exact amount/currency context, canonical idempotency, actor/evidence/approval linkage, and an atomic cumulative cap. The source family's child evidence must be conserved independently from the financial reward amount. A generic helper may validate decimal arithmetic, but it cannot decide Tree path allocation or Transaction Referral hop attribution.
 
 No migration, status guard, reward writer, route/path evidence, payout, or financial state was changed. The Referral Tree terminal-update finding is a static migration-chain finding and requires a focused test to confirm the executable SQLite/D1 behavior before proposing a production fix.
+
+
+## Referral Tree first-terminal-transition gap — exact migration proof (2026-11-09)
+
+The current migration chain was re-read directly on the PR branch, including 0066, 0079, 0080, 0086 and 0156:
+
+- 0066's `trg_referral_tree_reward_no_payout_update` blocks only `eligible`, `payable` and `paid`; it does not block `cancelled` or `reversed`.
+- 0086 adds terminal-state immutability for `transaction_referral_rewards` and reversed component accruals, but no corresponding first-transition guard for `referral_tree_rewards`.
+- 0079 requires an exact TAHAWY aggregation-book reversal only when a matching claim exists. It does not guard an unclaimed Referral Tree reward's first transition to `cancelled` or `reversed`.
+- 0156 blocks direct insertion of terminal Referral Tree rows, but its first-terminal-transition update guard is defined for Transaction Referral and component accruals, not Referral Tree.
+- Therefore an existing held Referral Tree reward with no TAHAWY aggregation claim can currently be changed directly to a terminal status by SQL. This is a confirmed database-trigger coverage gap, not evidence that any production row was changed or any money was lost.
+
+**Disposition:** keep this fail-closed hardening item open. Do not add a production transition exception, claim reversal, writer or payout path until the approved actor/authorization and source-specific compensation contract can be enforced atomically. The 0079 full-claim bridge must remain intact; historical terminal rows must remain unchanged. A regression test should be added together with the approved guard so the suite tests the intended rejection rather than encoding the current unsafe acceptance.
+
+**Exact-head verification:** PR #72 head `05ca3fa752eed43df7826212bb1ad86d6723b4f7`; CircleCI `ci/circleci: verify` = success on this exact SHA before this documentation-only follow-up. Recheck the new head independently.
