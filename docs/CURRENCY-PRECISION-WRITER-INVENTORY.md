@@ -2904,3 +2904,17 @@ Focused test-source review of `tests/order-placement-stock-claim.test.ts`, `test
 **Required additions after registry/schema gates:** extend the existing stale-snapshot matrix with exponent and release changes; add order snapshot trigger tests for both new tuple columns and the commission-basis exception; add fulfillment allocation mismatch tests and descendant inheritance; add prospective product-edit/historical-order immutability tests; seed legacy rows before migration and assert release remains unknown. Run these in the real migration-backed SQLite suite and the built Worker/local D1 suite separately.
 
 **Disposition:** test-source review only. No tests modified or executed.
+
+
+### API-surface direct writer enumeration — commerce tables
+
+A recursive source scan of every `src/lib/api/*.ts` file at the exact PR head found direct SQL writes to the precision-relevant commerce tables only in `src/lib/api/commerce.functions.ts`:
+
+- `products`: create with literal EGP / exponent 2; soft-delete/status; stock decrement at order placement; stock restoration after order cancellation. No direct product price/currency edit writer exists in the reviewed API directory.
+- `orders`: placement insert with price/total/commission-basis/currency snapshot; cancellation/acceptance/fulfillment state transitions. Cancellation restores stock only after the guarded order state transition; it does not rewrite commercial fields.
+- `commission_allocations`: fulfillment insert, with currency copied from the accepted order.
+- Monetary descendants: `commission_component_accruals`, `commission_reserves`, `association_pool_rewards`, `association_reward_tahawy`, and `budget_surplus_entries` are inserted in the fulfillment batch. Their currency values are copied from order/allocation or selected from the allocation; no exponent/release fields currently exist.
+
+This scan is scoped to `src/lib/api/*.ts`; it does not claim there are no additional writers in `src/lib/commerce`, worker bindings or connector-specific code. Those separate writer families (settlement, TAHAWY claims, FX/gold conversion, partial-reversal prototypes) remain tracked in their own inventory sections. The production API write boundary is concentrated in one commerce handler, so a future tuple rollout must update its create/order/fulfillment batch and exact readback as one coordinated change. Stock-only/cancellation writes must not mutate the product's currency tuple or historical order tuple.
+
+**Disposition:** static SQL enumeration only. No source, schema or financial rows changed; no tests run.
