@@ -5758,3 +5758,14 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Kept source-family guards separate from the existing currency conversion duplicate-replay and owner-policy stale-state validators; tests isolate the new identity triggers.
 - [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
 - Scope: no conversion writer invocation, settlement conversion, owner-policy change, payout, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Association TAHAWY conservation/readback source trace — 2026-11-09
+
+- [x] Reconciled the stale migration-0159 arithmetic test-gap note: mixed-length carry/no-carry, exact cap, one-unit overage, reward-plus-surplus, and large-plus-one cases already exist in `tests/association-tahawy-pool-guard.test.ts`; exact branch head `a8361a5f7389d4b52d6a9ada33dcf5d9ebbd8a06` has CircleCI success.
+- [x] Traced the current fulfillment writer and found that conditional TAHAWY reward inserts can affect zero rows without creating an explicit held-liability destination.
+- [x] Confirmed the fulfillment sentinel and lost-ack readback validate the Association minor-unit projection and four source component snapshots, but not the TAHAWY destination conservation equation.
+- [x] Updated `docs/ASSOCIATION-TAHAWY-FULFILLMENT-CONSERVATION-CONTRACT.md` with the corrected test status, writer/readback boundary, and required next gate.
+- [ ] Design and review an immutable allocation-scoped eligible cohort plus positive append-only TAHAWY held/review liability; define owner/actor authorization and release/reclassification controls before implementation.
+- [ ] Add migration-backed fulfillment/replay/lost-ack tests proving exact BigInt conservation across mutually exclusive TAHAWY reward, fractional surplus, and held/review destinations, including a suppressed conditional beneficiary insert.
+- Scope: static source and test inventory plus documentation only. No production writer, migration, schema, payout state, reserve, entitlement, hosted D1, deployment, merge, or money movement changed.
