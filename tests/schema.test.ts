@@ -103,7 +103,7 @@ describe("ordered D1 commerce migrations", () => {
 
       const definition = trigger.sql.replace(/\s+/g, " ").trim();
       const match = definition.match(
-        /^CREATE TRIGGER(?: IF NOT EXISTS)? ["'`]?([^ "'`]+)["'`]? (BEFORE|AFTER|INSTEAD OF) (INSERT|UPDATE|DELETE) ON ["'`]?([^ "'`]+)["'`]? (?=WHEN|BEGIN|REFERENCING|FOR|$)/i,
+        /^CREATE TRIGGER(?: IF NOT EXISTS)? ["'`]?([^ "'`]+)["'`]? (BEFORE|AFTER|INSTEAD OF) (INSERT|UPDATE|DELETE)(?: OF .+?)? ON ["'`]?([^ "'`]+)["'`]? (?=WHEN|BEGIN|REFERENCING|FOR|$)/i,
       );
       expect(match).not.toBeNull();
       expect(match?.[1]).toBe(trigger.name);
