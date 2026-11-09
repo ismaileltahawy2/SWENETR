@@ -5358,3 +5358,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Refined design to a dedicated append-only pairing table: mandatory UNIQUE FK to exact positive TAHAWY reward; optional UNIQUE FK to exact positive minor reward only for deterministic positive minor share; explicit rounded-to-zero state; exact repeated identity checks; separate immutable cohort header/member evidence. Do not use the two current natural keys as a substitute for an explicit pairing.
 - Added explicit matrix for positive TAHAWY/zero minor, positive minor/zero TAHAWY, all-zero TAHAWY floor and zero-row conditional inserts. Both currency pools remain independently conserved; cohort membership includes zero-floor members without fabricating zero-value reward rows.
 - No executable source/schema/migration/tests changed or executed. No hosted D1 proof, claim behavior change, payout, refund, conversion, reserve release or money movement. Implementation approval remains outstanding.
+
+
+### Populated Association migration fixture assessment — 2026-11-09
+
+- Inspected `tests/migration-historical-backfill.test.ts` Association case (currently applies migrations through 0078, seeds a fulfilled order/allocation plus three eligible historical sales, inserts one minor reward + one TAHAWY reward + one claim, then applies the remaining migration tail).
+- Existing assertions preserve historical reward/claim facts, reject duplicate source claims, preserve append-only facts, and confirm 0157 blocks first TAHAWY reversal. This is a populated migration-tail compatibility fixture, not a pairing/cohort fixture.
+- Missing cases for a future approved schema: frozen cohort header/member identities; positive TAHAWY/zero minor; positive minor/zero TAHAWY; all-zero TAHAWY floor; legacy pre-pair divergent projection preservation; exact cohort membership and both independent pool equalities; duplicate/dangling/cross-identity pair rejection; eligibility race/zero-row insert rollback; complete migration-tail trigger inventory.
+- Ordered recommendation: keep the existing legacy seed and assertions unchanged; add new post-migration rows only after an owner-approved forward-only schema contract exists. Never backfill invented pair/cohort evidence onto legacy rows without authoritative historical evidence.
+- Static fixture review only. No test, migration, schema or executable source was changed or run.
