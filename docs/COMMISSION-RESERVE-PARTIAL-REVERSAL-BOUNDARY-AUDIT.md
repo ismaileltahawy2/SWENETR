@@ -244,3 +244,12 @@ The exception-liability destination must be committed and read back atomically w
 - Keep reserve status reserved unless a separately approved source lifecycle contract proves a terminal transition is valid. Preserve 0029 and terminal-state guards; the liability record does not itself authorize commission_reserves.status=reversed.
 
 Disposition: owner-approved destination is now translated into a component-scoped accounting requirement. This is design-only. Source-specific requester eligibility, reason/evidence predicates, and cancelled versus reversed semantics remain open. No schema, trigger, writer, migration, status transition, payout, refund, or money movement was added.
+
+
+## 2026-11-09 — reserve lifecycle vocabulary and actor-boundary correction
+
+Migration 0005 defines commission_reserves.status as reserved, released, or reversed; it does not include cancelled. Therefore cancelled-versus-reversed must not be specified as two possible commission_reserves status transitions. Any cancellation outcome for an unexecuted request belongs to the request/decision evidence lifecycle, while reversed is a guarded source/compensation outcome that remains blocked by 0029 until a reviewed workflow exists. Preserve the existing reserve status CHECK and guards; do not add cancelled to the reserve enum as part of this work.
+
+The existing referral settlement writer accepts a server-authenticated merchant actor and requires actor.id to equal the merchant_id on the fulfilled source order. That is evidence for who may execute the current settlement operation only. It does not establish who may request a reserve compensation, approve it, or execute it. The owner-approved reversal policy still requires requester/approver/executor/auditor separation. A source-specific requester rule must identify whether the source-order merchant, an exact affected referral beneficiary, or another verified transaction participant may request a particular component correction. Do not copy settlement actor authorization into reversal authorization.
+
+No source-specific reversal requester is inferred from this static inspection. The requester mapping and evidence taxonomy remain open; no status vocabulary, trigger, schema, or writer was changed.
