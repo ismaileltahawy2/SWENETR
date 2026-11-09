@@ -348,3 +348,31 @@ test("settlement commit rejects merchant-only path rows whose total differs from
     db.close();
   }
 });
+
+
+test("0160 blocks first Referral Tree terminal transitions while preserving historical terminal rows", () => {
+  const db = fixture();
+  try {
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status='cancelled' WHERE id='path-aggregate-reward'",
+    ).run()).toThrow(/cannot be cancelled or reversed before reviewed compensation controls exist/);
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id='path-aggregate-reward'",
+    ).get()).toEqual({ status: "held" });
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status='reversed' WHERE id='path-aggregate-reward'",
+    ).run()).toThrow(/cannot be cancelled or reversed before reviewed compensation controls exist/);
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id='path-aggregate-reward'",
+    ).get()).toEqual({ status: "held" });
+
+    const trigger = db.query(
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND name='trg_referral_tree_reward_no_unreviewed_terminal_update'",
+    ).get();
+    expect(trigger).toEqual({ name: "trg_referral_tree_reward_no_unreviewed_terminal_update" });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
