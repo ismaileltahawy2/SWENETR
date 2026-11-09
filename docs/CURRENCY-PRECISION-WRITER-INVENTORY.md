@@ -3066,3 +3066,27 @@ This pass inspected the exact PR branch source at `4ad3aebe832dbd0c2f906291568a3
 **Required no-regression assertions:** stale product precision/release CAS must reject with no stock decrement, order, or order event; exact idempotent replay must compare precision/release; all descendant inserts must match the source tuple; owner ledger and all public/merchant views must display historical rows from their stored tuple; TAHAWY remains separate; and unknown legacy precision remains visible as unknown, never silently coerced to 2 digits or today's runtime exponent.
 
 This is static source inspection only. No tests were run and no code, schema, migration, product, order, reward, reserve, surplus, payout, or financial state changed.
+
+
+### Currency-bearing schema lineage and guard coverage — 2026-11-09
+
+A targeted migration trace establishes the current relational path and the exact protection gap:
+
+| Layer | Current tables / lineage | Existing currency guard | Precision/release gap |
+|---|---|---|---|
+| Commercial roots | `products` → `orders` | Order snapshot triggers protect price/total/currency; migration 0098 preserves the narrow commission-basis initialization exception | Neither root stores a verified minor-digit + release tuple; product defaults to EGP |
+| Commission root | `commission_allocations` → `orders` | 0005/0034 immutability; allocation identity tied to order; currency copied | No explicit tuple snapshot; order lineage can be used as parent if exact order match is enforced |
+| Association + reserves | `association_pool_rewards` → allocation/order/product; `commission_reserves` → allocation | 0039/0042 and 0063 pool conservation/currency matching | Association reward copies currency only; reserve has no currency field and inherits denomination through allocation |
+| Referral descendants | `referral_tree_rewards`, `transaction_referral_rewards` → allocation/order | 0064 currency-matches allocation; 0122/0123 settlement/reclassification conservation | Guards compare code only; no minor digits/release ID; reserve reclassification also carries code only |
+| Component/Surplus | `commission_component_accruals`, `budget_surplus_entries`, `budget_surplus_tahawy_entries` → allocation/order | 0063/0068 source currency checks and immutable facts | No precision/release identity; exact source lineage can be inherited via immutable allocation/order if guarded |
+| Association TAHAWY | `association_reward_tahawy` → allocation/order/product | 0069/0076 pool and allocation context guards; 0157 paired reversal guard | Currency and TAHAWY amount preserved, but no source currency release/exponent tuple |
+| Referral Tree TAHAWY | `referral_tree_rewards.amount_tahawy`; source claim references reward through type/id | 0071/0075/0079/0080 source owner, amount and compensation/terminal protections | Claim source context has digits but no release ID; exact allocation ancestry and release must be included |
+| TAHAWY aggregation | `tahawy_aggregation_book_entries` → polymorphic source entitlement | 0072 immutable claim/reversal equality; 0075 source-owner/amount/currency guard; 0074 FX snapshot consistency | `source_currency` + `source_minor_digits` are stored, but no source release; polymorphic source id needs exact release equality |
+| FX | `exchange_rate_snapshots` → `currency_conversions` | 0018 immutable snapshots/conversions and currency-pair match; 0022/0023/0073 identity/rule guards | Conversion stores source/target digits but not source/target release IDs; FX snapshot has currency pair but no precision-release identity |
+| Reporting / owner read models | product/order/dashboard/owner Budget Surplus queries | Server role checks and amount/currency selection | DTOs aggregate by currency and format using fixed 2 digits or current Intl, not source release |
+
+**Important design consequence:** do not add redundant columns indiscriminately to every descendant. First establish a canonical root tuple on product and order, then make commission allocation an exact child of order; descendants can inherit through immutable allocation/order FKs if their triggers prove the complete parent chain and read models join that same source. Where no durable FK exists (notably polymorphic TAHAWY source references and conversion source/target pairs), store explicit release identity and validate it against the exact source. The reserve itself has no currency column; its allocation FK is its denomination path. Keep this distinction in the migration design.
+
+**Trigger acceptance:** extend currency equality guards to compare the full tuple wherever the tuple is physically stored; for inherited descendants, assert the exact allocation → order → product lineage and tuple equality. Preserve all existing conservation, terminal-state, append-only and 0098 exception behavior. Migration tests must cover clean and populated legacy DBs and verify no old amounts/statuses/ids change.
+
+Static migration inspection only; no migration or test execution was performed.
