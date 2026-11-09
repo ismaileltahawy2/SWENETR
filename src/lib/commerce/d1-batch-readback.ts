@@ -17,12 +17,10 @@ export async function executeD1BatchWithReadback<TBatch, TReadback>(
 ): Promise<D1BatchReadbackOutcome<TBatch, TReadback>> {
   try {
     return { kind: "batch", value: await executeBatch() };
-  } catch (batchError) {
-    console.error("SWENETR D1 batch rejected; reconciling by exact readback", batchError);
+  } catch {
     try {
       return { kind: "readback", value: await readBack() };
-    } catch (readbackError) {
-      console.error("SWENETR D1 exact readback failed", readbackError);
+    } catch {
       return { kind: "unavailable" };
     }
   }
