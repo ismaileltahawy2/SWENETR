@@ -2430,6 +2430,38 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
       .toEqual([{ id: "replace-edge", child_user_id: "merchant-b" }]);
     expect(db.query("SELECT user_id,referral_code FROM user_referral_codes WHERE user_id='merchant-a'").get())
       .toEqual({ user_id: "merchant-a", referral_code: referralCode.referral_code });
+
+    const replaceGuards = db.query(`
+      SELECT name FROM sqlite_schema
+      WHERE type='trigger' AND name IN (
+        'trg_user_referral_codes_no_replace',
+        'trg_referral_tree_edges_no_replace',
+        'trg_stockout_referral_routes_no_replace',
+        'trg_stockout_route_order_intents_no_replace',
+        'trg_stockout_route_fulfilled_evidence_no_replace',
+        'trg_stockout_route_chains_no_replace',
+        'trg_stockout_route_hops_no_replace',
+        'trg_stockout_route_legacy_hop_links_no_replace',
+        'trg_stockout_route_order_snapshots_no_replace',
+        'trg_stockout_route_order_snapshot_hops_no_replace',
+        'trg_stockout_route_order_fulfillment_evidence_no_replace',
+        'trg_canonical_product_identity_events_no_replace'
+      )
+    `).all() as Array<{ name: string }>;
+    expect(new Set(replaceGuards.map((row) => row.name))).toEqual(new Set([
+      'trg_user_referral_codes_no_replace',
+      'trg_referral_tree_edges_no_replace',
+      'trg_stockout_referral_routes_no_replace',
+      'trg_stockout_route_order_intents_no_replace',
+      'trg_stockout_route_fulfilled_evidence_no_replace',
+      'trg_stockout_route_chains_no_replace',
+      'trg_stockout_route_hops_no_replace',
+      'trg_stockout_route_legacy_hop_links_no_replace',
+      'trg_stockout_route_order_snapshots_no_replace',
+      'trg_stockout_route_order_snapshot_hops_no_replace',
+      'trg_stockout_route_order_fulfillment_evidence_no_replace',
+      'trg_canonical_product_identity_events_no_replace',
+    ]));
   } finally {
     db.close();
   }
