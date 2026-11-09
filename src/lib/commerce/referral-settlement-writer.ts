@@ -431,12 +431,21 @@ async function exactReadback(
       routeRoles: ["id","reward_id","settlement_id","allocation_id","order_id","beneficiary_merchant_id","order_snapshot_id","chain_id","fulfillment_evidence_id","hop_id","sequence_no","participant_role","source_merchant_id","receiving_merchant_id","rule_version","evidence_snapshot_json","path_identity","idempotency_key"],
       surplus: ["id","allocation_id","bucket_key","amount_minor","currency","reason","idempotency_key"],
     } as const;
-    if (!sameRows(reclasses.results ?? [], expected.reclassifications, keys.reclasses)
-      || !sameRows(treeRewards.results ?? [], expected.treeRewards, keys.treeRewards)
-      || !sameRows(treePaths.results ?? [], expected.treePaths, keys.treePaths)
-      || !sameRows(transactionRewards.results ?? [], expected.transactionRewards, keys.transactionRewards)
-      || !sameRows(routeRoles.results ?? [], expected.routeRoles, keys.routeRoles)
-      || !sameRows(surplus.results ?? [], expected.surplusEntries, keys.surplus)) return false;
+    const rowChecks = {
+      reclasses: sameRows(reclasses.results ?? [], expected.reclassifications, keys.reclasses),
+      treeRewards: sameRows(treeRewards.results ?? [], expected.treeRewards, keys.treeRewards),
+      treePaths: sameRows(treePaths.results ?? [], expected.treePaths, keys.treePaths),
+      transactionRewards: sameRows(transactionRewards.results ?? [], expected.transactionRewards, keys.transactionRewards),
+      routeRoles: sameRows(routeRoles.results ?? [], expected.routeRoles, keys.routeRoles),
+      surplus: sameRows(surplus.results ?? [], expected.surplusEntries, keys.surplus),
+    };
+    if (Object.values(rowChecks).some((value) => !value)) {
+      console.error("SWENETR settlement readback row mismatch", rowChecks, {
+        actualReclasses: reclasses.results, expectedReclasses: expected.reclassifications,
+        actualSurplus: surplus.results, expectedSurplus: expected.surplusEntries,
+      });
+      return false;
+    }
 
     if (!audit
       || audit.id !== expected.audit.id
@@ -458,7 +467,8 @@ async function exactReadback(
       || Number(totals.accounted_minor) !== expected.referralShareMinor
       || Number(totals.tree_path_minor) !== Number(totals.tree_reward_minor)) return false;
     return true;
-  } catch {
+  } catch (error) {
+    console.error("SWENETR settlement readback query failed", error);
     return false;
   }
 }
