@@ -3220,3 +3220,13 @@ Tests inspected are not executed tests. No Bun tests, migrations, code, or finan
 ### Canonical release identity and inventory header reconciliation — 2026-11-09
 
 This inventory is maintained against `feat/partial-reversal-on-referral-settlement-stack-20261104`; older branch/checkpoint labels in the original header were stale and are superseded by the current header. The canonical persisted field is `currency_definition_release_id` (TAHAWY source context: `source_currency_definition_release_id`), not `currency_definition_version`. Earlier `*_version` occurrences describe historical draft vocabulary or synthetic test fixtures only; they are not authorization to create parallel columns. The pure partial-reversal validator's synthetic release/version argument must be aligned to the canonical immutable release identity before a production persistence contract is designed. `egp-v1` remains a placeholder in old design/test prose, not an existing or approved production registry release. No production row may be assigned it.
+
+
+### Partial-reversal precision validator vocabulary cross-check — 2026-11-09
+
+Static read of `src/lib/commerce/partial-ledger-reversal.ts`, `tests/partial-ledger-reversal.test.ts`, and `tests/partial-ledger-reversal-sqlite-prototype.test.ts` confirms a bounded terminology mismatch:
+
+- The pure validator currently accepts `currencyDefinitionVersion` alongside `sourceMinorDigits`; the unit tests use synthetic `egp-v1` / `egp-v2` strings.
+- The disposable SQLite prototype defines `currency_definition_version` on its hand-written source/reversal tables and uses the same synthetic labels. It is not built from production migrations and has no authoritative registry FK or approved release artifact.
+- The canonical future persisted identity is `currency_definition_release_id` (and `source_currency_definition_release_id` for TAHAWY claim context). The helper's current field name must not be copied into a production API/schema as a parallel version column. A future bounded helper/test refactor should rename the semantic identity to release ID and retain obviously synthetic test values; the SQLite prototype should remain explicitly isolated until replaced by full-chain migration tests.
+- No helper, test, schema, migration or production writer was changed in this cross-check. No Bun tests were run. This is static review only.
