@@ -739,3 +739,15 @@ A focused read of migrations 0029, 0122, 0123, 0130, 0140, and 0156, together wi
 **Conclusion:** do not reuse `commission_reserve_reclassifications` as a partial-reversal ledger, and do not mark the original reserve or reward rows reversed to simulate a partial compensation. A future Referral Reserve reversal design needs its own append-only, source-linked compensation facts and exact remaining-balance/readback contract, while preserving the already-approved segregated referral-reserve exception-liability classification. Reversals of settled Referral Tree or Transaction Referral rewards remain separate source-family designs because their immutable path/route child evidence and destination conservation must be reconciled independently.
 
 Static schema/writer inspection only. No production schema, writer, API, status transition, payout, reserve release, deployment, merge, or money movement changed.
+
+
+## 2026-11-09 — disposable reserve SQL prototype versus production schema
+
+The existing `tests/commission-reserve-partial-reversal-sqlite-prototype.test.ts` is deliberately a synthetic SQLite model, not a migration-backed integration test. Comparing its schema with production migrations 0005, 0033, 0082, 0122 and 0123 identifies these material differences:
+
+- The prototype's `reserve_sources` invents `consumed_minor`, `pending_minor`, `source_minor_digits`, and `currency_definition_version` columns. Production `commission_reserves` has no such columns and no source-time precision/release identity; its consumption/pending figures are derived through the referral reclassification balance view.
+- The prototype's `reserve_partial_reversals` table and its source-context, cumulative-cap, idempotency, and immutability triggers do not exist in the production migrations.
+- The prototype tests a direct synthetic transaction rollback and SQLite trigger behavior. It does not execute the production referral settlement writer, actual `commission_reserve_reclassifications` triggers, Cloudflare D1 first-primary batch/readback, or authenticated Worker authorization.
+- Its currency-definition field is test-only evidence. It cannot be treated as proof that the current production reserve has immutable currency-definition provenance.
+
+**Verification classification:** the prototype is useful for exploring SQL constraints, exact caps, and idempotency shape, but it is not production-schema evidence and must not be cited as proof of a deployable partial-reversal path. A production bridge requires coordinated schema provenance, source-family compensation facts, trigger-level conservation, Worker authorization, exact replay/readback, and D1 concurrency proof. No production schema or financial behavior was changed.
