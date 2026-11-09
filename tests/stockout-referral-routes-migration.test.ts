@@ -211,8 +211,9 @@ function insertFulfilledSales(db: Database, merchantId: string, productId: strin
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor)
-      VALUES (?,?,?,'EGP',10000,100,50,40,10)
+         project_share_minor,referral_share_minor,association_pool_minor,
+         commission_rate_basis_points,commission_rate_version)
+      VALUES (?,?,?,'EGP',10000,250,125,100,25,250,'commission-rate-v2-250bp')
     `).run(`${prefix}-allocation-${index}`,orderId,`${prefix}-allocation-key-${index}`);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
   }
