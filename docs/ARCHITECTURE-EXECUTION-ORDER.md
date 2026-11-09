@@ -949,3 +949,18 @@ The current claim/reversal regression gates now cover cashless and cash-backed V
 **Ordered dependencies:** (1) preserve existing fail-closed triggers and unique source-claim index; (2) specify requester/independent approver/accounting executor permissions; (3) define canonical approval snapshot/hash and append-only disposition/audit records; (4) define atomic D1 execution or recoverable outbox if a cross-system boundary exists; (5) build cash-backed and cashless populated local D1 + authenticated Worker/RPC acceptance tests for authorization, exact destination, conservation, idempotency, concurrency, retries, and crash recovery; (6) only after those gates consider schema/API/UI implementation.
 
 **Status:** owner policy decision approved; detailed design and test planning authorized. Existing schema, endpoints, triggers, balances, reserves, holds, payout, issuance, and production state are unchanged. No financial movement, migration, merge, or deployment is authorized.
+
+
+## 2026-11-09 — TAHAWY compensation design refinement: line-level return only
+
+A read-only schema review of migrations 0177, 0179, and 0180 identified an important granularity constraint before implementation:
+
+- The cash-backed V3 settlement has one aggregate commission reserve for the combined vertical and horizontal source pools, while its beneficiary reward lines carry individual amount_minor and amount_tahawy values.
+- The independent TAHAWY hold is allocation-level; each hold line represents an entire mechanism source pool. Aggregation claims, however, reference individual settlement reward lines.
+- Therefore a reversal for one beneficiary line may return only that exact line's cash amount (if cash-backed) and TAHAWY amount to their respective original entitlement destinations. It must not release the whole reserve or the whole TAHAWY mechanism hold.
+- Other beneficiaries' active claims and unclaimed lines remain backed. The reserve and hold remain immutable evidence of the aggregate reservation; a separate append-only V3 compensation return journal must account for line-level returns and the remaining held/unallocated balances.
+- Cashless V3 has no cash leg and must never create a commission reserve. The TAHAWY return is limited to the exact reversed line and its original vertical/horizontal mechanism.
+- Existing reserve-lock and hold-immutability controls stay fail-closed. No direct reserve status update or hold mutation is authorized by the B decision alone.
+
+**Next design dependency:** inspect the complete V3 reserve-balance projection and any existing beneficiary cash-entitlement destination before selecting exact tables/columns. If no compatible destination ledger exists, specify a dedicated append-only return ledger and its balance projection. The compensation case, per-instrument return legs, approval snapshot/hash, and accounting projection must be designed before migration/API work.
+
