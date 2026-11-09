@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { D1Database } from "@cloudflare/workers-types";
 import { settleHeldReferralReserve } from "../src/lib/commerce/referral-settlement-writer";
+import { loadVerifiedReferralSettlementAttribution } from "../src/lib/commerce/referral-settlement-attribution";
 
 type BoundStatement = {
   bind(...values: Array<string | number | null>): BoundStatement;
@@ -101,6 +102,7 @@ test("settles an unattributed held reserve atomically to private Budget Surplus 
   const sqlite = createDatabase();
   try {
     const db = createD1Adapter(sqlite);
+    console.log("REFERRAL_ATTRIBUTION_DIAGNOSTIC", JSON.stringify(await loadVerifiedReferralSettlementAttribution(db, allocationId)));
     const first = await settleHeldReferralReserve(db, actor, allocationId);
     expect(first).toMatchObject({
       ok: true,
