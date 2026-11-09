@@ -5120,3 +5120,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Added source-contract regression assertions in `tests/commerce-security.test.ts` for session/auth/read/write ordering.
 - This removes the default-handle vs primary-session split at these endpoint boundaries. It does not resolve source-time currency release provenance: runtime Intl precision, missing allocation join in TAHAWY claim, and missing release-aware aggregation remain open P0-A gates.
 - Static source/test edit only; Bun not run. No registry release, migration, currency enablement, conversion/claim balance change, payout, settlement, or money movement.
+
+### Reversal authorization DB boundary and migration harness review — 2026-11-09
+
+- Traced `currentUser(db)`: it reads the HTTP `swenetr_session` cookie in application code, then resolves the token through `sessions JOIN users` with expiry validation. First-primary session alignment keeps these reads and subsequent statements on one D1 session, but does not turn the principal into a database-authenticated identity.
+- Existing triggers can enforce persisted facts and invariants; the reviewed path does not expose a DB session principal or an unforgeable authorization assertion. Do not claim that a trigger can independently authenticate requester/approver/executor IDs merely because those IDs are written into audit rows.
+- Production reversal remains blocked until a D1-compatible, threat-modelled authorization-evidence boundary is selected and proven; if no DB-verifiable primitive exists, document the restricted server-only writer trust boundary and do not overstate trigger enforcement.
+- Inspected `tests/schema.test.ts`: it applies every non-empty numbered migration in lexical order to a fresh in-memory SQLite database. `tests/currency-conversion-writer.test.ts` has a parallel full-chain `createMigratedDatabase()` helper. These establish that a full-chain harness exists, not that it has passed in this session.
+- Populated legacy-upgrade compatibility for future registry changes and a complete post-migration `sqlite_master` trigger inventory are not established by the inspected tests; add both when a concrete migration is proposed.
+- Static review only. Bun not run. No auth schema, migration, trigger, reversal writer, or financial movement changed.
