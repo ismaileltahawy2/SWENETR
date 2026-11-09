@@ -678,3 +678,10 @@ The owner approved a separated financial-control model. The canonical details ar
 
 **Acceptance sequence:** policy/version snapshot; reason/evidence taxonomy; server-derived actor and capability; source-family-specific append-only compensation evidence; exact-key replay and changed-payload conflict; post-commit lost-ack recovery; rollback and direct-SQL bypass protection; full migration-chain/trigger inventory; exact-head CI and independent review; hosted Worker/D1 evidence. No payout, reserve release, money movement, merge, or deployment is authorized.
 
+
+
+## 2026-11-09 — P0-A source-time currency precision audit
+
+Read-only inspection on code head `0d251b3e8bf7fecbc57183177cf539b909ce2259` confirms that `createProduct` is EGP/2 hard-coded; `placeOrder` snapshots currency and amounts but no precision/release tuple; fulfillment, commission allocations, component accruals, Association rewards, reserves and Budget Surplus inherit currency without that tuple; TAHAWY aggregation records digits from runtime Intl but no registry release; reporting FX conversion persists digits but no source/target registry release IDs. Migration 0050 validates currency-code shape only. The existing order snapshot guards therefore cannot protect precision provenance that is not stored.
+
+**P0-A remains IN PROGRESS and blocks reversal implementation.** Next work is exhaustive writer/read-model tracing and a coordinated registry + product/order/descendant/FX/TAHAWY schema contract. Do not make an isolated writer patch or infer a historical release. Preserve legacy unknown-provenance rows as readable but fail-closed for precision-dependent operations. No test execution or runtime/schema/financial mutation is claimed.
