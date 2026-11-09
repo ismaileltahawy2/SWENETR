@@ -934,3 +934,18 @@ The current claim/reversal regression gates now cover cashless and cash-backed V
 **Order:** (1) preserve current fail-closed triggers and unique source-claim index; (2) owner selects whether reversal permanently consumes the source, releases backing without reopening, or permits a new successor entitlement; (3) define independent authorization, append-only disposition ledger, exact cash/TAHAWY conservation, idempotency, recovery and audit; (4) add populated local D1 and Worker/RPC acceptance tests; (5) only then consider schema/API/UI implementation.
 
 **Status:** design gate documented; owner outcome not selected; no implementation or financial state change authorized. Do not infer a release destination, reuse the original source identity, or reopen a reversed source.
+
+
+## 2026-11-09 — Owner decision: TAHAWY V3 reversal compensation outcome B
+
+**Decision recorded:** after a verified compensating reversal, release each backing instrument to its exact original entitlement destination without reopening the original source for another TAHAWY aggregation claim.
+
+- Cash-backed V3: return the cash reserve only to its immutable original source entitlement ledger/account, and return the independent TAHAWY hold only to its exact originating TAHAWY source pool. These are separate accounting legs and must reconcile independently.
+- Cashless V3: return only the independent TAHAWY hold to its exact originating TAHAWY source pool. Never create or mutate a cash reserve for a cashless source.
+- The original source claim identity remains permanently occupied by the original claim; release does not restore claimability or create a successor entitlement.
+- The released backing is not a wallet credit, payout, TAHAWY issuance, FX conversion, project-share transfer, merchant payable, or Budget Surplus posting.
+- Missing destination identity, partial consumption, inconsistent source facts, stale approval, or failed reconciliation must block execution rather than select a fallback destination.
+
+**Ordered dependencies:** (1) preserve existing fail-closed triggers and unique source-claim index; (2) specify requester/independent approver/accounting executor permissions; (3) define canonical approval snapshot/hash and append-only disposition/audit records; (4) define atomic D1 execution or recoverable outbox if a cross-system boundary exists; (5) build cash-backed and cashless populated local D1 + authenticated Worker/RPC acceptance tests for authorization, exact destination, conservation, idempotency, concurrency, retries, and crash recovery; (6) only after those gates consider schema/API/UI implementation.
+
+**Status:** owner policy decision approved; detailed design and test planning authorized. Existing schema, endpoints, triggers, balances, reserves, holds, payout, issuance, and production state are unchanged. No financial movement, migration, merge, or deployment is authorized.
