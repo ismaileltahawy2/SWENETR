@@ -300,7 +300,16 @@ describe("isolated TAHAWY aggregation book", () => {
 
   test("rejects a reversed Association reward as an aggregation source", () => {
     seedAssociationEntitlement("association-source-reward");
-    db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-source-reward'").run();
+    const guard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_tahawy_no_unpaired_reversal'",
+    ).get() as { sql: string } | null;
+    if (!guard?.sql) throw new Error("Missing paired Association reversal guard");
+    db.exec("DROP TRIGGER trg_association_tahawy_no_unpaired_reversal");
+    try {
+      db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-source-reward'").run();
+    } finally {
+      db.exec(guard.sql);
+    }
     expect(() => insertEntry(claim({
       id: "association-reversed-claim",
       account_user_id: "association-beneficiary",
