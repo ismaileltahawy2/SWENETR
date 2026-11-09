@@ -22,7 +22,7 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const files = readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name < "0133_versioned_commission_rate_rebuild.sql")
     .sort();
 
   for (const file of files) {
