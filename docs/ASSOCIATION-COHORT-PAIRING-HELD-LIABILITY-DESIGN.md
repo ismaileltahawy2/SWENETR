@@ -152,3 +152,20 @@ A read-only trace of `src/lib/api/commerce.functions.ts` at the proposal's sourc
 - The fulfillment guard and recovery SELECT currently reconcile the minor-unit Association pool and component accrual snapshots; they do not verify TAHAWY reward IDs, TAHAWY surplus/held destinations, cohort membership, or pair IDs.
 
 This means the optional-NULL zero-minor pair disposition is a proposed data contract only. Supporting it for account-holder claim requires a separately reviewed source-query/read-model change and exact source amount/currency provenance rules. Do not remove the INNER JOIN or alter claim semantics as part of this design-only work. Existing production behavior remains unchanged.
+
+
+## 11. Currency precision provenance dependency — existing contract is authoritative
+
+The Association cohort proposal must not define a parallel currency registry or invent source-time precision fields. The existing `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`, `docs/CURRENCY-PRECISION-PRODUCT-ORDER-ALLOCATION-TRACE.md`, and `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` remain the authoritative cross-project workstream and are still design/inventory gates, not implementation authorization.
+
+The branch's current schema/source evidence confirms the dependency:
+
+- `orders` stores currency and integer minor-unit amounts, but the order snapshot has no persisted currency minor-digit exponent or immutable currency-definition release identity. Migration 0062 protects the existing commercial fields only.
+- `commission_allocations` inherits the order currency and immutable amounts, but its reviewed financial-fact guards and component accrual schema do not carry a precision exponent or registry release.
+- `commission_component_accruals`, `association_reward_tahawy`, and `budget_surplus_tahawy_entries` carry currency plus exact TAHAWY integer text, but not the source sale's currency precision provenance.
+- `getCurrencyMinorDigits` derives precision from runtime `Intl`/ICU metadata. The helper explicitly does not persist the runtime's exact metadata release. The existing precision contract already prohibits treating that mutable runtime lookup as historical source evidence.
+- `currency_conversions` stores source/target digits and an FX snapshot ID for a particular conversion, but that is not a substitute for the originating order's currency-definition release.
+
+Accordingly, the cohort header/member/pair/liability design may reference a future verified allocation precision snapshot, but must not mint or reconstruct one. New precision-dependent Association records remain blocked until the ordered product → order → allocation → descendant propagation work in the existing currency contract is separately approved and implemented. Legacy allocations without reliable source-time precision remain legacy-unverified; no EGP/2 assumption or current runtime metadata backfill is permitted.
+
+The Association design's unresolved currency-provenance decision is therefore a dependency on the existing P0 currency workstream, not a new independent policy choice. No registry release, schema, writer, or historical record was changed by this trace.
