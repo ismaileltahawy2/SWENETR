@@ -60,7 +60,7 @@ describe("currency precision source comparison", () => {
   test("rejects missing release metadata and malformed source documents", () => {
     expect(() => compareCurrencyPrecision({ sixXml, cldrXml })).toThrow(/explicit CLDR release/);
     expect(() => parseSixListOne("<root/>")).toThrow(/not a supported SIX/);
-    expect(() => parseCldrFractions("<supplementalData/>")).toThrow(/currencyData\\/fractions/);
+    expect(() => parseCldrFractions("<supplementalData/>")).toThrow("currencyData/fractions");
     expect(() => parseCldrFractions(cldrXml.replace('iso4217="DEFAULT" digits="2"', 'iso4217="DEFAULT" digits="x"')))
       .toThrow(/Malformed CLDR/);
   });
