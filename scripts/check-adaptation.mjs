@@ -112,7 +112,7 @@ if (home.includes("calculateIncludedPrice") ||
     !home.includes('selectedProduct.currency !== "EGP"') ||
     !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
     !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
-    !dashboard.includes("وحدة صغرى؛ دقة غير موثقة") ||
+    !dashboard.includes("وحدة صغرى؛ دقة تاريخية غير موثقة") ||
     !home.includes("SWENETR commission 2.5% — paid by buyer") ||
     !home.includes("Buyer payable total") ||
     !home.includes("calculateBuyerPaidCommissionOrderPrice") ||
