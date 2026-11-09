@@ -5666,3 +5666,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added migration-backed tests with recursive triggers disabled, exercising new-ID and same-ID replacement attempts for both ledgers and asserting original facts remain unchanged.
 - [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
 - Scope: no reserve reclassification execution, compensation writer, payout, reserve release, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Core financial-ledger REPLACE guards — 2026-11-09
+
+- [x] Added `0164_financial_ledgers_no_replace.sql` for commission allocations, Association minor-unit rewards, Association TAHAWY rewards, commission reserves, Budget Surplus, TAHAWY aggregation claims/reversals, and referral settlement actor-audit events.
+- [x] Added migration-backed replacement regressions to `tests/budget-surplus-ledger.test.ts`, `tests/association-tahawy-pool-guard.test.ts`, and `tests/tahawy-aggregation-book.test.ts`; each explicitly disables SQLite recursive triggers.
+- [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
+- Scope: no compensation writer, payout, reserve release, TAHAWY conversion, hosted D1 migration, deployment, merge, or money movement.
