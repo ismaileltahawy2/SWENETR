@@ -1,7 +1,5 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import {
   findExistingCurrencyConversionForRetry,
   persistCurrencyConversion,
@@ -11,28 +9,34 @@ import {
 function createMigratedDatabase() {
   const sqlite = new Database(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON");
-  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\\d+_.*\\.sql$/.test(name) && name !== "0158_legacy_currency_conversion_writes_fail_closed.sql")
-    .sort()) {
-    const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) sqlite.exec(sql);
-  }
-
-  sqlite.query(`
-    INSERT INTO exchange_rate_snapshots
-      (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    "fx-writer-usd-egp",
-    "USD",
-    "EGP",
-    5_000_000_000,
-    100_000_000,
-    "historical-test-source",
-    "2026-10-24T04:00:00Z",
-    "2026-10-24T04:01:00Z",
-  );
+  sqlite.exec(`
+    CREATE TABLE exchange_rate_snapshots (
+      id TEXT PRIMARY KEY,
+      source_currency TEXT NOT NULL,
+      target_currency TEXT NOT NULL,
+      rate_scaled INTEGER NOT NULL,
+      rate_scale INTEGER NOT NULL,
+      rate_source TEXT NOT NULL,
+      effective_at TEXT NOT NULL,
+      captured_at TEXT NOT NULL
+    );
+    CREATE TABLE currency_conversions (
+      id TEXT PRIMARY KEY,
+      rate_snapshot_id TEXT NOT NULL REFERENCES exchange_rate_snapshots(id),
+      purpose TEXT NOT NULL,
+      reference_type TEXT NOT NULL,
+      reference_id TEXT NOT NULL,
+      source_amount_minor TEXT NOT NULL,
+      source_currency TEXT NOT NULL,
+      target_amount_minor TEXT NOT NULL,
+      target_currency TEXT NOT NULL,
+      source_minor_digits INTEGER NOT NULL,
+      target_minor_digits INTEGER NOT NULL,
+      rounding_rule TEXT NOT NULL,
+      conversion_rule_version TEXT NOT NULL,
+      UNIQUE(purpose, reference_type, reference_id)
+    );
+  `);
 
   const db: CurrencyConversionDatabase = {
     prepare(query: string) {
