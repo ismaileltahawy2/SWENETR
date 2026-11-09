@@ -788,3 +788,10 @@ No blanket trigger, claim schema weakening, or production reversal writer is aut
 Association's minor-unit pool (`association_pool_rewards` + Association reserve rows) and TAHAWY pool (`association_reward_tahawy` + Association TAHAWY surplus) are distinct conserved projections anchored to the same immutable allocation. 0032/0057 protect the minor-unit pool; 0159 protects the TAHAWY reward-plus-surplus pool using exact decimal-string arithmetic. A compensation protocol must pair both projections and reconcile any TAHAWY claim, exact claim reversal, reserves, both surplus ledgers and verified product/membership evidence atomically.
 
 Preserve 0038/0079/0157/0158/0159. The current TAHAWY claim reversal is exact-full only; do not use it for a partial reward correction. Association remains excluded from the generic partial-reversal writer until paired arithmetic, source-specific authorization, immutable evidence, replay and exact readback are designed. No implementation authorized.
+
+
+### Transaction Referral compensation — aggregate monetary unit, complete route evidence — 2026-11-09
+
+The compensation target is one aggregate `transaction_referral_rewards` row per allocation/beneficiary. The immutable route-participant children are explanatory source/receiver evidence, not monetary liabilities. Bind the full child set, settlement/allocation/order, order snapshot, chain/hops, fulfillment evidence, attribution snapshot, reserve reclassification and denomination release. Keep the terminal executing merchant excluded from the horizontal beneficiary cohort. Preserve 0150/0155/0156 and do not mutate role rows independently.
+
+Existing SQLite settlement tests cover full settlement recovery but not reversal. Transaction Referral remains excluded from generic partial reversal until source-specific requester/evidence and financial destination are approved and a multi-row atomic compensation protocol proves exact replay, rollback, concurrency and readback. No implementation authorized.
