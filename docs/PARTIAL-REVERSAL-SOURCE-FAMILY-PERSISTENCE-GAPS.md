@@ -192,3 +192,16 @@ Static re-read of `src/lib/commerce/partial-ledger-reversal.ts` confirms that th
 Disposition: do not rename the public helper shape until every in-branch import/callsite, test fixture, and consumer contract is enumerated on this exact PR head. When performed, the rename must be vocabulary-only and must not imply production registry validation. The SQLite prototype's `currency_definition_version` remains synthetic test schema unless a specific test-contract reason justifies changing it. Production reversal remains blocked on source-row ancestry, server-derived authorization, immutable release provenance, atomic persistence/readback, and source-family transition policy.
 
 Verification: static source inspection only. No helper, test, schema, migration, financial state, or reversal writer changed; no Bun tests were run.
+
+
+### Exact PR-wide helper-consumer inventory — 2026-11-09
+
+The complete PR #72 changed-file list (93 paths) and returned patch text were scanned for `validatePartialLedgerReversal`, `PartialReversalValidationInput`, `ExactLedgerAmount`, `currencyDefinitionVersion`, and `currency_definition_version`.
+
+- The only executable TypeScript consumer of `validatePartialLedgerReversal` in the PR patch is its own unit test, `tests/partial-ledger-reversal.test.ts`; no production API, route, settlement writer, or other runtime module calls the helper in this PR's changed-file patch.
+- The only declared `ExactLedgerAmount` / `PartialReversalValidationInput` shapes are in `src/lib/commerce/partial-ledger-reversal.ts`; the unit test constructs those shapes directly.
+- The disposable SQLite test `tests/partial-ledger-reversal-sqlite-prototype.test.ts` has its own hand-written `currency_definition_version` schema and helper fixture option. It is isolated from production migrations.
+- `scripts/test-http-rpc-security.mjs` also contains `currency_definition_version` in a separate RPC security harness schema and its test fixtures. This is another synthetic test contract, not a production currency registry or persisted application schema.
+- Documentation occurrences describe design vocabulary and are not executable consumers. The PR-wide scan does not establish absence of consumers outside the PR changed-file set or in external integrations.
+
+**Refactor disposition:** within the changed-file scope, a vocabulary-only rename of the pure helper and its unit test to `currencyDefinitionReleaseId` has no production callsite to migrate. However, the rename remains intentionally deferred: it should be performed together with an explicit helper contract that labels the ID as caller-provided provenance context, not registry validation. Keep both synthetic SQLite harnesses clearly identified as fixtures; do not silently convert their schemas into production migration specifications. No code or tests changed in this inventory pass; no Bun tests were run.
