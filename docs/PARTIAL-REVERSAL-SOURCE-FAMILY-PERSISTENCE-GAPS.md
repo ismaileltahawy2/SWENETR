@@ -267,3 +267,25 @@ A valid future Association reversal cannot update only `association_reward_tahaw
 No current source file or migration implements this protocol. Migration 0157 must remain intact until the paired writer, DB-enforced authorization, source precision provenance, rollback/replay behavior and exact post-commit readback have been designed and verified together. The current partial-reversal helper is not suitable for Association.
 
 **Evidence level:** static source/migration/test review only. No Bun suite was executed in this pass; the cited tests are inspected, not run. No code/schema/migration, status, pool, claim, payout or financial balance changed.
+
+
+## Transaction Referral aggregate and multi-row route-role compensation boundary — 2026-11-09
+
+Static review covered migration 0150 (including the full route-role table and settlement commit guard), migration 0155, the current settlement writer/readback and its SQLite test harness.
+
+### Persisted financial and evidence shape
+
+- One monetary `transaction_referral_rewards` aggregate exists per (allocation, beneficiary merchant); its amount, beneficiary, scalar first-outgoing-hop target, currency and eligibility snapshot are immutable. The terminal receiver/executing merchant is excluded from the horizontal beneficiary cohort by 0155; terminal receiver-only participants have a NULL scalar target.
+- `transaction_referral_reward_route_participants` is append-only explanatory evidence, not a set of additional monetary rewards. It records source and receiver roles per exact hop, with order snapshot, chain, fulfillment evidence, hop, sequence, beneficiary, source/receiving merchant, rule version and evidence snapshot. Unique path identity/idempotency and row constraints bind each role to one reward/hop/beneficiary.
+- Insert guards join the role row to the held aggregate reward, preparing settlement, exact reserve reclassification, fulfilled order, immutable order snapshot and hop evidence. The settlement commit guard requires the complete exact role set for every aggregate reward, rejects extra roles and verifies the scalar target projection.
+- The settlement writer's batch and exact readback include both aggregate transaction rewards and the complete route-role evidence set, plus reserve reclassification, settlement header, surplus and audit. This is settlement commit evidence, not reversal permission.
+
+### Consequence for reversal design
+
+The financial unit to compensate is the aggregate reward, never each source/receiver role row. A future reversal must bind the aggregate reward to its exact settlement/allocation/order, all immutable route-role rows, the complete route snapshot and the exact reserve reclassification destination. It must compute net consumed/pending amounts without double counting pending reclassifications, reconcile any relevant source/beneficiary/route eligibility and preserve the horizontal beneficiary exclusion. Role rows are immutable evidence and must not be deleted, rewritten or treated as separately refundable amounts.
+
+Unlike Association's two money projections, the route-role rows do not represent a second monetary ledger. However, Transaction Referral still cannot use the generic single-row partial-reversal helper: the reserve reclassification and aggregate reward are separate persisted facts, and a compensation protocol must append a compensating fact with atomic authorization, replay and readback. Current migration 0150 keeps reward financial facts immutable and terminal states immutable; payout remains blocked. No source-specific authorization/compensation lifecycle currently authorizes a first `cancelled` or `reversed` transition for this family.
+
+**Disposition:** Transaction Referral remains excluded from the generic partial-reversal writer. Require a dedicated aggregate-reward compensation design, immutable route-evidence linkage, reserve reclassification netting, source-specific actor/beneficiary policy, server-derived capabilities, append-only audit, exact idempotent replay and atomic post-commit readback before implementation. Do not mutate role evidence or add a broad terminal-state trigger as a substitute for that contract.
+
+**Evidence level:** static migration/source/test review only; the SQLite settlement tests were inspected but not executed. No code, schema, migration, status, reserve, payout or financial state changed.
