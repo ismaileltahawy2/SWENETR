@@ -27,6 +27,10 @@ function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] =
     .run("restatement-order", "restatement-product", "restatement-merchant", "Buyer", "0000000000", "Test", 1, 100_000, 100_000, 100_000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("restatement-source", "restatement-order", "restatement-source-key", "EGP", 100_000, 1_000, 500, 400, 100);
+  db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+    .run("restatement-source-reserve", "restatement-source", "referral", 395, "held_for_review");
+  db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+    .run("restatement-source-surplus", "restatement-source", "referral", 5, "EGP", "no_referral_attribution", "restatement-source-surplus-key");
 
   for (let index = 0; index < additionalGrossMinor.length; index += 1) {
     const grossMinor = additionalGrossMinor[index];
@@ -79,6 +83,25 @@ test("0134 records a 2.5% preview without rewriting the 1% source allocation", (
     });
     expect(db.query("SELECT commission_minor,commission_rate_rule_version FROM commission_allocations WHERE id='restatement-source'").get())
       .toEqual({ commission_minor: 1_000, commission_rate_rule_version: "commission-rate-v1-100bp" });
+    expect(db.query("SELECT id,allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='restatement-source-reserve'").get())
+      .toEqual({
+        id: "restatement-source-reserve",
+        allocation_id: "restatement-source",
+        bucket_key: "referral",
+        amount_minor: 395,
+        reason: "held_for_review",
+        status: "reserved",
+      });
+    expect(db.query("SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key FROM budget_surplus_entries WHERE id='restatement-source-surplus'").get())
+      .toEqual({
+        id: "restatement-source-surplus",
+        allocation_id: "restatement-source",
+        bucket_key: "referral",
+        amount_minor: 5,
+        currency: "EGP",
+        reason: "no_referral_attribution",
+        idempotency_key: "restatement-source-surplus-key",
+      });
   } finally {
     db.close();
   }
