@@ -1299,3 +1299,30 @@ The exact-branch fulfillment writer references `transactionReferralTahawy` only 
 Therefore, the current evidence supports an allocation-level TAHAWY component pool snapshot, but not an individually claimable Transaction Referral TAHAWY entitlement. No user-level TAHAWY partial reversal can be designed for this family until an approved beneficiary allocation rule and immutable per-beneficiary TAHAWY source ledger exist, and those rows reconcile to the component pool and exact route-role evidence. Do not infer that the minor-unit reward amounts can simply be converted at reversal time: currency definition, rounding/remainder policy, and immutable source-time conversion context must be established at accrual.
 
 This is a source-model gap, not an invitation to create a new entitlement or change the existing 20% distribution policy.
+
+
+## Transaction Referral beneficiary-to-route cardinality review — 2026-11-09
+
+A deeper review of `transaction-referral-target.ts`, `transaction-referral-route-roles.ts`, `referral-distribution.ts`, migration 0150, and migration 0143 resolves an important ambiguity in the horizontal route model.
+
+### One aggregate beneficiary reward can have multiple route-role evidence rows
+
+The transaction-referral pool is split equally across the distinct server-verified eligible source merchants. The terminal executor is excluded from that eligible cohort. The reward table has one aggregate row per `(allocation_id, beneficiary_merchant_id)`; the reward amount is the beneficiary's complete entitlement for that allocation.
+
+The route-role builder independently walks every hop and records a `source` role when the beneficiary is the hop's original merchant and a `receiver` role when the beneficiary is the hop's receiving merchant. Therefore, an intermediate merchant in a chain can have both roles (receiver on one hop and source on the next), and a merchant may have multiple evidence rows while still having exactly one aggregate financial reward. Role-row count is not a reward multiplier, payout count, or valid partial-reversal allocation key.
+
+### Route evidence has bounded, contiguous topology
+
+The shared validator requires one to three hops, sequence numbers exactly 1..N, attempt number equal to sequence, distinct hop/evidence identities, one order snapshot and chain, matching order/allocation identity, and each next hop's source equal to the previous hop's receiver. The SQL child table repeats the role/beneficiary constraints, binds each row to the exact fulfilled order snapshot and preparing settlement, and uses a canonical path identity over reward, snapshot, hop, role, and beneficiary. The settlement commit guard requires the complete exact role set and rejects missing or extra evidence.
+
+A future partial reversal must bind to the aggregate reward ID and its beneficiary, not to an individual hop or role row. It must preserve the complete immutable route-role evidence set and reconcile it as attribution evidence only. It must not assume each source/receiver appearance earned an equal separate amount, nor infer a new beneficiary from route adjacency.
+
+### Existing actor audit is a settlement-commit audit, not a compensation authorization record
+
+Migration 0143 records the actor user ID for the single `preparing` → `committed` settlement action. Its guard binds that audit event to the settlement, allocation, order, idempotency key, action, and canonical timestamp. It does not record a compensation request, permission/capability snapshot, approval chain, reason/case, or source-owner consent. It must not be cited as evidence that a settlement actor or any route merchant is authorized to reverse a reward.
+
+### Transaction Referral partial-reversal contract still requires a separate source policy
+
+Before implementation, define whether a partial amount is denominated in the reward's minor-unit currency, TAHAWY, or both; how cumulative partials are capped against the aggregate reward; how any TAHAWY conversion is linked to the same immutable currency-definition release; and how the corresponding referral reserve reclassification and final terminal marker are represented without treating route-role evidence as money. The policy must also define who may initiate/approve compensation and whether a source/receiver merchant has any standing independent of being the aggregate reward beneficiary.
+
+No route-role rows, reward rows, reserve balances, or financial statuses were modified. This was a static source/migration review only.
