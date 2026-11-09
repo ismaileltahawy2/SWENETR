@@ -13,10 +13,12 @@ function migratedDatabase() {
   }
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("surplus-merchant", "Surplus Merchant", "surplus-merchant@example.invalid", "hash", "salt", "merchant");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
-    .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+    .run("surplus-canonical", "Fixture", "Surplus Product", "new", "fixture:surplus-product:new");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+    .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10, "surplus-canonical");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?)")
+    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP", "surplus-canonical");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 1_000, 500, 400, 100);
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
@@ -95,8 +97,6 @@ test("Budget Surplus allocations block later reserves and Association rewards fr
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("surplus-association-merchant", "Association Recipient", "surplus-association@example.invalid", "hash", "salt", "merchant");
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("surplus-canonical", "Fixture", "Surplus Product", "new", "fixture:surplus-product:new");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
       .run("surplus-association-product", "surplus-association-merchant", "Matching Surplus Fixture", 100_000, 10, "surplus-canonical");
     for (let index = 1; index <= 3; index += 1) {
