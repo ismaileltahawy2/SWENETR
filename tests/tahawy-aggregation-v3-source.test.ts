@@ -477,3 +477,166 @@ test("V3 reserve guard migrations preserve populated settlements, reward lines, 
     db.close();
   }
 });
+
+
+function completeCashBackedCompensation(db: Database, amountMinor: number) {
+  const snapshot = JSON.stringify({
+    claimId: "claim-v3", sourceLineId: "v3-line-horizontal-a",
+    beneficiary: "recipient-a", amountMinor, amountTahawy: "1250",
+    reserveId: "reserve-v3", holdId: "hold-v3", holdLineId: "hold-line-v3",
+    cashSourceMechanism: "horizontal", tahawySourceMechanism: "horizontal",
+  });
+  const snapshotSha = "d".repeat(64);
+  db.query(`
+    INSERT INTO tahawy_aggregation_compensation_cases(
+      id,claim_entry_id,source_entitlement_type,source_entitlement_id,
+      beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,
+      reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,
+      amount_minor,amount_tahawy,source_currency,source_minor_digits,reason_code,
+      evidence_snapshot_json,evidence_snapshot_sha256,idempotency_key
+    ) VALUES (
+      'case-v3','claim-v3','referral_v3_settlement_line','v3-line-horizontal-a',
+      'recipient-a','recipient-a','settlement-v3','enrollment-v3',
+      'reserve-v3','hold-v3','hold-line-v3','horizontal','horizontal',
+      ?,'1250','EGP',2,'user_requested',?,?,'case-v3-key'
+    )
+  `).run(amountMinor, snapshot, snapshotSha);
+  db.query(`
+    INSERT INTO tahawy_aggregation_compensation_case_events(
+      id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+    ) VALUES ('case-v3-opened','case-v3',1,'opened','recipient-a','{}','case-v3-opened-key')
+  `).run();
+  db.query(`
+    INSERT INTO tahawy_aggregation_compensation_approvals(
+      id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at
+    ) VALUES ('approval-v3','case-v3','owner-user',?,
+      'tahawy-v3-compensation-owner-approval-v1','approval-v3-key','2026-11-09T00:00:00Z')
+  `).run(snapshotSha);
+  db.query(`
+    INSERT INTO tahawy_aggregation_compensation_case_events(
+      id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+    ) VALUES ('case-v3-approved','case-v3',2,'approved','owner-user','{}','case-v3-approved-key')
+  `).run();
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries(
+      id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+      amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+      source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+      source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+    )
+    SELECT 'reversal-v3-compensation',account_user_id,'reversal',route_choice,
+      source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
+      source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,'reversal-v3-compensation-key',id
+    FROM tahawy_aggregation_book_entries WHERE id='claim-v3'
+  `).run();
+  if (amountMinor > 0) {
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_return_entries(
+        id,case_id,approval_id,claim_entry_id,reversal_entry_id,source_entitlement_type,
+        source_entitlement_id,beneficiary_user_id,source_settlement_id,enrollment_id,
+        reserve_id,hold_id,hold_line_id,instrument_kind,source_mechanism,
+        amount_minor,amount_tahawy,source_currency,source_minor_digits,destination_key,idempotency_key
+      ) VALUES (
+        'cash-return-v3','case-v3','approval-v3','claim-v3','reversal-v3-compensation',
+        'referral_v3_settlement_line','v3-line-horizontal-a','recipient-a','settlement-v3','enrollment-v3',
+        'reserve-v3','hold-v3','hold-line-v3','cash_entitlement','horizontal',
+        ?,NULL,'EGP',2,'cash-entitlement:recipient-a:v3-line-horizontal-a','cash-return-v3-key'
+      )
+    `).run(amountMinor);
+  }
+  db.query(`
+    INSERT INTO tahawy_aggregation_compensation_return_entries(
+      id,case_id,approval_id,claim_entry_id,reversal_entry_id,source_entitlement_type,
+      source_entitlement_id,beneficiary_user_id,source_settlement_id,enrollment_id,
+      reserve_id,hold_id,hold_line_id,instrument_kind,source_mechanism,
+      amount_minor,amount_tahawy,source_currency,source_minor_digits,destination_key,idempotency_key
+    ) VALUES (
+      'tahawy-return-v3','case-v3','approval-v3','claim-v3','reversal-v3-compensation',
+      'referral_v3_settlement_line','v3-line-horizontal-a','recipient-a','settlement-v3','enrollment-v3',
+      'reserve-v3','hold-v3','hold-line-v3','tahawy_source_pool','horizontal',
+      NULL,'1250','EGP',2,'tahawy-source-pool:enrollment-v3:horizontal','tahawy-return-v3-key'
+    )
+  `).run();
+  db.query(`
+    INSERT INTO tahawy_aggregation_compensation_case_events(
+      id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+    ) VALUES ('case-v3-completed','case-v3',3,'completed','owner-user','{}','case-v3-completed-key')
+  `).run();
+}
+
+test("owner-approved cash-backed compensation atomically records exact reversal and line-level return legs", () => {
+  const db = database();
+  try {
+    seedV3Source(db);
+    insertClaim(db);
+    completeCashBackedCompensation(db, 250);
+
+    expect(db.query(
+      "SELECT instrument_kind,source_mechanism,amount_minor,amount_tahawy FROM tahawy_aggregation_compensation_return_entries ORDER BY instrument_kind",
+    ).all()).toEqual([
+      { instrument_kind: "cash_entitlement", source_mechanism: "horizontal", amount_minor: 250, amount_tahawy: null },
+      { instrument_kind: "tahawy_source_pool", source_mechanism: "horizontal", amount_minor: null, amount_tahawy: "1250" },
+    ]);
+    expect(db.query(
+      "SELECT original_reserved_minor,horizontal_returned_minor,horizontal_remaining_minor,remaining_reserved_minor FROM commission_referral_v3_compensation_reserve_balances WHERE reserve_id='reserve-v3'",
+    ).get()).toEqual({
+      original_reserved_minor: 500,
+      horizontal_returned_minor: 250,
+      horizontal_remaining_minor: 250,
+      remaining_reserved_minor: 250,
+    });
+    expect(db.query(
+      "SELECT status FROM commission_reserves WHERE id='reserve-v3'",
+    ).get()).toEqual({ status: "reserved" });
+    expect(db.query(
+      "SELECT status FROM commission_referral_v3_tahawy_holds WHERE id='hold-v3'",
+    ).get()).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT event_type,sequence FROM tahawy_aggregation_compensation_case_events WHERE case_id='case-v3' ORDER BY sequence",
+    ).all()).toEqual([
+      { event_type: "opened", sequence: 1 },
+      { event_type: "approved", sequence: 2 },
+      { event_type: "completed", sequence: 3 },
+    ]);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='claim-v3'",
+    ).get()).toEqual({ count: 1 });
+    expect(() => insertClaim(db, {
+      id: "claim-v3-after-compensation",
+      idempotencyKey: "aggregate:v3-line-horizontal-after-compensation",
+    })).toThrow();
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_compensation_return_entries SET amount_minor=1 WHERE id='cash-return-v3'",
+    ).run()).toThrow(/append-only/);
+    expect(() => db.query(
+      "DELETE FROM tahawy_aggregation_compensation_return_entries WHERE id='cash-return-v3'",
+    ).run()).toThrow(/append-only/);
+    expect(() => db.query(
+      "UPDATE commission_reserves SET status='released' WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+test("cash-backed source segment with zero cash amount records no zero-value cash return", () => {
+  const db = database();
+  try {
+    seedV3Source(db, { amountMinor: 0 });
+    insertClaim(db, { sourceAmountMinor: "0" });
+    completeCashBackedCompensation(db, 0);
+    expect(db.query(
+      "SELECT instrument_kind,amount_minor,amount_tahawy FROM tahawy_aggregation_compensation_return_entries",
+    ).all()).toEqual([
+      { instrument_kind: "tahawy_source_pool", amount_minor: null, amount_tahawy: "1250" },
+    ]);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_compensation_cash_entitlements",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
