@@ -471,3 +471,12 @@ Migration 0122 currently allows only reward and Budget Surplus destinations and 
 Before settlement preparation, a fully approved and evidenced compensation may reserve component capacity. During preparing, compensation and settlement must serialize on the same first-primary database transaction/session. After committed, correction belongs to the exact reward/surplus source family, not the reserve. The liability row itself does not authorize a reserve status transition or money movement.
 
 No schema/writer/migration is approved. Requester eligibility, reason/evidence taxonomy, and the distinct cancelled/reversed source outcomes remain unresolved. Preserve 0029/0122/0123 and existing terminal guards.
+
+
+## Referral reserve — lifecycle vocabulary and requester boundary — 2026-11-09
+
+Migration 0005 constrains commission_reserves.status to reserved, released, or reversed; there is no cancelled reserve status. Treat cancellation of an unexecuted request as a request/decision outcome, not as a new reserve status. A reserve reversed transition remains blocked by 0029 and cannot be inferred from approval of a liability destination.
+
+The current settlement writer's merchant actor check requires the actor to own the fulfilled source order. This is settlement-specific authorization, not a reversal requester policy. Do not reuse it as proof that the order merchant alone, a referral beneficiary, or any other participant may request compensation. The source-specific mapping must identify the eligible requester for the exact referral component and preserve the owner-approved approver, accounting executor, and independent auditor separation.
+
+No source-specific requester eligibility or evidence taxonomy is approved by this static finding. Preserve 0005/0029 and do not add a cancelled reserve state or reversal writer.
