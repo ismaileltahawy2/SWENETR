@@ -26,7 +26,7 @@ Consequently, a line reversal is not permission to release the entire reserve or
 
 ### 3.1 Cash-backed V3 line
 
-A verified reversed claim may create two separate return legs, each tied to the same source line but conserved independently:
+A verified reversed claim may create up to two separate return legs, each tied to the same persisted source line but conserved independently. The source-aware writer can persist a segment where one instrument amount is zero; create a leg only for a positive amount, and never write zero-value legs:
 
 1. **Cash entitlement leg:** exact commission_referral_v3_settlement_lines.amount_minor, with the settlement currency and approved minor-digit precision, returned to the beneficiary's original cash-entitlement ledger. This is not a wallet credit.
 2. **TAHAWY pool leg:** exact commission_referral_v3_settlement_lines.amount_tahawy, returned to the exact original vertical or horizontal TAHAWY source pool identified by source_mechanism_tahawy and immutable settlement/hold evidence.
@@ -35,7 +35,7 @@ Never release the full commission_reserves.amount_minor for one line. Other rewa
 
 ### 3.2 Cashless V3 line
 
-Create only the TAHAWY pool leg for the exact line amount and mechanism. There is no cash leg, no cash reserve, and no cash entitlement amount. Any implementation that creates or touches commission_reserves for this source type is invalid.
+Create only the TAHAWY pool leg for the exact positive line amount and mechanism. The cash amount must be exactly zero. There is no cash leg, no cash reserve, and no cash entitlement amount. Any implementation that creates or touches commission_reserves for this source type is invalid.
 
 ### 3.3 Source preservation
 
@@ -106,7 +106,7 @@ The existing tahawy_aggregation_book_entries remains exclusively the claim/rever
 
 The inspected V3 path does not currently materialize a separate beneficiary cash-entitlement ledger or a mutable TAHAWY pool account. The return journal therefore needs to be the explicit V3 entitlement-return ledger, with stable source-derived destination keys:
 - cash entitlement destination: the exact beneficiary + persisted source-line identity, retaining source_mechanism_minor, currency, and minor precision as provenance; this is not a wallet;
-- TAHAWY source-pool destination: the exact enrollment/allocation + source_mechanism_tahawy pair (vertical or horizontal), retaining the original hold/hold-line references.
+- TAHAWY source-pool destination: the exact enrollment/allocation + source_mechanism_tahawy pair (vertical or horizontal) for cash-backed lines, or enrollment/allocation + source_mechanism for cashless lines, retaining the original hold/hold-line references.
 
 Do not mutate enrollment, settlement, source line, reserve, or hold rows to simulate a balance. The return journal and a read-only projection provide the returned entitlement/pool balance. A separate payout workflow may later consume an approved cash entitlement, but that is outside this policy.
 
@@ -144,10 +144,11 @@ If the complete existing V3 source-pool allocation and all other dispositions ca
 
 | Scenario | Required result |
 |---|---|
-| Cash-backed, one reversed line | Return only that line's cash and TAHAWY amounts |
+| Cash-backed, line with both amounts positive | Return only that line's cash and TAHAWY amounts
+| Cash-backed, cash-only or TAHAWY-only source segment | Return only its positive instrument leg; omit the zero leg |
 | Cash-backed, another line still actively claimed | Other line remains fully backed; aggregate reserve is not released |
 | Cash-backed, multiple reversed lines | Each line returned once; totals remain within original source pools |
-| Cashless, one reversed line | Return only TAHAWY; zero cash rows and no reserve creation/update |
+| Cashless, one reversed line | Return only TAHAWY using source_mechanism; zero cash rows and no reserve creation/update |
 | Two claims in same mechanism | Return only the reversed line's amount; preserve other claim |
 | Same idempotency key, same payload | Same case and journal IDs |
 | Same key, changed payload | Reject |
