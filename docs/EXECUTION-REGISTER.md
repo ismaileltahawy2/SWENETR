@@ -5614,3 +5614,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - Reviewed migrations 0072, 0075, 0079, 0080, 0116, 0119, and 0152. The aggregation book allows one immutable reversal per claim, linked by `compensates_entry_id`, and requires exact full-field/full-amount equality with the original claim.
 - Confirmed this is full-claim compensation only, not multiple partial reversals or a remaining-balance ledger, and does not reverse the underlying referral/Association earning. Association's paired projection guard in 0157 remains independently required.
 - Recorded the boundary and future design requirements in `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. No migration, writer, source status, payout, or financial behavior changed.
+
+
+### Referral Tree and Transaction Referral compensation source-family audit — 2026-11-09
+
+- Compared reward schemas, settlement guards, immutable child evidence, and terminal-state controls across migrations 0064, 0066, 0067, 0084, 0086, 0095, 0097, 0099, 0100, 0130–0132, 0138–0140, 0148–0150, 0155, and 0156.
+- Referral Tree aggregate rewards can be supported by multiple immutable customer/merchant path contribution rows; any future compensation must name and conserve the exact affected path contribution identities. Transaction Referral aggregate rewards instead require exact route-hop/role evidence and must preserve the terminal-executor exclusion.
+- Static migration-chain review found a likely Referral Tree terminal-update guard gap: 0066 and 0156 block terminal inserts, but 0156 does not add a Tree status-update guard, while 0086's terminal immutability guard applies to Transaction Referral. Recorded as P0 to verify with a focused migration-backed test before proposing a schema change; no status transition was attempted.
+- Documented separate source-family contracts in `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. No production migration, writer, status guard, route/path evidence, payout, or financial state changed. Static review only; no local test execution is claimed.
