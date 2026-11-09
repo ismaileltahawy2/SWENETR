@@ -1,7 +1,4 @@
-import {
-  attributeReferralV3TahawyLineOrigins,
-  type ReferralV3TahawyPlanLine,
-} from "./referral-v3-source-attribution";
+import { attributeReferralV3TahawyLineOrigins } from "./referral-v3-source-attribution";
 
 type Statement = {
   bind(...values: unknown[]): Statement;
@@ -13,9 +10,14 @@ export type ReferralV3TahawyOnlySettlementDb = {
 };
 
 type Mechanism = "vertical" | "horizontal";
-type PlanLine = ReferralV3TahawyPlanLine & {
+type PlanLine = {
   mechanism: Mechanism;
   amountTahawy: string;
+  subpath: "vertical_merchant" | "vertical_customer" | "horizontal_merchant" | null;
+  recipientId: string | null;
+  disposition: "reward" | "budget_surplus" | "held";
+  dispositionReason: "eligible_beneficiary" | "verified_absent" | "fractional_remainder" | "evidence_unverified";
+  depthFromRoot: number | null;
 };
 type Transfer = { sourceMechanism: Mechanism; destinationMechanism: Mechanism; amountTahawy: string };
 
@@ -63,6 +65,7 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
 ): Promise<{ ok: true; repeated: boolean; settlementId: string; lineCount: number; transferCount: number }
   | { ok: false; reason: "settlement_unverified" }> {
   let readBack: (() => Promise<{ lines: PersistedLine[]; transfers: PersistedTransfer[] } | null>) | undefined;
+  const settlementId = `referral-v3-tahawy-only-settlement:${input.allocationId}`;
   try {
     if (![input.enrollmentId,input.evidenceSnapshotId,input.holdId,input.allocationId,input.orderId,
       input.policyVersion,input.currency].every(clean)
@@ -97,7 +100,6 @@ export async function persistReferralV3TahawyOnlySettlementPlan(
       };
     });
 
-    const settlementId = `referral-v3-tahawy-only-settlement:${input.allocationId}`;
     const origins = attributeReferralV3TahawyLineOrigins(
       input.plan.lines,
       { vertical: BigInt(input.sourcePools.vertical), horizontal: BigInt(input.sourcePools.horizontal) },
