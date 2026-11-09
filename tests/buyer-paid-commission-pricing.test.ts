@@ -61,6 +61,7 @@ test("accepts only a complete persisted buyer-paid order snapshot matching merch
   const valid = {
     unitPriceMinor: 4_000,
     quantity: 2,
+    currency: "EGP",
     totalMinor: 8_000,
     commissionBasisMinor: 8_000,
     commissionSnapshotRequired: 1,
@@ -79,6 +80,7 @@ test("accepts only a complete persisted buyer-paid order snapshot matching merch
   };
   expect(hasValidBuyerPaidCommissionOrderSnapshot(valid)).toBe(true);
   for (const [key, value] of [
+    ["currency", "USD"],
     ["commissionSnapshotRequired", 0],
     ["commissionPolicyVersion", "commission-policy-v3"],
     ["commissionTransactionKind", "auction"],
