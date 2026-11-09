@@ -77,6 +77,9 @@ test("0182/0183 preserve the new buyer-paid economic, attribution, and idempoten
     expect(() => db.query(
       "UPDATE orders SET idempotency_key='replacement-request-key' WHERE id='snapshot-order'",
     ).run()).toThrow(/order idempotency key is immutable/);
+    expect(() => db.query(
+      "UPDATE orders SET referral_tree_rule_version='registration-tree-v2-parent-double-child' WHERE id='snapshot-order'",
+    ).run()).toThrow(/order registration tree weighting snapshot is immutable/);
 
     expect(db.query(
       "SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,commission_basis_minor,currency FROM orders WHERE id='snapshot-order'",
