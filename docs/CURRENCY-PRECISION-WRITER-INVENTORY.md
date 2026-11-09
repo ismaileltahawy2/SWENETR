@@ -2852,3 +2852,15 @@ A targeted re-read of `recordMyTahawyAggregationChoice` in `src/lib/api/commerce
 **Required coordinated correction:** resolve both source families through their exact allocation and order; require a verified `(currency, currency_minor_digits, currency_definition_release_id)` tuple from that source; persist `source_currency_definition_release_id`; include it in claim readback, idempotency/replay equality and exact reversal matching. If the source allocation lacks verified provenance, reject the new claim rather than reconstructing it from runtime metadata. Preserve the current no-cash-settlement/no-issuance flags and all beneficiary/held/fulfilled/source-amount guards.
 
 **Disposition:** exact source inspection only. No handler, test, migration or financial row changed.
+
+
+### Base-schema default and product mutability verification
+
+A direct read of migrations `0002_commerce_core.sql` and `0013_product_owner_immutable_after_orders.sql` confirms:
+
+- `products.currency` and `orders.currency` both currently have `DEFAULT 'EGP'`. This is a legacy schema default, not evidence that a row was created under a verified immutable currency-definition release.
+- `0013` freezes only `products.owner_id` after order history exists. It does not freeze product price or currency, consistent with the approved prospective-only product-edit rule.
+- After future nullable tuple columns are added for legacy compatibility, a database-level `BEFORE INSERT`/new-write guard is required so direct SQL or alternate writers cannot create a new product/order with the tuple omitted and silently inherit NULL. The order insert must also prove exact equality with the product's current tuple; fulfillment must prove allocation equality with the order.
+- Do not remove the historical `DEFAULT 'EGP'` in a way that rewrites legacy semantics without a migration review; instead make the new tuple mandatory for new precision-aware writes while retaining NULL for old rows. The code-shape trigger from 0050 remains a shape check only.
+
+**Disposition:** migration-source inspection only. No migration or test changed.
