@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const migrationDirectory = new URL("../migrations/", import.meta.url).pathname;
 
@@ -14,7 +15,7 @@ function migratedDatabase() {
   for (const migration of migrations) {
     const sql = readFileSync(join(migrationDirectory, migration), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
-      db.transaction(() => db.exec(sql))();
+      applyTestMigration(db, name, sql);
     }
   }
   return db;
