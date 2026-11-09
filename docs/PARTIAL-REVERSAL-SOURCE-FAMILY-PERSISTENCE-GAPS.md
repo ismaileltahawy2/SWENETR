@@ -342,3 +342,46 @@ The generic owner-approved authorization policy establishes who requests, approv
 The source-specific requester eligibility, reason/evidence predicates, and distinct meanings of `cancelled` versus `reversed` also remain unresolved. No destination or terminal transition is inferred here.
 
 **Disposition:** referral reserve remains design-only and production-blocked. Do not add a reserve compensation table/writer, relax 0029/0122/0123, alter the 0122 full-commit rule, or reuse the standalone prototype as proof of cross-ledger safety. Detailed contract is in `docs/COMMISSION-RESERVE-PARTIAL-REVERSAL-BOUNDARY-AUDIT.md`.
+
+
+## Referral Tree — TAHAWY claim bridge and partial-source boundary — 2026-11-09
+
+A focused follow-up compared migrations 0072, 0079, 0080 and 0156 with the current `recordMyTahawyAggregationChoice` server function and the migration-backed aggregation-book tests.
+
+### Existing claim contract
+
+- Migration 0072 stores an append-only claim/reversal pair. A claim is unique per exact source entitlement; at most one reversal can compensate a claim.
+- A reversal row must exactly match the original claim's account, route choice, source family/ID, full TAHAWY amount, source minor amount, currency, minor digits, FX evidence and policy version. It is not a partial-compensation record.
+- Migration 0079 requires the exact compensating reversal before a claimed Referral Tree source may transition to `cancelled` or `reversed`. This is a claim-specific prerequisite, not a general reversal authorization.
+- Migration 0080 prevents reopening a terminal Referral Tree source.
+- Migration 0156 blocks direct insertion of new terminal Referral Tree rewards. It does not add a first-terminal UPDATE guard for an existing unclaimed held reward. Thus the previously observed unclaimed held → terminal gap remains; do not treat it as authorized or close it with a blanket trigger before the source policy is defined.
+
+### Current claim writer/readback gaps
+
+Static inspection of `recordMyTahawyAggregationChoice` confirms:
+- Source lookup reads the reward and fulfilled order, but does not join the exact immutable `commission_allocations` row for its source precision/release context.
+- Source minor digits are inferred from the current runtime currency helper, not from source-time `currency_minor_digits` plus `currency_definition_release_id`.
+- Existing-key replay compares actor, route choice, source type and source ID, but does not compare the complete canonical amount/denomination/precision-release payload.
+- The function uses `requireDb()` without an explicit `withSession("first-primary")` spanning source resolution, claim insertion and ambiguous-outcome readback.
+- The claim table currently has no `source_currency_definition_release_id`; the future P0-A design already identifies this missing historical provenance.
+
+These are independent P0-A/claim-writer gaps. A reversal workflow must not build on a claim record whose source tuple and replay identity are incomplete.
+
+### Partial reward versus exact full-claim compensation
+
+The existing claim reversal is exact-full only. It cannot safely represent a partial TAHAWY claim compensation. Therefore:
+- If a Referral Tree reward has an existing full claim, a partial reduction of the reward cannot simply insert the existing full claim reversal; that would compensate the entire claim while leaving part of the source reward intact.
+- Until a separate proportional/partial claim-compensation design exists, any claimed reward correction must either be rejected as unsupported or be a fully specified full-source correction whose exact claim and every dependent projection are fully reconciled.
+- An unclaimed reward avoids the TAHAWY claim bridge, but that fact alone does not establish who may request it, acceptable reason/evidence, whether `cancelled` or `reversed` applies, or where reserve/reward amounts are reclassified.
+- Do not add a partial claim reversal by weakening 0072's exact-match trigger or single-reversal uniqueness.
+
+### Required source-specific decisions and technical gates
+
+1. Define requester eligibility for one exact aggregate reward and whether the beneficiary, transaction participant or only an owner-authorized actor may initiate a request.
+2. Define reason/evidence and lifecycle predicates separately for `cancelled` and `reversed`, including whether unclaimed held rewards may enter either terminal state.
+3. Decide whether claimed rewards are full-correction-only until a separately versioned partial TAHAWY claim compensation protocol exists.
+4. Bind the aggregate reward to its complete immutable `referral_tree_reward_path_contributions` set, settlement/allocation/order ancestry, exact reserve reclassification and source-time currency release.
+5. Preserve 0072/0079/0080; enumerate all effective triggers after the complete migration chain before adding a narrow first-terminal guard.
+6. Add full-payload replay, first-primary session, rollback/readback, legacy-claim, partial-vs-full claim, terminal immutability and direct-SQL tests.
+
+**Disposition:** Referral Tree remains design-only. Its claim bridge is exact-full, not partial; the unclaimed terminal update gap is known but must be addressed only after source-specific request/decision semantics and downstream accounting are settled. No code, migration or financial state changed; Bun tests were not executed.
