@@ -431,6 +431,21 @@ describe("Association TAHAWY mixed-length decimal aggregation regression (migrat
     expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n)).toBe(1000n);
   });
 
+  test("accepts a very large reward plus a one-digit amount without precision loss", () => {
+    db.close();
+    resetDatabase("10000000000000000000", true);
+
+    insertAssociationReward("9999999999999999999", "a-very-large-reward");
+    addSecondEligibleMerchant("merchant-large-plus-one", "product-large-plus-one", "large-plus-one");
+    insertAssociationReward("1", "z-one-unit-reward", "held", "merchant-large-plus-one", "product-large-plus-one");
+
+    const rows = db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all() as Array<{ amount_tahawy: string }>;
+    expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n))
+      .toBe(10000000000000000000n);
+  });
+
   test("accepts mixed-length reward amounts without carry and rejects a one-unit overage", () => {
     db.close();
     resetDatabase("120", true);
