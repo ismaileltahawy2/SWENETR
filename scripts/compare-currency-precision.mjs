@@ -175,7 +175,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const [sixPath, cldrPath, cldrRelease] = process.argv.slice(2);
   if (!sixPath || !cldrPath || !cldrRelease) {
     process.stderr.write(
-      "Usage: bun scripts/compare-currency-precision.mjs <six-list-one.xml> <cldr-supplementalData.xml> <cldr-release-tag>\\n",
+      "Usage: bun scripts/compare-currency-precision.mjs <six-list-one.xml> <cldr-supplementalData.xml> <cldr-release-tag>\n",
     );
     process.exitCode = 2;
   } else {
@@ -187,6 +187,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       cldrBytes,
       cldrRelease,
     });
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\\n`);
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   }
 }
