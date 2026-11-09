@@ -20,26 +20,26 @@ function readTag(block, tag) {
 
 export function parseSixListOne(xml) {
   if (typeof xml !== "string" || !xml.trim()) throw new TypeError("SIX XML must be non-empty text");
-  const root = xml.match(/<ISO_4217\\s+Pblshd="(\\d{4}-\\d{2}-\\d{2})"[^>]*>/);
-  if (!root || !/<CcyTbl>/.test(xml) || !/<\\/CcyTbl>/.test(xml)) {
+  const root = xml.match(/<ISO_4217\s+Pblshd="(\d{4}-\d{2}-\d{2})"[^>]*>/);
+  if (!root || !/<CcyTbl>/.test(xml) || !/<\/CcyTbl>/.test(xml)) {
     throw new Error("Input is not a supported SIX ISO_4217 List One XML document");
   }
 
-  const blocks = [...xml.matchAll(/<CcyNtry>([\\s\\S]*?)<\\/CcyNtry>/g)].map((match) => match[1]);
+  const blocks = [...xml.matchAll(/<CcyNtry>([\s\S]*?)<\/CcyNtry>/g)].map((match) => match[1]);
   if (!blocks.length) throw new Error("SIX List One contains no entries");
 
   const rows = blocks.map((block, index) => {
     const code = readTag(block, "Ccy");
     const numeric = readTag(block, "CcyNbr");
     const minor = readTag(block, "CcyMnrUnts");
-    const isFund = /<CcyNm\\s+IsFund="true"\\s*>/.test(block);
+    const isFund = /<CcyNm\s+IsFund="true"\\s*>/.test(block);
     if (!readTag(block, "CtryNm") || !readTag(block, "CcyNm")) {
       throw new Error(`Missing country or currency name at SIX row ${index + 1}`);
     }
     if (code === null && numeric === null && minor === null) {
       return { code: null, numeric: null, minor: null, isFund };
     }
-    if (!code || !CODE.test(code) || !numeric || !/^\\d{3}$/.test(numeric)
+    if (!code || !CODE.test(code) || !numeric || !/^\d{3}$/.test(numeric)
       || !minor || !(minor === "N.A." || DIGITS.test(minor))) {
       throw new Error(`Malformed coded SIX List One row ${index + 1}`);
     }
@@ -62,15 +62,15 @@ export function parseSixListOne(xml) {
 
 export function parseCldrFractions(xml) {
   if (typeof xml !== "string" || !xml.trim()) throw new TypeError("CLDR XML must be non-empty text");
-  if (!/<supplementalData\\b/.test(xml) || !/<currencyData\\b/.test(xml) || !/<fractions\\b/.test(xml)) {
+  if (!/<supplementalData\b/.test(xml) || !/<currencyData\b/.test(xml) || !/<fractions\b/.test(xml)) {
     throw new Error("Input is not CLDR supplementalData.xml with currencyData/fractions");
   }
 
-  const fractionsBlock = xml.match(/<fractions\\b[^>]*>([\\s\\S]*?)<\\/fractions>/)?.[1];
+  const fractionsBlock = xml.match(/<fractions\b[^>]*>([\s\S]*?)<\/fractions>/)?.[1];
   if (!fractionsBlock) throw new Error("CLDR currencyData/fractions section is missing");
   const byCode = new Map();
 
-  for (const match of fractionsBlock.matchAll(/<info\\b([^>]*)\\/?>/g)) {
+  for (const match of fractionsBlock.matchAll(/<info\b([^>]*)\/?>/g)) {
     const attrs = attributes(match[1]);
     const code = attrs.iso4217;
     if (!code || !(code === "DEFAULT" || CODE.test(code)) || !DIGITS.test(attrs.digits ?? "")) {
