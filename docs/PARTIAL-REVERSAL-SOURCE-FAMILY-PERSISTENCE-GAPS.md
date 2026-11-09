@@ -860,3 +860,15 @@ No payout, reserve release, TAHAWY conversion, compensation, hosted D1 migration
 
 
 The 0164 guard inventory also includes the aggregate `referral_tree_rewards` and `transaction_referral_rewards` source rows. A migration-backed Referral Tree regression verifies both same-ID and reused allocation/beneficiary identity replacement attempts are rejected while the original aggregate reward remains unchanged. The Transaction Referral trigger is included in the existing migration trigger-inventory assertion; a separate populated-row replacement fixture remains a follow-up coverage gap.
+
+
+## Partial-compensation granularity: Referral Tree vs Transaction Referral — 2026-11-09
+
+A source-level review of migrations 0071, 0148, and 0150 confirms that the two referral families do not currently persist money at the same granularity as their attribution evidence:
+
+- **Referral Tree:** `referral_tree_reward_path_contributions` stores one positive `amount_minor` per immutable customer/merchant path contribution. The aggregate `referral_tree_rewards` row stores the beneficiary-level `amount_tahawy`; the path child table has no TAHAWY amount or currency-conversion/rounding allocation per path. Therefore a partial reversal can be attributed to one or more exact minor-unit path contributions, but the corresponding TAHAWY compensation cannot be inferred by ratio, equal split, or proportional rounding. No such rule is authorized in the current source contract.
+- **Transaction Referral:** `transaction_referral_reward_route_participants` stores hop/role evidence (source/receiver), but no amount. The aggregate `transaction_referral_rewards` row holds the monetary amount per allocation/beneficiary. A hop/role participant is attribution evidence, not a separately priced entitlement; dividing the aggregate amount across participants would invent financial facts.
+
+Consequently, do not build a generic path-level partial reversal writer for either family. Referral Tree requires an owner-approved exact rule linking minor-unit path compensation to TAHAWY disposition (or an explicit policy to hold the TAHAWY aggregate pending separate reconciliation). Transaction Referral requires an owner-approved monetary attribution rule per route hop/role, or must remain aggregate-reversal-only. Until then, the exact generic BigInt validator remains a validation primitive only; it is not connected to either writer and cannot authorize a ledger mutation.
+
+This is a confirmed schema granularity gap, not evidence of a missing or mispaid historical amount. No new amount allocation, compensation row, payout, or status transition was created.
