@@ -5746,7 +5746,7 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 ### Referral Tree terminal-transition regression added — 2026-11-09
 
 - [x] Added a migration-chain test that confirms the named 0160 trigger is installed.
-- [x] Test seeds a held Referral Tree source row, attempts `cancelled` and `reversed` independently, and compares the complete source row after each rejected transition.
+- [x] Test seeds a held Referral Tree source row, verifies migration 0156 rejects direct `cancelled`/`reversed` INSERTs, verifies migration 0160 rejects both UPDATE transitions independently, and compares the complete source row after each rejected UPDATE.
 - [x] Exact-head CircleCI verification passed on commit `5413d03da823e49bd2a192c8ae2e12027892838c`; the configured workflow runs the complete `bun run test` suite plus local D1 migration smoke test, lint, typecheck, and builds. This is CI evidence, not a claim of local Bun execution.
 - Scope: test-only change. No production migration, payout, entitlement, reserve, or financial writer changed.
 
