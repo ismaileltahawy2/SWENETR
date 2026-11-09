@@ -795,3 +795,10 @@ Preserve 0038/0079/0157/0158/0159. The current TAHAWY claim reversal is exact-fu
 The compensation target is one aggregate `transaction_referral_rewards` row per allocation/beneficiary. The immutable route-participant children are explanatory source/receiver evidence, not monetary liabilities. Bind the full child set, settlement/allocation/order, order snapshot, chain/hops, fulfillment evidence, attribution snapshot, reserve reclassification and denomination release. Keep the terminal executing merchant excluded from the horizontal beneficiary cohort. Preserve 0150/0155/0156 and do not mutate role rows independently.
 
 Existing SQLite settlement tests cover full settlement recovery but not reversal. Transaction Referral remains excluded from generic partial reversal until source-specific requester/evidence and financial destination are approved and a multi-row atomic compensation protocol proves exact replay, rollback, concurrency and readback. No implementation authorized.
+
+
+### Owner-approved referral reserve reduction destination — 2026-11-09
+
+A valid reduction of a held referral reserve must be recorded in a separate owner-controlled referral settlement/exception liability ledger. It is segregated, not spendable, and is not project revenue/profit, Budget Surplus or a referral reward. Any later disposition requires separate authorization and independent audit. A buyer refund is allowed only through a distinct path when evidence establishes that the buyer is owed it; it is not the default destination.
+
+This closes the financial destination choice, not the implementation gate. Preserve 0029/0122/0123 and the exact-full-settlement contract. Do not add schema/writer, change reserve status, move money, pay out, or refund automatically. Serialize against preparing settlement; after commit, correct the exact reward/surplus destination. Source-specific requester eligibility, reason/evidence and cancelled-vs-reversed effects remain to be defined before implementation.
