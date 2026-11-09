@@ -814,11 +814,11 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
         throw new Error("horizontal eligibility snapshot header mismatch");
       }
       const rows = await input.db.prepare(
-        \`SELECT decision.*,hop.hop_index
+        `SELECT decision.*,hop.hop_index
          FROM horizontal_referral_eligibility_decisions decision
          JOIN stockout_route_chain_hops hop ON hop.id=decision.route_hop_id
          WHERE decision.order_id=? AND decision.allocation_id=?
-         ORDER BY hop.hop_index ASC\`,
+         ORDER BY hop.hop_index ASC`,
       ).bind(input.order.id,input.allocationId).all<{
         id:string;order_id:string;allocation_id:string;merchant_id:string;canonical_product_id:string;
         route_hop_id:string;policy_version:string;prior_fulfilled_sales:number;stock_at_decision:number;
@@ -925,13 +925,13 @@ async function resolveHorizontalReferralEligibilityEvidence(input: {
   try {
     evidence=await Promise.all(input.referrers.map(async(referrer)=>{
     const state=await input.db.prepare(
-      \`SELECT
+      `SELECT
         (SELECT COUNT(*) FROM orders completed
          WHERE completed.merchant_id=? AND completed.canonical_product_id=? AND completed.status='fulfilled') AS prior_fulfilled_sales,
         (SELECT COALESCE(SUM(inventory.stock),0) FROM products inventory
          WHERE inventory.owner_id=? AND inventory.canonical_product_id=? AND inventory.deleted_at IS NULL) AS stock_at_decision,
         (SELECT episode.id FROM merchant_product_stockout_episodes episode
-         WHERE episode.merchant_id=? AND episode.canonical_product_id=? AND episode.status='open' LIMIT 1) AS stockout_episode_id\`,
+         WHERE episode.merchant_id=? AND episode.canonical_product_id=? AND episode.status='open' LIMIT 1) AS stockout_episode_id`,
     ).bind(referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId,referrer.merchantId,canonicalProductId)
       .first<{prior_fulfilled_sales:number;stock_at_decision:number;stockout_episode_id:string|null}>();
     const stockoutEpisodeId=state?.stockout_episode_id ?? null;
