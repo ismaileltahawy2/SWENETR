@@ -903,3 +903,8 @@ A read-only source trace confirms the current Association TAHAWY claim SELECT in
 ### Association design dependency on currency precision provenance — 2026-11-09
 
 Read the existing currency precision contract and traced the current order/allocation schema. Confirmed that orders and commission allocations persist currency codes and minor-unit amounts but not a source-time minor-digit exponent or immutable currency-definition release ID; component accrual, Association TAHAWY reward, and TAHAWY surplus rows likewise do not establish that provenance. Runtime `Intl`/ICU precision lookup is not a historical source snapshot, and FX conversion digits are not a substitute for order provenance. Association cohort design now explicitly depends on the existing P0 currency precision workstream; it must not create a parallel registry or backfill legacy precision by assuming EGP/2. No registry, schema, writer, or financial record changed.
+
+
+### Association zero-minor claim database gate — 2026-11-09
+
+A follow-up migration review found the zero-minor claim constraint is enforced by both the application INNER JOIN and migration 0119: every Association TAHAWY claim must carry a non-NULL exact source minor amount proven through a matching `association_pool_rewards` row. Migration 0152's held-beneficiary check is additional, not a replacement. The cohort design now records that a NULL minor pair cannot be supported by an application-only change; a separately reviewed claim-book/source-amount contract is required. No claim, migration, or runtime behavior changed.
