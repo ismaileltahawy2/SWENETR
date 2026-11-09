@@ -2,7 +2,7 @@
 
 Date: 2026-11-08  
 Branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`  
-Audited head: `ce1ecd0291680c5056396f8662b740b5a708e372`  
+Audited head: `4b19ddfa4e623b9da946f8669bcfa290abf73ca3`  
 Status: static schema/trigger audit; design evidence only
 
 ## Scope
@@ -102,3 +102,26 @@ The reversal design must keep these authorization subjects distinct:
 The repository evidence does not settle who is entitled to initiate each class of reversal (beneficiary, source merchant, platform owner/admin, or a designated accounting/audit actor), whether a dual-control approval is required, or which reason codes are acceptable. Those are policy decisions, not safe implementation defaults. Keep production reversal disabled until an owner-approved role/action matrix names the initiator, approver (if any), allowed reasons, and escalation path per source family. This is an explicit human approval gate; no permission is inferred here.
 
 Static source/design review only. No API, role, permission, schema, test, reserve, reward, payout, or financial state changed.
+
+
+## 2026-11-09 — Referral Tree first-terminal-transition gap
+
+A focused trigger review of migrations 0064, 0066, 0079, 0080 and 0156 establishes a narrower gap than the existing claim-scoped bridge:
+
+- Migration 0064 makes Referral Tree reward financial facts immutable and prevents deletion, but does not guard status transitions.
+- Migration 0066 blocks insertion directly into `eligible`, `payable`, or `paid`, and blocks updates into those payout states. It does not block `cancelled` or `reversed`.
+- Migration 0079 requires the exact legacy TAHAWY claim reversal before a claimed Referral Tree source may transition to `cancelled` or `reversed`. This guard is conditional on a claim existing.
+- Migration 0080 preserves terminal-state immutability after a source has already become terminal; it is not a general first-transition authorization gate.
+- Migration 0156 (`0156_fail_closed_terminal_source_transitions.sql`) blocks direct insertion of Referral Tree rows as `cancelled` or `reversed`. It adds first-terminal-transition update guards for Transaction Referral and component accruals, but deliberately does not add the corresponding Referral Tree update guard.
+
+**Disposition:** an unclaimed Referral Tree reward appears able to receive a first direct status update to `cancelled` or `reversed` unless another trigger outside this reviewed set prevents it. This is a confirmed missing guard in the reviewed migration set, not yet a runtime-proven successful SQL transition. Keep this source family fail-closed; do not use the gap as a path to reverse production rows.
+
+### Required regression proof before any remediation is accepted
+
+1. Apply the complete ordered migration set to an isolated SQLite database and insert a valid Referral Tree reward in `held`.
+2. Attempt separate first transitions from `held` to `cancelled` and `reversed` with no TAHAWY claim; assert both are rejected and the row remains byte-for-byte unchanged.
+3. Repeat with a valid TAHAWY claim; assert the existing 0079 exact full-reversal requirement remains in force and that an unrelated or mismatched reversal cannot authorize the transition.
+4. Assert terminal rows remain immutable and cannot be reopened; retain historical-row compatibility tests.
+5. Enumerate every trigger attached to `referral_tree_rewards` from the fully migrated SQLite schema, so the test documents the complete trigger set rather than only selected migration files.
+
+No migration fix is included in this checkpoint. The guard's desired authorization semantics and any reviewed compensation workflow must be specified before a production schema change. The regression is a required test/design item, not evidence that the test has already run.
