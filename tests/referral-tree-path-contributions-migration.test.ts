@@ -438,6 +438,9 @@ test("0163 rejects replacement of referral settlement and reserve reclassificati
   const db = fixture();
   try {
     db.exec("PRAGMA recursive_triggers = OFF");
+    // Isolate the no-replace identity guards from the independent source guards.
+    db.exec("DROP TRIGGER trg_commission_reserve_reclassification_valid_insert");
+    db.exec("DROP TRIGGER trg_commission_referral_settlement_source_guard");
 
     expect(() => db.query(`INSERT OR REPLACE INTO commission_reserve_reclassifications
       (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
