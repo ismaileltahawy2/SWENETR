@@ -695,3 +695,51 @@ describe("isolated TAHAWY aggregation book", () => {
   });
 
 });
+
+
+test("0164 rejects INSERT OR REPLACE for TAHAWY aggregation claims and compensations", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+  const original = claim();
+  insertEntry(original);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO tahawy_aggregation_book_entries
+    SELECT 'aggregation-claim-replacement',account_user_id,entry_kind,route_choice,
+      source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
+      source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,idempotency_key,compensates_entry_id,created_at
+    FROM tahawy_aggregation_book_entries WHERE id='aggregation-claim-1'`).run())
+    .toThrow(/TAHAWY aggregation entry identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO tahawy_aggregation_book_entries
+    SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+      source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+      source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,idempotency_key,compensates_entry_id,created_at
+    FROM tahawy_aggregation_book_entries WHERE id='aggregation-claim-1'`).run())
+    .toThrow(/TAHAWY aggregation entry identities cannot be replaced/);
+
+  const reversal = claim({
+    id: "aggregation-reversal-1",
+    entry_kind: "reversal",
+    idempotency_key: "aggregate:source-entitlement-1:reversal",
+    compensates_entry_id: original.id,
+  });
+  insertEntry(reversal, false);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO tahawy_aggregation_book_entries
+    SELECT 'aggregation-reversal-replacement',account_user_id,entry_kind,route_choice,
+      source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
+      source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+      source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+      choice_policy_version,idempotency_key,compensates_entry_id,created_at
+    FROM tahawy_aggregation_book_entries WHERE id='aggregation-reversal-1'`).run())
+    .toThrow(/TAHAWY aggregation entry identities cannot be replaced/);
+
+  expect(db.query("SELECT id,entry_kind,amount_tahawy FROM tahawy_aggregation_book_entries ORDER BY id").all())
+    .toEqual([
+      { id: "aggregation-claim-1", entry_kind: "claim", amount_tahawy: "200000" },
+      { id: "aggregation-reversal-1", entry_kind: "reversal", amount_tahawy: "200000" },
+    ]);
+});
