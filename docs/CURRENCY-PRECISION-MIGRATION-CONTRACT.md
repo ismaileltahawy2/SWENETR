@@ -607,3 +607,8 @@ The order writer contract is now explicit: load product `(currency, currency_min
 ### Test coverage gate — owner-approved currency release lifecycle
 
 Existing stock-claim tests cover stale price/owner/currency code/canonical identity but not minor digits or definition release. Existing order replay tests do not include a precision tuple. Runtime `Intl` unit tests are not registry-release pinning tests. No test covers superseded-release listing eligibility, explicit release suspension, prospective authorized edit, or unknown legacy fail-closed behavior. Required regression matrix is recorded in `CURRENCY-PRECISION-WRITER-INVENTORY.md`. P0-A cannot be marked complete until focused writer/API tests and full migration-chain tests run against clean and populated legacy DBs.
+
+
+### Supplied List One artifact evidence boundary
+
+A user-supplied XML snapshot was parsed and byte-hashed; metadata and counts are recorded in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. The SHA-256 pins the uploaded bytes only. It does not authenticate the source, establish the retrieval URL/time, prove currency-list currentness, or grant redistribution rights. Use only as a candidate test/reference artifact until provenance and legal review close. Do not treat it as an activated registry release.
