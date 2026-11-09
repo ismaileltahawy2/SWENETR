@@ -881,3 +881,10 @@ Schema review of migrations `0068`, `0072`, `0118`, and `0159` narrows the safe 
 - `commission_reserves` is denominated in live-currency minor units and cannot hold arbitrary-precision TAHAWY amounts.
 
 Therefore the future all-zero-floor/empty-cohort solution requires a separately approved TAHAWY held/remainder liability projection, not repurposing any of these existing tables. The design must define owner-control and disposition authority, append-only correction semantics, source allocation/component identity, currency-definition release provenance, arbitrary-precision positive amount, idempotency, exact cohort association, and independent conservation. This is a design requirement only; no table name, schema, migration, or money movement is approved here.
+
+
+### Association historical fixture review completed — 2026-11-09
+
+The ordered static review of the populated Association history fixture is complete. Preserve the existing 0078 historical test unchanged; it covers one same-identity minor/TAHAWY reward pair with different denomination amounts and an existing claim, but does not establish complete one-to-one historical coverage. The additive legacy-divergence and fresh post-migration pair/cohort test design is recorded in `docs/ASSOCIATION-HISTORICAL-PAIRING-FIXTURE-PLAN.md`.
+
+Next gate remains design/review only: finalize the exact immutable cohort and non-monetary pairing contracts, including treatment of legacy one-sided rows and the positive TAHAWY held/remainder liability destination. Do not backfill, create a migration, change claim lookup, or implement a writer until the schema and source-specific financial semantics are separately reviewed and approved. No schema/writer implementation is authorized by completion of this fixture review.
