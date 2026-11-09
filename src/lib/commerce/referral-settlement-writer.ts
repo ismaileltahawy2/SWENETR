@@ -464,7 +464,7 @@ async function exactReadback(
 }
 
 function makeStatements(db: Database, expected: ExpectedSettlement) {
-  const statements = [];
+  const statements: Array<ReturnType<Database["prepare"]>> = [];
   const expectedChanges: number[] = [];
   const add = (statement: ReturnType<Database["prepare"]>, changes: number) => {
     statements.push(statement);
