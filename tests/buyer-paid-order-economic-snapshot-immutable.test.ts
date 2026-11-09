@@ -1,0 +1,90 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+  }
+  return db;
+}
+
+test("0182 makes the complete new buyer-paid order economic and attribution snapshot immutable", () => {
+  const db = createDatabase();
+  try {
+    for (const [id, role] of [
+      ["snapshot-merchant", "merchant"],
+      ["snapshot-other-merchant", "merchant"],
+      ["snapshot-customer", "customer"],
+    ] as const) {
+      db.query(
+        "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+      ).run(id, id, id + "@example.invalid", "hash", "salt", role);
+    }
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')",
+    ).run("snapshot-product", "snapshot-merchant", "Snapshot Product", 4_000, "EGP", 20);
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')",
+    ).run("snapshot-other-product", "snapshot-other-merchant", "Other Product", 4_500, "EGP", 20);
+
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+        commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+        commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+        commission_payer,commission_split_rule_version,commission_total_minor,
+        buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor
+      ) VALUES (
+        'snapshot-order','snapshot-product','snapshot-merchant','Customer','01000000000','Test',
+        2,4000,8000,8000,'EGP','pending',
+        1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+        'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee',
+        'buyer','commission-split-v2-50-20-20-10',200,200,0,8200,8000
+      )
+    `);
+
+    const blockedUpdates = [
+      "UPDATE orders SET currency='USD' WHERE id='snapshot-order'",
+      "UPDATE orders SET commission_basis_minor=7999 WHERE id='snapshot-order'",
+      "UPDATE orders SET unit_price_minor=4500,quantity=2,total_minor=9000 WHERE id='snapshot-order'",
+      "UPDATE orders SET product_id='snapshot-other-product' WHERE id='snapshot-order'",
+      "UPDATE orders SET merchant_id='snapshot-other-merchant' WHERE id='snapshot-order'",
+      "UPDATE orders SET referral_code='tampered-referral' WHERE id='snapshot-order'",
+    ];
+
+    for (const sql of blockedUpdates) {
+      expect(() => db.query(sql).run()).toThrow(
+        /buyer-paid order economic and attribution snapshots are immutable/,
+      );
+    }
+
+    expect(db.query(
+      "SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,commission_basis_minor,currency FROM orders WHERE id='snapshot-order'",
+    ).get()).toEqual({
+      product_id: "snapshot-product",
+      merchant_id: "snapshot-merchant",
+      quantity: 2,
+      unit_price_minor: 4_000,
+      total_minor: 8_000,
+      commission_basis_minor: 8_000,
+      currency: "EGP",
+    });
+
+    db.query("UPDATE orders SET status='accepted' WHERE id='snapshot-order'").run();
+    expect(db.query("SELECT status FROM orders WHERE id='snapshot-order'").get())
+      .toEqual({ status: "accepted" });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
