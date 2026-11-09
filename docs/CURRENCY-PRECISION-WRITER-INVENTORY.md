@@ -3123,3 +3123,26 @@ Exact source trace of `src/lib/api/commerce.functions.ts` at the reviewed branch
 **Migration safety:** additive nullable columns first for legacy compatibility; no fabricated backfill of old rows. New writes require complete tuple. Backfill only when an immutable source artifact and row mapping prove the exact historical definition; otherwise preserve unknown. Build full-chain `createMigratedDatabase()` tests and inspect `sqlite_master` after all migrations. Test populated legacy DBs, not only clean DBs. No implementation is authorized by this design note alone.
 
 Static source/migration inspection only. No tests were executed; no code/schema/financial state changed.
+
+
+### Test coverage audit for approved listing-pinned precision policy — 2026-11-09
+
+Inspected the existing relevant test sources (`order-placement-stock-claim`, `order-placement-idempotency`, `order-stock-concurrency`, `migration-historical-backfill`, `schema`, and `currency-minor-units`). The current tests provide useful foundations but do **not** cover the approved policy:
+
+- Stock-claim tests prove stale price, owner, currency-code and canonical identity snapshots do not claim stock; they do not mutate/compare `currency_minor_digits` or `currency_definition_release_id`.
+- Order idempotency tests compare product/customer/contact/quantity/referral/route identity; no currency tuple exists in the identity type or replay test.
+- `currency-minor-units.test.ts` validates `Intl` runtime metadata for USD/JPY/KWD only. It is not a pinned immutable registry-release test and cannot prove historical determinism.
+- Schema tests apply all migration files lexically in SQLite and inspect selected triggers, but no release approval/suspension model exists yet. Existing historical-backfill tests do not prove a safe source-evidenced precision backfill.
+- No focused API test was found for `createProduct`'s hardcoded EGP/2 behavior, authorized prospective currency edits, pinned superseded-release order eligibility, or owner-controlled release suspension.
+
+**Required regression matrix before P0-A can close:**
+1. Product creation binds active approved release and rejects inactive/unapproved release; no client-provided exponent/release can override server data.
+2. Prospective edit by non-owner/non-authorized actor rejects; valid edit appends immutable evidence and changes only future listing tuple; historical orders remain unchanged.
+3. Existing listing remains orderable after release supersession; explicit effective suspension blocks new orders; suspension after its effective time does not retroactively invalidate orders created earlier.
+4. Unknown legacy tuple remains readable but order creation fails closed without stock decrement/order/event.
+5. Stale tuple race: change minor digits or release after product pre-read; CAS affects zero rows and batch leaves stock, orders and events unchanged.
+6. Idempotency exact replay compares release and digits; changed tuple/request conflicts; replay returns the original snapshot and never current release metadata.
+7. Full migration-chain clean DB + populated legacy DB: nullable legacy rows preserved, no inferred EGP provenance, all triggers enumerated after migrations, existing 0098 exception and all financial invariants retained.
+8. Descendant lineage, FX source/target and gold legs, TAHAWY polymorphic sources, aggregation grouping and owner/public/merchant formatters all use pinned release identity.
+
+No tests were run in this pass. The list is a source-based coverage gap audit, not a test result.
