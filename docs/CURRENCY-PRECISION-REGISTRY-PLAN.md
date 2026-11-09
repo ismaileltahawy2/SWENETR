@@ -278,3 +278,33 @@ The supplied XML was cross-checked against `unitsml/iso4217` repository file `ra
 **What this establishes:** exact identity with the snapshot held by an independent public mirror that documents fetching from SIX, and a reproducible official download URL. **What it does not establish:** a SIX digital signature, direct successful retrieval of the XML from SIX during this session, that the 2026-09-17 snapshot is the latest as of 2026-11-09, or permission to mirror/repackage/re-publish the full dataset commercially. The official page's free-of-charge availability is not by itself a dataset redistribution licence. ISO's separate free-use statement for currency codes supports factual code use, but full dataset rights remain a legal-review item.
 
 **Disposition:** source chain is now corroborated strongly enough to use this exact pinned artifact for internal parser/schema test fixtures and to draft a narrowly scoped EGP factual record for review. It is still not an activated production release. Do not import the full dataset, enable additional currencies, create a production release, or publish the XML until legal/use review and owner release-approval controls are complete.
+
+
+## Proposed immutable release governance event model — design only (2026-11-09)
+
+This is the implementation shape for the approved listing-pinned policy; it is not a migration or an owner approval to activate currencies.
+
+### Immutable records
+
+- `currency_definition_releases`: immutable release identity, source artifact SHA-256, source URI, publisher, publication/effective dates, capture timestamp, parser/schema version, source-use/legal-review reference, and creation evidence. Release metadata cannot be updated or deleted.
+- `currency_definitions`: immutable child rows keyed by `(release_id, currency_code)` with numeric code stored as a three-character string, ISO minor-unit exponent as a bounded integer only when numeric in the source, source-row identity, and source flags/classification. Do not coerce `N.A.` to zero. Exclude fund/metal/test/no-currency rows from ordinary transaction eligibility unless separately classified and approved.
+- `currency_release_governance_events`: append-only events scoped to a release and purpose, e.g. `release_approved`, `release_activated`, `release_suspended`, `release_reinstated`, `release_superseded`. Each event stores authenticated server-derived actor ID/effective role, capability and policy version, reason code, evidence reference, correlation/idempotency key, effective timestamp and immutable payload digest. A new event records a change; never update/delete an old event.
+- `currency_release_active_pointers`: either a derived view or a single-row-per-purpose pointer updated atomically only by an owner-authorized activation workflow. Do not make a product's order eligibility depend on this pointer after product creation.
+
+### State and guard semantics
+
+- **New product / prospective edit:** require the currently activated release for the requested transaction purpose, an approved currency-definition row with numeric ISO minor units, and no release suspension. Client input may select a currency code but cannot supply exponent, release ID, approval state or actor identity as trusted facts.
+- **Existing listing:** eligibility uses the listing's exact pinned release and currency row. A later release activation/supersession does not block it. A suspension event effective at order time does block it. Reinstatement, if ever permitted, requires a new explicit owner event and must not erase the suspension history.
+- **Order:** read product tuple and effective release-governance state on the same first-primary DB session; include the exact product tuple in stock CAS; insert immutable order tuple in the same batch. Stale tuple, unknown tuple or effective suspension must leave stock/orders/events unchanged.
+- **History:** old orders and descendants remain readable/auditable after supersession or suspension. Suspension blocks future order creation only; it does not cancel existing orders or rewrite their money.
+- **Purpose separation:** transaction listing eligibility, reporting display metadata, FX source/target currency definitions and gold-reference valuation are separate purposes. An approval for one purpose must not implicitly activate another.
+
+### Mandatory constraints and tests
+
+- Unique `(release_id, currency_code)`; currency code uppercase ASCII alpha-3; numeric code exactly three characters preserving leading zero; exponent 0–4 only when source value is numeric; `N.A.` represented as not applicable, not 0.
+- Release event and definition rows are append-only; no update/delete. Activation/suspension writers use authenticated server-side owner capability, not client role/actor fields.
+- Exact idempotent event replay returns prior event only for same actor, purpose, release, event type, reason, evidence and full payload. Conflicting replay fails closed.
+- Effective suspension query must be deterministic for the order's primary-session timestamp and must distinguish a release superseded from one suspended.
+- Test activation of release B while listing A remains orderable; suspend A blocks new order; reinstate A requires a new event; orders already created under A remain unchanged; cross-purpose event does not affect transaction eligibility; unauthorized and ambiguous actors fail closed.
+
+**Unresolved before implementation:** the project owner/legal reviewer must approve exact source-use scope and operational release approval workflow. This model does not decide whether reinstatement is allowed for all reasons, nor whether high-risk suspensions require an additional independent approver. No production schema/code change authorized.
