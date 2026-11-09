@@ -830,3 +830,12 @@ Claim candidate: exact held TAHAWY reward ID + exactly one pair; optional minor 
 ### Association exact cohort snapshot — additional P0 design gate — 2026-11-09
 
 A count/hash alone is insufficient to prove the denominator and exact beneficiary set. Design an immutable allocation-scoped cohort header plus append-only member evidence (or prove an equivalent DB-enforced exact-set mechanism). Both currency projections must derive from the same frozen cohort. Final validation compares exact member IDs and ensures all positive rewards and TAHAWY pairings map one-to-one to cohort members. Any eligibility race before commit aborts the whole batch; never shrink the cohort silently. Zero-floor members remain cohort evidence, not zero-value rewards. No schema/writer authorization.
+
+
+### Association physical-schema review — 2026-11-09
+
+The current Association monetary projections are independent tables with independent uniqueness keys: minor reward `UNIQUE(order_id,merchant_id)` and TAHAWY reward `UNIQUE(allocation_id,merchant_id)`. There is no persisted one-to-one FK relation between them. Keep the proposed pairing as a separate append-only non-monetary relation: one mandatory unique FK to the exact positive TAHAWY reward and one optional unique FK to the exact positive minor reward, nullable only for an explicitly proven zero-minor floor. Bind both to one immutable allocation-scoped cohort header/member set. The cohort must retain members whose floor share is zero in either denomination.
+
+Preserve the independent conservation equations: minor rewards + Association reserve + minor Budget Surplus = minor allocation pool; TAHAWY rewards + TAHAWY held remainder/approved Association TAHAWY surplus = TAHAWY allocation pool. Migration 0159 enforces only an upper bound on the latter, not exact equality or cohort completeness. The existing claim book can represent a zero minor snapshot, and 0152 validates exact held TAHAWY source/beneficiary, but the current claim SELECT's INNER JOIN still prevents the approved zero-minor case. No schema/writer/claim implementation is approved.
+
+**Next ordered static work:** review the existing Association historical migration fixture and test harness to determine the smallest safe populated-history fixture extension, including legacy diverged rows and new pair/cohort tables, before proposing any migration. Keep Association outside generic partial reversal until paired compensation is independently designed and authorized.
