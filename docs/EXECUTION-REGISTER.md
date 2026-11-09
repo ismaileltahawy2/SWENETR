@@ -5272,3 +5272,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - [x] The test verifies the failed transition leaves both the original `held` status and exact TAHAWY amount unchanged.
 - [ ] This is a negative guard characterization only. It does not implement paired compensation, prove an authorized reversal workflow, or establish Worker/D1 behavior. Do not enable Association reversal or payout on this evidence.
 - [ ] Run the Bun suite in CI on the resulting head and inspect the exact-head status before marking this regression tested.
+
+
+## Populated referral reserve migration-tail preservation — 2026-11-09
+
+- Extended the populated legacy migration-tail fixture with a separate v2 commission allocation and a full held referral reserve seeded before the remaining migration tail.
+- After all numbered migrations, the test checks the reserve's immutable identity, allocation, referral bucket, amount, reason and reserved status, then checks migration 0123's net-balance view reports the same gross amount with zero consumed and zero pending.
+- The reserve fixture is isolated from the separate Referral Tree claim/reversal fixture so the full-reserve reclassification guard does not distort that source-lifecycle test.
+- This establishes SQLite migration-tail preservation for one referral reserve row and its balance projection only. Association minor-unit/TAHAWY reward history and a claim row created before the migration tail remain separate coverage gaps; no complete historical multi-source fixture is claimed.
+- No production schema, migration, writer, payout, conversion, refund or money movement changed. Local Bun was not run; exact-head CI is required before marking this test executed.
