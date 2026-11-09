@@ -5122,3 +5122,10 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to prove that a valid cashless claim reversal does not silently reopen the same immutable source line for a second claim.
 - [x] The regression also verifies the independent TAHAWY hold remains `held` and the aggregation book contains exactly one claim plus one reversal.
 - [x] CircleCI `ci/circleci: verify` reports **success** on exact test-bearing branch head `129d248c58e39dbb7e4fd53fdc54fe06de7dc4de`, which includes both regression-test commits (`0f90b0590056ab6666fd244267c8566249937c44`, `0755c505bb62cb4c9b43104beafce398a77a25b2`). No production balances or holds were changed.
+
+
+### Competing idempotency-key claim protection — 2026-11-09
+
+- [x] Extended the authenticated Worker/D1 RPC regression to attempt a second claim for the same cashless V3 source using a different idempotency key after the first claim succeeds.
+- [x] The endpoint must reject the competing claim; the existing source-level unique claim constraint remains the final database boundary.
+- [ ] Verification pending for code commit `b3f9cbe08f12daaeccdc8a626eec159cf9727f4d` and the following execution-register update. No production D1 or financial balances were touched.
