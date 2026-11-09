@@ -314,3 +314,31 @@ Static review covered migrations 0064, 0068, 0091, 0156 and 0079/0080; the fulfi
 Do not build a generic component-accrual reversal writer. Any future correction must be initiated against the authoritative underlying source family and reconcile all affected component projections as dependent evidence within that source-specific atomic protocol. If an entire allocation-level correction is ever needed, it requires a separately approved allocation-wide protocol that identifies all four components and every downstream descendant, reserve, surplus, claim and audit fact; it must not be inferred from a single component row. Preserve 0068 immutability, 0091 payout blocks and 0156 reversal blocks.
 
 **Evidence level:** static migration/source/test inspection only. The Bun migration/aggregation suites were inspected but not executed. No source rows, statuses, balances, code or schema were changed.
+
+
+## Referral reserve — unified consumption and destination decision gate — 2026-11-09
+
+The follow-up reserve review now distinguishes a valid arithmetic model from an approved financial outcome.
+
+### Unified conservation model
+
+For one immutable referral reserve, define `G` as gross source minor units, `R_c` as committed reclassification with exact destination rows, `R_p` as predeclared/pending reclassification, `V_c` as committed reserve compensation, `V_p` as pending compensation, and `U` as remaining uncommitted capacity:
+
+`G = R_c + R_p + V_c + V_p + U`
+
+All terms must share the exact reserve/allocation identity and verified denomination tuple. Pending is reserved capacity and must be counted once. Existing 0123 semantics are reclassification-only: `consumed_minor` includes pending rows, while `pending_minor` is a subset; `gross - consumed + pending` therefore excludes committed destination amounts but does not reserve pending rows against unrelated actions by itself. The 0122 reclassification cap currently reserves all predeclared rows by bounding their sum at gross. A second compensation family must be integrated into the same database-enforced cap and not merely into a separate helper/view.
+
+### Settlement lifecycle boundary
+
+- Before settlement starts, reserve-side compensation is only a possible design candidate; it is not yet approved.
+- Once a 0122 settlement is preparing, it has predeclared destination rows and must be serialized against any compensation operation.
+- Once settlement is committed, the reserve is fully reclassified. A later correction must target the authoritative reward/surplus destination family and reconcile its exact reserve reclassification and dependent evidence; it is not a reserve reversal.
+- The current commit contract requires full gross reserve reclassification and exact component shares. Do not relax this requirement until the reduced-settlement business model and exact component/surplus recomputation are approved and tested.
+
+### Financial decision still missing
+
+The generic owner-approved authorization policy establishes who requests, approves, executes and audits; it does not define where an approved reduction of a held reserve goes. The owner must decide whether the removed amount is a buyer commission refund, a separately tracked owner-controlled liability/exception, or another explicitly approved destination. The decision must also explain how the immutable allocation's original referral-tree and transaction-referral component shares reconcile without rewriting the allocation or inventing reward/surplus amounts.
+
+The source-specific requester eligibility, reason/evidence predicates, and distinct meanings of `cancelled` versus `reversed` also remain unresolved. No destination or terminal transition is inferred here.
+
+**Disposition:** referral reserve remains design-only and production-blocked. Do not add a reserve compensation table/writer, relax 0029/0122/0123, alter the 0122 full-commit rule, or reuse the standalone prototype as proof of cross-ledger safety. Detailed contract is in `docs/COMMISSION-RESERVE-PARTIAL-REVERSAL-BOUNDARY-AUDIT.md`.
