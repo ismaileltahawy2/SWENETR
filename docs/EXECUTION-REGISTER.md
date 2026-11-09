@@ -5083,3 +5083,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Assertions require the existing migration-0177/0180 triggers to reject every attempt and preserve foreign-key integrity.
 - [x] CircleCI `ci/circleci: verify` passed on exact branch head `ac4c2c310a97e82999af091071a2d76cac477132`, including the new immutability regression.
 - **Boundary:** test-only regression; no migration, settlement writer, hold state, or production data changed.
+
+
+## TAHAWY aggregation claim/reversal boundary audit — 2026-11-09
+
+- [x] Reviewed `recordMyTahawyAggregationChoice`: beneficiary, source amount, currency, and source state are resolved server-side; client financial values are not accepted.
+- [x] Confirmed the current endpoint rejects `direct_live_currency` before any ledger write. The only accepted route is a record-only `swenetr_threshold` choice; issuance and live-currency settlement remain disabled.
+- [x] Confirmed the SQL claim boundary requires a fulfilled source order, an exact beneficiary/amount/currency match, EGP with two minor digits for new claims, an immutable source-claim uniqueness constraint, and exact compensating reversals with one reversal per claim.
+- [x] For cash-backed V3 lines, the claim is additionally bound to the exact still-reserved referral cash reserve and the independent held TAHAWY source pool. For cashless V3 lines, migration 0180 requires the exact committed TAHAWY-only settlement, fulfilled order, held source pool, and matching hold line; no cash reserve is invented.
+- [x] Reviewed tests in `tests/tahawy-aggregation-v3-source.test.ts` and `tests/referral-v3-tahawy-only-settlement.test.ts`: source ownership/amount, held state, fulfillment, one-time claim, exact reversal, hold immutability, and reserve locks are covered.
+- [ ] Remaining integration gap: the actual authenticated `recordMyTahawyAggregationChoice` server-function has no dedicated Worker/D1 RPC test for same-key replay, same-source concurrent claims, reversed-claim retry, and direct-live-currency no-write behavior. Existing SQL migration tests do not substitute for that endpoint-level proof.
+- **Boundary:** source review only; no code, schema, ledger rows, held balances, cash reserves, production D1, payout, or issuance were changed.
