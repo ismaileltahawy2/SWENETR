@@ -290,3 +290,19 @@ The precise 0123 accounting semantics must be preserved when designing the excep
 Therefore the future design needs two explicitly named projections: (1) committed destination balance for reporting, and (2) available-to-reserve capacity for concurrency admission. They must share the same immutable source facts but must not reuse one formula for both purposes. A failed/abandoned pending operation requires an append-only, authorized resolution protocol; no timeout deletion or silent release is permitted.
 
 **Disposition:** static source review only. No tests executed; no schema, trigger, or writer changed. Full-chain SQLite execution and populated-D1 compatibility remain separate acceptance gates.
+
+## 2026-11-09 — reserve guard-chain cross-check
+
+A targeted read of the effective reserve migrations confirms the current guard stack:
+
+- 0005: reserve source identity, allocation/bucket/reason/amount facts are immutable; rows cannot be deleted; reserve status is limited to reserved/released/reversed; release is blocked.
+- 0014: released/reversed statuses are terminal and cannot be reopened.
+- 0015: every reserve must be inserted as reserved.
+- 0016: aggregate reserve rows are capped against the immutable allocation bucket share. This cap sums reserve rows only; it does not account for any future exception-liability reservations.
+- 0029: first transition to reversed is blocked pending reviewed reconciliation controls.
+- 0033/0036: allocation/bucket and reserve ID identities are immutable.
+- 0041: reason/bucket consistency is enforced.
+- 0047/0082/0090: positive exact safe-integer minor-unit amount constraints apply on insert/update as applicable.
+- 0122/0123: referral-only reclassification and aggregate/component conservation operate on their own append-only destination ledger. 0122's current destination allow-list is reward or Budget Surplus; 0123's view has no exception-liability term.
+
+This means an exception-liability reservation cannot be made safe by adding only a new ledger table. The admission cap and the 0122 settlement commit proof must both account for it, while preserving 0016's immutable allocation cap and the current exact full-reserve settlement requirement. The future compatibility change must be forward-only, explicitly serialize reserve compensation with settlement preparation, and prove no historical row is reinterpreted. No trigger or migration was changed.
