@@ -5677,3 +5677,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 
 - [x] Extended 0164 to protect aggregate Referral Tree and Transaction Referral reward rows; added a populated-row replacement regression for Referral Tree and a trigger-inventory assertion for Transaction Referral.
 - [ ] A populated Transaction Referral aggregate-row replacement regression remains a follow-up test gap; route-role child evidence already has a dedicated replacement regression.
+
+
+### Referral-family compensation granularity review — 2026-11-09
+
+- [x] Confirmed Referral Tree path contributions persist exact minor-unit amounts but do not persist per-path TAHAWY amounts or an approved minor-to-TAHAWY compensation mapping.
+- [x] Confirmed Transaction Referral route-role children persist hop/role attribution only; monetary value remains at beneficiary aggregate reward level.
+- [x] Recorded separate decision gates: Referral Tree needs a paired minor/TAHAWY compensation rule; Transaction Referral needs per-hop/role monetary attribution or an explicit aggregate-only reversal boundary.
+- [ ] No source-family partial reversal writer is safe until the relevant rule is approved. The generic BigInt helper remains pure validation only.
