@@ -4916,5 +4916,5 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 
 - [x] Extended `scripts/test-http-rpc-security.mjs` to submit two simultaneous authenticated owner POST RPCs for the same second legacy 1% allocation in the disposable local Worker/D1 database.
 - [x] The integration assertion requires both responses to reconcile as balanced and the persisted state to converge to exactly one preview header and five components.
-- [ ] Exact-head CircleCI result pending for `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`; this is not yet a verified integration result.
+- [x] Exact-head CircleCI `ci/circleci: verify` reports **success** for `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`: [workflow/job](https://app.circleci.com/workflow/7c851657-2a57-45ad-a311-d0e3405624e0/job/46c6233b-ce1d-4ca8-9303-e59dfbde2f23).
 - **Scope:** built Worker + local Wrangler D1 only. No hosted/production D1 concurrency or payout behavior is inferred.
