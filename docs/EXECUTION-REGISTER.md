@@ -5081,3 +5081,9 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Clarified 0123: consumed includes committed and pending reclassification rows; pending is a subset. The reporting balance `gross - consumed + pending` equals gross less committed destinations, because pending remains held.
 - New reservation admission must use a distinct capacity projection that excludes both committed and pending reservations. Pending cannot be treated as available to a competing operation; otherwise two concurrent operations can reserve the same minor units. Reporting balance and admission capacity must be separate named projections.
 - Pending resolution must be append-only and authorized; no timeout deletion or silent release. No schema, trigger, writer, tests, or financial state changed.
+
+### Referral reserve guard-chain cross-check — 2026-11-09
+
+- Targeted static review of 0005/0014/0015/0016/0029/0033/0036/0041/0047/0082/0090/0122/0123 confirms immutable reserve facts, reserved-only insertion, terminal-state protection, allocation-bucket cap, identity/reason guards, safe-integer amounts, reversal fail-closed guard, and referral settlement conservation.
+- Migration 0016's cap counts reserve rows only; it does not account for future exception-liability reservations. 0122's destination allow-list is currently reward/Budget Surplus only and its commit predicate requires exact full reserve/component conservation. 0123 exposes no exception-liability term.
+- A liability ledger alone is insufficient: future design must integrate both admission cap and settlement commit proof, serialize against preparing settlement, and preserve historical facts. Static review only; no migration/trigger/test/writer changed.
