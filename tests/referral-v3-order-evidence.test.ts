@@ -50,11 +50,11 @@ test("V3 accepts exactly the three independently sourced order-bound paths", asy
 
   expect(snapshot.ruleVersion).toBe("referral-channel-v3-sole-available-mechanism-transfer");
   expect(Object.keys(snapshot.evidence).sort()).toEqual([
-    "horizontal_merchant",
-    "vertical_customer",
-    "vertical_merchant",
+    "horizontalMerchant",
+    "verticalCustomer",
+    "verticalMerchant",
   ]);
-  expect(snapshot.evidence.horizontal_merchant.state).toBe("verified_absent");
+  expect(snapshot.evidence.horizontalMerchant.state).toBe("verified_absent");
   expect(await digestReferralV3OrderEvidenceSnapshot(snapshot)).toMatch(/^[0-9a-f]{64}$/);
 });
 
@@ -74,8 +74,8 @@ test("V3 verified presence retains unique beneficiaries in each approved path", 
   };
 
   const snapshot = validateReferralV3OrderEvidence(input);
-  expect(snapshot.evidence.vertical_merchant.beneficiaryIds).toEqual(["merchant-parent"]);
-  expect(snapshot.evidence.horizontal_merchant.beneficiaryIds).toEqual(["prior-merchant"]);
+  expect(snapshot.evidence.verticalMerchant.beneficiaryIds).toEqual(["merchant-parent"]);
+  expect(snapshot.evidence.horizontalMerchant.beneficiaryIds).toEqual(["prior-merchant"]);
 });
 
 test("accepted-order preflight sources cannot be relabeled as fulfilled settlement evidence", () => {
@@ -102,8 +102,8 @@ test("unverified evidence remains unverified and cannot claim a digest or author
   };
 
   const snapshot = validateReferralV3OrderEvidence(input);
-  expect(snapshot.evidence.horizontal_merchant.state).toBe("unverified");
-  expect(snapshot.evidence.horizontal_merchant.snapshotDigest).toBeNull();
+  expect(snapshot.evidence.horizontalMerchant.state).toBe("unverified");
+  expect(snapshot.evidence.horizontalMerchant.snapshotDigest).toBeNull();
 });
 
 test("V3 rejects horizontal-customer attribution and unsupported path keys", () => {
