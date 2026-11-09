@@ -835,3 +835,14 @@ Migration `0162_transaction_referral_route_participants_no_replace.sql` adds a `
 The migration-backed test disables recursive triggers and isolates this identity guard from the separate source-attribution guard, then attempts replacement through a new ID reusing the same path identity and through the existing ID. It verifies the original evidence row remains unchanged. This isolated test does not prove route-source attribution; the existing 0150 source guard and settlement commit guard remain independently responsible for that validation.
 
 No reward, route attribution, payout, compensation, reserve release, hosted D1 migration, deployment, or merge occurred. Test execution awaits exact-head CI; no local Bun execution is claimed.
+
+
+## Referral settlement header and reserve reclassification REPLACE hardening — 2026-11-09
+
+The same SQLite `INSERT OR REPLACE` bypass was confirmed against the append-only `commission_referral_settlements` header and `commission_reserve_reclassifications` ledger. Both have no-delete protections, but those protections are not sufficient when SQLite recursive triggers are disabled.
+
+Migration `0163_referral_settlement_ledger_no_replace.sql` rejects duplicate settlement identity (row, allocation, order, reserve, or idempotency key) and duplicate reclassification identity (row, idempotency key, or component destination) before conflict resolution. These are source/consumption facts, not compensation records; preserving them is necessary for reserve conservation and settlement replay.
+
+A migration-chain test disables recursive triggers and attempts replacement by a new ID and by the existing ID for both tables. It verifies the original reclassification amount/idempotency and preparing settlement header remain unchanged. The test is authored but awaits exact-head CI; no local Bun execution is claimed.
+
+No reserve release, compensation, payout, hosted D1 migration, deployment, merge, or money movement occurred.
