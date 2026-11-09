@@ -4958,3 +4958,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - `tests/partial-ledger-reversal-sqlite-prototype.test.ts` and `scripts/test-http-rpc-security.mjs` contain separate synthetic schemas/fixtures using `currency_definition_version`; neither is production registry evidence or a production migration contract.
 - A bounded helper/test rename to `currencyDefinitionReleaseId` is now callsite-safe within the PR changed-file scope, but is deferred until the helper contract explicitly states that the value is caller-provided provenance context and not registry validation. Do not infer that external or unchanged-file consumers have been exhaustively searched by this PR patch scan.
 - Documentation-only inventory update. No code, schema, migration, tests, or financial state changed; no Bun tests were run.
+
+
+### Referral Tree aggregate-to-path-child reversal boundary — 2026-11-09
+
+- Traced the current attribution, snapshot, plan, path materializer, settlement writer, SQL builder and SQLite writer-test sources.
+- Confirmed the financial unit is one aggregate held reward per beneficiary/allocation; its merchant-only path-contribution rows are immutable explanatory ancestry evidence, not separate payout destinations. Each aggregate's child amounts must sum exactly to its amount, and the writer's readback compares the exact expected child/reward row sets and checks total child amount equals aggregate tree reward amount.
+- The settlement batch writes header, reserve reclassifications, aggregate rewards, path children, transaction-referral reward/route-role evidence, surplus and audit facts together; rewards remain held and payout is blocked. The settlement actor check (merchant role + fulfilled-order ownership) is not reversal authorization.
+- Future Referral Tree compensation must bind the exact aggregate reward and its full path-child set, reconcile any legacy TAHAWY aggregation claim under 0072/0079, and account for reserve reclassification/destination facts to prevent double compensation. It must use the owner-approved reversal role separation and server-derived capabilities, not reuse the settlement actor check.
+- Updated `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md` with this source-family trace. Static review only; no code/schema/migration/test/financial state changed and no Bun tests were run. Hosted D1 concurrency, production currency release provenance and source-specific reversal remain unproven/blocked.
