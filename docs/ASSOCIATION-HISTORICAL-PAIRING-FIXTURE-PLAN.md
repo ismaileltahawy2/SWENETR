@@ -1,0 +1,69 @@
+# Association Historical Pairing — Fixture and Compatibility Plan
+
+Date: 2026-11-09  
+Branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`  
+Status: static fixture review; design only; no migration or writer authorization
+
+## 1. Existing populated-history baseline
+
+`tests/migration-historical-backfill.test.ts` already contains a useful test named:
+
+`0078 preserves a populated Association minor-unit reward and TAHAWY claim through the remaining migration tail`
+
+Its setup is materially important:
+
+1. It enables SQLite foreign keys and reads the checked-in migration directory.
+2. It applies every full migration filename, in lexical order, through `0078_association_tahawy_aggregate_pool_cap.sql`.
+3. It seeds a verified canonical product, seller and recipient, a fulfilled source order, an immutable commission allocation, and three fulfilled same-product sales for the recipient.
+4. It seeds one positive minor-unit Association reward (`1`), one positive TAHAWY Association reward (`400`) for the same allocation/merchant/product, and an existing TAHAWY claim referencing that reward. The values are denomination-specific and intentionally not numerically equal.
+5. It applies the remaining migration tail and verifies the historical reward facts and claim remain unchanged; duplicate claim, claim mutation/deletion, and an unpaired TAHAWY reversal are rejected.
+
+Keep this test and its existing historical claim baseline intact. It proves preservation of one paired-identity case with different denomination amounts; it does not prove that every historical reward has a counterpart.
+
+## 2. Harness guarantees and limits
+
+- The fixture uses in-memory Bun SQLite with `PRAGMA foreign_keys = ON`.
+- `applyMigration` reads the exact SQL file and executes non-comment SQL. The test sorts complete filenames, not numeric prefixes, so known duplicate migration prefixes are retained in deterministic lexical order.
+- The fixture seeds rows before the migration tail and then verifies preservation after the tail. This is the correct shape for testing forward-only migration compatibility.
+- It is not a Cloudflare D1/Worker integration test, does not exercise the production fulfillment handler, and does not prove concurrent requests or production database state.
+
+## 3. Historical divergence cases still missing
+
+The existing test contains one minor reward and one TAHAWY reward with the same identity, but it does not cover legacy one-sided projections. A future pairing migration must not invent missing historical counterpart rows or fabricate evidence.
+
+Add a separate populated-history compatibility case, seeded immediately before the proposed pairing/cohort migration (after all prerequisite existing migrations, including the current 0159 cap guards), with separate allocations for:
+
+- **Minor-only legacy row:** a historical minor-unit Association reward with no TAHAWY reward / no TAHAWY source entitlement.
+- **TAHAWY-only legacy row:** a historical positive TAHAWY reward with no minor-unit Association reward. If a historical claim already exists, preserve it exactly; do not synthesize a minor reward or pairing row.
+- **Divergent dual projection:** retain the current baseline shape where both rows exist for the same beneficiary/product but their denomination amounts differ; preserve any existing claim and source facts.
+- **Existing TAHAWY remainder/surplus:** where the pre-migration schema permits it, seed a historical Association TAHAWY surplus entry and assert its exact amount, reason, allocation, currency and idempotency identity survive unchanged.
+
+Use separate allocations/orders for one-sided cases so uniqueness constraints such as `UNIQUE(order_id, merchant_id)` are not bypassed or conflated. Seed only facts that the pre-migration schema genuinely allowed. Do not insert synthetic zero-valued reward rows.
+
+## 4. New post-migration fixture — separate from legacy history
+
+After a future pairing/cohort schema is explicitly approved, add a separate fresh-data test that applies the complete migration chain first, then creates new allocation-scoped cohort and pairing facts. It must cover:
+
+- An immutable cohort header and exact member rows, including members whose floor share is zero in one denomination.
+- A positive TAHAWY entitlement paired to the exact allocation/order/beneficiary/product/canonical identity/policy evidence.
+- An optional positive minor-unit reward FK only when a positive minor reward exists; NULL must represent the explicitly evidenced zero-minor case, never a fabricated zero-value reward.
+- No pair or cohort backfill for the historical one-sided/divergent rows above.
+- Rejection of duplicate cohort members, duplicate reward FKs, cross-allocation/order/beneficiary/product mismatches, orphan/dangling pair rows, missing positive TAHAWY pairings, and an incorrectly asserted zero-minor state.
+- Independent exact minor-unit conservation and arbitrary-precision TAHAWY conservation; no cross-denomination addition.
+- Eligibility-race rollback, incomplete projection rejection, idempotent replay, and commit-then-lost-ack readback.
+
+The exact pair/cohort schema and whether every historical source family is eligible for any future claim remain separate design/owner-review questions. This fixture plan does not answer them.
+
+## 5. Migration compatibility rules
+
+1. Preserve the current 0078 historical baseline without rewriting its source facts.
+2. Never backfill a pair/cohort from matching-looking merchant/product IDs alone. Backfill would require complete, trusted allocation/order/beneficiary/product/policy/eligibility evidence and an approved deterministic rule; otherwise leave the legacy rows explicitly unpaired.
+3. Keep historical claims, rewards, and surplus immutable. A future forward-only writer may require new pair/cohort evidence for new entitlements without pretending legacy rows possess it.
+4. Keep Association outside generic partial reversal until both denomination projections, any TAHAWY claim compensation, and the exact cohort evidence can be corrected atomically.
+5. Preserve migrations 0038/0079/0157/0158/0159 and do not weaken their historical immutability, full-claim compensation, paired-reversal, or arbitrary-precision cap guards.
+
+## 6. Review conclusion
+
+The smallest safe fixture change is additive: retain the existing 0078 baseline; add a separate pre-new-migration legacy-divergence fixture; and add a distinct post-new-migration fresh-cohort/pair fixture only after the schema is approved. Do not retrofit the old baseline with fabricated pair rows, and do not create the migration or writer as part of this review.
+
+No runtime source, test, schema, migration, financial row, claim, payout, reserve release, deployment, or merge changed in this review.
