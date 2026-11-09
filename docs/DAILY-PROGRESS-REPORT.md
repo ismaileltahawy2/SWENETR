@@ -1469,3 +1469,8 @@ The enrichment path now rejects zero-value source prices and the API skips the C
 - PR #72 exact head `4b0eadd8e4f38b6160507a69b445f2ccb481309e` is Draft with CircleCI pending; its base commit `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` reports CircleCI failure. It is based on PR #70's feature branch, not the active branch.
 - PR #72 modifies historical migration 0005 and reuses prefixes 0153–0159 for seven migrations whose prefixes are already occupied by different active-branch migrations. Detailed mapping is recorded in `docs/P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md`. No merge or migration rewrite is safe.
 - Next: preserve the active migration history; select individual changes only after policy/source review and port with new unique migrations plus populated upgrade tests. Recovery rehearsal remains design-only.
+
+
+### PR #72 head refresh — 2026-11-09
+
+PR #72 advanced during review; latest observed head `23eb216ab40384a82a720030a5f530615b178eb9` has CircleCI pending. Its base `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` remains CircleCI failure. The previous 4b0eadd8 status is superseded for current-head reporting. Keep PR #72 Draft/unmerged and re-check its changed migration filenames before any future integration review.
