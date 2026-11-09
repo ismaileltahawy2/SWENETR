@@ -1025,3 +1025,24 @@ That distinction is necessary for the existing TAHAWY test: a TAHAWY-native inte
 Before any production writer reuses this helper, the source-family contract must explicitly bind amount denomination (for example, `currency_major_decimal`, `currency_minor_integer`, `tahawy_integer`) to the exact source table and amount field. The writer must derive this discriminator from server-owned source metadata, never accept it as an unchecked client assertion, and include it in persisted reversal evidence, exact replay identity, and database guards. Currency exponent/release provenance remains separate from TAHAWY denomination and must be preserved even for TAHAWY-native integer amounts.
 
 No helper, test, schema, API, ledger or financial behavior was changed in this review. Static source/test inspection only; tests were not executed.
+
+
+## 2026-11-09 — TAHAWY aggregation claim is a full-compensation protocol, not a partial ledger
+
+A focused migration-chain read of 0069, 0072, 0075, 0077, 0079, 0156 and 0157 establishes a separate constraint that must not be conflated with the generic partial-ledger validator:
+
+- `tahawy_aggregation_book_entries` stores claim/reversal entries as append-only facts. Its partial unique index permits at most one reversal for each `compensates_entry_id`; the reversal trigger requires exact equality with the claim for account, route choice, source entitlement type/ID, TAHAWY amount, optional source minor amount, source currency, source minor digits, FX snapshot/context and policy version.
+- Migration 0075 binds a claim to an existing entitlement owned by the same account, with exact TAHAWY amount and currency; Referral Tree also checks the optional source minor amount against the source row. Migration 0077 blocks claims against cancelled/reversed source entitlements.
+- Migration 0079 requires that exact claim reversal before a claimed Referral Tree reward can transition to cancelled/reversed or a claimed Association TAHAWY reward can transition to reversed.
+- Migration 0156 blocks unreviewed first terminal transitions for Transaction Referral and component accruals, while preserving the 0079 legacy Referral/Association claim contract. Migration 0157 separately blocks every new Association TAHAWY first transition to reversed until paired minor-unit and TAHAWY controls exist.
+
+### Consequences for a future partial-compensation protocol
+
+1. Do not insert multiple partial rows into `tahawy_aggregation_book_entries` or weaken its exact-equality trigger/unique index to simulate partial reversals. That would change a legacy full-compensation contract and could allow a source terminal transition while part of the claim remains outstanding.
+2. A new partial ledger must have its own source-scoped append-only rows and cumulative BigInt conservation, with an explicit relationship to the original claim. It must also define how multiple partial rows eventually satisfy the legacy terminal-state guard. The existing one-reversal index cannot represent a series of partial rows without a separately reviewed bridge.
+3. For Referral Tree, the bridge must reconcile the claimed amount against all partial compensation rows and only permit the source's terminal transition when the total is exactly compensated. A partial compensation must leave the source non-terminal and the uncompensated claim balance explicit.
+4. For Association TAHAWY, the bridge must atomically reconcile both the TAHAWY claim and the paired `association_pool_rewards` minor-unit projection, while satisfying 0157. A claim-only reversal remains prohibited.
+5. For Transaction Referral and component accruals, the existing 0156 fail-closed guards remain authoritative until source-specific multi-row evidence, beneficiary/route lineage and atomic compensation are implemented. Do not infer that 0079 covers these families.
+6. Preserve the account-holder route choice, source ownership, currency precision/release provenance and FX snapshot exactly as source-time facts. The claim-time `source_minor_digits` value is not proof of immutable source-time currency-definition provenance.
+
+**Disposition:** the current TAHAWY aggregation book supports an exact one-time full compensation of a claim; it does not implement partial claim reversal. The pure partial-ledger helper is not a drop-in replacement for this migration contract. No legacy trigger, unique index, source status, API or financial behavior was changed. Static migration review only; no tests executed.
