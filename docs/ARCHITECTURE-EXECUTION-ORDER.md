@@ -908,3 +908,8 @@ Read the existing currency precision contract and traced the current order/alloc
 ### Association zero-minor claim database gate — 2026-11-09
 
 A follow-up migration review found the zero-minor claim constraint is enforced by both the application INNER JOIN and migration 0119: every Association TAHAWY claim must carry a non-NULL exact source minor amount proven through a matching `association_pool_rewards` row. Migration 0152's held-beneficiary check is additional, not a replacement. The cohort design now records that a NULL minor pair cannot be supported by an application-only change; a separately reviewed claim-book/source-amount contract is required. No claim, migration, or runtime behavior changed.
+
+
+### Association zero-minor claim candidate clarified — 2026-11-09
+
+The 0072 claim-book column permits canonical `source_amount_minor='0'`, while 0119 later requires a non-NULL value proven through a matching minor-unit reward. A design-only alternative is to retain the explicit string `'0'` and permit it only when immutable cohort/pair evidence proves the exact TAHAWY source and zero-minor entitlement; positive-minor claims continue to require the exact positive Association minor reward. Both the 0119 database guard and application INNER JOIN must be addressed together in a separately reviewed migration/read-model design. NULL is not accepted as a shortcut. No implementation is authorized.
