@@ -5138,3 +5138,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - TAHAWY aggregation stores source currency and minor digits, but derives the digits at claim time from runtime Intl rather than the source order/allocation snapshot. Reporting conversions likewise recompute precision from runtime Intl; FX snapshot IDs do not identify currency-definition releases.
 - Documented a forward-only registry gate: define approved currency catalogue/release semantics, evidence-backed historical EGP backfill, unknown legacy handling, and exact order/allocation provenance fields before proposing schema. No guessing historical precision from current ICU.
 - Updated `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md`; static review only. No migration/source change, no registry activation, no Bun execution, no money movement.
+
+### Currency release database-boundary audit — 2026-11-09
+
+- Confirmed migrations contain no project-owned currency-definition registry or release history. Migration 0050 checks only uppercase three-letter code shape; its comment delegates support/precision to runtime metadata.
+- Migration 0018 FX snapshots and conversion rows preserve FX and explicit digit fields, but no currency-definition release identity. Migration 0072/0075/0117/0119/0152 strengthen TAHAWY source/beneficiary/order/amount checks without proving source-time precision. Migration 0074 validates FX snapshot metadata, not denomination release.
+- Migrations 0122/0123 enforce exact allocation currency and reserve-pool conservation, but reserve/reclassification denomination remains indirectly inherited from allocation and has no precision-release tuple.
+- Confirmed `getCurrencyMinorDigits` uses runtime Intl/ICU, including when the TAHAWY claim is recorded. This is not historical currency-release evidence.
+- Extended `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md` with the migration-boundary findings and pre-migration owner decisions.
+- Static source/schema review only. No code/migration changes, no Bun tests, no populated legacy fixture run, no hosted D1 inspection, and no financial movement.
