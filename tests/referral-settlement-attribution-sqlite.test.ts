@@ -13,7 +13,7 @@ function createDatabase() {
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.trim()) db.exec(migration);
+    if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
   }
   return db;
 }
