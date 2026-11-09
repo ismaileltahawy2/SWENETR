@@ -232,3 +232,38 @@ A future Referral Tree compensation request must identify one exact aggregate re
 The current settlement writer authorizes the settlement request using merchant role and exact ownership of the fulfilled order. Its audit actor is therefore a settlement initiator, not evidence of permission to cancel/reverse a beneficiary's reward. Future reversal authorization must be evaluated against the exact reward beneficiary, source transaction association, owner/delegated approver decision, accounting executor and independent auditor, with identities/capabilities resolved server-side. Do not reuse the settlement actor check as a reversal permission.
 
 **Evidence level:** static source and migration review only. The existing SQLite writer tests are present in the repository, but they were not executed in this pass. This review does not prove hosted D1 concurrency, reversal behavior, production currency-release provenance, or a permitted Referral Tree terminal transition. No code, migration, status, payout or financial state changed.
+
+
+## Association paired-projection compensation boundary — 2026-11-09
+
+Focused static review covered migrations 0005, 0152, 0157, 0158 and 0159; `commission-tahawy.ts`; the TAHAWY aggregation book/context integration tests; and the Association pool-guard tests.
+
+### Two authoritative projections
+
+Association entitlement is represented by two distinct financial rows for the same allocation/order/merchant/currency context:
+
+- `association_pool_rewards`: integer minor-unit projection, tied to the allocation, order, merchant and matched product. Its financial facts are immutable and deletion is prohibited; it has a status field, but payout transitions remain blocked.
+- `association_reward_tahawy`: exact decimal-string TAHAWY projection, tied to allocation/order/merchant/matched product/currency/rule and eligibility snapshot. Its amount and context are protected by immutable-fact guards; deletion is prohibited; the TAHAWY amount is not SQLite INTEGER/REAL money.
+
+The source matching in the aggregation claim path joins the TAHAWY row to its minor-unit pool row by order, allocation, merchant and currency, then checks beneficiary, source minor amount and currency. This is useful pairing evidence, but it does not create a paired compensation writer.
+
+### What the current migrations enforce
+
+- Migration 0157 blocks every new first transition of an Association TAHAWY row to `reversed`. It deliberately preserves historical terminal rows, including historical divergence where a TAHAWY row is terminal but its minor-unit partner remains held. This is a fail-closed gate, not a paired reversal implementation.
+- Migration 0158 restores context validation for both ledgers: fulfilled source order, matching allocation/order/currency (and TAHAWY rule version), active Association membership, merchant-owned active matched product, and verified canonical identity. Separate three-sale eligibility guards remain applicable.
+- Migration 0159 caps the aggregate of TAHAWY Association beneficiary rewards plus Association TAHAWY surplus against the immutable allocation pool using decimal-string arithmetic. It avoids SQLite numeric overflow/rounding; it does not define how compensation decrements or offsets that pool.
+- Existing tests explicitly prove that unclaimed Association reversal is blocked, claimed reversal remains blocked after exact claim-ledger compensation, both projections stay held after transaction rollback, and historical divergent terminal rows are not silently rewritten.
+
+### Required paired compensation protocol — still missing
+
+A valid future Association reversal cannot update only `association_reward_tahawy`, only `association_pool_rewards`, or only the TAHAWY aggregation claim. It needs a single source-scoped protocol that:
+
+1. Resolves the exact paired source rows and verifies their shared allocation/order/merchant/product/currency lineage, including the exact minor-unit and TAHAWY source amounts and immutable source-time currency precision/release provenance.
+2. Resolves any existing TAHAWY claim and its exact full/partial compensation state. A claim reversal by itself is not authorization to reverse the underlying Association entitlement.
+3. Persists append-only compensating facts for both projections, including exact decimal-string TAHAWY arithmetic and minor-unit conservation, with explicit allocation-pool and surplus treatment. The protocol must define how prior rewards and surplus are netted so the original pool cap remains true after compensation and no amount is compensated twice.
+4. Applies both source status transitions only after both compensation legs and their readbacks are complete, atomically with immutable authorization/audit evidence and exact idempotent replay.
+5. Fails closed for historical rows whose paired projection is already divergent unless a separately approved reconciliation procedure establishes the authoritative correction; never auto-backfill or silently synchronize the old partner row.
+
+No current source file or migration implements this protocol. Migration 0157 must remain intact until the paired writer, DB-enforced authorization, source precision provenance, rollback/replay behavior and exact post-commit readback have been designed and verified together. The current partial-reversal helper is not suitable for Association.
+
+**Evidence level:** static source/migration/test review only. No Bun suite was executed in this pass; the cited tests are inspected, not run. No code/schema/migration, status, pool, claim, payout or financial balance changed.
