@@ -1355,3 +1355,12 @@ Do not calculate a beneficiary TAHAWY reversal by applying the reward's minor-un
 The current Transaction Referral reward is created as `held`; the payout transition is blocked, and terminal `cancelled`/`reversed` states are immutable. Existing cancellation/reversal guards require exact compensating evidence from the older compensation contract; they do not implement cumulative partial compensation. A partial design must keep the source non-terminal while a positive remainder exists, prohibit over-compensation, and permit a single exact full-compensation terminal transition only when the cumulative amount equals the immutable source amount and all required destination, audit, and paired-domain proofs pass.
 
 No source row, reserve balance, reward status, TAHAWY amount, or financial destination was changed. Static review only; this section defines constraints, not an approved financial destination or production writer.
+
+
+### TAHAWY aggregation claim coverage is explicitly narrower than Transaction Referral
+
+Migration 0072 restricts `source_entitlement_type` to `association_reward_tahawy` and `referral_tree_reward`; Transaction Referral reward IDs are not accepted as claim sources. Migration 0079 likewise installs claim-compensation guards for Referral Tree and Association only. This confirms that no beneficiary-level Transaction Referral TAHAWY claim/reversal contract currently exists; it is not merely a missing join in the current read model.
+
+For the two supported source families, the aggregation book permits only one claim per source entitlement and one reversal per claim. Its reversal trigger requires exact equality with the original claim across account, route choice, source identity, full TAHAWY amount, optional source minor amount, currency, precision, FX snapshot/context, and policy version. That is a full exact claim compensation contract, not a partial reversal facility. The partial-reversal architecture must not weaken the unique index or exact-match trigger to accommodate incremental compensation. If partial source compensation must coexist with a claimed TAHAWY amount, a separate append-only partial-compensation ledger and a carefully specified bridge to the final single exact claim reversal are required.
+
+This does not authorize adding Transaction Referral to the TAHAWY claim enum. Doing so would require a separately approved beneficiary-level TAHAWY allocation source, source-time currency provenance, paired amount policy, account ownership semantics, and claim/reversal writer coverage.
