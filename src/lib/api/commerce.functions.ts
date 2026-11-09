@@ -419,9 +419,12 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   return { user, products: products.results ?? [], orders: orders.results ?? [], stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, salesMinor: stats?.salesMinor ?? 0 } };
 });
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
-  const user = await currentUser();
-  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+  // Resolve the authenticated session and perform every financial/order read
+  // on the same first-primary session so a stale replica cannot authorize a
+  // fulfillment or referral settlement after a session was revoked.
   const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
