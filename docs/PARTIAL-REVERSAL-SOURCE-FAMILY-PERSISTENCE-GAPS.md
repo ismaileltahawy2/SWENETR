@@ -813,3 +813,14 @@ The current migration chain was re-read directly on the PR branch, including 006
 Migration `0160_fail_closed_referral_tree_terminal_transitions.sql` now blocks the first transition of an existing `referral_tree_rewards` row to `cancelled` or `reversed`. It does not rewrite existing terminal rows, alter entitlement facts, change the 0079 exact TAHAWY claim-compensation requirement, or create a compensation/payout path. The guard remains intentionally fail-closed until a source-family writer can enforce the approved owner/delegate authorization, append-only compensation, exact cumulative conservation and atomic readback.
 
 A migration-chain regression test was added to `tests/referral-tree-path-contributions-migration.test.ts`: it exercises both blocked terminal targets against the real ordered migration set and verifies the held source remains held plus foreign-key integrity. The test is authored but has not been run locally; exact-head CI is the required execution evidence.
+
+
+## Referral Tree path-evidence REPLACE hardening — 2026-11-09
+
+A focused SQLite check exposed a bypass in the existing path-contribution append-only protection: with `PRAGMA recursive_triggers=OFF` (SQLite's default), `INSERT OR REPLACE` can replace a row without invoking its `BEFORE DELETE` trigger. The existing `BEFORE UPDATE` and no-delete triggers therefore did not, by themselves, prove that path evidence could not be replaced through the conflict-resolution form.
+
+Migration `0161_referral_tree_path_contributions_no_replace.sql` adds a `BEFORE INSERT` guard that rejects an already-used row ID, path identity, idempotency key, or allocation/beneficiary/path-kind/subject identity before SQLite can resolve a conflict by replacement. This preserves the original append-only child evidence; it does not create a compensation path or change aggregate reward status.
+
+A migration-chain test now sets `recursive_triggers=OFF` explicitly and attempts both a new row ID reusing an existing path identity and a same-ID amount replacement. It asserts rejection and exact preservation of the original row. The test is authored but has not been executed locally; exact-head CI is the required execution evidence.
+
+No payout, compensation, source status transition, reserve release, hosted D1 migration, deployment, or merge occurred.
