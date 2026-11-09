@@ -116,6 +116,13 @@ The inspected V3 path has no separate beneficiary cash-entitlement ledger or mut
 
 The source-aware materializer can persist a line segment with a positive cash amount and zero TAHAWY, or zero cash and positive TAHAWY, because the two instruments' origin projections are independent. A compensation case returns only positive instrument amounts; it must not insert zero-value legs. For cashless V3, cash amount is always zero and only the TAHAWY leg is permitted. The cashless TAHAWY source mechanism is the line's source_mechanism field; the cash-backed TAHAWY source mechanism is source_mechanism_tahawy.
 
+
+### 4.10 Reversal creation must be part of the approved atomic workflow
+
+The audited commerce API exposes the beneficiary claim writer but no production reversal writer. The current reversal evidence is covered by SQL/test fixtures, not a user-facing compensation workflow. Therefore do not design a case that waits indefinitely for a reversal that the application cannot create.
+
+The approved workflow must be: beneficiary requests compensation for an active claim; the configured owner approves the exact evidence snapshot; one server-side D1 transaction writes the exact compensating reversal copied from the persisted claim and all positive line-level return legs. If any write fails, the entire operation rolls back. An already-reversed claim is not processed again; it is sent to audit/reconciliation. The client supplies no financial facts or reversal timestamp.
+
 ## 5. Acceptance tests required before implementation
 
 - Cash-backed and cashless cases separately, with exact source-specific destination identity.
