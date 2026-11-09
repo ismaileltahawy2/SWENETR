@@ -5440,3 +5440,13 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - This independently confirms that successful fulfillment/replay readback can prove the minor-unit Association conservation while leaving the TAHAWY destination unresolved. It is a static contract gap, not evidence of an observed production discrepancy.
 - Next safe implementation prerequisite: specify one exact, source-bound Association TAHAWY postcondition and a positive held/review destination for unawarded units; then exercise it through normal success, replay, conditional eligibility-race, and commit-then-lost-ack paths. Do not add a generic reversal writer or bypass migration 0157's paired-projection gate.
 - No runtime code, schema, migration, fixture, or test was changed in this audit. No local Bun run, hosted Cloudflare D1 proof, payout, reserve release, deployment, merge, or money movement is claimed.
+
+
+### Association TAHAWY fulfillment conservation contract — 2026-11-09
+
+- Added `docs/ASSOCIATION-TAHAWY-FULFILLMENT-CONSERVATION-CONTRACT.md` as a design-only contract, based on the current fulfillment writer and migrations 0069/0076/0078/0118/0157.
+- Defines exact arbitrary-precision source-pool conservation across beneficiary rewards, confirmed fractional-remainder surplus, and a separate positive held/review liability destination. The latter is a requirement only; no production table or ledger was created and its release/reclassification semantics still require review.
+- Freezes the eligible merchant/product cohort for replay; conditional write-time eligibility failures must become explicit held outcomes or abort, never silently suppress a share.
+- Requires one exact SQL postcondition across normal success, replay, and commit-then-lost-ack recovery, with checked affected-row counts, complete cohort outcomes, append-only evidence, and paired minor-unit Association reconciliation.
+- Records the regression matrix for empty/zero-floor cohorts, fractional remainder, eligibility races, missing destinations, idempotency conflicts, lost acknowledgement, large decimal values, and paired-projection mismatch.
+- No runtime code, migration, fixture, test, ledger state, payout, reserve release, deployment, merge, or money movement changed. This document does not authorize production implementation.
