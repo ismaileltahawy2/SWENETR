@@ -711,3 +711,10 @@ Read-only research found SIX's official ISO 4217 Maintenance Agency page says cu
 Sources: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html ; https://www.iso.org/iso-4217-currency-codes.html ; https://www.unicode.org/reports/tr35/dev/tr35-numbers.html ; https://github.com/unicode-org/cldr/blob/main/LICENSE
 
 No dataset was downloaded or imported, no registry release ID was created, and no ingestion schedule/API was configured. Automated ingestion, mirroring, and commercial republication remain subject to focused terms review. P0-A1 is still open.
+
+
+### P0-A exact commerce/owner read-model closure evidence — 2026-11-09
+
+A further branch-head source trace confirms the precision gap extends through the product/order API DTOs, stock compare-and-swap, order idempotent replay, Referral Tree/Transaction Referral reward and reclassification writers, owner Budget Surplus ledger query and formatter, FX conversion writer/replay, and TAHAWY context grouping. Storefront and merchant dashboard formatters use `/100` with two fractional digits; the owner ledger derives current runtime Intl digits. P0-A implementation must make the persisted source tuple available to every read model and make all monetary formatters consume it. TAHAWY remains a separate exact-integer domain.
+
+Acceptance includes stale tuple CAS rejection without stock/order/event mutation; replay equality including the tuple; exact descendant inheritance; FX source/target release-bound replay; TAHAWY release-aware grouping; owner/public/merchant historical formatting; and explicit unknown legacy precision. Static inspection only; no code/test/schema change.
