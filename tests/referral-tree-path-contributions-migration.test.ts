@@ -376,3 +376,59 @@ test("0160 blocks first Referral Tree terminal transitions while preserving hist
     db.close();
   }
 });
+
+
+test("0161 rejects INSERT OR REPLACE against immutable Referral Tree path identities with recursive triggers disabled", () => {
+  const db = fixture();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    insertPath(db, {
+      id: "path-merchant",
+      pathKind: "merchant",
+      subjectMerchantId: "subject-merchant",
+      subjectPathKey: "subject-merchant",
+      childUserId: "subject-merchant",
+      edgeId: "edge-merchant",
+      subjectId: "subject-merchant",
+      amountMinor: 200,
+      pathIdentity: JSON.stringify(["path-allocation", "merchant", "subject-merchant", "beneficiary"]),
+    });
+
+    expect(() => db.query(`INSERT OR REPLACE INTO referral_tree_reward_path_contributions
+      (id,settlement_id,allocation_id,order_id,aggregate_reward_id,beneficiary_user_id,
+       path_kind,subject_merchant_id,subject_path_key,child_user_id,depth_from_root,
+       weight_numerator,amount_minor,currency,rule_version,ordered_edge_ids_json,
+       ordered_rule_versions_json,path_snapshot_json,path_identity,idempotency_key)
+      SELECT 'path-merchant-replacement',settlement_id,allocation_id,order_id,
+             aggregate_reward_id,beneficiary_user_id,path_kind,subject_merchant_id,
+             subject_path_key,child_user_id,depth_from_root,weight_numerator,
+             amount_minor, currency,rule_version,ordered_edge_ids_json,
+             ordered_rule_versions_json,path_snapshot_json,path_identity,idempotency_key
+      FROM referral_tree_reward_path_contributions WHERE id='path-merchant'`).run())
+      .toThrow(/identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO referral_tree_reward_path_contributions
+      (id,settlement_id,allocation_id,order_id,aggregate_reward_id,beneficiary_user_id,
+       path_kind,subject_merchant_id,subject_path_key,child_user_id,depth_from_root,
+       weight_numerator,amount_minor,currency,rule_version,ordered_edge_ids_json,
+       ordered_rule_versions_json,path_snapshot_json,path_identity,idempotency_key)
+      SELECT id,settlement_id,allocation_id,order_id,aggregate_reward_id,
+             beneficiary_user_id,path_kind,subject_merchant_id,subject_path_key,
+             child_user_id,depth_from_root,weight_numerator,amount_minor+1,
+             currency,rule_version,ordered_edge_ids_json,ordered_rule_versions_json,
+             path_snapshot_json,path_identity,idempotency_key
+      FROM referral_tree_reward_path_contributions WHERE id='path-merchant'`).run())
+      .toThrow(/identities cannot be replaced/);
+
+    expect(db.query(`SELECT id,amount_minor,path_identity
+      FROM referral_tree_reward_path_contributions WHERE aggregate_reward_id='path-aggregate-reward'`).all())
+      .toEqual([{
+        id: "path-merchant",
+        amount_minor: 200,
+        path_identity: JSON.stringify(["path-allocation", "merchant", "subject-merchant", "beneficiary"]),
+      }]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
