@@ -571,6 +571,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Historical preview retry duplicated or damaged the immutable preview record: " + persistedLegacyPreviewStateAfterRetry);
   }
 
+  const usdPreviewFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const injectedPreviewFailureSetup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "CREATE TRIGGER rpc_fail_restatement_preview_component BEFORE INSERT ON commission_rate_restatement_preview_components WHEN NEW.component_key='referral_aggregate' AND NEW.restatement_id IN (SELECT id FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd') BEGIN SELECT RAISE(ABORT,'injected restatement preview component failure'); END;"]);
   const injectedPreviewFailure = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
@@ -673,6 +675,12 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Concurrent restatement preview requests did not converge to exactly one balanced five-component record: " + concurrentPreviewState);
   }
   console.log("[http-rpc-security] concurrent owner restatement preview RPCs converged to one immutable balanced preview without duplicate components.");
+  const usdPreviewFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  if (usdPreviewFinancialStateAfter !== usdPreviewFinancialStateBefore) {
+    throw new Error("USD preview failure/retry/response-loss/concurrency scenarios changed financial ledgers: before=" + usdPreviewFinancialStateBefore + " after=" + usdPreviewFinancialStateAfter);
+  }
+  console.log("[http-rpc-security] all USD preview failure/retry/response-loss/concurrency paths left every financial ledger unchanged.");
   console.log("[http-rpc-security] persisted a balanced 1% to 2.5% preview, proved five-component conservation, unchanged financial ledgers, and idempotent replay.");
 
 
