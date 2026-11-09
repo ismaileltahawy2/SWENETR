@@ -5530,3 +5530,11 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Migration 0152's exact held-beneficiary check is additive and does not remove the 0119 amount/pair requirement.
 - Updated the design proposal: a zero-minor NULL pair needs a separate claim-book/source-amount contract and migration review; application-only changes are insufficient.
 - No claim path, migration, schema, or production source changed.
+
+
+### Zero-minor Association claim contract refinement — 2026-11-09
+
+- Inspected the full 0072 claim-book schema: `source_amount_minor` is nullable and its CHECK permits canonical `'0'`; `source_minor_digits` is required but does not identify an immutable currency-definition release.
+- Migration 0075 verifies Association TAHAWY source ownership/amount/currency without requiring a minor row. Migration 0119 later requires a non-NULL source amount proven by a matching `association_pool_rewards` row; the application claim resolver also INNER JOINs that row.
+- Recorded a design-only alternative: explicit `'0'` may be accepted only with immutable exact cohort/pair proof of the TAHAWY source and zero-minor disposition; positive minor claims still require the exact positive minor reward. Database trigger and application resolver must change coherently after review.
+- NULL is not a shortcut, and no zero-value reward row, trigger, claim query, schema, or production source was changed.
