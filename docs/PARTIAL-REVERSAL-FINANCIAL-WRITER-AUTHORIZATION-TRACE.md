@@ -127,3 +127,15 @@ No new auth table, trigger, migration, reversal writer, or financial behavior wa
 - The inspected harness does not, by itself, prove populated pre-migration upgrade compatibility for a new future currency registry migration. That needs a populated legacy fixture migrated from a known historical checkpoint, plus assertions preserving old rows as unknown provenance.
 - The schema suite contains targeted `sqlite_master` trigger inspection for named guards, but the inspected test file does not provide a complete post-migration trigger inventory/report. Add an explicit enumeration and review of trigger names/SQL when the actual additive migration is proposed.
 - These harnesses were inspected statically only in this session; Bun was not run. No claim is made that the complete migration chain currently passes in this environment.
+
+
+## Database role/session schema cross-check — 2026-11-09
+
+A direct read of the foundational schema migration confirms the authorization boundary is not represented by a persisted financial-capability model:
+
+- Migration `0002_commerce_core.sql` defines `users.role` with only `customer`, `merchant`, and `supplier` values.
+- The `sessions` table stores a session identifier, user foreign key, expiry and creation timestamp. The inspected schema does not define a DB-verifiable authenticated-principal context, financial approver capability, delegated authority record, or independent audit capability.
+- This matches the application call path: the HTTP cookie is resolved by `currentUser(db)` in application code. A session row and a role string are persisted facts, but a direct SQL trigger cannot establish that the caller presenting a user ID/role was authenticated or authorized for this particular request.
+- The owner-approved policy's role separation therefore remains an application workflow requirement, not a capability model already enforced by the database. Any implementation must define a restricted server-only execution boundary or a database-verifiable assertion that cannot be forged through ordinary SQL; do not infer approval authority from `role='merchant'` or from possession of a session row.
+
+**Disposition:** schema/source static review only. No auth schema, role, capability, trigger, request endpoint, reversal writer or financial behavior changed; no tests were run.
