@@ -5152,3 +5152,15 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added the ordered design gate to `docs/ARCHITECTURE-EXECUTION-ORDER.md`. The owner outcome remains unselected among permanent source consumption, backing release without reopening, or a separately identified successor entitlement.
 - [x] CircleCI `ci/circleci: verify` reports **success** for design commit `15a24b97cb4bb1b51505ffc910d1668c085510b3`, architecture-order commit `91338b1d4731d89334d33bf35ad54bb98682b4cf`, and this execution-register update's parent/head `09a61b134086aa37e3ad7073e02d9be7e08da0b2`.
 - **Boundary:** documentation only. No schema, endpoint, UI, production D1, reserve/hold status, payout, wallet, TAHAWY issuance, FX, or Budget Surplus changed.
+
+
+## 2026-11-09 — Owner-approved TAHAWY V3 compensation destination policy (B)
+
+- [x] Recorded owner decision B: after a verified exact reversal, return backing to its exact original entitlement destination without reopening the original source claim.
+- [x] Defined separate source-specific destinations: cash reserve → original entitlement ledger/account; independent TAHAWY hold → original TAHAWY source pool.
+- [x] Defined cashless behavior: release only its independent TAHAWY hold; never create or modify a cash reserve.
+- [x] Preserved permanent source-claim uniqueness; released backing does not create a second claim or successor entitlement.
+- [x] Prohibited wallet credit, payout, TAHAWY issuance, FX, project-share/merchant-payable transfer, and Budget Surplus posting.
+- [x] Added ordered design dependencies for independent authorization, snapshot-bound approval, append-only disposition evidence, atomicity/recovery, conservation, and authenticated Worker/D1 acceptance tests.
+- [ ] Detailed schema/API/permission design and acceptance tests remain to be completed before implementation.
+- **Verification:** documentation decision only. No code, migration, production D1, reserve/hold status, wallet, payout, issuance, or balance changed. CI for the resulting documentation commits must be checked at their exact heads.
