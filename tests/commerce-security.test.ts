@@ -459,6 +459,21 @@ test("fulfillment does not create individual referral entitlements without verif
   expect(handler).toContain("const componentAccrualStatements = [");
 });
 
+test("stockout referral authenticates on the same first-primary session used for route writes", () => {
+  const start = api.indexOf("export const createStockoutReferral");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const sessionLookup = handler.indexOf("const actor = await currentUser(db)");
+  const merchantGate = handler.indexOf('if (!actor || actor.role !== "merchant")');
+  const routeRead = handler.indexOf("const readExistingRoute = () => db.prepare(");
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(sessionLookup).toBeGreaterThan(dbSession);
+  expect(merchantGate).toBeGreaterThan(sessionLookup);
+  expect(routeRead).toBeGreaterThan(merchantGate);
+  expect(handler).not.toContain("const actor = await currentUser();");
+});
+
 test("stockout referral replay requires notifications for both distinct merchants", () => {
   const start = api.indexOf("export const createStockoutReferral");
   const end = api.indexOf("export const listStockoutReferralCandidates", start + 1);
