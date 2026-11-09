@@ -5607,3 +5607,10 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - Confirmed the prototype invents source consumption/pending and currency precision/release columns plus a partial-reversal table/triggers that do not exist in production. It does not run the production settlement writer, production reclassification triggers, authenticated Worker boundary, or D1 first-primary readback.
 - Classified it as disposable SQL design evidence only, not production integration proof. Source-time currency-definition provenance remains absent from the current reserve schema.
 - Documentation only; no migration, runtime writer, endpoint, financial status, payout, reserve release, deployment, or merge changed.
+
+
+### TAHAWY aggregation reversal contract traced — 2026-11-09
+
+- Reviewed migrations 0072, 0075, 0079, 0080, 0116, 0119, and 0152. The aggregation book allows one immutable reversal per claim, linked by `compensates_entry_id`, and requires exact full-field/full-amount equality with the original claim.
+- Confirmed this is full-claim compensation only, not multiple partial reversals or a remaining-balance ledger, and does not reverse the underlying referral/Association earning. Association's paired projection guard in 0157 remains independently required.
+- Recorded the boundary and future design requirements in `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. No migration, writer, source status, payout, or financial behavior changed.
