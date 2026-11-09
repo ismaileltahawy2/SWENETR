@@ -4766,3 +4766,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Found and corrected a design conflict: the earlier instruction to make product precision immutable after a product has orders would block approved prospective product edits. Product listing tuple remains current/editable; each order captures an immutable tuple, and subsequent edits never rewrite historical orders or descendants. Legacy products with unknown precision fail closed for new precision-dependent orders until separately revalidated through a prospective edit.
 - Reviewed migration 0098: it drops/recreates the commercial order snapshot trigger introduced by 0062. Future tuple protection must extend the effective final trigger (or add a conjunctive guard) while preserving its narrow commission-basis initialization exception. Allocation tuple immutability must be covered by the effective 0034/0035 guards.
 - Documentation correction only; no schema or writer changes.
+
+
+### Cross-document precision vocabulary / product edit consistency sweep
+
+- Scanned the registry plan, migration contract, snapshot contract, writer inventory, P0 schema-to-UI inventory and architecture execution order for stale field names and product immutability language.
+- Standardized the proposed persisted release FK as `currency_definition_release_id` alongside `currency_minor_digits`; older `currency_definition_version` occurrences are conceptual draft language and must be normalized before schema work.
+- Corrected P0 schema/UI and architecture docs: product listing tuple is prospectively editable; order tuple and all financial descendants are immutable. A legacy product with unknown provenance cannot create a new precision-dependent order until a reviewed prospective edit/revalidation establishes a verified tuple.
+- Documented migration 0098 as the effective final order commercial-snapshot trigger definition to extend, preserving its narrow commission-basis initialization exception; allocation tuple immutability must extend effective 0034/0035 controls.
+- Documentation consistency pass only. No schema, code, test, product/order record or financial state changed.
