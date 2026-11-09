@@ -4710,3 +4710,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed reserve currency/precision is inherited through allocation identity, and the reserve-balance object remains a derived SQL view. Settlement/reclassification guards validate currency/order/allocation context but do not yet prove release identity.
 - Added the required release-aware claim/reversal, Association pair/cap, reserve-view inheritance, and legacy-unknown acceptance cases to `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Static source review/documentation only. No tests executed or modified; no production code, schema, migration, financial rows, payout or deployment changed.
+
+
+### TAHAWY aggregation release-key implementation gap
+
+- Inspected the actual aggregation helper and production migrations 0072, 0074 and 0079, beyond the test fixtures.
+- Confirmed helper grouping currently keys only on currency code + minor exponent, so same-code/same-exponent distinct registry releases would be combined. Migration 0072's immutable claim/reversal equality likewise omits release identity; migration 0074's FX snapshot consistency omits currency-definition releases.
+- Recorded the additive migration constraint: preserve historical unknown release provenance without allowing new production claims to omit verified release identity; include release identity in grouping, ordering, claim/reversal equality, and FX snapshot/retry consistency. Preserve all existing beneficiary, amount, currency, exponent, source, FX and terminal-state predicates.
+- Documented unresolved registry key/effective interval and legacy unknown-claim policy choices; no implementation until provenance/legal and financial-policy gates are resolved.
+- Static source/migration inspection and docs only. No tests executed, no schema/code changes, no financial mutation.
