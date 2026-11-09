@@ -2659,3 +2659,48 @@ The current source and migration reads confirm the precision-provenance gap at e
 The pure `validatePartialLedgerReversal` helper expects a `currencyDefinitionVersion` string, but the reviewed product→order→commission→TAHAWY production writer chain does not persist or propagate an approved release identity. The helper is not evidence that production source rows can satisfy this contract. Do not substitute the currency code, current runtime digits, `Intl` output, or an unapproved synthetic version for an immutable release ID.
 
 No schema or application change is authorized by this inventory. Before a production writer can be designed, the project needs a reviewed, licensable currency-definition source artifact and explicit approval of a versioned release identity; then a migration plan must preserve legacy rows as provenance-unknown and propagate the tuple `(currency, minor_digits, currency_definition_release_id)` from source creation into every descendant. Existing historical values must not be rewritten or inferred from current EGP settings.
+
+
+## 2026-11-09 — exact financial descendant schema and lineage matrix
+
+**Inspected head:** `661919e11280c526847d0722115aab8e78e9b4e9`. Static inspection of migrations `0002`, `0005`, `0063`, `0064`, `0068`, `0069`, `0071`, `0072`, `0122`, `0148`, and `0150`, plus guards `0032`, `0042`, `0062`, `0151`, and `0156`.
+
+### Root lineage
+
+| Record | Persisted money/precision facts | Parent relationship | Provenance conclusion |
+|---|---|---|---|
+| `products` | `price_minor`, `currency` | Product/listing root | No `minor_digits` or currency-definition release. Current product writer remains EGP + hard-coded 2 digits. |
+| `orders` | `unit_price_minor`, `total_minor`, `commission_basis_minor`, `currency` | Product + seller/fulfillment snapshot | Migration 0062 freezes commercial snapshot facts, including currency, but does not freeze precision exponent or definition release. |
+| `commission_allocations` | `gross_minor`, `commission_minor`, component minor amounts, `currency`; later rate bps/version | One allocation per order | It is the immediate monetary parent for commission descendants, but has no precision tuple. Commission rate version from 0151 is an independent policy dimension, not currency provenance. |
+
+### Financial descendants and evidence-only children
+
+| Table | Amount/currency schema | Monetary role and required lineage |
+|---|---|---|
+| `association_pool_rewards` | `amount_minor`, `currency` | Minor-unit Association beneficiary entitlement; must inherit exact allocation tuple. Existing pool-cap and allocation/currency guards remain. |
+| `commission_reserves` | `amount_minor`; **no currency column** | Held amount is scoped by `allocation_id`; currency must be resolved only through that exact allocation. Do not add or infer an independent currency fact that can diverge from its parent. |
+| `budget_surplus_entries` | `amount_minor`, `currency` | Separate surplus destination, tied to allocation; must match the allocation's complete tuple and preserve its own reason/bucket identity. |
+| `referral_tree_rewards` | `amount_minor`, `currency`, plus `amount_tahawy` added by 0071 | Aggregate beneficiary entitlement and only financial target for its multiple path-contribution evidence rows; inherit allocation/order precision tuple. |
+| `transaction_referral_rewards` | `amount_minor`, `currency` | Aggregate merchant beneficiary entitlement; route participant rows are evidence only, not separate monetary destinations. |
+| `commission_referral_settlements` | `currency`; settlement header, no amount column | Must match allocation and order tuple; it authorizes/reconciles a settlement batch but is not itself a beneficiary amount. |
+| `commission_reserve_reclassifications` | `amount_minor`, `currency` | Append-only reserve-to-destination evidence; must match allocation and settlement tuple, and exact destination amount. |
+| `referral_tree_reward_path_contributions` | `amount_minor`, `currency` | Monetary attribution evidence whose aggregate must reconcile to its single `referral_tree_rewards` parent. Not a second payout or independent reversal root. |
+| `transaction_referral_reward_route_participants` | No amount or currency | Role/hop attribution only. Keep linked to reward/settlement/allocation; do not manufacture an amount or precision column. |
+| `commission_component_accruals` | `amount_tahawy` exact digit string, `currency` | Component-level TAHAWY accrual anchor; preserve exact string arithmetic and inherit source currency definition from allocation. Not a beneficiary payout row. |
+| `association_reward_tahawy` | `amount_tahawy` exact digit string, `currency` | TAHAWY side of paired Association entitlement; must remain atomically paired with `association_pool_rewards` and use same source tuple. |
+| `budget_surplus_tahawy_entries` | `amount_tahawy` exact digit string, `currency` | Separate TAHAWY surplus destination; retain exact string semantics and source allocation lineage. |
+| `tahawy_aggregation_book_entries` | `amount_tahawy`, optional `source_amount_minor`, `source_currency`, `source_minor_digits`, optional FX snapshot context | Claim/reversal fact; currently records claim-time runtime digits but no definition-release ID. Must copy the tuple from the original eligible source, not independently resolve it. |
+| `exchange_rate_snapshots` / `currency_conversions` | Rate pair and conversion amounts; conversion stores source/target digits | Rate/conversion evidence; both currency-definition releases must be bound to the exact snapshot/conversion. Existing rule/idempotency/settlement guards remain. |
+| `gold_reference_price_snapshots` / `gold_reference_conversions` | Gold price snapshot stores currency + minor digits; conversion binds source/target snapshots | Both price snapshots need release identity; conversion inherits and validates each side through its exact snapshot. |
+
+### Cross-table invariants and migration design consequences
+
+1. Product → order → allocation is the authoritative lineage. The tuple `(currency, minor_digits, currency_definition_release_id)` must be captured at product/listing creation for new products, copied to the order's immutable commercial snapshot, and copied to the allocation. If product currency policy later changes, existing product/order snapshots must not be rewritten; future order behavior must be explicitly defined without altering historical facts.
+2. Every monetary descendant with its own currency field must match the exact parent allocation tuple. `commission_reserves` is the exception: it has no currency field and must inherit through `allocation_id`; adding duplicate currency/precision facts there is not required unless a separately justified read/query contract demands it.
+3. Multi-parent records must prove both links, not just a currency string: settlement header and reserve reclassification must match allocation + order + reserve; path contributions must match aggregate reward + settlement + allocation; TAHAWY Association rows must match both paired ledgers; FX/gold conversion rows must match their exact immutable source/target snapshots.
+4. Amount-free route-role evidence and non-monetary attribution records should not receive synthetic precision columns. Their required control is an immutable FK/identity link to the monetary parent and its snapshot.
+5. Exact-string TAHAWY values must remain TEXT and be processed with BigInt/exact arithmetic in application code. Do not use SQLite `SUM` on TAHAWY strings or JavaScript `Number` for arbitrary-precision balances.
+6. Existing source and child rows with missing precision-release provenance remain `unknown`. No EGP/two-digit or current Intl-derived backfill is permitted. New writes must fail closed until an approved release is provisioned and the exact tuple can be captured.
+7. Preserve the existing order snapshot immutability (`0062`), Association pool conservation (`0032`), allocation/currency consistency (`0042`), reserve settlement caps and destination checks (`0122`), path-to-aggregate conservation (`0148`), commission rate snapshot (`0151`), and terminal source fail-closed guards (`0156`/`0157`). Precision provenance is additive; it must not weaken or replace these controls.
+
+**Disposition:** schema/guard inventory only. This entry clarifies the reserve's inherited currency lineage and separates aggregate monetary entitlements from attribution-only route evidence. No schema, migration, writer, read model, registry data, ledger, financial balance, test, payout, reversal, deployment, or merge was changed.
