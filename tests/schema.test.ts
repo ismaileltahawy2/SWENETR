@@ -8,10 +8,10 @@ const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
-// This suite intentionally omits the 0133/0134 rate rebuild and restatement-preview migrations.
-// Its 100bp / 50-40-10 fixtures are legacy-schema compatibility data only, never active policy.
+// This suite intentionally stays on the pre-0133 schema. Its 100bp / 50-40-10
+// fixtures are legacy compatibility data, so later migrations must not be applied.
 const migrations = migrationNames
-  .filter((name) => name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")
+  .filter((name) => name < "0133_versioned_commission_rate_rebuild.sql")
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
