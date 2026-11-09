@@ -5584,3 +5584,10 @@ A fresh GitHub combined-status read for the then-current PR #72 head `c367dc5941
 - EGP source row is EGP / numeric 818 / minor unit 2 / non-fund. `N.A.` is preserved as distinct from exponent 0; repeated alpha codes across territories are not treated as separate currency definitions.
 - Direct SIX XML retrieval failed in this environment, so the uploaded-file hash is not claimed as a verified official-origin checksum/signature. Commercial reuse, internal registry release provisioning/activation, and all production writer/schema changes remain gated.
 - Documentation commit: `a5c63c715d8019056e28a526a39f1c69f5f8397d`. No runtime, schema, migration, test, currency registry, FX, payout, or financial state changed; no local test execution is claimed.
+
+
+### EGP currency precision regression coverage — 2026-11-09
+
+Added two focused assertions to `tests/currency-minor-units.test.ts`: (1) EGP resolves to 2 minor digits through the existing runtime-backed resolver, matching the inspected SIX List One EGP row; (2) the literal `N.A.` is rejected as a malformed currency code rather than being interpreted as a zero-digit currency. Existing USD/JPY/KWD and malformed/unsupported cases remain intact.
+
+Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no registry, source resolver, product/order writer, migration, or financial behavior changed. Tests were not run locally. At the immediate post-commit PR check, the PR head matched this SHA and the combined-status response contained no status entries yet; exact-head CI is therefore unverified/pending, not passed.
