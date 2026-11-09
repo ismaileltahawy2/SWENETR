@@ -111,9 +111,9 @@ export async function prepareReferralV3FulfillmentSettlement(
       orderId,
       merchantId: evidence.merchantId,
       customerId,
-      verticalMerchant: snapshot.evidence.vertical_merchant,
-      verticalCustomer: snapshot.evidence.vertical_customer,
-      horizontalMerchant: snapshot.evidence.horizontal_merchant,
+      verticalMerchant: snapshot.evidence.verticalMerchant,
+      verticalCustomer: snapshot.evidence.verticalCustomer,
+      horizontalMerchant: snapshot.evidence.horizontalMerchant,
     };
     const verticalMerchantRecipients = evidence.verticalMerchant.beneficiaryIdsRootToLeaf
       .map((id, depthFromRoot) => ({ id, depthFromRoot }));
