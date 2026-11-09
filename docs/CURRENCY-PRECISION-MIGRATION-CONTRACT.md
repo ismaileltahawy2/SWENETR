@@ -617,3 +617,8 @@ A user-supplied XML snapshot was parsed and byte-hashed; metadata and counts are
 ### Candidate source chain corroboration
 
 The exact user-supplied List One bytes match the `unitsml/iso4217` mirror's `raw/list-one.xml` Git blob SHA-1. Its fetch script points to the official SIX List One XML download path, and SIX's official page confirms its Maintenance Agency role and publishes the XML link. Record this as independent byte-level corroboration, not a SIX signature/direct retrieval or dataset licence. Use for internal fixture validation; keep production activation and full dataset redistribution gated on legal review.
+
+
+### Immutable release governance event model — proposed
+
+The detailed design is in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. Core contract: immutable release + per-currency rows; append-only purpose-scoped governance events; new product/edit requires active approved release; existing listing checks its pinned release and effective suspension only; supersession alone does not block; suspension blocks future orders only; history remains immutable. All order tuple/eligibility checks occur on the same first-primary session and inside the stock CAS/insert batch. Explicit actor, capability, reason, evidence and replay checks are mandatory. Design only; no schema/code migration authorized.
