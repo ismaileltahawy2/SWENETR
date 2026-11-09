@@ -964,3 +964,12 @@ A read-only schema review of migrations 0177, 0179, and 0180 identified an impor
 
 **Next design dependency:** inspect the complete V3 reserve-balance projection and any existing beneficiary cash-entitlement destination before selecting exact tables/columns. If no compatible destination ledger exists, specify a dedicated append-only return ledger and its balance projection. The compensation case, per-instrument return legs, approval snapshot/hash, and accounting projection must be designed before migration/API work.
 
+
+
+## 2026-11-09 — TAHAWY V3 compensation return-ledger specification
+
+The detailed design is recorded in docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md. It resolves the accounting granularity: a reversed aggregation claim refers to one beneficiary reward line, while the cash reserve is settlement-level and the TAHAWY hold is allocation-level. Therefore a return must be line-specific, not a release of the aggregate reserve/hold.
+
+The proposed return journal records a cash-entitlement leg only for cash-backed lines (exact line amount_minor) and a TAHAWY source-pool leg for the exact vertical/horizontal mechanism (exact line amount_tahawy). Cashless lines create only the TAHAWY leg and must never create/touch commission_reserves. The original claim/source identity remains consumed. Existing reserve and hold rows remain immutable historical evidence; a V3-specific balance projection must show returned versus still-backed amounts without unlocking other lines.
+
+The generic reserve reclassification path has not been proven compatible with V3 settlement identifiers and destination rules. Do not reuse it or modify reserve/hold triggers by inference. The next design task is to inspect and reconcile all V3 settlement-line totals and define the original cash-entitlement and TAHAWY pool destination identities. No schema/API implementation or financial movement is authorized yet.
