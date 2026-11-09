@@ -18,6 +18,19 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
+test("order placement resolves the authenticated session on the same first-primary database session", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const actorRead = handler.indexOf("const actor = await currentUser(db)");
+  const productRead = handler.indexOf('db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products');
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(actorRead).toBeGreaterThan(dbSession);
+  expect(productRead).toBeGreaterThan(actorRead);
+  expect(handler).not.toContain("const actor = await currentUser();");
+});
+
 test("order placement rejects unsafe stored prices and multiplication overflow", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const ", start + 1);
