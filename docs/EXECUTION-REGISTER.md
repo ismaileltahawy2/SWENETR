@@ -5546,3 +5546,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Reviewed 0119: a new Association TAHAWY aggregation claim requires an exact matching minor-unit reward. A TAHAWY-only legacy reward cannot be newly claimed under this contract; an existing historical claim, if present, must be preserved.
 - Existing 0078 fixture covers a populated dual projection and claim, not one-sided legacy projections. The design now specifies separate minor-only and TAHAWY-only historical preservation fixtures, including a pre-existing claim case only where the migration order permits it.
 - No synthetic counterpart, inferred pair, backfill, claim repair, status rewrite, schema/writer change, payout, or release was made.
+
+
+### Association one-sided historical fixture seed-point audit — 2026-11-09
+
+- Re-read migrations 0039, 0075, 0079, 0119, 0157, 0158, and 0159 on the exact active PR branch.
+- Confirmed 0039/0157 block terminal transitions, not held-row insertion without an opposite projection; 0158 validates each new projection independently and does not require a counterpart; 0159 adds exact pool-cap arithmetic without pairing semantics.
+- Confirmed a future-migration legacy minor-only or TAHAWY-only fixture can be seeded after the current 0159 tail if its own context and cap guards pass. The TAHAWY-only no-claim case must not receive a new aggregation claim after 0119.
+- Confirmed the separate legacy claimed-TAHAWY-only case, if retained, must be seeded after 0075 and before 0119 so the existing claim is preserved as historical data; 0119 applies to new claim inserts and does not backfill or repair existing claims. This does not make the legacy source newly claimable.
+- Updated the fixture plan and architecture execution order with the exact seed-phase distinction. No test, runtime source, migration, schema, claim query, writer, financial record, payout, release, deployment, or merge changed. Static review only; no local Bun run is claimed.
