@@ -695,3 +695,10 @@ The storefront and merchant dashboard currently divide minor amounts by 100 and 
 ### P0-A reversal-validator contract alignment — 2026-11-09
 
 The pure partial-reversal validator currently calls its provenance field `currencyDefinitionVersion`; the canonical persisted design vocabulary is `currency_definition_release_id`. Align the future API/persistence contract to the immutable release ID and do not create parallel version/release columns. The pure validator is not production provenance evidence.
+
+
+### P0-A API, test, and implementation-gate reconciliation — 2026-11-09
+
+The shared product/order API types and read queries currently expose amounts and currency without precision/release fields. TAHAWY aggregation status groups by currency and digits but not release. TAHAWY claim and reporting conversion writers resolve digits from current runtime Intl metadata; FX conversion persistence stores digits and conversion-rule version but no source/target registry release identity. Existing tests cover 0/2/3-digit examples, conversion idempotency and synthetic reversal provenance, but do not prove immutable registry release pinning. The partial-reversal SQLite prototype uses `currency_definition_version`, not the canonical `currency_definition_release_id`.
+
+The currency inventory now defines P0-A1 through P0-A8 gates: registry source/release; product tuple/edit; order snapshot/replay; descendant inheritance; FX release identity; TAHAWY source/grouping; API/read-model formatting; reversal vocabulary alignment. Do not start schema/writer changes before P0-A1 establishes a reviewed authoritative registry and release artifact. This remains documentation-only; no tests were executed and no currency or financial records were changed.
