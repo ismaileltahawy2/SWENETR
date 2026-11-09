@@ -5484,3 +5484,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Confirmed the fulfillment sentinel and fulfilled-order replay readback validate the Association minor-unit pool and four component snapshots, but do not enforce the TAHAWY beneficiary + surplus + held conservation identity.
 - This is a static persistence-contract gap, not evidence of an observed discrepancy. The design contract was expanded with this exact source/destination distinction. No production source, schema, migration, ledger, payout, reserve release, deployment, or merge changed.
 - Exact-head CI status for the current documentation commit before this register append was success; PR #72 remains open Draft.
+
+
+### Association historical pairing fixture review — 2026-11-09
+
+- Reviewed `tests/migration-historical-backfill.test.ts` and confirmed the existing 0078 fixture seeds a historical minor reward (`1`), TAHAWY reward (`400`) for the same allocation/beneficiary/product, and an existing TAHAWY claim before applying the remaining migration tail. It verifies preservation, immutable claim facts, duplicate-claim rejection, and the paired-reversal gate.
+- Confirmed the harness uses in-memory Bun SQLite with foreign keys enabled and applies full migration filenames in lexical order. It is a historical SQLite fixture, not a Worker/D1 or concurrency test.
+- The baseline does not cover one-sided legacy minor-only / TAHAWY-only rows or a pre-existing TAHAWY surplus entry, and it does not contain future cohort/pair tables. It must remain intact; no historical pairing/cohort backfill may be inferred from partial matching facts.
+- Added `docs/ASSOCIATION-HISTORICAL-PAIRING-FIXTURE-PLAN.md` describing the additive legacy-divergence fixture and separate fresh post-migration pair/cohort fixture. This is a test-design plan only.
+- No test, runtime source, schema, migration, claim, ledger, payout, reserve release, deployment, or merge changed. No local Bun execution is claimed.
