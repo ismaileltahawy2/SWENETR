@@ -4783,3 +4783,9 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Reordered the gate explicitly: byte-preserving official source evidence and legal-use review → immutable registry proposal → explicit owner approval/activation → coordinated product/order/allocation/descendant/read-model migration. No release ID may be assigned before those gates.
 - Canonical persisted tuple remains `currency_minor_digits` + `currency_definition_release_id`; older version-field names are superseded draft terminology.
 - Documentation-only correction; no runtime, schema, seed, financial row or activation changed.
+
+
+### Migration history refreshed at exact PR head
+
+- Recursive tree at PR #72 head `62c4fe1d0b2f161f3de7537e55ca8528f7a46802` confirms 161 numbered SQL migrations through 0157, with the same six duplicate prefixes (0116, 0117, 0118, 0119, 0122, 0123). No migration file was added in this documentation pass.
+- Refreshed `MIGRATION-HISTORY-INVENTORY-RECONCILIATION.md`; no migration was applied and no test command was run.
