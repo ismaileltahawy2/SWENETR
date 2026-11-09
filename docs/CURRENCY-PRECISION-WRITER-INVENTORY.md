@@ -2780,3 +2780,25 @@ Inspected `tests/tahawy-aggregation-book.test.ts`, `tests/tahawy-claim-source-co
 5. Legacy rows lacking release provenance remain explicitly unknown; no current-runtime fallback or synthetic `minor_digits` column on legacy reward tables.
 
 **Disposition:** static source inspection and documentation only. No tests run or changed, no migrations or production writers changed, and no financial state modified.
+
+
+## 2026-11-09 — Historical migration and TAHAWY aggregation edge-case audit
+
+Reviewed `tests/migration-historical-backfill.test.ts`, `tests/tahawy-currency-context-reversals.test.ts`, `tests/tahawy-aggregation-context-integrity.test.ts`, and `tests/tahawy-claim-source-context.integration.test.ts` against the migration chain.
+
+### What existing tests actually establish
+
+- `migration-historical-backfill.test.ts` runs migrations incrementally against pre-existing rows. Migration 0064 preserves the legacy aggregate referral share and leaves v2 component splits at zero/null rather than inventing historical subcomponents. Migration 0071 adds `referral_tree_rewards.amount_tahawy` with compatibility value `'0'` while preserving the historical minor entitlement and evidence fields; it does not establish historical TAHAWY value or currency precision provenance. These tests are useful precedent for explicit unknown/compatibility states, not a license to reinterpret `'0'` as a proven historical conversion.
+- `tahawy-aggregation-context-integrity.test.ts` applies the full migration chain and tests source beneficiary ownership, exact source minor amount/currency, fulfilled order, source family, held/terminal status, FX snapshot existence and exact reversal matching for minor digits. It has no release identity field or same-code/same-exponent/different-release case.
+- `tahawy-claim-source-context.integration.test.ts` applies selected production migrations to a focused source fixture schema. It covers both Referral Tree and Association claim source context, including null/mismatched source minor amount, currency, beneficiary, order state and terminal transitions. It does not prove the entire production schema or source-release provenance because several source tables are intentionally focused fixture definitions.
+- `tahawy-currency-context-reversals.test.ts` is a pure helper test: it separates currency and exponent contexts but not release identity. Extend the aggregation grouping key and test contract with release identity when the schema/payload migration is approved; preserve compatibility for explicitly unknown historical release values without merging them with a known release.
+
+### Migration acceptance constraints refined
+
+1. A compatibility `'0'` added to a legacy TAHAWY column is a migration sentinel/default, not evidence that the historical economic entitlement was zero or converted at a known precision. Preserve the original minor entitlement and label the TAHAWY provenance as unknown where appropriate.
+2. Historical aggregate commission rows whose v2 subcomponents remain null/zero must not be split retrospectively using current policy percentages.
+3. New claims must copy an immutable release identity from the source allocation/entitlement; historical claims with no such identity remain unknown and must not be made eligible for release-dependent compensation by substituting current Intl metadata.
+4. Aggregation must distinguish known release A, known release B and unknown legacy context even when currency code and exponent happen to match.
+5. Existing exact reversal, beneficiary ownership, order fulfillment, held-source, source-family and FX snapshot guards remain conjunctive predicates; adding release checks must not replace or weaken them.
+
+**Disposition:** migration/test source inspection and documentation only. No tests executed or changed; no schema or production code changed.
