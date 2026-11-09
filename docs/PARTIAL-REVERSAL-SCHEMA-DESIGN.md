@@ -1268,3 +1268,14 @@ A surplus row must not be reclassified as a beneficiary entitlement, used to inc
 For any beneficiary-level TAHAWY reversal, the design must bind the original immutable beneficiary entitlement, its exact source-family identity and amount, its associated minor-unit amount where applicable, source currency precision and immutable registry release, allocation/component parent, all child evidence, and the relevant reserve/destination entries. The transaction must append an actor-authorized compensation fact, enforce the cumulative cap under serialization, and reconcile the post-write state across both TAHAWY and minor-unit domains where they are paired. A component-pool snapshot is a ceiling, not a substitute for that beneficiary-level source contract.
 
 No production code, migration, payout, terminal transition, or financial row was changed by this review.
+
+
+### Clarification from the legacy-bridge SQLite prototype tests
+
+The exact-branch test `tests/tahawy-partial-compensation-legacy-bridge.test.ts` applies the real 0072, 0079, and 0157 migrations to an in-memory fixture, then adds test-only bridge SQL. It is not a production migration or writer.
+
+The prototype demonstrates that a claimed Referral Tree reward can remain held through partial compensation rows and that only an exact cumulative total equal to the claim can satisfy the prototype's replacement 0079 terminal guard. It also tests that legacy full reversal and partial rows cannot be mixed, over-cap appends fail, and same-key exact replay does not consume capacity twice.
+
+Critically, the Association test deliberately keeps the real 0157 paired-projection freeze active. Even after the Association TAHAWY claim's partial rows sum to its exact full amount, the Association TAHAWY reward remains held because no paired minor-unit/TAHAWY compensation writer exists. This is affirmative evidence that the bridge does not complete Association reversal and must not be described as doing so.
+
+The prototype still omits authenticated actor/capability authorization, immutable currency-definition release provenance from the real source reward, production API/readback integration, and a production migration. Its SQLite fixtures do not add missing production columns or prove hosted D1 concurrency/performance. Its results are test-design evidence only and do not authorize rollout.
