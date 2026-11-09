@@ -267,6 +267,107 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
     expect(db.query(
       "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_facts_immutable'",
     ).get()).toEqual({ count: 1 });
+
+    // Exercise the current claim/reversal contract against a new held source
+    // on the migrated schema, without converting or paying any value.
+    insertUser(db, "claimable-referral-beneficiary", "merchant");
+    insertUser(db, "claimable-referral-child", "customer");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-referral-order'").run();
+    db.query(`
+      INSERT INTO referral_tree_rewards
+        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,amount_tahawy)
+      VALUES
+        ('claimable-referral-reward','legacy-referral-allocation','legacy-referral-order',
+         'claimable-referral-beneficiary','claimable-referral-child',1,1,'EGP',
+         'commission-split-v2-50-20-20-10',
+         '{"path":["claimable-referral-beneficiary","claimable-referral-child"]}',
+         '{"source":"migration-tail-claim-contract-fixture"}','held','1')
+    `).run();
+
+    const claim = {
+      id: "claimable-referral-claim",
+      account_user_id: "claimable-referral-beneficiary",
+      entry_kind: "claim",
+      route_choice: "swenetr_threshold",
+      source_entitlement_type: "referral_tree_reward",
+      source_entitlement_id: "claimable-referral-reward",
+      amount_tahawy: "1",
+      source_amount_minor: "1",
+      source_currency: "EGP",
+      source_minor_digits: 2,
+      choice_confirmed_at: "2026-11-09T17:00:00.000Z",
+      choice_policy_version: "migration-tail-fixture-v1",
+      idempotency_key: "claimable-referral-claim-key",
+    };
+    const insertAggregationEntry = (entry: typeof claim & {
+      entry_kind: "claim" | "reversal";
+      id: string;
+      idempotency_key: string;
+      compensates_entry_id?: string;
+      amount_tahawy: string;
+    }) => db.query(`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+         source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+         source_minor_digits,choice_confirmed_at,choice_policy_version,
+         idempotency_key,compensates_entry_id)
+      VALUES
+        (@id,@account_user_id,@entry_kind,@route_choice,@source_entitlement_type,
+         @source_entitlement_id,@amount_tahawy,@source_amount_minor,@source_currency,
+         @source_minor_digits,@choice_confirmed_at,@choice_policy_version,
+         @idempotency_key,@compensates_entry_id)
+    `).run(entry);
+
+    insertAggregationEntry(claim);
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status='cancelled' WHERE id='claimable-referral-reward'",
+    ).run()).toThrow("TAHAWY aggregation claim requires a compensating reversal");
+
+    expect(() => insertAggregationEntry({
+      ...claim,
+      id: "claimable-referral-bad-reversal",
+      entry_kind: "reversal",
+      amount_tahawy: "2",
+      idempotency_key: "claimable-referral-bad-reversal-key",
+      compensates_entry_id: claim.id,
+    })).toThrow("TAHAWY aggregation reversal must exactly compensate its original claim");
+
+    insertAggregationEntry({
+      ...claim,
+      id: "claimable-referral-reversal",
+      entry_kind: "reversal",
+      idempotency_key: "claimable-referral-reversal-key",
+      compensates_entry_id: claim.id,
+    });
+
+    db.query(
+      "UPDATE referral_tree_rewards SET status='cancelled' WHERE id='claimable-referral-reward'",
+    ).run();
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id='claimable-referral-reward'",
+    ).get()).toEqual({ status: "cancelled" });
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status='held' WHERE id='claimable-referral-reward'",
+    ).run()).toThrow("terminal status is immutable");
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET amount_tahawy='2' WHERE id='claimable-referral-claim'",
+    ).run()).toThrow("TAHAWY aggregation book entries are immutable");
+    expect(() => db.query(
+      "DELETE FROM tahawy_aggregation_book_entries WHERE id='claimable-referral-claim'",
+    ).run()).toThrow("TAHAWY aggregation book entries cannot be deleted");
+
+    expect(db.query(`
+      SELECT entry_kind,amount_tahawy,source_amount_minor,source_currency,source_minor_digits
+      FROM tahawy_aggregation_book_entries
+      WHERE source_entitlement_id='claimable-referral-reward'
+      ORDER BY entry_kind
+    `).all()).toEqual([
+      { entry_kind: "claim", amount_tahawy: "1", source_amount_minor: "1", source_currency: "EGP", source_minor_digits: 2 },
+      { entry_kind: "reversal", amount_tahawy: "1", source_amount_minor: "1", source_currency: "EGP", source_minor_digits: 2 },
+    ]);
   } finally {
     db.close();
   }
