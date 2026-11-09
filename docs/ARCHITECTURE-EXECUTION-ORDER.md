@@ -733,3 +733,8 @@ Gold-reference snapshots already persist `minor_digits` and conversions link bot
 ### Owner decision gate: superseded release and existing listing eligibility
 
 A policy proposal was added to `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing verified listings remain orderable against their pinned prior release until an explicit owner-controlled suspension; new products/edits select the active release; legacy unknown-provenance listings remain fail-closed until prospective revalidation; historical orders/descendants retain their original tuple. This is a proposal only and does not activate currencies or authorize backfill. Owner confirmation is required before implementing release eligibility guards.
+
+
+### Owner-approved P0-A release lifecycle policy — 2026-11-09
+
+The owner approved the superseded-release policy recorded in `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing verified listings remain eligible against their pinned release after newer release activation; supersession is not a suspension; explicit owner-controlled suspension is required to stop new orders against that release; new products/prospective edits select the active release; unknown legacy provenance remains fail-closed; historical orders/descendants remain pinned. Implementation must carry the explicit suspension actor/reason/effective-time evidence and must not introduce a global active-release check that invalidates old listings.
