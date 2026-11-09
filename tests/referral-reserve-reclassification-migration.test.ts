@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -12,7 +13,7 @@ function createDatabase() {
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(migration))();
+    if (migration.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, migration);
   }
   return db;
 }
