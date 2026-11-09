@@ -872,3 +872,12 @@ A source-level review of migrations 0071, 0148, and 0150 confirms that the two r
 Consequently, do not build a generic path-level partial reversal writer for either family. Referral Tree requires an owner-approved exact rule linking minor-unit path compensation to TAHAWY disposition (or an explicit policy to hold the TAHAWY aggregate pending separate reconciliation). Transaction Referral requires an owner-approved monetary attribution rule per route hop/role, or must remain aggregate-reversal-only. Until then, the exact generic BigInt validator remains a validation primitive only; it is not connected to either writer and cannot authorize a ledger mutation.
 
 This is a confirmed schema granularity gap, not evidence of a missing or mispaid historical amount. No new amount allocation, compensation row, payout, or status transition was created.
+
+
+## Remaining exact-TAHAWY ledger REPLACE hardening — 2026-11-09
+
+Review of migration 0164's broad financial-ledger guard inventory found two append-only exact-TAHAWY tables not covered by its guards: `commission_component_accruals` and `budget_surplus_tahawy_entries`. Both already reject UPDATE/DELETE, but their unique allocation/component identities could still be targeted by SQLite `INSERT OR REPLACE` when recursive triggers are disabled.
+
+Migration `0165_tahawy_component_and_surplus_no_replace.sql` adds pre-insert conflict guards for row ID, idempotency key, and the respective natural identity (allocation/component; allocation/component/reason). A migration-chain regression disables recursive triggers, attempts replacement by both new and existing IDs for each table, and verifies the original exact amount and idempotency identity remain unchanged.
+
+This closes the two uncovered exact-TAHAWY REPLACE paths identified in the current inventory. It does not activate any TAHAWY issuance, surplus disposition, claim, payout, or compensation behavior. Tests await exact-head CI; no local Bun execution is claimed.
