@@ -4789,3 +4789,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 - Recursive tree at PR #72 head `62c4fe1d0b2f161f3de7537e55ca8528f7a46802` confirms 161 numbered SQL migrations through 0157, with the same six duplicate prefixes (0116, 0117, 0118, 0119, 0122, 0123). No migration file was added in this documentation pass.
 - Refreshed `MIGRATION-HISTORY-INVENTORY-RECONCILIATION.md`; no migration was applied and no test command was run.
+
+
+### Base schema default and product edit guard review
+
+- Verified migrations 0002 and 0013: product and order currency columns default to EGP; migration 0013 freezes product ownership only, not current listing price/currency. The EGP default is not a registry release or precision provenance.
+- Recorded the new-write requirement: after nullable legacy-compatible tuple columns are introduced, database insert guards must reject new product/order writes that omit the verified tuple; order insert must match current product tuple; allocation must match order. Preserve historical NULL rows and do not reinterpret the old EGP defaults.
+- Static migration inspection only; no migration/test/schema change.
