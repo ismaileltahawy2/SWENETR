@@ -240,6 +240,74 @@ test("cashless V3 TAHAWY claim rejects cross-account and altered amount attempts
   }
 });
 
+
+
+test("migration 0180 restores V3 reserve locks after rebuilding the aggregation book", () => {
+  const db=cashlessDb();
+  try {
+    // Isolate the cross-table lock trigger: source validation is covered by the
+    // neighboring claim tests, while this fixture proves the rebuild reattaches
+    // both reserve mutation guards to the final aggregation-book table.
+    for (const trigger of [
+      "trg_tahawy_aggregation_claim_source_owner_amount",
+      "trg_tahawy_aggregation_source_not_terminal",
+      "trg_tahawy_aggregation_claim_requires_held_source",
+      "trg_tahawy_aggregation_claim_requires_fulfilled_order",
+      "trg_tahawy_aggregation_claim_requires_source_amount",
+      "trg_tahawy_v3_aggregation_reserve_conservation",
+      "trg_tahawy_v3_tahawy_only_claim_hold_guard",
+    ]) db.query(`DROP TRIGGER IF EXISTS ${trigger}`).run();
+
+    db.query(`
+      INSERT INTO commission_reserves(id,allocation_id,bucket_key,reason,status,amount_minor)
+      VALUES ('locked-reserve','locked-allocation','referral','held_for_review','reserved',500)
+    `).run();
+    db.query(`
+      INSERT INTO commission_referral_v3_settlements(
+        id,allocation_id,order_id,currency,reserve_id,status,
+        vertical_source_pool_minor,horizontal_source_pool_minor,enrollment_id,
+        evidence_snapshot_id,policy_version,vertical_source_pool_tahawy,
+        horizontal_source_pool_tahawy,tahawy_hold_id
+      ) VALUES (
+        'locked-settlement','locked-allocation','order-a','EGP','locked-reserve',
+        'committed',0,500,'enrollment-a','evidence-a','policy-v1','0','1250',NULL
+      )
+    `).run();
+    db.query(`
+      INSERT INTO commission_referral_v3_settlement_lines(
+        id,settlement_id,recipient_id,disposition,subpath,amount_tahawy,
+        amount_minor,source_mechanism_tahawy
+      ) VALUES (
+        'locked-line','locked-settlement','recipient-a','reward',
+        'horizontal_merchant','1250',500,'horizontal'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries(
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+        source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key
+      ) VALUES (
+        'locked-claim','recipient-a','claim','swenetr_threshold',
+        'referral_v3_settlement_line','locked-line','1250','500','EGP',2,
+        '2026-11-09T00:00:00Z','tahawy-aggregation-choice-v1','locked-claim-key'
+      )
+    `).run();
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET status='released' WHERE id='locked-reserve'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(() => db.query(
+      "DELETE FROM commission_reserves WHERE id='locked-reserve'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(db.query(
+      "SELECT status,bucket_key,reason,amount_minor FROM commission_reserves WHERE id='locked-reserve'",
+    ).get()).toEqual({
+      status:"reserved",bucket_key:"referral",reason:"held_for_review",amount_minor:500
+    });
+  } finally { db.close(); }
+});
+
 test("cashless V3 claim can be reversed only with exact compensating facts and timestamp", () => {
   const db=cashlessDb();
   try {
