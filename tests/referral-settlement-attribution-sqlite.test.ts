@@ -66,13 +66,13 @@ function insertAllocation(db: Database, input: {
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        project_share_minor,referral_share_minor,association_pool_minor,
        referral_tree_share_minor,transaction_referral_share_minor,rule_version)
-     VALUES (?,?,?,'EGP',10000,100,50,40,10,?,?,?)`,
+     VALUES (?,?,?,'EGP',10000,250,125,100,25,?,?,?)`,
   ).run(
     input.id,
     input.orderId,
     `allocation-key-${input.id}`,
-    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 20 : 0,
-    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 20 : 0,
+    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 50 : 0,
+    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 50 : 0,
     input.ruleVersion,
   );
 }
@@ -444,12 +444,12 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       VALUES ('order-a-b-c',2,'snapshot-a-b-c','chain-a-b-c','hop-b-c')
     `).run();
 
-    fulfillOrder(db, "order-a-b-c");
     insertAllocation(db, {
       id: "allocation-a-b-c",
       orderId: "order-a-b-c",
       ruleVersion: "commission-split-v2-50-20-20-10",
     });
+    fulfillOrder(db, "order-a-b-c");
     db.query(`
       INSERT INTO stockout_route_order_fulfillment_evidence
         (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
@@ -459,7 +459,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     db.query(`
       INSERT INTO commission_reserves
         (id,allocation_id,bucket_key,amount_minor,reason)
-      VALUES ('reserve-a-b-c','allocation-a-b-c','referral',40,'held_for_review')
+      VALUES ('reserve-a-b-c','allocation-a-b-c','referral',100,'held_for_review')
     `).run();
 
     const attribution = await loadVerifiedReferralSettlementAttribution(
