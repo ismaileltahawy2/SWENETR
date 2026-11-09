@@ -217,6 +217,56 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
     expect(db.query(
       "SELECT amount_tahawy FROM referral_tree_rewards WHERE id='legacy-referral-reward'",
     ).get()).toEqual({ amount_tahawy: "0" });
+
+    // Carry this populated pre-tail database through every remaining migration.
+    for (const name of migrationNames) {
+      if (name > "0071_referral_tree_reward_tahawy.sql") applyMigration(db, name);
+    }
+
+    expect(db.query(`
+      SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,
+             depth_from_root,amount_minor,currency,rule_version,status,amount_tahawy
+      FROM referral_tree_rewards WHERE id='legacy-referral-reward'
+    `).get()).toEqual({
+      id: "legacy-referral-reward",
+      allocation_id: "legacy-referral-allocation",
+      order_id: "legacy-referral-order",
+      beneficiary_user_id: "legacy-referral-beneficiary",
+      child_user_id: "legacy-referral-child",
+      depth_from_root: 1,
+      amount_minor: 5,
+      currency: "EGP",
+      rule_version: "commission-split-v2-50-20-20-10",
+      status: "held",
+      amount_tahawy: "0",
+    });
+
+    expect(db.query(
+      "SELECT id,order_id,currency,gross_minor,commission_minor,rule_version FROM commission_allocations WHERE id='legacy-referral-allocation'",
+    ).get()).toEqual({
+      id: "legacy-referral-allocation",
+      order_id: "legacy-referral-order",
+      currency: "EGP",
+      gross_minor: 10000,
+      commission_minor: 100,
+      rule_version: "commission-split-v2-50-20-20-10",
+    });
+    expect(db.query(
+      "SELECT id,unit_price_minor,total_minor,currency,status FROM orders WHERE id='legacy-referral-order'",
+    ).get()).toEqual({
+      id: "legacy-referral-order",
+      unit_price_minor: 10000,
+      total_minor: 10000,
+      currency: "EGP",
+      status: "accepted",
+    });
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='table' AND name='tahawy_aggregation_book_entries'",
+    ).get()).toEqual({ count: 1 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name='trg_tahawy_aggregation_facts_immutable'",
+    ).get()).toEqual({ count: 1 });
   } finally {
     db.close();
   }
