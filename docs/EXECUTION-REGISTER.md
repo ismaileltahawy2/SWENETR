@@ -5704,3 +5704,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - Scope: no route selection change, entitlement creation, compensation, payout, hosted D1 migration, deployment, merge, or money movement.
 
 - [x] Extended 0166 to protect route-linked stockout notification audit rows; the regression tests replacement by a new ID using the same recipient/route/kind and asserts all 13 guards are installed.
+
+
+### Referral settlement actor-audit replacement test — 2026-11-09
+
+- [x] Added a populated-row regression for `commission_referral_settlement_audit_events` with `recursive_triggers=OFF`, covering both new-ID settlement-identity and same-ID replacement attempts.
+- [x] Verified the original settlement/actor/idempotency evidence is unchanged after rejected attempts.
+- [ ] Await exact-head CircleCI verification; no local Bun execution is claimed.
+- Scope: no settlement commit, authorization, payout, compensation, hosted D1 migration, deployment, merge, or money movement.
