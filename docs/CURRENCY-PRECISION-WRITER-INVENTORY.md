@@ -2889,3 +2889,18 @@ Re-read the executable handlers and effective migrations at `df470ce7961c7d0f42f
 - Existing `products.currency` and `orders.currency` EGP defaults are legacy defaults, not provenance. Future new writes need explicit verified tuple requirements while historical rows remain unknown; do not infer release from defaults or current runtime metadata.
 
 **Disposition:** static source and migration review only. No code, schema, test or financial row changed; no test executed.
+
+
+### Product/order DB-test coverage boundary revalidation
+
+Focused test-source review of `tests/order-placement-stock-claim.test.ts`, `tests/order-fulfillment-idempotency.test.ts`, `tests/order-stock-safe-integer-migrations.test.ts`, `tests/migration-historical-backfill.test.ts`, `tests/included-price-commission-basis-migration.test.ts`, and `tests/schema.test.ts`:
+
+- The order-placement stock-claim tests mirror the production stale-snapshot CAS and currently cover stale owner, price, currency and canonical identity. They do not include exponent or definition-release fields, so no same-code/same-exponent/different-release race is tested.
+- Fulfillment idempotency tests prove a single allocation and terminal transition under retry, but their fixture schema/writer SQL contains currency only. They do not prove allocation/order precision tuple equality or tuple propagation to descendants.
+- Safe-integer migration tests validate numeric bounds, not currency provenance. Historical backfill tests intentionally preserve legacy nullable/absent financial facts and do not reconstruct a currency release; retain that no-guess property.
+- The schema suite applies the full migration chain and checks migration naming/order, but its seeded product/order/allocation helper creates rows without a precision release tuple. It is migration-chain evidence, not release-provenance evidence.
+- The reviewed test files do not provide direct assertions for the effective `trg_order_commercial_snapshot_immutable` guard's complete commercial-field immutability matrix, nor product prospective price/currency edits preserving historical orders. A future test should assert the product can be edited for new orders while the old order/allocation snapshots remain unchanged; direct mutation of the order's tuple is rejected; and order creation with stale precision release fails atomically with stock unchanged.
+
+**Required additions after registry/schema gates:** extend the existing stale-snapshot matrix with exponent and release changes; add order snapshot trigger tests for both new tuple columns and the commission-basis exception; add fulfillment allocation mismatch tests and descendant inheritance; add prospective product-edit/historical-order immutability tests; seed legacy rows before migration and assert release remains unknown. Run these in the real migration-backed SQLite suite and the built Worker/local D1 suite separately.
+
+**Disposition:** test-source review only. No tests modified or executed.
