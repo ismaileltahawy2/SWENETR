@@ -2501,6 +2501,19 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
       VALUES ('intent-replace','route-1','order-intent-replace','order-intent-replace-key',
         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`).run();
 
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-intent-replace'").run();
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor)
+      VALUES ('allocation-intent-replace','order-intent-replace',
+        'allocation-intent-replace-key','EGP',100,10,5,4,1)`).run();
+    db.query(`INSERT INTO stockout_route_fulfilled_evidence
+      (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+       receiving_product_id,receiving_merchant_id)
+      VALUES ('legacy-fulfilled-evidence','route-1','order-intent-replace',
+        'allocation-intent-replace','intent-replace','canonical-1',
+        'receiver-product','merchant-b')`).run();
+
     function isolateNoReplace(table: string, guard: string) {
       const rows = db.query(`
         SELECT name FROM sqlite_schema
@@ -2513,6 +2526,14 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
     }
 
     isolateNoReplace("stockout_route_order_intents", "trg_stockout_route_order_intents_no_replace");
+    isolateNoReplace("stockout_route_fulfilled_evidence", "trg_stockout_route_fulfilled_evidence_no_replace");
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_fulfilled_evidence
+      SELECT 'legacy-fulfilled-replacement',route_id,order_id,allocation_id,
+        route_intent_id,canonical_product_id,receiving_product_id,
+        receiving_merchant_id,evidence_at
+      FROM stockout_route_fulfilled_evidence WHERE id='legacy-fulfilled-evidence'`).run())
+      .toThrow(/stockout fulfilled route evidence identities cannot be replaced/);
+
     expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_order_intents
       SELECT 'intent-replacement',route_id,order_id,idempotency_key,original_product_id,
         original_merchant_id,receiving_product_id,receiving_merchant_id,
