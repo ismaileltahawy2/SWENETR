@@ -555,8 +555,8 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
   add(db.prepare(
     `INSERT INTO commission_referral_settlement_audit_events
       (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,
-       to_status,idempotency_key)
-     VALUES (?,?,?,?,?,'committed','preparing','committed',?)`,
+       to_status,idempotency_key,created_at)
+     VALUES (?,?,?,?,?,'committed','preparing','committed',?,datetime('now'))`,
   ).bind(
     expected.audit.id,expected.audit.settlement_id,expected.audit.allocation_id,
     expected.audit.order_id,expected.audit.actor_user_id,expected.audit.idempotency_key,
