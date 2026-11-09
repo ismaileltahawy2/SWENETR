@@ -1339,13 +1339,16 @@ test("commission and Association ledger rows cannot become payable or paid witho
 
     const rewardDb = createEligibleAssociationRewardDatabase();
     try {
-      rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, "accepted", "association-canonical-product");
+      rewardDb.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("allocation-direct-payout-reward", "order-direct-payout-reward", "commission:direct-payout-reward", "EGP", 2000, 20, 10, 8, 2);
+      rewardDb.query("UPDATE orders SET status='fulfilled' WHERE id='order-direct-payout-reward'").run();
       expect(() => rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         "association-reward-direct-payable",
-        "allocation-reserve-test",
+        "allocation-direct-payout-reward",
         "order-direct-payout-reward",
         "association-eligible-merchant",
         "association-eligible-product",
