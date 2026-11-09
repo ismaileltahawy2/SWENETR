@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { validateOrderQuantity } from "@/lib/commerce-validation";
 import languageCatalog from "@/data/languages.json";
 
-type PublicMerchant = { id: string; full_name: string; product_count: number };
+type PublicMerchant = { full_name: string; product_count: number };
 type Product = {
   id: string;
-  owner_id: string | null;
+  owner_id?: string | null;
   title: string;
   description: string;
   category: string;
@@ -289,56 +290,111 @@ function HomePage() {
 
   function playWelcomePhrase() {
     const context = audioContextRef.current;
-    if (!context) return;
+    if (!context || context.state !== "running") return;
+    // A layered, stereo arrangement gives the prototype more depth than a single dry tone.
     const notes = [293.66, 311.13, 369.99, 392, 440, 392, 369.99, 311.13];
     const startAt = context.currentTime + 0.06;
     notes.forEach((frequency, index) => {
+      const noteAt = startAt + index * 0.48;
       const oscillator = context.createOscillator();
+      const overtone = context.createOscillator();
       const filter = context.createBiquadFilter();
       const gain = context.createGain();
+      const panner = context.createStereoPanner ? context.createStereoPanner() : null;
       oscillator.type = "triangle";
-      oscillator.frequency.setValueAtTime(frequency, startAt + index * 0.48);
+      oscillator.frequency.setValueAtTime(frequency, noteAt);
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(frequency * 2.01, noteAt);
       filter.type = "lowpass";
-      filter.frequency.value = 1500;
-      gain.gain.setValueAtTime(0.0001, startAt + index * 0.48);
-      gain.gain.exponentialRampToValueAtTime(0.045, startAt + index * 0.48 + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + index * 0.48 + 0.43);
+      filter.frequency.value = 1900;
+      gain.gain.setValueAtTime(0.0001, noteAt);
+      gain.gain.exponentialRampToValueAtTime(0.032, noteAt + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, noteAt + 0.44);
+      if (panner) panner.pan.setValueAtTime(Math.sin(index / 7 * Math.PI * 2) * 0.42, noteAt);
       oscillator.connect(filter);
+      overtone.connect(filter);
       filter.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(startAt + index * 0.48);
-      oscillator.stop(startAt + index * 0.48 + 0.46);
-      audioNodesRef.current.push(oscillator);
-      oscillator.onended = () => {
-        audioNodesRef.current = audioNodesRef.current.filter((node) => node !== oscillator);
-        oscillator.disconnect(); filter.disconnect(); gain.disconnect();
+      if (panner) { gain.connect(panner); panner.connect(context.destination); }
+      else gain.connect(context.destination);
+      oscillator.start(noteAt);
+      overtone.start(noteAt);
+      oscillator.stop(noteAt + 0.46);
+      overtone.stop(noteAt + 0.46);
+      audioNodesRef.current.push(oscillator, overtone);
+      const cleanup = () => {
+        audioNodesRef.current = audioNodesRef.current.filter((node) => node !== oscillator && node !== overtone);
+        try { oscillator.disconnect(); overtone.disconnect(); filter.disconnect(); gain.disconnect(); panner?.disconnect(); } catch { /* already disconnected */ }
       };
+      oscillator.onended = cleanup;
+      overtone.onended = cleanup;
     });
   }
-  function toggleWelcomeMusic() {
-    if (musicPlaying) {
-      if (audioTimerRef.current !== null) window.clearInterval(audioTimerRef.current);
-      audioTimerRef.current = null;
-      audioNodesRef.current.forEach((node) => { try { node.stop(); } catch { /* already stopped */ } });
-      audioNodesRef.current = [];
-      void audioContextRef.current?.suspend();
-      setMusicPlaying(false);
-      return;
-    }
+  async function startWelcomeMusic() {
     const AudioContextConstructor = window.AudioContext;
-    if (!AudioContextConstructor) return;
+    if (!AudioContextConstructor) return false;
     const context = audioContextRef.current ?? new AudioContextConstructor();
     audioContextRef.current = context;
-    void context.resume().then(() => {
+    try {
+      await context.resume();
+      if (context.state !== "running") return false;
+      if (audioTimerRef.current !== null) window.clearInterval(audioTimerRef.current);
       playWelcomePhrase();
       audioTimerRef.current = window.setInterval(playWelcomePhrase, 3900);
       setMusicPlaying(true);
-    });
+      try { window.localStorage.setItem("swenetr-music-enabled", "true"); } catch { /* storage may be blocked */ }
+      return true;
+    } catch {
+      setMusicPlaying(false);
+      return false;
+    }
   }
-  useEffect(() => () => {
+  function stopWelcomeMusic() {
     if (audioTimerRef.current !== null) window.clearInterval(audioTimerRef.current);
+    audioTimerRef.current = null;
     audioNodesRef.current.forEach((node) => { try { node.stop(); } catch { /* already stopped */ } });
-    void audioContextRef.current?.close();
+    audioNodesRef.current = [];
+    void audioContextRef.current?.suspend();
+    setMusicPlaying(false);
+    try { window.localStorage.setItem("swenetr-music-enabled", "false"); } catch { /* storage may be blocked */ }
+  }
+  function toggleWelcomeMusic() {
+    if (musicPlaying) stopWelcomeMusic();
+    else void startWelcomeMusic();
+  }
+  useEffect(() => {
+    let cancelled = false;
+    let listenersAttached = false;
+    const removeUnlockListeners = () => {
+      if (!listenersAttached) return;
+      window.removeEventListener("pointerdown", unlockMusic);
+      window.removeEventListener("keydown", unlockMusic);
+      listenersAttached = false;
+    };
+    const unlockMusic = () => {
+      removeUnlockListeners();
+      if (!cancelled) void startWelcomeMusic();
+    };
+    let preference = "true";
+    try { preference = window.localStorage.getItem("swenetr-music-enabled") ?? "true"; } catch { /* default to enabled */ }
+    if (preference === "true") {
+      // Attempt autoplay; if browser policy blocks it, resume after the first user gesture.
+      void startWelcomeMusic().then((started) => {
+        if (!started && !cancelled) {
+          listenersAttached = true;
+          window.addEventListener("pointerdown", unlockMusic, { once: true });
+          window.addEventListener("keydown", unlockMusic, { once: true });
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+      removeUnlockListeners();
+      if (audioTimerRef.current !== null) window.clearInterval(audioTimerRef.current);
+      audioNodesRef.current.forEach((node) => { try { node.stop(); } catch { /* already stopped */ } });
+      audioNodesRef.current = [];
+      void audioContextRef.current?.close();
+      audioContextRef.current = null;
+    };
   }, []);
 
   const activeCategory = PRODUCT_CATEGORIES.find((item) => item.name === selectedMainCategory);
@@ -367,9 +423,23 @@ function HomePage() {
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedProduct) return;
-    setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
+    const quantity = Number(form.get("quantity") || 1);
+    const quantityError = validateOrderQuantity(quantity, selectedProduct.stock);
+    if (quantityError === "invalid") {
+      setMessage(t("أدخل كمية صحيحة لا تقل عن 1.", "Enter a whole-number quantity of at least 1."));
+      return;
+    }
+    if (quantityError === "per_order_limit") {
+      setMessage(t("الحد الأقصى للطلب الواحد هو 100 قطعة.", "The maximum quantity per order is 100 items."));
+      return;
+    }
+    if (quantityError === "stock_limit") {
+      setMessage(t("الكمية المطلوبة أكبر من المخزون المتاح.", "The requested quantity exceeds available stock."));
+      return;
+    }
+    setBusy(true);
     try {
       const result = await placeOrder({
         data: {
@@ -377,7 +447,7 @@ function HomePage() {
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
           address: String(form.get("address") || ""),
-          quantity: Number(form.get("quantity") || 1),
+          quantity,
           referralCode: String(form.get("referralCode") || ""),
         },
       });
@@ -419,9 +489,9 @@ function HomePage() {
               </div>
             </div>}
           </div>
-          <button type="button" className={`sw-music-toggle ${musicPlaying ? "is-playing" : ""}`} aria-pressed={musicPlaying} onClick={toggleWelcomeMusic} title={t("تشغيل اللحن الترحيبي التجريبي", "Play welcome-melody prototype")}>
+          <button type="button" className={`sw-music-toggle ${musicPlaying ? "is-playing" : ""}`} aria-pressed={musicPlaying} onClick={toggleWelcomeMusic} title={musicPlaying ? t("إغلاق الموسيقى الترحيبية", "Turn welcome music off") : t("تشغيل الموسيقى الترحيبية", "Turn welcome music on")}>
             <span className="sw-music-bars" aria-hidden="true"><i/><i/><i/><i/></span>
-            <span>{musicPlaying ? t("إيقاف اللحن", "Stop sound") : t("اللحن التجريبي", "Sound preview")}</span>
+            <span>{musicPlaying ? t("إغلاق الموسيقى", "Music off") : t("تشغيل الموسيقى", "Music on")}</span>
           </button>
           {language !== "ar" && (
             <small className="sw-language-notice" role="status">
@@ -675,7 +745,7 @@ function HomePage() {
             {productsAvailable ? t("لا توجد منتجات تطابق البحث أو الصنف المحدد.", "No products match this search or category.") : <>{t("تعذر تحميل المنتجات من قاعدة البيانات.", "Products could not be loaded from the database.")} <button type="button" onClick={() => void refreshProducts()}>{t("إعادة المحاولة", "Try again")}</button></>}
           </div>
         ))}
-        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={merchant.id}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.")}</p>}</section>}
+        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant, index) => <article key={`${merchant.full_name}-${merchant.product_count}-${index}`}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.")}</p>}</section>}
       </section>
 
       <section className="sw-path-section sw-section" id="how">
@@ -924,11 +994,16 @@ function HomePage() {
                     name="quantity"
                     type="number"
                     required
-                    min="1"
-                    max={Math.min(100, selectedProduct.stock)}
                     defaultValue="1"
+                    aria-describedby="sw-order-quantity-help"
                   />
                 </label>
+                <p id="sw-order-quantity-help" className="sw-form-foot">
+                  {t(
+                    `الحد الأقصى 100 قطعة، وبشرط توافر الكمية في المخزون (المتاح: ${selectedProduct.stock}).`,
+                    `Maximum 100 items, subject to available stock (available: ${selectedProduct.stock}).`,
+                  )}
+                </p>
                 <label>
                   {t("كود الإحالة (اختياري)", "Referral code (optional)")}
                   <input name="referralCode" maxLength={80} placeholder="SW-REF..." />

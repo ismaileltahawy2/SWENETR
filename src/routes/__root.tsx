@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -181,6 +182,22 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+
+  // The landing-page selector stores the preference. Re-apply it after every
+  // client-side route change so the document never silently falls back to RTL.
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("swenetr-language");
+      const language = saved === "ar" ? "ar" : saved === "en" ? "en" : null;
+      if (language) {
+        document.documentElement.lang = language;
+        document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+      }
+    } catch {
+      // Storage may be unavailable; retain the server-rendered Arabic default.
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (!__HF_DESIGN_INSPECTOR__) {

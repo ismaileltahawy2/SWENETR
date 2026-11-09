@@ -4,10 +4,12 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 
 type UserRole = "customer" | "merchant" | "supplier";
-type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole; referral_code?: string | null };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
+// Stable dummy salt keeps unknown-email login attempts on the same PBKDF2 work path.
+const DUMMY_LOGIN_SALT = "c3dlbmV0ci1sb2dpbi1kdW1teQ==";
 const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
@@ -16,9 +18,11 @@ async function digestKey(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return base64(new Uint8Array(digest));
 }
-function requestIp() {
-  // Cloudflare sets this header at the edge; avoid trusting user-controlled forwarded headers.
-  return getRequestHeader("cf-connecting-ip") ?? "unknown-ip";
+function requestIp(): string | null {
+  // Only trust Cloudflare's edge-set address. Never collapse every visitor into one
+  // shared "unknown-ip" bucket when the app runs behind a different provider.
+  const ip = getRequestHeader("cf-connecting-ip")?.trim();
+  return ip || null;
 }
 async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
@@ -50,37 +54,53 @@ async function currentUser(): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
   const db = requireDb();
-  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role, referral_codes.code AS referral_code FROM sessions JOIN users ON users.id=sessions.user_id LEFT JOIN referral_codes ON referral_codes.user_id=users.id AND referral_codes.status='active' WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const db = requireDb();
-  const ipKey = await digestKey("register:" + requestIp());
-  if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const email = data.email.toLowerCase();
+  const ip = requestIp();
+  if (ip && await incrementRateLimit(db, await digestKey("register:" + ip)) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  // Always apply an email-scoped budget, including deployments without a trusted edge IP.
+  const emailRateKey = await digestKey("register-email:" + email);
+  if (await incrementRateLimit(db, emailRateKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب لهذا البريد. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
   if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
   const salt = randomSalt();
   const hash = await passwordHash(data.password, salt);
   const id = uuid();
-  await db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role).run();
   const token = uuid();
-  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id).run();
+  // Account creation and its initial session must succeed or fail together.
+  const referralCode = "SW-" + id.replace(/-/g, "").slice(0, 12).toUpperCase();
+  await db.batch([
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO referral_codes (code,user_id) VALUES (?,?)").bind(referralCode,id),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+  ]);
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role }, referralCode };
 });
-export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email().max(180), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const db = requireDb();
-  const rateKey = await digestKey("login:" + requestIp() + ":" + data.email.toLowerCase());
-  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
-  if (!row || (await passwordHash(data.password,row.password_salt)) !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
+  const ip = requestIp();
+  const ipRateKey = ip ? await digestKey("login-ip:" + ip) : null;
+  if (ipRateKey && await incrementRateLimit(db, ipRateKey) > 40) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  // If the deployment does not provide a trusted edge IP, retain a per-email ceiling
+  // instead of putting every visitor into a shared unknown-IP bucket.
+  const rateKey = await digestKey(ip ? "login:" + ip + ":" + data.email.toLowerCase() : "login-email:" + data.email.toLowerCase());
+  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const row = await db.prepare("SELECT users.id,users.full_name,users.email,users.role,users.password_hash,users.password_salt,referral_codes.code AS referral_code FROM users LEFT JOIN referral_codes ON referral_codes.user_id=users.id AND referral_codes.status='active' WHERE users.email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
+  const candidateHash = await passwordHash(data.password, row?.password_salt ?? DUMMY_LOGIN_SALT);
+  if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
+  // Clear only the email-specific counter. Keep the IP-wide budget intact so
+  // successful logins cannot reset the shared ceiling during credential spraying.
   await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey).run();
   const token = uuid();
   await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
+  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role, referral_code: row.referral_code } satisfies PublicUser };
 });
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
   const token = cookieValue();
@@ -91,10 +111,10 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
 export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const products = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL AND owner_id IS NOT NULL ORDER BY created_at DESC LIMIT 60").all<Product>();
   return { products: products.results ?? [] };
 });
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().min(0.01).max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const id = uuid();
@@ -109,19 +129,33 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
   return { ok: true as const };
 });
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
-  const rows = await requireDb().prepare("SELECT users.id, users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{id:string;full_name:string;product_count:number}>();
+  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const db = requireDb();
+  // Guest checkout is public; throttle per trusted edge IP when the host provides one.
+  // If no trusted IP is available, avoid a global shared bucket that could block every buyer.
+  const orderIp = requestIp();
+  if (orderIp && await incrementRateLimit(db, await digestKey("place-order:" + orderIp)) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح به مؤقتًا من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
-  if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
+  if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا أو لم يُربط بحساب تاجر." };
+  const submittedReferralCode = data.referralCode.trim().toUpperCase();
+  let validReferralCode: string | null = null;
+  if (submittedReferralCode) {
+    const referral = await db.prepare("SELECT code,user_id FROM referral_codes WHERE code=? AND status='active'").bind(submittedReferralCode).first<{code:string;user_id:string}>();
+    if (!referral) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل." };
+    if (referral.user_id === product.owner_id) return { ok: false as const, message: "لا يمكن استخدام كود إحالة التاجر على منتجه الخاص." };
+    validReferralCode = referral.code;
+  }
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
   const total = product.price_minor * data.quantity;
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable"),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,validReferralCode,validReferralCode ? "pending" : "not_applicable"),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
   ]);
   const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
@@ -148,7 +182,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   if (data.status === "cancelled") {
     // A single atomic batch enforces valid transitions, restores stock once, and records the event.
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
+      db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
       db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
@@ -168,11 +202,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
-  // Public forms are anonymous entry points: apply the same server-side IP window
-  // used by authentication to reduce automated spam without trusting forwarded headers.
-  const rateKey = await digestKey("public-message:" + requestIp());
-  if (await incrementRateLimit(requireDb(), rateKey) > 10) {
-    return { ok: false as const, message: "تم تجاوز عدد الرسائل المسموح به. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  // Public forms are anonymous entry points: rate-limit by trusted edge IP when available.
+  const messageIp = requestIp();
+  if (messageIp && await incrementRateLimit(requireDb(), await digestKey("public-message:" + messageIp)) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الرسائل المسموح به من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   }
   const id = uuid();
   await requireDb().prepare("INSERT INTO public_messages (id,kind,name,email,subject,message) VALUES (?,?,?,?,?,?)").bind(id,data.kind,data.name,data.email,data.subject,data.message).run();
@@ -182,6 +215,6 @@ export const submitPublicMessage = createServerFn({ method: "POST" }).validator(
 /** Public, aggregate-only counters. Never exposes user or order-level data. */
 export const getPublicStats = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const row = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL) AS products, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM orders WHERE status='fulfilled') AS completed").first<{registrations:number;products:number;orders:number;completed:number}>();
+  const row = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL AND owner_id IS NOT NULL) AS products, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM orders WHERE status='fulfilled') AS completed").first<{registrations:number;products:number;orders:number;completed:number}>();
   return { registrations: row?.registrations ?? 0, products: row?.products ?? 0, orders: row?.orders ?? 0, completed: row?.completed ?? 0 };
 });
