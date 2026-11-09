@@ -5423,3 +5423,10 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 ### Zero-floor Association TAHAWY pool — destination gap confirmed in writer — 2026-11-09
 
 Static source inspection confirms that when `associationBaseTahawy` is zero, no positive beneficiary reward rows are written and the remainder-surplus insert is skipped because `expectedTahawyRewardCount` is zero. The positive component accrual remains only an audit/source projection; no separate persisted TAHAWY held-liability destination is created by this path. The current guard/readback checks do not detect the missing destination. This is a confirmed persistence-contract gap, not an observed production loss. A dedicated positive-only TAHAWY held remainder/exception projection and exact denomination-aware conservation are required before writer acceptance. No code/schema/test/ledger change was made.
+
+
+### Association TAHAWY eligibility-race destination gap — 2026-11-09
+
+- The writer's positive TAHAWY reward inserts re-check eligibility at write time, while `expectedTahawyRewardCount` is calculated from the earlier candidate cohort. The fractional remainder row is conditionally inserted only when the persisted reward count equals that expected count.
+- If an eligibility race suppresses one or more beneficiary reward inserts, the remainder insert is skipped. The omitted beneficiaries' floor shares plus the remainder have no separate persisted TAHAWY held-liability destination; the component accrual is only the source snapshot. The fulfillment guard/readback does not prove TAHAWY destination equality.
+- Extend the future exact postcondition to reconcile every frozen cohort member and classify every unawarded positive TAHAWY unit in an approved held/review liability ledger. Test zero-floor, empty cohort, conditional insert race, and missing remainder. Static review only; no runtime discrepancy is claimed and no code/schema/test was changed.
