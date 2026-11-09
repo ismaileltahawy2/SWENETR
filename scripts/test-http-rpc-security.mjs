@@ -2550,6 +2550,14 @@ INSERT INTO orders (
   if (v3AggregationReplay.response.status >= 500 || v3AggregationReplay.okValue?.s !== 2) {
     throw new Error("V3 referral-line aggregation idempotent replay failed: HTTP " + v3AggregationReplay.response.status + " " + v3AggregationReplay.body.slice(0, 1200));
   }
+  const v3CompetingKeyClaim = await postServerFunction(
+    aggregationChoiceId,
+    { ...v3AggregationPayload, idempotencyKey: "rpc:aggregation:v3-referral-line-competing-key" },
+    { cookie: "swenetr_session=rpc-session-referrer-v3" },
+  );
+  if (v3CompetingKeyClaim.response.status >= 500 || v3CompetingKeyClaim.okValue?.s !== 3) {
+    throw new Error("A competing idempotency key claimed an already-claimed cash-backed V3 referral line: HTTP " + v3CompetingKeyClaim.response.status + " " + v3CompetingKeyClaim.body.slice(0, 1200));
+  }
   const v3AggregationIsolation = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", v3ConfigPath, "--command",
