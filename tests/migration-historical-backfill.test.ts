@@ -427,3 +427,217 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
     db.close();
   }
 });
+
+
+
+test("0078 preserves a populated Association minor-unit reward and TAHAWY claim through the remaining migration tail", () => {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+
+  try {
+    const migrationNames = readdirSync(migrationDirectory)
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
+      .sort();
+
+    for (const name of migrationNames) {
+      if (name > "0078_association_tahawy_aggregate_pool_cap.sql") break;
+      applyMigration(db, name);
+    }
+
+    insertUser(db, "association-history-customer", "customer");
+    insertUser(db, "association-history-seller", "merchant");
+    insertUser(db, "association-history-recipient", "merchant");
+
+    db.query(\`
+      INSERT INTO canonical_product_identities
+        (id,brand,model,condition,canonical_key,verification_status,verified_at)
+      VALUES
+        ('association-history-canonical','Test','Association history','new',
+         'association-history-canonical-key','verified','2026-11-01T00:00:00Z')
+    \`).run();
+
+    db.query(\`
+      INSERT INTO products
+        (id,owner_id,title,price_minor,currency,stock,canonical_product_id)
+      VALUES
+        ('association-history-sold-product','association-history-seller','Sold product',
+         10000,'EGP',10,'association-history-canonical'),
+        ('association-history-recipient-product','association-history-recipient','Matching product',
+         10000,'EGP',10,'association-history-canonical')
+    \`).run();
+
+    db.query(\`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         canonical_product_id)
+      VALUES
+        ('association-history-order','association-history-sold-product',
+         'association-history-seller','Association history buyer','01000000002',
+         'Association history address',1,10000,10000,10000,'EGP','fulfilled',
+         'association-history-canonical')
+    \`).run();
+
+    db.query(\`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,
+         referral_tree_share_minor,transaction_referral_share_minor,
+         commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
+         transaction_referral_share_tahawy,association_share_tahawy,
+         tahawy_rule_version,rule_version)
+      VALUES
+        ('association-history-allocation','association-history-order',
+         'association-history-allocation-key','EGP',10000,100,50,40,10,20,20,
+         '10000','5000','2000','2000','1000','tahawy-v1',
+         'commission-split-v2-50-20-20-10')
+    \`).run();
+
+    for (let index = 1; index <= 3; index += 1) {
+      const orderId = \`association-history-recipient-sale-\${index}\`;
+      db.query(\`
+        INSERT INTO orders
+          (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+           quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+           canonical_product_id)
+        VALUES
+          (?, 'association-history-recipient-product','association-history-recipient',
+           ?, '01000000003','Association history address',1,10000,10000,10000,
+           'EGP','fulfilled','association-history-canonical')
+      \`).run(orderId, \`Association history customer \${index}\`);
+      db.query(\`
+        INSERT INTO commission_allocations
+          (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+           project_share_minor,referral_share_minor,association_pool_minor)
+        VALUES (?, ?, ?, 'EGP',10000,100,50,40,10)
+      \`).run(\`association-history-sale-allocation-\${index}\`,orderId,
+        \`association-history-sale-key-\${index}\`);
+    }
+
+    db.query(\`
+      INSERT INTO association_pool_rewards
+        (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
+         currency,status,eligibility_snapshot)
+      VALUES
+        ('association-history-minor-reward','association-history-allocation',
+         'association-history-order','association-history-recipient',
+         'association-history-recipient-product',1,'EGP','held',
+         'verified-canonical-product-and-three-sales')
+    \`).run();
+
+    db.query(\`
+      INSERT INTO association_reward_tahawy
+        (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
+         currency,rule_version,eligibility_snapshot,status)
+      VALUES
+        ('association-history-tahawy-reward','association-history-allocation',
+         'association-history-order','association-history-recipient',
+         'association-history-recipient-product','400','EGP',
+         'commission-split-v2-50-20-20-10',
+         'verified-canonical-product-and-three-sales','held')
+    \`).run();
+
+    db.query(\`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+         source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+         source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key)
+      VALUES
+        ('association-history-claim','association-history-recipient','claim',
+         'swenetr_threshold','association_reward_tahawy',
+         'association-history-tahawy-reward','400','1','EGP',2,
+         '2026-11-01T12:00:00.000Z','association-history-policy-v1',
+         'association-history-claim-key')
+    \`).run();
+
+    // The Association entitlement and its account-holder claim now exist before
+    // the remaining numbered migration tail is applied.
+    for (const name of migrationNames) {
+      if (name > "0078_association_tahawy_aggregate_pool_cap.sql") applyMigration(db, name);
+    }
+
+    expect(db.query(\`
+      SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
+             currency,status,eligibility_snapshot
+      FROM association_pool_rewards WHERE id='association-history-minor-reward'
+    \`).get()).toEqual({
+      id: "association-history-minor-reward",
+      allocation_id: "association-history-allocation",
+      order_id: "association-history-order",
+      merchant_id: "association-history-recipient",
+      matched_product_id: "association-history-recipient-product",
+      amount_minor: 1,
+      currency: "EGP",
+      status: "held",
+      eligibility_snapshot: "verified-canonical-product-and-three-sales",
+    });
+
+    expect(db.query(\`
+      SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
+             currency,rule_version,eligibility_snapshot,status
+      FROM association_reward_tahawy WHERE id='association-history-tahawy-reward'
+    \`).get()).toEqual({
+      id: "association-history-tahawy-reward",
+      allocation_id: "association-history-allocation",
+      order_id: "association-history-order",
+      merchant_id: "association-history-recipient",
+      matched_product_id: "association-history-recipient-product",
+      amount_tahawy: "400",
+      currency: "EGP",
+      rule_version: "commission-split-v2-50-20-20-10",
+      eligibility_snapshot: "verified-canonical-product-and-three-sales",
+      status: "held",
+    });
+
+    expect(db.query(\`
+      SELECT id,account_user_id,entry_kind,source_entitlement_type,
+             source_entitlement_id,amount_tahawy,source_amount_minor,
+             source_currency,source_minor_digits,choice_policy_version
+      FROM tahawy_aggregation_book_entries WHERE id='association-history-claim'
+    \`).get()).toEqual({
+      id: "association-history-claim",
+      account_user_id: "association-history-recipient",
+      entry_kind: "claim",
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: "association-history-tahawy-reward",
+      amount_tahawy: "400",
+      source_amount_minor: "1",
+      source_currency: "EGP",
+      source_minor_digits: 2,
+      choice_policy_version: "association-history-policy-v1",
+    });
+
+    expect(() => db.query(\`
+      INSERT INTO tahawy_aggregation_book_entries
+        (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+         source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+         source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key)
+      VALUES
+        ('association-history-duplicate-claim','association-history-recipient','claim',
+         'swenetr_threshold','association_reward_tahawy',
+         'association-history-tahawy-reward','400','1','EGP',2,
+         '2026-11-01T12:01:00.000Z','association-history-policy-v1',
+         'association-history-duplicate-claim-key')
+    \`).run()).toThrow();
+
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET amount_tahawy='401' WHERE id='association-history-claim'",
+    ).run()).toThrow(/immutable/);
+    expect(() => db.query(
+      "DELETE FROM tahawy_aggregation_book_entries WHERE id='association-history-claim'",
+    ).run()).toThrow(/cannot be deleted/);
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status='reversed' WHERE id='association-history-tahawy-reward'",
+    ).run()).toThrow(/paired minor-unit and TAHAWY reconciliation controls/);
+
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id='association-history-tahawy-reward'",
+    ).get()).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='association-history-tahawy-reward'",
+    ).get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
