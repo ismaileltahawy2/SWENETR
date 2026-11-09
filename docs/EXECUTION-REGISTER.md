@@ -5026,3 +5026,12 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Added a direct regression assertion that attempts to change `customer_user_id` on a snapshot-required order and expects the migration-0070 immutable-identity rejection. Test commit: `ab2a1b2affd327996e7c8470ab164221d64aa918`.
 - [x] CircleCI `ci/circleci: verify` reports **success** for the assertion commit `ab2a1b2affd327996e7c8470ab164221d64aa918`. This validates the full configured test pipeline for the new assertion, not a production database operation.
 - **Boundary:** this is regression coverage for an existing guard; no schema or production database changes were made.
+
+
+## Buyer-paid snapshot runtime currency validation — 2026-11-09
+
+- [x] Extended `PersistedBuyerPaidCommissionOrderSnapshot` to carry the persisted currency and made the runtime validator reject any currency other than EGP.
+- [x] Updated `updateOrderStatus` to pass the stored order currency into the validator.
+- [x] Added a regression that rejects an otherwise valid snapshot with `currency='USD'`.
+- [ ] Exact-head CircleCI for the code and documentation commits is pending. The migration's EGP insert guard and immutable currency trigger remain the database boundary; this is additional runtime defense in depth.
+- **Safety boundary:** no currency registry activation, FX support, production migration, payment collection, payout, or historical rewrite.
