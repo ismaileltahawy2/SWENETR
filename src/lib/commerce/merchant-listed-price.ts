@@ -1,8 +1,11 @@
 /**
  * Current SWENETR order-pricing contract.
  *
- * The customer pays the merchant-listed price multiplied by quantity. SWENETR
- * commission is calculated separately from the immutable gross sale basis.
+ * The request subtotal is the merchant-listed price multiplied by quantity.
+ * The approved buyer-paid commission is a separate fee, calculated from this
+ * immutable gross sale basis; this helper does not quote or collect that fee.
+ * The current request-only flow is unpaid, so payableTotalMinor is the
+ * merchant-listed subtotal, not a final post-commission customer payable total.
  * This module intentionally has no dependency on the legacy included-price helper.
  */
 export type MerchantListedOrderPrice = {
