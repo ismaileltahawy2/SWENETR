@@ -84,6 +84,13 @@ The inspected V3 schema changes the meaning of “release backing” from a whol
 
 The new journal must not be conflated with the existing aggregation claim/reversal book or generic commission reserve reclassification table. Before implementation, verify how the existing reserve-balance projection accounts for V3 settlement lines and define how each partial return reduces the remaining reserved amount without making any unrelated line spendable. If no compatible original cash-entitlement or TAHAWY source-pool ledger exists, create the destination ledger explicitly; do not pretend the enrollment/hold snapshot fields are mutable balances.
 
+
+### 4.5 Line-level restoration is mandatory
+
+A V3 cash reserve is aggregate across the vertical and horizontal source pools, and a TAHAWY hold is allocation-level. Aggregation claims are tied to individual beneficiary reward lines. Accordingly, the approved B outcome applies to the exact reversed line only: its own cash amount_minor to the beneficiary cash-entitlement ledger (cash-backed only), and its own amount_tahawy to the original mechanism pool. It never releases an entire reserve or hold because one line was reversed.
+
+The original reserve and hold remain immutable historical evidence. A dedicated append-only return journal and V3-specific net-balance projection must record partial returns while preserving backing for every other active or unclaimed line. Existing generic reserve reclassification has not been proven compatible with V3 settlement identifiers/destinations and must not be reused by assumption. See [TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md](./TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md).
+
 ## 5. Acceptance tests required before implementation
 
 - Cash-backed and cashless cases separately, with exact source-specific destination identity.
