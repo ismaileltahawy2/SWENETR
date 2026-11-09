@@ -1879,6 +1879,7 @@ test("TAHAWY Association payout kill switch rejects every payout state on INSERT
       "trg_association_reward_tahawy_allocation_matches",
       "trg_association_reward_tahawy_eligibility_guard",
       "trg_association_reward_tahawy_pool_context",
+      "trg_association_reward_tahawy_context_guard",
     ];
     const saved = unrelatedGuards.map((name) => {
       const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
