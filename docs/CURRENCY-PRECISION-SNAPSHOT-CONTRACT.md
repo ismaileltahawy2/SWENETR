@@ -17,8 +17,8 @@
 
 ## 2. Contract for new records
 
-- The commercial price's currency and precision must be established at product creation from a versioned, server-controlled currency definition, never from client-supplied precision.
-- For the currently implemented product writer, the only accepted currency is hard-coded `EGP`; its current two-digit assumption must become an explicit persisted snapshot rather than an implicit constant.
+- The commercial price's currency and precision must be established at product creation from a versioned, server-controlled currency definition, never from client-supplied precision. Existing listings retain their pinned definition for new orders across release supersession; only an explicit, audited owner suspension blocks new orders on that release.
+- For the currently implemented product writer, the only accepted currency is hard-coded `EGP`; its current two-digit assumption must become an explicit persisted snapshot rather than an implicit constant. This describes the present code, not an activated registry release.
 - The order must copy the product's immutable currency + precision snapshot in the same insert that records the commercial price. The order must not look up a mutable currency registry later to reconstruct historical precision.
 - The commission allocation must copy the exact order snapshot. Every minor-unit reserve/reward source row must copy the allocation snapshot and be database-checked against it.
 - Currency precision is an integer exponent in the supported range 0–4, but a valid range alone does not establish correctness. The authoritative currency definition/version must also be traceable.
@@ -27,7 +27,7 @@
 
 ## 3. Ordered schema and writer rollout
 
-1. Add a versioned server-side currency definition for supported product currencies; initially retain EGP-only behavior unless the owner explicitly approves broader product currency support.
+1. Add a versioned server-side currency definition for supported product currencies; initially retain EGP-only behavior unless the owner explicitly approves broader product currency support. New products must use the active approved release. Existing listings continue using their pinned release for new orders unless the owner explicitly suspends that release for transaction use; superseding a release alone does not invalidate those listings. A legacy listing with unknown provenance remains readable but cannot create precision-dependent new orders.
 2. Add nullable precision + definition-version snapshots to products and orders. Nullable preserves historical rows; new product/order writer paths must always populate them.
 3. Extend the order commercial-snapshot immutability trigger to cover both precision and definition version; add product precision immutability after the product has orders.
 4. Extend `commission_allocations` with the order's precision snapshot and guard allocation inserts against the exact accepted order snapshot.
@@ -93,7 +93,7 @@ The field names deliberately distinguish the source's monetary exponent from TAH
 
 ### Version identifier and storage policy
 
-The initial server definition is `EGP / 2 / egp-v1`. Version identifiers are immutable and are not reused for a changed exponent or rounding policy. A future definition change creates a new version; it never updates existing product/order/allocation/ledger snapshots. The first migration should only establish the columns and guards; it must not introduce a generic FX engine or enable any new currency.
+No production currency-definition release is currently established by this contract. `EGP / 2 / egp-v1` is a historical synthetic fixture/placeholder only and must never be treated as a provisioned or activated release. Production release identity must use the canonical `currency_definition_release_id` selected from an approved immutable registry release. Release identifiers are immutable and are not reused for a changed definition. A future definition change creates a new release; it never updates existing product/order/allocation/ledger snapshots. The first migration should only establish the columns and guards; it must not introduce a generic FX engine or enable any new currency.
 
 ### Migration/test acceptance gate
 
