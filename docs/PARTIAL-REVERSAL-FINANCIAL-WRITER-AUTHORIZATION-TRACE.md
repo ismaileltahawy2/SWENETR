@@ -100,3 +100,30 @@ The writer's exact replay behavior was also rechecked: it rebuilds the expected 
 **Boundary remaining:** this settlement precedent is not a reversal authorization system. It has no requester/approver/executor separation, no source-specific reversal decision record, no approved liability destination writer, and no database-enforced authenticated role/capability proof for a direct SQL caller. No reversal API/writer should be added by copying this settlement path. Preserve the owner-approved reversal policy and the still-open currency provenance/source-family gates.
 
 **Disposition:** static trace refreshed on the current branch. No settlement or reversal financial state changed; no tests were run in this review.
+
+## Database-boundary authentication capability review — 2026-11-09
+
+### Observed application authentication boundary
+
+In `src/lib/api/commerce.functions.ts`, `currentUser(db)` reads the `swenetr_session` HTTP cookie through `getRequestHeader("cookie")`, then resolves that opaque token by joining `sessions` to `users` and checking `expires_at`. The returned `PublicUser` is an application-layer value. Acquiring `withSession("first-primary")` ensures the lookup and subsequent financial reads/writes use the same D1 session handle, but it does not make the authenticated principal a database-authenticated identity.
+
+### What the current database boundary can and cannot prove
+
+- Existing SQLite/D1 constraints and triggers can validate persisted row identity, source lineage, state transitions, immutability, amount bounds, conservation and references to already-persisted evidence.
+- The reviewed request path does not establish a database session variable, signed database-verifiable principal assertion, or restricted database principal that represents the HTTP-authenticated actor.
+- A trigger observing ordinary SQL values cannot independently prove that a supplied actor ID, role, capability, or session token was authenticated by the server. A client-supplied actor field remains untrusted; copying the app-resolved actor ID into an audit row does not by itself create an unforgeable DB proof if another writer can issue the same SQL.
+- Therefore, do not describe the current trigger layer as independently enforcing requester/approver/executor authorization. Current session-bound endpoint checks are an application boundary, not a DB authorization primitive.
+
+### Safe design gate
+
+Before a production reversal writer, select and threat-model a database-verifiable authorization-evidence mechanism compatible with the actual D1/SQLite execution model. It must bind the authenticated server principal, effective capability/policy version, action, exact source lineage, immutable request/decision identity and idempotency context. It must also prevent untrusted callers or alternate SQL paths from manufacturing equivalent evidence. If this cannot be proven with the available database/runtime primitives, keep authorization enforcement at a tightly restricted server-only writer boundary, explicitly document the residual trust boundary, and do not claim trigger-enforced actor authorization.
+
+No new auth table, trigger, migration, reversal writer, or financial behavior was added by this review.
+
+## Full migration-chain test harness review — 2026-11-09
+
+- `tests/schema.test.ts` enumerates every `migrations/NNNN_*.sql` file, sorts filenames lexically, and applies the complete non-empty migration sequence to a fresh in-memory SQLite database in `beforeEach`. This is an existing clean-install/full-chain harness, not merely isolated migration snippets.
+- `tests/currency-conversion-writer.test.ts` independently defines `createMigratedDatabase()` and applies the same full lexical migration sequence before exercising the conversion writer's persistence/retry cases.
+- The inspected harness does not, by itself, prove populated pre-migration upgrade compatibility for a new future currency registry migration. That needs a populated legacy fixture migrated from a known historical checkpoint, plus assertions preserving old rows as unknown provenance.
+- The schema suite contains targeted `sqlite_master` trigger inspection for named guards, but the inspected test file does not provide a complete post-migration trigger inventory/report. Add an explicit enumeration and review of trigger names/SQL when the actual additive migration is proposed.
+- These harnesses were inspected statically only in this session; Bun was not run. No claim is made that the complete migration chain currently passes in this environment.
