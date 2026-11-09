@@ -5220,3 +5220,13 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Defined origin fields precisely: cash-backed cash uses source_mechanism_minor; cash-backed TAHAWY uses source_mechanism_tahawy; cashless TAHAWY uses source_mechanism with cash fixed at zero.
 - [x] Added cash-only/TAHAWY-only segment and cashless return cases to the acceptance matrix.
 - **Boundary:** documentation refinement only; no runtime financial behavior changed.
+
+
+### TAHAWY V3 compensation — reversal writer gap and atomic execution (2026-11-09)
+
+- [x] Audited the commerce API's TAHAWY aggregation path: it writes beneficiary claims and reads reversal state, but no production reversal writer was found in the audited API module. Reversal creation is currently represented by direct SQL/test fixtures in the reviewed tests.
+- [x] Added the missing workflow dependency: beneficiary requests compensation for an active claim; configured owner approves; server atomically writes the exact reversal and all positive return legs.
+- [x] Required exact reversal facts to be copied server-side from the persisted claim, including original choice timestamp, source, amount, currency/precision, FX provenance, and policy version.
+- [x] Required existing reversals/duplicate cases to fail closed into audit/reconciliation; no second reversal.
+- [ ] Implement beneficiary request and owner-only approval/execution endpoints only after the return-ledger migration and authenticated Worker/D1 tests are ready.
+- **Boundary:** audit and design only; no claim/reversal/return ledger or financial state changed.
