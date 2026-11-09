@@ -393,3 +393,113 @@ test("cashless V3 claim can be reversed only with exact compensating facts and t
       .toEqual({count:1});
   } finally { db.close(); }
 });
+
+
+test("owner-approved cashless V3 compensation returns only the exact TAHAWY line to its original pool", () => {
+  const db = cashlessDb();
+  try {
+    claim(db);
+    const snapshot = JSON.stringify({
+      claimId:"claim-cashless-a",sourceLineId:"cashless-line-a",beneficiary:"recipient-a",
+      amountMinor:0,amountTahawy:"1000",enrollmentId:"enrollment-a",
+      holdId:"referral-v3-tahawy-hold:allocation-a",
+      holdLineId:"referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical",
+      tahawySourceMechanism:"vertical",
+    });
+    const snapshotSha = "e".repeat(64);
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_cases(
+        id,claim_entry_id,source_entitlement_type,source_entitlement_id,
+        beneficiary_user_id,requester_user_id,source_settlement_id,enrollment_id,
+        reserve_id,hold_id,hold_line_id,source_mechanism_minor,source_mechanism_tahawy,
+        amount_minor,amount_tahawy,source_currency,source_minor_digits,reason_code,
+        evidence_snapshot_json,evidence_snapshot_sha256,idempotency_key
+      ) VALUES (
+        'case-cashless-a','claim-cashless-a','referral_v3_tahawy_only_settlement_line','cashless-line-a',
+        'recipient-a','recipient-a','referral-v3-tahawy-only-settlement:allocation-a','enrollment-a',
+        NULL,'referral-v3-tahawy-hold:allocation-a',
+        'referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical',
+        NULL,'vertical',0,'1000','EGP',2,'user_requested',?,?,'case-cashless-a-key'
+      )
+    `).run(snapshot,snapshotSha);
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_case_events(
+        id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+      ) VALUES ('case-cashless-opened','case-cashless-a',1,'opened','recipient-a','{}','case-cashless-opened-key')
+    `).run();
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_approvals(
+        id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at
+      ) VALUES ('approval-cashless-a','case-cashless-a','owner-user',?,
+        'tahawy-v3-compensation-owner-approval-v1','approval-cashless-a-key','2026-11-09T00:00:00Z')
+    `).run(snapshotSha);
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_case_events(
+        id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+      ) VALUES ('case-cashless-approved','case-cashless-a',2,'approved','owner-user','{}','case-cashless-approved-key')
+    `).run();
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries(
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
+        amount_tahawy,source_amount_minor,source_currency,source_minor_digits,
+        source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,
+        source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id
+      )
+      SELECT 'cashless-reversal-compensation',account_user_id,'reversal',route_choice,
+        source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,
+        source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,
+        source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,
+        choice_policy_version,'cashless-reversal-compensation-key',id
+      FROM tahawy_aggregation_book_entries WHERE id='claim-cashless-a'
+    `).run();
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_return_entries(
+        id,case_id,approval_id,claim_entry_id,reversal_entry_id,source_entitlement_type,
+        source_entitlement_id,beneficiary_user_id,source_settlement_id,enrollment_id,
+        reserve_id,hold_id,hold_line_id,instrument_kind,source_mechanism,
+        amount_minor,amount_tahawy,source_currency,source_minor_digits,destination_key,idempotency_key
+      ) VALUES (
+        'cashless-tahawy-return','case-cashless-a','approval-cashless-a','claim-cashless-a',
+        'cashless-reversal-compensation','referral_v3_tahawy_only_settlement_line','cashless-line-a',
+        'recipient-a','referral-v3-tahawy-only-settlement:allocation-a','enrollment-a',
+        NULL,'referral-v3-tahawy-hold:allocation-a',
+        'referral-v3-tahawy-hold-line:referral-v3-tahawy-hold:allocation-a:vertical',
+        'tahawy_source_pool','vertical',NULL,'1000','EGP',2,
+        'tahawy-source-pool:enrollment-a:vertical','cashless-tahawy-return-key'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO tahawy_aggregation_compensation_case_events(
+        id,case_id,sequence,event_type,actor_user_id,details_json,idempotency_key
+      ) VALUES ('case-cashless-completed','case-cashless-a',3,'completed','owner-user','{}','case-cashless-completed-key')
+    `).run();
+
+    expect(db.query(
+      "SELECT instrument_kind,source_mechanism,amount_minor,amount_tahawy FROM tahawy_aggregation_compensation_return_entries",
+    ).all()).toEqual([
+      {instrument_kind:"tahawy_source_pool",source_mechanism:"vertical",amount_minor:null,amount_tahawy:"1000"},
+    ]);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_v3_compensation_cash_entitlements",
+    ).get()).toEqual({count:0});
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_reserves",
+    ).get()).toEqual({count:0});
+    expect(db.query(
+      "SELECT status FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'",
+    ).get()).toEqual({status:"held"});
+    expect(db.query(
+      "SELECT amount_tahawy,destination_key FROM commission_referral_v3_compensation_tahawy_pool_return_entries",
+    ).get()).toEqual({
+      amount_tahawy:"1000",
+      destination_key:"tahawy-source-pool:enrollment-a:vertical",
+    });
+    expect(() => claim(db,{
+      id:"claim-cashless-after-compensation",
+      key:"claim:cashless:after-compensation",
+    })).toThrow();
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
