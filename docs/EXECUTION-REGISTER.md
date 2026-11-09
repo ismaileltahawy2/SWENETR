@@ -5114,7 +5114,7 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added a regression assertion to `tests/tahawy-aggregation-v3-source.test.ts`: after an exact reversal, a second claim for the same immutable V3 source remains rejected; the linked cash reserve remains `reserved`; and the ledger contains exactly one claim plus its one reversal.
 - [x] Confirmed the current design does **not** automatically reopen a source entitlement after reversal. The unique index `uq_tahawy_aggregation_source_claim` remains occupied by the original claim. The V3 reserve-lock trigger also keys on the existence of any claim, without excluding a claim that has a compensating reversal.
 - [ ] **Open architecture gap (no financial behavior changed):** the migration's reserve-lock error refers to a "reviewed compensating workflow", but this audit did not find an implemented workflow that safely releases/reclassifies the cash reserve after reversal. Reversal therefore compensates the aggregation-book choice but does not itself restore source re-claimability or unlock the V3 reserve. Keep this fail-closed until the separate compensation policy and its authorization/accounting steps are specified; do not weaken the trigger by simply excluding reversed claims.
-- [ ] Verification of the new SQL regression assertion is pending on the current branch head. No production D1, live-wallet settlement, payout, TAHAWY issuance, or reserve release was performed.
+- [x] CircleCI passed on test-bearing head `129d248c58e39dbb7e4fd53fdc54fe06de7dc4de`; this verifies the SQL regression assertions included there. No production D1, live-wallet settlement, payout, TAHAWY issuance, or reserve release was performed.
 
 
 ### Cashless TAHAWY-only reversal parity
@@ -5128,11 +5128,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 - [x] Extended the authenticated Worker/D1 RPC regression to attempt a second claim for the same cashless V3 source using a different idempotency key after the first claim succeeds.
 - [x] The endpoint must reject the competing claim; the existing source-level unique claim constraint remains the final database boundary.
-- [ ] Verification pending for code commit `b3f9cbe08f12daaeccdc8a626eec159cf9727f4d` and the following execution-register update. No production D1 or financial balances were touched.
+- [x] CircleCI `ci/circleci: verify` reports **success** on code commit `b3f9cbe08f12daaeccdc8a626eec159cf9727f4d` and on the following register-only commit `98aed393fb2510a07de367b3c0b8f2a6a49ee65c`. No production D1 or financial balances were touched.
 
 
 - [x] Extended the authenticated RPC test again: after an exact claim reversal, a **new** idempotency key also cannot reclaim the same source. This exercises the database's source-level uniqueness boundary independently of same-key replay behavior.
 - [x] CircleCI `ci/circleci: verify` reports **success** on exact test-bearing commit `78bdb5dbe6edcef510f39cf7c5710b77773ce4e0`, including both the competing-key test and the post-reversal new-key test. The subsequent register-only commit is `35410309444003560abaffa2c76e7b2eaa30c2e8`; its own CI status is tracked separately.
 
 
-- **Latest documentation-head CI observation:** CircleCI reports `ci/circleci: verify = failure` for docs-only commit `bce8dac26e31fe24591104d715ddcc546c1a3fea`. The immediately preceding test-bearing code commit `78bdb5dbe6edcef510f39cf7c5710b77773ce4e0` reports success. The CircleCI job page requires authentication and its failure logs were not accessible through the connected GitHub status data, so the cause is **unclassified**; do not infer a code regression or an infrastructure failure. The latest branch head must remain unverified until the failed run is inspected and a successful full-head run is observed.
+- **CI recheck correction (2026-11-09):** the earlier status query had transiently shown failure for docs-only commit `bce8dac26e31fe24591104d715ddcc546c1a3fea` and its descendant. A fresh GitHub combined-status query now reports `ci/circleci: verify = success` for `bce8dac`, `528221d34fdc31d56a3238d191a7dd45495f9885`, and all intervening commits `3541030`, `78bdb5d`, and `b3f9cbe`. The current branch head is `528221d34fdc31d56a3238d191a7dd45495f9885`; no CI failure remains outstanding for this sequence.
