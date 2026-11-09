@@ -5096,3 +5096,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - 0123 currently recognizes only reward and referral Budget Surplus destinations in its pending calculation. A forward compatibility migration must recognize the liability destination; admission capacity must independently keep pending reservations unavailable.
 - Added a pre-implementation regression matrix for both concurrency orderings, mixed pending/committed states, source/destination mismatch, exact replay, post-commit lost acknowledgement, abandoned requests, conservation, clean/populated full-chain migrations, sqlite_master trigger inventory, and hosted D1/Worker concurrency.
 - Documentation/static review only. No schema, migration, trigger, tests, writer, financial status, payout, reserve release, deployment, or money movement changed.
+
+### Fulfillment authentication / first-primary session alignment — 2026-11-09
+
+- Static review found `updateOrderStatus` authenticated via `currentUser()` before opening its first-primary D1 session, unlike the dedicated referral settlement endpoint.
+- Aligned fulfillment to create `withSession("first-primary")` first and resolve `currentUser(db)` on that same session before merchant authorization and financial/order operations. This closes a consistency-boundary mismatch; no demonstrated exploit is claimed.
+- Added a regression assertion in `tests/commerce-security.test.ts` for session creation → authenticated user lookup on that session → merchant-role gate.
+- The settlement writer still independently checks actor role and exact fulfilled-order merchant ownership. These checks do not authorize reversal requests or approvals.
+- Source/test/docs changes only. Bun not executed; exact-head CI must confirm. No financial rows or payout/refund/reserve state changed.
