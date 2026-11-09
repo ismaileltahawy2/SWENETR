@@ -913,3 +913,8 @@ A follow-up migration review found the zero-minor claim constraint is enforced b
 ### Association zero-minor claim candidate clarified — 2026-11-09
 
 The 0072 claim-book column permits canonical `source_amount_minor='0'`, while 0119 later requires a non-NULL value proven through a matching minor-unit reward. A design-only alternative is to retain the explicit string `'0'` and permit it only when immutable cohort/pair evidence proves the exact TAHAWY source and zero-minor entitlement; positive-minor claims continue to require the exact positive Association minor reward. Both the 0119 database guard and application INNER JOIN must be addressed together in a separately reviewed migration/read-model design. NULL is not accepted as a shortcut. No implementation is authorized.
+
+
+### Association legacy one-sided preservation boundary — 2026-11-09
+
+The migration-tail review distinguishes new-row guards from historical repair. Migration 0039 blocks new minor-unit terminal transitions; 0157 blocks new TAHAWY Association reversal transitions while preserving historical terminal facts; 0158 validates new inserts only; 0119 prevents new TAHAWY claims without a matching minor-unit reward. One-sided legacy rewards must remain unchanged and unpaired unless source-proven evidence and an owner/accounting-approved remediation contract exist. The next fixture work is separate minor-only and TAHAWY-only preservation cases, not synthetic counterpart creation or backfill.
