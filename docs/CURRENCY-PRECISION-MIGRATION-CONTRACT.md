@@ -612,3 +612,8 @@ Existing stock-claim tests cover stale price/owner/currency code/canonical ident
 ### Supplied List One artifact evidence boundary
 
 A user-supplied XML snapshot was parsed and byte-hashed; metadata and counts are recorded in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. The SHA-256 pins the uploaded bytes only. It does not authenticate the source, establish the retrieval URL/time, prove currency-list currentness, or grant redistribution rights. Use only as a candidate test/reference artifact until provenance and legal review close. Do not treat it as an activated registry release.
+
+
+### Candidate source chain corroboration
+
+The exact user-supplied List One bytes match the `unitsml/iso4217` mirror's `raw/list-one.xml` Git blob SHA-1. Its fetch script points to the official SIX List One XML download path, and SIX's official page confirms its Maintenance Agency role and publishes the XML link. Record this as independent byte-level corroboration, not a SIX signature/direct retrieval or dataset licence. Use for internal fixture validation; keep production activation and full dataset redistribution gated on legal review.
