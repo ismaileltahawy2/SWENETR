@@ -3410,7 +3410,9 @@ async function loadTahawyV3CompensationSource(
     source_line_id:string; beneficiary_user_id:string; line_disposition:string; line_subpath:string;
     line_amount_minor:number; line_amount_tahawy:string; source_mechanism_minor:string;
     source_mechanism_tahawy:string; effective_mechanism:string; settlement_id:string;
-    enrollment_id:string; reserve_id:string; settlement_currency:string; settlement_status:string;
+    enrollment_id:string; reserve_id:string; settlement_allocation_id:string; settlement_order_id:string;
+    settlement_evidence_snapshot_id:string; settlement_policy_version:string;
+    settlement_currency:string; settlement_status:string;
     vertical_source_pool_minor:number; horizontal_source_pool_minor:number;
     vertical_source_pool_tahawy:string; horizontal_source_pool_tahawy:string;
     reserve_status:string; reserve_amount_minor:number; reserve_bucket_key:string; reserve_reason:string;
