@@ -134,10 +134,10 @@ test("table rebuild preserves existing scalar target values without historical b
           'historical-origin','historical-target',10,'EGP',
           'commission-split-v2-50-20-20-10','{"legacy":true}','held'),
          ('historical-cancelled-reward','historical-allocation','historical-order',
-          'historical-cancelled-beneficiary',NULL,1,'EGP',
+          'historical-cancelled-beneficiary','historical-target',1,'EGP',
           'commission-split-v2-50-20-20-10','{"legacy":"cancelled"}','cancelled'),
          ('historical-reversed-reward','historical-allocation','historical-order',
-          'historical-reversed-beneficiary',NULL,1,'EGP',
+          'historical-reversed-beneficiary','historical-target',1,'EGP',
           'commission-split-v2-50-20-20-10','{"legacy":"reversed"}','reversed')`,
     ).run();
 
@@ -167,16 +167,18 @@ test("table rebuild preserves existing scalar target values without historical b
       eligibility_snapshot: '{"legacy":true}',
     });
     expect(db.query(
-      "SELECT id,status,eligibility_snapshot FROM transaction_referral_rewards WHERE id IN ('historical-cancelled-reward','historical-reversed-reward') ORDER BY id",
+      "SELECT id,status,referred_to_merchant_id,eligibility_snapshot FROM transaction_referral_rewards WHERE id IN ('historical-cancelled-reward','historical-reversed-reward') ORDER BY id",
     ).all()).toEqual([
       {
         id: "historical-cancelled-reward",
         status: "cancelled",
+        referred_to_merchant_id: "historical-target",
         eligibility_snapshot: '{"legacy":"cancelled"}',
       },
       {
         id: "historical-reversed-reward",
         status: "reversed",
+        referred_to_merchant_id: "historical-target",
         eligibility_snapshot: '{"legacy":"reversed"}',
       },
     ]);

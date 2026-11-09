@@ -184,7 +184,15 @@ test("rejects duplicate, whitespace, and malformed identities", () => {
 test("rejects role evidence that is incomplete, duplicated, or inconsistent with summary arrays", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     routeParticipants: [],
-  }))).toThrow("merchant, route, and participant evidence");
+    merchantAncestries: [{
+      merchantId: "merchant-c",
+      rootToLeafUserIds: ["seller-root"],
+      edgeIdsRootToLeaf: ["edge-seller"],
+      ruleVersions: ["tree-v1"],
+    }],
+    eligibleMerchantIds: [],
+    hasTransactionAttribution: false,
+  }))).toThrow("transaction-referral merchant, route, and participant evidence must either all be present or all be empty");
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     routeParticipants: [
