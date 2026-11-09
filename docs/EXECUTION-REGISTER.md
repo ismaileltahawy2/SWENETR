@@ -5733,3 +5733,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 
 - Compatibility refinement: the product-creation writer previously used `INSERT OR IGNORE` for canonical identities, which would be rejected by a BEFORE INSERT REPLACE guard on an already-existing key. Replaced it with an explicit `INSERT ... SELECT ... WHERE NOT EXISTS ... ON CONFLICT(canonical_key) DO NOTHING` path and added a regression proving duplicate canonical-key creation is a no-op while raw `INSERT OR REPLACE` remains rejected.
 - This is a narrow writer compatibility change; it does not alter canonical identity verification or Association eligibility policy.
+
+
+### Referral Tree terminal-transition guard test gap — 2026-11-09
+
+- [x] Reconciled the earlier static finding against the current branch: migration 0160 already installs a fail-closed UPDATE guard for held Referral Tree rewards transitioning to either `cancelled` or `reversed`; migration 0156 separately blocks direct terminal INSERTs.
+- [x] Corrected `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md` so the prior description of unclaimed terminal transitions as accepted is explicitly superseded by migration 0160.
+- [ ] Add a migration-chain regression that seeds a valid held Referral Tree reward, independently attempts both terminal transitions, verifies the complete source row is unchanged, and asserts the named 0160 trigger exists.
+- [ ] Run the focused Bun test and obtain exact-head CircleCI verification before marking the test verified.
+- Scope: documentation reconciliation only in this pass. No migration, writer, reward status, payout, reserve release, hosted D1 migration, deployment, merge, or money movement changed.
