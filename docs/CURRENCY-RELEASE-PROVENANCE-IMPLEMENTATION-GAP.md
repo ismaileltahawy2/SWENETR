@@ -126,3 +126,32 @@ These endpoints now acquire `requireDb().withSession("first-primary")` first and
 This is a bounded session-consistency correction. It does **not** repair the underlying currency provenance gaps: reporting conversion still resolves digits from runtime Intl/ICU rather than an immutable source-time release; TAHAWY claim still derives digits at claim time and does not join the exact commission allocation precision snapshot; same-code/same-digit TAHAWY contexts still lack a release ID. Those remain fail-closed design gates before any registry migration or production currency-writer expansion.
 
 **Verification:** source and test edits are committed; tests were not executed in this review. No migration, registry seed/activation, currency enablement, conversion/claim balance change, payout, live-currency settlement or money movement occurred.
+
+## 2026-11-09 — allocation-to-reserve currency provenance inventory (source and schema trace)
+
+### Current source-of-truth facts
+
+The current commerce path is materially narrower than a general multi-currency ledger:
+
+- `createProduct` validates the entered major-unit price using a hard-coded precision of 2 and inserts product currency as literal `EGP`. The order/commission path therefore currently originates from an EGP-only product-price path, not a selectable per-product currency registry.
+- Order financial snapshots preserve integer `unit_price_minor`, `total_minor`, `currency` and the accepted commission basis. Migration 0008 requires a new allocation to match an accepted order's gross amount and currency; later order/allocation guards make those facts immutable.
+- `commission_allocations` preserves `currency`, gross/commission/component amounts, split/rate versions and TAHAWY component strings. It has no `minor_digits`, currency-definition ID, registry release ID, effective interval, or precision-policy version.
+- `commission_reserves` inherits its denomination only indirectly through `allocation_id`; its row stores amount/bucket/reason/status but no currency, digits or release provenance. This indirection is safe only while the allocation's currency identity remains immutable and every reader joins the exact allocation.
+- Minor-unit reward projections (`referral_tree_rewards`, `transaction_referral_rewards`, `association_pool_rewards`, component accruals and referral reserve reclassification rows) carry currency and source/allocation IDs but do not independently store precision/release provenance. Their guards mostly enforce currency equality with the allocation.
+- TAHAWY component accrual and Association TAHAWY rows preserve arbitrary-precision TAHAWY amounts and currency, but not source currency precision/release. The aggregation book adds `source_amount_minor`, `source_currency`, `source_minor_digits`; however digits are derived at claim time by `getCurrencyMinorDigits(source.currency)`, not read from the historical order/allocation. It also has no currency registry release identifier.
+- Reporting/comparison `currency_conversions` store source/target minor digits and rule version; they do not bind those digits to a versioned currency-definition release. `persistCurrencyConversion` recomputes both digits from runtime Intl/ICU and rejects caller mismatch. Exchange-rate snapshots are immutable and versioned by snapshot ID, but that is FX-rate provenance, not currency-definition/precision provenance.
+
+### Exact boundary implications
+
+1. Existing EGP-only product entry currently fixes 2 decimal places in application code; it does not yet constitute a general currency-definition release system.
+2. An order's amount and currency snapshot is immutable, but the historical precision/definition is not independently snapshotted. A future currency expansion cannot safely infer the order-time exponent from today's runtime Intl data.
+3. A commission reserve can inherit denomination from its immutable allocation only if all reversal/settlement reads join and verify the exact allocation ID, currency and immutable source chain. The reserve row itself cannot prove a precision release.
+4. A future currency registry migration must be additive and forward-only. Existing EGP rows can be backfilled only with a documented, owner-approved historical EGP definition and provenance marker; other historical/unknown currency rows must remain explicitly unknown rather than be guessed from current ICU.
+5. New order creation must resolve a supported active currency-definition release before accepting price input, persist currency code + minor digits + release ID/policy version on the order snapshot, and copy/validate the exact tuple into the commission allocation (or an immutable allocation-denomination child row). All reward/reserve/TAHAWY descendants must resolve through that exact allocation provenance.
+6. Runtime Intl may remain a display/validation cross-check, but must not be the historical accounting source of truth. FX rate snapshot identity remains separate from denomination precision release identity.
+
+### Implementation decision
+
+No schema or source migration is authorized from this inventory alone. Before drafting the registry migration, first define the owner-approved currency catalogue, release/version semantics, historical EGP backfill evidence, treatment of unknown legacy currencies, and exact order/allocation provenance fields. Then produce a migration compatibility plan and populated legacy-fixture tests. Until those decisions exist, keep the multi-currency reversal/settlement path blocked and preserve all existing financial snapshots unchanged.
+
+**Evidence level:** static inspection of current source and migrations on the reviewed PR head. No runtime test was executed. This inventory does not claim that hosted D1 or historical production data was inspected.
