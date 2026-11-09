@@ -753,3 +753,12 @@ Before product/order tuple migration, specify immutable release and currency row
 ### P0-A descendant lineage refinement — FX, gold and TAHAWY
 
 After the product/order tuple, extend release lineage to exchange-rate snapshots and currency conversions (both legs), gold price snapshots/conversions (both quote legs), and TAHAWY aggregation FX evidence. The current FX writer uses runtime `Intl` digits; current conversion and gold rows persist no registry release IDs. Include both release IDs in idempotency, readback and grouping. Preserve settlement fail-closed migration 0052. No production conversion writer or settlement change until full tests.
+
+
+### Authorization-policy reconciliation — 2026-11-09
+
+The owner-approved role separation is now in force as a design contract (see `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`): an associated merchant/participant may request and substantiate; the owner/delegated financial approver decides; accounting executes; independent audit reviews. Therefore the earlier step 5 above must not be read as waiting for approval of those generic roles.
+
+The remaining Referral Tree design work is narrower and source-specific: define which exact source owner/participant may request a given unclaimed reward cancellation versus reversal; accepted reason/evidence categories; source eligibility and settlement timing conditions; whether the two terminal outcomes have distinct financial consequences; and how an approved decision is represented as immutable authorization evidence. The generic role separation does not itself answer those source predicates or permit a direct status update.
+
+**Updated sequence:** after P0-A evidence closure, complete full-chain trigger enumeration and regression tests; then bind the approved generic roles to the Referral Tree-specific requester/source relationship, reason/evidence and terminal-outcome contract. Only then design a forward-only database gate. Keep 0079 exact claim compensation and 0080 terminal immutability unchanged.
