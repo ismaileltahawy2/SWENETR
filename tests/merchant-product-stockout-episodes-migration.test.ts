@@ -16,7 +16,13 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
     .sort()) {
     const sql = readFileSync(join(migrationDirectory, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+    if (sql.replace(/--.*$/gm, "").trim()) {
+      try {
+        db.transaction(() => db.exec(sql))();
+      } catch (error) {
+        throw new Error(`migration ${file} failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
   }
   return db;
 }
