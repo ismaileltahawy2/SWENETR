@@ -883,3 +883,17 @@ The home product cards now show the merchant-listed price as the primary amount 
 Regression coverage now includes the pure enrichment helper (original-price immutability, non-EGP preservation, EGP identity/unsupported currency fallback, unsafe amount fallback, stale observation fallback) and a source-level API guard (single CBE fetch and enrichment call, customer-role gate, allowlist check, private no-store header, no database writes or Cache API). The exact-head CircleCI run for the current integration checkpoint must be recorded separately after the latest test change. No browser visual/E2E test or production deployment is claimed.
 
 **Operational constraint:** direct CBE retrieval occurs once per opted-in customer product-list request, with no cross-request cache. Do not add shared cache, persistence, scheduled ingestion, rate tables, or aggregator provider without a separate owner decision. The display amount is informational only and must never flow into order placement or financial calculations.
+
+
+
+## 2026-11-09 — Buyer-paid order snapshot integrity follow-up
+
+**Phase placement:** Phase 2 (schema/migration integrity) and Phase 4 (commission facts and immutable ledgers). This is a focused hardening task; it does not authorize historical reconciliation or financial activation.
+
+- Migration 0182 adds a defense-in-depth immutable guard for the buyer-paid order's product, merchant, quantity, unit price, gross total, commission basis, currency, referral code, and canonical product identity. The guard applies only to `commission_snapshot_required=1`; legacy rows remain unchanged.
+- The regression test now correctly enumerates numbered SQL migrations, directly attempts canonical-product identity mutation, and verifies that the separate migration-0070 `customer_user_id` immutable identity guard also rejects account-link changes.
+- Runtime validation of persisted buyer-paid commission snapshots now explicitly requires EGP, in addition to the migration's EGP insert guard and immutable currency protection. `updateOrderStatus` passes the persisted currency to the validator; a USD mutation fixture is rejected.
+- CircleCI `ci/circleci: verify` passed for the test correction `400938c4256eceb1c208197dee2b9093513d5b1a`, customer-identity regression `ab2a1b2affd327996e7c8470ab164221d64aa918`, and currency-validation code/test head `961203f423a25b88378187e8716a1f79967512f6` (also documentation head `99b04010c087560b7b3c14332b625cde1e33c73b`).
+- The latest documentation-only branch head is checked separately; never infer its CI status from an earlier code/test head.
+- **Next ordered checks:** (1) verify the newest documentation head's CircleCI result; (2) continue read-only review of order creation/idempotency replay and the complete snapshot read path; (3) retain the legacy-order no-rewrite/reconciliation gate; (4) do not enable collection, reserve release, payout, production D1 migration, merge, or deployment without the separate owner approval.
+- **Evidence boundary:** green CI covers the configured full Bun test suite, local D1 migration smoke harness, Worker build and configured RPC/security checks on the tested code head. It does not establish hosted/production D1 concurrency, payment collection, legal readiness, or production financial readiness.
