@@ -88,6 +88,43 @@ describe("ordered D1 commerce migrations", () => {
 
   });
 
+  test("enumerates every final trigger with its table, timing, event, and SQL definition", () => {
+    const triggers = db.query<{ name: string; table_name: string; sql: string }, []>(
+      "SELECT name,tbl_name AS table_name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name",
+    ).all();
+
+    expect(triggers.length).toBeGreaterThan(0);
+    expect(new Set(triggers.map((trigger) => trigger.name)).size).toBe(triggers.length);
+
+    const inventory = triggers.map((trigger) => {
+      expect(trigger.name.trim().length).toBeGreaterThan(0);
+      expect(trigger.table_name.trim().length).toBeGreaterThan(0);
+      expect(trigger.sql.trim().length).toBeGreaterThan(0);
+
+      const definition = trigger.sql.replace(/\s+/g, " ").trim();
+      const match = definition.match(
+        /^CREATE TRIGGER(?: IF NOT EXISTS)? ["'`]?([^ "'`]+)["'`]? (BEFORE|AFTER|INSTEAD OF) (INSERT|UPDATE|DELETE) ON ["'`]?([^ "'`]+)["'`]?\b/i,
+      );
+      expect(match).not.toBeNull();
+      expect(match?.[1]).toBe(trigger.name);
+      expect(match?.[2]?.toUpperCase()).toMatch(/^(BEFORE|AFTER|INSTEAD OF)$/);
+      expect(match?.[3]?.toUpperCase()).toMatch(/^(INSERT|UPDATE|DELETE)$/);
+      expect(match?.[4]).toBe(trigger.table_name);
+
+      return {
+        name: trigger.name,
+        table: trigger.table_name,
+        timing: match?.[2]?.toUpperCase(),
+        event: match?.[3]?.toUpperCase(),
+        sql: definition,
+      };
+    });
+
+    expect(inventory).toEqual(
+      [...inventory].sort((left, right) => left.name.localeCompare(right.name)),
+    );
+  });
+
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
