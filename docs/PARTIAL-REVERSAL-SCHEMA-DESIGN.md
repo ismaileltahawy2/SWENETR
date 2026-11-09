@@ -1046,3 +1046,22 @@ A focused migration-chain read of 0069, 0072, 0075, 0077, 0079, 0156 and 0157 es
 6. Preserve the account-holder route choice, source ownership, currency precision/release provenance and FX snapshot exactly as source-time facts. The claim-time `source_minor_digits` value is not proof of immutable source-time currency-definition provenance.
 
 **Disposition:** the current TAHAWY aggregation book supports an exact one-time full compensation of a claim; it does not implement partial claim reversal. The pure partial-ledger helper is not a drop-in replacement for this migration contract. No legacy trigger, unique index, source status, API or financial behavior was changed. Static migration review only; no tests executed.
+
+
+## TAHAWY decimal-aggregation resource-bound gate — 2026-11-09
+
+The disposable D1 prototype demonstrates exact decimal-string addition at a 256-digit claim boundary, but **256 digits is a tested fixture size, not a declared production maximum**. The test-only claim/source/partial-row checks validate canonical positive digit strings without establishing a maximum supported digit count or a maximum number of partial rows per claim.
+
+The recursive totals view processes every partial row and performs digit-wise addition. Its resource cost therefore grows with both the number of rows and the digit length of the values. Exact arithmetic alone does not establish that the query will remain within Cloudflare D1 execution, recursion, CPU, or storage limits for arbitrarily large claims or histories.
+
+Before any production TAHAWY partial-compensation design is approved, specify and prove all of the following:
+
+1. A documented maximum digit length for the original claim and every partial amount, with an explicit policy for legacy claims outside that bound. Do not silently truncate or round.
+2. A maximum number of partial facts per claim, or a proven bounded aggregation strategy that does not require rescanning an unbounded history on every insert.
+3. Worst-case resource measurements on the actual hosted Cloudflare D1 service using the maximum permitted digit length and row count; local SQLite/Wrangler results are not hosted-service evidence.
+4. A fail-closed outcome when either bound is exceeded, preserving the legacy exact full-reversal path and leaving source status unchanged.
+5. Tests for the exact maximum, one digit above the maximum, maximum row count, one row above the maximum, and rollback when the resource-bound guard rejects an append.
+
+The current 256-digit/two-row fixture is useful proof of arithmetic correctness for that tested case only. It must not be interpreted as proof of unbounded exactness, acceptable worst-case performance, or a production-safe limit. No production limit is selected by this note; that remains a policy/design decision.
+
+This is a documentation-only gate. No test fixture, production schema, writer, claim, ledger, source status, payout, or financial behavior changed.
