@@ -5749,3 +5749,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Test seeds a held Referral Tree source row, attempts `cancelled` and `reversed` independently, and compares the complete source row after each rejected transition.
 - [ ] Focused Bun execution and exact-head CircleCI result pending; source addition is not yet marked tested.
 - Scope: test-only change. No production migration, payout, entitlement, reserve, or financial writer changed.
+
+### FX and owner-policy ledger REPLACE protection — 2026-11-09
+
+- [x] Added migration `0168_fx_and_owner_policy_ledgers_no_replace.sql` for exchange-rate snapshots, currency conversions, gold-reference price snapshots/conversions, owner-policy audit events, and the singleton owner-policy setting.
+- [x] Added no-delete protection to the owner-policy setting so state can change only through the existing audited UPDATE protocol.
+- [x] Added migration-chain replacement regressions for FX/gold valuation records and owner-policy setting/audit records with `recursive_triggers=OFF`.
+- [x] Kept source-family guards separate from the existing currency conversion duplicate-replay and owner-policy stale-state validators; tests isolate the new identity triggers.
+- [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
+- Scope: no conversion writer invocation, settlement conversion, owner-policy change, payout, hosted D1 migration, deployment, merge, or money movement.
