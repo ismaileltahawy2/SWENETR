@@ -4758,3 +4758,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - The handler obtains `source_minor_digits` from runtime `getCurrencyMinorDigits(source.currency)` at claim time. This cannot prove the source-time definition and must not be used for legacy sources with unknown precision.
 - Claim replay/concurrent retry checks validate actor/route/source identity and return stored amount/currency/digits, but cannot compare an immutable release tuple that is absent from the query/schema.
 - Required future correction is source-allocation resolution and exact release tuple propagation into claim, retry/readback and reversal equality; unknown source provenance must fail closed. No implementation or financial state changed.
+
+
+### Prospective product-edit rule reconciled with precision snapshots
+
+- Cross-checked the snapshot rollout steps against the owner-approved 2026-11-04 decision that product price/currency/definition edits apply only to future orders.
+- Found and corrected a design conflict: the earlier instruction to make product precision immutable after a product has orders would block approved prospective product edits. Product listing tuple remains current/editable; each order captures an immutable tuple, and subsequent edits never rewrite historical orders or descendants. Legacy products with unknown precision fail closed for new precision-dependent orders until separately revalidated through a prospective edit.
+- Reviewed migration 0098: it drops/recreates the commercial order snapshot trigger introduced by 0062. Future tuple protection must extend the effective final trigger (or add a conjunctive guard) while preserving its narrow commission-basis initialization exception. Allocation tuple immutability must be covered by the effective 0034/0035 guards.
+- Documentation correction only; no schema or writer changes.
