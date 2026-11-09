@@ -83,6 +83,29 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   return { response, body, wire, okValue: decodeOkValue(wire) };
 }
 
+async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint = baseUrl, origin = baseUrl, cookie } = {}) {
+  const controller = new AbortController();
+  const headers = {
+    "content-type": "application/json",
+    "x-tsr-serverFn": "true",
+    accept: "application/json",
+    "cf-connecting-ip": "198.51.100.42",
+  };
+  if (origin) headers.origin = origin;
+  headers.referer = baseUrl + "/";
+  if (cookie) headers.cookie = cookie;
+  const response = await fetch(endpoint + "/_serverFn/" + id, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(await toJSONAsync({ data })),
+    signal: controller.signal,
+  });
+  // The server has completed the request and sent response headers; discard the body
+  // to model a client that loses the acknowledgement after the durable write.
+  controller.abort();
+  return { status: response.status, responseHeadersReceived: true, responseBodyIntentionallyDiscarded: true };
+}
+
 async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
   const headers = {
     "x-tsr-serverFn": "true",
@@ -562,6 +585,22 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER rpc_fail_restatement_preview_component;"]);
   console.log("[http-rpc-security] injected Worker preview component failure rolled back its header and every component.");
+
+  const lostAckPayload = { allocationId: "rpc-legacy-commission-allocation-usd" };
+  const lostAck = await postServerFunctionDropResponseAfterHeaders(persistRestatementPreviewId, lostAckPayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (!lostAck.responseHeadersReceived || lostAck.status >= 500) {
+    throw new Error("Lost-acknowledgement simulation did not reach a completed Worker response: " + JSON.stringify(lostAck));
+  }
+  const lostAckRetry = await postServerFunction(persistRestatementPreviewId, lostAckPayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (lostAckRetry.response.status >= 500 || !lostAckRetry.body.includes("balanced")) {
+    throw new Error("Retry after discarded Worker response did not recover the persisted preview: HTTP " + lostAckRetry.response.status + " " + lostAckRetry.body.slice(0, 1200));
+  }
+  const lostAckState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components c JOIN commission_rate_restatement_previews p ON p.id=c.restatement_id WHERE p.source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE source_allocation_id='rpc-legacy-commission-allocation-usd') AS state;"]);
+  if (!lostAckState.includes("1|5|balanced")) {
+    throw new Error("Retry after discarded Worker acknowledgement duplicated or damaged the preview: " + lostAckState);
+  }
+  console.log("[http-rpc-security] discarded the completed Worker response, retried the same request, and recovered exactly one balanced immutable preview.");
 
   const concurrentPreviewResponses = await Promise.all([
     postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
