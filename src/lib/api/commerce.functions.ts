@@ -462,6 +462,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       referralCode: data.referralCode || null,
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
+      stockoutJourneyId: data.journeyId ?? null,
     });
     if (!sameRequest || (data.journeyId !== undefined && prior.journey_id !== data.journeyId)
       || (prior.journey_session_key?.startsWith("stockout-journey-start:") && prior.journey_id !== data.journeyId)) {
@@ -682,6 +683,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       referralCode: data.referralCode || null,
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
+      stockoutJourneyId: data.journeyId ?? null,
     });
     if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
