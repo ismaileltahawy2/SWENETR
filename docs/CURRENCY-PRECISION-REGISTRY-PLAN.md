@@ -179,3 +179,19 @@ Use `currency_definition_release_id` for the immutable release FK and `currency_
 ### Explicitly not authorized
 
 This is a proposed schema/lifecycle recommendation only. It does not create or activate a release, settle the unresolved SIX commercial-use question, validate the candidate XML as byte-identical to the official download, alter `EGP / 2 / egp-v1`, or authorize schema/code changes. The current EGP-only product path remains unchanged until all acquisition, licensing, review and owner-activation gates pass.
+
+
+### Release supersession versus existing product listing eligibility — unresolved policy gate
+
+A dataset-level `release_id` introduces a lifecycle question that must be answered before implementation: when a newer registry release is activated, what happens to a product listing that still references an older, previously approved release?
+
+The following are distinct permissions and must not be collapsed into one mutable `active` flag:
+
+- **New definition selection:** may a newly created or prospectively edited product select this release?
+- **Existing listing order creation:** may a product already pinned to an older approved release continue accepting new orders under that exact tuple?
+- **Historical interpretation:** may old orders and descendants continue to be read/audited under their original release? This must remain yes; supersession never rewrites history.
+- **Precision-dependent downstream operations:** may claims, reporting conversions or compensations continue to reference a superseded-but-known release, subject to their own policy and source validity?
+
+A release activation event should therefore carry explicit scope/purpose and should not automatically invalidate prior releases. The final policy must decide whether existing product listings remain orderable under their pinned release until the merchant edits/revalidates them, or whether a reviewed owner-controlled migration of the current listing tuple is required before further orders. In either case, the order must copy the product's current verified tuple atomically and existing orders remain untouched.
+
+**Status:** unresolved. No default is assumed. Do not implement a single global current-release pointer as the sole eligibility test until this policy is settled.
