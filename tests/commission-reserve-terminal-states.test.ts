@@ -3136,3 +3136,64 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
     db.close();
   }
 });
+
+
+test("Referral Tree held rewards reject unreviewed cancelled and reversed transitions", () => {
+  const db = createMigratedDatabase();
+  try {
+    const trigger = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_tree_reward_no_unreviewed_terminal_update'",
+    ).get() as { sql: string } | undefined;
+    expect(trigger?.sql).toContain("BEFORE UPDATE OF status ON referral_tree_rewards");
+    expect(trigger?.sql).toContain("NEW.status IN ('cancelled','reversed')");
+
+    // The base fixture uses a legacy allocation without a v2 tree-share cap.
+    // Bypass only that cap while creating a held historical-style source row;
+    // restore it before exercising the 0160 terminal-transition guard.
+    const capTriggers = db.query(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='referral_tree_rewards' AND sql LIKE '%fixed 20% tree component%'",
+    ).all() as { name: string; sql: string }[];
+    if (capTriggers.length === 0) throw new Error("Missing referral tree component cap trigger");
+    for (const item of capTriggers) {
+      db.exec(`DROP TRIGGER "${item.name.replace(/"/g, '""')}"`);
+    }
+    try {
+      db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-terminal-guard-held",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "merchant-reserve-test",
+        "customer-reserve-test",
+        1,
+        1,
+        "EGP",
+        "referral-tree-v1-parent-half-child",
+        "immutable ancestry fixture",
+        "review pending fixture",
+      );
+    } finally {
+      for (const item of capTriggers) db.exec(item.sql);
+    }
+
+    const before = db.query(
+      "SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,created_at FROM referral_tree_rewards WHERE id='tree-terminal-guard-held'",
+    ).get();
+    expect(before).toBeTruthy();
+    expect((before as { status: string }).status).toBe("held");
+
+    for (const terminalStatus of ["cancelled", "reversed"]) {
+      expect(() => db.query(
+        "UPDATE referral_tree_rewards SET status=? WHERE id='tree-terminal-guard-held'",
+      ).run(terminalStatus)).toThrow(
+        /referral tree rewards cannot be cancelled or reversed before reviewed compensation controls exist/,
+      );
+      expect(db.query(
+        "SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,created_at FROM referral_tree_rewards WHERE id='tree-terminal-guard-held'",
+      ).get()).toEqual(before);
+    }
+  } finally {
+    db.close();
+  }
+});
