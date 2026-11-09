@@ -4936,12 +4936,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - **Scope:** this simulates loss of the acknowledgement body after response headers, not a full transport disconnect before headers. Disposable local Worker/D1 only.
 
 
-## P0 Worker RPC pre-response abort retry — 2026-11-09
+## P0 Worker RPC response loss before headers — 2026-11-09
 
-- [x] Added a client-side abort immediately after dispatch and before awaiting Worker response headers.
-- [x] Retried the exact same owner request and asserted final durable state is exactly one preview header, five components, and balanced reconciliation.
-- [ ] Exact-head CircleCI result pending for `a561f7311e1c94a4837019c6d8c7281be9af708f`.
-- **Interpretation:** the first request's server-side outcome is intentionally treated as unknown; the retry must converge safely whether the aborted request reached the Worker or not. This does not claim the aborted request committed.
+- [x] Added a local TCP proxy around the actual built Worker RPC. The proxy forwards the owner request, waits for the complete upstream Worker response, then destroys the client connection without forwarding response headers or body.
+- [x] This proves the Worker completed the request before the client lost the entire acknowledgement; the identical retry must return a balanced preview and durable state must remain exactly one header plus five components.
+- [ ] Exact-head CircleCI result pending for `29a1ff00c38646872994a66333fac5ff298b6578`.
 - **Scope:** disposable local Worker/D1 only; no hosted or production writes.
 
 
