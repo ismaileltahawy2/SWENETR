@@ -728,3 +728,8 @@ A targeted SQL trace maps the tuple propagation path: products → orders → co
 ### P0-A gold FX precision-release dependency — 2026-11-09
 
 Gold-reference snapshots already persist `minor_digits` and conversions link both exact price snapshots with currency/effective-time guards, but neither snapshot nor conversion pins the currency-definition release. Add source/target release provenance to the gold snapshot/conversion chain and align the pure helper payload before any production caller is introduced. Preserve same-currency identity and millisecond timestamp guards. Gold valuation remains reporting/FX evidence, not physical-gold settlement.
+
+
+### Owner decision gate: superseded release and existing listing eligibility
+
+A policy proposal was added to `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing verified listings remain orderable against their pinned prior release until an explicit owner-controlled suspension; new products/edits select the active release; legacy unknown-provenance listings remain fail-closed until prospective revalidation; historical orders/descendants retain their original tuple. This is a proposal only and does not activate currencies or authorize backfill. Owner confirmation is required before implementing release eligibility guards.
