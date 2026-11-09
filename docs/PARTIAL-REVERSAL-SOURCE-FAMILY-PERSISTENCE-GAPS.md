@@ -900,3 +900,10 @@ The 0166 inventory was extended to include `user_notifications` as route-linked 
 The 0164 aggregate reward guard for `transaction_referral_rewards` was present, but its populated-row `INSERT OR REPLACE` regression had remained an explicit test gap. Added a migration-chain test that disables recursive triggers, isolates the aggregate no-replace trigger from the separately tested source/payout/route guards, then attempts both a new-ID collision on the allocation/beneficiary identity and a same-ID replacement. It asserts the original held reward and amount remain unchanged.
 
 This closes the previously recorded test-coverage gap for the Transaction Referral aggregate reward row. It does not change reward eligibility, route attribution, compensation, payout, or any financial state. The test is authored and awaits exact-head CI; no local Bun execution is claimed.
+
+
+## Referral settlement actor-audit REPLACE regression — 2026-11-09
+
+Added populated-row migration-chain coverage for the `commission_referral_settlement_audit_events` no-replace guard from migration 0164. The test disables recursive triggers and foreign keys, isolates the audit identity guard from the independent settlement-source validation, then attempts a new-ID collision on the unique settlement identity and a same-ID replacement. It verifies the original actor, settlement, and idempotency evidence remain unchanged.
+
+This closes the remaining identified test-coverage gap for the 0164 referral settlement audit-event guard. The test is authored and awaits exact-head CI; no local Bun execution is claimed.
