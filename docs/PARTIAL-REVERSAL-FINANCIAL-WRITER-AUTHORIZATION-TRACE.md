@@ -182,3 +182,13 @@ A targeted read of `placeOrder` found that it opened a `first-primary` database 
 - Added a source-contract regression in `tests/commerce-security.test.ts` asserting the ordering: first-primary session → authenticated session lookup on that same handle → product read.
 - This binds the session identity lookup to the same DB session boundary as the order operation. It does not turn SQLite/D1 into a DB-authenticated principal system and does not create financial reversal authority.
 - Readback verified both source and test edits. This is a source/test change only; Bun was not executed in this pass, so runtime/test success is not claimed.
+
+
+### Stockout-referral session authentication boundary correction — 2026-11-09
+
+The same first-primary audit found a second instance in `createStockoutReferral`: it resolved `currentUser()` before opening the first-primary session used for route preflight, batch writes and readback. The actor could therefore be derived through a different database handle from the operation it authorized.
+
+- Reordered the handler to open `requireDb().withSession("first-primary")` first, then resolve `currentUser(db)`, enforce merchant role, and only then perform route reads/writes.
+- Added a source-contract regression asserting this exact ordering and rejecting the default-handle `currentUser()` call in the handler.
+- Together with the preceding `placeOrder` correction, the current scan of all seven `first-primary` sites in `commerce.functions.ts` now shows the relevant session lookups bound to their operation handle; `createStockoutReferral` was the remaining actor-before-session exception found in this pass.
+- Readback is required; no Bun execution is claimed. This does not provide DB-native authenticated-principal enforcement or financial reversal capabilities.
