@@ -139,3 +139,20 @@ A direct read of the foundational schema migration confirms the authorization bo
 - The owner-approved policy's role separation therefore remains an application workflow requirement, not a capability model already enforced by the database. Any implementation must define a restricted server-only execution boundary or a database-verifiable assertion that cannot be forged through ordinary SQL; do not infer approval authority from `role='merchant'` or from possession of a session row.
 
 **Disposition:** schema/source static review only. No auth schema, role, capability, trigger, request endpoint, reversal writer or financial behavior changed; no tests were run.
+
+
+## Referral Tree terminal-transition regression gap — 2026-11-09
+
+A focused read of the complete current `tests/schema.test.ts` (601 lines) and `tests/migration-historical-backfill.test.ts` confirms that the migration chain installs the relevant guards, but the current schema suite's explicit fail-closed transition test exercises `association_pool_rewards` and `commission_reserves`, not the Referral Tree source row protected by 0079/0080/0156.
+
+The missing direct regression matrix is therefore still open:
+
+1. Seed a valid held `referral_tree_rewards` row after the complete migration chain, with all required allocation/order/beneficiary/child/ancestry fields.
+2. With no TAHAWY claim, attempt held → cancelled and held → reversed separately; each must abort under the intended reviewed-transition gate, and a subsequent read must prove every source field/status unchanged.
+3. Seed an exact TAHAWY claim against a held Referral Tree source; attempt terminal transition without a matching compensation entry and assert 0079 rejects it with unchanged source and claim.
+4. Add only the exact compensating reversal fixture needed to prove the legacy claim-scoped condition, without interpreting that as authorization for a production reversal workflow.
+5. Verify cancelled/reversed historical rows remain immutable under 0080 and that the 0156 no-terminal-insert guard rejects new terminal rows.
+
+This is a test-coverage gap, not evidence that the production trigger is absent. The migration 0156 comment says it preserves the existing claim-scoped 0079 contract; actual trigger behavior must be established with the focused matrix above. No blanket trigger or policy change is justified from this finding alone.
+
+**Evidence level:** static source review only. No Bun test execution or DB runtime reproduction was performed in this pass.
