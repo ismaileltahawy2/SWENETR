@@ -1,0 +1,142 @@
+# Association immutable cohort, reward pairing, and held-liability design proposal
+
+**Status:** design proposal only — not approved for schema or production implementation  
+**Date:** 2026-11-09  
+**Scope:** forward-only Association fulfillment for new allocations; preserve all historical rows unchanged.
+
+## 1. Purpose and boundaries
+
+This proposal closes the design gap between the immutable Association TAHAWY allocation snapshot and the actual persisted destinations. It defines three separate evidence layers:
+
+1. an immutable allocation-scoped eligible cohort;
+2. non-monetary evidence pairing the TAHAWY projection with its optional minor-unit projection;
+3. a positive, append-only TAHAWY held/review liability destination for units that cannot yet be awarded or classified as earned remainder.
+
+It does not authorize a migration, table creation, writer, claim-query change, historical backfill, payout, release, surplus reclassification, reversal, deployment, or merge. It does not change commission rates, split percentages, eligibility policy, or owner accounting policy.
+
+## 2. Existing schema facts that constrain the design
+
+- `commission_allocations` is the immutable allocation/order/currency/rule-version source. Migration 0064 added the v2 TAHAWY component snapshots, including `association_share_tahawy`.
+- `commission_component_accruals` (0068) is one immutable component snapshot per allocation/component. Its `held` status does not create a second destination balance.
+- `association_pool_rewards` (0005) is the minor-unit Association projection. Its amount is in live-currency minor units and its identity includes allocation, order, merchant, matched product, currency, and eligibility snapshot.
+- `association_reward_tahawy` (0069) is the positive arbitrary-precision TAHAWY projection, with allocation/order/merchant/product/currency/rule/eligibility facts. Existing guards require a fulfilled order, eligible merchant/product context, and an aggregate upper bound.
+- `budget_surplus_tahawy_entries` (0068/0118/0159) is owner Budget Surplus, not a generic suspense account. Its Association fractional-remainder use is already constrained by the aggregate cap.
+- `commission_reserves` is minor-unit denominated and cannot store arbitrary-precision TAHAWY.
+- `tahawy_aggregation_book_entries` (0072/0152) is an account-holder claim/reversal book, not an allocation-level held-liability ledger.
+- Migrations 0039 and 0157 keep Association reversal fail-closed until both projections have reviewed paired controls. Migration 0159 enforces an exact decimal upper bound, not complete destination equality.
+
+These existing tables must not be repurposed to simulate a missing held-liability destination.
+
+## 3. Immutable cohort contract
+
+### 3.1 Cohort header
+
+A future cohort header should be uniquely bound to one `allocation_id` and carry:
+
+- stable cohort ID and immutable operation/idempotency identity;
+- exact `allocation_id`, `order_id`, `canonical_product_id`, and matched product identity;
+- source Association amount `A` as canonical positive-or-zero decimal text;
+- source currency plus the complete source-time currency-definition provenance tuple, once that tuple is approved and available end-to-end;
+- commission rule version, Association eligibility-policy version, and cohort algorithm version;
+- frozen member count `n`, floor share `q`, remainder `r`, and deterministic calculation version, all exact decimal text where monetary;
+- cohort creation/freeze timestamp and immutable source evidence digest or canonical serialized snapshot.
+
+The header is created once for a new allocation. A retry must load and reuse it; it must never re-query current eligibility and silently produce a different member set.
+
+### 3.2 Cohort members
+
+Each member row should freeze:
+
+- cohort ID and stable ordinal;
+- beneficiary merchant ID;
+- exact matched product ID and canonical product ID;
+- membership/eligibility evidence and relevant policy version at freeze time;
+- expected TAHAWY floor entitlement `q`;
+- expected minor-unit amount or explicit zero-minor disposition, without inventing a zero-value monetary reward row;
+- a deterministic member identity and uniqueness constraint on (cohort, beneficiary).
+
+Members with `q = 0` remain in the cohort. A positive `A` with `n = 0` is represented by an empty frozen cohort plus an explicit full-amount held liability, not by fabricated beneficiary members. A zero `A` still requires a deterministic audited zero-pool completion outcome, but no zero-value financial destination row.
+
+The freeze must occur before any beneficiary reward insert. Eligibility is evaluated once for cohort membership; later conditional write-time checks may still suppress a reward, but that suppression becomes a held outcome for the same frozen member rather than silently shrinking the cohort.
+
+## 4. Non-monetary projection-pairing contract
+
+Pairing evidence is a relationship record, not a monetary ledger and not a second amount destination. It should bind exactly one cohort member to:
+
+- its one positive TAHAWY reward row;
+- its optional positive minor-unit Association reward row;
+- the same allocation, order, beneficiary merchant, matched product, and canonical product identity;
+- source currency, rule version, and the cohort/member IDs.
+
+The minor-unit reward reference is nullable only when the cohort member's independently computed minor-unit entitlement is exactly zero and the stored pairing disposition explicitly says `zero_minor_entitlement`. It is not nullable for a positive minor-unit entitlement. No synthetic zero-value row is inserted into `association_pool_rewards`.
+
+For a positive minor-unit entitlement, the pair must reference exactly one existing `association_pool_rewards` row whose allocation/order/merchant/product/currency identity matches the cohort member. For a positive TAHAWY entitlement, it must reference exactly one `association_reward_tahawy` row with the same identity. Uniqueness must prevent one reward row from being paired to multiple members and one member from receiving duplicate pairs.
+
+Pairing evidence carries no amount and must never be included in either conservation sum. It must not infer historical pairing from merchant/product similarity. Legacy rows remain explicitly unpaired unless trusted source evidence and a separately approved migration rule prove the exact relationship.
+
+## 5. Separate TAHAWY held/review liability
+
+A new allocation-level TAHAWY liability projection is required; no existing table is semantically suitable. Its eventual schema must be separately reviewed and must provide:
+
+- immutable allocation/order/cohort/member linkage;
+- component identity fixed to Association;
+- canonical arbitrary-precision positive decimal amount;
+- currency and source-time currency-definition provenance;
+- a constrained reason such as suppressed beneficiary floor share, zero-floor pool, empty eligible cohort, or withheld fractional remainder;
+- stable idempotency identity and unique source/member/reason constraints;
+- append-only audit metadata, actor/system origin, and review case/reference;
+- controlled disposition semantics: remain held, or be reclassified only by an independently authorized append-only compensating/disposition record after review.
+
+This is not Budget Surplus. A held amount must not be inserted into `budget_surplus_tahawy_entries` until the policy explicitly classifies it as earned surplus. It is not a claimable beneficiary entitlement and must not satisfy the source predicate in migration 0152. No payout, account claim, minting, live-currency conversion, or SWENETR issuance is implied.
+
+## 6. Exact conservation and outcome rules
+
+Let `A` be the immutable Association TAHAWY source amount; `n` the frozen cohort size; `q = floor(A/n)`; and `r = A mod n`, calculated with exact arbitrary-precision integer arithmetic. For `n = 0`, do not evaluate division.
+
+For positive `A`, every unit must occupy exactly one destination:
+
+`sum(persisted beneficiary TAHAWY rewards) + sum(Association TAHAWY fractional surplus) + sum(Association held/review liabilities) = A`.
+
+- All expected positive rewards persisted: beneficiary rewards total `n*q`; record `r` as fractional-remainder Budget Surplus only if `r > 0`; held liability is zero/absent.
+- One or more frozen members suppressed: retain successful rewards; record `q` as held for each suppressed member; hold the entire `r`; do not create fractional-remainder surplus for that cohort attempt.
+- `q = 0` and `A > 0`: hold the full `A`; do not create zero-value reward rows.
+- `n = 0` and `A > 0`: hold the full `A` pending a reviewed no-beneficiary disposition.
+- `A = 0`: no positive destination row; persist an auditable zero-pool completion state in the cohort/fulfillment evidence.
+- No source amount may appear in two destinations. The component accrual remains the source snapshot and is excluded from the destination sum.
+
+The minor-unit projection has its own independent conservation equation and must reconcile against the same frozen cohort. It must never be added to the TAHAWY sum.
+
+## 7. Atomic writer and readback contract
+
+A future writer must use one primary D1 atomic batch for cohort header/members, reward rows, pair rows, held liabilities or earned remainder, audit evidence, and fulfillment state. It must:
+
+1. freeze or load the same cohort before preparing any destination writes;
+2. check every conditional insert's affected-row count;
+3. create the corresponding held liability for every suppressed positive member share, or abort;
+4. write pair evidence only after both projection outcomes are known;
+5. include a final SQL guard/sentinel that proves exact cohort membership, exact reward/pair identities, both denomination equations, and exactly one disposition per TAHAWY unit;
+6. run the same full verifier after normal resolved-batch success, fulfilled-order replay, and ambiguous acknowledgement recovery;
+7. reject same-key/different-payload reuse and return the persisted result for exact replay;
+8. read back all source, cohort, member, reward, pair, surplus, held, audit, and fulfillment rows from the primary session after ambiguous acknowledgement; accept success only if the full predicate passes;
+9. roll back the entire batch when any required row, pair, destination, or final sentinel is missing or duplicated.
+
+The verifier must compare exact persisted IDs and exact decimal strings; checking only counts or the aggregate upper bound is insufficient.
+
+## 8. Historical compatibility
+
+Keep the existing populated 0078 historical fixture unchanged. Future tests should separately cover minor-only, TAHAWY-only, divergent dual projections, and pre-existing surplus history. Do not manufacture cohort or pair rows for legacy records. A future forward-only writer may require cohort/pair evidence for new entitlements while leaving legacy rows unpaired and preserving their existing claims and terminal states.
+
+## 9. Required review decisions before implementation
+
+The following remain explicit review gates, not implied approvals:
+
+- exact accounting classification and owner of the held/review liability;
+- whether and how held liabilities may later be released or reclassified, including approval and audit authority;
+- source-time currency-definition provenance fields and their propagation;
+- precise minor-unit zero-entitlement derivation and its interaction with the legacy minor-unit pool/reserve/surplus equation;
+- cohort eligibility snapshot canonicalization and digest/version scheme;
+- whether an allocation may ever have more than one cohort generation (proposal assumes one immutable cohort per allocation);
+- retention and treatment of historical one-sided/divergent rows;
+- exact writer authorization and operational idempotency-key scope.
+
+Until these decisions are reviewed and approved, keep Association TAHAWY held and payout-disabled. This proposal creates no implementation authorization.
