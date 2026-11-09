@@ -11,7 +11,7 @@ const sixXml = `<?xml version="1.0" encoding="UTF-8"?>
   <CcyTbl>
     <CcyNtry><CtryNm>TEST A</CtryNm><CcyNm>Test A</CcyNm><Ccy>AAA</Ccy><CcyNbr>001</CcyNbr><CcyMnrUnts>2</CcyMnrUnts></CcyNtry>
     <CcyNtry><CtryNm>TEST B</CtryNm><CcyNm>Test B</CcyNm><Ccy>BBB</Ccy><CcyNbr>002</CcyNbr><CcyMnrUnts>3</CcyMnrUnts></CcyNtry>
-    <CcyNtry><CtryNm IsFund="true">TEST FUND</CtryNm><CcyNm IsFund="true">Test Fund</CcyNm><Ccy>CCC</Ccy><CcyNbr>003</CcyNbr><CcyMnrUnts>N.A.</CcyMnrUnts></CcyNtry>
+    <CcyNtry><CtryNm>TEST FUND</CtryNm><CcyNm IsFund="true">Test Fund</CcyNm><Ccy>CCC</Ccy><CcyNbr>003</CcyNbr><CcyMnrUnts>N.A.</CcyMnrUnts></CcyNtry>
     <CcyNtry><CtryNm>NO CURRENCY</CtryNm><CcyNm>No universal currency</CcyNm></CcyNtry>
   </CcyTbl>
 </ISO_4217>`;
