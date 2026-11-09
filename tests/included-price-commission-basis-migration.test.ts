@@ -227,10 +227,13 @@ test("current merchant-listed order SQL records the listed total and allocates c
     });
     expect(result.allocation).toMatchObject({
       grossMinor: 150_000,
-      commissionMinor: 1_500,
-      projectShareMinor: 750,
-      referralShareMinor: 600,
-      associationPoolMinor: 150,
+      commissionMinor: 3_750,
+      projectShareMinor: 1_875,
+      referralShareMinor: 1_500,
+      associationPoolMinor: 375,
+      referralTreeShareMinor: 750,
+      transactionReferralShareMinor: 750,
+      ruleVersion: "commission-split-v2-50-20-20-10",
     });
     expect(db.query("SELECT status,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ status: "fulfilled", unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
