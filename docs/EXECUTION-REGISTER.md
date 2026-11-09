@@ -5006,3 +5006,13 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** for reviewed code/test head `253e92cfcb934121e5a39ad952a09cc27c0a74ed`.
 - [ ] No live historical restatement, receivable creation, collection, payout, hosted/production D1 query, migration, or deployment was performed or authorized. Production financial readiness remains unverified.
 - [ ] Full-source execution of the currency comparison CLI against the exact uploaded SIX XML and exact CLDR 49 source file remains open; synthetic tests and CI do not replace that run.
+
+
+## Buyer-paid order economic snapshot immutability guard — 2026-11-09
+
+- [x] Reviewed the 0153 commission snapshot trigger against the earlier order arithmetic and attribution guards. The commission-specific fields were immutable, but the complete economic basis/currency and all order attribution fields were not uniformly protected from the moment a snapshot-required order was inserted.
+- [x] Added `migrations/0182_buyer_paid_order_economic_snapshot_immutable.sql`: new buyer-paid orders now reject mutation of product, merchant, quantity, merchant unit price, merchant gross total, commission basis, currency, referral code, and canonical product identity.
+- [x] Added `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` for rejected mutation attempts, allowed lifecycle status transition, and foreign-key integrity.
+- [x] Updated `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` with the newly explicit boundary.
+- [ ] Exact-head CircleCI verification is pending. The migration/test are committed to the working branch but are not yet marked tested.
+- **Safety boundary:** the trigger applies only to `commission_snapshot_required=1`; it does not backfill or rewrite legacy orders. No production D1 migration, payment collection, historical restatement, reserve release, payout, merge, or deployment was performed.
