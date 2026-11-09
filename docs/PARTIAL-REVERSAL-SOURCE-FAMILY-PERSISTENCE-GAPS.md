@@ -907,3 +907,10 @@ This closes the previously recorded test-coverage gap for the Transaction Referr
 Added populated-row migration-chain coverage for the `commission_referral_settlement_audit_events` no-replace guard from migration 0164. The test disables recursive triggers and foreign keys, isolates the audit identity guard from the independent settlement-source validation, then attempts a new-ID collision on the unique settlement identity and a same-ID replacement. It verifies the original actor, settlement, and idempotency evidence remain unchanged.
 
 This closes the remaining identified test-coverage gap for the 0164 referral settlement audit-event guard. The test is authored and awaits exact-head CI; no local Bun execution is claimed.
+
+
+## Expanded stockout evidence REPLACE regression coverage — 2026-11-09
+
+Extended the migration-chain test for 0166 to exercise the previously inventory-only guards for stockout route order intents, legacy fulfilled-route evidence, legacy route-to-hop links, order route snapshots, ordered snapshot-hop children, order fulfillment evidence, and canonical-product identity audit events. Each fixture is inserted through its source-validation guard first; the test then isolates the corresponding no-replace guard and attempts a conflicting replacement with `recursive_triggers=OFF`. The original rows are checked afterward.
+
+Together with the existing replacement cases for referral codes, ancestry edges, legacy route rows, route chains/hops, and stockout notifications, this gives behavioral regression coverage across all 13 guards installed by 0166. The tests are authored and await exact-head CI; no local Bun execution is claimed.
