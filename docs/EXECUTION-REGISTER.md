@@ -4926,3 +4926,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Requires a safe non-success response and exact zero preview headers/components for the target allocation, then removes the fault trigger so the existing concurrent success/reconciliation test can proceed.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** for `6179ce693d94627de08e3637b8000043195ebab4`: [workflow/job](https://app.circleci.com/workflow/f41fbd04-8a79-422c-ba60-c5cf44d84106/job/c6ff6a76-dea9-411b-8e77-26a84a72c691).
 - **Scope:** disposable local Worker/D1. No hosted or production D1 operation.
+
+
+## P0 Worker RPC lost-acknowledgement retry — 2026-11-09
+
+- [x] Added a local integration case that waits for the Worker response headers (server handler has completed), intentionally aborts/discards the response body, then retries the exact same owner request.
+- [x] Requires exact readback of one preview header, five components, and balanced reconciliation after retry; duplicate persistence is rejected by the count assertion.
+- [ ] Exact-head CircleCI result pending for `9225f95ed9db2491e61dd34f6caa60dad3631eae`.
+- **Scope:** this simulates loss of the acknowledgement body after response headers, not a full transport disconnect before headers. Disposable local Worker/D1 only.
