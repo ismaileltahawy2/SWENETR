@@ -5248,3 +5248,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - This is a clean-install final-schema metadata inventory only. It does **not** prove trigger business semantics, populated historical upgrade preservation, Cloudflare D1 parity/concurrency, or production authorization.
 - The separate historical-backfill test currently stages populated fixtures at migrations 0005, 0064 and 0071; it does not yet provide one populated legacy database carried through the complete migration tail. That remains an explicit P0-A test gap.
 - No migration or production financial data was changed. No local Bun test was run. Exact-head CircleCI verification is pending for the updated test commit.
+
+
+### Populated legacy migration-tail fixture — 2026-11-09
+
+- Extended the existing populated Referral Tree compatibility fixture in `tests/migration-historical-backfill.test.ts`: it now seeds the legacy order, commission allocation and held referral reward before migration 0071, applies 0071, then applies every remaining numbered migration in lexical order through the current tail.
+- After the full tail, it asserts preservation of the referral entitlement identity, beneficiary/child, amount, currency, rule version, held status and compatibility TAHAWY value; it also checks the original order amount/currency/status and allocation amount/currency/rule version, plus presence of the final TAHAWY aggregation table and immutable-facts trigger.
+- This is one populated historical fixture family, not exhaustive coverage of every legacy source family, every field, every trigger semantic, or production D1 behavior. Existing selected 0005/0064 fixtures remain as separate checkpoints. The clean-install trigger inventory test separately enumerates every final SQLite trigger's name/table/timing/event/SQL metadata.
+- No production migration or financial row changed. Local Bun was not run; exact-head CI must validate the migration-tail fixture.
