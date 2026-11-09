@@ -638,6 +638,36 @@ test("Association reward writes cannot reward the selling merchant itself", () =
 });
 
 
+function emptyReferralSettlementSnapshot(
+  allocationId: string,
+  orderId: string,
+  reserveId: string,
+  sellerMerchantId = "merchant-reserve-test",
+) {
+  return JSON.stringify({
+    schemaVersion: 2,
+    allocationId,
+    orderId,
+    reserveId,
+    currency: "EGP",
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId,
+    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    merchantAncestries: [{
+      merchantId: sellerMerchantId,
+      userIds: [],
+      edgeIds: [],
+      ruleVersions: [],
+    }],
+    transactionReferral: {
+      merchantIds: [],
+      beneficiaryMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+    },
+  });
+}
+
 test("Referral rewards and reserves cannot double-consume the aggregate referral share", () => {
   const db = createMigratedDatabase();
   try {
@@ -2938,7 +2968,15 @@ test("referral settlement headers enforce one settlement per allocation and glob
       .run("reserve-referral-header-a", "allocation-referral-header-a", "referral", 4, "held_for_review");
 
     const insertSettlement = db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)");
-    insertSettlement.run("settlement-referral-header-a", "allocation-referral-header-a", "order-referral-header-a", "reserve-referral-header-a", "settlement-key-global", "EGP", "{}");
+    insertSettlement.run(
+      "settlement-referral-header-a",
+      "allocation-referral-header-a",
+      "order-referral-header-a",
+      "reserve-referral-header-a",
+      "settlement-key-global",
+      "EGP",
+      emptyReferralSettlementSnapshot("allocation-referral-header-a", "order-referral-header-a", "reserve-referral-header-a"),
+    );
 
     expect(() => insertSettlement.run(
       "settlement-referral-header-a-replay",
@@ -2988,7 +3026,15 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
       .run("reserve-referral-settlement-guard", "allocation-referral-settlement-guard", "referral", 4, "held_for_review");
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
-      .run("settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "order-referral-settlement-guard", "reserve-referral-settlement-guard", "settlement-key-guard", "EGP", "{}");
+      .run(
+        "settlement-referral-settlement-guard",
+        "allocation-referral-settlement-guard",
+        "order-referral-settlement-guard",
+        "reserve-referral-settlement-guard",
+        "settlement-key-guard",
+        "EGP",
+        emptyReferralSettlementSnapshot("allocation-referral-settlement-guard", "order-referral-settlement-guard", "reserve-referral-settlement-guard"),
+      );
 
     expect(() => db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("reclass-referral-tree-over-cap", "settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "reserve-referral-settlement-guard", "referral_tree", "budget_surplus", "surplus-tree-over-cap", 3, "EGP", "reclass-key-tree-over-cap"))
@@ -3031,7 +3077,7 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
         "reserve-referral-canonical-key",
         key,
         "EGP",
-        "{}",
+        emptyReferralSettlementSnapshot("allocation-referral-canonical-key", "order-referral-canonical-key", "reserve-referral-canonical-key"),
       )).toThrow(/idempotency key must be canonical/);
     }
 
