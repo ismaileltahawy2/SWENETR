@@ -69,10 +69,10 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("const creationEventId = uuid()");
   expect(handler).toContain("WHERE changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
-  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?)");
-  expect(handler).toContain("SELECT ?,?,'order_creation_guard',NULL WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
-  expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
+  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))");
+  expect(handler).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
+  expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS");
+  expect(handler).toContain("bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null)");
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
 
