@@ -4886,3 +4886,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Asserted that the failed transaction restores the pre-migration commission_allocations schema, preserves the exact legacy allocation and reserve facts, and leaves `PRAGMA foreign_key_check` clean.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** on test commit `bd75091091a0630410531fdaad017202d753bc43`.
 - **Scope:** disposable in-memory SQLite fixture only. This proves transactional rollback behavior in the test harness; it is not a hosted D1 restore rehearsal and does not prove recovery from process/host interruption outside SQLite transaction semantics.
+
+
+## P0-0134 SQL/pure-calculator parity and preview write-boundary tests — 2026-11-09
+
+- [x] Added a populated historical-fixture matrix across minor-unit rounding boundaries; the SQL expected-components view is compared directly with the BigInt-based pure calculator for all five components, then each result is inserted and required to reconcile as balanced.
+- [x] The fixture carries a historical referral reserve (395) and Budget Surplus entry (5) against the 400 referral pool; exact source allocation, reserve and Surplus facts are asserted after the 0133/0134 migration sequence.
+- [x] Strengthened the owner-only persisted preview endpoint test to whitelist its only INSERT targets: `commission_rate_restatement_previews` and `commission_rate_restatement_preview_components`. Updates/deletes remain prohibited in that handler; no receivable, collection, payout, or settlement write is enabled.
+- [x] Exact-head CircleCI `ci/circleci: verify` reports **success** on commit `71157522c9aab4c330a022c88b0b58c47a833371`.
+- **Scope:** populated synthetic in-memory SQLite and static server-handler security tests. This does not authorize or execute a historical restatement, receivable, cash collection, beneficiary payout, or production write.
