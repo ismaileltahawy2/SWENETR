@@ -4932,3 +4932,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Normalized `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md` to canonical `currency_definition_release_id` vocabulary and recorded exact source findings.
 - Checked pure arithmetic boundaries: commission TAHAWY uses bigint and 100,000,000 TAHAWY per minor unit; its `100n` division is weighted percentage apportionment, not currency scaling. Referral settlement pure distribution must receive source provenance through its verified allocation boundary rather than infer currency precision itself.
 - Static source review only. No application code, SQL, migration, tests, fixtures or financial state changed. No Bun tests executed. Source/legal and owner release activation gates remain open.
+
+
+### Currency snapshot contract lifecycle reconciliation — 2026-11-09
+
+- Corrected `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` to remove the stale implication that `EGP / 2 / egp-v1` is an established production definition. It is explicitly a historical synthetic fixture/placeholder; no production release is provisioned or activated by this contract.
+- Reconciled product lifecycle wording with the owner-approved release policy: new products use the active approved release; existing listings keep their pinned release for new orders after supersession unless the owner explicitly suspends that release for transaction use; legacy unknown-provenance listings remain readable but cannot create precision-dependent new orders.
+- Canonical persisted identity remains `currency_definition_release_id`; this documentation change does not create a registry release, migration, currency activation, backfill, product edit path, writer, or financial behavior.
+- Verification: documentation-only update. No Bun tests were run. Exact-head CI must be checked separately.
