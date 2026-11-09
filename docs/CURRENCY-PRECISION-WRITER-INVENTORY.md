@@ -2744,3 +2744,17 @@ Static inspection of `currency-conversion-writer.ts`, `currency-conversion-idemp
 - D1 parity: repeat the SQLite guard scenarios against the supported D1 batch/readback path, including rollback on any parent tuple mismatch and retry races.
 
 **Disposition:** test-source inspection only; none of these new tests was authored or executed in this subtask. No schema, application code, financial data or test file changed.
+
+
+### Additional order, fulfillment and settlement fixture audit
+
+A second bounded pass inspected `tests/order-placement-stock-claim.test.ts`, `tests/order-fulfillment-idempotency.test.ts`, `tests/order-merchant-consistency.test.ts`, `tests/order-stock-safe-integer-migrations.test.ts`, `tests/included-price-commission-basis-migration.test.ts`, `tests/d1-batch-readback.test.ts`, `tests/tahawy-currency-context-reversals.test.ts`, and `tests/referral-settlement-writer-sqlite.test.ts`.
+
+- `order-placement-stock-claim.test.ts` builds a minimal hand-written SQLite schema with `products.currency` defaulting to `EGP`; it tests stock claim/idempotency mechanics, not production schema or currency-definition provenance. Treat it as an isolated behavior fixture.
+- `order-fulfillment-idempotency.test.ts`, `order-merchant-consistency.test.ts`, `order-stock-safe-integer-migrations.test.ts`, and `included-price-commission-basis-migration.test.ts` apply the real migration chain and exercise order/allocation snapshots, fulfillment and numeric guards. Their fixtures carry currency strings/minor amounts but no source precision/release tuple. They will need to be extended rather than replaced so existing idempotency, order consistency, commission basis and safe-integer assertions remain intact.
+- `referral-settlement-writer-sqlite.test.ts` uses the real migration chain and a SQLite-backed D1-compatible adapter for the production settlement writer. It currently proves settlement atomicity/readback behavior, not currency release propagation. A future provenance change must extend this writer test with allocation/order tuple match and mismatch cases.
+- `d1-batch-readback.test.ts` is a generic batch acknowledgement/reconciliation helper test and contains no currency-specific database fixture. It is not D1 parity coverage for provenance guards.
+- `tahawy-currency-context-reversals.test.ts` currently proves isolation by currency + exponent. It needs a case where currency and exponent are equal but definition-release IDs differ, proving that claims and reversals cannot net across releases.
+- `referral-settlement-snapshot.test.ts` tests ancestry/route attribution serialization, not a monetary currency snapshot. Do not add precision to this non-monetary snapshot unless a concrete amount-bearing contract is introduced.
+
+**Updated test coverage conclusion:** the repository has substantial SQLite migration-chain tests and selected SQLite-backed writer adapters, but no observed test currently proves the end-to-end product → order → allocation → descendant currency-definition release tuple, nor its D1 trigger/readback parity. The exact fixture list above is a migration acceptance-test backlog, not evidence that production data has already been migrated.
