@@ -985,3 +985,10 @@ Read-only inspection of the V3 source-aware persistence contract confirmed that 
 The source-attribution helper independently projects minor-unit and TAHAWY origins, pairs native/transferred segments, and may persist multiple rows for one semantic beneficiary/subpath. Compensation must bind to the exact persisted source-line ID and must not aggregate sibling rows. Each return leg routes by its own source mechanism; effective mechanism is not authoritative for restoration.
 
 The existing owner-only V3 settlement endpoint uses the authenticated actor ID, bindings().SWENETR_OWNER_USER_ID, and canReadBudgetSurplus. The compensation approval gate should reuse that fail-closed owner identity check. The ordinary customer/merchant/supplier role union is not an owner authorization source.
+
+
+## 2026-11-09 — V3 compensation destination and event-sourcing refinement
+
+The inspected V3 path does not currently materialize a separate beneficiary cash-entitlement ledger or mutable TAHAWY pool account. The proposed V3 compensation return journal must therefore act as the explicit source-linked entitlement-return ledger: cash keyed to exact beneficiary + persisted source-line identity, TAHAWY keyed to exact enrollment/allocation + original source mechanism. These are internal accounting destinations, not wallets.
+
+The case header, approval, state-transition events, and return legs must be append-only. Derive current case state and returned/net balances from journals rather than rewriting immutable source/hold facts. Approval is owner-only through the existing SWENETR_OWNER_USER_ID + canReadBudgetSurplus guard; requester and approver must differ.
