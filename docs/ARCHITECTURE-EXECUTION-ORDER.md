@@ -646,3 +646,12 @@ Static review of migrations 0064, 0066, 0079, 0080 and 0156 found that Referral 
 **Acceptance gate:** the focused SQLite tests and full exact-head CI pass; complete trigger inventory is attached; existing 0072/0079/0080/0156/0157 behavior remains intact. This gate does not authorize payout, reserve release, money movement, production deployment or merge.
 
 **Evidence status at entry:** static migration review only. No runtime SQL reproduction or test execution is claimed. The finding and test specification are recorded in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`; no production migration or writer has been added.
+
+
+### Evidence refresh — Referral Tree terminal-transition gate (2026-11-09)
+
+The complete migration-tail inventory now covers all 99 SQL migrations from 0064 through 0157. Since 0064 creates `referral_tree_rewards`, no earlier migration can define a trigger on that table. The later migration tail contains the 0066 payout-state gate, 0079 claim-scoped exact TAHAWY compensation gate, 0080 terminal immutability, and 0156 terminal-insert gate; it contains no general first-transition update gate for unclaimed Referral Tree rows.
+
+A minimal isolated SQLite reproduction of the reviewed trigger definitions accepted an unclaimed `held → cancelled` transition, rejected a claimed `held → reversed` transition without its claim reversal, and rejected reopening the cancelled row. This proves the reviewed trigger interaction in isolation, **not** the full migration-bootstrap result. The production-shaped regression still must use the existing `createMigratedDatabase()` harness in `tests/commission-reserve-terminal-states.test.ts`, then enumerate `sqlite_master` triggers for `referral_tree_rewards` after every migration has run.
+
+Do not implement a blanket terminal-transition trigger until the source-family cancellation/reversal authorization and future reviewed-compensation path are specified. No production migration, writer, or test-suite result is claimed by this evidence refresh. The detailed scan and reproduction boundary are recorded in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
