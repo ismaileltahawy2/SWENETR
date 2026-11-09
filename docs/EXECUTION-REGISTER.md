@@ -5066,3 +5066,11 @@ No currency registry activation, foreign-currency transaction support, migration
 ### Legacy NULL idempotency-key preservation — 2026-11-09
 
 The migration-0183 test now covers both a non-NULL key replacement and an attempt to initialize a legacy NULL key after insertion. The legacy value remains NULL after the rejected update. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
+
+
+## Corrupted buyer snapshot retry — local Worker/D1 regression — 2026-11-09
+
+- [x] Extended `scripts/test-http-rpc-security.mjs` to create a valid order through the actual Worker RPC, then deliberately bypass the commission snapshot immutability trigger in disposable local D1 and corrupt `buyer_commission_minor`.
+- [x] The test retries the original idempotency key and requires a controlled rejection, with stock/order/creation-event counts unchanged.
+- [ ] Exact-head CircleCI for script commit `ede708072de3a30f5b60040c665630b02f379cf3` and subsequent documentation commits is pending.
+- **Safety boundary:** trigger removal and corruption are test-only in disposable local D1; no hosted/production database is touched.
