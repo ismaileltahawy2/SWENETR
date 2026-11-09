@@ -150,3 +150,8 @@ Seven additional numeric-prefix collisions are exact and semantic, not merely na
 PR #72 also introduces 0150 and 0152 filenames that are absent from the active branch, but absence of those prefixes does not make the PR safe to merge: its base branch differs, it rewrites migration 0005, and its 0153–0159 files collide with active migration history. If an individual change is selected after review, port it as a new unique forward migration after the active tail and prove populated compatibility; do not merge the PR or renumber existing files.
 
 **Disposition:** read-only inventory only. No branch, PR, migration, or financial record was modified. PR #72 remains Draft/unmerged; no merge, deployment, production migration, payout, or reserve release is authorized.
+
+
+### PR #72 live-head refresh — 2026-11-09
+
+PR #72 advanced again during this review. The latest observed head is `23eb216ab40384a82a720030a5f530615b178eb9`; CircleCI `ci/circleci: verify` is **pending** for that exact SHA. Its base remains `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4`, whose CircleCI status is **failure**. The earlier observed PR head `4b0eadd8e4f38b6160507a69b445f2ccb481309e` is historical and must not be treated as the current check. Migration collision and historical-0005 findings above remain applicable to the changed-file set at the time of this audit; re-run the filename/patch comparison if PR #72 changes its migration files again.
