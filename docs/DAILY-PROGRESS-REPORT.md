@@ -1517,3 +1517,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added a transaction-level failure injection at the final preview component. The regression requires zero header/component rows after rollback, then retries the same source/target idempotency key and requires one header plus five balanced components; a duplicate retry must not add rows.
 - Code commit: `13688d71e65cfcbd97ea91124ab377f4c80d229e`.
 - Exact-head CircleCI was pending when this note was written. The test is committed but **not yet verified**; evidence is limited to the in-memory SQLite harness until CI completes. This does not prove remote D1 concurrency or live RPC race behavior.
+
+
+### 2026-11-09 — concurrent restatement preview Worker/RPC coverage
+
+- Extended the actual built-Worker HTTP/RPC harness to race two authenticated owner preview POSTs for the same historical USD 1% allocation. Both responses must reconcile; persisted local D1 must contain one preview header and five balanced components.
+- Code commit: `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`.
+- Exact-head CircleCI was pending when recorded. Do not count this as verified until the exact code commit is green. Scope is disposable local Worker/D1; remote/production concurrency remains untested.
