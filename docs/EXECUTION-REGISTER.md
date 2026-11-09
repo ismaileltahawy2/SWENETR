@@ -5493,3 +5493,14 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - The baseline does not cover one-sided legacy minor-only / TAHAWY-only rows or a pre-existing TAHAWY surplus entry, and it does not contain future cohort/pair tables. It must remain intact; no historical pairing/cohort backfill may be inferred from partial matching facts.
 - Added `docs/ASSOCIATION-HISTORICAL-PAIRING-FIXTURE-PLAN.md` describing the additive legacy-divergence fixture and separate fresh post-migration pair/cohort fixture. This is a test-design plan only.
 - No test, runtime source, schema, migration, claim, ledger, payout, reserve release, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### Association cohort/pair/held-liability design proposal — 2026-11-09
+
+- Added `docs/ASSOCIATION-COHORT-PAIRING-HELD-LIABILITY-DESIGN.md`, a design-only proposal based on the actual branch migrations rather than inferred table names.
+- Defined the immutable allocation-scoped cohort and member snapshot, including members with zero floor share and frozen retry identity.
+- Defined non-monetary pairing evidence: each positive TAHAWY reward pairs with exactly one member and, only when positive, one exact minor-unit reward. A NULL minor projection requires an explicit zero-minor disposition; no synthetic zero-value minor reward is proposed.
+- Defined the need for a new separate positive TAHAWY held/review liability projection; existing component accrual, Budget Surplus, commission reserve, and aggregation claim books are semantically unsuitable.
+- Specified exact TAHAWY destination conservation, independent minor-unit conservation, and one atomic writer/verifier shared by normal success, replay, and ambiguous-ack recovery.
+- Recorded unresolved owner/accounting classification, release authority, currency-definition provenance, cohort versioning, zero-minor derivation, and legacy compatibility decisions as approval gates.
+- No production source, migration, schema, test, claim lookup, historical backfill, payout, reserve release, deployment, merge, or money movement changed. No local Bun run is claimed.
