@@ -772,3 +772,12 @@ Preserve the 0122 all-or-nothing settlement contract: exact component totals, fu
 **Blocking owner decision:** determine the approved financial destination and allocation reconciliation for a reduction of a held reserve (buyer commission refund, separate owner-controlled liability/exception, or another explicit destination). Also define source-specific requester eligibility, reason/evidence predicates and the consequences of `cancelled` versus `reversed`. The generic authorization policy does not decide these financial semantics.
 
 Until that decision is recorded, no reserve compensation schema/writer, 0122 commit-guard relaxation, 0029 status change, or money movement is permitted. See `COMMISSION-RESERVE-PARTIAL-REVERSAL-BOUNDARY-AUDIT.md` and `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static design review only; no tests or financial state changed.
+
+
+### Referral Tree claim compensation — exact-full legacy bridge — 2026-11-09
+
+The legacy TAHAWY aggregation book (0072) permits one immutable reversal that must exactly match the full original claim. Migration 0079 requires that compensation before a claimed Referral Tree reward enters `cancelled` or `reversed`; 0080 preserves terminal immutability. This is not a partial claim protocol. A partial reduction of a reward with a full TAHAWY claim cannot use the existing reversal row without over-compensating the claim. Keep claimed-source partial correction blocked until a separately versioned proportional claim-compensation contract exists.
+
+Migration 0156 blocks terminal reward inserts but does not block first terminal updates on existing unclaimed Referral Tree rewards. This is a known database guard gap, not permission to transition. Before a narrow guard is designed, define source-specific requester eligibility, reason/evidence, distinct `cancelled`/`reversed` consequences, and reserve/destination accounting. The current claim writer also lacks source-time currency release provenance, full-payload replay comparison and first-primary source/write/readback continuity; resolve P0-A lineage first.
+
+No blanket trigger, claim schema weakening, or production reversal writer is authorized. See `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only.
