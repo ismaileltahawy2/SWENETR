@@ -1,8 +1,8 @@
 import {
   loadVerifiedReferralAncestry,
   type ReferralEdgeReader,
-  type VerifiedReferralAncestry,
 } from "./referral-ancestry-loader";
+import type { VerifiedReferralAncestry } from "./referral-ancestry-resolver";
 
 type D1Rows<T> = { results?: T[] };
 type D1Statement = {
