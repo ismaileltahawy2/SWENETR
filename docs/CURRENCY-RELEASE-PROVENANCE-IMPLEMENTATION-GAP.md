@@ -112,3 +112,17 @@ The test sources use full numeric-order migration application in `tahawy-aggrega
 ### Referral Tree authorization dependency reconciliation — 2026-11-09
 
 The general request/approval/execution/audit role separation has since been explicitly owner-approved in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`; it is not an unresolved generic role decision. The remaining Referral Tree first-terminal gate still needs source-specific requester eligibility, cancellation-versus-reversal reason/evidence semantics, and immutable linkage to the aggregate reward, path children, order/allocation and reserve reclassification. This policy clarification does not authorize a trigger, migration or writer and does not supersede P0-A currency-release provenance.
+
+## 2026-11-09 — first-primary session alignment for currency-dependent endpoints
+
+A fresh call-path inspection found three related endpoints that previously resolved the authenticated user through the default database handle and then performed currency-dependent source reads/writes through a separately acquired default handle:
+
+- `createOrderReportingConversion`: authenticated merchant, fulfilled order, exchange-rate snapshot, conversion write and readback.
+- `getMyTahawyAggregationLedgerStatus`: authenticated account and TAHAWY ledger projection.
+- `recordMyTahawyAggregationChoice`: authenticated account, existing idempotency row, source entitlement/order, and TAHAWY claim insert/retry readback.
+
+These endpoints now acquire `requireDb().withSession("first-primary")` first and call `currentUser(db)` on that same session. All subsequent queries and writes in each handler use that same `db` handle. Added source-contract regression assertions in `tests/commerce-security.test.ts` for the order of session creation, session-bound authentication, source reads and claim/conversion writes.
+
+This is a bounded session-consistency correction. It does **not** repair the underlying currency provenance gaps: reporting conversion still resolves digits from runtime Intl/ICU rather than an immutable source-time release; TAHAWY claim still derives digits at claim time and does not join the exact commission allocation precision snapshot; same-code/same-digit TAHAWY contexts still lack a release ID. Those remain fail-closed design gates before any registry migration or production currency-writer expansion.
+
+**Verification:** source and test edits are committed; tests were not executed in this review. No migration, registry seed/activation, currency enablement, conversion/claim balance change, payout, live-currency settlement or money movement occurred.
