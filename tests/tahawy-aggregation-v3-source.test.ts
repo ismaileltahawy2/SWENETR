@@ -403,6 +403,26 @@ test("V3 aggregation source line is claimable only once and reversal must exactl
     expect(db.query("SELECT entry_kind,compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='reversal-v3'").get())
       .toEqual({ entry_kind: "reversal", compensates_entry_id: "claim-v3" });
 
+    // Reversal compensates the aggregation choice; it does not silently reopen
+    // the immutable source claim or release the linked cash reserve. A separate,
+    // reviewed compensation workflow is required for those economic transitions.
+    expect(() => insertClaim(db, {
+      id: "claim-v3-after-reversal",
+      idempotencyKey: "aggregate:v3-line-horizontal-after-reversal",
+    })).toThrow();
+    expect(() => db.query(
+      "UPDATE commission_reserves SET status='released' WHERE id='reserve-v3'",
+    ).run()).toThrow(/locked by a TAHAWY aggregation claim/);
+    expect(db.query(
+      "SELECT entry_kind,COUNT(*) AS count FROM tahawy_aggregation_book_entries GROUP BY entry_kind ORDER BY entry_kind",
+    ).all()).toEqual([
+      { entry_kind: "claim", count: 1 },
+      { entry_kind: "reversal", count: 1 },
+    ]);
+    expect(db.query(
+      "SELECT status FROM commission_reserves WHERE id='reserve-v3'",
+    ).get()).toEqual({ status: "reserved" });
+
     expect(() => db.query(`
       INSERT INTO tahawy_aggregation_book_entries (
         id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
