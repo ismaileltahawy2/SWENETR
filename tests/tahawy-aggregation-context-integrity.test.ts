@@ -50,7 +50,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       project_share_minor, referral_share_minor, association_pool_minor,
       referral_tree_share_minor, transaction_referral_share_minor, rule_version
-    ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 2000, 2000,
+    ) VALUES (?, ?, ?, ?, 1000000, 25000, 12500, 10000, 2500, 5000, 5000,
       'commission-split-v2-50-20-20-10')
   `).run(allocationId, orderId, `precision-allocation:${sourceId}`, sourceCurrency);
 
