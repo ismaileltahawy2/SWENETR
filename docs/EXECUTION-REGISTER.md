@@ -5115,3 +5115,10 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Confirmed the current design does **not** automatically reopen a source entitlement after reversal. The unique index `uq_tahawy_aggregation_source_claim` remains occupied by the original claim. The V3 reserve-lock trigger also keys on the existence of any claim, without excluding a claim that has a compensating reversal.
 - [ ] **Open architecture gap (no financial behavior changed):** the migration's reserve-lock error refers to a "reviewed compensating workflow", but this audit did not find an implemented workflow that safely releases/reclassifies the cash reserve after reversal. Reversal therefore compensates the aggregation-book choice but does not itself restore source re-claimability or unlock the V3 reserve. Keep this fail-closed until the separate compensation policy and its authorization/accounting steps are specified; do not weaken the trigger by simply excluding reversed claims.
 - [ ] Verification of the new SQL regression assertion is pending on the current branch head. No production D1, live-wallet settlement, payout, TAHAWY issuance, or reserve release was performed.
+
+
+### Cashless TAHAWY-only reversal parity
+
+- [x] Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to prove that a valid cashless claim reversal does not silently reopen the same immutable source line for a second claim.
+- [x] The regression also verifies the independent TAHAWY hold remains `held` and the aggregation book contains exactly one claim plus one reversal.
+- [ ] Verification of commits `0f90b0590056ab6666fd244267c8566249937c44` and `0755c505bb62cb4c9b43104beafce398a77a25b2` is pending on the latest branch head. No production balances or holds were changed.
