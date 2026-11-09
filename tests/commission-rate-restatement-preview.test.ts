@@ -271,3 +271,73 @@ test("0134 SQL reconciliation matches the pure calculator across rounding bounda
     db.close();
   }
 });
+
+test("0134 failed preview component batch leaves no orphan header and permits a clean idempotent retry", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    const preview = calculateCommissionRateRestatementPreview({
+      allocationId: "restatement-source",
+      orderId: "restatement-order",
+      currency: "EGP",
+      grossMinor: 100_000,
+      commissionMinor: 1_000,
+      commissionRateRuleVersion: "commission-rate-v1-100bp",
+      splitRuleVersion: "commission-split-v1-50-40-10",
+    });
+    const writePreviewBatch = (injectFailure: boolean) => db.transaction(() => {
+      db.query(
+        "INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "atomic-preview",
+        preview.sourceAllocationId,
+        preview.sourceOrderId,
+        "commission-rate-restatement-preview:restatement-source:commission-rate-v2-250bp",
+        preview.sourceRateRuleVersion,
+        preview.targetRateRuleVersion,
+        preview.sourceSplitRuleVersion,
+        preview.targetSplitRuleVersion,
+        preview.currency,
+        preview.grossMinor,
+        preview.sourceCommissionMinor,
+        preview.targetCommissionMinor,
+        preview.totalDeltaMinor,
+      );
+      for (const [index, component] of preview.components.entries()) {
+        db.query(
+          "INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) VALUES (?,?,?,?,?,?,?)",
+        ).run(
+          "atomic-component-" + index,
+          "atomic-preview",
+          component.componentKey,
+          component.reconciliationRole,
+          component.sourceMinor,
+          component.targetMinor,
+          injectFailure && index === preview.components.length - 1
+            ? (component.deltaMinor ?? 0) + 1
+            : component.deltaMinor,
+        );
+      }
+    });
+
+    expect(() => writePreviewBatch(true)).toThrow(
+      /restatement component does not match the versioned source and target splits/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_rate_restatement_previews").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_rate_restatement_preview_components").get())
+      .toEqual({ count: 0 });
+
+    writePreviewBatch(false);
+    expect(db.query(
+      "SELECT component_count,reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE restatement_id='atomic-preview'",
+    ).get()).toEqual({ component_count: 5, reconciliation_state: "balanced" });
+    expect(() => writePreviewBatch(false)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_rate_restatement_previews").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_rate_restatement_preview_components").get())
+      .toEqual({ count: 5 });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
