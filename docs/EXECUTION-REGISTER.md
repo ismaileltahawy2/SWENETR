@@ -4633,3 +4633,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Kept source-family reversal writers/endpoints blocked; preserved migrations 0072, 0079, 0156 and 0157.
 - Updated docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md.
 - Classification: static review/documentation only; no code, migration, schema, financial state, test, merge, or deployment change.
+
+
+## 2026-11-09 — FX/gold currency-definition provenance cross-check
+
+- Inspected migrations `0018_currency_conversion_snapshots.sql` and `0019_gold_reference_fx_fallback.sql` against the current reporting conversion writer.
+- Confirmed FX snapshots and conversion rows preserve rate, currency pair, digits, amount and rounding/rule evidence, but omit immutable currency-definition release identity; the writer resolves digits from runtime Intl metadata.
+- Confirmed gold price snapshots persist minor digits but omit the currency-definition release; gold conversion guards bind immutable source/target price snapshots and effective time, not release provenance.
+- Added the FX/gold propagation requirements and legacy-row constraints to `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`.
+- Classification: static schema/writer inspection and documentation only. No FX/gold behavior, migration, code, tests, financial state, registry activation, merge or deployment changed.
