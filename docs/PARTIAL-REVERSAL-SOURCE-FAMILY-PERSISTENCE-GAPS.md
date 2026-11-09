@@ -687,3 +687,15 @@ A schema and consumer trace at PR head `f7c5d4670807e25f5ce12592e8be4b2e9ace1566
 This confirms the previous all-zero destination gap. The future atomic protocol needs an explicit, immutable held/remainder destination record with a defined owner/liability classification, independent of the component accrual audit snapshot, and exact conservation across positive beneficiary awards + remainder/held destination + any separately authorized surplus. No inference that the current `held` component-accrual status is that destination is permitted.
 
 Static schema/code review only; no live ledger impact or runtime reproduction is claimed. No source/schema/test changes were made.
+
+
+### Association TAHAWY pool-guard test coverage boundary — 2026-11-09
+
+Reviewed `tests/association-tahawy-pool-guard.test.ts` at PR head `be947c1207e676cb492cbd2eaf180c4d8a2fcfbb`:
+
+- The test file creates an in-memory Bun SQLite database and applies the full numbered migration directory. Its direct SQL cases verify positive-only rewards, seller/product/three-sale eligibility, immutability, payout blocking, exact decimal upper-bound behavior, and a manually seeded `333 + 333 + 333 + 1` reward/remainder example.
+- Those tests exercise the database cap and selected row constraints, not the production fulfillment writer in `commerce.functions.ts`. They do not prove that the writer inserts the complete expected cohort, that each conditional `INSERT ... SELECT` affected exactly one row, or that the ordinary success path performs exact final readback.
+- No case covers a positive Association TAHAWY pool smaller than the eligible cohort count (all per-merchant floor awards zero), a zero eligible cohort with a positive pool, a missing/failed remainder insert, or an exact equality assertion over the writer's actual persisted row set. The manually seeded floor-remainder test starts with three positive rewards and inserts the remainder explicitly; it does not test the writer's conditional path.
+- No pairing/cohort evidence exists in the current schema, so the tests cannot establish one-to-one cross-projection pairing, exact cohort membership, or zero-minor/positive-TAHAWY evidence.
+
+**Test classification:** existing migration-backed SQLite unit coverage is present for the cap/guard behavior; the writer-level acceptance matrix remains unimplemented and unexecuted in this review. Do not describe the existing tests as proving the complete Association fulfillment protocol. The future suite must invoke the real writer or a faithful transaction-level harness and cover normal success, eligibility drift, zero-row conditional insert, all-zero floor, empty cohort, remainder insertion failure, exact expected IDs, independent denomination conservation, pair completeness, rollback, and ambiguous acknowledgement. No test/source/schema change was made.
