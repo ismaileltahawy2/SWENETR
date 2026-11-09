@@ -906,3 +906,12 @@ A complete pass over every route source file under `src/routes/` on the exact PR
 - `developer.tsx`: owner Budget Surplus ledger rows/totals and local `formatMinor()` formatter.
 
 The remaining seven application routes and two generated text/SEO routes contained no currency, minor-unit, commission, ledger, Budget Surplus, TAHAWY, or order-total references in the inspected source. This closes the route-file scope only; it does not claim all package code, runtime-generated UI, external clients, or export/download surfaces have been audited. Static source read only; no route behavior or formatter changed and no tests were run.
+
+
+## 2026-11-09 — Canonical release field and prospective product edit correction
+
+The precision tuple vocabulary is standardized by the registry plan: use `currency_minor_digits` and `currency_definition_release_id`; older `currency_definition_version` references in this inventory are conceptual draft terminology and must be normalized before a migration is authored. Do not add both fields.
+
+The product is the current merchant listing, not an immutable transaction record. Its current price/currency/definition tuple may be changed prospectively through an authorized edit. The immutable boundary is the order commercial snapshot and all financial descendants. Order placement must atomically copy the product's current verified tuple under the stock/price compare-and-swap; later product edits must not rewrite existing orders. A legacy product with unknown precision must fail closed for new precision-dependent orders until a reviewed prospective product edit/revalidation establishes the tuple. No blanket product precision immutability after first order is permitted.
+
+The active order guard is the commercial-snapshot trigger recreated by migration `0098`, which replaces the definition from `0062`. A future additive migration must extend that effective guard (or add a conjunctive one) with the canonical release field and exponent, while preserving the exact legacy commission-basis exception and requiring the tuple to remain unchanged during that exception. Allocation immutability must likewise cover both canonical tuple fields.
