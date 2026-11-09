@@ -135,3 +135,8 @@ The order snapshot review confirmed that `customer_user_id` is guarded separatel
 ## Persisted snapshot currency validation — 2026-11-09
 
 The runtime snapshot validator previously checked rate, payer, arithmetic, split, and gross consistency but did not independently inspect the persisted order currency. The insert trigger already restricts current new ordinary-sale snapshots to EGP and the economic snapshot guard freezes currency, but the runtime validator now also requires `currency === 'EGP'` as a fail-closed defense-in-depth check. `updateOrderStatus` passes the stored currency into the validator, and the pricing regression rejects an otherwise valid snapshot changed to USD. Code commits: `f446ebc346dc8822e89a64b3cb87a03d774f178b`, `6b481639203c665f1b3cdc82408c1c3e44a2ae58`, and `961203f423a25b88378187e8716a1f79967512f6`. CircleCI `ci/circleci: verify` passed on exact code/test head `961203f423a25b88378187e8716a1f79967512f6` and documentation head `99b04010c087560b7b3c14332b625cde1e33c73b`.
+
+
+## Idempotent retry snapshot revalidation — 2026-11-09
+
+The order-placement idempotency replay path now reloads the complete persisted buyer-paid snapshot and, when `commission_snapshot_required=1`, validates the original unit price, quantity, currency, gross, commission basis, policy/rate/payer/split versions, fee amounts, buyer payable total, and seller net before returning success. A malformed or inconsistent new snapshot fails closed; the retry does not recalculate a new fee or create another order. Legacy rows with `commission_snapshot_required=0` remain on their separate historical path and are not backfilled. Code commit: `d6ff69cc0d98c68f049af69a5a464b6483ee1595`. Exact-head CI is pending.
