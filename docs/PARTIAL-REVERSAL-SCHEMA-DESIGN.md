@@ -1087,3 +1087,55 @@ Before selecting a production strategy, compare at least these designs without c
 Any candidate must prove exact decimal arithmetic without SQLite numeric casts on TAHAWY values, atomic rejection above the source cap, same-key replay behavior, competing distinct-key serialization, rollback on injected failure, and reconciliation of the mutable projection/checkpoints against immutable rows. Do not select a strategy based only on theoretical complexity; measure the maximum permitted workload on hosted D1.
 
 This is static source inspection and design analysis only. No test was executed and no production schema, writer, migration, claim, ledger, source status, reserve, payout, or financial behavior changed.
+
+
+## 2026-11-09 — atomic append, concurrent cap enforcement, and ambiguous-ack recovery
+
+A focused comparison of the partial-ledger prototype, the existing referral-settlement writer, its lost-ack test seam, and the current Cloudflare D1 contract establishes the following boundary.
+
+### D1 transaction semantics
+
+Cloudflare documents that `D1Database.batch()` executes its statements sequentially and non-concurrently as one SQL transaction; a failing statement aborts/rolls back the batch. D1 also documents that each individual database is single-threaded and processes queries one at a time. These properties are useful for a future multi-row compensation write, but they do **not** make a pre-batch read/compute/write sequence atomic: another request can commit between a writer's initial read and its later batch.
+
+The existing settlement writer's `first-primary` session gives the writer a primary-first, sequentially consistent read/write session. That is a read-consistency property, not a reservation/lock held across independent requests. A partial writer must therefore enforce the source cap and idempotency inside the write transaction itself, rather than trusting an amount computed only from an earlier read.
+
+Sources: Cloudflare D1 Database API (`batch()` and `withSession()`): https://developers.cloudflare.com/d1/worker-api/d1-database/ ; D1 FAQ (single-threaded per-database execution and queueing): https://developers.cloudflare.com/d1/reference/faq/
+
+### Required write-transaction shape
+
+For any future accumulator or checkpoint design, all source-scoped state changes must commit in one D1 batch: immutable partial fact, cumulative projection/checkpoint update, append-only authorization/audit evidence, and any paired source-family projection. A partial write to only one of these records is not an acceptable outcome.
+
+The write-side database guard must enforce all of the following against the state current when the batch executes:
+
+1. The source is still eligible and its immutable identity, denomination, currency precision/release tuple, and source-family discriminator match.
+2. The same source + idempotency key is either an exact canonical-payload replay or a conflict. Exact replay is resolved before testing the remaining cap, so a previously committed request still replays when the source has since reached its cap or terminal state.
+3. A new key can append only when the new cumulative amount is no greater than the source's remaining amount. Competing distinct keys must serialize against the same current cumulative state; at most one may consume the last available amount.
+4. The immutable fact and the aggregate projection/checkpoint are updated together. Any failed invariant must cause the transaction to abort, not merely produce a zero-row conditional update followed by later successful inserts.
+5. Every paired projection and its audit identity is either fully committed in the same transaction or not committed at all.
+
+A conditional compare-and-set can detect that a pre-read version became stale, but a zero-row update alone is not a transaction failure in D1. If a batch uses this pattern, the SQL/database design must make a failed compare-and-set prevent all later writes and force rollback. Do not assume D1 batch automatically aborts merely because a statement reports `changes = 0`; the documented rollback condition is a statement failure.
+
+The single-threaded D1 execution model helps serialize database operations, but it does not replace these in-transaction guards, nor does it prove the acceptable worst-case cost of a recursive decimal aggregation.
+
+### Lost acknowledgement is distinct from rollback
+
+The existing `executeD1BatchWithReadback` helper catches a rejected batch promise and performs a caller-supplied readback. The referral-settlement writer supplies a detailed `exactReadback` that compares the expected settlement header, reclassification rows, reward aggregates, path/route child evidence, surplus destinations, audit identity, reserve conservation, and aggregate totals. The test-only Worker binding can commit a local Wrangler D1 batch and then throw; a separate SQLite adapter test covers the settlement writer's own batch. Those are settlement precedents only, not reversal coverage.
+
+A future reversal writer must inject the acknowledgement fault on the reversal writer's **own** batch and perform exact readback through the same first-primary session. Its readback identity must include the canonical full request payload and idempotency key, original source identity/status, all immutable partial facts, cumulative amount/remaining amount, accumulator/checkpoint version, authorization snapshot, audit rows, and every paired ledger projection. A matching subset or aggregate total alone is insufficient.
+
+The required outcomes are:
+
+- Exact same-key/same-payload retry: return the original persisted result without another append, including after the source reaches its fully compensated terminal state.
+- Same-key/changed-payload retry: conflict, with no mutation.
+- Different-key append that exceeds the current remainder: reject atomically, with no partial facts or projection changes.
+- Batch statement failure: prove all writes in that batch rolled back.
+- Commit followed by lost acknowledgement: exact first-primary readback proves the entire batch committed; return the persisted result as a replay.
+- Incomplete or unavailable readback: fail closed and report an indeterminate/unverified outcome. A subsequent request must reuse the same idempotency key and resolve persisted state before attempting a new append.
+
+These are two different fault tests: a mid-batch statement failure proves rollback; a post-commit synthetic throw proves recovery from acknowledgement loss. One does not substitute for the other.
+
+### Current disposition
+
+No production accumulator, checkpoint, append writer, reversal endpoint, or source-family compensation transaction is selected or implemented. The existing generic helper is pure validation only; the disposable recursive SQL fixture recomputes full history and is not a production strategy. Keep the existing legacy full-reversal guards intact. The next design decision is still the bounded aggregation strategy and its enforceable row/digit/resource limits, followed by source-family authorization and immutable currency-release provenance.
+
+Static source and official D1-documentation review only. No tests were executed in this pass. No code, schema, migration, API, claim, ledger, source status, reserve, payout, deployment, merge, or financial state changed.
