@@ -33,12 +33,14 @@ test("transaction referral target is nullable and normalized route-role evidence
       "trg_transaction_referral_route_participants_immutable",
       "trg_transaction_referral_route_participants_no_delete",
       "trg_transaction_referral_route_participant_source_guard",
+      "trg_transaction_referral_route_participants_no_replace",
     ) as Array<{ type: string; name: string }>;
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
       "transaction_referral_reward_route_participants",
       "trg_transaction_referral_route_participants_immutable",
       "trg_transaction_referral_route_participants_no_delete",
       "trg_transaction_referral_route_participant_source_guard",
+      "trg_transaction_referral_route_participants_no_replace",
     ]));
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
@@ -183,6 +185,66 @@ test("table rebuild preserves existing scalar target values without historical b
       },
     ]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("0162 rejects INSERT OR REPLACE against immutable route-role evidence with recursive triggers disabled", () => {
+  const db = migratedDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    db.exec("PRAGMA foreign_keys = OFF");
+    // Isolate the append-only identity guard from the separate route-source
+    // validation; this test is not evidence for source-attribution validity.
+    db.exec("DROP TRIGGER trg_transaction_referral_route_participant_source_guard");
+
+    db.query(`INSERT INTO transaction_referral_reward_route_participants
+      (id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
+       order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
+       participant_role,source_merchant_id,receiving_merchant_id,rule_version,
+       evidence_snapshot_json,path_identity,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      "route-role-row", "reward-a", "settlement-a", "allocation-a", "order-a", "merchant-a",
+      "snapshot-a", "chain-a", "fulfillment-a", "hop-a", 1, "source",
+      "merchant-a", "merchant-b", "route-role-v1",
+      JSON.stringify({
+        schemaVersion: 1,
+        orderSnapshotId: "snapshot-a",
+        chainId: "chain-a",
+        fulfillmentEvidenceId: "fulfillment-a",
+        hopId: "hop-a",
+        sequenceNo: 1,
+        participantRole: "source",
+        beneficiaryMerchantId: "merchant-a",
+      }),
+      JSON.stringify(["reward-a", "snapshot-a", "hop-a", "source", "merchant-a"]),
+      JSON.stringify(["reward-a", "snapshot-a", "hop-a", "source", "merchant-a"]),
+    );
+
+    expect(() => db.query(`INSERT OR REPLACE INTO transaction_referral_reward_route_participants
+      SELECT 'route-role-replacement',reward_id,settlement_id,allocation_id,order_id,
+             beneficiary_merchant_id,order_snapshot_id,chain_id,fulfillment_evidence_id,
+             hop_id,sequence_no,participant_role,source_merchant_id,receiving_merchant_id,
+             rule_version,evidence_snapshot_json,path_identity,idempotency_key
+      FROM transaction_referral_reward_route_participants WHERE id='route-role-row'`).run())
+      .toThrow(/identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO transaction_referral_reward_route_participants
+      SELECT id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
+             order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
+             participant_role,source_merchant_id,receiving_merchant_id,rule_version,
+             evidence_snapshot_json,path_identity,idempotency_key
+      FROM transaction_referral_reward_route_participants WHERE id='route-role-row'`).run())
+      .toThrow(/identities cannot be replaced/);
+
+    expect(db.query(
+      "SELECT id,path_identity FROM transaction_referral_reward_route_participants",
+    ).all()).toEqual([{
+      id: "route-role-row",
+      path_identity: JSON.stringify(["reward-a", "snapshot-a", "hop-a", "source", "merchant-a"]),
+    }]);
   } finally {
     db.close();
   }
