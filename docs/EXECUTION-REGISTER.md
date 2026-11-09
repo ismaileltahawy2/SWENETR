@@ -5164,3 +5164,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added ordered design dependencies for independent authorization, snapshot-bound approval, append-only disposition evidence, atomicity/recovery, conservation, and authenticated Worker/D1 acceptance tests.
 - [ ] Detailed schema/API/permission design and acceptance tests remain to be completed before implementation.
 - **Verification:** documentation decision only. No code, migration, production D1, reserve/hold status, wallet, payout, issuance, or balance changed. CI for the resulting documentation commits must be checked at their exact heads.
+
+
+### TAHAWY V3 compensation — source-line granularity audit (2026-11-09)
+
+- [x] Read-only inspection of migration 0177 confirmed the TAHAWY hold is allocation-level, with one immutable hold line per non-zero vertical/horizontal mechanism pool and only preparing → held lifecycle.
+- [x] Read-only inspection of migrations 0179/0180 confirmed the cash-backed V3 settlement reserve covers the combined source pools, while aggregation claims point to individual beneficiary settlement lines.
+- [x] Confirmed a single reversed claim must not release the entire aggregate cash reserve or entire TAHAWY mechanism hold. Return amounts must be line-specific: source line amount_minor for cash-backed cash entitlement, and source line amount_tahawy for the exact vertical/horizontal pool. Cashless lines have no cash leg.
+- [x] Preserved existing reserve-lock, hold-immutability, and source-claim uniqueness boundaries; no trigger was weakened.
+- [ ] Inspect the complete V3 reserve-balance projection and existing beneficiary cash-entitlement destination; define a dedicated append-only line-level return journal and balance projection if no compatible ledger exists.
+- [ ] Complete exact per-leg schema, authority mapping, approval hash, concurrency/idempotency/recovery design, and populated Worker/D1 acceptance tests before implementation.
+- **Boundary:** read-only audit and documentation only. No code, migration, database, reserve, hold, wallet, payout, or production state changed.
