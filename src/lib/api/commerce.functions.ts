@@ -3399,7 +3399,7 @@ async function loadTahawyV3CompensationSource(
   beneficiaryUserId: string,
 ): Promise<TahawyV3CompensationSource | null> {
   const cashBacked = await db.prepare(
-    "SELECT b.id AS claim_id,b.account_user_id,b.route_choice,b.source_entitlement_type,b.source_entitlement_id,b.amount_tahawy AS claim_amount_tahawy,b.source_amount_minor AS claim_source_amount_minor,b.source_currency AS claim_source_currency,b.source_minor_digits AS claim_source_minor_digits,b.source_fx_snapshot_id,b.source_fx_rule_version,b.source_fx_rate_source,b.source_fx_effective_at,b.source_fx_context,b.choice_confirmed_at,b.choice_policy_version,b.idempotency_key AS claim_idempotency_key,l.id AS source_line_id,l.recipient_id AS beneficiary_user_id,l.disposition AS line_disposition,l.subpath AS line_subpath,l.amount_minor AS line_amount_minor,l.amount_tahawy AS line_amount_tahawy,l.source_mechanism_minor,l.source_mechanism_tahawy,l.effective_mechanism,s.id AS settlement_id,s.enrollment_id,s.reserve_id,s.currency AS settlement_currency,s.status AS settlement_status,s.vertical_source_pool_minor,s.horizontal_source_pool_minor,s.vertical_source_pool_tahawy,s.horizontal_source_pool_tahawy,r.status AS reserve_status,r.amount_minor AS reserve_amount_minor,r.bucket_key AS reserve_bucket_key,r.reason AS reserve_reason,h.id AS hold_id,h.status AS hold_status,h.enrollment_id AS hold_enrollment_id,h.evidence_snapshot_id AS hold_evidence_snapshot_id,h.evidence_snapshot_sha256 AS hold_evidence_snapshot_sha256,h.allocation_id AS hold_allocation_id,h.order_id AS hold_order_id,hl.id AS hold_line_id,hl.source_mechanism AS hold_line_source_mechanism,hl.amount_tahawy AS hold_line_amount_tahawy,o.status AS order_status FROM tahawy_aggregation_book_entries b JOIN commission_referral_v3_settlement_lines l ON l.id=b.source_entitlement_id JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id JOIN commission_reserves r ON r.id=s.reserve_id AND r.allocation_id=s.allocation_id JOIN commission_referral_v3_tahawy_holds h ON h.id=s.tahawy_hold_id JOIN commission_referral_v3_tahawy_hold_lines hl ON hl.hold_id=h.id AND hl.source_mechanism=l.source_mechanism_tahawy JOIN orders o ON o.id=s.order_id WHERE b.id=? AND b.account_user_id=? AND b.entry_kind='claim' AND b.route_choice='swenetr_threshold' AND b.source_entitlement_type='referral_v3_settlement_line' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id) LIMIT 2"
+    "SELECT b.id AS claim_id,b.account_user_id,b.route_choice,b.source_entitlement_type,b.source_entitlement_id,b.amount_tahawy AS claim_amount_tahawy,b.source_amount_minor AS claim_source_amount_minor,b.source_currency AS claim_source_currency,b.source_minor_digits AS claim_source_minor_digits,b.source_fx_snapshot_id,b.source_fx_rule_version,b.source_fx_rate_source,b.source_fx_effective_at,b.source_fx_context,b.choice_confirmed_at,b.choice_policy_version,b.idempotency_key AS claim_idempotency_key,l.id AS source_line_id,l.recipient_id AS beneficiary_user_id,l.disposition AS line_disposition,l.subpath AS line_subpath,l.amount_minor AS line_amount_minor,l.amount_tahawy AS line_amount_tahawy,l.source_mechanism_minor,l.source_mechanism_tahawy,l.effective_mechanism,s.id AS settlement_id,s.enrollment_id,s.reserve_id,s.allocation_id AS settlement_allocation_id,s.order_id AS settlement_order_id,s.evidence_snapshot_id AS settlement_evidence_snapshot_id,s.policy_version AS settlement_policy_version,s.currency AS settlement_currency,s.status AS settlement_status,s.vertical_source_pool_minor,s.horizontal_source_pool_minor,s.vertical_source_pool_tahawy,s.horizontal_source_pool_tahawy,r.status AS reserve_status,r.amount_minor AS reserve_amount_minor,r.bucket_key AS reserve_bucket_key,r.reason AS reserve_reason,h.id AS hold_id,h.status AS hold_status,h.enrollment_id AS hold_enrollment_id,h.evidence_snapshot_id AS hold_evidence_snapshot_id,h.evidence_snapshot_sha256 AS hold_evidence_snapshot_sha256,h.allocation_id AS hold_allocation_id,h.order_id AS hold_order_id,hl.id AS hold_line_id,hl.source_mechanism AS hold_line_source_mechanism,hl.amount_tahawy AS hold_line_amount_tahawy,o.status AS order_status FROM tahawy_aggregation_book_entries b JOIN commission_referral_v3_settlement_lines l ON l.id=b.source_entitlement_id JOIN commission_referral_v3_settlements s ON s.id=l.settlement_id JOIN commission_reserves r ON r.id=s.reserve_id AND r.allocation_id=s.allocation_id JOIN commission_referral_v3_tahawy_holds h ON h.id=s.tahawy_hold_id JOIN commission_referral_v3_tahawy_hold_lines hl ON hl.hold_id=h.id AND hl.source_mechanism=l.source_mechanism_tahawy JOIN orders o ON o.id=s.order_id WHERE b.id=? AND b.account_user_id=? AND b.entry_kind='claim' AND b.route_choice='swenetr_threshold' AND b.source_entitlement_type='referral_v3_settlement_line' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id) LIMIT 2"
   ).bind(claimEntryId, beneficiaryUserId).all<{
     claim_id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
     source_entitlement_id:string; claim_amount_tahawy:string; claim_source_amount_minor:string;
@@ -3445,9 +3445,9 @@ async function loadTahawyV3CompensationSource(
       || row.reserve_status !== "reserved" || row.reserve_bucket_key !== "referral"
       || row.reserve_reason !== "held_for_review" || row.reserve_amount_minor !== poolMinor
       || row.hold_status !== "held" || row.hold_enrollment_id !== row.enrollment_id
-      || row.hold_evidence_snapshot_id !== row.hold_evidence_snapshot_id
-      || row.hold_allocation_id !== row.hold_allocation_id
-      || row.hold_order_id !== row.hold_order_id
+      || row.hold_evidence_snapshot_id !== row.settlement_evidence_snapshot_id
+      || row.hold_allocation_id !== row.settlement_allocation_id
+      || row.hold_order_id !== row.settlement_order_id
       || row.hold_line_source_mechanism !== row.source_mechanism_tahawy
       || row.hold_line_amount_tahawy !== expectedHoldTahawy
       || row.order_status !== "fulfilled") return null;
@@ -3477,6 +3477,8 @@ async function loadTahawyV3CompensationSource(
         horizontalSourcePoolMinor:row.horizontal_source_pool_minor,
         verticalSourcePoolTahawy:row.vertical_source_pool_tahawy,
         horizontalSourcePoolTahawy:row.horizontal_source_pool_tahawy,
+        allocationId:row.settlement_allocation_id,orderId:row.settlement_order_id,
+        evidenceSnapshotId:row.settlement_evidence_snapshot_id,policyVersion:row.settlement_policy_version,
       },
       reserve:{
         status:row.reserve_status,amountMinor:row.reserve_amount_minor,
@@ -3510,7 +3512,7 @@ async function loadTahawyV3CompensationSource(
   if ((cashBacked.results?.length ?? 0) > 1) return null;
 
   const cashless = await db.prepare(
-    "SELECT b.id AS claim_id,b.account_user_id,b.route_choice,b.source_entitlement_type,b.source_entitlement_id,b.amount_tahawy AS claim_amount_tahawy,b.source_amount_minor AS claim_source_amount_minor,b.source_currency AS claim_source_currency,b.source_minor_digits AS claim_source_minor_digits,b.source_fx_snapshot_id,b.source_fx_rule_version,b.source_fx_rate_source,b.source_fx_effective_at,b.source_fx_context,b.choice_confirmed_at,b.choice_policy_version,b.idempotency_key AS claim_idempotency_key,l.id AS source_line_id,l.recipient_id AS beneficiary_user_id,l.disposition AS line_disposition,l.subpath AS line_subpath,l.amount_tahawy AS line_amount_tahawy,l.source_mechanism,l.effective_mechanism,s.id AS settlement_id,s.enrollment_id,s.hold_id,s.currency AS settlement_currency,s.status AS settlement_status,s.vertical_source_pool_tahawy,s.horizontal_source_pool_tahawy,h.status AS hold_status,h.enrollment_id AS hold_enrollment_id,h.evidence_snapshot_id AS hold_evidence_snapshot_id,h.evidence_snapshot_sha256 AS hold_evidence_snapshot_sha256,h.allocation_id AS hold_allocation_id,h.order_id AS hold_order_id,hl.id AS hold_line_id,hl.source_mechanism AS hold_line_source_mechanism,hl.amount_tahawy AS hold_line_amount_tahawy,o.status AS order_status FROM tahawy_aggregation_book_entries b JOIN commission_referral_v3_tahawy_only_settlement_lines l ON l.id=b.source_entitlement_id JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_referral_v3_tahawy_holds h ON h.id=s.hold_id JOIN commission_referral_v3_tahawy_hold_lines hl ON hl.hold_id=h.id AND hl.source_mechanism=l.source_mechanism JOIN orders o ON o.id=s.order_id WHERE b.id=? AND b.account_user_id=? AND b.entry_kind='claim' AND b.route_choice='swenetr_threshold' AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id) AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=s.allocation_id AND cr.bucket_key='referral') LIMIT 2"
+    "SELECT b.id AS claim_id,b.account_user_id,b.route_choice,b.source_entitlement_type,b.source_entitlement_id,b.amount_tahawy AS claim_amount_tahawy,b.source_amount_minor AS claim_source_amount_minor,b.source_currency AS claim_source_currency,b.source_minor_digits AS claim_source_minor_digits,b.source_fx_snapshot_id,b.source_fx_rule_version,b.source_fx_rate_source,b.source_fx_effective_at,b.source_fx_context,b.choice_confirmed_at,b.choice_policy_version,b.idempotency_key AS claim_idempotency_key,l.id AS source_line_id,l.recipient_id AS beneficiary_user_id,l.disposition AS line_disposition,l.subpath AS line_subpath,l.amount_tahawy AS line_amount_tahawy,l.source_mechanism,l.effective_mechanism,s.id AS settlement_id,s.enrollment_id,s.hold_id,s.allocation_id AS settlement_allocation_id,s.order_id AS settlement_order_id,s.evidence_snapshot_id AS settlement_evidence_snapshot_id,s.policy_version AS settlement_policy_version,s.currency AS settlement_currency,s.status AS settlement_status,s.vertical_source_pool_tahawy,s.horizontal_source_pool_tahawy,h.status AS hold_status,h.enrollment_id AS hold_enrollment_id,h.evidence_snapshot_id AS hold_evidence_snapshot_id,h.evidence_snapshot_sha256 AS hold_evidence_snapshot_sha256,h.allocation_id AS hold_allocation_id,h.order_id AS hold_order_id,hl.id AS hold_line_id,hl.source_mechanism AS hold_line_source_mechanism,hl.amount_tahawy AS hold_line_amount_tahawy,o.status AS order_status FROM tahawy_aggregation_book_entries b JOIN commission_referral_v3_tahawy_only_settlement_lines l ON l.id=b.source_entitlement_id JOIN commission_referral_v3_tahawy_only_settlements s ON s.id=l.settlement_id JOIN commission_referral_v3_tahawy_holds h ON h.id=s.hold_id JOIN commission_referral_v3_tahawy_hold_lines hl ON hl.hold_id=h.id AND hl.source_mechanism=l.source_mechanism JOIN orders o ON o.id=s.order_id WHERE b.id=? AND b.account_user_id=? AND b.entry_kind='claim' AND b.route_choice='swenetr_threshold' AND b.source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries rv WHERE rv.entry_kind='reversal' AND rv.compensates_entry_id=b.id) AND NOT EXISTS (SELECT 1 FROM commission_reserves cr WHERE cr.allocation_id=s.allocation_id AND cr.bucket_key='referral') LIMIT 2"
   ).bind(claimEntryId, beneficiaryUserId).all<{
     claim_id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
     source_entitlement_id:string; claim_amount_tahawy:string; claim_source_amount_minor:string;
@@ -3520,8 +3522,9 @@ async function loadTahawyV3CompensationSource(
     choice_confirmed_at:string; choice_policy_version:string; claim_idempotency_key:string;
     source_line_id:string; beneficiary_user_id:string; line_disposition:string; line_subpath:string;
     line_amount_tahawy:string; source_mechanism:string; effective_mechanism:string;
-    settlement_id:string; enrollment_id:string; hold_id:string; settlement_currency:string;
-    settlement_status:string; vertical_source_pool_tahawy:string; horizontal_source_pool_tahawy:string;
+    settlement_id:string; enrollment_id:string; hold_id:string; settlement_allocation_id:string;
+    settlement_order_id:string; settlement_evidence_snapshot_id:string; settlement_policy_version:string;
+    settlement_currency:string; settlement_status:string; vertical_source_pool_tahawy:string; horizontal_source_pool_tahawy:string;
     hold_status:string; hold_enrollment_id:string; hold_evidence_snapshot_id:string;
     hold_evidence_snapshot_sha256:string; hold_allocation_id:string; hold_order_id:string;
     hold_line_id:string; hold_line_source_mechanism:string; hold_line_amount_tahawy:string;
@@ -3547,8 +3550,9 @@ async function loadTahawyV3CompensationSource(
     || !["vertical","horizontal"].includes(row.effective_mechanism)
     || row.settlement_status !== "committed"
     || row.hold_status !== "held" || row.hold_enrollment_id !== row.enrollment_id
-    || row.hold_evidence_snapshot_id.length === 0
-    || row.hold_allocation_id.length === 0 || row.hold_order_id.length === 0
+    || row.hold_evidence_snapshot_id !== row.settlement_evidence_snapshot_id
+    || row.hold_allocation_id !== row.settlement_allocation_id
+    || row.hold_order_id !== row.settlement_order_id
     || row.hold_line_source_mechanism !== row.source_mechanism
     || row.hold_line_amount_tahawy !== expectedHoldTahawy
     || row.order_status !== "fulfilled") return null;
@@ -3574,6 +3578,8 @@ async function loadTahawyV3CompensationSource(
       id:row.settlement_id,enrollmentId:row.enrollment_id,currency:row.settlement_currency,
       status:row.settlement_status,verticalSourcePoolTahawy:row.vertical_source_pool_tahawy,
       horizontalSourcePoolTahawy:row.horizontal_source_pool_tahawy,
+      allocationId:row.settlement_allocation_id,orderId:row.settlement_order_id,
+      evidenceSnapshotId:row.settlement_evidence_snapshot_id,policyVersion:row.settlement_policy_version,
     },
     hold:{
       id:row.hold_id,status:row.hold_status,enrollmentId:row.hold_enrollment_id,
@@ -3736,7 +3742,6 @@ export const approveOwnerTahawyAggregationCompensation = createServerFn({ method
     const approvedAt=new Date().toISOString();
     const cashReturnId=source.amountMinor>0?uuid():null;
     const tahawyReturnId=uuid();
-    const approvalKey="tahawy-compensation-approval:"+c.id;
     const reversalKey="tahawy-compensation-reversal:"+c.id;
     const statements=[
       db.prepare("INSERT INTO tahawy_aggregation_compensation_approvals(id,case_id,approver_user_id,evidence_snapshot_sha256,policy_version,idempotency_key,approved_at) VALUES (?,?,?,?,?,?,?)")
