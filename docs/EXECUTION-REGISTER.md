@@ -5021,3 +5021,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - 0156 blocks terminal inserts but does not provide a first-terminal UPDATE guard for an existing unclaimed Referral Tree reward. This is a known persistence gap, not authorization. Do not add a blanket trigger before defining requester/source eligibility, reason/evidence, cancelled-vs-reversed effects and reserve/destination reconciliation.
 - Current claim writer does not join exact allocation precision provenance, derives digits from mutable runtime currency helper, omits release ID, compares only partial replay identity, and does not pin source read/write/readback to first-primary. Fixing these belongs to P0-A/claim-writer scope before any reversal protocol.
 - Detailed boundary added to `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only; no Bun tests or financial changes.
+
+
+### Association paired projection conservation refinement — 2026-11-09
+
+- Rechecked migrations 0032/0038/0057/0076/0078/0157/0158/0159 and the migration-backed Association pool test. Association has two distinct finite pools anchored to one allocation: minor-unit rewards + Association reserves capped by 0032/0057; TAHAWY rewards + Association TAHAWY surplus capped by exact decimal-string arithmetic in 0159.
+- A future correction must pair the exact minor-unit reward, TAHAWY reward, any TAHAWY claim/full claim compensation, reserve/reclassification, both surplus projections and exact product/membership evidence. One-sided correction is invalid. Do not use SQLite numeric casts or JS Number for TAHAWY decimal arithmetic.
+- 0038 preserves terminal minor-unit reward states; 0079 requires exact TAHAWY claim compensation before a claimed TAHAWY Association reward can reverse; 0157 blocks every new first TAHAWY reversed transition pending paired controls; 0158 restores source eligibility context; 0159 is a cap, not compensation. Current claim schema remains exact-full, so partial claim compensation is unsupported.
+- Preserve all guards; Association remains excluded from generic partial reversal. Detailed refinement added to `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only; no tests or financial changes.
