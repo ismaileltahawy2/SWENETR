@@ -2689,6 +2689,14 @@ INSERT INTO orders (
   if (replayAfterCashlessReversal.response.status >= 500 || replayAfterCashlessReversal.okValue?.s !== 3) {
     throw new Error("Reversed cashless claim replay was incorrectly reported as a successful active claim: " + replayAfterCashlessReversal.body.slice(0, 1200));
   }
+  const newKeyAfterCashlessReversal = await postServerFunction(
+    aggregationChoiceId,
+    { ...cashlessAggregationPayload, idempotencyKey: "rpc:aggregation:v3-cashless-after-reversal-new-key" },
+    { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
+  );
+  if (newKeyAfterCashlessReversal.response.status >= 500 || newKeyAfterCashlessReversal.okValue?.s !== 3) {
+    throw new Error("A new idempotency key reopened a source after its claim had been reversed: " + newKeyAfterCashlessReversal.body.slice(0, 1200));
+  }
   const cashlessReversalState = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", v3ConfigPath, "--command",
