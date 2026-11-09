@@ -464,3 +464,22 @@ A second read of `migrations/0018_currency_conversion_snapshots.sql`, `migration
 **Database acceptance gap:** future release-aware guards must compare both source and target definition identities to the corresponding rate/gold snapshots, not merely trust the writer. For direct FX, either extend immutable exchange-rate snapshots with the reviewed currency tuple on both sides or add explicit immutable references that resolve to those tuples. For gold FX, preserve separate gold-price source/effective-time identity while binding each price snapshot to the relevant currency-definition release. Tests must prove a same-code/same-digit but different-release payload is rejected at the database boundary and on retry.
 
 This remains a reporting/comparison evidence design. No settlement conversion, payout, wallet transfer or live FX activation is permitted by this review.
+
+
+## 2026-11-09 — Correction: product definition is prospective, order snapshot is immutable
+
+A conflict was identified between the earlier rollout step saying to add "product precision immutability after the product has orders" and the owner-approved prospective-only product edit decision recorded below (2026-11-04). The earlier product-immutability instruction is **superseded** and must not be implemented.
+
+### Correct rule
+
+- A product row represents the merchant's current listing price/currency/definition tuple. An authorized product edit may change that current tuple for orders created after the edit becomes effective.
+- Every order captures the exact product tuple and commercial amount at order creation. Once created, the order tuple is immutable; later product edits must not update existing orders, allocations, rewards, claims, conversions or other descendants.
+- The order-placement stock compare-and-swap must recheck price, currency, exponent and release ID together. The order insert copies the same four facts atomically; if any changed between read and write, the order attempt must fail/retry rather than create a mixed snapshot.
+- A legacy product with missing/unverified precision must not be silently assigned today's definition. It cannot create a new precision-dependent order until a separately reviewed product edit/revalidation establishes an approved current tuple. This is prospective activation of the current listing, not a backfill of historical orders.
+- Do not add a trigger that prevents future product price/currency/definition edits merely because the product has prior orders. If an audit trail for product edits is required, append edit events; do not mutate historical orders.
+
+### Trigger-chain implementation note
+
+Migration `0098_order_snapshot_guard_exception.sql` drops and recreates the commercial snapshot trigger originally introduced by `0062`; therefore a future migration must extend the **effective final guard** (or add a separate conjunctive trigger) to include `currency_minor_digits` and `currency_definition_release_id`, while preserving the narrowly scoped legacy commission-basis initialization exception. Allocation immutability is protected by both `0034` and `0035`; the future migration must ensure the new tuple is immutable under the effective allocation guard(s), without dropping existing amount, identity, idempotency or no-delete controls.
+
+This correction resolves the design-document conflict only. No schema or product/order writer was changed.
