@@ -5074,3 +5074,10 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Kept request lifecycle, approval decision, and source/compensation lifecycle as separate dimensions. Withdrawal/cancellation before approval is request evidence only and must never mutate commission_reserves.status.
 - Request identity must bind exact reserve/allocation/order/component, positive minor amount, currency and verified source-time release provenance, authenticated requester, immutable evidence references, and idempotency. Financial facts and authority are resolved server-side.
 - Exact eligible requester class and reason/evidence acceptance rules remain unapproved. No endpoint/schema/status/writer/test execution or financial operation was added.
+
+### Referral reserve 0123 pending-capacity distinction — 2026-11-09
+
+- Static review confirmed the existing terminal-state Bun SQLite fixture applies the complete numbered migration chain in sorted order with foreign keys enabled, but this review did not execute Bun; no current-head full-chain pass is claimed. It does not replace populated historical D1 compatibility.
+- Clarified 0123: consumed includes committed and pending reclassification rows; pending is a subset. The reporting balance `gross - consumed + pending` equals gross less committed destinations, because pending remains held.
+- New reservation admission must use a distinct capacity projection that excludes both committed and pending reservations. Pending cannot be treated as available to a competing operation; otherwise two concurrent operations can reserve the same minor units. Reporting balance and admission capacity must be separate named projections.
+- Pending resolution must be append-only and authorized; no timeout deletion or silent release. No schema, trigger, writer, tests, or financial state changed.
