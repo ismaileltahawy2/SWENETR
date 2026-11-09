@@ -91,6 +91,16 @@ A V3 cash reserve is aggregate across the vertical and horizontal source pools, 
 
 The original reserve and hold remain immutable historical evidence. A dedicated append-only return journal and V3-specific net-balance projection must record partial returns while preserving backing for every other active or unclaimed line. Existing generic reserve reclassification has not been proven compatible with V3 settlement identifiers/destinations and must not be reused by assumption. See [TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md](./TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md).
 
+
+### 4.6 Preserve each instrument's original mechanism
+
+The V3 source-aware line contract records distinct original mechanisms for minor-unit cash and TAHAWY, plus an effective mechanism after any approved sole-available-path transfer. The return journal must preserve both origins independently:
+- cash entitlement returns to source_mechanism_minor;
+- TAHAWY returns to source_mechanism_tahawy;
+- effective_mechanism is not a return destination.
+
+A cross-mechanism transfer does not rewrite the origin of either instrument. Acceptance tests must include a transferred line where the cash and/or TAHAWY effective mechanism differs from its original mechanism and prove that each return reaches the original mechanism pool.
+
 ## 5. Acceptance tests required before implementation
 
 - Cash-backed and cashless cases separately, with exact source-specific destination identity.
