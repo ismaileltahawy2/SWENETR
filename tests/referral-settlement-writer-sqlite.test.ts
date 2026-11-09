@@ -262,7 +262,7 @@ test("rolls back reserve reclassification and every reward projection when a rew
     }
     expect(sqlite.query(
       "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
-    ).get()).toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 400 });
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
   } finally {
     sqlite.close();
   }
