@@ -4836,3 +4836,13 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Checked Unicode CLDR 49 documentation and license. CLDR is a suitable open-data localization/display cross-check, but its own specification allows fraction digits to differ from ISO 4217. Do not use CLDR or runtime Intl as the accounting source of truth. Keep ISO minor units, cash rounding and UI display policy separate.
 - Exact SIX XML link was exposed from the official page but browser retrieval rejected the XML content type; no local artifact or checksum was captured. No source data was imported, no release ID generated, and no legal permission for automated mirroring/republication inferred.
 - Documentation updated in CURRENCY-PRECISION-WRITER-INVENTORY.md, CURRENCY-PRECISION-MIGRATION-CONTRACT.md, and ARCHITECTURE-EXECUTION-ORDER.md. Source review only; no code, schema, tests or financial state changed.
+
+
+### ISO/SIX and alternative dataset licensing cross-check — 2026-11-09
+
+- ISO official currency-code page says ISO permits free-of-charge use of ISO 4217 currency codes. This is direct evidence for factual code use, but not a blanket licence to reproduce ISO publications or the complete SIX XML/derived dataset: https://www.iso.org/iso-4217-currency-codes.html
+- SIX website terms do not expressly grant commercial redistribution rights for its full List One/List Three XML: https://developer.six-group.com/en/services/legal/terms-of-use.html
+- DataHub `datasets/currency-codes` PDDL applies to the maintainers' transformation/selection only; its own page says the underlying ISO list reuse terms are unclear, and its data is stale as of 2026-02-09: https://datahub.io/core/currency-codes
+- `freeall/currency-codes` package code is MIT but its data updater downloads SIX XML; software MIT does not independently license the upstream dataset. Its bundled data publish date is 2024-06-25: https://github.com/freeall/currency-codes
+- Unicode's terms generally license Unicode data files under Unicode License v3; CLDR releases are immutable, but CLDR fraction digits may deviate from ISO minor units. Use CLDR for localization/cash display only, not ledger precision: https://www.unicode.org/copyright.html ; https://www.unicode.org/reports/tr35/dev/tr35-numbers.html
+- Recommended design: retain SIX/ISO as factual authority; assess a small reviewed supported-currency allowlist of factual code/numeric/minor-unit rows after legal review; CLDR separately for locale display. No artifact imported, no release minted, no activation, no code or money changes.
