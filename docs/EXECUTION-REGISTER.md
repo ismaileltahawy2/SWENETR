@@ -5081,5 +5081,5 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added mutation and deletion assertions for held TAHAWY source facts and hold lines.
 - [x] Added mutation and deletion assertions for committed TAHAWY-only settlement headers and reward lines.
 - [x] Assertions require the existing migration-0177/0180 triggers to reject every attempt and preserve foreign-key integrity.
-- [ ] Exact-head CircleCI for test commit `c825957740ca1830b7fb0d82c037c4672df33a69` and documentation updates is pending.
+- [x] CircleCI `ci/circleci: verify` passed on exact branch head `ac4c2c310a97e82999af091071a2d76cac477132`, including the new immutability regression.
 - **Boundary:** test-only regression; no migration, settlement writer, hold state, or production data changed.
