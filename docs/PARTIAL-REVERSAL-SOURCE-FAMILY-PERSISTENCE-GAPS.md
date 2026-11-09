@@ -125,3 +125,23 @@ A focused trigger review of migrations 0064, 0066, 0079, 0080 and 0156 establish
 5. Enumerate every trigger attached to `referral_tree_rewards` from the fully migrated SQLite schema, so the test documents the complete trigger set rather than only selected migration files.
 
 No migration fix is included in this checkpoint. The guard's desired authorization semantics and any reviewed compensation workflow must be specified before a production schema change. The regression is a required test/design item, not evidence that the test has already run.
+
+
+### Follow-up evidence — complete migration-tail scan and isolated SQLite reproduction (2026-11-09)
+
+A repository-tree scan enumerated all **99 SQL migration files from 0064 through 0157** on the audited branch head. The table `referral_tree_rewards` is created in 0064, so earlier migrations cannot have attached triggers to it before its creation. Across the complete later migration tail, the relevant status-transition controls are:
+
+- 0066: blocks payout statuses `eligible/payable/paid`, not `cancelled/reversed`.
+- 0079: blocks a first transition to `cancelled/reversed` only when a matching TAHAWY claim exists without its exact reversal.
+- 0080: blocks reopening after the row is already `cancelled/reversed`.
+- 0156: blocks direct terminal insertion, but does not add a Referral Tree first-terminal-update trigger.
+- Other Referral Tree triggers in the scanned tail govern amount, identity, attribution, allocation, reserve reclassification, path evidence, and beneficiary constraints; none adds the missing general first-terminal-update gate.
+
+A minimal isolated SQLite reproduction using the reviewed 0079, 0080, and 0156 trigger definitions produced these results:
+- unclaimed `held → cancelled`: **accepted**;
+- claimed `held → reversed` without a claim reversal: **rejected** by the 0079 claim-compensation trigger;
+- reopening the already-cancelled unclaimed row: **rejected** by the 0080 terminal-immutability trigger.
+
+**Evidence boundary:** this is a runtime reproduction of the relevant trigger logic, not a database created by applying the full 161-file migration chain. The full-chain SQLite regression and complete live `sqlite_master` trigger enumeration remain outstanding. The static tail scan plus isolated reproduction confirms the gap's mechanism; it does not replace the full-schema test.
+
+**Immediate safe disposition:** keep unclaimed Referral Tree first-terminal transitions blocked in any future production writer until a reviewed compensation/authorization contract exists. Do not infer who may cancel/reverse, and do not add a blanket production trigger without specifying how legitimate reviewed cancellation/reversal can later be authorized. A forward-only guard must preserve 0079's exact claim-compensation semantics and 0080 terminal immutability.
