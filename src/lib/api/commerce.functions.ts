@@ -1170,15 +1170,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    // Resolve the authenticated actor and all route reads/writes on the same
+    // primary-backed session; a replica session lookup could outlive revocation.
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "سجّل الدخول بحساب تاجر لإنشاء إحالة نفاد المخزون." };
     }
-
-    // Keep preflight reads, the atomic D1 batch, and ambiguous-outcome
-    // reconciliation on one primary-backed sequentially consistent session.
-    // A replica read here could miss a committed batch after a lost response.
-    const db = requireDb().withSession("first-primary");
     const readExistingRoute = () => db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
               r.attempt_no,r.route_status,l.chain_id,h.sequence_no AS chain_sequence_no,
