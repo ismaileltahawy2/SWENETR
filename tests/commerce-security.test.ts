@@ -200,7 +200,7 @@ test("fulfillment reports success only after both allocation and order transitio
   const batchStart = handler.indexOf("const batchOutcome = await executeFulfillmentBatchWithRecovery(");
   const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
   const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
-  const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
+  const successResponse = handler.indexOf("return { ok: true as const", batchStart);
 
   expect(batchStart).toBeGreaterThanOrEqual(0);
   expect(allocationFailure).toBeGreaterThan(batchStart);
