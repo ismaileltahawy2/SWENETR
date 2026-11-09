@@ -72,8 +72,8 @@ function insertAllocation(db: Database, input: {
     input.id,
     input.orderId,
     `allocation-key-${input.id}`,
-    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 50 : 0,
-    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 50 : 0,
+    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 50 : 20,
+    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 50 : 20,
     input.ruleVersion,
   );
 }
