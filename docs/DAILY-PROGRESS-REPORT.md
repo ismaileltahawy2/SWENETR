@@ -1531,3 +1531,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added a local Worker/D1 fault-injection case: a trigger aborts insertion of the second preview component after the header/first component path begins. The test requires a safe failure response and zero persisted preview rows before dropping the trigger and continuing to the existing concurrent-success test.
 - Code commit: `6179ce693d94627de08e3637b8000043195ebab4`.
 - Exact-head CircleCI `ci/circleci: verify` = **success** for `6179ce693d94627de08e3637b8000043195ebab4`: [workflow/job](https://app.circleci.com/workflow/f41fbd04-8a79-422c-ba60-c5cf44d84106/job/c6ff6a76-dea9-411b-8e77-26a84a72c691). Hosted/production D1 remains outside scope.
+
+
+### 2026-11-09 — Worker RPC lost-acknowledgement retry
+
+- Added a real Worker/D1 integration case: allow the handler to finish and response headers to arrive, discard the response body, then retry the identical request. The durable state must remain exactly one header + five balanced components.
+- Code commit: `9225f95ed9db2491e61dd34f6caa60dad3631eae`; exact-head CircleCI pending at documentation time.
+- Limitation: this is response-body acknowledgement loss after headers, not a disconnect before headers. Hosted/production D1 remains untested.
