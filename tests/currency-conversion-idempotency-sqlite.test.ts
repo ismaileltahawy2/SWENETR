@@ -425,6 +425,9 @@ test("0168 rejects INSERT OR REPLACE for FX snapshots and conversion records", (
   try {
     db.exec("PRAGMA recursive_triggers = OFF");
     insertConversion(db);
+    // Isolate migration 0168's replacement guard from the independent logical
+    // duplicate/replay guard installed by migration 0022.
+    db.exec("DROP TRIGGER trg_currency_conversion_reject_duplicate_identity");
 
     expect(() => db.query(`INSERT OR REPLACE INTO exchange_rate_snapshots
       SELECT id,source_currency,target_currency,rate_scaled,rate_scale,rate_source,
