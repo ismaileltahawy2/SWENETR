@@ -300,12 +300,21 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       choice_policy_version: "migration-tail-fixture-v1",
       idempotency_key: "claimable-referral-claim-key",
     };
-    const insertAggregationEntry = (entry: typeof claim & {
-      entry_kind: "claim" | "reversal";
+    const insertAggregationEntry = (entry: {
       id: string;
+      account_user_id: string;
+      entry_kind: "claim" | "reversal";
+      route_choice: string;
+      source_entitlement_type: string;
+      source_entitlement_id: string;
+      amount_tahawy: string;
+      source_amount_minor: string;
+      source_currency: string;
+      source_minor_digits: number;
+      choice_confirmed_at: string;
+      choice_policy_version: string;
       idempotency_key: string;
       compensates_entry_id?: string;
-      amount_tahawy: string;
     }) => db.query(`
       INSERT INTO tahawy_aggregation_book_entries
         (id,account_user_id,entry_kind,route_choice,source_entitlement_type,
@@ -317,7 +326,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
          @source_entitlement_id,@amount_tahawy,@source_amount_minor,@source_currency,
          @source_minor_digits,@choice_confirmed_at,@choice_policy_version,
          @idempotency_key,@compensates_entry_id)
-    `).run(entry);
+    `).run({ ...entry, compensates_entry_id: entry.compensates_entry_id ?? null });
 
     insertAggregationEntry(claim);
 
