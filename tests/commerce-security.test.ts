@@ -272,6 +272,12 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(handler).toContain("cashCollectedMinor: null");
   expect(handler).toContain('beneficiaryPayableCreatedByPreviewMinor: "0"');
   expect(handler).toContain("writesPerformed: false as const");
+  expect(handler).toContain("monetaryTotalsAvailable: false as const");
+  expect(handler).toContain("minorUnitTotalsAvailable: false");
+  expect(handler).toContain('precisionProvenance: "legacy_unknown" as const');
+  expect(handler).not.toContain("customer_phone");
+  expect(handler).not.toContain("delivery_address");
+  expect(handler).not.toMatch(/SUM\\s*\\([^)]*(?:gross_minor|commission_minor|total_delta_minor)/i);
   expect(handler).toContain("collectionEnabled: false as const");
   expect(handler).toContain("settlementEnabled: false as const");
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+commission_|DELETE FROM/);
