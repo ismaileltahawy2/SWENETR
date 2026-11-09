@@ -4972,3 +4972,14 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Asserted that commission allocations, reserves, ordinary and TAHAWY Budget Surplus, component accruals, referral-tree rewards, transaction-referral rewards, and Association rewards remain byte-for-byte equivalent at the count/snapshot boundary (no row-count changes).
 - [x] Exact-head CircleCI `ci/circleci: verify` = **success** for `730eb678fa306da83e56400cdd30465e41705ac2`: https://app.circleci.com/workflow/c39dfe5a-bb0c-42ff-96ca-fd1136cb07c9/job/d330d57d-8f3f-4b2a-a385-98be0cf63eaf.
 - **Scope:** disposable local Worker/D1 only; no hosted/production writes or settlements.
+
+
+## P0 migration filename/order reconciliation — 2026-11-09
+
+- [x] Re-enumerated the checked-in SQL migration set from the exact working-branch tree at commit `9053ed42c89ba071af484b294dbeebff410489d2`: 169 migration files, ending at `0181_customer_display_currency_preference.sql`.
+- [x] Identified six repeated numeric prefixes: `0116`, `0117`, `0118`, `0119`, `0122`, and `0123`. These are distinct filenames; the repository's shell glob and the local D1 harness enumerate them lexicographically. The duplicate prefixes are not, by themselves, proof of a migration defect.
+- [x] Inspected the same-prefix groups. In particular, the two 0118 stockout notification guards are intentionally superseded by 0119's scoped replacement; the 0122 referral reserve schema is followed lexicographically by 0123's conservation view/guards. No safe basis was found to rename or reorder already-recorded migration files.
+- [x] Confirmed the local D1 harness checks that every checked-in migration filename appears in Wrangler's migration ledger and applies the migration command twice.
+- [ ] Remaining gap: the harness does not explicitly reject extra/stale ledger entries that no longer have a corresponding checked-in migration file, nor does it emit a machine-readable exact-set comparison. Add a fail-closed exact inventory comparison in a separate test/harness change before treating migration-history reconciliation as complete.
+- [x] Exact working-branch head `9053ed42c89ba071af484b294dbeebff410489d2` reports CircleCI `ci/circleci: verify` success. This is a documentation-only head; the success does not prove any new test or production migration operation.
+- **Safety boundary:** no migration file was renamed, reordered, edited, or applied to hosted/production D1. No restore, deployment, merge, payout, or money movement occurred.
