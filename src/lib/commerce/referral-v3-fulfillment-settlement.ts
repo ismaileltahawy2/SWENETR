@@ -94,25 +94,30 @@ export async function prepareReferralV3FulfillmentSettlement(
     }
 
     const evidence = await loadReferralV3FulfilledOrderEvidence(db as unknown as ReferralV3FulfilledOrderEvidenceDb, orderId, allocationId);
+    const customerId = evidence.customerId;
+    const snapshot = evidence.snapshot;
+    const snapshotDigest = evidence.snapshotDigest;
+    const verticalCustomer = evidence.verticalCustomer;
     if ((evidence.status !== "resolved" && evidence.status !== "unverified")
-      || !evidence.snapshot || !evidence.snapshotDigest
-      || evidence.orderId !== orderId || evidence.allocationId !== allocationId || !clean(evidence.customerId)) {
+      || !snapshot || !snapshotDigest || !clean(customerId) || !verticalCustomer
+      || evidence.orderId !== orderId || evidence.allocationId !== allocationId) {
       return { ok: false, reason: "settlement_unverified" };
     }
-    const evidenceWrite = await persistReferralV3EvidenceSnapshot(db, enrollment.id, evidence);
+    const persistableEvidence = { ...evidence, customerId, snapshot, snapshotDigest };
+    const evidenceWrite = await persistReferralV3EvidenceSnapshot(db, enrollment.id, persistableEvidence);
     if (!evidenceWrite.ok) return { ok: false, reason: "settlement_unverified" };
 
     const orderEvidence = {
       orderId,
       merchantId: evidence.merchantId,
-      customerId: evidence.customerId,
-      verticalMerchant: evidence.snapshot.evidence.vertical_merchant,
-      verticalCustomer: evidence.snapshot.evidence.vertical_customer,
-      horizontalMerchant: evidence.snapshot.evidence.horizontal_merchant,
+      customerId,
+      verticalMerchant: snapshot.evidence.vertical_merchant,
+      verticalCustomer: snapshot.evidence.vertical_customer,
+      horizontalMerchant: snapshot.evidence.horizontal_merchant,
     };
     const verticalMerchantRecipients = evidence.verticalMerchant.beneficiaryIdsRootToLeaf
       .map((id, depthFromRoot) => ({ id, depthFromRoot }));
-    const verticalCustomerRecipients = evidence.verticalCustomer.beneficiaryIdsRootToLeaf
+    const verticalCustomerRecipients = verticalCustomer.beneficiaryIdsRootToLeaf
       .map((id, depthFromRoot) => ({ id, depthFromRoot }));
     const horizontalMerchantRecipients = evidence.horizontalMerchant.recipientIdsInJourneyOrder
       .map((id) => ({ id }));
