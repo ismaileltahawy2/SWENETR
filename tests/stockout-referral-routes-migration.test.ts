@@ -139,8 +139,8 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       `INSERT INTO commission_allocations
         (id, order_id, idempotency_key, currency, gross_minor,
          commission_minor, project_share_minor, referral_share_minor,
-         association_pool_minor)
-       VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
+         association_pool_minor, commission_rate_basis_points, commission_rate_version)
+       VALUES (?, ?, ?, 'EGP', 10000, 250, 125, 100, 25, 250, 'commission-rate-v2-250bp')`,
     ).run(
       `allocation-${index + 1}`,
       id,
@@ -1734,7 +1734,7 @@ test("durable stockout notification recipient cannot be reassigned", () => {
       db.query(
         "UPDATE user_notifications SET user_id='merchant-c' WHERE id='test-notification-route-1-0'",
       ).run(),
-    ).toThrow(/stockout notification identity is immutable/);
+    ).toThrow(/stockout notification audit fields are immutable/);
 
     expect(
       db.query(
