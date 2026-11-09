@@ -125,3 +125,28 @@ No local Bun test, populated-D1 compatibility test, CBE Worker network probe, or
 - The current local D1 harness still enforces test-only Wrangler configuration, `--local` execution, a second no-op migration application, and a ledger entry for every numbered SQL filename. CircleCI success on the exact head confirms the configured checks passed; it does not prove hosted D1 migration history or production data compatibility.
 
 **P0 disposition:** migration inventory refreshed through 0181; duplicate prefixes and gaps remain documented. Populated historical fixtures, hosted D1 concurrency/isolation, production-generated Worker binding inspection, and a real recovery rehearsal remain separate open gates. No remote migration, production data change, merge, deployment, payout, reserve release, or money movement was performed.
+
+
+## 2026-11-09 refresh — exact migration tree and PR #72 collision map
+
+A fresh recursive Git tree read of `fix/commission-reserve-terminal-states` returned **169 numbered SQL migrations** and **162 unique numeric prefixes** (not 168/161 as recorded in the 2026-11-08 snapshot; the extra file is subsequent branch history). Duplicate groups remain `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, and `0123`×2. Missing prefixes through 0181 are `0054`, `0137`–`0152`, `0169`, and `0174`. These gaps are not errors and must not be filled merely to make numbering contiguous.
+
+PR #72 was re-read at exact head `4b0eadd8e4f38b6160507a69b445f2ccb481309e`; its base is PR #70's branch `feat/automatic-referral-settlement-after-fulfillment-20261103` at `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4`, not the active working branch. PR #72 is Draft/open; its CircleCI status is pending, while the exact base commit's CircleCI status is failure. This alone blocks treating the stack as an integration-ready green candidate.
+
+The PR #72 patch also edits historical `migrations/0005_merchant_association_pool.sql` to remove the old 1% commission CHECK. The active branch retains its historical migration and handles versioned commission-rate compatibility with later migration `0133_versioned_commission_rate_rebuild.sql`; do not transplant the PR's edit to 0005 or rewrite already-applied migration history.
+
+Seven additional numeric-prefix collisions are exact and semantic, not merely naming differences:
+
+| Prefix | Active branch migration | PR #72 migration |
+|---|---|---|
+| 0153 | `0153_buyer_paid_commission_order_snapshot.sql` | `0153_customer_referral_entitlement_exclusion.sql` |
+| 0154 | `0154_commission_allocation_order_snapshot_guard.sql` | `0154_customer_ancestry_snapshot_guard_update.sql` |
+| 0155 | `0155_referral_channel_rule_version.sql` | `0155_transaction_referral_excludes_terminal_executor.sql` |
+| 0156 | `0156_commission_referral_channel_rule_version_immutable.sql` | `0156_fail_closed_terminal_source_transitions.sql` |
+| 0157 | `0157_new_allocations_require_current_referral_channel_rule.sql` | `0157_association_tahawy_reversal_requires_paired_controls.sql` |
+| 0158 | `0158_legacy_currency_conversion_writes_fail_closed.sql` | `0158_association_seller_exclusion_guards.sql` |
+| 0159 | `0159_tahawy_aggregation_new_claims_no_fx.sql` | `0159_exact_association_tahawy_decimal_pool_sum.sql` |
+
+PR #72 also introduces 0150 and 0152 filenames that are absent from the active branch, but absence of those prefixes does not make the PR safe to merge: its base branch differs, it rewrites migration 0005, and its 0153–0159 files collide with active migration history. If an individual change is selected after review, port it as a new unique forward migration after the active tail and prove populated compatibility; do not merge the PR or renumber existing files.
+
+**Disposition:** read-only inventory only. No branch, PR, migration, or financial record was modified. PR #72 remains Draft/unmerged; no merge, deployment, production migration, payout, or reserve release is authorized.
