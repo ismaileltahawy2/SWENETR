@@ -253,3 +253,19 @@ This approval settles only the superseded-release eligibility policy. It does no
 ### Release suspension is a separate lifecycle from supersession
 
 The approved policy requires an explicit owner-controlled suspension record scoped to a specific currency-definition release and transaction purpose. Supersession by a newer release does not block an existing listing. The suspension record must be append-only and preserve authenticated actor/capability version, reason/evidence, effective timestamp, correlation/idempotency and review trail. Listing `active`/`paused` status remains separate. Order eligibility checks the pinned release plus any effective suspension on the first-primary session; no client-provided actor or release status is trusted.
+
+
+## Supplied ISO 4217 List One candidate artifact — byte-level inspection (2026-11-09)
+
+The project Library contains the user-supplied file `list-one(1).xml` (Library file ID `libfile_4605940866ac81919174bcac5ac7982f`, version 1; uploaded 2026-11-05; 47,491 bytes). It was materialized read-only for inspection; no changes were made to the Library file.
+
+- XML root: `ISO_4217`; publication attribute `Pblshd="2026-09-17"`.
+- SHA-256 of exact bytes: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- Parsed 280 `CcyNtry` entries: 277 with currency code, 3 without a code; 264 entries have numeric `CcyMnrUnts`, while 16 entries have `N.A.` or missing minor-unit value.
+- 10 entries carry `CcyNm IsFund="true"`.
+- 178 distinct currency codes occur; repeated country/territory rows for a code were consistent in `(CcyNbr, CcyMnrUnts, IsFund)` within this file (no conflicting definition found).
+- Spot checks: EGP = numeric code 818, minor units 2; USD = 840/2; JPY = 392/0; KWD = 414/3; OMR = 512/3; EUR = 978/2. XAU/XTS/XXX have `N.A.` minor units and are not ordinary enabled currencies by this evidence.
+
+**Critical provenance limitation:** this is a user-supplied XML snapshot whose internal publication date and bytes were verified, but the file itself does not prove its download URL, acquisition timestamp from SIX, authenticity/signature, or the rights to reproduce/repackage the dataset. The XML header has no checksum/signature. The hash above is an integrity identifier for this exact uploaded file only, not proof of source authenticity or licensing. The 2026-09-17 publication date also does not prove it is the latest list on 2026-11-09.
+
+**Disposition:** usable as a candidate validation/reference artifact for schema and parser tests, not yet approved as an operational registry release. Do not import the full table, create a release ID, enable additional currencies, backfill EGP provenance, or republish the XML until its source URL/acquisition record and data-reuse permission are established. A small factual allowlist still needs explicit legal/use review and owner-approved scope.
