@@ -1,6 +1,6 @@
 # Currency Precision — Financial Read-Model and Presentation Audit
 
-Date: 2026-11-08  
+Date: 2026-11-09  
 Branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`  
 Reviewed head: `303a3ebd9ce8bcc102de7984d6e8ccc014c84bfa`  
 Status: static source trace; activation blockers only
@@ -28,7 +28,7 @@ The current stats query calculates:
 It joins every order belonging to the merchant and has no `GROUP BY currency`, precision, or definition release. The API returns this scalar as `stats.salesMinor`.
 
 Required future contract:
-- Replace the scalar with grouped totals keyed by `(currency, currency_minor_digits, currency_definition_version)`.
+- Replace the scalar with grouped totals keyed by `(currency, currency_minor_digits, currency_definition_release_id)`.
 - Do not add unlike minor-unit amounts, even when the currency code matches but the definition release differs.
 - Use bounded exact integer aggregation and return an explicit per-context result shape.
 - Keep any legacy compatibility scalar unavailable or explicitly scoped to one verified context; do not retain a misleading all-currency total.
@@ -58,7 +58,7 @@ Current minor-unit projection selects amount, currency and bucket only. Its tota
 
 Required future contract:
 - Return the source tuple and provenance state on each minor-unit row and TAHAWY source-context row.
-- Group minor-unit totals by `currency,currency_minor_digits,currency_definition_version,bucket_key`.
+- Group minor-unit totals by `currency,currency_minor_digits,currency_definition_release_id,bucket_key`.
 - Group TAHAWY counts by the same source tuple plus component.
 - Keep TAHAWY values as exact decimal text/BigInt; never cast them to SQLite numeric or JavaScript Number.
 - Preserve owner-only authorization and existing ledger identity/immutability constraints.
@@ -133,3 +133,14 @@ Re-read the current executable files at the reviewed PR head: `src/lib/api/comme
 - The product/order/allocation writer chain remains unmodified; no display or API patch was made. These findings reinforce the coordinated rollout requirement: server projections, aggregation keys, API response types, UI row identity/formatting, and legacy warning behavior must ship with the same reviewed schema/writer migration, not as isolated UI changes.
 
 **Disposition:** exact-branch static source revalidation only. No tests run, no UI/API/code/schema changes, and no financial state changed.
+
+
+## 2026-11-09 — canonical release identity and consumer-boundary reconciliation
+
+The persisted release identity vocabulary in this audit is now normalized to `currency_definition_release_id`; any earlier `currency_definition_version` wording was draft terminology and must not be interpreted as a second schema field. TAHAWY source-context naming follows `source_currency_definition_release_id`.
+
+The read-model defects remain current and are separate from the product/order/allocation write-path gap: the merchant dashboard still emits an ungrouped `salesMinor` scalar across fulfilled orders and formats amounts with a fixed `/100` assumption; public storefront product prices use the same fixed two-digit helper; owner Budget Surplus minor-unit totals group without immutable release identity; TAHAWY aggregation status groups only by source currency and digits. These findings require one coordinated schema/API/formatter/read-model migration after source/legal and explicit owner activation gates, not a UI-only patch.
+
+The pure commission arithmetic in `commission-tahawy.ts` uses `bigint` and the 100,000,000-TAHAWY-per-minor-unit scale. Its `100n` operations in weighted apportionment are percentage-weight division, not currency scaling; do not flag them as `/100` currency-formatting defects. The referral settlement pure module consumes minor-unit attribution and constructs exact TAHAWY amounts; source precision/release provenance must be carried by the verified allocation/writer boundary, not inferred in this pure distribution helper.
+
+**Disposition:** exact-branch static revalidation only. No API, SQL query, formatter, schema, migration, helper, financial state, payout, reserve release, deployment or merge changed. No Bun tests were run.
