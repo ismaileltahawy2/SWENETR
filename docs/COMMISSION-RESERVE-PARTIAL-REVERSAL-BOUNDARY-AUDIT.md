@@ -84,3 +84,34 @@ A direct read of migration 0123 confirms that `consumed_minor` includes every ap
 
 
 The synthetic SQL source is explicitly constrained to the `referral` reserve bucket. Its net-consumption model follows migration 0123 and must not be generalized to Association or rounding reserve buckets, which have different source/destination contracts and require separate analysis.
+
+
+## 2026-11-09 — cross-ledger double-consumption blocker
+
+A follow-up comparison of the disposable partial-reversal fixture with the production referral settlement migrations found a critical missing invariant. The prototype correctly caps its own partial-reversal rows at `gross_minor - consumed_minor`, where `consumed_minor` models all existing reclassification rows and `pending_minor` is a subset. However, the production reclassification ledger in 0122/0123 does not read or subtract any partial-reversal ledger because no production partial-reversal table exists.
+
+Consequently, simply implementing the prototype as a separate table would allow the same reserve minor units to be counted twice across two independent writers:
+
+1. A partial-reversal append could consume part of the reserve's apparent remaining amount.
+2. The existing 0122 reclassification guard would still allow a reclassification up to the full reserve amount, because its cap sums only existing `commission_reserve_reclassifications` rows.
+3. The 0122 settlement commit guard requires the total reclassification for the settlement to equal the entire reserve gross amount, and 0123's balance view likewise treats all reclassification rows as consumed. Neither contract has a term for previously reversed reserve amounts.
+
+The synthetic fixture therefore proves only an isolated source-local cap. It does **not** prove mutual conservation between reserve partial reversals and the production reclassification/settlement ledger. A source that has been partially reversed must not subsequently be fully reclassified as though the reversed amount remained available.
+
+### Required unified source-consumption contract
+
+Before any reserve production writer/table is considered, define one authoritative per-reserve conservation equation covering at least:
+
+- immutable gross reserve amount;
+- all committed and pending destination reclassifications (pending is a subset of total reclassified, never added twice);
+- all committed and pending partial reversals/compensations;
+- any approved restoration/re-credit leg, if such a concept is permitted;
+- remaining unconsumed capacity.
+
+Both the partial-reversal writer and the existing 0122 reclassification writer/guards must enforce the same equation on the same primary database transaction/session. The settlement commit contract must be changed only through a separately reviewed compatibility migration that defines whether settlement may commit a reduced reserve, how its component shares/surplus are recomputed, and how prior partial reversal evidence is bound. Do not relax the current exact-full-reserve commit guard or reclassification cap without that contract.
+
+The current source model also remains blocked by missing source-time currency minor digits and immutable currency-definition release identity (reserve inherits currency from an allocation that lacks that tuple), missing reversal-specific server-derived actor/capability evidence, and the fact that reserve status transitions to `reversed` remain blocked by 0029 while terminal statuses are immutable under 0014/0040. A partial append must not mark the whole reserve terminal unless the complete source is exhausted and the source-family policy explicitly permits that transition.
+
+**Disposition strengthened:** referral reserve is the narrowest candidate for a disposable isolated prototype, but it is not yet a safe production source. The next design step is cross-ledger conservation and settlement compatibility, not a production table or writer. Preserve 0029, 0122 and 0123 fail-closed behavior.
+
+**Evidence level:** static comparison of 0005, 0014–0016, 0029, 0040, 0122–0123 and the synthetic SQLite prototype. No Bun tests were executed; no code, migration, source row, status, reserve, reward, payout or balance changed.
