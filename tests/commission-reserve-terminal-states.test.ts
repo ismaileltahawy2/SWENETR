@@ -1994,11 +1994,17 @@ test("TAHAWY ledger idempotency keys reject empty and whitespace-only values", (
       "confirmed_unearned", "\t\n",
     )).toThrow(/TAHAWY surplus idempotency key must not be blank/);
 
-    const snapshotGuard = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_component_accrual_matches_snapshot'",
-    ).get() as { sql: string } | null;
-    if (!snapshotGuard?.sql) throw new Error("Missing TAHAWY component accrual snapshot guard");
-    db.exec("DROP TRIGGER trg_commission_component_accrual_matches_snapshot");
+    const accrualGuardNames = [
+      "trg_commission_component_accrual_matches_snapshot",
+      "trg_commission_component_accrual_no_reversed_insert",
+      "trg_commission_component_accrual_no_unreviewed_reversal",
+    ];
+    const accrualGuards = accrualGuardNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing TAHAWY accrual fixture guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of accrualGuardNames) db.exec(`DROP TRIGGER "${name}"`);
     try {
       expect(() => db.query(
         "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -2205,11 +2211,17 @@ test("Association pool reward ledger rejects fractional and unsafe minor-unit am
 test("reversed transaction referrals and TAHAWY component accruals cannot be reopened", () => {
   const db = createMigratedDatabase();
   try {
-    const transactionCap = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_transaction_referral_reward_component_cap'",
-    ).get() as { sql: string } | null;
-    if (!transactionCap?.sql) throw new Error("Missing transaction referral component cap");
-    db.exec("DROP TRIGGER trg_transaction_referral_reward_component_cap");
+    const transactionGuardNames = [
+      "trg_transaction_referral_reward_component_cap",
+      "trg_transaction_referral_reward_no_terminal_insert",
+      "trg_transaction_referral_reward_no_unreviewed_terminal_update",
+    ];
+    const transactionGuards = transactionGuardNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing transaction referral fixture guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of transactionGuardNames) db.exec(`DROP TRIGGER "${name}"`);
     try {
       db.query(
         "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -2219,7 +2231,7 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
         "transaction-referral-test-v1", "historical-test-fixture", "reversed",
       );
     } finally {
-      db.exec(transactionCap.sql);
+      for (const sql of transactionGuards) db.exec(sql);
     }
 
     expect(() => db.query(
@@ -2243,7 +2255,7 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
         "component-accrual:reversed-terminal",
       );
     } finally {
-      db.exec(snapshotGuard.sql);
+      for (const sql of accrualGuards) db.exec(sql);
     }
 
     expect(() => db.query(
@@ -2336,7 +2348,7 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
     ).run(
       "second-tree-beneficiary", "Second Tree Beneficiary", "second-tree@example.invalid",
-      "test-hash", "test-salt", "customer",
+      "test-hash", "test-salt", "merchant",
     );
     expect(() => insertTree.run(
       "tree-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
