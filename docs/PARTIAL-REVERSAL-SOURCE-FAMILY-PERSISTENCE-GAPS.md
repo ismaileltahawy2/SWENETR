@@ -890,3 +890,6 @@ A follow-on inventory of the source evidence feeding both referral families foun
 The migration uses each table's actual uniqueness boundary (for example, route product/attempt, order/idempotency, chain/sequence, snapshot/order/hop, and fulfillment allocation/snapshot). A migration-chain regression explicitly disables recursive triggers and exercises replacement of referral code ownership, ancestry child identity, legacy route identity, route-chain identity, and route-hop identity; it also asserts the complete trigger inventory for the remaining route-evidence tables. The test is authored and awaits exact-head CI.
 
 This closes a source-evidence replacement path; it does not create new referral entitlements, alter route selection, or compensate a reward. No deployment, hosted migration, payout, or money movement occurred.
+
+
+The 0166 inventory was extended to include `user_notifications` as route-linked audit evidence. Its immutable identity is now protected by notification ID and the recipient/route/kind natural key; the migration-backed test exercises replacement and checks the complete 13-trigger inventory.
