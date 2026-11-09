@@ -169,3 +169,14 @@ The branch's current schema/source evidence confirms the dependency:
 Accordingly, the cohort header/member/pair/liability design may reference a future verified allocation precision snapshot, but must not mint or reconstruct one. New precision-dependent Association records remain blocked until the ordered product → order → allocation → descendant propagation work in the existing currency contract is separately approved and implemented. Legacy allocations without reliable source-time precision remain legacy-unverified; no EGP/2 assumption or current runtime metadata backfill is permitted.
 
 The Association design's unresolved currency-provenance decision is therefore a dependency on the existing P0 currency workstream, not a new independent policy choice. No registry release, schema, writer, or historical record was changed by this trace.
+
+
+## 12. Stronger database-level zero-minor claim gate — migration 0119
+
+A further migration trace found that the zero-minor limitation is not only an application-level INNER JOIN:
+
+- Migration `0119_tahawy_aggregation_source_amount_required.sql` requires every new Association TAHAWY aggregation claim to carry a non-NULL `source_amount_minor` and prove it by joining `association_reward_tahawy` to `association_pool_rewards` on allocation, order, merchant, and currency.
+- Migration `0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql` independently verifies the exact held TAHAWY source and beneficiary, but it does not supersede or remove the 0119 source-amount requirement.
+- Therefore a TAHAWY-only entitlement with a true zero-minor projection cannot currently create a valid aggregation claim under the combined database guards. A future NULL pair/zero-minor disposition is not implementable by changing only the application SELECT.
+
+The future claim contract must preserve exact source amount evidence for positive minor entitlements and define a separately approved, auditable zero-minor source representation that satisfies the accounting and security intent of 0119 without inventing a zero-value reward row. Any change to 0119, claim-book schema, application source resolution, or aggregation semantics is a separate migration/review gate. Until then, the proposed NULL pair disposition remains design-only and zero-minor Association TAHAWY claims remain blocked. No existing trigger or claim behavior was changed.
