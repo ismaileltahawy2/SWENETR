@@ -3273,3 +3273,10 @@ This test is not a populated historical upgrade, semantic proof of every trigger
 The historical migration test now carries one populated legacy Referral Tree fixture (order + commission allocation + held reward) from immediately before migration 0071 through every remaining numbered migration in lexical order. It asserts preservation of core order, allocation and reward identity/amount/currency/rule/status facts after the tail, and confirms the final TAHAWY aggregation table/immutability trigger exist. The separate clean-install schema test enumerates all final SQLite triggers and validates name/table/timing/event/SQL metadata.
 
 This improves evidence beyond selected checkpoint-only fixtures, but it is not exhaustive populated-upgrade coverage for every legacy table/source family, does not semantically prove every trigger, and does not establish Cloudflare D1 behavior. Exact-head CI is required; no local Bun execution is claimed.
+
+
+### Populated-tail TAHAWY claim compensation test — 2026-11-09
+
+The historical migration-tail fixture now creates a new held Referral Tree entitlement and exact aggregation claim after applying the full migration tail. It checks the 0117 fulfilled-order requirement, 0152 exact held-beneficiary requirement, 0079 compensation-before-source-cancellation rule, 0080 terminal non-reopening, and 0072 exact immutable claim/reversal equality. A deliberately mismatched reversal amount is rejected; the exact reversal permits first cancellation. Claim/reversal source amount, currency and recorded digits are asserted unchanged.
+
+This verifies the current stored claim contract, not source-time precision provenance. The test explicitly does not upgrade claim-time `source_minor_digits` into a verified source-order currency definition; no release ID exists in the current claim schema. It also does not prove server authorization, API retry replay, D1 concurrency, or payout. Local Bun was not run; CI evidence is required.
