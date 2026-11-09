@@ -1524,3 +1524,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Extended the actual built-Worker HTTP/RPC harness to race two authenticated owner preview POSTs for the same historical USD 1% allocation. Both responses must reconcile; persisted local D1 must contain one preview header and five balanced components.
 - Code commit: `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`.
 - Exact-head CircleCI `ci/circleci: verify` = **success** for `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`: [workflow/job](https://app.circleci.com/workflow/7c851657-2a57-45ad-a311-d0e3405624e0/job/46c6233b-ce1d-4ca8-9303-e59dfbde2f23). Scope is disposable local Worker/D1; remote/production concurrency remains untested.
+
+
+### 2026-11-09 — Worker RPC partial preview failure injection
+
+- Added a local Worker/D1 fault-injection case: a trigger aborts insertion of the second preview component after the header/first component path begins. The test requires a safe failure response and zero persisted preview rows before dropping the trigger and continuing to the existing concurrent-success test.
+- Code commit: `6179ce693d94627de08e3637b8000043195ebab4`.
+- Exact-head CircleCI pending at documentation time; not yet verified. Hosted/production D1 remains outside scope.
