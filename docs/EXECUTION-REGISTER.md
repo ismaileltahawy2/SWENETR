@@ -5729,3 +5729,7 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Existing tests continue to cover referral code, ancestry edge, legacy route, route chain, route hop, and notification conflicts; the trigger inventory assertion checks all 13 installed guards.
 - [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
 - Scope: no route creation/selection change, fulfillment mutation, financial entitlement, payout, compensation, hosted D1 migration, deployment, merge, or money movement.
+
+
+- Compatibility refinement: the product-creation writer previously used `INSERT OR IGNORE` for canonical identities, which would be rejected by a BEFORE INSERT REPLACE guard on an already-existing key. Replaced it with an explicit `INSERT ... SELECT ... WHERE NOT EXISTS ... ON CONFLICT(canonical_key) DO NOTHING` path and added a regression proving duplicate canonical-key creation is a no-op while raw `INSERT OR REPLACE` remains rejected.
+- This is a narrow writer compatibility change; it does not alter canonical identity verification or Association eligibility policy.
