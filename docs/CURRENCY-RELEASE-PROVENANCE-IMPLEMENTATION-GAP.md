@@ -108,3 +108,7 @@ Required next decision/design: define permitted Referral Tree first-terminal tra
 ### Verification boundary
 
 The test sources use full numeric-order migration application in `tahawy-aggregation-book.test.ts` and focused real-migration subsets in `tahawy-claim-source-context.integration.test.ts`; Association pool tests cover exact sum, over-cap, large decimal values, and Budget Surplus remainder. These are test definitions only: no Bun command was executed in this review.
+
+### Referral Tree authorization dependency reconciliation — 2026-11-09
+
+The general request/approval/execution/audit role separation has since been explicitly owner-approved in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`; it is not an unresolved generic role decision. The remaining Referral Tree first-terminal gate still needs source-specific requester eligibility, cancellation-versus-reversal reason/evidence semantics, and immutable linkage to the aggregate reward, path children, order/allocation and reserve reclassification. This policy clarification does not authorize a trigger, migration or writer and does not supersede P0-A currency-release provenance.
