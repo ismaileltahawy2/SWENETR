@@ -123,4 +123,4 @@ A focused review found that the original 0153 guard protected the newly added co
 
 ## Test-harness correction — 2026-11-09
 
-A post-CI source audit found that the new regression test's migration filename regular expression was over-escaped, so it would not enumerate the SQL migration set. The test now uses the correct digit/SQL filename matcher and explicitly attempts to mutate `canonical_product_id`. The earlier CircleCI success is not treated as validation of this corrected test. Await exact-head CI for the corrected test commit.
+A post-CI source audit found that the new regression test's migration filename regular expression was over-escaped, so it would not enumerate the SQL migration set. The test now uses the correct digit/SQL filename matcher and explicitly attempts to mutate `canonical_product_id`. The earlier CircleCI success is not treated as validation of this corrected test. CircleCI `ci/circleci: verify` reports success for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`.
