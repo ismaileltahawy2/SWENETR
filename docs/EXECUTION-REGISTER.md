@@ -5721,3 +5721,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - The application paths inspected use `INSERT OR IGNORE` for canonical identity creation and reviewed `UPDATE` plus append-only event insertion for identity status changes; the new guards preserve those paths.
 - [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
 - Scope: no eligibility status change, reward creation, reversal, payout, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Expanded migration 0166 source-evidence replacement tests — 2026-11-09
+
+- [x] Added populated-row `INSERT OR REPLACE` rejection cases for stockout route order intents, legacy fulfilled-route evidence, legacy route-hop links, order snapshots, snapshot-hop children, order fulfillment evidence, and canonical-product identity events.
+- [x] Existing tests continue to cover referral code, ancestry edge, legacy route, route chain, route hop, and notification conflicts; the trigger inventory assertion checks all 13 installed guards.
+- [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
+- Scope: no route creation/selection change, fulfillment mutation, financial entitlement, payout, compensation, hosted D1 migration, deployment, merge, or money movement.
