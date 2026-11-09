@@ -28,7 +28,7 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", migration);
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
