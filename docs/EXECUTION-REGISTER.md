@@ -5112,3 +5112,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Rechecked exact settlement replay: expected facts are rebuilt from server-side attribution/order data and exact readback includes all multi-row destinations, path/route evidence, audit actor/timestamp, reserve accounting, and conservation totals. Actor mismatch fails the exact audit comparison.
 - Important limitation: writer signature accepts a structural database handle and plain actor object; it does not itself prove primary-session provenance or authenticated actor origin. Current call sites establish those facts, but future call sites must preserve the boundary. Settlement authorization is not reversal authorization.
 - Updated `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md`. Static review only; no tests run in this pass, no financial data changed, and no reversal implementation authorized.
+
+### Currency-dependent endpoint session alignment — 2026-11-09
+
+- Aligned `createOrderReportingConversion`, `getMyTahawyAggregationLedgerStatus`, and `recordMyTahawyAggregationChoice` to open a `first-primary` D1 session before authentication and resolve the actor with `currentUser(db)` on that same handle.
+- Their subsequent order/rate/source reads, idempotency checks, TAHAWY claim write/retry readback, and reporting conversion write/readback now use that same session.
+- Added source-contract regression assertions in `tests/commerce-security.test.ts` for session/auth/read/write ordering.
+- This removes the default-handle vs primary-session split at these endpoint boundaries. It does not resolve source-time currency release provenance: runtime Intl precision, missing allocation join in TAHAWY claim, and missing release-aware aggregation remain open P0-A gates.
+- Static source/test edit only; Bun not run. No registry release, migration, currency enablement, conversion/claim balance change, payout, settlement, or money movement.
