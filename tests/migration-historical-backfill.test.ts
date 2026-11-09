@@ -6,7 +6,8 @@ import { expect, test } from "bun:test";
 const migrationDirectory = join(import.meta.dir, "../migrations");
 
 function applyMigration(db: Database, name: string) {
-  db.exec(readFileSync(join(migrationDirectory, name), "utf8"));
+  const sql = readFileSync(join(migrationDirectory, name), "utf8");
+  if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
 }
 
 function insertUser(db: Database, id: string, role: "customer" | "merchant" | "supplier") {
