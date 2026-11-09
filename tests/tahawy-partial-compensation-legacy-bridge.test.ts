@@ -458,7 +458,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     insertPartial("partial-a", "claim-1", "600");
     insertPartial("partial-b", "claim-1", "399");
     expect(() => db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run())
-      .toThrow(/Association TAHAWY reversal requires paired minor-unit and TAHAWY reconciliation controls/);
+      .toThrow(/exact full compensation/);
     expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
       .toEqual({ status: "held" });
   });
@@ -516,7 +516,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     });
     insertPartial("association-partial-a", "association-claim", "10");
     expect(() => db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-reward-1'").run())
-      .toThrow(/exact full compensation/);
+      .toThrow(/paired minor-unit and TAHAWY reconciliation controls/);
     insertPartial("association-partial-b", "association-claim", "15");
     // Even exact TAHAWY claim compensation is insufficient: production 0157
     // keeps the source held until the minor-unit pool projection has paired
