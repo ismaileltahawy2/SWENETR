@@ -3156,3 +3156,19 @@ Inspected Library `list-one(1).xml` v1, 47,491 bytes, XML publication date 2026-
 ### Independent source mirror byte match — 2026-11-09
 
 The Library XML's Git blob SHA-1 computed from exact bytes is `1b8df1bec436592b955286d4e39c72518be9e444`, exactly matching `unitsml/iso4217:main/raw/list-one.xml`. That mirror's fetch script downloads the same filename from SIX's official `six-group.com/dam/download/.../list-one.xml` URL. SIX's official standards page identifies itself as ISO 4217 Maintenance Agency and links List One XML. This corroborates the file's source lineage, but is not a SIX signature or direct same-session SIX download; it does not prove latestness on 2026-11-09 or commercial redistribution rights. Internal test/reference use is supportable; production release/whole-dataset mirror remains blocked on legal review and explicit release approval.
+
+
+### FX conversion writer and gold valuation lineage audit — 2026-11-09
+
+Static review of `src/lib/commerce/currency-conversion-writer.ts`, `currency-conversion-idempotency.ts` and migrations 0018, 0019, 0021–0023, 0052, 0073, 0074:
+
+- `exchange_rate_snapshots` is immutable and pins currency pair, scaled rate, source and effective/captured timestamps. It does **not** pin source/target currency-definition release IDs or minor digits.
+- `currency_conversions` is immutable and stores source/target minor digits, amounts, rate snapshot ID, rounding and rule version. It does **not** store source/target definition release IDs. Migration 0018 checks pair identity; migration 0022 prevents duplicate logical identity; 0052 blocks settlement purpose at DB boundary; 0073 enforces canonical reference identity.
+- `persistCurrencyConversion` is reporting/comparison-only, but resolves precision through `getCurrencyMinorDigits()` (runtime `Intl`) and compares caller digits to runtime values. A future registry must replace this with exact source/target release-bound definition rows. Do not simply add release IDs from client payload; resolve them from trusted source snapshots or a server-side approved purpose-specific registry context.
+- The FX conversion writer performs snapshot read, existing-row read, insert and readback as separate DB calls. Unique identity and exact payload reconciliation protect duplicate races, but the conversion's currency definition release is not part of the idempotency payload. Once release IDs are introduced, both IDs must be included in retry equality and persisted readback.
+- `gold_reference_price_snapshots` stores currency + `minor_digits` and immutable quote evidence, but no currency-definition release ID. `gold_reference_conversions` links exact source/target price snapshot IDs and validates same effective timestamp and currency pair; this is strong quote ancestry but cannot prove the currency exponent's registry release. Bind release identity to each gold quote snapshot (or a rigorously immutable referenced definition) before production caller enablement.
+- Migration 0074's TAHAWY aggregation FX guard matches source currency, rate source and effective timestamp to its exchange-rate snapshot; it does not prove source definition release. TAHAWY aggregation entries likewise require an explicit source release identity in the future canonical tuple.
+
+**Required tests:** same currency code with two distinct definition releases must not merge; conversion replay with changed source or target release must conflict; release IDs must be inherited from trusted immutable quote/source evidence; gold source/target legs must preserve independent release IDs; TAHAWY aggregation grouping must include release ID; settlement purpose remains rejected in both application and DB.
+
+Static source/migration inspection only; no Bun test execution and no schema/code change in this audit.
