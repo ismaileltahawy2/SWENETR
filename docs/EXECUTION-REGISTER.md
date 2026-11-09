@@ -4617,3 +4617,6 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 
 
 - Transaction Referral amount-domain and reserve-bridge review (2026-11-09): traced the settlement planner/writer and migration 0150. Confirmed each beneficiary's immutable source candidate is one minor-unit reward row with exact one-time held-reserve reclassification; that reclassification is not payout and no reverse-flow destination exists. Allocation-level TAHAWY component accruals and route-role evidence do not pair TAHAWY to a beneficiary reward, so no beneficiary TAHAWY amount can be inferred. Existing payout/terminal guards remain fail-closed and do not provide cumulative partial compensation. Static review only; no tests or financial changes.
+
+
+- TAHAWY claim-coverage boundary (2026-11-09): migration 0072's source-family CHECK allows only Association TAHAWY and Referral Tree rewards; Transaction Referral is not a claim source. Migration 0079's source-terminal compensation guards cover those same two families. Existing claim reversal is one exact full reversal per claim, with exact immutable amount/context matching, not partial compensation. Do not widen the enum or weaken unique/exact-match guards without a separately approved beneficiary-level TAHAWY source and bridge design. Static migration review only.
