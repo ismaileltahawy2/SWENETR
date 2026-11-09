@@ -250,3 +250,56 @@ test("0162 rejects INSERT OR REPLACE against immutable route-role evidence with 
     db.close();
   }
 });
+
+
+test("0164 rejects INSERT OR REPLACE for a populated Transaction Referral aggregate reward", () => {
+  const db = migratedDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    db.exec("PRAGMA foreign_keys = OFF");
+
+    // Isolate the aggregate identity guard from independent source, route,
+    // payout, and allocation-conservation validation. Those guards are
+    // separately covered by the existing migration and settlement tests.
+    const insertGuards = db.query(`
+      SELECT name FROM sqlite_schema
+      WHERE type='trigger' AND tbl_name='transaction_referral_rewards'
+        AND upper(sql) LIKE '%BEFORE INSERT%'
+        AND name <> 'trg_transaction_referral_rewards_no_replace'
+    `).all() as Array<{ name: string }>;
+    for (const guard of insertGuards) {
+      db.exec(`DROP TRIGGER "${guard.name.replace(/"/g, '""')}"`);
+    }
+
+    db.query(`INSERT INTO transaction_referral_rewards
+      (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+       amount_minor,currency,rule_version,eligibility_snapshot,status)
+      VALUES ('transaction-reward-original','allocation-a','order-a',
+        'beneficiary-a','receiver-a',25,'EGP',
+        'commission-split-v2-50-20-20-10','{"source":"test"}','held')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO transaction_referral_rewards
+      SELECT 'transaction-reward-replacement',allocation_id,order_id,
+        beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,
+        rule_version,eligibility_snapshot,status,created_at
+      FROM transaction_referral_rewards WHERE id='transaction-reward-original'`).run())
+      .toThrow(/Transaction Referral reward identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO transaction_referral_rewards
+      SELECT id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+        amount_minor,currency,rule_version,eligibility_snapshot,status,created_at
+      FROM transaction_referral_rewards WHERE id='transaction-reward-original'`).run())
+      .toThrow(/Transaction Referral reward identities cannot be replaced/);
+
+    expect(db.query(`SELECT id,allocation_id,beneficiary_merchant_id,amount_minor,status
+      FROM transaction_referral_rewards`).all()).toEqual([{
+      id: "transaction-reward-original",
+      allocation_id: "allocation-a",
+      beneficiary_merchant_id: "beneficiary-a",
+      amount_minor: 25,
+      status: "held",
+    }]);
+  } finally {
+    db.close();
+  }
+});
