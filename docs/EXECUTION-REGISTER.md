@@ -5066,3 +5066,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The current settlement writer requires an authenticated merchant actor whose ID matches the fulfilled source order's merchant_id. This authorizes the existing settlement operation only; it does not prove source-specific reversal requester eligibility or permit that actor to approve/execute/audit compensation.
 - Keep source-specific requester mapping unresolved until the exact component relationship is established. Preserve owner/delegate approval, accounting execution, independent audit, and incompatible-role separation.
 - Static review only; no schema, trigger, status, writer, test execution, or financial state changed.
+
+
+### Referral reserve request taxonomy and evidence boundary — 2026-11-09
+
+- Added a clearly non-approved candidate reason taxonomy: duplicate entitlement, incorrect referral attribution, eligibility failure discovered after hold, source transaction correction/cancellation, and administrative/data-integrity correction. Each requires exact immutable source and component evidence; owner/finance/legal review is still required.
+- Kept request lifecycle, approval decision, and source/compensation lifecycle as separate dimensions. Withdrawal/cancellation before approval is request evidence only and must never mutate commission_reserves.status.
+- Request identity must bind exact reserve/allocation/order/component, positive minor amount, currency and verified source-time release provenance, authenticated requester, immutable evidence references, and idempotency. Financial facts and authority are resolved server-side.
+- Exact eligible requester class and reason/evidence acceptance rules remain unapproved. No endpoint/schema/status/writer/test execution or financial operation was added.
