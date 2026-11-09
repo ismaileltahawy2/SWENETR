@@ -40,6 +40,9 @@ export type ReferralV3PersistedMerchantJourney =
         predecessorHopId: string | null;
         routeId: string;
       })[];
+      eligibilitySnapshotSha256: string;
+      eligibilityEvidenceIds: readonly string[];
+      eligibleRecipientIds: readonly string[];
     }
   | {
       state: "verified_absent";
@@ -49,6 +52,7 @@ export type ReferralV3PersistedMerchantJourney =
       routeIntentCount: 0;
       journeyCount: 0;
       queryEvidenceId: string;
+      eligibilitySnapshotSha256?: string;
     }
   | {
       state: "unverified";
@@ -63,12 +67,12 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV3PersistedMerchantJourney): {
+export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV3PersistedMerchantJourney): Promise<{
   evidence: ReferralV3Evidence;
   recipientIdsInJourneyOrder: string[];
   journeyId: string | null;
   pathSnapshotSha256: string | null;
-} {
+}> {
   const identityValid = [input.orderId, input.allocationId, input.executingMerchantId]
     .every((value) => typeof value === "string" && value.length > 0 && value.trim() === value);
   if (!identityValid) {
@@ -108,6 +112,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
       },
       recipientIdsInJourneyOrder: [],
       journeyId: null,
+      pathSnapshotSha256: null,
     };
   }
 
