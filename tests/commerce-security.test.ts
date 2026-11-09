@@ -245,7 +245,7 @@ test("persisted historical restatement preview writes only immutable preview row
   expect(handler).toContain('beneficiaryPayableCreatedMinor: "0"');
   expect(handler).toContain("receivablePostingEnabled: false as const");
   expect(handler).toContain("settlementEnabled: false as const");
-  const insertTargets = [...handler.matchAll(/INSERT INTO\\s+([a-z_]+)/gi)]
+  const insertTargets = [...handler.matchAll(/INSERT INTO\s+([a-z_]+)/gi)]
     .map((match) => match[1].toLowerCase())
     .sort();
   expect(insertTargets).toEqual([
