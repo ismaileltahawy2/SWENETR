@@ -120,3 +120,16 @@ This is a test-coverage gap only; it is not evidence that migration 0159 is inco
 - a very large operand plus a one-digit amount.
 
 Use the actual migrations in lexical order and assert both the accepted exact-total case and rejected over-cap case. Keep the test-only fixture isolated; no payout or release path is implied.
+
+
+## 8. Exact implementation trace confirmed — 2026-11-09
+
+A second static trace of `updateOrderStatus` confirms the following implementation details:
+
+- The source amount `A` is stored on `commission_allocations.association_share_tahawy`; a matching `commission_component_accruals` row is also inserted with the full component amount and `status='held'`.
+- The component-accrual row is a source/component snapshot, not a residual destination. It must not be added to beneficiary rewards and surplus as though it were the remaining held amount: doing so would count the same source pool twice.
+- The eligible candidate cohort is queried from current membership/product state before the batch. Each beneficiary TAHAWY INSERT independently re-checks that state at write time. A failed conditional INSERT can therefore affect zero rows without creating a per-member held destination.
+- The fractional-remainder INSERT is conditional on the persisted reward-row count matching the expected count. When a reward is suppressed, that remainder row is not inserted; no explicit TAHAWY held-liability row is currently written for the suppressed floor share or remainder.
+- Both the fulfillment sentinel and the fulfilled-order replay readback validate the four component-accrual snapshots and the Association **minor-unit** pool. Neither performs the required exact-decimal equality over TAHAWY beneficiary rewards, TAHAWY surplus, and a held/review destination.
+
+This trace narrows the unresolved requirement; it does not establish an observed loss or authorize a production writer/schema change. The successful migration-backed CI tests validate the decimal pool-cap triggers under the tested permutations, not this separate fulfillment-destination contract.
