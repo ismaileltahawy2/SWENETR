@@ -140,3 +140,15 @@ The following remain explicit review gates, not implied approvals:
 - exact writer authorization and operational idempotency-key scope.
 
 Until these decisions are reviewed and approved, keep Association TAHAWY held and payout-disabled. This proposal creates no implementation authorization.
+
+
+## 10. Follow-up source trace — zero-minor claim path and current writer behavior
+
+A read-only trace of `src/lib/api/commerce.functions.ts` at the proposal's source revision confirms:
+
+- The current writer computes the TAHAWY floor share from `distribution.eligibleMerchantIds.length`, and inserts a TAHAWY reward only when the floor share is positive and the member passes the write-time eligibility query. It skips zero-floor rows, consistent with the existing positive-amount schema.
+- The current minor-unit writer skips candidate rewards with `amountMinor <= 0`; therefore zero-minor outcomes also have no `association_pool_rewards` row.
+- The current TAHAWY aggregation-choice SELECT for Association uses an INNER JOIN from `association_reward_tahawy` to `association_pool_rewards` on allocation/order/merchant/currency. Consequently, a future TAHAWY reward with an explicitly valid zero-minor pairing (no minor reward row) would still fail the current application-level claim lookup, even though migration 0152's source guard validates the TAHAWY source/beneficiary independently.
+- The fulfillment guard and recovery SELECT currently reconcile the minor-unit Association pool and component accrual snapshots; they do not verify TAHAWY reward IDs, TAHAWY surplus/held destinations, cohort membership, or pair IDs.
+
+This means the optional-NULL zero-minor pair disposition is a proposed data contract only. Supporting it for account-holder claim requires a separately reviewed source-query/read-model change and exact source amount/currency provenance rules. Do not remove the INNER JOIN or alter claim semantics as part of this design-only work. Existing production behavior remains unchanged.
