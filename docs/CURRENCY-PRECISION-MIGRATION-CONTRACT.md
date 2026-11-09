@@ -627,3 +627,13 @@ The detailed design is in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. Core contract: 
 ### FX and gold conversion release lineage requirement — 2026-11-09
 
 The ordinary FX writer currently stores minor digits but resolves them from runtime `Intl`; exchange-rate snapshots and currency conversion rows have no currency-definition release IDs. The gold quote chain stores `minor_digits` and exact source/target quote snapshot FKs but also lacks definition release IDs. Add source and target release identity to trusted immutable evidence and idempotency equality; do not trust client-provided release IDs. TAHAWY aggregation's FX snapshot consistency trigger must be extended to include source release identity. Settlement remains blocked at DB boundary. Static audit only.
+
+
+## 2026-11-09 — evidence and owner-policy reconciliation
+
+The later evidence and approval checkpoints supersede the earlier Stage 0 text-extraction-only description where applicable:
+
+- The user-supplied 47,491-byte List One XML candidate was parsed and fingerprinted; its Git blob SHA-1 matches the `unitsml/iso4217` mirror snapshot, whose fetch script points to SIX's official List One URL. This is strong source-lineage corroboration for an internal parser/schema fixture, but not a SIX signature, direct byte-preserving SIX retrieval in this session, proof of latestness on 2026-11-09, or commercial redistribution permission.
+- ISO's free-of-charge factual currency-code-use statement does not by itself settle rights to reproduce/repackage the full SIX XML or derived full table. Until legal review confirms the exact intended scope, do not vendor the full dataset, seed a registry, or activate a production release. A narrowly scoped factual EGP record may be prepared for review but must not be operationalized without legal/use review and owner release approval.
+- The owner-approved 2026-11-09 listing lifecycle decision closes the prior supersession ambiguity: verified existing listings remain orderable on their pinned release unless an explicit owner-controlled suspension applies; unknown legacy listings remain readable but cannot create precision-dependent orders; history is immutable. See `CURRENCY-PRECISION-REGISTRY-PLAN.md` for the canonical policy.
+- Therefore Stage 0 is **partially evidenced, not closed**: candidate artifact fingerprint/parser checks and listing-lifecycle policy are documented; source-use/legal approval and final operational release approval remain open. No schema, writer, migration, currency activation, backfill, financial operation, merge or deployment is authorized.
