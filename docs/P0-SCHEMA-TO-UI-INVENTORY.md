@@ -895,3 +895,14 @@ A targeted read of the `@higgsfield/fnf` profile/cost modules establishes a dist
 - The generic `PromptBox.Generate` cost slot can render such credit values, but it does not define their monetary conversion.
 
 **Accounting boundary:** provider usage credits, subscription balances, and top-up balances are not SWENETR EGP, TAHAWY, SWENETR units, commission entitlements, or Budget Surplus. Keep them outside the commerce currency precision/ledger model unless a separately designed and approved purchase/recharge integration establishes a precise accounting relationship. This is a bounded package-source review, not an audit of the external provider's wallet backend or every UI caller. No runtime/schema/financial behavior changed; no tests were run.
+
+
+### Full route-file monetary consumer pass — 2026-11-09
+
+A complete pass over every route source file under `src/routes/` on the exact PR branch covered `__root.tsx`, `about.tsx`, `app.tsx`, `contact.tsx`, `dashboard.tsx`, `developer.tsx`, `index.tsx`, `login.tsx`, `policies.tsx`, `suggestions.tsx`, and the text/SEO routes. The only route files with commerce-money reads or formatters are:
+
+- `index.tsx`: public product price display using `price_minor` / currency and local `money()` formatter; order total display and commission disclosure copy.
+- `dashboard.tsx`: merchant sales aggregate, product/order money display, and local `money()` formatter.
+- `developer.tsx`: owner Budget Surplus ledger rows/totals and local `formatMinor()` formatter.
+
+The remaining seven application routes and two generated text/SEO routes contained no currency, minor-unit, commission, ledger, Budget Surplus, TAHAWY, or order-total references in the inspected source. This closes the route-file scope only; it does not claim all package code, runtime-generated UI, external clients, or export/download surfaces have been audited. Static source read only; no route behavior or formatter changed and no tests were run.
