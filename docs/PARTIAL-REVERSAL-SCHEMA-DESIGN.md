@@ -1139,3 +1139,46 @@ These are two different fault tests: a mid-batch statement failure proves rollba
 No production accumulator, checkpoint, append writer, reversal endpoint, or source-family compensation transaction is selected or implemented. The existing generic helper is pure validation only; the disposable recursive SQL fixture recomputes full history and is not a production strategy. Keep the existing legacy full-reversal guards intact. The next design decision is still the bounded aggregation strategy and its enforceable row/digit/resource limits, followed by source-family authorization and immutable currency-release provenance.
 
 Static source and official D1-documentation review only. No tests were executed in this pass. No code, schema, migration, API, claim, ledger, source status, reserve, payout, deployment, merge, or financial state changed.
+
+
+## 2026-11-09 — legacy TAHAWY full-reversal bridge and bounded-aggregation design comparison
+
+A further exact migration-chain review confirms that the legacy aggregation book cannot itself become a multi-row partial ledger without changing established financial invariants.
+
+### Preserve the existing one-full-reversal contract
+
+Migration 0072 defines an append-only claim/reversal book. It enforces one claim per source entitlement and one reversal per claim through partial unique indexes. Its reversal trigger requires the reversal to match the original claim exactly across account, route choice, source family and entitlement, TAHAWY amount, optional source minor amount, currency, minor digits, FX snapshot/context, and policy version. The book entries are immutable and undeletable.
+
+Migrations 0075 and 0077 require a claim to match a real beneficiary-owned source entitlement and reject claims against terminal source rows. Migration 0079 requires an exact compensating reversal to be present before a claimed Referral Tree reward can transition to cancelled/reversed or a claimed Association TAHAWY reward can transition to reversed. Migration 0080 makes those terminal source states immutable.
+
+**Consequently, do not insert one reversal row per partial amount into the legacy TAHAWY aggregation book, and do not weaken its unique index or exact-match trigger.** The legacy book remains the final full-compensation marker, not the partial-fact store.
+
+A compatible future bridge for the Referral Tree claim family can be evaluated as follows:
+
+1. Keep the original claim row unchanged.
+2. Append each authorized partial-compensation fact to a new source-scoped partial table. Each fact identifies the original claim, canonical idempotency payload, actor/authorization snapshot, denomination, TAHAWY amount, optional source-minor amount, currency-definition release, and audit correlation. Facts are immutable.
+3. While cumulative partial compensation is below the exact claim amount, leave the legacy claim without a reversal row and leave the source entitlement non-terminal. Expose the uncompensated remainder explicitly.
+4. Only when the final append makes the cumulative partial amount exactly equal to the original claim amount, insert **one** legacy reversal row that reproduces the original claim's full exact values, then transition the source entitlement in the same transaction. The legacy unique index and exact-match trigger remain intact.
+5. If the total is above the claim, reject the whole transaction. If the partial sum and optional source-minor sum do not both reconcile exactly, do not write the legacy full-reversal marker and do not transition the source.
+
+This is a design candidate, not an implemented protocol. The final full-reversal row is a compatibility marker proving that the claim is fully compensated; it must not be mistaken for a second payment or a duplicate partial amount. The partial facts must separately define the actual economic destination and paired ledger entries so that adding the legacy marker does not double-book compensation.
+
+**Association is not covered by that candidate.** Migration 0157 currently blocks every new first transition of association_reward_tahawy to reversed, including a claim that has an exact legacy reversal, because the minor-unit association_pool_rewards projection and TAHAWY projection must be compensated together. A future Association protocol needs an explicit source-pair identity, exact paired amount/precision mapping, one atomic append/update path for both projections, and an independently reconcilable paired audit record. Do not remove or bypass 0157 until that paired writer and its guards exist and are tested. Transaction Referral and component accruals remain separate source families under their existing fail-closed terminal guards.
+
+### Bounded aggregation strategies — comparison
+
+| Candidate | Append-time work | Exactness/concurrency requirements | Audit/recovery characteristics | Current assessment |
+|---|---|---|---|---|
+| Recompute full history on every append | Grows with all prior facts and digit lengths | Full canonical scan and exact BigInt/string arithmetic on every append; hard row and digit bounds required | Straightforward derivation from immutable facts; expensive as history grows | Not suitable without a strict low row cap and hosted worst-case evidence |
+| Versioned per-claim accumulator projection | Constant-size projection read/update per append, plus fixed-width exact decimal comparison | Application computes with BigInt from a versioned primary read; one atomic D1 batch performs a compare-and-set on both version and prior total, then inserts the immutable fact; a database guard on the insert must abort if the expected new projection version was not installed | Fast normal writes; projection is derived and must be periodically rebuilt/reconciled from immutable facts; exact readback includes projection version and fact identity | Strongest candidate for bounded online work, but CAS-failure-to-rollback behavior and concurrent retries require an executable D1 proof |
+| Immutable chunk/checkpoint summaries | Bounded tail work per append, plus checkpoint creation at chunk boundary | Each checkpoint must represent a precisely closed immutable prefix; exact arithmetic and checkpoint advancement must be atomic with the final fact in a chunk | Better bounded tail; more states and recovery paths; checkpoint corruption/replay requires deterministic rebuild from immutable facts | Viable alternative if projection-only recovery or reconciliation cost is unacceptable; higher protocol complexity |
+
+For the versioned accumulator candidate, the intended concurrency protocol is specific: a writer reads (version, cumulative_decimal) from the primary, computes the exact next decimal with JavaScript BigInt, then submits a batch that conditionally updates the projection only where both old version and old cumulative string still match. The batch next inserts the immutable fact with the expected new version. A BEFORE INSERT guard must raise an abort if the projection is not at that expected version or does not contain the exact candidate total. Therefore a stale compare-and-set that changes zero rows cannot silently allow the later fact insert. Same-key requests that race are resolved by unique idempotency plus exact readback; different-key requests that race on the same version cause one transaction to abort and must retry with the same key after re-reading. This protocol must be tested against the actual D1 service before approval; it is not established merely by reasoning about SQLite.
+
+The projection must never be the only financial evidence. Reconciliation must recompute from immutable partial facts using bounded pages/chunks and exact BigInt arithmetic, compare the result with the stored projection, and fail closed on a mismatch. If a bounded reconciliation scan is not possible under the declared maximum history, a chunk/checkpoint scheme needs a separately specified proof and rebuild procedure.
+
+### Resource and release gates that remain open
+
+No production digit limit, maximum partial-row count, checkpoint size, reconciliation cadence, or hosted-D1 performance budget is selected. The 256-digit fixture is not a policy maximum. Any approved design still requires explicit source-family amount denomination, immutable source-time currency-definition release provenance, actor/capability and source-owner authorization, canonical request identity, paired-ledger rules, bounded storage/query behavior, and actual hosted-D1 tests for maximum workload, same-key retry, distinct-key concurrency, over-cap rejection, injected mid-batch rollback, post-commit lost acknowledgement, and projection/checkpoint reconciliation.
+
+No migration, trigger, index, source status, claim, ledger, writer, API, reserve, payout, or financial behavior was changed. Static migration/source review and design comparison only; no tests were executed.
