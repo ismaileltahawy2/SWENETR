@@ -80,9 +80,12 @@ function createDatabase(options: { customerUserId?: string } = {}) {
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        project_share_minor,referral_share_minor,association_pool_minor,
-       referral_tree_share_minor,transaction_referral_share_minor,rule_version)
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
+       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version)
      VALUES ('settlement-allocation','settlement-order','commission:settlement-order',
-       'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10')`,
+       'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10',
+       '100000000000','50000000000','20000000000','20000000000','10000000000','tahawy-v1')`,
   ).run();
   sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(

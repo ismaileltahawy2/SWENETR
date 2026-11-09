@@ -27,7 +27,6 @@ function attribution(
       edgeIds: ["edge-seller"],
       ruleVersions: ["tree-v1"],
     },
-    merchantAncestry: { userIds: ["seller-root"], edgeIds: ["edge-seller"], ruleVersions: ["tree-v1"] },
     merchantAncestries: [
       { merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
       { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root"], edgeIdsRootToLeaf: ["edge-seller"], ruleVersions: ["tree-v1"] },
@@ -62,6 +61,7 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
       ruleVersions: [],
     },
     sellerMerchantId: "merchant-c",
+    merchantAncestry: { userIds: ["seller-root"], edgeIds: ["edge-seller"], ruleVersions: ["tree-v1"] },
     merchantAncestries: [
       { merchantId: "merchant-b", userIds: [], edgeIds: [], ruleVersions: [] },
       { merchantId: "merchant-c", userIds: ["seller-root"], edgeIds: ["edge-seller"], ruleVersions: ["tree-v1"] },
@@ -73,7 +73,7 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
       routeIds: ["route-1", "route-2"],
       routeParticipants: [
         { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
-        { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
+        { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
       ],
     },
   });

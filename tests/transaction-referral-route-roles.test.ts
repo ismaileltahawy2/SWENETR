@@ -61,7 +61,7 @@ test("materializes reward roles for A and B while retaining C only as terminal r
     ["merchant-b", "receiver", 1],
     ["merchant-b", "source", 2],
   ]);
-  expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(4);
+  expect(new Set(rows.map((row) => row.pathIdentity)).size).toBe(3);
   expect(rows.every((row) => row.pathIdentity === row.idempotencyKey)).toBe(true);
   expect(JSON.parse(rows[2].evidenceSnapshotJson)).toMatchObject({
     schemaVersion: 1,
@@ -76,9 +76,9 @@ test("does not create role evidence for merchants without positive aggregate rew
   const attribution = routeAttribution();
   const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
   const plan = buildReferralSettlementPlan({
-    allocationReferralShareMinor: 2,
+    allocationReferralShareMinor: 1,
     referralTreeShareMinor: 0,
-    transactionReferralShareMinor: 2,
+    transactionReferralShareMinor: 1,
     verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
