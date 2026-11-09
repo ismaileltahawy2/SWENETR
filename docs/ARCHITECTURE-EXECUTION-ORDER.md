@@ -907,3 +907,8 @@ Added a fail-closed check to the order-placement replay path. The prior-order lo
 ## 2026-11-09 — Order idempotency identity immutability
 
 Phase 3 follow-up: migration 0060's unique partial index prevents duplicate live keys but does not make a committed order's key immutable. Added migration 0183 to reject all changes to `orders.idempotency_key`; this prevents clearing/replacing the key from invalidating the original retry identity. The migration does not backfill legacy NULL values. The buyer-paid order integrity regression now inserts a non-NULL key and verifies replacement rejection. Commits `62d37936ac424dc7bca420063ef224440d5d0b44`, `3f00b81d8710e59b3df3c3ae49965850282633e6`, `385fdc157c091b03d0ee85700d4b01d41a0af552`; CircleCI passed for migration commit `62d37936ac424dc7bca420063ef224440d5d0b44`, trigger-test commit `3f00b81d8710e59b3df3c3ae49965850282633e6`, and non-NULL-key regression commit `385fdc157c091b03d0ee85700d4b01d41a0af552`.
+
+
+### Registration referral rule-version snapshot check — 2026-11-09
+
+The order's `referral_tree_rule_version` is independently frozen by migration 0161. Extended the order integrity regression to attempt a v1→v2 rewrite and require the database guard to reject it. Test commit `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; exact-head CI pending. This is regression coverage for the existing rule snapshot; it does not change the weighting algorithm or historical rows.
