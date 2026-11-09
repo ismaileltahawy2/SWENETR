@@ -4964,3 +4964,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] SQL-generated five components are compared with the pure BigInt calculator and inserted through the migration constraints; reconciliation must be balanced.
 - [x] Exact-head CircleCI `ci/circleci: verify` = **success** for `0b866b1f629d6123ff744f33f15f2f75d51a988a`: https://app.circleci.com/workflow/f9a56062-763c-43fe-a05a-6f8bc51d7c7f/job/89661795-1400-44c2-8131-cd3fa7c9455d.
 - **Scope:** disposable SQLite migration test only; no hosted or production database access.
+
+
+## P0 Preview non-financial boundary across failure and retry paths — 2026-11-09
+
+- [x] Extended the actual Worker RPC integration test with before/after snapshots of all relevant financial ledgers around the USD preview failure injection, clean retry, full-response-loss retry, pre-header response-loss retry, and concurrent replay scenarios.
+- [x] Asserted that commission allocations, reserves, ordinary and TAHAWY Budget Surplus, component accruals, referral-tree rewards, transaction-referral rewards, and Association rewards remain byte-for-byte equivalent at the count/snapshot boundary (no row-count changes).
+- [x] Exact-head CircleCI `ci/circleci: verify` = **success** for `730eb678fa306da83e56400cdd30465e41705ac2`: https://app.circleci.com/workflow/c39dfe5a-bb0c-42ff-96ca-fd1136cb07c9/job/d330d57d-8f3f-4b2a-a385-98be0cf63eaf.
+- **Scope:** disposable local Worker/D1 only; no hosted/production writes or settlements.
