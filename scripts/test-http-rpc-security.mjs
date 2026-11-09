@@ -2610,18 +2610,34 @@ INSERT INTO orders (
     routeChoice: "swenetr_threshold",
     idempotencyKey: "rpc:aggregation:v3-cashless-referral-line",
   };
-  const cashlessClaim = await postServerFunction(
-    aggregationChoiceId, cashlessAggregationPayload,
+  const cashlessDirectLiveAttempt = await postServerFunction(
+    aggregationChoiceId,
+    { ...cashlessAggregationPayload, routeChoice: "direct_live_currency", idempotencyKey: "rpc:aggregation:v3-cashless-direct-live-denied" },
     { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
   );
-  if (cashlessClaim.response.status >= 500 || cashlessClaim.okValue?.s !== 2) {
-    throw new Error("Cashless TAHAWY-only beneficiary claim failed: HTTP " + cashlessClaim.response.status + " " + cashlessClaim.body.slice(0, 1400));
+  if (cashlessDirectLiveAttempt.response.status >= 500 || cashlessDirectLiveAttempt.okValue?.s !== 3) {
+    throw new Error("Cashless TAHAWY-only direct-live-currency choice was not denied: " + cashlessDirectLiveAttempt.body.slice(0, 1200));
+  }
+  const [cashlessClaim, cashlessConcurrentClaim] = await Promise.all([
+    postServerFunction(aggregationChoiceId, cashlessAggregationPayload,
+      { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" }),
+    postServerFunction(aggregationChoiceId, cashlessAggregationPayload,
+      { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" }),
+  ]);
+  for (const result of [cashlessClaim, cashlessConcurrentClaim]) {
+    if (result.response.status >= 500 || result.okValue?.s !== 2) {
+      throw new Error("Concurrent cashless TAHAWY-only beneficiary claims did not converge safely: HTTP " + result.response.status + " " + result.body.slice(0, 1400));
+    }
+  }
+  if (cashlessClaim.okValue?.v?.entryId !== cashlessConcurrentClaim.okValue?.v?.entryId) {
+    throw new Error("Concurrent cashless TAHAWY-only claims did not resolve to the same immutable claim entry.");
   }
   const cashlessClaimReplay = await postServerFunction(
     aggregationChoiceId, cashlessAggregationPayload,
     { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
   );
-  if (cashlessClaimReplay.response.status >= 500 || cashlessClaimReplay.okValue?.s !== 2) {
+  if (cashlessClaimReplay.response.status >= 500 || cashlessClaimReplay.okValue?.s !== 2
+    || cashlessClaimReplay.okValue?.v?.entryId !== cashlessClaim.okValue?.v?.entryId) {
     throw new Error("Cashless TAHAWY-only claim replay was not idempotent: HTTP " + cashlessClaimReplay.response.status + " " + cashlessClaimReplay.body.slice(0, 1200));
   }
   const cashlessCrossAccount = await postServerFunction(
