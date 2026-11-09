@@ -101,6 +101,17 @@ Enforce one cash leg and one TAHAWY leg at most per eligible claim, with unique 
 
 The existing tahawy_aggregation_book_entries remains exclusively the claim/reversal book. The generic commission_reserve_reclassifications table must not be reused for V3 without proving its settlement foreign-key, component, destination, and balance-projection contracts support V3. No such compatibility has yet been established.
 
+
+### 4.5 Destination identity and immutable case history
+
+The inspected V3 path does not currently materialize a separate beneficiary cash-entitlement ledger or a mutable TAHAWY pool account. The return journal therefore needs to be the explicit V3 entitlement-return ledger, with stable source-derived destination keys:
+- cash entitlement destination: the exact beneficiary + persisted source-line identity, retaining source_mechanism_minor, currency, and minor precision as provenance; this is not a wallet;
+- TAHAWY source-pool destination: the exact enrollment/allocation + source_mechanism_tahawy pair (vertical or horizontal), retaining the original hold/hold-line references.
+
+Do not mutate enrollment, settlement, source line, reserve, or hold rows to simulate a balance. The return journal and a read-only projection provide the returned entitlement/pool balance. A separate payout workflow may later consume an approved cash entitlement, but that is outside this policy.
+
+The case header, approval records, case-state events, and return legs are append-only. Current case state is derived from append-only events; do not update a mutable status field as the authoritative history. The configured owner is the approver, using the existing SWENETR_OWNER_USER_ID + canReadBudgetSurplus fail-closed check. The beneficiary or other non-owner may request review; requester and approver must differ.
+
 ## 5. Balance projection and conservation
 
 A V3-specific projection is required. The inspected V3 migrations do not define a compensation-return balance projection.
