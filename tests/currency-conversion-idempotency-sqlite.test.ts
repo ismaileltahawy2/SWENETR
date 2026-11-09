@@ -418,3 +418,69 @@ describe("currency conversion database idempotency", () => {
     }
   });
 });
+
+
+test("0168 rejects INSERT OR REPLACE for FX snapshots and conversion records", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    insertConversion(db);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO exchange_rate_snapshots
+      SELECT id,source_currency,target_currency,rate_scaled,rate_scale,rate_source,
+        source_reference,effective_at,captured_at,created_at
+      FROM exchange_rate_snapshots WHERE id='fx-usd-egp'`).run())
+      .toThrow(/exchange-rate snapshot identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO currency_conversions
+      SELECT 'conversion-replacement',rate_snapshot_id,purpose,reference_type,
+        reference_id,source_amount_minor,source_currency,target_amount_minor,
+        target_currency,source_minor_digits,target_minor_digits,rounding_rule,
+        conversion_rule_version,created_at
+      FROM currency_conversions WHERE id='conversion-1'`).run())
+      .toThrow(/currency conversion identities cannot be replaced/);
+
+    db.query(`INSERT INTO gold_reference_price_snapshots
+      (id,currency,minor_digits,price_minor_per_gram_scaled,rate_source,effective_at,captured_at)
+      VALUES ('gold-usd-replace','USD',2,10000000000,'approved-gold-source',
+        '2026-10-24T00:00:00Z','2026-10-24T00:01:00Z')`).run();
+    db.query(`INSERT INTO gold_reference_price_snapshots
+      (id,currency,minor_digits,price_minor_per_gram_scaled,rate_source,effective_at,captured_at)
+      VALUES ('gold-egp-replace','EGP',2,500000000000,'approved-gold-source',
+        '2026-10-24T00:00:00Z','2026-10-24T00:01:00Z')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO gold_reference_price_snapshots
+      SELECT 'gold-price-replacement',currency,minor_digits,gold_purity_ppm,
+        price_minor_per_gram_scaled,price_scale,rate_source,source_reference,
+        effective_at,captured_at,created_at
+      FROM gold_reference_price_snapshots WHERE id='gold-usd-replace'`).run())
+      .toThrow(/gold reference price snapshot identities cannot be replaced/);
+
+    db.query(`INSERT INTO gold_reference_conversions
+      (id,source_price_snapshot_id,target_price_snapshot_id,purpose,reference_type,
+       reference_id,source_amount_minor,source_currency,target_amount_minor,
+       target_currency,rounding_rule,conversion_rule_version)
+      VALUES ('gold-conversion-replace','gold-usd-replace','gold-egp-replace',
+        'reporting','order','gold-order-replace',1000,'USD',5000,'EGP',
+        'half_up','fx-gold-reference-v1')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO gold_reference_conversions
+      SELECT 'gold-conversion-replacement',source_price_snapshot_id,
+        target_price_snapshot_id,purpose,reference_type,reference_id,
+        source_amount_minor,source_currency,target_amount_minor,target_currency,
+        rounding_rule,conversion_rule_version,created_at
+      FROM gold_reference_conversions WHERE id='gold-conversion-replace'`).run())
+      .toThrow(/gold reference conversion identities cannot be replaced/);
+
+    expect(db.query("SELECT id,rate_scaled FROM exchange_rate_snapshots WHERE id='fx-usd-egp'").get())
+      .toEqual({ id: "fx-usd-egp", rate_scaled: 5000000000 });
+    expect(db.query("SELECT id,source_amount_minor,target_amount_minor FROM currency_conversions").all())
+      .toEqual([{ id: "conversion-1", source_amount_minor: 1000, target_amount_minor: 50000 }]);
+    expect(db.query("SELECT id,price_minor_per_gram_scaled FROM gold_reference_price_snapshots WHERE id='gold-usd-replace'").get())
+      .toEqual({ id: "gold-usd-replace", price_minor_per_gram_scaled: 10000000000 });
+    expect(db.query("SELECT id,source_amount_minor,target_amount_minor FROM gold_reference_conversions").all())
+      .toEqual([{ id: "gold-conversion-replace", source_amount_minor: 1000, target_amount_minor: 5000 }]);
+  } finally {
+    db.close();
+  }
+});
