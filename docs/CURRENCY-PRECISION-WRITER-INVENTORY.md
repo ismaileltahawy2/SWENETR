@@ -3013,3 +3013,24 @@ No UI change or test was made; this is a read-only finding.
 **Sequencing:** P0-A1 must precede all tuple writers. P0-A2/A3 precede order descendants; P0-A4 follows the order contract; P0-A5 and P0-A6 bind their own source contexts; P0-A7 follows persisted tuple availability. P0-A8 must be reconciled before any reversal persistence work. Referral Tree full-schema terminal regression remains a separate required gate after the P0-A dependency is resolved.
 
 **No implementation authorization inferred:** this audit does not select a paid registry provider, approve commercial redistribution, create a currency edit UI, change the EGP-only product writer, backfill legacy release IDs, or authorize any financial movement.
+
+
+### P0-A1 authoritative registry source research — 2026-11-09
+
+Read-only source review identifies a viable no-subscription primary candidate:
+
+1. **ISO 4217 List One / List Three published by SIX** — SIX states it is the official ISO 4217 Maintenance Agency, and that current and historical currency/fund lists (including minor unit) are made available online free of charge. The SIX page currently records the EUR/BGN transition effective 2026-01-01. This is the strongest candidate for authoritative currency codes, active/historical classification, and ISO minor-unit digits. Sources:
+   - https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+   - https://www.iso.org/iso-4217-currency-codes.html
+   - List One XML linked from the SIX page; direct browser retrieval rejected the XML content type, so no local artifact/hash has yet been captured.
+2. **Unicode CLDR supplemental currency data** — CLDR 49 specification is dated 2026-10-21 and its data files are generally available under the free/open Unicode License v3 (retain required copyright/permission notices). It is useful for localization/display and independent validation, but its specification explicitly says its fraction digits are based on ISO minor units and may deviate where customary practice justifies it. Therefore CLDR/Intl must not silently override the project's financial ledger exponent. Sources:
+   - https://www.unicode.org/reports/tr35/dev/tr35-numbers.html
+   - https://github.com/unicode-org/cldr/blob/main/common/supplemental/supplementalData.xml
+   - https://github.com/unicode-org/cldr/blob/main/LICENSE
+   - https://www.unicode.org/copyright.html
+
+**Recommendation for owner review:** use SIX's ISO 4217 current List One as the authoritative source for active currency code + ISO minor unit, and List Three only for historical-code identity; use CLDR only for localized names/symbols and a diagnostic comparison. Separate accounting precision from cash rounding/display policy. Do not include funds, precious-metal codes, or rows with no numeric minor unit in ordinary merchant product currency selection unless a separate product/denomination policy is approved.
+
+**Ingestion/legal boundary:** the source lists are free to access/download, but this research has not established a blanket right to mirror the complete SIX datasets, automate redistribution, or present a commercial feed as a SIX service. Prefer a pinned, reviewed source artifact with URL, retrieval timestamp, effective date, release identifier, content checksum, and change diff; do not add live scraping, cron ingestion, or public republication before a focused terms review. The CLDR license is more explicit for its data files, subject to preserving notices, but CLDR is not the accounting authority.
+
+**P0-A1 remains open:** no source artifact has been imported, no release ID has been minted, and no product currency enablement is approved. This is a source recommendation, not an adopted implementation or an owner-approved business policy.
