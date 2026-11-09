@@ -641,7 +641,7 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
     db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-ancestry-order", "channel-customer");
-    insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation");
+    insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation", "referral-channel-v2-full-share-to-sole-verified-path");
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?, 'verified',?,?,?)")
       .run("merchant-edge", "merchant-parent", "channel-merchant", "MERCHANT-PARENT", "tree-v1", "merchant", "merchant");
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,parent_role_at_creation,child_role_at_creation) VALUES (?,?,?,?, 'verified',?,?,?)")
@@ -812,7 +812,7 @@ test("V3 horizontal merchant SQL reader executes against the migrated SQLite sch
     db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-sql-reader-order");
-    insertAllocation(db, "v3-sql-reader-order", "v3-sql-reader-allocation");
+    insertAllocation(db, "v3-sql-reader-order", "v3-sql-reader-allocation", "referral-channel-v2-full-share-to-sole-verified-path");
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v3-sql-reader-order");
 
     const adapter = {
