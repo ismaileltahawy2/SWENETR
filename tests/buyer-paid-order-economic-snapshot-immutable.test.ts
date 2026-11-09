@@ -53,6 +53,16 @@ test("0182/0183 preserve the new buyer-paid economic, attribution, and idempoten
       )
     `);
 
+    db.query(`
+      INSERT INTO orders (
+        id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status
+      ) VALUES (
+        'legacy-null-key-order','snapshot-product','snapshot-merchant','Legacy Customer','01000000001','Legacy Test',
+        1,4000,4000,4000,'EGP','pending'
+      )
+    `);
+
     const blockedUpdates = [
       "UPDATE orders SET currency='USD' WHERE id='snapshot-order'",
       "UPDATE orders SET commission_basis_minor=7999 WHERE id='snapshot-order'",
@@ -80,6 +90,11 @@ test("0182/0183 preserve the new buyer-paid economic, attribution, and idempoten
     expect(() => db.query(
       "UPDATE orders SET referral_tree_rule_version='registration-tree-v2-parent-double-child' WHERE id='snapshot-order'",
     ).run()).toThrow(/order registration tree weighting snapshot is immutable/);
+    expect(() => db.query(
+      "UPDATE orders SET idempotency_key='late-key-backfill' WHERE id='legacy-null-key-order'",
+    ).run()).toThrow(/order idempotency key is immutable/);
+    expect(db.query("SELECT idempotency_key FROM orders WHERE id='legacy-null-key-order'").get())
+      .toEqual({ idempotency_key: null });
 
     expect(db.query(
       "SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,commission_basis_minor,currency FROM orders WHERE id='snapshot-order'",
