@@ -431,21 +431,12 @@ async function exactReadback(
       routeRoles: ["id","reward_id","settlement_id","allocation_id","order_id","beneficiary_merchant_id","order_snapshot_id","chain_id","fulfillment_evidence_id","hop_id","sequence_no","participant_role","source_merchant_id","receiving_merchant_id","rule_version","evidence_snapshot_json","path_identity","idempotency_key"],
       surplus: ["id","allocation_id","bucket_key","amount_minor","currency","reason","idempotency_key"],
     } as const;
-    const rowChecks = {
-      reclasses: sameRows(reclasses.results ?? [], expected.reclassifications, keys.reclasses),
-      treeRewards: sameRows(treeRewards.results ?? [], expected.treeRewards, keys.treeRewards),
-      treePaths: sameRows(treePaths.results ?? [], expected.treePaths, keys.treePaths),
-      transactionRewards: sameRows(transactionRewards.results ?? [], expected.transactionRewards, keys.transactionRewards),
-      routeRoles: sameRows(routeRoles.results ?? [], expected.routeRoles, keys.routeRoles),
-      surplus: sameRows(surplus.results ?? [], expected.surplusEntries, keys.surplus),
-    };
-    if (Object.values(rowChecks).some((value) => !value)) {
-      console.error("SWENETR settlement readback row mismatch", rowChecks, {
-        actualReclasses: reclasses.results, expectedReclasses: expected.reclassifications,
-        actualSurplus: surplus.results, expectedSurplus: expected.surplusEntries,
-      });
-      return false;
-    }
+    if (!sameRows(reclasses.results ?? [], expected.reclassifications, keys.reclasses)
+      || !sameRows(treeRewards.results ?? [], expected.treeRewards, keys.treeRewards)
+      || !sameRows(treePaths.results ?? [], expected.treePaths, keys.treePaths)
+      || !sameRows(transactionRewards.results ?? [], expected.transactionRewards, keys.transactionRewards)
+      || !sameRows(routeRoles.results ?? [], expected.routeRoles, keys.routeRoles)
+      || !sameRows(surplus.results ?? [], expected.surplusEntries, keys.surplus)) return false;
 
     if (!audit
       || audit.id !== expected.audit.id
@@ -457,27 +448,17 @@ async function exactReadback(
       || audit.from_status !== "preparing"
       || audit.to_status !== "committed"
       || audit.idempotency_key !== expected.audit.idempotency_key
-      || audit.created_at !== header.committed_at) {
-      console.error("SWENETR settlement readback audit mismatch", { audit, header, expected: expected.audit });
-      return false;
-    }
+      || audit.created_at !== header.committed_at) return false;
 
     if (!reserve || reserve.status !== "reserved"
       || Number(reserve.gross_minor) !== expected.referralShareMinor
       || Number(reserve.consumed_minor) !== expected.referralShareMinor
-      || Number(reserve.pending_minor) !== 0) {
-      console.error("SWENETR settlement readback reserve mismatch", { reserve, expectedReferralShareMinor: expected.referralShareMinor });
-      return false;
-    }
+      || Number(reserve.pending_minor) !== 0) return false;
     if (!totals
       || Number(totals.accounted_minor) !== expected.referralShareMinor
-      || Number(totals.tree_path_minor) !== Number(totals.tree_reward_minor)) {
-      console.error("SWENETR settlement readback totals mismatch", { totals, expectedReferralShareMinor: expected.referralShareMinor });
-      return false;
-    }
+      || Number(totals.tree_path_minor) !== Number(totals.tree_reward_minor)) return false;
     return true;
-  } catch (error) {
-    console.error("SWENETR settlement readback query failed", error);
+  } catch {
     return false;
   }
 }
@@ -619,8 +600,7 @@ export async function settleHeldReferralReserve(
   let batchPlan: ReturnType<typeof makeStatements>;
   try {
     batchPlan = makeStatements(db, expected);
-  } catch (error) {
-    console.error("SWENETR settlement statement construction failed", error);
+  } catch {
     return { ok: false, reason: "settlement_unverified" };
   }
   const outcome = await executeD1BatchWithReadback(
@@ -628,10 +608,7 @@ export async function settleHeldReferralReserve(
     async () => exactReadback(db, expected),
   );
 
-  if (outcome.kind === "unavailable") {
-    console.error("SWENETR settlement batch outcome unavailable", outcome);
-    return { ok: false, reason: "settlement_unverified" };
-  }
+  if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
 
   if (outcome.kind === "readback") {
     if (!outcome.value) return { ok: false, reason: "settlement_unverified" };
