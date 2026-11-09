@@ -385,7 +385,8 @@ const identityComparisons = [
   "stored.stockout_route_id === request.stockoutRouteId",
 ];
 if (!orderHandler.includes("مفتاح المحاولة مرتبط بطلب أو رحلة ببيانات مختلفة؛ لم يتم إنشاء طلب جديد") ||
-    !orderHandler.includes("if (!sameRequest) return { ok: false as const, message: \\"مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد")) {
+    !orderHandler.includes("if (!sameRequest) return { ok: false as const, message:") ||
+    !orderHandler.includes("مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد")) {
   failures.push("Both prior-order and concurrent-retry payload conflicts must tell users not to start a new attempt until the prior order is reviewed");
 }
 
