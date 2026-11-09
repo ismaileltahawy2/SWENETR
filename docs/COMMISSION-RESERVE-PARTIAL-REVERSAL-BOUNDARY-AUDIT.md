@@ -211,3 +211,36 @@ The project owner approved the following source-specific financial destination p
 This approval closes the **business destination choice** for a held reserve reduction. It does not approve a production table/writer, reserve status transition, settlement reduction, claim reversal, payout, refund execution, or money movement. It also does not decide source-specific requester eligibility, reason/evidence predicates, or the distinct lifecycle effects of `cancelled` versus `reversed`; those remain technical/policy gates to specify before implementation.
 
 **Disposition:** destination policy approved; implementation remains blocked pending the unified cross-ledger conservation design, immutable currency release provenance, server-derived authorization, exact idempotency/replay, atomic first-primary execution/readback, full migration-chain tests, and hosted Worker/D1 evidence.
+
+
+## 2026-11-09 — exception-liability component conservation refinement
+
+The owner-approved exception-liability destination must be integrated into the existing allocation-component conservation model. It cannot be implemented as an unrelated liability entry that sits outside the reserve's source accounting.
+
+### Required accounting identity
+
+The immutable allocation already divides the referral share into referral_tree_share_minor and transaction_referral_share_minor. Any approved held-reserve reduction must therefore be assigned to one exact component and preserve both component and aggregate conservation:
+
+- For each component, the immutable allocation component share equals committed and pending reward/surplus reclassifications, plus committed and pending exception-liability compensation, plus the component's still-uncommitted capacity.
+- Across both components, the immutable gross referral reserve equals the sum of both component shares and is accounted for exactly once.
+- A liability entry is a destination of a specifically authorized compensation amount, not a negative reserve, reward, Budget Surplus entry, project revenue, or spendable wallet balance.
+- The destination row must be immutable and bound to the exact reserve, allocation, order, component, amount, denomination/release provenance, approved decision, and idempotency identity.
+
+A reserve reduction that cannot be attributed to one exact referral component must fail closed; do not invent a proportional split or rewrite the immutable allocation snapshot.
+
+### Compatibility consequence for 0122/0123
+
+Migration 0122 currently permits only reward and Budget Surplus destinations and commits only when reclassification totals equal the full gross reserve and each immutable component share. Migration 0123's view counts only reclassification rows. Therefore the approved liability destination requires a separately reviewed, forward-only compatibility design that extends the component and aggregate conservation proof to include compensation-liability destination rows.
+
+Do not weaken the current exact-full-reserve commit guard. The future commit predicate must still prove that every unit of both immutable component shares is accounted for exactly once, but the proof may include a verified exception-liability destination alongside reward/surplus destinations. The revised balance projection must expose reclassification and compensation separately, with committed and pending amounts explicit; the current 0123 formula must not be copied unchanged or double-count pending amounts.
+
+The exception-liability destination must be committed and read back atomically with the compensation decision and all related settlement evidence. A merely approved-but-unwritten liability destination cannot be treated as committed accounting. If the destination remains pending, the settlement must remain non-committed and no reward/surplus destination may consume those same minor units.
+
+### Lifecycle and source boundary
+
+- Before settlement preparation, an approved compensation may reserve the exact component amount, subject to one unified first-primary transaction and database-enforced exclusion from settlement preparation.
+- Once settlement is preparing, compensation and settlement must serialize; exactly one complete operation may win. No precheck-only race control is sufficient.
+- Once settlement is committed, the reserve is fully accounted for. A later correction must target the exact reward/surplus destination and its beneficiary evidence; it must not reopen the reserve or create a second reserve-side liability.
+- Keep reserve status reserved unless a separately approved source lifecycle contract proves a terminal transition is valid. Preserve 0029 and terminal-state guards; the liability record does not itself authorize commission_reserves.status=reversed.
+
+Disposition: owner-approved destination is now translated into a component-scoped accounting requirement. This is design-only. Source-specific requester eligibility, reason/evidence predicates, and cancelled versus reversed semantics remain open. No schema, trigger, writer, migration, status transition, payout, refund, or money movement was added.
