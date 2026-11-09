@@ -180,3 +180,18 @@ A further migration trace found that the zero-minor limitation is not only an ap
 - Therefore a TAHAWY-only entitlement with a true zero-minor projection cannot currently create a valid aggregation claim under the combined database guards. A future NULL pair/zero-minor disposition is not implementable by changing only the application SELECT.
 
 The future claim contract must preserve exact source amount evidence for positive minor entitlements and define a separately approved, auditable zero-minor source representation that satisfies the accounting and security intent of 0119 without inventing a zero-value reward row. Any change to 0119, claim-book schema, application source resolution, or aggregation semantics is a separate migration/review gate. Until then, the proposed NULL pair disposition remains design-only and zero-minor Association TAHAWY claims remain blocked. No existing trigger or claim behavior was changed.
+
+
+## 13. Claim-book schema detail and a safe zero-minor design alternative
+
+The exact 0072 claim-book schema is more permissive than the 0119 trigger:
+
+- `tahawy_aggregation_book_entries.source_amount_minor` is nullable and its CHECK explicitly permits the canonical string `'0'`.
+- `source_minor_digits` is NOT NULL and constrained to 0–4, but it is only a numeric precision snapshot; it is not an immutable currency-definition release identity.
+- Migration 0075 validates the Association TAHAWY source owner, exact TAHAWY amount, and source currency independently of a minor reward row.
+- Migration 0119 subsequently makes `source_amount_minor` mandatory for every claim and requires the Association amount to be proven by a matching `association_pool_rewards` row. This later trigger is the actual blocker for a zero-minor Association claim.
+- The current application claim SELECT also uses an INNER JOIN to `association_pool_rewards`.
+
+A future design may therefore evaluate a narrowly scoped zero-minor branch without creating a zero-value `association_pool_rewards` record: store canonical `source_amount_minor = '0'` in the claim book, and replace the 0119 source guard only through a reviewed forward migration so that the zero branch is accepted exclusively when an immutable cohort member/pairing-evidence record proves all of the following: exact source TAHAWY reward ID, allocation/order/beneficiary/matched-product/canonical-product identity, frozen source currency and precision evidence, and an explicit zero-minor entitlement disposition. Positive-minor claims must continue to require the exact positive `association_pool_rewards` row. The application claim resolver must enforce the same two-branch predicate; a database-only relaxation or application-only relaxation is insufficient.
+
+This is a design candidate, not an approval. It must be reconciled with the existing source-amount security intent, exact account ownership, idempotent single-claim uniqueness, reversal equality (which already copies `source_amount_minor` exactly), and the P0 immutable currency-definition release workstream. Do not accept NULL for a new claim merely because 0072 permits it; the proposed new zero case is the explicit canonical string `'0'` plus independently persisted cohort proof. No trigger, claim schema, or application query changed.
