@@ -4949,3 +4949,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Exact checkpoint after the two documentation commits: `2689c7f7cf698ec5d730585fbce89279e28d8abb`. The combined-status endpoint returned no status entries for this SHA at check time; do not label it CI-passed.
 - PR #72 remains open, Draft and unmerged. Compare reports ahead 1072 / behind 0 with merge base equal to base SHA; PR metadata currently reports `mergeable=false`. This discrepancy is not sufficient to claim a content conflict; investigate only with fresh GitHub mergeability evidence.
 - Documentation-only changes. No runtime code, SQL, migration, fixture, currency activation, backfill, financial state, payout, reserve release, deployment, or merge changed. No Bun tests were run.
+
+
+### Partial-reversal helper consumer inventory closure — 2026-11-09
+
+- Scanned all 93 PR #72 changed paths and available PR patch text for the pure helper function/types and the legacy version vocabulary.
+- Within the PR changed-file scope, `validatePartialLedgerReversal` is called only by `tests/partial-ledger-reversal.test.ts`; no production API, route, or settlement writer calls it. The helper's exported types are declared only in the helper module and instantiated by that unit test.
+- `tests/partial-ledger-reversal-sqlite-prototype.test.ts` and `scripts/test-http-rpc-security.mjs` contain separate synthetic schemas/fixtures using `currency_definition_version`; neither is production registry evidence or a production migration contract.
+- A bounded helper/test rename to `currencyDefinitionReleaseId` is now callsite-safe within the PR changed-file scope, but is deferred until the helper contract explicitly states that the value is caller-provided provenance context and not registry validation. Do not infer that external or unchanged-file consumers have been exhaustively searched by this PR patch scan.
+- Documentation-only inventory update. No code, schema, migration, tests, or financial state changed; no Bun tests were run.
