@@ -344,3 +344,13 @@ This means an exception-liability reservation cannot be made safe by adding only
 - Worker/hosted D1: authenticate actor server-side, execute atomic batch, test concurrent requests and commit-then-lost-ack against hosted D1 before release.
 
 **Disposition:** design/compatibility review only. No schema, trigger, migration, application writer, test, payout, reserve status, or money movement changed.
+
+## 2026-11-09 — fulfillment authentication session alignment
+
+Static call-path review found that the dedicated `settleMyFulfilledReferralReserve` endpoint already resolves `currentUser(db)` after obtaining a `first-primary` D1 session. The main `updateOrderStatus` fulfillment path differed: it previously resolved `currentUser()` through the default database handle and only afterward created a separate `first-primary` session for order, allocation, reserve, and settlement work.
+
+This was a consistency-boundary mismatch, not evidence of a demonstrated account-takeover or stale-session exploit. It meant authentication/session validity and the subsequent financial source reads were not explicitly tied to the same D1 session contract. The fulfillment handler is now aligned: create the first-primary session first, then resolve the cookie-backed user through `currentUser(db)`, and use that same session for the order transition and referral settlement. The merchant-role check remains server-side; the settlement writer independently requires the authenticated actor ID to equal the fulfilled order's merchant ID.
+
+A source-contract regression was added to `tests/commerce-security.test.ts` asserting the order of first-primary session creation, `currentUser(db)`, and merchant authorization. This is a static source-level regression test; Bun was not executed in this review. The change does not alter reversal requester/approver/executor authority, and settlement merchant authorization must not be reused as reversal authorization.
+
+**Disposition:** source and regression-test edits committed to the working branch; exact-head CI and Bun execution remain pending. No reserve, reward, payout, refund, or other financial state was changed.
