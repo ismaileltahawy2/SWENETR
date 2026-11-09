@@ -5555,3 +5555,11 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Confirmed a future-migration legacy minor-only or TAHAWY-only fixture can be seeded after the current 0159 tail if its own context and cap guards pass. The TAHAWY-only no-claim case must not receive a new aggregation claim after 0119.
 - Confirmed the separate legacy claimed-TAHAWY-only case, if retained, must be seeded after 0075 and before 0119 so the existing claim is preserved as historical data; 0119 applies to new claim inserts and does not backfill or repair existing claims. This does not make the legacy source newly claimable.
 - Updated the fixture plan and architecture execution order with the exact seed-phase distinction. No test, runtime source, migration, schema, claim query, writer, financial record, payout, release, deployment, or merge changed. Static review only; no local Bun run is claimed.
+
+
+### Association held-liability disposition control review — 2026-11-09
+
+- Extended docs/ASSOCIATION-COHORT-PAIRING-HELD-LIABILITY-DESIGN.md with an append-only disposition-event contract for any future held-liability resolution.
+- Required exact liability/source linkage, arbitrary-precision outstanding-balance bounds, idempotent replay, database enforcement against concurrent over-disposition, authenticated server-derived actor identity, evidence references, and separate approval for owner-sensitive reclassification.
+- Kept release/reclassification authority, initiator/approver matrix, and automation policy explicitly unapproved. Held liabilities remain non-claimable until those decisions are approved.
+- Documentation only. No migration, schema, writer, endpoint, claim path, payout, reserve release, deployment, merge, or money movement changed. No local test execution is claimed.
