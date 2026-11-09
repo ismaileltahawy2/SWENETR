@@ -218,6 +218,33 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       "SELECT amount_tahawy FROM referral_tree_rewards WHERE id='legacy-referral-reward'",
     ).get()).toEqual({ amount_tahawy: "0" });
 
+    // Seed a separate legacy referral reserve before the migration tail so
+    // migration 0123 must preserve and expose its original held balance.
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status)
+      VALUES
+        ('legacy-reserve-order','legacy-referral-product','legacy-referral-beneficiary',
+         'Legacy reserve buyer','01000000001','Legacy reserve address',
+         1,100,100,100,'EGP','accepted')
+    `).run();
+    db.query(`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+         referral_tree_share_minor,transaction_referral_share_minor)
+      VALUES
+        ('legacy-reserve-allocation','legacy-reserve-order','legacy-reserve-key','EGP',
+         100,10,5,4,1,'commission-split-v2-50-20-20-10',2,2)
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason,status)
+      VALUES
+        ('legacy-referral-reserve','legacy-reserve-allocation','referral',4,'held_for_review','reserved')
+    `).run();
+
     // Carry this populated pre-tail database through every remaining migration.
     for (const name of migrationNames) {
       if (name > "0071_referral_tree_reward_tahawy.sql") applyMigration(db, name);
