@@ -54,6 +54,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       'commission-split-v2-50-20-20-10')
   `).run(allocationId, orderId, `precision-allocation:${sourceId}`, sourceCurrency);
 
+  db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
   db.query(`
     INSERT INTO referral_tree_rewards (
       id, allocation_id, order_id, beneficiary_user_id, child_user_id,
@@ -64,7 +65,6 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 
   // Match production lifecycle: persist allocation and source entitlement before fulfillment.
-  db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
 }
 
