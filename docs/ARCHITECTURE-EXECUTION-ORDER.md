@@ -849,3 +849,8 @@ The existing populated Association case in `tests/migration-historical-backfill.
 ### Association fulfillment writer gate — 2026-11-09
 
 Before any pairing schema or claim change, close the current writer's exact-readback gap. The Association fulfillment path conditionally inserts TAHAWY rewards but derives expected counts from in-memory candidates; final fulfillment validation checks the minor pool and component accruals, not the exact persisted TAHAWY cohort, TAHAWY rewards/remainder/surplus equality, or pair completeness. The all-zero TAHAWY floor also lacks an explicit allocation-level held destination row in this branch. Design the cohort freeze, per-row sentinels, exact final ID-set reconciliation, independent arbitrary-precision TAHAWY conservation, and same-batch rollback first. This is a static finding, not a runtime failure reproduction. Do not implement until schema/writer authorization.
+
+
+### Mandatory normal-path Association reconciliation — 2026-11-09
+
+The batch-recovery helper performs its readback only after `db.batch()` rejects; a resolved batch returns immediately. The caller verifies allocation and order transition changes, but not individual Association reward writes, the TAHAWY remainder write, or the conditional fulfillment-guard marker. The recovery predicate itself checks minor Association conservation and component accruals, not the TAHAWY pool or exact beneficiary/pair set. Thus the future Association exact-reconciliation gate must run after every resolved batch as well as after ambiguous acknowledgement, using the same full predicate. It must assert exact persisted beneficiary/reward/pair IDs and both denomination equations before fulfillment success is reported. No implementation authorized.
