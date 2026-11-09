@@ -6,7 +6,7 @@ import { buildReferralV3EnrollmentInsertPlan } from "./referral-v3-enrollment-wr
 import { buildReferralV3EvidenceSnapshotInsertPlan } from "./referral-v3-evidence-snapshot-writer";
 import {
   loadVerifiedReferralV3RoleAncestryPreflight,
-  type ReferralV3RoleAncestryReader,
+  type ReferralV3AncestryReader,
 } from "./referral-v3-role-ancestry-loader";
 import {
   loadReferralV3HorizontalMerchantPreflight,
@@ -25,14 +25,11 @@ import { buildReferralV3TerminalInvariantBatchGuard } from "./referral-v3-termin
 import type { RegistrationTreeRuleVersion } from "./registration-referral-weighting";
 import type { ReferralV3RoleAncestryResult } from "./referral-v3-role-ancestry-loader";
 
-type D1Statement = {
-  bind(...values: unknown[]): D1Statement;
-  all<T>(): Promise<{ results?: T[] }>;
+type D1Statement = ReturnType<ReferralV3AtomicFulfillmentPlanDb["prepare"]>;
+type AncestryStatement = ReturnType<ReferralV3AncestryReader["prepare"]>;
+type FulfillmentPlanDb = {
+  prepare(sql: string): D1Statement & AncestryStatement;
 };
-
-type FulfillmentPlanDb = ReferralV3AtomicFulfillmentPlanDb
-  & ReferralV3RoleAncestryReader
-  & { prepare(sql: string): D1Statement };
 
 export type ReferralV3FulfillmentPreflights = {
   merchantAncestry: ReferralV3RoleAncestryResult;
@@ -141,9 +138,6 @@ export async function buildReferralV3FulfillmentBatchPlan(
     const { merchantAncestry, customerAncestry, routePreflight } = preflights;
     if (!merchantAncestry.evidence.authoritativeComplete
       || !customerAncestry.evidence.authoritativeComplete
-      || merchantAncestry.evidence.state === "unverified"
-      || customerAncestry.evidence.state === "unverified"
-      || routePreflight.evidence.state === "unverified"
       || !routePreflight.evidence.authoritativeComplete) return null;
 
     const queryEvidenceId = `stockout-route-query:${input.orderId}:${input.allocationId}`;
