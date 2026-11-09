@@ -40,10 +40,25 @@ function createDatabaseBeforeChannelMigrations() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && !migrationNames.includes(name as typeof migrationNames[number]))
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name < migrationNames[0])
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
+  }
+  return db;
+}
+
+function createDatabaseAfterChannelMigrations() {
+  const db = createDatabaseBeforeChannelMigrations();
+  for (const file of migrationNames) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    applyTestMigration(db, file, sql);
+  }
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name > migrationNames[migrationNames.length - 1])
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    applyTestMigration(db, file, sql);
   }
   return db;
 }
@@ -610,7 +625,7 @@ async function sha256ForTest(value: string): Promise<string> {
 }
 
 test("V3 role-bound ancestry loader reads verified merchant and customer trees from the migrated database", async () => {
-  const db = createDatabaseBeforeChannelMigrations();
+  const db = createDatabaseAfterChannelMigrations();
   try {
     db.exec("PRAGMA foreign_keys = ON");
     const users = [
@@ -678,7 +693,7 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
 });
 
 test("V3 horizontal merchant preflight executes against SQLite and proves accepted-order route absence", async () => {
-  const db = createDatabaseBeforeChannelMigrations();
+  const db = createDatabaseAfterChannelMigrations();
   try {
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -789,7 +804,7 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
 });
 
 test("V3 horizontal merchant SQL reader executes against the migrated SQLite schema for a fulfilled no-route order", async () => {
-  const db = createDatabaseBeforeChannelMigrations();
+  const db = createDatabaseAfterChannelMigrations();
   try {
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -1205,7 +1220,7 @@ test("V3 horizontal merchant adapter rejects forged verified-absence counts at r
 
 
 test("V3 fulfillment preflight composes all three paths without producing settlement evidence", async () => {
-  const db = createDatabaseBeforeChannelMigrations();
+  const db = createDatabaseAfterChannelMigrations();
   try {
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
@@ -1259,7 +1274,7 @@ test("V3 fulfillment preflight composes all three paths without producing settle
 });
 
 test("V3 fulfillment preflight fails closed when the accepted order has no customer principal", async () => {
-  const db = createDatabaseBeforeChannelMigrations();
+  const db = createDatabaseAfterChannelMigrations();
   try {
     db.exec("PRAGMA foreign_keys = ON");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
