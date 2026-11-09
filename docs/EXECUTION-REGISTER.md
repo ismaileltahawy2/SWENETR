@@ -4669,3 +4669,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed TAHAWY context grouping currently uses currency + exponent only. The pure TAHAWY FX helper accepts digits without release IDs and has no production persistence caller identified in the inspected API module; exact fractional remainder handling remains mandatory if a future persistence path is approved.
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with exact bounded findings and limits.
 - Static source inspection/documentation only; no runtime or financial action and no tests in this subtask.
+
+
+## 2026-11-09 — reserve view and settlement audit schema classification
+
+- Verified `commission_referral_reserve_balances` in migration 0123 is a derived SQL view, not a base table; its precision context should be projected from the allocation join rather than stored independently.
+- Verified `commission_referral_settlement_audit_events` in migration 0143 is an append-only actor/action audit table with no monetary amount/currency, so it needs parent identity linkage rather than synthetic precision columns.
+- Corrected the reserve row in `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md` and recorded the exact object-type distinction.
+- Static migration review/documentation only; no schema/runtime/test/financial changes.
