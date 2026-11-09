@@ -5630,3 +5630,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [ ] **P0 hardening remains open:** add a migration-backed rejection test and a fail-closed database guard that preserves the existing exact-full-claim 0079 bridge and does not rewrite historical terminal rows. Keep this blocked until the approved actor/authorization and source-specific compensation controls can be enforced atomically; do not add a bypass or financial writer.
 - Evidence boundary: static inspection of the actual migration chain only in this checkpoint. No production row was updated; no payout, claim reversal, reserve release, migration execution against hosted D1, deployment or merge occurred.
 - Prior exact head `05ca3fa752eed43df7826212bb1ad86d6723b4f7` had CircleCI `ci/circleci: verify = success`; the documentation follow-up requires its own exact-head status check.
+
+
+
+## Referral Tree terminal-transition guard — implementation checkpoint (2026-11-09)
+
+- [x] Added migration `0160_fail_closed_referral_tree_terminal_transitions.sql` to block first updates of Referral Tree rewards to `cancelled`/`reversed` until reviewed compensation controls exist.
+- [x] Added migration-backed regression coverage for both terminal targets using the existing full ordered migration fixture; asserts source remains `held` and `PRAGMA foreign_key_check` is clean.
+- [ ] Await exact-head CircleCI verification; no local Bun execution is claimed.
+- Scope: no historical terminal row rewrite, no reserve/TAHAWY claim changes, no writer/payout/release, no hosted D1 migration, no merge or deploy.
