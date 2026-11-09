@@ -365,6 +365,19 @@ test("cashless V3 claim can be reversed only with exact compensating facts and t
     `).run();
     expect(db.query("SELECT compensates_entry_id FROM tahawy_aggregation_book_entries WHERE id='cashless-reversal'").get())
       .toEqual({compensates_entry_id:"claim-cashless-a"});
+
+    // The reversal does not reopen the immutable TAHAWY-only source or release
+    // its independent hold; doing so requires a separately reviewed workflow.
+    expect(()=>claim(db,{id:"claim-cashless-after-reversal",key:"claim:cashless:after-reversal"})).toThrow();
+    expect(db.query(
+      "SELECT status FROM commission_referral_v3_tahawy_holds WHERE id='referral-v3-tahawy-hold:allocation-a'",
+    ).get()).toEqual({status:"held"});
+    expect(db.query(
+      "SELECT entry_kind,COUNT(*) AS count FROM tahawy_aggregation_book_entries GROUP BY entry_kind ORDER BY entry_kind",
+    ).all()).toEqual([
+      {entry_kind:"claim",count:1},
+      {entry_kind:"reversal",count:1},
+    ]);
     expect(()=>db.query(`
       INSERT INTO tahawy_aggregation_book_entries(
         id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,
