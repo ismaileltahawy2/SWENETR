@@ -67,3 +67,17 @@ The exact pair/cohort schema and whether every historical source family is eligi
 The smallest safe fixture change is additive: retain the existing 0078 baseline; add a separate pre-new-migration legacy-divergence fixture; and add a distinct post-new-migration fresh-cohort/pair fixture only after the schema is approved. Do not retrofit the old baseline with fabricated pair rows, and do not create the migration or writer as part of this review.
 
 No runtime source, test, schema, migration, financial row, claim, payout, reserve release, deployment, or merge changed in this review.
+
+
+## 7. Exact current-migration seed-point audit — 2026-11-09
+
+The actual migration guards were re-read on the active branch, including 0039, 0075, 0079, 0119, 0157, 0158, and 0159. This narrows the fixture setup rules:
+
+- Migrations 0039 and 0157 are transition guards: 0039 blocks new minor-unit cancelled/reversed inserts and status transitions; 0157 blocks a new TAHAWY Association transition to reversed. Neither migration requires a counterpart row when a held Association reward is inserted.
+- Migration 0158 validates each newly inserted projection independently. The minor-unit row must independently match a fulfilled order/allocation/currency, active Association membership, beneficiary-owned active product, and verified canonical identity; the TAHAWY row additionally matches the allocation rule version. It does not JOIN the opposite reward table or require a paired row.
+- Migration 0159 replaces the exact TAHAWY pool-cap triggers. It does not introduce a cross-projection pairing requirement. Therefore, for a future migration appended after the current migration tail, a minor-only or TAHAWY-only historical fixture can be seeded after all current migrations (through 0159), provided each inserted row independently satisfies 0158 and the exact pool cap. Use separate allocations/orders and do not use terminal statuses.
+- Migration 0119 is a BEFORE INSERT guard for new aggregation claims. It requires a non-NULL source minor amount backed by an exact matching Association minor reward. It does not retroactively rewrite or validate already-persisted claims. Consequently, a TAHAWY-only row created after 0159 must have no newly created claim. If preservation of a pre-existing claim attached to a TAHAWY-only historical source is required, use a separate migration-tail fixture: create the TAHAWY source and claim after 0075 has installed source-owner/amount validation but before 0119 is applied, then apply the remaining tail and assert the exact existing claim survives. The historical claim must be recorded as legacy evidence, not treated as newly claimable under the current 0119 contract.
+- Migration 0075 validates Association claim ownership, source entitlement identity, TAHAWY amount, and currency; its Association branch does not require a minor reward. Migration 0119 adds the later exact minor projection requirement for new claims. Keep these two historical phases distinct in the test setup.
+- Migration 0079 protects reversal of a claimed Association TAHAWY source with a compensating aggregation-book reversal; 0157 independently blocks the new Association TAHAWY reversal transition pending paired controls. Neither authorizes generic partial reversal.
+
+This audit supports fixture construction only. It does not authorize adding the tests now, changing claim lookup, relaxing 0119, inferring pair identity, or changing any production source, migration, or financial behavior. No code or test was changed in this checkpoint.
