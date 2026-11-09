@@ -85,9 +85,9 @@ export async function buildReferralV3EvidenceSnapshotInsertPlan(
     orderId: evidence.orderId,
     merchantId: evidence.merchantId,
     customerId: evidence.customerId,
-    verticalMerchant: evidence.snapshot.evidence.vertical_merchant,
-    verticalCustomer: evidence.snapshot.evidence.vertical_customer,
-    horizontalMerchant: evidence.snapshot.evidence.horizontal_merchant,
+    verticalMerchant: evidence.snapshot.evidence.verticalMerchant,
+    verticalCustomer: evidence.snapshot.evidence.verticalCustomer,
+    horizontalMerchant: evidence.snapshot.evidence.horizontalMerchant,
   });
   if (validatedSnapshot.snapshotCanonicalMaterial !== evidence.snapshot.snapshotCanonicalMaterial
     || await digestReferralV3OrderEvidenceSnapshot(validatedSnapshot) !== evidence.snapshotDigest) return null;
