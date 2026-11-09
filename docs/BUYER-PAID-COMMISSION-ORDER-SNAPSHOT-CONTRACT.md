@@ -1,6 +1,6 @@
 # Buyer-Paid 2.50% Commission — Order Snapshot Contract
 
-**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. Exact-head CircleCI passes; production D1 upgrade/concurrency and payment collection remain unverified.  
+**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. The previously checked branch head reported CircleCI success; a subsequent test-source audit corrected migration-file enumeration and added canonical-product mutation coverage. Exact-head CI for that correction is pending. Production D1 upgrade/concurrency and payment collection remain unverified.  
 **Scope:** Ordinary completed sales only. Auction policy remains separately gated.
 
 ## 1. Governing policy
@@ -119,3 +119,8 @@ A focused review found that the original 0153 guard protected the newly added co
 - Legacy orders with `commission_snapshot_required=0` are deliberately outside this new trigger and remain subject to their separate manual-reconciliation controls.
 - Added `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` covering currency/basis mutation, coordinated gross/quantity/price mutation, product/merchant reassignment, referral attribution mutation, status transition, and foreign-key integrity.
 - Exact-head CI for the new migration/test commits is pending; do not treat the guard as verified until the branch head's configured CI completes.
+
+
+## Test-harness correction — 2026-11-09
+
+A post-CI source audit found that the new regression test's migration filename regular expression was over-escaped, so it would not enumerate the SQL migration set. The test now uses the correct digit/SQL filename matcher and explicitly attempts to mutate `canonical_product_id`. The earlier CircleCI success is not treated as validation of this corrected test. Await exact-head CI for the corrected test commit.
