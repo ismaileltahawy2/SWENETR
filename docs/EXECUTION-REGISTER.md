@@ -5212,3 +5212,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Specified append-only case, approval, state-event, and return records; current state and balances are derived projections, not mutable source facts.
 - [x] Bound approval to the existing configured owner identity guard; requester and approver must be distinct.
 - **Boundary:** design only. No code, migration, account balance, reserve, hold, wallet, payout, or issuance changed.
+
+
+### V3 compensation — positive return legs and cashless origin field (2026-11-09)
+
+- [x] Confirmed source-aware line rows may carry a positive amount for one instrument and zero for the other; compensation writes only positive return legs.
+- [x] Defined origin fields precisely: cash-backed cash uses source_mechanism_minor; cash-backed TAHAWY uses source_mechanism_tahawy; cashless TAHAWY uses source_mechanism with cash fixed at zero.
+- [x] Added cash-only/TAHAWY-only segment and cashless return cases to the acceptance matrix.
+- **Boundary:** documentation refinement only; no runtime financial behavior changed.
