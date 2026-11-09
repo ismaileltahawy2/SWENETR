@@ -152,7 +152,7 @@ A focused retry-identity review found that migration 0060 created a unique index
 The broader order-attribution audit confirmed that `referral_tree_rule_version` is separately frozen by migration `0161_registration_tree_weighting_version_snapshots.sql`. Added a direct mutation assertion to the same order-integrity regression, ensuring a committed order cannot be reinterpreted under a different vertical referral weighting algorithm. Test commit: `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; CircleCI `ci/circleci: verify` passed for that test commit and documentation head `3d1bce676d13d05434e6bb1939ff20f578f89ec9`.
 
 
-The migration-0183 regression was extended to cover both identity cases: changing a previously stored non-NULL key is rejected, and a legacy order with a NULL key cannot be assigned a new key after insertion; the NULL remains unchanged. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
+The migration-0183 regression was extended to cover both identity cases: changing a previously stored non-NULL key is rejected, and a legacy order with a NULL key cannot be assigned a new key after insertion; the NULL remains unchanged. Test commit `ea902366a4ef45895630e0389f597582df1b00e1` passed CircleCI; the later integrated Worker/D1 test and documentation head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402` also passed CircleCI. The newest documentation-only head is tracked separately.
 
 
 ## Corrupted-snapshot idempotent retry Worker regression — 2026-11-09
