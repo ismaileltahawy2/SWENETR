@@ -183,3 +183,16 @@ A direct review of the current branch test sources clarifies the migration evide
 Required next test-only work, after a safe representative legacy fixture is specified: build a populated pre-migration database with immutable order/allocation/reward/reserve/TAHAWY facts; apply the remaining migrations in canonical order; compare preserved values, identities, statuses and denomination fields; enumerate all final `sqlite_master` triggers (name, table, timing/event and SQL) and assert critical source-family guards are present. Include legacy rows with unknown precision and assert they remain explicitly unverified rather than inferred. Do not alter production schema or financial writers to make the fixture pass.
 
 **Evidence level:** static review of test source only. No Bun tests were executed and no complete-chain populated upgrade or trigger enumeration is claimed.
+
+
+### Referral Tree terminal-transition test-contract clarification — 2026-11-09
+
+A targeted read of the existing tests refines the earlier transition-gap finding:
+
+- `tests/tahawy-aggregation-context-integrity.test.ts` explicitly allows an unclaimed Referral Tree source to transition to `cancelled`, and separately allows a claimed source to transition to `cancelled` only after an exact TAHAWY book reversal. It also verifies that a terminal row cannot be reopened.
+- `tests/tahawy-claim-source-context.integration.test.ts` verifies the 0156 terminal-insert rejection for Referral Tree and the 0079 claimed-source reversal rejection, but its 0156 first-terminal UPDATE assertions cover Transaction Referral and component accrual—not Referral Tree.
+- The current test suite therefore appears to encode unclaimed Referral Tree cancellation as an intentional supported path, rather than an unconditional fail-closed transition. It does not equivalently characterize unclaimed `held → reversed` behavior.
+
+This means the issue is not accurately described as “all first-terminal transitions are unprotected and must be rejected.” The unresolved source-family contract is narrower: confirm whether unclaimed `cancelled` is an approved administrative lifecycle action; decide whether unclaimed `reversed` is permitted or must require reviewed compensation; define the actor/reason/evidence for each. Preserve the already-tested exact compensation requirement for claimed cancellation/reversal and the terminal immutability rule. Do not change the existing cancellation test or add a blanket trigger before the source-specific policy is explicitly settled.
+
+**Evidence:** static inspection of the complete relevant test sections and migration definitions. No Bun tests were executed in this pass.
