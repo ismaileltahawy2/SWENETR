@@ -79,8 +79,8 @@ const bridgePrototype = `
           AND state.carry = 0
         THEN 0
         ELSE (
-          CAST(COALESCE(NULLIF(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
-          + CAST(COALESCE(NULLIF(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+          CASE WHEN state.digit_pos > length(state.sum_text) THEN 0 ELSE CAST(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1) AS INTEGER) END
+          + CASE WHEN state.digit_pos > length(item.amount) THEN 0 ELSE CAST(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1) AS INTEGER) END
           + state.carry
         ) / 10
       END,
@@ -89,8 +89,8 @@ const bridgePrototype = `
           AND state.carry = 0
         THEN ''
         ELSE CAST((
-          CAST(COALESCE(NULLIF(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
-          + CAST(COALESCE(NULLIF(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+          CASE WHEN state.digit_pos > length(state.sum_text) THEN 0 ELSE CAST(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1) AS INTEGER) END
+          + CASE WHEN state.digit_pos > length(item.amount) THEN 0 ELSE CAST(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1) AS INTEGER) END
           + state.carry
         ) % 10 AS TEXT) || state.partial_text
       END
@@ -458,7 +458,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     insertPartial("partial-a", "claim-1", "600");
     insertPartial("partial-b", "claim-1", "399");
     expect(() => db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run())
-      .toThrow(/exact full compensation/);
+      .toThrow(/Association TAHAWY reversal requires paired minor-unit and TAHAWY reconciliation controls/);
     expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
       .toEqual({ status: "held" });
   });
@@ -611,11 +611,11 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
   test("partial compensation rejects a missing or non-held source entitlement", () => {
     insertClaim({ id: "missing-source-claim", sourceId: "missing-reward" });
     expect(() => insertPartial("missing-source-partial", "missing-source-claim", "1"))
-      .toThrow(/exact held source claim/);
+      .toThrow(/partial compensation requires exact held source beneficiary and financial context/);
 
     insertClaim({ id: "pending-source-claim", sourceId: "reward-pending" });
     expect(() => insertPartial("pending-source-partial", "pending-source-claim", "1"))
-      .toThrow(/exact held source claim/);
+      .toThrow(/partial compensation requires exact held source beneficiary and financial context/);
   });
 
   test("partial compensation cannot cross the claim's source family", () => {
@@ -625,7 +625,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       sourceId: "association-reward-1",
     });
     expect(() => insertPartial("wrong-family-partial", "wrong-family-claim", "1"))
-      .toThrow(/exact held source claim/);
+      .toThrow(/partial compensation requires exact held source beneficiary and financial context/);
   });
 
   test("partial compensation rejects a claim with a mismatched beneficiary", () => {
