@@ -619,3 +619,10 @@ Created `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` as a design-only contract. It sp
 ## 2026-11-08 — hosting gate for FX ingestion
 
 Current `app.manifest.json` provisions D1 only. The deploy path regenerates Wrangler config from platform metadata and ignores the root local-dev `wrangler.jsonc`; the isolated Worker test config has no scheduled trigger. No production Cron Trigger capability is present in the reviewed repository contract. Do not add a cron declaration and infer that it is deployed. Any schedule requires separately approved platform provisioning. FX ingestion remains design-only.
+
+
+### Currency tuple terminology and product-edit boundary clarification — 2026-11-09
+
+Use the canonical tuple names `currency_minor_digits` and `currency_definition_release_id` throughout this execution order. Any earlier `currency_definition_version` wording is superseded as a field-name proposal; it must not become a second persisted column.
+
+The product row stores the merchant's current listing tuple and can be changed prospectively by an authorized product edit. The order captures the exact tuple under the stock/price compare-and-swap and is the immutable historical snapshot. Existing orders and descendants never follow later product edits. A legacy product with unknown provenance cannot create a new precision-dependent order until a reviewed prospective edit/revalidation supplies a verified tuple. This preserves the owner-approved prospective-only product edit decision and avoids an incompatible product immutability trigger.
