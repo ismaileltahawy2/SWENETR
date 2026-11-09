@@ -1,8 +1,8 @@
 # Currency Precision — Writer Inventory (P0-A2)
 
 **Status:** IN PROGRESS — initial evidence inventory, not an exhaustive repository-wide proof  
-**Branch:** `fix/commission-reserve-terminal-states`  
-**Checkpoint:** 2026-10-27  
+**Branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104`  
+**Checkpoint:** 2026-11-09  
 **Purpose:** Identify financial writers and persisted precision context before designing a versioned currency registry. This document does not authorize conversion, payout, issuance, or settlement.
 
 ## Non-negotiable safeguards
@@ -3215,3 +3215,8 @@ Tests inspected are not executed tests. No Bun tests, migrations, code, or finan
 - The candidate ISO List One XML is byte-identical to the cited `unitsml/iso4217` mirror snapshot and can serve as an internal parser/schema fixture. This does not prove a SIX signature, direct official byte acquisition/latestness, or commercial reuse rights for the full dataset.
 - P0-A1 remains open pending legal/use review and a narrowly scoped owner-approved operational release proposal. No full-table vendoring, production seed, release minting/activation, currency enablement, migration or writer change is authorized.
 - The owner-approved listing lifecycle policy closes only that policy question; it does not close the source/legal gate, exhaustive repository inventory, schema compatibility, or P0-A2 through P0-A8 acceptance evidence.
+
+
+### Canonical release identity and inventory header reconciliation — 2026-11-09
+
+This inventory is maintained against `feat/partial-reversal-on-referral-settlement-stack-20261104`; older branch/checkpoint labels in the original header were stale and are superseded by the current header. The canonical persisted field is `currency_definition_release_id` (TAHAWY source context: `source_currency_definition_release_id`), not `currency_definition_version`. Earlier `*_version` occurrences describe historical draft vocabulary or synthetic test fixtures only; they are not authorization to create parallel columns. The pure partial-reversal validator's synthetic release/version argument must be aligned to the canonical immutable release identity before a production persistence contract is designed. `egp-v1` remains a placeholder in old design/test prose, not an existing or approved production registry release. No production row may be assigned it.
