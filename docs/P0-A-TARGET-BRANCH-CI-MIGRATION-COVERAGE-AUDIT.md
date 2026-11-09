@@ -155,3 +155,8 @@ PR #72 also introduces 0150 and 0152 filenames that are absent from the active b
 ### PR #72 live-head refresh — 2026-11-09
 
 PR #72 advanced again during this review. The latest observed head is `23eb216ab40384a82a720030a5f530615b178eb9`; CircleCI `ci/circleci: verify` is **pending** for that exact SHA. Its base remains `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4`, whose CircleCI status is **failure**. The earlier observed PR head `4b0eadd8e4f38b6160507a69b445f2ccb481309e` is historical and must not be treated as the current check. Migration collision and historical-0005 findings above remain applicable to the changed-file set at the time of this audit; re-run the filename/patch comparison if PR #72 changes its migration files again.
+
+
+### PR #72 latest green head — 2026-11-09
+
+The PR advanced again to exact head `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; CircleCI `ci/circleci: verify` now reports **success** for that exact SHA. Its base remains `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` with CircleCI **failure**. The PR remains Draft/open and still changes 91 files, including the same historical `0005` edit and seven 0153–0159 prefix collisions. A green head check does not resolve the base-branch failure, migration-history conflict, policy review, or merge-base risk. Keep it unmerged.
