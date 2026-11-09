@@ -5702,3 +5702,5 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added migration-chain tests with `recursive_triggers=OFF` covering referral-code ownership, ancestry child identity, route/chain/hop replacement attempts, and inventory of all 12 new triggers.
 - [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
 - Scope: no route selection change, entitlement creation, compensation, payout, hosted D1 migration, deployment, merge, or money movement.
+
+- [x] Extended 0166 to protect route-linked stockout notification audit rows; the regression tests replacement by a new ID using the same recipient/route/kind and asserts all 13 guards are installed.
