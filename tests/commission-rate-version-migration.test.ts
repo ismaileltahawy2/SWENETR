@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationFiles = readdirSync(migrationDir)
@@ -11,13 +12,9 @@ const migrationFiles = readdirSync(migrationDir)
 function createDatabaseBeforeRateRebuild() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of migrationFiles.filter((name) => ![
-    "0133_versioned_commission_rate_rebuild.sql",
-    "0134_commission_rate_restatement_preview.sql",
-    "0155_referral_channel_rule_version.sql",
-    "0156_commission_referral_channel_rule_version_immutable.sql",
-    "0157_new_allocations_require_current_referral_channel_rule.sql",
-  ].includes(name))) {
+  for (const file of migrationFiles.filter((name) =>
+    name < "0133_versioned_commission_rate_rebuild.sql"
+  )) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
       db.transaction(() => db.exec(sql))();
@@ -45,7 +42,7 @@ test("0133 rebuild preserves immutable 1% source facts and admits new 2.5% alloc
       .run("rate-legacy-reserve", "rate-legacy-allocation", "referral", 400, "held_for_review");
 
     const migration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
-    db.transaction(() => db.exec(migration))();
+    applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", migration);
 
     expect(db.query("SELECT gross_minor,commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE id='rate-legacy-allocation'").get())
       .toEqual({
@@ -95,7 +92,7 @@ test("0133 makes the commission rate snapshot immutable", () => {
   try {
     seedAcceptedOrder(db, "immutable");
     const migration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
-    db.transaction(() => db.exec(migration))();
+    applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", migration);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("rate-immutable-allocation", "rate-order-immutable", "rate-immutable-key", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10");
     expect(() => db.query("UPDATE commission_allocations SET commission_rate_rule_version='commission-rate-v1-100bp' WHERE id='rate-immutable-allocation'").run())
@@ -186,7 +183,7 @@ test("0133 preserves every populated child ledger and external schema dependency
       join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"),
       "utf8",
     );
-    db.transaction(() => db.exec(migration))();
+    applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", migration);
 
     expect(snapshotAllocationDependents(db)).toEqual(before);
     expect(db.query(
@@ -229,9 +226,11 @@ test("0133 transactional interruption leaves the pre-migration schema and financ
       join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"),
       "utf8",
     );
-    expect(() => db.transaction(() => db.exec(
+    expect(() => applyTestMigration(
+      db,
+      "0133_versioned_commission_rate_rebuild.sql",
       `${migration}\nINSERT INTO __intentional_migration_failure_injection__ (id) VALUES ('fail-after-rebuild');`,
-    ))()).toThrow();
+    )).toThrow();
 
     const allocationColumns = db.query(
       "PRAGMA table_info(commission_allocations)",
