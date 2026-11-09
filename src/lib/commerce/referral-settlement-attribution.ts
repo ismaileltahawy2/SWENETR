@@ -163,7 +163,7 @@ async function resolveMerchantAncestries(
     }
     ancestries.push({
       merchantId,
-      rootToLeafUserIds: [],
+      rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
       edgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
       ruleVersions: ancestry.ok ? ancestry.ruleVersions : [],
     });
