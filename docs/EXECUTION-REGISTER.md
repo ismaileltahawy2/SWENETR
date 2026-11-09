@@ -5475,3 +5475,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - PR #72 remains open and Draft; it is not merged.
 - Added two further migration-backed order permutations: short accumulated operand before longer incoming reward (exact-cap acceptance), and short accumulated reward before longer surplus (over-cap rejection with no inserted surplus row). Both are present in the test file at the verified head.
 - No production writer, trigger, schema, migration, payout, reserve release, deployment, merge, or money movement changed.
+
+
+### Association TAHAWY fulfillment source/destination trace — 2026-11-09
+
+- Re-traced `updateOrderStatus` after the migration-backed decimal tests passed. The full Association TAHAWY amount is persisted as the allocation component and a held `commission_component_accruals` snapshot; this is the source/component control, not a residual held destination and cannot be double-counted as one.
+- Confirmed the candidate cohort is queried from live eligibility before the batch, while each beneficiary TAHAWY insert re-checks eligibility independently. A conditional zero-row insert has no explicit per-beneficiary TAHAWY held row; the remainder insert is gated by the persisted reward count.
+- Confirmed the fulfillment sentinel and fulfilled-order replay readback validate the Association minor-unit pool and four component snapshots, but do not enforce the TAHAWY beneficiary + surplus + held conservation identity.
+- This is a static persistence-contract gap, not evidence of an observed discrepancy. The design contract was expanded with this exact source/destination distinction. No production source, schema, migration, ledger, payout, reserve release, deployment, or merge changed.
+- Exact-head CI status for the current documentation commit before this register append was success; PR #72 remains open Draft.
