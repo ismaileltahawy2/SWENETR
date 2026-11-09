@@ -672,3 +672,18 @@ A further trace of `executeFulfillmentBatchWithRecovery` and its caller at PR he
 This means the missing exact Association readback is not merely a post-commit acknowledgement issue: it is absent from the ordinary resolved-batch success path. The future contract must make the final readback/verification an explicit required gate before returning fulfillment success, and must check all expected statement outcomes or replace conditional writes with a batch design whose failure is guaranteed to abort. The same full predicate must be used for normal success and ambiguous-outcome recovery. Referral settlement recovery remains separate and must not be conflated with Association verification.
 
 Static review only; no runtime failure was reproduced and no source/schema/test changes were made.
+
+
+### Association TAHAWY held-destination semantics — 2026-11-09
+
+A schema and consumer trace at PR head `f7c5d4670807e25f5ce12592e8be4b2e9ace1566` resolves an important ambiguity in the all-zero/floor-remainder case:
+
+- `commission_component_accruals` is explicitly described by migration `0068_exact_tahawy_component_accrual_ledger.sql` as an exact, immutable accrual/audit ledger. Its `held` status is not itself an allocation-level destination account for the unallocated Association pool. Migration `0091_tahawy_component_accrual_settlement_fail_closed.sql` explicitly blocks eligible/payable/paid transitions pending a reviewed settlement workflow.
+- The fulfillment writer inserts one Association component accrual containing the full `association_share_tahawy`, but that is a component snapshot/audit fact; it does not prove the pool has been allocated among beneficiaries, held in a separately identified destination, or moved to an approved surplus ledger.
+- The writer inserts Association beneficiary rows only when the per-beneficiary floor amount is positive. It writes the fractional TAHAWY remainder to `budget_surplus_tahawy_entries` only when `associationRemainderTahawy > 0` **and** `expectedTahawyRewardCount > 0`.
+- Consequently, where the eligible cohort is empty, or where the positive TAHAWY pool is smaller than the cohort size so every floor reward is zero, the Association component accrual remains as an audit snapshot but no positive beneficiary row and no TAHAWY remainder/surplus row is created. This is not a verified held-destination representation.
+- The existing TAHAWY aggregate-cap triggers in migrations `0118`/`0159` enforce an upper bound on reward plus surplus entries. They do not require exact equality with the allocation pool, do not establish a held destination for an unallocated remainder, and do not prove the exact beneficiary cohort.
+
+This confirms the previous all-zero destination gap. The future atomic protocol needs an explicit, immutable held/remainder destination record with a defined owner/liability classification, independent of the component accrual audit snapshot, and exact conservation across positive beneficiary awards + remainder/held destination + any separately authorized surplus. No inference that the current `held` component-accrual status is that destination is permitted.
+
+Static schema/code review only; no live ledger impact or runtime reproduction is claimed. No source/schema/test changes were made.
