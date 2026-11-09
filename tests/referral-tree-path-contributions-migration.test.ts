@@ -493,3 +493,29 @@ test("0163 rejects replacement of referral settlement and reserve reclassificati
     db.close();
   }
 });
+
+
+test("0164 rejects replacement of the aggregate Referral Tree reward source row", () => {
+  const db = fixture();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    expect(() => db.query(`INSERT OR REPLACE INTO referral_tree_rewards
+      SELECT 'aggregate-reward-replacement',allocation_id,order_id,beneficiary_user_id,
+        child_user_id,depth_from_root,amount_minor,currency,rule_version,
+        ancestry_snapshot,attribution_evidence,status,created_at,amount_tahawy
+      FROM referral_tree_rewards WHERE id='path-aggregate-reward'`).run())
+      .toThrow(/Referral Tree reward identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO referral_tree_rewards
+      SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+        amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,
+        status,created_at,amount_tahawy
+      FROM referral_tree_rewards WHERE id='path-aggregate-reward'`).run())
+      .toThrow(/Referral Tree reward identities cannot be replaced/);
+
+    expect(db.query("SELECT id,amount_minor,status FROM referral_tree_rewards WHERE id='path-aggregate-reward'").get())
+      .toEqual({ id: "path-aggregate-reward", amount_minor: 200, status: "held" });
+  } finally {
+    db.close();
+  }
+});
