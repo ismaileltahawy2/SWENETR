@@ -63,8 +63,8 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       'test-ancestry', 'test-attribution', 'held', ?)
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 
-  // Match the production lifecycle: create as accepted, seed the allocation and
-  // source reward, then transition to fulfilled before any aggregation claim.
+  // Match production lifecycle: persist allocation and source entitlement before fulfillment.
+  db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
 }
 
