@@ -2758,3 +2758,25 @@ A second bounded pass inspected `tests/order-placement-stock-claim.test.ts`, `te
 - `referral-settlement-snapshot.test.ts` tests ancestry/route attribution serialization, not a monetary currency snapshot. Do not add precision to this non-monetary snapshot unless a concrete amount-bearing contract is introduced.
 
 **Updated test coverage conclusion:** the repository has substantial SQLite migration-chain tests and selected SQLite-backed writer adapters, but no observed test currently proves the end-to-end product → order → allocation → descendant currency-definition release tuple, nor its D1 trigger/readback parity. The exact fixture list above is a migration acceptance-test backlog, not evidence that production data has already been migrated.
+
+
+## 2026-11-09 — TAHAWY claims, Association rewards and reserve-settlement fixture audit
+
+Inspected `tests/tahawy-aggregation-book.test.ts`, `tests/tahawy-claim-source-context.integration.test.ts`, `tests/tahawy-partial-compensation-legacy-bridge.test.ts`, `tests/commission-reserve-terminal-states.test.ts`, `tests/referral-reserve-reclassification-migration.test.ts`, `tests/referral-settlement-attribution-sqlite.test.ts`, `tests/referral-settlement-sql.test.ts`, `tests/referral-settlement-tahawy.test.ts`, and `tests/transaction-referral-target-migration.test.ts`.
+
+- The TAHAWY aggregation-book and source-context integration tests apply actual migration SQL and seed claim entries with `source_currency` + `source_minor_digits`. The claim/source guards compare the current source tuple, but the schema and fixtures have no currency-definition release ID. Both Referral Tree and Association TAHAWY source cases are represented; the Association minor/TAHAWY rows are paired in fixtures by allocation/order/merchant context, but no durable explicit pair identifier or exact minor amount snapshot is established by this test coverage.
+- `tahawy-partial-compensation-legacy-bridge.test.ts` explicitly checks that legacy reward tables do not have `minor_digits` columns. This is an important anti-drift assertion: do not add guessed digits directly to legacy reward rows. Extend the source/parent contract with an authoritative tuple instead. Its test-only partial bridge must remain clearly separated from production migration behavior.
+- `commission-reserve-terminal-states.test.ts` applies the migration chain and exercises real reserve, allocation, FX conversion and settlement constraints. Reserve rows are inserted using `allocation_id` and no duplicated currency/digits; settlement headers carry currency and triggers validate against allocation/order. Future precision tests should preserve this inheritance model and add the immutable release to the authoritative parent linkage, not invent a reserve currency column.
+- `referral-reserve-reclassification-migration.test.ts` tests the derived `commission_referral_reserve_balances` view and rejects mismatched settlement currency/order/allocation. The view remains derived and must not become a second independent precision-bearing ledger.
+- `referral-settlement-attribution-sqlite.test.ts` tests verified route/ancestry attribution and reserve-linked settlement using real migrations; it verifies currency and allocation context but not precision release identity. `referral-settlement-sql.test.ts` asserts bulk insert column contracts for financial reclassification rows; update its expected contract only when the migration introduces the authoritative release fields.
+- `referral-settlement-tahawy.test.ts` is plan/helper-level and does not itself prove persistence provenance. `transaction-referral-target-migration.test.ts` covers target semantics rather than currency provenance.
+
+### New required acceptance cases
+
+1. A TAHAWY claim for an Association or Referral Tree entitlement must copy the exact source allocation's currency definition release; mismatch or unknown release must fail closed.
+2. A claim and its reversal with identical currency/exponent but different release IDs must be rejected; same-release exact replay remains idempotent.
+3. Association minor and TAHAWY compensation must be paired to the same allocation/source identity with exact snapshot equality and independent cumulative caps; no implicit pair may be inferred from approximate merchant/order coincidence.
+4. Reserve balance view must derive its release tuple from allocation joins; reserve reclassification and settlement rows must match the allocation tuple, while amount-free audit evidence remains amount-free.
+5. Legacy rows lacking release provenance remain explicitly unknown; no current-runtime fallback or synthetic `minor_digits` column on legacy reward tables.
+
+**Disposition:** static source inspection and documentation only. No tests run or changed, no migrations or production writers changed, and no financial state modified.
