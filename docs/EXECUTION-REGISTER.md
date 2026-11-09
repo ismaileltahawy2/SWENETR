@@ -4916,3 +4916,10 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Reconfirmed that `egp-v1` is a placeholder only; no production registry release is provisioned or activated. The product writer remains EGP-only with literal exponent 2 and no source-time release provenance.
 - GitHub readback confirmed both document updates. Exact-head CircleCI `ci/circleci: verify` is **success** for `b326acc668e712cc1779d133ea82cfd5b66da413` only. This is documentation-head CI, not proof of runtime currency-provenance behavior.
 - No application code, migration, schema, fixture, financial state, payout, deployment or merge changed. P0-A1 legal/source evidence and the coordinated P0-A2–A8 schema/writer/read-model implementation gates remain open.
+
+
+### P0-A partial-reversal precision vocabulary cross-check — 2026-11-09
+
+- Static inspection found the pure partial-reversal validator and its unit tests use `currencyDefinitionVersion` with synthetic `egp-v1` / `egp-v2` values; the disposable SQLite prototype uses `currency_definition_version` in a hand-written schema. These are not production registry records or migration evidence.
+- Canonical future persisted identity remains `currency_definition_release_id` (TAHAWY source context: `source_currency_definition_release_id`). Do not add a parallel `*_version` database field. A bounded pure-helper/test terminology alignment is a follow-up candidate; the prototype remains isolated until actual full-chain migration coverage supersedes it.
+- No helper, test, migration, production writer or financial state changed; no Bun tests were run. P0-A remains in static/design evidence closure, not implementation.
