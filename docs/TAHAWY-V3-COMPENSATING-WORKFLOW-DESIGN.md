@@ -101,6 +101,11 @@ The V3 source-aware line contract records distinct original mechanisms for minor
 
 A cross-mechanism transfer does not rewrite the origin of either instrument. Acceptance tests must include a transferred line where the cash and/or TAHAWY effective mechanism differs from its original mechanism and prove that each return reaches the original mechanism pool.
 
+
+### 4.7 Persisted source-aware line identity
+
+The source-attribution helper independently projects the cash and TAHAWY origin segments, pairs those segments, and can persist multiple rows for one semantic beneficiary/subpath when their original source origins differ. Each persisted row has its own deterministic identity and idempotency key. Compensation is therefore keyed to the exact persisted settlement-line ID, not a beneficiary/subpath aggregate. Return each instrument using the source origin stored on that exact row; do not recombine sibling rows or derive origin from the effective mechanism.
+
 ## 5. Acceptance tests required before implementation
 
 - Cash-backed and cashless cases separately, with exact source-specific destination identity.
