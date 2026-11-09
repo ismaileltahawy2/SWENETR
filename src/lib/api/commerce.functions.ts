@@ -742,11 +742,11 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   orderId: z.string().trim().min(1).max(120),
   rateSnapshotId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
-  const user = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
   if (!user || user.role !== "merchant") {
     return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر مخوّل." };
   }
-  const db = requireDb();
   // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
   const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
     .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;status:string}>();
@@ -995,11 +995,12 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
  * issue SWENETR, transfer funds, or settle a live-currency conversion.
  */
 export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   if (!actor) {
     return { ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." };
   }
-  const rows = await requireDb().prepare(
+  const rows = await db.prepare(
     "SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits FROM tahawy_aggregation_book_entries WHERE account_user_id=? ORDER BY created_at,id"
   ).bind(actor.id).all<{
     entry_kind:"claim"|"reversal";
@@ -1054,7 +1055,8 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor) {
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
     }
@@ -1066,7 +1068,6 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "اختيار التحويل إلى المحفظة النقدية يتطلب سجل قرار مستقلًا عند بلوغ العتبة؛ لم يُسجل أي اختيار أو تحويل." };
     }
 
-    const db = requireDb();
     const existing = await db.prepare(
       "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
     ).bind(data.idempotencyKey).first<{
