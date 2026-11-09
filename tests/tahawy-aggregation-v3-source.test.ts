@@ -53,11 +53,19 @@ function database(applyReserveGuards = true) {
     CREATE TABLE commission_referral_v3_settlement_lines (
       id TEXT PRIMARY KEY, settlement_id TEXT, recipient_id TEXT,
       disposition TEXT, subpath TEXT, amount_tahawy TEXT, amount_minor INTEGER,
-      source_mechanism_tahawy TEXT
+      source_mechanism_minor TEXT, source_mechanism_tahawy TEXT
+    );
+    CREATE TABLE commission_referral_v3_tahawy_only_settlements (
+      id TEXT PRIMARY KEY, hold_id TEXT, enrollment_id TEXT, evidence_snapshot_id TEXT,
+      allocation_id TEXT, order_id TEXT, policy_version TEXT, currency TEXT, status TEXT
+    );
+    CREATE TABLE commission_referral_v3_tahawy_only_settlement_lines (
+      id TEXT PRIMARY KEY, settlement_id TEXT, source_mechanism TEXT, recipient_id TEXT,
+      disposition TEXT, amount_tahawy TEXT
     );
   `);
   db.exec(readFileSync(aggregationMigration, "utf8"));
-  db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b')").run();
+  db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b'),('owner-user')").run();
   // Historical claims must survive the table rebuild unchanged.
   db.query(`
     INSERT INTO tahawy_aggregation_book_entries (
@@ -94,6 +102,7 @@ function database(applyReserveGuards = true) {
     db.exec(readFileSync(reserveLockMigration, "utf8"));
     db.exec(readFileSync(reversalTimestampMigration, "utf8"));
     db.exec(readFileSync(new URL("../migrations/0179_tahawy_claim_requires_independent_hold.sql", import.meta.url).pathname, "utf8"));
+    db.exec(readFileSync(new URL("../migrations/0184_tahawy_aggregation_compensation_return_ledger.sql", import.meta.url).pathname, "utf8"));
   }
   return db;
 }
@@ -172,11 +181,11 @@ function seedV3Source(db: Database, overrides: {
   `).run(values.currency, values.settlementStatus, verticalTahawy, horizontalTahawy, holdId);
   db.query(`
     INSERT INTO commission_referral_v3_settlement_lines(
-      id,settlement_id,recipient_id,disposition,subpath,amount_tahawy,amount_minor,source_mechanism_tahawy
-    ) VALUES ('v3-line-horizontal-a','settlement-v3',?,?,?,?,?,?)
+      id,settlement_id,recipient_id,disposition,subpath,amount_tahawy,amount_minor,source_mechanism_minor,source_mechanism_tahawy
+    ) VALUES ('v3-line-horizontal-a','settlement-v3',?,?,?,?,?,?,?)
   `).run(
     values.recipientId, values.disposition, values.subpath, values.amountTahawy,
-    values.amountMinor, tahawySourceMechanism,
+    values.amountMinor, tahawySourceMechanism, tahawySourceMechanism,
   );
 }
 
