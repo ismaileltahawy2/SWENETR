@@ -85,3 +85,26 @@ Additional static inspection of the actual checked-in migrations on this branch:
 6. Add regression coverage for offset-equivalent gold timestamps, malformed/capture-before-effective timestamps, sub-millisecond rejection, exact FX retry vs changed-release conflict, gold source/target release mismatch, TAHAWY source release mismatch, and settlement rejection at application + database boundaries.
 
 **Disposition:** migration-source review only. No migration, writer, test, snapshot, conversion, TAHAWY claim, registry release, or financial state changed. No Bun tests were run.
+
+## 2026-11-09 — TAHAWY source-claim and terminal-state migration cross-check
+
+Static inspection of the actual migration filenames and test sources corrected the expected sequence: migrations 0075–0078 are source-owner, Association pool-context, active-source, and aggregate-pool guards; 0080 is `0080_tahawy_source_terminal_states_immutable.sql`; 0152 is `0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql`; 0156 and 0157 are the fail-closed terminal and paired Association controls; 0159 is the exact decimal pool-sum correction.
+
+### Confirmed guard chain
+
+- 0075 requires a claim to match an existing source entitlement, exact beneficiary/account, TAHAWY amount, source currency, and (for Referral Tree) source minor amount.
+- 0077 rejects cancelled/reversed source rows for new claims. 0117 requires the source order to be fulfilled. 0119 requires exact source minor amount and currency. 0152 replaces 0116's permissive held-source predicate with exact source-family + beneficiary + `status='held'`.
+- 0116 reserves a claimed source against legacy eligible/payable/paid release. 0079 requires an exact compensating TAHAWY book reversal before a claimed Referral Tree cancellation/reversal or claimed Association reversal. 0080 prevents reopening Referral Tree cancelled/reversed and Association reversed rows.
+- Association TAHAWY has two projections. 0038 makes the minor-unit Association reward terminal status immutable; 0157 blocks every new first transition of the TAHAWY Association projection to reversed until paired minor-unit + TAHAWY controls exist. Existing historical divergence is intentionally preserved, not backfilled.
+- 0156 blocks direct terminal inserts for Referral Tree and Transaction Referral, direct reversed Association TAHAWY and component-accrual inserts, and first unreviewed terminal updates for Transaction Referral and component accrual. Its comment explicitly preserves the claim-scoped 0079 Referral/Association contract.
+- 0159 replaces the TAHAWY Association arbitrary-precision pool guard and adds the matching Budget Surplus pool guard, summing both projections as canonical decimal strings without SQLite INTEGER/REAL aggregation.
+
+### Remaining Referral Tree first-terminal transition gap
+
+The checked-in 0156 guard blocks direct terminal inserts for Referral Tree, but does not block an unclaimed held Referral Tree row's first update to `cancelled` or `reversed`. Migration 0079 only requires compensation when a matching TAHAWY claim exists; 0080 prevents reopening after a row is already terminal. The integration test `tests/tahawy-claim-source-context.integration.test.ts` checks 0156's Referral Tree terminal insert and tests first terminal updates for Transaction Referral/component accrual, but does not assert the equivalent Referral Tree first-update rejection. Existing `tests/tahawy-aggregation-context-integrity.test.ts` intentionally exercises unclaimed cancellation and claimed cancellation/compensation. This is a known, bounded source-family policy gap, not evidence that a blanket trigger should be added.
+
+Required next decision/design: define permitted Referral Tree first-terminal transitions for unclaimed sources, including actor authorization, reason/evidence, and whether cancellation differs from reversal. Then add full-chain SQLite regressions for held→cancelled and held→reversed with and without claims, exact compensation, unchanged row on rejection, and compatibility with 0079/0080/0152/0156. Do not add a blanket trigger before that source-family policy is approved.
+
+### Verification boundary
+
+The test sources use full numeric-order migration application in `tahawy-aggregation-book.test.ts` and focused real-migration subsets in `tahawy-claim-source-context.integration.test.ts`; Association pool tests cover exact sum, over-cap, large decimal values, and Budget Surplus remainder. These are test definitions only: no Bun command was executed in this review.
