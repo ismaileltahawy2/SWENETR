@@ -2640,6 +2640,14 @@ INSERT INTO orders (
     || cashlessClaimReplay.okValue?.v?.entryId !== cashlessClaim.okValue?.v?.entryId) {
     throw new Error("Cashless TAHAWY-only claim replay was not idempotent: HTTP " + cashlessClaimReplay.response.status + " " + cashlessClaimReplay.body.slice(0, 1200));
   }
+  const cashlessDifferentKeyClaim = await postServerFunction(
+    aggregationChoiceId,
+    { ...cashlessAggregationPayload, idempotencyKey: "rpc:aggregation:v3-cashless-competing-key" },
+    { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
+  );
+  if (cashlessDifferentKeyClaim.response.status >= 500 || cashlessDifferentKeyClaim.okValue?.s !== 3) {
+    throw new Error("A second key claimed an already-claimed cashless source: " + cashlessDifferentKeyClaim.body.slice(0, 1200));
+  }
   const cashlessCrossAccount = await postServerFunction(
     aggregationChoiceId,
     { ...cashlessAggregationPayload, idempotencyKey: "rpc:aggregation:v3-cashless-cross-account" },
