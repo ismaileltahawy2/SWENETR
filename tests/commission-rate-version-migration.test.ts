@@ -130,9 +130,11 @@ function snapshotAllocationDependents(db: Database) {
     if (allocationColumns.length === 0) continue;
 
     const predicate = allocationColumns.map((column) => `${quoteSqlIdentifier(column)} = ?`).join(" OR ");
-    const rows = db.query(`SELECT * FROM ${table} WHERE ${predicate} ORDER BY rowid`)
-      .all("rate-legacy-allocation", "rate-legacy-allocation") as unknown[];
-    dependentRows[name] = rows;
+    const rows = db.query(`SELECT * FROM ${table} WHERE ${predicate}`)
+      .all(...allocationColumns.map(() => "rate-legacy-allocation")) as unknown[];
+    dependentRows[name] = rows.sort((left, right) =>
+      JSON.stringify(left).localeCompare(JSON.stringify(right)),
+    );
   }
 
   const externalTriggers = db.query(
