@@ -432,3 +432,61 @@ test("0161 rejects INSERT OR REPLACE against immutable Referral Tree path identi
     db.close();
   }
 });
+
+
+test("0163 rejects replacement of referral settlement and reserve reclassification ledger facts", () => {
+  const db = fixture();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+
+    expect(() => db.query(`INSERT OR REPLACE INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+       destination_id,amount_minor,currency,idempotency_key,created_at)
+      SELECT 'path-tree-reclass-replacement',settlement_id,allocation_id,reserve_id,
+             component_key,destination_kind,destination_id,amount_minor,currency,
+             idempotency_key,created_at
+      FROM commission_reserve_reclassifications WHERE id='path-tree-reclass'`).run())
+      .toThrow(/reclassification identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+       destination_id,amount_minor,currency,idempotency_key,created_at)
+      SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+             destination_id,amount_minor+1,currency,idempotency_key,created_at
+      FROM commission_reserve_reclassifications WHERE id='path-tree-reclass'`).run())
+      .toThrow(/reclassification identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,
+       attribution_snapshot,status,created_at,committed_at)
+      SELECT 'path-settlement-replacement',allocation_id,order_id,reserve_id,
+             idempotency_key,currency,attribution_snapshot,status,created_at,committed_at
+      FROM commission_referral_settlements WHERE id='path-settlement'`).run())
+      .toThrow(/settlement identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,
+       attribution_snapshot,status,created_at,committed_at)
+      SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,
+             attribution_snapshot,status,created_at,committed_at
+      FROM commission_referral_settlements WHERE id='path-settlement'`).run())
+      .toThrow(/settlement identities cannot be replaced/);
+
+    expect(db.query(
+      "SELECT id,amount_minor,idempotency_key FROM commission_reserve_reclassifications WHERE id='path-tree-reclass'",
+    ).get()).toEqual({
+      id: "path-tree-reclass",
+      amount_minor: 200,
+      idempotency_key: "path-tree-reclass-key",
+    });
+    expect(db.query(
+      "SELECT id,status,idempotency_key FROM commission_referral_settlements WHERE allocation_id='path-allocation'",
+    ).get()).toEqual({
+      id: "path-settlement",
+      status: "preparing",
+      idempotency_key: "path-settlement-key",
+    });
+  } finally {
+    db.close();
+  }
+});
