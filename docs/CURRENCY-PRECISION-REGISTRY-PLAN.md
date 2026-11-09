@@ -219,3 +219,19 @@ CLDR may be pinned separately for localized display names/symbols and cash displ
 ### Additional precision roots: gold-reference quotes
 
 The currency registry release must also be referenced by `gold_reference_price_snapshots`: those rows persist a currency and `minor_digits`, and `gold_reference_conversions` links source/target quote snapshots. Both legs must retain the exact source-time currency-definition release; quote effective time, gold purity, quote scale and currency exponent are separate dimensions. Same-currency identity and millisecond timestamp protections remain intact. No production gold FX caller was found in the reviewed modules; no gold settlement is authorized.
+
+
+## Owner decision proposal — superseded currency release and existing listings (2026-11-09)
+
+**Not approved yet; do not implement as policy until the owner confirms.**
+
+Recommended behavior separates four scopes:
+
+1. **New product creation / prospective product edit:** only the currently activated release for the product-transaction purpose may be selected. A product edit changes the tuple for future orders only.
+2. **Already verified listing pinned to a prior release:** it may continue accepting new orders using its exact pinned release while that release remains valid for existing-listing transactions. Activating a newer release must not silently invalidate the listing or rewrite it. A separate owner-controlled suspension event may block new orders against that old release if a source correction, legal restriction or risk event requires it.
+3. **Legacy listing with unknown release provenance:** it remains readable, but cannot create a new precision-dependent order until an authorized prospective edit/revalidation binds it to a reviewed release. Do not infer an EGP release from the code alone.
+4. **Historical orders and descendants:** always retain their original tuple for display, audit, compensation and exact replay, even after the release is superseded or suspended for new orders.
+
+This recommendation avoids a global `active_release_id` check that would accidentally invalidate existing listings and is consistent with the prospective-only price/currency rule. It does not approve additional transaction currencies, automatic revalidation, backfill, or registry activation.
+
+**Owner confirmation required before the release-eligibility trigger/API contract is finalized.**
