@@ -27,7 +27,7 @@ test("transaction referral target is nullable and normalized route-role evidence
     expect(target?.notnull).toBe(0);
 
     const objects = db.query(
-      "SELECT type,name FROM sqlite_schema WHERE name IN (?,?,?,?)",
+      "SELECT type,name FROM sqlite_schema WHERE name IN (?,?,?,?,?)",
     ).all(
       "transaction_referral_reward_route_participants",
       "trg_transaction_referral_route_participants_immutable",
