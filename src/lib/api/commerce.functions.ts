@@ -451,7 +451,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.commission_snapshot_required,o.commission_policy_version,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.currency,o.referral_code,o.customer_user_id,COALESCE((SELECT s.starting_route_id FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id),(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS journey_id,(SELECT s.idempotency_key FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id) AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;commission_snapshot_required:number;commission_policy_version:string|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;journey_id:string|null;journey_session_key:string|null;has_created_event:number}>();
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.unit_price_minor,o.total_minor,o.commission_basis_minor,o.commission_snapshot_required,o.commission_policy_version,o.commission_transaction_kind,o.commission_rate_rule_version,o.commission_rate_basis_points,o.commission_payer_rule_version,o.commission_payer,o.commission_split_rule_version,o.commission_total_minor,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.seller_net_minor,o.currency,o.referral_code,o.customer_user_id,COALESCE((SELECT s.starting_route_id FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id),(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_journey_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS journey_id,(SELECT s.idempotency_key FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id) AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;unit_price_minor:number;total_minor:number;commission_basis_minor:number;commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;stockout_journey_id:string|null;journey_id:string|null;journey_session_key:string|null;has_created_event:number}>();
   if (prior) {
     const sameRequest = matchesOrderPlacementRequest(prior, {
       productId: data.productId,
@@ -469,6 +469,26 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب أو رحلة ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
     }
     if (!prior.merchant_id || prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    if (prior.commission_snapshot_required === 1 && !hasValidBuyerPaidCommissionOrderSnapshot({
+      unitPriceMinor: prior.unit_price_minor,
+      quantity: prior.quantity,
+      currency: prior.currency,
+      totalMinor: prior.total_minor,
+      commissionBasisMinor: prior.commission_basis_minor,
+      commissionSnapshotRequired: prior.commission_snapshot_required,
+      commissionPolicyVersion: prior.commission_policy_version,
+      commissionTransactionKind: prior.commission_transaction_kind,
+      commissionRateRuleVersion: prior.commission_rate_rule_version,
+      commissionRateBasisPoints: prior.commission_rate_basis_points,
+      commissionPayerRuleVersion: prior.commission_payer_rule_version,
+      commissionPayer: prior.commission_payer,
+      commissionSplitRuleVersion: prior.commission_split_rule_version,
+      commissionTotalMinor: prior.commission_total_minor,
+      buyerCommissionMinor: prior.buyer_commission_minor,
+      sellerCommissionMinor: prior.seller_commission_minor,
+      buyerPayableTotalMinor: prior.buyer_payable_total_minor,
+      sellerNetMinor: prior.seller_net_minor,
+    })) return { ok: false as const, message: "تعذر إثبات لقطة العمولة الأصلية للطلب السابق؛ أوقفنا إعادة التأكيد دون إعادة حساب العمولة أو إنشاء طلب جديد." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
