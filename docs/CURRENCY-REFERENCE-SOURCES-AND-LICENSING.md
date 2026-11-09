@@ -65,3 +65,37 @@ New operational records must pin the registry release and the matching currency/
 This research does not authorize foreign-currency commerce, FX conversion, product-display quotes, commission changes, wallet credits, TAHAWY issuance, settlement, payout, historical backfills, or production deployment.
 
 No application code, schema, historical record, balance, or production data was changed as part of this source review.
+
+
+## 2026-11-09 source pinning and retrieval checkpoint
+
+The official SIX standards page was inspected directly. It identifies SIX as the ISO 4217 Maintenance Agency, says its currency-code lists are available online free of charge, and exposes the following exact current-list artifacts:
+
+- List One XML: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- List One XLS: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xlsx
+- SIX standards landing page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+
+The XML endpoint was confirmed from the official page but the current research connector could not retrieve its `application/xml` response. Therefore no SIX artifact bytes, SHA-256 digest, or complete machine comparison are claimed in this checkpoint. The XML URL is the intended upstream input; it must be downloaded and hashed in a capable build/research environment before generating a canonical comparison artifact.
+
+CLDR 49 is now a published stable release dated 2026-10-22 (not merely a development snapshot). Pin the immutable Git tag `release-49`, not `main`:
+- Release index: https://cldr.unicode.org/index/downloads
+- Pinned source file: https://github.com/unicode-org/cldr/blob/release-49/common/supplemental/supplementalData.xml
+- Pinned source raw file: https://raw.githubusercontent.com/unicode-org/cldr/release-49/common/supplemental/supplementalData.xml
+- CLDR 49 release announcement: https://blog.unicode.org/2026/10/unicode-cldr-49-released.html
+- Unicode terms: https://www.unicode.org/copyright.html
+
+The CLDR source has both ordinary fraction metadata (`digits`, `rounding`) and optional cash-specific metadata (`cashDigits`, `cashRounding`). These are different concepts. SWENETR's accounting precision comparison must compare the SIX ISO minor-unit field only with CLDR's ordinary `digits`; cash rounding must be reported in a separate column and must never be substituted for accounting minor-unit precision.
+
+The earlier inventory records 15 differences between SIX List One and CLDR 49: AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP, and YER. This is a discrepancy lead from the prior inventory, not a newly reproduced result in this checkpoint. Before it is treated as a verified release comparison, regenerate it from the exact SIX XML artifact and the pinned CLDR 49 tag, record both SHA-256 digests, and test every code including default/fallback handling.
+
+### Retrieval and implementation status
+
+- Official SIX List One XML and XLS links identified: yes.
+- CLDR release 49 pinned by stable tag: yes.
+- CLDR license and specification references identified: yes.
+- SIX artifact retrieved and hashed in this environment: no (XML content type was not supported by the current retrieval path).
+- Full deterministic comparison generated from both pinned artifacts: no.
+- Currency registry, migration, or financial writer changed: no.
+- EGP-only financial guards: unchanged.
+
+Do not fabricate a source digest, label the 15-code discrepancy list as freshly reproduced, or enable a registry release until the exact SIX artifact is available and the comparison is reproducible.
