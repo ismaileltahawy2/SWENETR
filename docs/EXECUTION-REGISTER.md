@@ -5171,3 +5171,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Reviewed `tests/migration-historical-backfill.test.ts`: its historical fixtures stop at 0005, 0064 and 0071; they do not supply the missing post-full-chain Referral Tree terminal-transition matrix.
 - Added the exact missing test cases and evidence boundary to `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md`: no-claim held→cancelled/reversed, claimed source without exact compensation, unchanged readback, terminal immutability, and terminal-insert rejection.
 - This is a regression-coverage gap, not proof that migration 0156's guard is absent. Static review only; no Bun execution, no schema change, no writer, no financial transition.
+
+
+### Referral Tree first-terminal transition policy gap clarified — 2026-11-09
+
+- Cross-checked the complete trigger SQL in migrations 0066, 0079, 0080 and 0156.
+- Actual behavior: 0066 blocks payout states; 0079 blocks first transition to cancelled/reversed only for a claimed source without its exact compensation; 0080 blocks reopening after terminal; 0156 blocks terminal INSERT but adds no Referral Tree first-terminal UPDATE guard.
+- Consequently, an unclaimed held Referral Tree row is not protected by these migrations from its first cancelled/reversed transition. The prior test-gap note is corrected: do not write a test expecting rejection until the owner-approved source lifecycle policy and corresponding migration are decided.
+- Next technical step: characterization tests for current behavior, then a separately approved policy/migration gate. Static SQL review only; no Bun execution, no schema change, no financial mutation.
