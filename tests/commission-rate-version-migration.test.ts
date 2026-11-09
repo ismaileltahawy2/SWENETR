@@ -197,3 +197,64 @@ test("0133 preserves every populated child ledger and external schema dependency
     db.close();
   }
 });
+
+test("0133 transactional interruption leaves the pre-migration schema and financial rows intact", () => {
+  const db = createDatabaseBeforeRateRebuild();
+  try {
+    seedAcceptedOrder(db, "interrupted");
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "rate-interrupted-allocation",
+      "rate-order-interrupted",
+      "rate-interrupted-key",
+      "EGP",
+      100_000,
+      1_000,
+      500,
+      400,
+      100,
+    );
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "rate-interrupted-reserve",
+      "rate-interrupted-allocation",
+      "referral",
+      400,
+      "held_for_review",
+    );
+
+    const migration = readFileSync(
+      join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"),
+      "utf8",
+    );
+    expect(() => db.transaction(() => db.exec(
+      `${migration}\nINSERT INTO __intentional_migration_failure_injection__ (id) VALUES ('fail-after-rebuild');`,
+    ))()).toThrow();
+
+    const allocationColumns = db.query(
+      "PRAGMA table_info(commission_allocations)",
+    ).all() as Array<{ name: string }>;
+    expect(allocationColumns.some((column) => column.name === "commission_rate_rule_version")).toBe(false);
+    expect(db.query(
+      "SELECT id,gross_minor,commission_minor FROM commission_allocations WHERE id='rate-interrupted-allocation'",
+    ).get()).toEqual({
+      id: "rate-interrupted-allocation",
+      gross_minor: 100_000,
+      commission_minor: 1_000,
+    });
+    expect(db.query(
+      "SELECT id,allocation_id,bucket_key,amount_minor,reason FROM commission_reserves WHERE id='rate-interrupted-reserve'",
+    ).get()).toEqual({
+      id: "rate-interrupted-reserve",
+      allocation_id: "rate-interrupted-allocation",
+      bucket_key: "referral",
+      amount_minor: 400,
+      reason: "held_for_review",
+    });
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
