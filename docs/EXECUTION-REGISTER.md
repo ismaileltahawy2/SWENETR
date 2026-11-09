@@ -5538,3 +5538,11 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Migration 0075 verifies Association TAHAWY source ownership/amount/currency without requiring a minor row. Migration 0119 later requires a non-NULL source amount proven by a matching `association_pool_rewards` row; the application claim resolver also INNER JOINs that row.
 - Recorded a design-only alternative: explicit `'0'` may be accepted only with immutable exact cohort/pair proof of the TAHAWY source and zero-minor disposition; positive minor claims still require the exact positive minor reward. Database trigger and application resolver must change coherently after review.
 - NULL is not a shortcut, and no zero-value reward row, trigger, claim query, schema, or production source was changed.
+
+
+### Legacy Association one-sided-row migration-tail audit — 2026-11-09
+
+- Reviewed 0039, 0157, and 0158: these are fail-closed transition/insert guards, not historical repair or pair inference.
+- Reviewed 0119: a new Association TAHAWY aggregation claim requires an exact matching minor-unit reward. A TAHAWY-only legacy reward cannot be newly claimed under this contract; an existing historical claim, if present, must be preserved.
+- Existing 0078 fixture covers a populated dual projection and claim, not one-sided legacy projections. The design now specifies separate minor-only and TAHAWY-only historical preservation fixtures, including a pre-existing claim case only where the migration order permits it.
+- No synthetic counterpart, inferred pair, backfill, claim repair, status rewrite, schema/writer change, payout, or release was made.
