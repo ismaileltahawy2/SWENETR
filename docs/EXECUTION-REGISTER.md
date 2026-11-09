@@ -4750,3 +4750,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Inspected `REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md`: its actual built-Worker RPC evidence covers stockout/order/fulfillment and idempotency flows, not currency provenance end-to-end.
 - Added the staged Worker/D1 acceptance suite to the currency writer inventory: product→order CAS/replay, allocation descendants, direct-SQL mismatch triggers, reserve-view derivation, TAHAWY/settlement only where production writers exist, FX/gold source-target tuple checks, legacy unknown preservation, and exact local-D1/CircleCI SHA evidence.
 - Clarified that helper tests, SQLite migration/writer tests, local D1 migration smoke tests and built-Worker HTTP/RPC tests are distinct evidence layers. No test was executed or changed; no database or financial state was mutated.
+
+
+### TAHAWY claim handler exact source-chain check
+
+- Re-read `recordMyTahawyAggregationChoice` at the current PR head. Referral claims join reward→order but not allocation; Association claims pair the minor reward on order/allocation/merchant/currency but do not read the allocation's authoritative precision source.
+- The handler obtains `source_minor_digits` from runtime `getCurrencyMinorDigits(source.currency)` at claim time. This cannot prove the source-time definition and must not be used for legacy sources with unknown precision.
+- Claim replay/concurrent retry checks validate actor/route/source identity and return stored amount/currency/digits, but cannot compare an immutable release tuple that is absent from the query/schema.
+- Required future correction is source-allocation resolution and exact release tuple propagation into claim, retry/readback and reversal equality; unknown source provenance must fail closed. No implementation or financial state changed.
