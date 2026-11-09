@@ -5147,3 +5147,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Confirmed `getCurrencyMinorDigits` uses runtime Intl/ICU, including when the TAHAWY claim is recorded. This is not historical currency-release evidence.
 - Extended `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md` with the migration-boundary findings and pre-migration owner decisions.
 - Static source/schema review only. No code/migration changes, no Bun tests, no populated legacy fixture run, no hosted D1 inspection, and no financial movement.
+
+
+### Full-chain migration and trigger-inventory evidence boundary — 2026-11-09
+
+- Reviewed `tests/schema.test.ts`: all numbered migrations are applied in lexical order to a fresh in-memory database; selected trigger contracts are asserted, but no populated legacy full-upgrade fixture or exhaustive final `sqlite_master` trigger inventory is present.
+- Reviewed `tests/migration-historical-backfill.test.ts`: populated historical fixtures cover migrations 0005, 0064 and 0071 only. They do not carry a populated legacy financial dataset through the complete migration tail.
+- Updated `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md` with this precise boundary and a test-only acceptance plan. Clean-install migration harness exists; populated full-chain upgrade and complete trigger inventory remain OPEN.
+- Static source review only. No Bun tests executed, no migration/schema/writer changes, no currency registry activation, no historical backfill, and no financial movement.
