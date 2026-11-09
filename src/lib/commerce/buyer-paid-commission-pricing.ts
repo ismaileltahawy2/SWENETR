@@ -78,6 +78,7 @@ export function calculateBuyerPaidCommissionOrderPrice(
 export type PersistedBuyerPaidCommissionOrderSnapshot = {
   unitPriceMinor: number;
   quantity: number;
+  currency: string;
   totalMinor: number;
   commissionBasisMinor: number;
   commissionSnapshotRequired: number;
@@ -110,7 +111,8 @@ export function hasValidBuyerPaidCommissionOrderSnapshot(
       snapshot.unitPriceMinor,
       snapshot.quantity,
     );
-    return snapshot.totalMinor === expected.grossSaleMinor
+    return snapshot.currency === "EGP"
+      && snapshot.totalMinor === expected.grossSaleMinor
       && snapshot.commissionBasisMinor === expected.grossSaleMinor
       && snapshot.commissionPolicyVersion === expected.commissionPolicyVersion
       && snapshot.commissionTransactionKind === expected.commissionTransactionKind
