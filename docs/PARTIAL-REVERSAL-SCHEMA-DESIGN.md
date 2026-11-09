@@ -1279,3 +1279,14 @@ The prototype demonstrates that a claimed Referral Tree reward can remain held t
 Critically, the Association test deliberately keeps the real 0157 paired-projection freeze active. Even after the Association TAHAWY claim's partial rows sum to its exact full amount, the Association TAHAWY reward remains held because no paired minor-unit/TAHAWY compensation writer exists. This is affirmative evidence that the bridge does not complete Association reversal and must not be described as doing so.
 
 The prototype still omits authenticated actor/capability authorization, immutable currency-definition release provenance from the real source reward, production API/readback integration, and a production migration. Its SQLite fixtures do not add missing production columns or prove hosted D1 concurrency/performance. Its results are test-design evidence only and do not authorize rollout.
+
+
+### Additional schema-level limits confirmed in the accrual and surplus ledgers
+
+The migration 0068 schema makes component accrual identity unique by `(allocation_id, component_key)` and by `idempotency_key`; the accrual's amount, currency, component, allocation/order links, and rule version are immutable. Its insert trigger requires exact equality with the corresponding allocation snapshot. These controls establish one original component snapshot per allocation, not a sequence of partial compensation facts.
+
+The same migration makes Budget Surplus TAHAWY entries unique by `(allocation_id, component_key, reason)` and idempotency key, immutable, non-deletable, and currency-matched to the allocation. It does not itself bind the surplus amount to an explicit remaining-unearned balance, a specific beneficiary reversal, or a source-family compensation case. The fulfillment writer supplies a separate conservation check for the current Association remainder path, but that path-specific writer check must not be generalized into a database-wide surplus reversal contract.
+
+This distinction matters for retries and future corrections: the current unique key prevents a second entry with the same allocation/component/reason, but it does not define how a reviewed correction is paired to a prior surplus entry, how an actor is authorized, or how the corrected destination is conserved. A correction design must define its own append-only correction identity and exact before/after balance proof; it must not update or delete the original surplus row.
+
+The component accrual schema also has no beneficiary identifier, actor identifier, authorization snapshot, case/reason evidence, immutable currency-definition release identifier, or paired minor-unit entitlement reference. Those omissions are expected for an allocation-level component snapshot, but they make it unsuitable as a standalone partial-reversal source. The source of any beneficiary reversal must be a more specific immutable reward record with its own complete provenance.
