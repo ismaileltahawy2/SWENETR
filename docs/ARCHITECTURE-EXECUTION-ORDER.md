@@ -914,7 +914,7 @@ Phase 3 follow-up: migration 0060's unique partial index prevents duplicate live
 The order's `referral_tree_rule_version` is independently frozen by migration 0161. Extended the order integrity regression to attempt a v1→v2 rewrite and require the database guard to reject it. Test commit `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; CircleCI passed for that test commit and documentation head `3d1bce676d13d05434e6bb1939ff20f578f89ec9`. This is regression coverage for the existing rule snapshot; it does not change the weighting algorithm or historical rows.
 
 
-The 0183 regression also verifies that a legacy NULL `idempotency_key` stays NULL and cannot be initialized after insertion. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
+The 0183 regression also verifies that a legacy NULL `idempotency_key` stays NULL and cannot be initialized after insertion. Test commit `ea902366a4ef45895630e0389f597582df1b00e1` passed CircleCI; the later integrated Worker/D1 regression and documentation head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402` also passed.
 
 
 ### Corrupted buyer snapshot retry through local Worker RPC — 2026-11-09
