@@ -42,6 +42,22 @@ for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   }
 done
 
+# Also reject stale/orphaned ledger rows. Presence-only checks above would miss a
+# deleted or renamed migration that remains recorded in d1_migrations.
+EXPECTED_MIGRATIONS="$(for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
+  test -f "$MIGRATION_FILE" || continue
+  MIGRATION_NAME="${MIGRATION_FILE##*/}"
+  printf '%s\\n' "${MIGRATION_NAME%.sql}"
+done | LC_ALL=C sort)"
+ACTUAL_MIGRATIONS="$(printf '%s\\n' "$MIGRATION_LEDGER" |
+  grep -Eo '[0-9]+_[A-Za-z0-9_-]+' |
+  LC_ALL=C sort -u || true)"
+if [[ "$ACTUAL_MIGRATIONS" != "$EXPECTED_MIGRATIONS" ]]; then
+  echo "D1 migration ledger does not exactly match checked-in migration filenames." >&2
+  diff -u <(printf '%s\\n' "$EXPECTED_MIGRATIONS") <(printf '%s\\n' "$ACTUAL_MIGRATIONS") || true
+  exit 1
+fi
+
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
 ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor','referral_tree_rule_version');")"
