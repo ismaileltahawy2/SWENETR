@@ -5599,3 +5599,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - Recorded that the existing reclassification ledger and original reserve/reward terminal statuses must not be repurposed for partial reversal. A future Referral Reserve compensation ledger must remain source-linked and preserve the separately approved segregated exception-liability classification; settled Referral Tree and Transaction Referral remain distinct designs.
 - Added two pure-validator regression tests: exact full reversal returns zero remaining balance, and any subsequent positive reversal is rejected against the exhausted source.
 - Test code and documentation only. No production writer/schema/API, source transition, payout, reserve release, deployment, merge, or money movement changed. Tests have not yet been run locally.
+
+
+### Synthetic reserve reversal prototype boundary — 2026-11-09
+
+- Compared `tests/commission-reserve-partial-reversal-sqlite-prototype.test.ts` with production migrations 0005, 0033, 0082, 0122, and 0123.
+- Confirmed the prototype invents source consumption/pending and currency precision/release columns plus a partial-reversal table/triggers that do not exist in production. It does not run the production settlement writer, production reclassification triggers, authenticated Worker boundary, or D1 first-primary readback.
+- Classified it as disposable SQL design evidence only, not production integration proof. Source-time currency-definition provenance remains absent from the current reserve schema.
+- Documentation only; no migration, runtime writer, endpoint, financial status, payout, reserve release, deployment, or merge changed.
