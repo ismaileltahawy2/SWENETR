@@ -4866,3 +4866,8 @@ Read-only inspection of Library `list-one(1).xml` v1: 47,491 bytes, publication 
 ### Source chain strengthened by byte-level mirror match — 2026-11-09
 
 User-supplied List One XML bytes produce Git blob SHA-1 `1b8df1bec436592b955286d4e39c72518be9e444`, identical to `unitsml/iso4217:main/raw/list-one.xml`. The mirror fetch script references SIX's official List One XML download URL. This corroborates source lineage, but no direct SIX download/signature/latestness proof or full dataset reuse licence was obtained. Internal parser/test fixture use only; production release remains gated.
+
+
+### TAHAWY aggregation and FX writer release-ID test gap — 2026-11-09
+
+Static review confirms TAHAWY grouping currently keys only currency code + minor digits. FX writer tests cover concurrency/idempotency/lost acknowledgements/int64/runtime precision and settlement fail-closed, but do not cover source/target currency-definition release IDs or changed-release replay conflicts. Add release-aware grouping and retry tests after registry schema design; no tests executed.
