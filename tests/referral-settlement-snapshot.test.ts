@@ -183,6 +183,7 @@ test("rejects duplicate, whitespace, and malformed identities", () => {
 
 test("rejects role evidence that is incomplete, duplicated, or inconsistent with summary arrays", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeIds: [],
     routeParticipants: [],
     merchantAncestries: [{
       merchantId: "merchant-c",
