@@ -75,7 +75,7 @@ The official SIX standards page was inspected directly. It identifies SIX as the
 - List One XLS: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xlsx
 - SIX standards landing page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
 
-The XML endpoint was confirmed from the official page but the current research connector could not retrieve its `application/xml` response. Therefore no SIX artifact bytes, SHA-256 digest, or complete machine comparison are claimed in this checkpoint. The XML URL is the intended upstream input; it must be downloaded and hashed in a capable build/research environment before generating a canonical comparison artifact.
+The XML endpoint was confirmed from the official page. At the time this checkpoint was first written, the retrieval connector could not read its `application/xml` response. That limitation was subsequently resolved when the user supplied the exact SIX List One XML file directly; see the later uploaded-artifact section below for its publication date, byte count, SHA-256, and reproduced 15-code comparison. The full all-currency comparison remains pending.
 
 CLDR 49 is now a published stable release dated 2026-10-22 (not merely a development snapshot). Pin the immutable Git tag `release-49`, not `main`:
 - Release index: https://cldr.unicode.org/index/downloads
@@ -86,19 +86,19 @@ CLDR 49 is now a published stable release dated 2026-10-22 (not merely a develop
 
 The CLDR source has both ordinary fraction metadata (`digits`, `rounding`) and optional cash-specific metadata (`cashDigits`, `cashRounding`). These are different concepts. SWENETR's accounting precision comparison must compare the SIX ISO minor-unit field only with CLDR's ordinary `digits`; cash rounding must be reported in a separate column and must never be substituted for accounting minor-unit precision.
 
-The earlier inventory records 15 differences between SIX List One and CLDR 49: AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP, and YER. This is a discrepancy lead from the prior inventory, not a newly reproduced result in this checkpoint. Before it is treated as a verified release comparison, regenerate it from the exact SIX XML artifact and the pinned CLDR 49 tag, record both SHA-256 digests, and test every code including default/fallback handling.
+The earlier 15-code discrepancy list was subsequently reproduced against the user-supplied SIX XML artifact and pinned CLDR 49 source. See the later uploaded-artifact section for the exact values and evidence boundary. This remains a targeted discrepancy sample, not an exhaustive all-currency release comparison.
 
 ### Retrieval and implementation status
 
 - Official SIX List One XML and XLS links identified: yes.
 - CLDR release 49 pinned by stable tag: yes.
 - CLDR license and specification references identified: yes.
-- SIX artifact retrieved and hashed in this environment: no (XML content type was not supported by the current retrieval path).
+- SIX artifact retrieved and hashed in this environment: yes, subsequently supplied by the user; see the uploaded-artifact section below.
 - Full deterministic comparison generated from both pinned artifacts: no.
 - Currency registry, migration, or financial writer changed: no.
 - EGP-only financial guards: unchanged.
 
-Do not fabricate a source digest, label the 15-code discrepancy list as freshly reproduced, or enable a registry release until the exact SIX artifact is available and the comparison is reproducible.
+Do not fabricate a source digest or enable a registry release until the full comparison and required review gates are complete.
 
 
 ## 2026-11-09 uploaded SIX artifact: verified discrepancy sample
