@@ -170,3 +170,17 @@ The project owner approved the role separation recorded in `docs/OWNER-APPROVED-
 
 **What remains blocked:** production reversal persistence/writers and all source-family-specific gates. This policy does not override migrations 0072/0079/0080/0156/0157, does not close P0-A currency precision provenance, and does not prove full-schema Referral Tree terminal guards. No runtime, schema, migration, test, source state, payout, reserve release, or money movement is authorized by the policy approval alone.
 
+
+
+### Authorization policy reconciliation — 2026-11-09
+
+The owner-approved generic reversal role separation is no longer an open question. The canonical policy in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md` permits an associated merchant/transaction participant to request with evidence, reserves approval/rejection to the project owner or delegated financial approver, limits execution to the accounting agent after approval, and assigns independent review to the audit agent. Self-approval/execution/audit conflicts are prohibited.
+
+This approval does **not** define the Referral Tree-specific authorization predicates needed to remediate the unclaimed first-terminal transition. Still required before a production trigger/writer:
+- exact relationship that qualifies a merchant/participant to request cancellation or reversal of a particular aggregate reward;
+- distinct, allowed reason/evidence categories for `cancelled` versus `reversed`, including the lifecycle point at which each is valid;
+- whether an unclaimed `held` reward can ever be reversed, or only cancelled, and what source/destination evidence is required;
+- immutable linkage from request and owner decision to the reward, order/allocation, path-contribution children, reserve reclassification and any resulting compensation;
+- server-derived requester/approver/executor identities and capability-policy version, with independent audit readback.
+
+Do not infer these source-family rules from the generic role table, existing settlement actor checks, or the legacy TAHAWY claim path. Until they are defined, keep the transition fail-closed in any new writer and do not add a generic status-update escape hatch. This is a design clarification only; no status semantics or permissions are changed here.
