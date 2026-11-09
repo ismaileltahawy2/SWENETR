@@ -3280,3 +3280,19 @@ This improves evidence beyond selected checkpoint-only fixtures, but it is not e
 The historical migration-tail fixture now creates a new held Referral Tree entitlement and exact aggregation claim after applying the full migration tail. It checks the 0117 fulfilled-order requirement, 0152 exact held-beneficiary requirement, 0079 compensation-before-source-cancellation rule, 0080 terminal non-reopening, and 0072 exact immutable claim/reversal equality. A deliberately mismatched reversal amount is rejected; the exact reversal permits first cancellation. Claim/reversal source amount, currency and recorded digits are asserted unchanged.
 
 This verifies the current stored claim contract, not source-time precision provenance. The test explicitly does not upgrade claim-time `source_minor_digits` into a verified source-order currency definition; no release ID exists in the current claim schema. It also does not prove server authorization, API retry replay, D1 concurrency, or payout. Local Bun was not run. CircleCI exact-head verification passed for commit `891f68b5721c0a93a64dba670001b0f218058d86`; this does not establish hosted D1 concurrency or source-time currency provenance.
+
+
+### SIX List One XML artifact integrity and content inspection — 2026-11-09
+
+The previously uploaded Library artifact `list-one(1).xml` was materialized and parsed as raw bytes. The XML parser accepted the document; root metadata is `ISO_4217 Pblshd="2026-09-17"`. The exact uploaded file is 47,491 bytes with SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+
+Deterministic parse results:
+- 280 `CcyNtry` records; 277 rows with an alphabetic currency/fund code; 178 distinct alphabetic codes; 10 rows explicitly marked `CcyNm IsFund="true"`.
+- Three rows have no currency code and state “No universal currency”; they are not currency definitions.
+- Minor-unit values across coded rows: 224 rows at 2, 7 at 3, 31 at 0, 2 at 4, and 13 at `N.A.`. `N.A.` must remain distinct from zero.
+- EGP appears once: Egypt / Egyptian Pound / alphabetic `EGP` / numeric `818` / minor unit `2` / not marked as a fund.
+- Repeated alphabetic codes across multiple country/territory rows are present and expected; the operational registry must normalize by code while retaining source row/issuing-entity evidence rather than treating each repeated country row as a distinct currency.
+
+SIX's public data-standards page identifies List One XML as its current currency-and-funds list and describes SIX as the ISO 4217 Maintenance Agency; the official XML endpoint is `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`. The direct endpoint could not be retrieved in this environment for byte-for-byte comparison (the web reader rejected XML content type and the direct download attempt failed). Therefore the hash is an integrity fingerprint of the uploaded artifact, **not** an independently verified SIX-origin checksum or signature. The published date and structure match the SIX List One snapshot independently indexed as 2026-09-17 / 280 entries, but provenance still requires retaining the download capture context and independently verifying the official response bytes when accessible.
+
+This closes the file-format, parseability, metadata, EGP row, and content-inventory inspection only. It does **not** approve commercial reuse, registry seeding, an EGP release, currency expansion, activation, FX provisioning, or any product/order/claim writer. SIX commercial-use terms and the internal release approval gates remain open. No source artifact was edited and no production data/schema/runtime behavior changed.
