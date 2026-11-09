@@ -5657,3 +5657,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added a migration-backed regression that disables recursive triggers, isolates the identity guard from source attribution, tests both new-ID/path-identity and same-ID replacement attempts, and verifies the original row remains unchanged.
 - [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
 - Scope: no route attribution change, compensation writer, reward status transition, payout, reserve release, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Referral settlement/reclassification ledger REPLACE guard — 2026-11-09
+
+- [x] Confirmed `commission_referral_settlements` and `commission_reserve_reclassifications` are append-only facts whose no-delete triggers can be bypassed by SQLite `INSERT OR REPLACE` when recursive triggers are disabled.
+- [x] Added migration `0163_referral_settlement_ledger_no_replace.sql` with canonical identity guards for settlement headers and reserve reclassification destinations.
+- [x] Added migration-backed tests with recursive triggers disabled, exercising new-ID and same-ID replacement attempts for both ledgers and asserting original facts remain unchanged.
+- [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
+- Scope: no reserve reclassification execution, compensation writer, payout, reserve release, hosted D1 migration, deployment, merge, or money movement.
