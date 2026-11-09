@@ -170,3 +170,16 @@ The migration review confirms there is no existing persisted currency-definition
 **Boundary conclusion:** currency-code shape, supported-code membership, precision, FX quote identity, and historical denomination release are five separate facts. The current schema validates some of the first four in different places but has no immutable project-owned currency release identity. A future release design must not conflate the FX snapshot with the denomination release, or treat a runtime ICU lookup as historical evidence.
 
 **No migration is justified yet.** Before implementation, obtain an owner-approved supported-currency catalogue and release governance; define a stable release ID and effective-time semantics; specify how EGP historical rows are evidenced; define explicit unknown/unverifiable status for legacy rows without source evidence; and define exact source-to-order-to-allocation-to-reserve descendant joins. The first migration should only follow a populated legacy-upgrade fixture that proves historical rows are preserved and unknown rows are not silently assigned a current precision.
+
+
+### Migration harness and historical-fixture boundary — 2026-11-09
+
+A direct review of the current branch test sources clarifies the migration evidence boundary:
+
+- `tests/schema.test.ts` constructs a fresh in-memory SQLite database and applies every numbered migration in lexical filename order in `beforeEach`. It verifies unique filenames/order and selected schema/trigger contracts. It does not seed a populated pre-migration financial database, enumerate and snapshot every installed trigger, or assert a complete trigger inventory after the final migration.
+- `tests/migration-historical-backfill.test.ts` contains three bounded historical fixtures: Association membership backfill at 0005, legacy commission allocation compatibility at 0064, and legacy Referral Tree TAHAWY-field compatibility at 0071. It does not exercise a populated legacy database through the complete migration tail to the current schema.
+- Therefore, the repository has clean-install full-chain test infrastructure and selected historical backfill regressions, but not yet a full populated-upgrade fixture or exhaustive post-migration trigger inventory. These are separate acceptance requirements and must not be represented as already satisfied.
+
+Required next test-only work, after a safe representative legacy fixture is specified: build a populated pre-migration database with immutable order/allocation/reward/reserve/TAHAWY facts; apply the remaining migrations in canonical order; compare preserved values, identities, statuses and denomination fields; enumerate all final `sqlite_master` triggers (name, table, timing/event and SQL) and assert critical source-family guards are present. Include legacy rows with unknown precision and assert they remain explicitly unverified rather than inferred. Do not alter production schema or financial writers to make the fixture pass.
+
+**Evidence level:** static review of test source only. No Bun tests were executed and no complete-chain populated upgrade or trigger enumeration is claimed.
