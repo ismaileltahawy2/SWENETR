@@ -28,18 +28,20 @@ function fixture(includeCustomerPath = true) {
   insertUser(db, "beneficiary", "merchant");
   insertUser(db, "customer-user", "customer");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)")
-    .run("path-product", "subject-merchant", "Path ledger fixture", 10000, "EGP", 1, "active");
+    .run("path-product", "subject-merchant", "Path ledger fixture", 40000, "EGP", 1, "active");
   db.query(`INSERT INTO orders
     (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,customer_user_id)
     VALUES ('path-order','path-product','subject-merchant','Customer','01000000000',
-            'Fixture address',1,10000,10000,10000,'EGP','accepted',?)`).run(includeCustomerPath ? 'customer-user' : null);
+            'Fixture address',1,40000,40000,40000,'EGP','accepted',?)`).run(includeCustomerPath ? 'customer-user' : null);
   db.query(`INSERT INTO commission_allocations
     (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
      project_share_minor,referral_share_minor,association_pool_minor,
-     referral_tree_share_minor,transaction_referral_share_minor,rule_version)
+     referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+     commission_rate_basis_points,commission_rate_version)
     VALUES ('path-allocation','path-order','path-allocation-key','EGP',
-            10000,100,50,40,10,20,20,'commission-split-v2-50-20-20-10')`).run();
+            40000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10',
+            250,'commission-rate-v2-250bp')`).run();
   db.query("UPDATE orders SET status='fulfilled' WHERE id='path-order'").run();
   db.query(`INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
     VALUES ('path-reserve','path-allocation','referral',400,'held_for_review')`).run();
