@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { CUSTOMER_DISPLAY_CURRENCY_CODES } from "../src/lib/commerce/customer-display-currency";
 
@@ -14,7 +15,7 @@ function migratedDatabase() {
     .sort();
   for (const file of migrations) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
   return db;
 }
