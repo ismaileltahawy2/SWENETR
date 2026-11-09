@@ -156,3 +156,19 @@ The missing direct regression matrix is therefore still open:
 This is a test-coverage gap, not evidence that the production trigger is absent. The migration 0156 comment says it preserves the existing claim-scoped 0079 contract; actual trigger behavior must be established with the focused matrix above. No blanket trigger or policy change is justified from this finding alone.
 
 **Evidence level:** static source review only. No Bun test execution or DB runtime reproduction was performed in this pass.
+
+
+## Correction: Referral Tree first-terminal transition behavior — 2026-11-09
+
+The preceding regression-gap section must not be read as evidence that an unclaimed Referral Tree terminal transition is currently rejected. A direct cross-check of migrations 0066, 0079, 0080 and 0156 establishes the narrower actual contract:
+
+- 0066 blocks eligible/payable/paid payout states; it does not block cancelled/reversed transitions.
+- 0079 blocks a Referral Tree transition to cancelled/reversed only when a TAHAWY claim exists without its exact compensating reversal.
+- 0080 makes an already-cancelled/reversed Referral Tree row immutable; it does not block the first transition into a terminal state.
+- 0156 blocks direct insertion of Referral Tree rows already marked cancelled/reversed. It does **not** install a first-terminal UPDATE guard for Referral Tree. Its comment expressly preserves the claim-scoped 0079 contract.
+
+Therefore, based on the complete inspected trigger definitions, a held Referral Tree row with no TAHAWY claim is not protected by these migrations against its first transition to cancelled or reversed. The first transition is guarded only in the claimed-source case by 0079. This is a real policy/enforcement gap relative to the broad 0080 comment that terminal history should use reviewed compensating entries, and it must be resolved explicitly before reversal workflow work. Do not add a blanket trigger until owner-approved source-family rules define whether unclaimed cancellation and reversal are both forbidden, or whether one is an authorized administrative lifecycle operation with separate evidence.
+
+The next test work should first add a characterization test that records current behavior (unclaimed held → cancelled/reversed is currently accepted; claimed without compensation is rejected; claimed with exact compensation is conditionally allowed; terminal reopening is rejected). A separate policy decision and migration should then change the first-transition behavior if required. Tests must not encode the desired future rejection as though it already exists.
+
+**Evidence level:** static inspection of complete trigger SQL only; no runtime test was executed in this pass. No schema or financial behavior was changed.
