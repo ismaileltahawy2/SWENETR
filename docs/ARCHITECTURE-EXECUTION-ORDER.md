@@ -930,3 +930,8 @@ The TAHAWY claim case has a separate temporal boundary: 0075 validates beneficia
 ### Association held-liability disposition controls — 2026-11-09
 
 The design proposal now specifies the held-liability disposition lifecycle as an append-only, source-linked accounting event rather than a mutable status bucket. Future disposition events must be bounded by the exact outstanding liability using arbitrary-precision arithmetic, idempotent per liability/operation, database-guarded against concurrent over-disposition, and tied to authenticated actor, evidence, and separately authorized approval for owner-sensitive reclassification. Initiator/approver separation and all release authority remain unresolved owner/accounting decisions. Until that authority matrix and classification policy are approved, held liabilities remain held and non-claimable. This is a design/security requirement only; no release endpoint, table, migration, writer, or financial transition is authorized.
+
+
+### Association held-liability authority alignment — 2026-11-09
+
+Reconciled the Association held-liability proposal with the owner-approved `OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`. The general request/approval/execution/independent-audit role separation is already approved and authoritative; it is not an open decision. Only Association-specific accounting classification and any permitted later disposition/release remain unresolved. The referral-reserve exception destination is source-family-specific and must not be generalized to Association TAHAWY. No implementation or financial transition is authorized.
