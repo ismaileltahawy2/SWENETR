@@ -414,7 +414,7 @@ test("0161 rejects INSERT OR REPLACE against immutable Referral Tree path identi
        ordered_rule_versions_json,path_snapshot_json,path_identity,idempotency_key)
       SELECT id,settlement_id,allocation_id,order_id,aggregate_reward_id,
              beneficiary_user_id,path_kind,subject_merchant_id,subject_path_key,
-             child_user_id,depth_from_root,weight_numerator,amount_minor+1,
+             child_user_id,depth_from_root,weight_numerator,amount_minor-1,
              currency,rule_version,ordered_edge_ids_json,ordered_rule_versions_json,
              path_snapshot_json,path_identity,idempotency_key
       FROM referral_tree_reward_path_contributions WHERE id='path-merchant'`).run())
