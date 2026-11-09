@@ -5035,3 +5035,12 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Added a regression that rejects an otherwise valid snapshot with `currency='USD'`.
 - [x] CircleCI `ci/circleci: verify` reports **success** for code/test head `961203f423a25b88378187e8716a1f79967512f6` and documentation head `99b04010c087560b7b3c14332b625cde1e33c73b`. The migration's EGP insert guard and immutable currency trigger remain the database boundary; this is additional runtime defense in depth.
 - **Safety boundary:** no currency registry activation, FX support, production migration, payment collection, payout, or historical rewrite.
+
+
+## Idempotent order retry snapshot validation — 2026-11-09
+
+- [x] Expanded the idempotent prior-order read to load the complete persisted buyer-paid commission snapshot.
+- [x] New snapshot-required orders now pass the full persisted snapshot through `hasValidBuyerPaidCommissionOrderSnapshot` before a retry can return success. Invalid snapshots fail closed; the retry never recalculates the fee or creates a replacement order.
+- [x] Legacy rows with `commission_snapshot_required=0` remain unchanged and are not initialized or repriced by the retry path.
+- [ ] Exact-head CircleCI for code commit `d6ff69cc0d98c68f049af69a5a464b6483ee1595` and the documentation updates is pending.
+- **Safety boundary:** read/validation only; no stock decrement, ledger write, historical restatement, payment collection, reserve release, payout, production migration, or deployment was performed.
