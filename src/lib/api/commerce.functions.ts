@@ -1241,6 +1241,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (!hasValidBuyerPaidCommissionOrderSnapshot({
         unitPriceMinor: order.unit_price_minor,
         quantity: order.quantity,
+        currency: order.currency,
         totalMinor: order.total_minor,
         commissionBasisMinor: order.commission_basis_minor,
         commissionSnapshotRequired: order.commission_snapshot_required,
