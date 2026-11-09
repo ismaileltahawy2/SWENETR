@@ -5163,3 +5163,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Reconciled this with `currentUser(db)`: cookie/session authentication is resolved in application code. A stored role/session row does not make direct SQL actor claims independently authenticated or prove source-specific financial authority.
 - Extended `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md`. Owner-approved role separation remains a policy contract; technical enforcement remains open.
 - Static review only; no auth schema/trigger/endpoint/writer changes, no Bun execution, and no financial movement.
+
+
+### Referral Tree terminal-transition regression coverage gap — 2026-11-09
+
+- Reviewed the full current `tests/schema.test.ts` (601 lines): its explicit fail-closed transition regression covers `association_pool_rewards` and `commission_reserves`, not a `referral_tree_rewards` row under migrations 0079/0080/0156.
+- Reviewed `tests/migration-historical-backfill.test.ts`: its historical fixtures stop at 0005, 0064 and 0071; they do not supply the missing post-full-chain Referral Tree terminal-transition matrix.
+- Added the exact missing test cases and evidence boundary to `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md`: no-claim held→cancelled/reversed, claimed source without exact compensation, unchanged readback, terminal immutability, and terminal-insert rejection.
+- This is a regression-coverage gap, not proof that migration 0156's guard is absent. Static review only; no Bun execution, no schema change, no writer, no financial transition.
