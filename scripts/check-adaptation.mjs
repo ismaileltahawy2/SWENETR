@@ -176,7 +176,7 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string } | null;") ||
+    !orderHandler.includes("let created: { id: string; buyer_commission_minor: number; buyer_payable_total_minor: number; commission_policy_version: string } | null;") ||
     !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
