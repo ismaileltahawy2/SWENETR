@@ -682,6 +682,28 @@ test("0167 rejects INSERT OR REPLACE for Association membership and canonical id
   ).get();
   expect(identityBefore).toBeDefined();
 
+  // Match the product-creation writer: an existing canonical key is a no-op,
+  // not a replacement, even though the identity now has a REPLACE guard.
+  db.query(`
+    INSERT INTO canonical_product_identities
+      (id,brand,model,variant,capacity_spec,memory_spec,color,condition,
+       region_version,barcode,canonical_key,verification_status)
+    SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified'
+    WHERE NOT EXISTS (
+      SELECT 1 FROM canonical_product_identities WHERE canonical_key=?
+    )
+    ON CONFLICT(canonical_key) DO NOTHING
+  `).run(
+    "ignored-canonical-id","Test","Model","","","","","new","","",
+    "test-model-new","test-model-new",
+  );
+  expect(db.query(
+    "SELECT id,brand,model,canonical_key,verification_status,verified_at FROM canonical_product_identities WHERE id='canonical-product'",
+  ).get()).toEqual(identityBefore);
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM canonical_product_identities WHERE id='ignored-canonical-id'",
+  ).get()).toEqual({ count: 0 });
+
   expect(() => db.query(`
     INSERT OR REPLACE INTO canonical_product_identities
       (id,brand,model,condition,canonical_key,verification_status,verified_at)
