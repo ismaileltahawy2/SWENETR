@@ -4870,3 +4870,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Identified that PR #72 modifies historical migration 0005 and has seven conflicting numeric prefixes 0153–0159 with different active-branch migrations. Exact mapping is in `docs/P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md`.
 - [ ] Keep PR #72 unmerged. Any selected fix must be individually ported through a new unique forward migration after source/policy review, with populated legacy fixtures and exact-head CI.
 - **Safety:** no branch/PR state, migration, production/shared database, payout, reserve release, or deployment was changed.
+
+
+## P0-0133 dependent-ledger preservation test — 2026-11-09
+
+- [x] Added a regression test to `tests/commission-rate-version-migration.test.ts` that snapshots every populated child table referencing `commission_allocations` by foreign key, plus external triggers and views whose SQL references that table, before/after migration 0133.
+- [x] The test also asserts the recreated status/created index and runs `PRAGMA foreign_key_check` after the rebuild.
+- [ ] Exact-head CircleCI result pending; test has been committed but not executed locally in this environment. Do not mark test passed until CircleCI reports success on the exact new commit.
+- **Commit:** `fd003c119113d3ed6352ba13cdca0a61f100a793`.
