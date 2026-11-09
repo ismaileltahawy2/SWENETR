@@ -111,6 +111,11 @@ The source-attribution helper independently projects the cash and TAHAWY origin 
 
 The inspected V3 path has no separate beneficiary cash-entitlement ledger or mutable TAHAWY pool account. The approved destination must therefore be represented by a new V3 append-only entitlement-return journal: cash is keyed to the exact beneficiary/source-line pair (with source_mechanism_minor provenance), and TAHAWY is keyed to the exact enrollment/allocation plus source_mechanism_tahawy. This is not a wallet or a mutable pool balance. Derive balances from the append-only journal; do not rewrite source, reserve, hold, enrollment, or settlement rows. Case state must also be append-only events. Use the existing configured owner check for approval; requester and approver must differ.
 
+
+### 4.9 Zero-valued instrument legs are omitted
+
+The source-aware materializer can persist a line segment with a positive cash amount and zero TAHAWY, or zero cash and positive TAHAWY, because the two instruments' origin projections are independent. A compensation case returns only positive instrument amounts; it must not insert zero-value legs. For cashless V3, cash amount is always zero and only the TAHAWY leg is permitted. The cashless TAHAWY source mechanism is the line's source_mechanism field; the cash-backed TAHAWY source mechanism is source_mechanism_tahawy.
+
 ## 5. Acceptance tests required before implementation
 
 - Cash-backed and cashless cases separately, with exact source-specific destination identity.
