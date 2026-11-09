@@ -68,11 +68,16 @@ export function validateReferralV3OrderEvidence(
     throw new TypeError("V3 order and principal identities are required");
   }
 
-  const expected = {
-    verticalMerchant: input.merchantId,
-    verticalCustomer: input.customerId,
-    horizontalMerchant: input.merchantId,
-  } as const;
+  const expected: Record<ReferralV3Subpath, string> = {
+    vertical_merchant: input.merchantId,
+    vertical_customer: input.customerId,
+    horizontal_merchant: input.merchantId,
+  };
+  const supplied: Record<ReferralV3Subpath, ReferralV3Evidence> = {
+    vertical_merchant: input.verticalMerchant,
+    vertical_customer: input.verticalCustomer,
+    horizontal_merchant: input.horizontalMerchant,
+  };
   const allowedInputKeys = new Set([
     "orderId", "merchantId", "customerId",
     "verticalMerchant", "verticalCustomer", "horizontalMerchant",
@@ -84,7 +89,7 @@ export function validateReferralV3OrderEvidence(
   const evidence = {} as Record<ReferralV3Subpath, ReferralV3Evidence>;
 
   for (const key of keys) {
-    const item = input[key];
+    const item = supplied[key];
     if (!item || !["verified_present", "verified_absent", "unverified"].includes(item.state)
       || item.orderId !== input.orderId || item.subjectId !== expected[key]) {
       throw new TypeError(`V3 ${key} evidence is not bound to this order and principal`);
@@ -93,9 +98,9 @@ export function validateReferralV3OrderEvidence(
       throw new TypeError(`V3 ${key} evidence source or evidence IDs are invalid`);
     }
     if (item.state !== "unverified") {
-      const expectedSource = key === "horizontalMerchant"
+      const expectedSource = key === "horizontal_merchant"
         ? "stockout_route_chain_sessions.order_bound_fulfillment_evidence"
-        : `referral_tree_edges.role_bound.${key === "verticalMerchant" ? "merchant" : "customer"}.fulfilled_order`;
+        : `referral_tree_edges.role_bound.${key === "vertical_merchant" ? "merchant" : "customer"}.fulfilled_order`;
       if (item.source !== expectedSource) {
         throw new TypeError(`V3 ${key} verified evidence is not from its approved fulfilled-order source`);
       }
