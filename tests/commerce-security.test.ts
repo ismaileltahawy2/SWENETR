@@ -606,3 +606,48 @@ test("fulfillment authenticates the merchant session on the same first-primary D
   expect(merchantGate).toBeGreaterThan(sessionLookup);
   expect(handler).not.toContain("const user = await currentUser();");
 });
+
+test("reporting conversion authenticates and reads order/rate evidence on one first-primary session", () => {
+  const start = api.indexOf("export const createOrderReportingConversion");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const sessionLookup = handler.indexOf("const user = await currentUser(db)");
+  const orderRead = handler.indexOf('db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders');
+  const rateRead = handler.indexOf('db.prepare("SELECT id,source_currency,target_currency');
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(sessionLookup).toBeGreaterThan(dbSession);
+  expect(orderRead).toBeGreaterThan(sessionLookup);
+  expect(rateRead).toBeGreaterThan(orderRead);
+  expect(handler).not.toContain("requireDb().prepare");
+});
+
+test("TAHAWY aggregation status reads its authenticated account ledger on one first-primary session", () => {
+  const start = api.indexOf("export const getMyTahawyAggregationLedgerStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const sessionLookup = handler.indexOf("const actor = await currentUser(db)");
+  const ledgerRead = handler.indexOf("db.prepare(");
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(sessionLookup).toBeGreaterThan(dbSession);
+  expect(ledgerRead).toBeGreaterThan(sessionLookup);
+  expect(handler).not.toContain("requireDb().prepare");
+});
+
+test("TAHAWY aggregation choice authenticates, reads source lineage, and writes on one first-primary session", () => {
+  const start = api.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const sessionLookup = handler.indexOf("const actor = await currentUser(db)");
+  const existingRead = handler.indexOf("db.prepare(");
+  const sourceRead = handler.indexOf("SELECT r.id,r.beneficiary_user_id");
+  const claimWrite = handler.indexOf("INSERT INTO tahawy_aggregation_book_entries");
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(sessionLookup).toBeGreaterThan(dbSession);
+  expect(existingRead).toBeGreaterThan(sessionLookup);
+  expect(sourceRead).toBeGreaterThan(existingRead);
+  expect(claimWrite).toBeGreaterThan(sourceRead);
+  expect(handler).not.toContain("requireDb().prepare");
+});
