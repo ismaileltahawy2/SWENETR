@@ -2455,7 +2455,8 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
         'trg_stockout_route_order_snapshots_no_replace',
         'trg_stockout_route_order_snapshot_hops_no_replace',
         'trg_stockout_route_order_fulfillment_evidence_no_replace',
-        'trg_canonical_product_identity_events_no_replace',\n        'trg_stockout_notifications_no_replace'
+        'trg_canonical_product_identity_events_no_replace',
+        'trg_stockout_notifications_no_replace'
       )
     `).all() as Array<{ name: string }>;
     expect(new Set(replaceGuards.map((row) => row.name))).toEqual(new Set([
