@@ -598,3 +598,62 @@ test("0164 rejects INSERT OR REPLACE for both Association reward projections", (
   expect(db.query("SELECT id,amount_minor FROM association_pool_rewards").all())
     .toEqual([{ id: "replace-association-minor", amount_minor: 1 }]);
 });
+
+
+test("0165 rejects INSERT OR REPLACE for exact TAHAWY component accrual and surplus facts", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+
+  db.query(`INSERT INTO commission_component_accruals (
+    id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,idempotency_key
+  ) VALUES (
+    'association-component-accrual','association-allocation','association-order',
+    'association','1000','EGP','commission-split-v2-50-20-20-10','association-component-key'
+  )`).run();
+
+  db.query(`INSERT INTO budget_surplus_tahawy_entries (
+    id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key
+  ) VALUES (
+    'association-tahawy-surplus','association-allocation','association','1',
+    'EGP','fractional_settlement_remainder','association-tahawy-surplus-key'
+  )`).run();
+
+  expect(() => db.query(`INSERT OR REPLACE INTO commission_component_accruals
+    SELECT 'component-accrual-replacement',allocation_id,order_id,component_key,
+      amount_tahawy,currency,rule_version,idempotency_key,status,created_at
+    FROM commission_component_accruals WHERE id='association-component-accrual'`).run())
+    .toThrow(/TAHAWY component accrual identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO commission_component_accruals
+    SELECT id,allocation_id,order_id,component_key,amount_tahawy,currency,
+      rule_version,idempotency_key,status,created_at
+    FROM commission_component_accruals WHERE id='association-component-accrual'`).run())
+    .toThrow(/TAHAWY component accrual identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO budget_surplus_tahawy_entries
+    SELECT 'surplus-replacement',allocation_id,component_key,amount_tahawy,currency,
+      reason,idempotency_key,created_at
+    FROM budget_surplus_tahawy_entries WHERE id='association-tahawy-surplus'`).run())
+    .toThrow(/TAHAWY Budget Surplus identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO budget_surplus_tahawy_entries
+    SELECT id,allocation_id,component_key,amount_tahawy,currency,reason,
+      idempotency_key,created_at
+    FROM budget_surplus_tahawy_entries WHERE id='association-tahawy-surplus'`).run())
+    .toThrow(/TAHAWY Budget Surplus identities cannot be replaced/);
+
+  expect(db.query(
+    "SELECT id,amount_tahawy,idempotency_key FROM commission_component_accruals WHERE allocation_id='association-allocation'",
+  ).all()).toEqual([{
+    id: "association-component-accrual",
+    amount_tahawy: "1000",
+    idempotency_key: "association-component-key",
+  }]);
+
+  expect(db.query(
+    "SELECT id,amount_tahawy,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation'",
+  ).all()).toEqual([{
+    id: "association-tahawy-surplus",
+    amount_tahawy: "1",
+    idempotency_key: "association-tahawy-surplus-key",
+  }]);
+});
