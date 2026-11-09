@@ -49,7 +49,7 @@ All sums are exact arbitrary-precision decimal integers. The postcondition must 
 
 - Every beneficiary reward belongs to the same allocation/order/currency/rule version and a member of the frozen cohort with the exact matched product evidence.
 - No beneficiary receives more than the frozen floor share `q`; no duplicate beneficiary destination exists for the same allocation.
-- The surplus destination is exactly `r` and exists only when all expected positive floor rewards were persisted. It must not be emitted for an empty cohort or zero-floor pool.
+- The surplus destination is exactly `r` only when every expected positive floor reward was persisted. If even one frozen-cohort reward is suppressed, do not emit the fractional-remainder surplus row: hold `r` together with each suppressed member's `q` share in the held/review projection. Successfully persisted beneficiary floor shares remain their own destinations. It must not be emitted for an empty cohort or zero-floor pool.
 - Every frozen cohort member without a persisted reward has an explicit held amount of `q` when `q > 0`; a conditional eligibility failure must not make that amount disappear.
 - For `q = 0`, the full positive `A` remains held/reviewed; no zero-value reward row is created.
 - For `n = 0`, the full positive `A` remains held/reviewed pending an independently approved no-eligible-beneficiary classification.
@@ -76,7 +76,7 @@ Use exact decimal strings and cover at least:
 - One eligible merchant; exact full award.
 - Multiple eligible merchants where `A` divides evenly.
 - Multiple eligible merchants with a positive fractional remainder.
-- Positive pool smaller than cohort size (`q = 0)).
+- Positive pool smaller than cohort size (`q = 0`).
 - A conditional eligibility INSERT suppressed for one frozen cohort member.
 - Multiple conditional INSERTs suppressed in one batch.
 - Missing fractional-remainder destination.
@@ -95,3 +95,28 @@ Run these against the migration-backed local D1/Worker harness first. Hosted Clo
 This contract does not authorize or implement a production table, migration, Worker writer, payout, entitlement release, surplus transfer, historical backfill, currency registry activation, merge, or deployment.
 
 Before implementation, review and approve the held-liability destination semantics and source-owner authorization; complete source-time currency-definition provenance; preserve the paired Association projection controls; then implement and test the coordinated writer/readback. Keep Association TAHAWY held and payout-disabled until all gates pass.
+
+
+## 8. Race outcome arithmetic and migration 0159 regression gap
+
+The destination rule is deliberately all-or-held for the fractional remainder:
+
+- If every frozen cohort member receives its expected positive floor reward, record the exact remainder `r` as Association TAHAWY Budget Surplus.
+- If any positive floor reward is suppressed, keep every successfully inserted reward as-is, create held/review liabilities for each suppressed member's exact `q`, and hold the entire `r` as well. Do not emit a fractional-surplus row for that attempt.
+- If `q = 0`, hold the entire positive `A`; if `n = 0`, hold the entire positive `A`.
+- If `A = 0`, there is no positive monetary destination to create; the source snapshot and audit outcome still need a deterministic zero-pool completion state.
+
+Example: `A=1000`, `n=3`, so `q=333`, `r=1`. If all three beneficiary writes succeed, destinations are rewards 333+333+333 and surplus 1. If one beneficiary write is suppressed, destinations are rewards 333+333 and held liabilities 333+1; surplus is absent. Both outcomes conserve exactly 1000.
+
+### Exact decimal trigger test coverage
+
+Migration `0159_exact_association_tahawy_decimal_pool_sum.sql` corrects digit lookup when adding operands of different lengths, avoiding SQLite negative-`substr` indexing from counting a shorter operand's trailing digits again during carry propagation. The current `tests/association-tahawy-pool-guard.test.ts` cases inspected at this head exercise equal-length three-digit floor shares and large same-length 19-digit values, but do not visibly exercise a mixed-length sum where carry propagates across the shorter operand boundary.
+
+This is a test-coverage gap only; it is not evidence that migration 0159 is incorrect. Before modifying the trigger or adding production logic, add isolated migration-backed regression cases for:
+- mixed-length operands without carry;
+- mixed-length operands with carry crossing the shorter operand's most significant digit;
+- exact equality with the pool and one-unit overage for mixed-length operands;
+- mixed-length beneficiary rewards plus a mixed-length TAHAWY surplus row;
+- a very large operand plus a one-digit amount.
+
+Use the actual migrations in lexical order and assert both the accepted exact-total case and rejected over-cap case. Keep the test-only fixture isolated; no payout or release path is implied.
