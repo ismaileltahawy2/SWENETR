@@ -2606,7 +2606,7 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
     isolateNoReplace("canonical_product_identity_events",
       "trg_canonical_product_identity_events_no_replace");
     expect(() => db.query(`INSERT OR REPLACE INTO canonical_product_identity_events
-      SELECT 'canonical-event-replacement',canonical_product_id,actor_user_id,
+      SELECT id,canonical_product_id,actor_user_id,
         previous_status,new_status,note,created_at
       FROM canonical_product_identity_events WHERE id='canonical-event-replace'`).run())
       .toThrow(/canonical product identity audit events cannot be replaced/);
