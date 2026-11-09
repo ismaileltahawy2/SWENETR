@@ -79,6 +79,7 @@ test("all prior transaction reward financial and payout guards survive the table
       "trg_transaction_referral_reward_terminal_status_immutable",
       "trg_transaction_referral_reward_beneficiary_in_snapshot",
       "trg_transaction_referral_reward_target_projection_guard",
+      "trg_transaction_referral_rewards_no_replace",
     ]) expect(actual.has(expected)).toBe(true);
   } finally {
     db.close();
