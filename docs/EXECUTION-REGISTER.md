@@ -5033,5 +5033,5 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Extended `PersistedBuyerPaidCommissionOrderSnapshot` to carry the persisted currency and made the runtime validator reject any currency other than EGP.
 - [x] Updated `updateOrderStatus` to pass the stored order currency into the validator.
 - [x] Added a regression that rejects an otherwise valid snapshot with `currency='USD'`.
-- [ ] Exact-head CircleCI for the code and documentation commits is pending. The migration's EGP insert guard and immutable currency trigger remain the database boundary; this is additional runtime defense in depth.
+- [x] CircleCI `ci/circleci: verify` reports **success** for code/test head `961203f423a25b88378187e8716a1f79967512f6` and documentation head `99b04010c087560b7b3c14332b625cde1e33c73b`. The migration's EGP insert guard and immutable currency trigger remain the database boundary; this is additional runtime defense in depth.
 - **Safety boundary:** no currency registry activation, FX support, production migration, payment collection, payout, or historical rewrite.
