@@ -135,7 +135,7 @@ function isPositiveSafeInteger(value: unknown): value is number {
 
 function fail(
   reason: Extract<ReferralSettlementAttribution, { ok: false }>["reason"],
-): ReferralSettlementAttribution {
+): Extract<ReferralSettlementAttribution, { ok: false }> {
   return { ok: false, reason };
 }
 
