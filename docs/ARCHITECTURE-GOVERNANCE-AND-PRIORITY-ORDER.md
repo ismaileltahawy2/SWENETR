@@ -361,3 +361,10 @@ After those active gates are accepted, the market backlog is dependency-ordered 
 Existing architecture must be extended, not duplicated: Smart Commerce Orchestrator and Multi-Agent Business OS; Integration Strategy; Unified Product/Inventory/Order core; B2B Purchase-to-Pay; supplier and alternative-route modules; C2C trust/reputation; Marketing Brain; and the previously recorded Live Commerce/Shoppable Events concept.
 
 Before any proposal is promoted to implementation, complete the normal change-control checklist: owner approval, source-of-truth and contract mapping, security/privacy/financial impact, legal/provider permissions, cost assessment, acceptance tests, rollback/compensation design, and exact-head evidence. Public protocol specifications do not grant partner eligibility or permission to automate a third-party platform. No production payment, FX transaction pricing, payout, paid plan, deployment or public release is authorized by this intake.
+
+
+## P0 migration rollback/recovery rehearsal — 2026-11-09
+
+A design-only recovery protocol is recorded in `docs/P0-MIGRATION-ROLLBACK-RECOVERY-REHEARSAL.md`. It distinguishes forward corrective migrations from destructive whole-database point-in-time restore, requires populated legacy fixtures and deterministic failure injection, and keeps every hosted/production operation behind a separate owner authorization. Cloudflare Time Travel/export limitations and database-version checks are recorded with official references.
+
+**Status:** DESIGN RECORDED; no restore, export, remote query, migration, or recovery rehearsal has been executed. Next: expand populated pre-migration fixtures for each relevant table rebuild/backfill and rehearse deterministic interruption/forward repair against disposable local D1. Hosted D1 concurrency and production Worker default-off inspection remain separate gates.
