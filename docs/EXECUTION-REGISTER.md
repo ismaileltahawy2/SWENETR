@@ -4812,3 +4812,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - `placeOrder` reads price/currency and the stock CAS checks those fields, but neither reads nor compares the future precision tuple. Order insertion is atomic after stock CAS but cannot capture a release that is not in schema. Idempotent replay currently returns existing order data without a precision tuple.
 - Fulfillment copies currency from the order into allocation and monetary descendants, but does not propagate exponent/release. Migration 0006 requires an allocation before fulfillment without exact currency-definition tuple equality. Migration 0098 is the effective final immutable order snapshot trigger; future extension must preserve its narrow commission-basis initialization exception and keep new tuple fields unchanged during that exception.
 - Added the exact writer-chain and DB-enforcement gaps to the precision inventory. No implementation/test/schema/financial state changed; static review only.
+
+
+### Product/order database-test coverage gap
+
+- Reviewed stale stock-claim tests, fulfillment idempotency, safe-integer migration tests, historical backfill, commission-basis migration and full schema tests.
+- Existing stale snapshot matrix checks price/currency/owner/canonical identity, but not exponent or release ID. Fulfillment idempotency fixtures only use currency. Safe-integer tests are numeric-boundary coverage, not provenance coverage. Schema suite applies migrations but its seeded commerce rows omit release tuples.
+- No reviewed direct test matrix proves the effective order commercial snapshot trigger's complete immutability, nor the approved prospective product-edit behavior while preserving old order/allocation snapshots.
+- Added precise acceptance requirements to the writer inventory: stale release CAS rejection with unchanged stock; tuple immutability and legacy commission-basis exception; allocation/descendant exact inheritance; prospective product edits with old snapshots unchanged; legacy release remains unknown; separate SQLite and Worker/local-D1 evidence. No tests changed or run.
