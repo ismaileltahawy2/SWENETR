@@ -248,3 +248,8 @@ This recommendation avoids a global `active_release_id` check that would acciden
 5. Existing orders and every historical descendant retain their exact original currency code, minor digits and definition release identity for display, accounting, replay and audit. Later release changes or listing edits never rewrite them.
 
 This approval settles only the superseded-release eligibility policy. It does not approve automatic source ingestion, a full SIX XML mirror, enabling additional currencies, historical backfill, product-edit endpoint implementation, financial writers, payouts, or deployment.
+
+
+### Release suspension is a separate lifecycle from supersession
+
+The approved policy requires an explicit owner-controlled suspension record scoped to a specific currency-definition release and transaction purpose. Supersession by a newer release does not block an existing listing. The suspension record must be append-only and preserve authenticated actor/capability version, reason/evidence, effective timestamp, correlation/idempotency and review trail. Listing `active`/`paused` status remains separate. Order eligibility checks the pinned release plus any effective suspension on the first-primary session; no client-provided actor or release status is trusted.
