@@ -1,7 +1,7 @@
 # Currency Precision Snapshot Contract (P0-B)
 
 **Status:** design contract / not implemented  
-**Reviewed branch:** `feat/immutable-partial-ledger-reversals-20261103`  
+**Reviewed branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104`  
 **Source checkpoint:** `766c8be08129cd5f97d98d0e7930e732b5b00af3`  
 **Date:** 2026-11-03
 
@@ -68,7 +68,7 @@ This section fixes the proposed column contract for implementation review; it do
 Use two nullable, legacy-compatible columns on each monetary source row:
 
 - `currency_minor_digits INTEGER`: integer exponent, constrained to 0–4.
-- `currency_definition_version TEXT`: non-empty, server-issued immutable version identifier.
+- `currency_definition_release_id TEXT`: non-empty, server-issued immutable version identifier.
 
 The field names deliberately distinguish the source's monetary exponent from TAHAWY aggregation's existing `source_minor_digits` claim-context field. For a newly created EGP product, the server resolves the one supported definition `EGP / 2 / egp-v1`; clients cannot submit or override either field. Do not accept arbitrary currency/exponent pairs. No new currency is enabled until its definition and tests are explicitly added.
 
@@ -78,7 +78,7 @@ The field names deliberately distinguish the source's monetary exponent from TAH
 2. `orders`: copy both values from the selected product within the same atomic conditional order/stock write. Order immutability trigger must freeze currency, exponent and definition version together.
 3. `commission_allocations`: copy the exact order values in the fulfillment batch. Allocation's existing immutable financial-facts trigger must include both new fields.
 4. Minor-unit descendants: add both fields to `commission_reserves`, `association_pool_rewards`, `budget_surplus_entries`, `referral_tree_rewards`, `transaction_referral_rewards`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. Insert guards compare both fields to the linked allocation; for path contributions also compare to the aggregate reward.
-5. TAHAWY descendants: add the same source definition context to `commission_component_accruals`, `budget_surplus_tahawy_entries`, `association_reward_tahawy`, and referral-tree TAHAWY reward rows. `tahawy_aggregation_book_entries` retains its existing `source_minor_digits` column for claim snapshots and adds `source_currency_definition_version`; claim values must be selected from the exact source allocation, not the runtime registry.
+5. TAHAWY descendants: add the same source definition context to `commission_component_accruals`, `budget_surplus_tahawy_entries`, `association_reward_tahawy`, and referral-tree TAHAWY reward rows. `tahawy_aggregation_book_entries` retains its existing `source_minor_digits` column for claim snapshots and adds `source_currency_definition_release_id`; claim values must be selected from the exact source allocation, not the runtime registry.
 6. Settlement header: `commission_referral_settlements` should carry the allocation's precision/version snapshot too, so every reclassification and settlement readback is traceable to one exact source context.
 
 ### Guard semantics
@@ -109,10 +109,10 @@ The additive migration is acceptable only when the schema harness can apply it i
 |---|---|---|---|
 | `recordMyTahawyAggregationChoice` — referral-tree claim | Reads `referral_tree_rewards` joined to `orders`; the query does not join the exact `commission_allocations` row. | Calls `getCurrencyMinorDigits(source.currency)` at claim time, then inserts that result into `tahawy_aggregation_book_entries.source_minor_digits`. | Join the entitlement to its exact allocation and read the stored allocation exponent + definition version. Reject missing, malformed, or inconsistent snapshots before claim insertion. |
 | `recordMyTahawyAggregationChoice` — Association claim | Joins `association_reward_tahawy`, `association_pool_rewards`, and `orders` using order/allocation/merchant/currency identity. | The selected source still omits allocation precision/version and derives digits from the mutable runtime currency registry. | Join the exact allocation and validate both the Association source row and allocation context. |
-| TAHAWY claim idempotency/readback | Existing and retry reads return source currency and `source_minor_digits`. | No `source_currency_definition_version` is selected or compared. | Include the version in initial lookup, retry readback, replay equality, response context, and inserted claim row. |
+| TAHAWY claim idempotency/readback | Existing and retry reads return source currency and `source_minor_digits`. | No `source_currency_definition_release_id` is selected or compared. | Include the version in initial lookup, retry readback, replay equality, response context, and inserted claim row. |
 | `getMyTahawyAggregationLedgerStatus` | Reads `source_currency` and `source_minor_digits` from the claim book. | `summarizeTahawyAggregationByCurrencyContext` groups by `currency:minorDigits`. | Add the immutable definition version to the row type, validation, grouping key, sort, and returned context. |
-| `getOwnerBudgetSurplusLedger` — minor units | Reads amount, currency, bucket and identity only from `budget_surplus_entries`. | Totals group by `currency,bucket_key`; precision/version are not selected. | Read stored precision/version and group totals by `currency,currency_minor_digits,currency_definition_version,bucket_key`. |
-| `getOwnerBudgetSurplusLedger` — TAHAWY | Reads amount text, currency, component and identity from `budget_surplus_tahawy_entries`. | Counts group by `currency,component_key`; source precision/version are not selected. TAHAWY amount text is correctly not SQL-SUMmed. | Return and group source context by `currency,currency_minor_digits,currency_definition_version,component_key`; preserve exact text arithmetic. |
+| `getOwnerBudgetSurplusLedger` — minor units | Reads amount, currency, bucket and identity only from `budget_surplus_entries`. | Totals group by `currency,bucket_key`; precision/version are not selected. | Read stored precision/version and group totals by `currency,currency_minor_digits,currency_definition_release_id,bucket_key`. |
+| `getOwnerBudgetSurplusLedger` — TAHAWY | Reads amount text, currency, component and identity from `budget_surplus_tahawy_entries`. | Counts group by `currency,component_key`; source precision/version are not selected. TAHAWY amount text is correctly not SQL-SUMmed. | Return and group source context by `currency,currency_minor_digits,currency_definition_release_id,component_key`; preserve exact text arithmetic. |
 | `createOrderReportingConversion` | Reads fulfilled order amount/currency and an exchange-rate snapshot. | Resolves both source and target digits using `getCurrencyMinorDigits` at request time. | Source digits/version must come from the immutable order snapshot. Target precision/version must be an immutable, server-owned snapshot associated with the exact rate/target definition. |
 | `persistCurrencyConversion` | Re-reads the rate snapshot, then persists the supplied conversion facts. | Re-resolves both exponents from current runtime metadata and rejects differences; conversion rows preserve digits but not currency-definition versions. | Validate against the saved source-order and target/rate definition snapshots; persist both definition versions. Keep the writer reporting/comparison-only. |
 
@@ -329,7 +329,7 @@ A second retrieval route successfully fetched the official XML endpoint through 
 
 ### Confirmed writer facts
 
-- `buildExpectedSettlement` loads verified referral attribution, then independently reads the fulfilled order and allocation currency/referral share. Its source query selects `a.currency` and `a.referral_share_minor`; it does not select or validate `currency_minor_digits` or `currency_definition_version` because those fields are not yet present in the production schema.
+- `buildExpectedSettlement` loads verified referral attribution, then independently reads the fulfilled order and allocation currency/referral share. Its source query selects `a.currency` and `a.referral_share_minor`; it does not select or validate `currency_minor_digits` or `currency_definition_release_id` because those fields are not yet present in the production schema.
 - The expected settlement header stores allocation/order/reserve identity, idempotency key, currency, and attribution snapshot. It has no source precision tuple.
 - The writer materializes these amount-bearing destinations from the same allocation context: `commission_reserve_reclassifications`, `referral_tree_rewards`, `referral_tree_reward_path_contributions`, `transaction_referral_rewards`, and referral-bucket `budget_surplus_entries`. Each currently carries `amount_minor` and `currency`, but not a precision exponent or definition release.
 - The `commission_referral_settlements` header carries currency but no monetary amount; nevertheless its currency must be bound to the exact allocation tuple once that tuple exists.
@@ -339,7 +339,7 @@ A second retrieval route successfully fetched the official XML endpoint through 
 
 ### Required atomic propagation contract
 
-When implementation is approved, the writer must obtain the immutable tuple only from the exact `commission_allocations` row already verified against the fulfilled order. It must carry `(currency, currency_minor_digits, currency_definition_version)` unchanged into the settlement header, reserve reclassifications, tree rewards, tree path contributions, transaction rewards, and referral Budget Surplus entries. All child writes must be guarded against the same allocation; route-role evidence remains linked by reward/settlement identity. The D1 batch must preserve its current all-or-nothing settlement header, destination, reserve-consumption and audit behavior. Retry/readback must compare the complete tuple, not just currency and amount.
+When implementation is approved, the writer must obtain the immutable tuple only from the exact `commission_allocations` row already verified against the fulfilled order. It must carry `(currency, currency_minor_digits, currency_definition_release_id)` unchanged into the settlement header, reserve reclassifications, tree rewards, tree path contributions, transaction rewards, and referral Budget Surplus entries. All child writes must be guarded against the same allocation; route-role evidence remains linked by reward/settlement identity. The D1 batch must preserve its current all-or-nothing settlement header, destination, reserve-consumption and audit behavior. Retry/readback must compare the complete tuple, not just currency and amount.
 
 ### Missing acceptance cases now explicit
 
@@ -380,13 +380,13 @@ These checks are consistent with the existing ordered Stage 0–5 migration cont
 
 - `getMyTahawyAggregationLedgerStatus` selects `entry_kind`, route choice, TAHAWY text amount, `source_currency`, and `source_minor_digits`, then calls `summarizeTahawyAggregationByCurrencyContext`.
 - This correctly avoids adding TAHAWY balances across different source currencies and exposes `planningOnly=true`, `swenetrDenominationReconciled=false`, `choiceThresholdReached=false`, `issuanceEnabled=false`, and `liveCurrencySettlementEnabled=false`.
-- The grouping identity is currently currency plus minor digits. It must become `(currency, currency_minor_digits, currency_definition_version)` so two distinct approved definition releases with the same code and exponent cannot be merged. The query, row type, summarizer context, sorting, API response, and tests must all carry the release ID.
+- The grouping identity is currently currency plus minor digits. It must become `(currency, currency_minor_digits, currency_definition_release_id)` so two distinct approved definition releases with the same code and exponent cannot be merged. The query, row type, summarizer context, sorting, API response, and tests must all carry the release ID.
 
 ### Merchant dashboard aggregate
 
 - `getMerchantDashboard` currently calculates `salesMinor` using `SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END)` over every fulfilled order for the merchant, without grouping or filtering by currency.
 - This is only interpretable while all orders share one currency and one precision definition. As soon as multi-currency or multiple definition releases are enabled, the returned single `salesMinor` can add unlike minor units and become a false financial total.
-- Before any currency expansion, replace the scalar with grouped totals keyed by `(currency, currency_minor_digits, currency_definition_version)` and keep arithmetic bounded/exact. Do not silently convert all groups to a display currency without a separately versioned FX snapshot and explicit reporting purpose.
+- Before any currency expansion, replace the scalar with grouped totals keyed by `(currency, currency_minor_digits, currency_definition_release_id)` and keep arithmetic bounded/exact. Do not silently convert all groups to a display currency without a separately versioned FX snapshot and explicit reporting purpose.
 
 ### Acceptance requirements
 
@@ -411,7 +411,7 @@ These checks are consistent with the existing ordered Stage 0–5 migration cont
 
 ### Gaps that remain untested
 
-- No `currency_definition_version` occurrence was found in these four test files; tests do not distinguish two releases sharing the same currency code and exponent.
+- No `currency_definition_release_id` occurrence was found in these four test files; tests do not distinguish two releases sharing the same currency code and exponent.
 - Claim source-context integration checks held status and beneficiary, but do not prove a claim's currency/exponent/release matches the exact originating allocation.
 - The partial-compensation bridge's fixture precision fields are test-only and cannot prove that production source rows or actual Worker/D1 writes carry an immutable tuple.
 - The settlement SQL allow-list currently has no tuple columns to assert; its strictness does not prove precision provenance.
@@ -491,4 +491,9 @@ The earlier sentence naming `EGP / 2 / egp-v1` as the initial server definition 
 
 Accordingly, implementation ordering is corrected to: close source-artifact/legal evidence; prepare the immutable registry proposal and canonical release-ID lifecycle; obtain explicit owner approval/activation; only then implement the coordinated product-current-tuple → immutable order → allocation → descendants/read-model migration. Until those gates pass, do not assign `egp-v1` or any new release ID to product/order/financial rows, and do not replace the current EGP-only behavior with an unprovisioned registry lookup.
 
-This addendum also confirms that persisted field vocabulary is `currency_minor_digits` plus `currency_definition_release_id`; earlier `currency_definition_version` names in this document are superseded draft terminology and must be normalized before any migration.
+This addendum also confirms that persisted field vocabulary is `currency_minor_digits` plus `currency_definition_release_id`; earlier `currency_definition_release_id` names in this document are superseded draft terminology and must be normalized before any migration.
+
+
+## Canonical field-name reconciliation — 2026-11-09
+
+All persisted currency-definition identity fields in this contract use the canonical immutable release identity name `currency_definition_release_id` (and `source_currency_definition_release_id` for TAHAWY source context). Earlier draft references to a generic `*_version` identifier are superseded terminology, not an alternate column proposal. The synthetic `egp-v1` label remains a historical/test placeholder only; no production EGP release is currently provisioned or activated. The runtime product writer remains EGP-only with a literal exponent 2 and has no persisted release provenance. Do not add a registry lookup or write a release ID until source-use/legal evidence and explicit owner activation are complete.
