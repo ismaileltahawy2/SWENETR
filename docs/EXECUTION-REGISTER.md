@@ -4940,7 +4940,7 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 
 - [x] Added a local TCP proxy around the actual built Worker RPC. The proxy forwards the owner request, waits for the complete upstream Worker response, then destroys the client connection without forwarding response headers or body.
 - [x] This proves the Worker completed the request before the client lost the entire acknowledgement; the identical retry must return a balanced preview and durable state must remain exactly one header plus five components.
-- [ ] Exact-head CircleCI result pending for `29a1ff00c38646872994a66333fac5ff298b6578`.
+- [x] Exact-head CircleCI `ci/circleci: verify` = **success** for `29a1ff00c38646872994a66333fac5ff298b6578`: https://app.circleci.com/workflow/64d49249-151d-4ef4-b9df-fdf3c04c2ebe/job/3933ca53-683f-4b10-8c9c-a5ca9f259113.
 - **Scope:** disposable local Worker/D1 only; no hosted or production writes.
 
 
