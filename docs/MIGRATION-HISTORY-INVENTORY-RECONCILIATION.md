@@ -36,3 +36,14 @@ The duplicate numeric prefixes are therefore an acknowledged migration-history c
 This count is based on the repository tree, and the ordering evidence is based on static inspection of `tests/schema.test.ts`; no test command was run in this audit. The test harness's in-memory SQLite application does not alone prove hosted Cloudflare D1 migration behavior.
 
 No migration, schema, application code, financial record, deployment, merge, or money movement changed.
+
+
+## Exact PR-head refresh — 2026-11-09
+
+Rechecked the recursive Git tree at PR #72 head `62c4fe1d0b2f161f3de7537e55ca8528f7a46802`:
+
+- Numbered SQL migration count remains **161**, highest file remains `0157_association_tahawy_reversal_requires_paired_controls.sql`.
+- The same six duplicate prefixes remain: 0116, 0117, 0118 (three files), 0119, 0122 and 0123.
+- No new migration file was introduced by the current documentation pass. The lexically sorted migration inventory and the schema harness ordering remain unchanged.
+
+This is a recursive-tree refresh only; no migration was applied and no test command was run. Local/hosted D1 migration behavior is not inferred from the tree count.
