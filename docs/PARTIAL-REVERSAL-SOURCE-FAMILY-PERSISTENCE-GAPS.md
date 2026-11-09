@@ -592,3 +592,45 @@ Candidate structure (design only): one cohort header keyed uniquely by allocatio
 Acceptance checks must compare the frozen cohort's exact member IDs against the eligible set derived and revalidated inside the same first-primary transaction/batch; verify no duplicate, missing or extra members; ensure both denomination calculations use that same cohort denominator; ensure every positive reward maps to one cohort member; and ensure every positive TAHAWY member maps to one pairing. If any member's eligibility changes before the atomic write commits, the operation must abort/rollback and require a fresh cohort calculation rather than silently reducing the denominator or leaving partial projections. The digest is supplemental integrity evidence, never a substitute for comparing exact member identities.
 
 This additional cohort evidence may be avoidable only if the implementation can demonstrate an equally strong DB-enforced frozen set and atomic final readback without persistent member rows. That alternative must be proven in the design review; do not choose a count-only shortcut. No schema or writer change is authorized by this note.
+
+
+### Association physical schema and guard inventory — third-pass review — 2026-11-09
+
+This pass inspected the actual table definitions and migration guards on PR head `64fb34bef6d8df74ffca0602d8c54bf4498a6b9b`, rather than relying only on the earlier candidate design.
+
+**Existing identities and constraints**
+
+- `commission_allocations` (0005) has primary key `id`, unique `order_id`, unique `idempotency_key`, immutable financial facts, and the Association pool anchor `association_pool_minor`. Later v2 allocation migrations add `association_share_tahawy` and rule-version context. Allocation rows cannot be deleted; their financial facts are immutable.
+- `association_pool_rewards` (0005) has primary key `id`, FKs to allocation/order/merchant/product, positive minor amount enforced by 0048 (the original table CHECK itself is only `>= 0`), currency, status, eligibility snapshot, and `UNIQUE(order_id, merchant_id)`. Allocation/order/currency consistency is guarded by 0042; fulfilled-order and exact canonical-product eligibility by 0049/0122/0158. Financial facts are immutable and rows cannot be deleted (0005/0031). 0038 protects terminal status; 0039 blocks cancellation/reversal without reviewed reconciliation; payout remains disabled.
+- `association_reward_tahawy` (0069) has primary key `id`, FKs to allocation/order/merchant/matched product, positive canonical decimal-string amount enforced by the later pool-context guard (0076), currency, fixed rule version, eligibility snapshot, status, and `UNIQUE(allocation_id, merchant_id)`. Allocation/order/currency/rule consistency is checked at insert; 0122/0158 revalidate exact-product eligibility, active membership and seller exclusion. Financial facts are immutable, deletion is blocked, payout is disabled, and 0157 blocks a new first transition to `reversed` pending paired controls.
+- The two reward tables have **no FK or unique constraint linking one reward projection to the other**. Their natural keys are similar but not identical (`order_id+merchant_id` versus `allocation_id+merchant_id`). The unique allocation order relationship makes them joinable in normal cases, but does not establish an immutable one-to-one pairing or prove the expected cohort.
+- `commission_reserves` (0005) has unique `(allocation_id,bucket_key,reason)` and Association pool caps. Its status and release controls are separate; do not repurpose reserve status as a pairing state.
+- `budget_surplus_entries` (0063) is positive-minor-only, unique `(allocation_id,bucket_key)`, immutable/no-delete, and its Association cap reconciles rewards + reserves + surplus against `association_pool_minor`.
+- `tahawy_aggregation_book_entries` (0072) is append-only, has unique idempotency key, a partial unique claim key per source entitlement and a single-reversal-per-claim index. Its exact reversal trigger compares all stored claim facts. 0152 requires the exact held source and beneficiary. It accepts `source_amount_minor='0'`, but this is a claim-book snapshot field, not a replacement for the missing Association pair evidence.
+- `budget_surplus_tahawy_entries` participates in the Association TAHAWY pool cap introduced by 0118; 0159 corrects the arbitrary-precision decimal-string sum and enforces an upper bound. That cap does not prove exact equality, expected beneficiary membership, or pairing completeness.
+
+**Design disposition**
+
+Retain a dedicated append-only pairing relation rather than adding nullable cross-projection columns to either reward table. The TAHAWY reward is the mandatory monetary source and should have exactly one pairing; the minor reward is optional only for the approved deterministic zero-minor case. The pair must reference the exact TAHAWY reward ID (UNIQUE, NOT NULL) and optionally the exact positive minor reward ID (UNIQUE, nullable), and must carry the allocation/order/beneficiary/product/canonical identity, rule/policy, cohort-member and eligibility evidence. Insert guards must prove every repeated identity field against both referenced source rows. Do not rely on `order_id+merchant_id` as the pairing identity, because it is not the persisted source key used by the TAHAWY claim API and does not encode the frozen cohort.
+
+A separate immutable cohort header plus member rows remains the preferred exact-denominator evidence. Each positive TAHAWY pair references one cohort member; positive minor rewards also map to a member; zero-floor members remain evidence-only. A cohort digest may supplement, but cannot replace, exact member-ID reconciliation.
+
+**Atomic insert ordering and constraints**
+
+1. Freeze and persist the exact eligible cohort and all member evidence inside the same first-primary transaction/batch boundary.
+2. Insert positive minor reward rows and positive TAHAWY reward rows using that same cohort and immutable eligibility snapshot.
+3. Insert pairing rows only by selecting the exact persisted positive reward IDs; nullable minor FK is allowed only when the deterministic minor share is proven zero.
+4. Insert denomination-specific remainder/held/surplus rows only under their own policy and exact pool checks.
+5. Perform final readback of the complete cohort, both positive reward sets, pair set, reserves/surplus and component accrual. Compare exact identities and exact totals independently; a successful SQL `.run()` is insufficient if a conditional INSERT may affect zero rows.
+6. Any eligibility drift, missing/extra reward, missing pair, dangling FK, changed cohort or denomination mismatch aborts the entire batch. Do not shrink the denominator or commit one projection alone.
+
+**Important boundary cases**
+
+- Positive TAHAWY / zero minor: mandatory TAHAWY reward + pairing with NULL minor FK and explicit `minor_share_rounded_to_zero`; no zero-value minor reward.
+- Positive minor / zero TAHAWY: valid minor reward remains in the minor pool; no TAHAWY reward or TAHAWY pairing is required. The cohort member remains present in the frozen denominator.
+- All-zero TAHAWY floor: no positive TAHAWY reward rows and no positive-entitlement pair rows. The entire TAHAWY component must remain in an explicitly held TAHAWY destination or enter a separately approved TAHAWY surplus only after exact cohort and accounting proof. Never infer this from the minor projection.
+- Zero-row conditional insert: fail the batch when an expected positive row was not inserted; do not interpret no exception as success.
+
+**Open implementation gates**
+
+The current source-time currency-definition release provenance gap remains unresolved; the claim writer must not use runtime Intl to reconstruct historical precision. The current Association claim query must be changed only after the pairing table and full-payload replay contract are approved. The existing 0038/0039/0048/0049/0057/0076/0078/0093/0101/0102/0118/0122/0152/0157/0158/0159 protections must be preserved or superseded only by a reviewed forward-only migration. No schema, writer, claim, payout, reversal, refund, conversion, reserve release or money movement is authorized by this static review.
