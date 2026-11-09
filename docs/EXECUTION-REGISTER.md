@@ -5331,3 +5331,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Recorded a non-monetary pairing-record design candidate: one immutable row binds exact allocation/order/beneficiary/product/policy evidence to the TAHAWY reward and optionally to a positive minor reward; the minor FK is absent only for an explicitly recorded rounded-to-zero case. It is not a zero-value monetary reward and does not create a third ledger.
 - Defined separate exact conservation for minor and TAHAWY pools, shared frozen beneficiary cohort, positive-only monetary rows, affected-row/final-identity checks, claim lookup by exact TAHAWY source plus pairing, full-payload replay, rollback and race handling.
 - This remains a design candidate, not an approved schema. P0-A source-time currency release provenance remains a hard claim gate. No source/schema/migration/tests/claim behavior or financial movement changed; no Bun/D1 execution is claimed.
+
+
+### Association pairing schema and claim-path second-pass review — 2026-11-09
+
+- Read migrations 0069/0072/0152/0157/0158 and current fulfillment/claim code. Confirmed Association TAHAWY reward rows are positive-only, immutable/no-delete, unique per allocation+merchant, with payout disabled; claim book permits minor amount zero; 0152 checks exact held source/beneficiary; 0157 blocks unpaired reversal; 0158 independently rechecks both reward insert contexts.
+- Refined pairing candidate: unique required TAHAWY reward FK; nullable unique positive minor reward FK; unique allocation+beneficiary; exact duplicated identity and eligibility checks; explicit rounded-to-zero state; append-only evidence row, not a monetary ledger.
+- Identified exact additional static gaps: per-beneficiary conditional reward inserts can affect zero rows; final fulfillment guard lacks exact TAHAWY reward/pair counts and TAHAWY equality; 0159 provides an aggregate upper cap, not exact equality. Existing Association claim inner join to minor reward rejects the approved zero-minor case. These are code-path gaps, not evidence of a historical committed orphan.
+- Defined required atomic write ordering, fail-closed cohort race behavior, exact held-source claim lookup and full-payload replay, while preserving source-time currency release provenance as a hard gate.
+- Documentation/design only. No executable source/schema/migration/tests changed or run; no financial movement.
