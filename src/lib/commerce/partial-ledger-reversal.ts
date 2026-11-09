@@ -1,6 +1,6 @@
 /**
  * Exact, pure validation for immutable partial ledger reversals.
- * The release ID field is provenance context only, not proof of registry membership.
+ * The release ID field is caller-supplied provenance context only, not proof of registry membership.
  *
  * This helper does not persist, authorize, or settle reversals. The database
  * writer must serialize the read/validate/append sequence and enforce the same
@@ -82,7 +82,7 @@ function assertContext(
     value.currencyDefinitionReleaseId !== value.currencyDefinitionReleaseId.trim() ||
     value.currencyDefinitionReleaseId !== expected.currencyDefinitionReleaseId
   ) {
-    throw new TypeError(`${label} currency definition version does not match the original earning`);
+    throw new TypeError(`${label} currency definition release ID does not match the original earning`);
   }
   if (
     !Number.isInteger(value.sourceMinorDigits) ||
@@ -101,8 +101,10 @@ function assertContext(
 
 /**
  * Validate a proposed partial reversal against the original earning and all
- * previously appended reversals. Call only with authoritative ledger rows.
- * Every amount is parsed as BigInt; no floating-point or SQLite numeric SUM is used.
+ * previously appended reversals. Call only with server-resolved source context and authoritative ledger rows.
+ * The release ID is an equality token; this helper does not resolve, authenticate,
+ * or validate registry membership. Every amount is parsed as BigInt; no floating-point
+ * or SQLite numeric SUM is used.
  */
 export function validatePartialLedgerReversal(
   input: PartialReversalValidationInput,
