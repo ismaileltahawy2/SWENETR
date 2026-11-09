@@ -5459,3 +5459,11 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Static comparison of migration `0159_exact_association_tahawy_decimal_pool_sum.sql` with `tests/association-tahawy-pool-guard.test.ts` found a coverage gap: visible existing cases exercise equal-length three-digit floor amounts and equal-length large 19-digit values, but do not visibly cover mixed-length operands with carry across the shorter operand boundary. This is a test-coverage gap, not a proven migration defect.
 - Required next test-only slice: migration-backed mixed-length no-carry, cross-boundary carry, exact equality/one-unit overage, mixed-length reward-plus-surplus, and large-plus-one-digit cases. Do not change production trigger logic absent a failing regression.
 - No runtime source, migration, test, ledger, payout, deployment, merge, or money movement changed in this documentation refinement.
+
+
+### Migration 0159 mixed-length TAHAWY regression tests added — 2026-11-09
+
+- Added migration-backed cases to `tests/association-tahawy-pool-guard.test.ts` for: mixed-length reward operands with carry across the shorter operand boundary (`999 + 1)); a very large 19-digit reward plus one-digit amount; mixed-length no-carry aggregation and one-unit over-cap rejection; mixed-length reward plus exact TAHAWY surplus; and mixed-length reward plus over-cap surplus rejection.
+- The carry case orders immutable source IDs so the 999 amount is accumulated before the shorter 1 amount, exercising the negative-substring boundary corrected by migration 0159.
+- The test file was fetched back from exact commit `ce03c18494753a54ab3d1b919da985c2636b544f` and the added cases were confirmed present. CI `ci/circleci: verify` was **pending** at the time of this register update; no local Bun run is claimed. Await exact-head CI before marking these cases tested.
+- No production SQL trigger, writer, schema, migration, ledger, payout, deployment, merge, or money movement changed.
