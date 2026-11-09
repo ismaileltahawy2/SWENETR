@@ -1544,7 +1544,7 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 
 - Strengthened the earlier abort-before-response case with a local TCP proxy that forwards the request to the built Worker, waits for the complete upstream response (therefore the handler has completed), and destroys the downstream connection without forwarding response headers or body.
 - Retried the exact same owner request and required exactly one preview header, five components, and balanced reconciliation.
-- Code commit: `29a1ff00c38646872994a66333fac5ff298b6578`; exact-head CircleCI status not yet reported.
+- Code commit: `29a1ff00c38646872994a66333fac5ff298b6578`; exact-head CircleCI `ci/circleci: verify` = **success**: https://app.circleci.com/workflow/64d49249-151d-4ef4-b9df-fdf3c04c2ebe/job/3933ca53-683f-4b10-8c9c-a5ca9f259113.
 - Disposable local Worker/D1 only. No hosted/production writes.
 
 
