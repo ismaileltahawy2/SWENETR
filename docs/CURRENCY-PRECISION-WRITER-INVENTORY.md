@@ -3044,3 +3044,8 @@ Read-only source review identifies a viable no-subscription primary candidate:
 - The two `numerator / 100n` operations in `commission-allocation.ts` and `commission-tahawy.ts` are percentage apportionment over 100 share-weight points, not conversion from major to minor currency units. They are not currency precision bugs and must remain distinct from `/100` money-formatting defects in storefront/dashboard.
 
 This closes the targeted source-boundary review. Static inspection only; no tests were run and no code/schema/financial state changed.
+
+
+### Source licensing cross-check — 2026-11-09
+
+ISO's current public page expressly permits free-of-charge use of ISO 4217 currency codes, while separately protecting ISO publications/materials. SIX's terms do not expressly grant commercial redistribution of its complete XML dataset. DataHub's PDDL covers only its own transformation, not the underlying ISO lists; its own page flags the upstream reuse terms as unclear. The `freeall/currency-codes` package is MIT as software but pulls SIX XML, so MIT does not clear the source dataset. CLDR files generally carry Unicode License v3, but CLDR fraction digits may deviate from ISO minor units. Recommended safe route: SIX/ISO remains the factual authority; consider a small reviewed allowlist of factual code/numeric/minor-unit rows for explicitly supported currencies, subject to legal review. CLDR may be used separately for localization/cash-display metadata, never as ledger precision authority. No import, release, activation, or code change made.
