@@ -741,10 +741,13 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
     manufacturingYear: "2025", routeStatus: "restock_notified" as const,
   };
   const db = {
-    prepare() {
+    prepare(sql: string) {
+      let rows: unknown[] = [row];
+      if (sql.includes("SELECT horizontal_referral_rule_version")) rows = [allocationRow];
+      else if (sql.includes("FROM horizontal_referral_eligibility_decisions")) rows = [eligibilityRow];
       return {
         bind() { return this; },
-        async all<T>() { return { results: [row as T] }; },
+        async all<T>() { return { results: rows as T[] }; },
       };
     },
   } as ReferralV3HorizontalMerchantDb;
@@ -887,6 +890,50 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   }];
   const canonicalSnapshot = buildStockoutRouteJourneySnapshot("db-policy-v1", hops);
   const digest = await sha256ForTest(canonicalSnapshot);
+  const eligibilityDecision = {
+    merchantId: "db-origin",
+    hopIndex: 1,
+    routeHopId: "db-hop",
+    canonicalProductId: "db-canonical",
+    priorFulfilledSales: 3,
+    stockAtDecision: 10,
+    stockoutEpisodeId: null,
+    entitlementCountBefore: 0,
+    entitlementSequence: null,
+    eligible: true,
+    reason: "eligible_in_stock",
+  };
+  const eligibilitySnapshot = JSON.stringify({
+    policyVersion: HORIZONTAL_RULE,
+    canonicalProductId: "db-canonical",
+    executingMerchantId: "db-executor",
+    decisions: [eligibilityDecision],
+  });
+  const eligibilityDigest = await sha256ForTest(eligibilitySnapshot);
+  const allocationRow = {
+    horizontal_referral_rule_version: HORIZONTAL_RULE,
+    horizontal_referral_eligibility_snapshot: eligibilitySnapshot,
+    horizontal_referral_eligibility_snapshot_sha256: eligibilityDigest,
+  };
+  const eligibilityRow = {
+    id: "db-eligibility-decision",
+    order_id: "db-order",
+    allocation_id: "db-allocation",
+    policy_version: HORIZONTAL_RULE,
+    idempotency_key: "horizontal-referral-eligibility:db-order:db-origin",
+    merchant_id: "db-origin",
+    hop_index: 1,
+    route_hop_id: "db-hop",
+    canonical_product_id: "db-canonical",
+    snapshot_json: JSON.stringify(eligibilityDecision),
+    prior_fulfilled_sales: 3,
+    stock_at_decision: 10,
+    stockout_episode_id: null,
+    entitlement_count_before: 0,
+    entitlement_sequence: null,
+    eligible: 1,
+    reason: "eligible_in_stock",
+  };
   const row = {
     orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
     orderProductId: "db-product-b", orderCanonicalProductId: "db-canonical",
