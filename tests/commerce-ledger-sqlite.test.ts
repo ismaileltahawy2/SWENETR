@@ -1476,6 +1476,13 @@ test("Association reward insertion requires a fulfilled order", () => {
       .toEqual({ count: 0 });
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(
+      db,
+      "merchant-fulfillment-gate",
+      "product-fulfillment-gate",
+      "canonical-fulfillment-gate",
+      "fulfillment-gate-eligibility",
+    );
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-after-fulfillment", "allocation-fulfillment-gate", "order-1", "merchant-fulfillment-gate", "product-fulfillment-gate", 1, "EGP", "held", "{}");
     expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-after-fulfillment'").get())
