@@ -1461,3 +1461,11 @@ The enrichment path now rejects zero-value source prices and the API skips the C
 - PR #72 remains Draft/open/unmerged and is based on `feat/automatic-referral-settlement-after-fulfillment-20261103`, not the active working branch. Its migrations 0153–0159 use numeric prefixes already occupied by different active-branch migrations. Do not merge or renumber; any selected change requires a reviewed port to new unique migration filenames and a populated-data compatibility plan.
 - Next: expand populated legacy fixtures for financially relevant table rebuilds and rehearse interrupted migration/forward repair on disposable local D1. No hosted/production export, restore, migration, merge, deployment, payout, or reserve release was performed.
 - Overall completion remains **Baseline pending audit**; no unmeasured hours or percentage added.
+
+
+### 2026-11-09 — migration-tree and PR dependency refresh
+
+- Fresh active-branch recursive tree: 169 numbered SQL migrations, 162 unique prefixes; six duplicate groups unchanged. The earlier 168/161 count in the 2026-11-08 audit is superseded by this exact tree read.
+- PR #72 exact head `4b0eadd8e4f38b6160507a69b445f2ccb481309e` is Draft with CircleCI pending; its base commit `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` reports CircleCI failure. It is based on PR #70's feature branch, not the active branch.
+- PR #72 modifies historical migration 0005 and reuses prefixes 0153–0159 for seven migrations whose prefixes are already occupied by different active-branch migrations. Detailed mapping is recorded in `docs/P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md`. No merge or migration rewrite is safe.
+- Next: preserve the active migration history; select individual changes only after policy/source review and port with new unique migrations plus populated upgrade tests. Recovery rehearsal remains design-only.
