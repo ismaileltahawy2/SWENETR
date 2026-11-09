@@ -181,7 +181,7 @@ Use `currency_definition_release_id` for the immutable release FK and `currency_
 This is a proposed schema/lifecycle recommendation only. It does not create or activate a release, settle the unresolved SIX commercial-use question, validate the candidate XML as byte-identical to the official download, alter `EGP / 2 / egp-v1`, or authorize schema/code changes. The current EGP-only product path remains unchanged until all acquisition, licensing, review and owner-activation gates pass.
 
 
-### Release supersession versus existing product listing eligibility — unresolved policy gate
+### Release supersession versus existing product listing eligibility — owner-approved policy
 
 A dataset-level `release_id` introduces a lifecycle question that must be answered before implementation: when a newer registry release is activated, what happens to a product listing that still references an older, previously approved release?
 
@@ -194,7 +194,7 @@ The following are distinct permissions and must not be collapsed into one mutabl
 
 A release activation event should therefore carry explicit scope/purpose and should not automatically invalidate prior releases. The final policy must decide whether existing product listings remain orderable under their pinned release until the merchant edits/revalidates them, or whether a reviewed owner-controlled migration of the current listing tuple is required before further orders. In either case, the order must copy the product's current verified tuple atomically and existing orders remain untouched.
 
-**Status:** unresolved. No default is assumed. Do not implement a single global current-release pointer as the sole eligibility test until this policy is settled.
+**Status: CLOSED by owner approval on 2026-11-09.** The canonical approved rules are recorded below. Do not implement a single global current-release pointer as the sole eligibility test.
 
 
 ## 2026-11-09 — source reuse and license cross-check (official ISO + open-data mirrors)
@@ -223,7 +223,7 @@ The currency registry release must also be referenced by `gold_reference_price_s
 
 ## Owner decision proposal — superseded currency release and existing listings (2026-11-09)
 
-**Not approved yet; do not implement as policy until the owner confirms.**
+**Historical proposal — superseded by the owner-approved policy immediately below.**
 
 Recommended behavior separates four scopes:
 
@@ -234,7 +234,7 @@ Recommended behavior separates four scopes:
 
 This recommendation avoids a global `active_release_id` check that would accidentally invalidate existing listings and is consistent with the prospective-only price/currency rule. It does not approve additional transaction currencies, automatic revalidation, backfill, or registry activation.
 
-**Owner confirmation required before the release-eligibility trigger/API contract is finalized.**
+**This confirmation gate is closed by the owner approval below.**
 
 
 ## OWNER-APPROVED POLICY — superseded currency releases and existing listings (2026-11-09)
@@ -318,3 +318,10 @@ Registry release identity must be carried beyond products/orders: exchange-rate 
 ### TAHAWY grouping must include definition release
 
 Current aggregation summary key is `(source_currency, source_minor_digits)`. Extend it to `(source_currency, source_minor_digits, source_currency_definition_release_id)` once registry provenance is implemented. Distinct releases for the same code and exponent are distinct historical contexts. Existing book fixtures and conversion writer tests have no release-ID coverage; see the writer inventory for the exact missing regression cases.
+
+
+### Decision-status reconciliation — 2026-11-09
+
+The supersession/existing-listing policy in this document is approved, not unresolved: an existing verified listing continues under its pinned release after a newer release activates; only an explicit owner-controlled suspension can block future orders; unknown legacy provenance remains readable but cannot create precision-dependent orders; historical orders and descendants retain their original tuple. The older 'unresolved policy gate' and 'not approved yet' labels above are retained only as historical proposal context and are superseded by the owner-approved section.
+
+This does **not** close the separate P0-A1 source/legal gate. The supplied List One XML is byte-identical to the cited public mirror snapshot and suitable as an internal parser/schema fixture, but direct SIX byte acquisition/latestness and commercial reuse rights remain unproven. No registry release, seed, production allowlist, migration or writer is authorized by the listing-lifecycle decision.
