@@ -1197,3 +1197,41 @@ An additional schema-level review of migrations 0005, 0031, 0032, 0039, 0042, 00
 Before an Association partial-compensation writer can be designed, the schema contract must define a deterministic pair identity (or a rigorously guarded composite key), prove exactly one counterpart exists on each side for the same allocation/order/merchant/product/currency, and snapshot the exact source minor-unit amount and TAHAWY amount independently. Each partial compensation must state which amount domains it compensates and how the two amounts reconcile to their original respective ledger facts; do not assume a current FX rate or recompute one. The final full-compensation bridge must satisfy both original source caps independently and create the legacy TAHAWY full-reversal marker only after the TAHAWY claim is fully compensated. A paired minor-unit compensation marker and reviewed transition path must also satisfy the 0039 guard. Until those controls are defined, Association partial reversal is unavailable even if the generic BigInt validator passes.
 
 No paired identifier, amount snapshot, migration, trigger, writer, or financial behavior was added. Static migration review only; no tests executed.
+
+
+## Source-family authorization and immutable lineage review — 2026-11-09
+
+A focused review of migrations 0066, 0071, 0131, 0137, 0148, 0149, 0150, 0155, and 0156 clarifies which evidence can authorize a future reversal and which evidence only explains attribution.
+
+### Referral Tree
+
+The aggregate `referral_tree_rewards` row is the financial entitlement. Its immutable child rows in `referral_tree_reward_path_contributions` explain the independent customer/merchant ancestry paths and their amounts; they are not separate financial destinations. The path facts carry allocation/order/aggregate identity, beneficiary, path kind and subject, child/depth/weight, amount/currency/rule, ordered edge/rule-version arrays, canonical path snapshot, path identity, and idempotency key. Migration 0148 enforces exact source linkage and the settlement commit guard requires child amounts to sum exactly to the aggregate.
+
+Migration 0066 establishes the referral ancestry edges and protects their attribution facts. Migration 0071 adds the aggregate's exact TAHAWY amount and makes it immutable. Migrations 0131 and 0140 protect the aggregate identity and its relationship to the immutable reserve destination. These facts provide strong source/attribution lineage, but they do not identify an authorized human actor for a compensation, do not record a compensation-specific reason/case, and do not grant the original beneficiary or merchant owner permission to reverse the entitlement.
+
+A future Referral Tree compensation must therefore bind to the exact aggregate reward ID and original claim ID (if claimed), and independently enumerate/reconcile all path-contribution children. It must not reverse or delete child evidence, mutate the aggregate amount, or treat each child as a separate cash/TAHAWY debit. It needs a separate append-only compensation fact with authenticated actor, capability/policy version, source-owner/beneficiary authorization decision, reason/case reference, source denomination and immutable currency-release provenance, canonical idempotency payload, and exact aggregate/child reconciliation snapshot.
+
+### Transaction Referral
+
+Migration 0150 establishes one aggregate financial reward per allocation/beneficiary and a separate immutable route-role evidence table. Each route role identifies the exact order snapshot, chain, fulfillment evidence, hop, sequence, participant role, source and receiving merchant, rule version, evidence snapshot, path identity, and idempotency key. Migration 0155 limits the horizontal beneficiary cohort to source merchants and excludes the terminal executor; route evidence still preserves both source and receiver roles. Migration 0156 blocks terminal status transitions until a dedicated source-family compensation workflow exists.
+
+The route-role rows are evidence children, not additional financial destinations. A future Transaction Referral reversal must reconcile the aggregate reward to its complete exact source/receiver role set and order snapshot; it cannot infer an equal split among route roles or issue one financial reversal per role. Its source-family writer needs its own policy for which beneficiary/actor may request compensation, the exact partial amount domain, and how a final terminal marker relates to the aggregate. It must not reuse Referral Tree's vertical ancestry contract or Association's paired-amount contract.
+
+### Authorization must be explicit, not inferred from ownership
+
+The reviewed migrations establish immutable attribution and source integrity, not a complete compensation authorization model. The original merchant, beneficiary, order customer, referral parent, settlement service, and platform owner are different principals. A valid attribution edge does not automatically authorize any of them to initiate or approve a reversal.
+
+Before a production writer is approved, the authorization matrix must explicitly identify:
+- permitted initiator(s) for each source family and claim state;
+- whether beneficiary, source merchant, order owner, or platform operator approval is required, and whether a second approver is required for high-value or disputed cases;
+- service capability and policy version checked server-side (never accepted as a client assertion);
+- immutable actor identity, role/capability snapshot, authorization decision, and reason/case evidence captured with the append;
+- prohibition on self-approval where the initiator benefits from the destination or can alter the source;
+- revocation/suspension behavior between request creation and commit;
+- exact replay behavior when authorization state later changes, so an already committed same-key request returns its persisted result without reauthorizing or appending again.
+
+No user-specific owner/beneficiary authorization policy is inferred or selected here. This is a required policy gate, not a decision to grant reversal rights to any role.
+
+### Cross-family boundary
+
+Referral Tree, Transaction Referral, Association, and TAHAWY component accruals remain distinct source families. Their evidence structures and amount domains are not interchangeable. A shared low-level idempotency/readback helper may be reusable, but source eligibility, actor authorization, partial amount representation, terminal marker, paired-ledger requirements, and reconciliation contract must be source-family-specific. Until each contract is independently approved and tested, the safest supported behavior remains fail-closed with no reversal writer.
