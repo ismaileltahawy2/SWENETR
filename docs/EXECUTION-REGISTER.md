@@ -5575,3 +5575,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 ### Exact-head CI status reconciliation — 2026-11-09
 
 A fresh GitHub combined-status read for the then-current PR #72 head `c367dc594169ad7c31e37f4846ce97a4c5b71d00` reports `ci/circleci: verify = success`, with CircleCI job URL `https://app.circleci.com/workflow/921b0a0c-45c6-48be-940d-021fadec2a34/job/e7a7bff5-99ef-481e-bf25-1ccca70b8fa7`. This supersedes the immediately preceding observed `failure` status for that same SHA; the status had changed by the subsequent recheck. No failure cause is inferred. This is exact-head configured CI evidence only, not a claim of hosted D1 concurrency proof or production financial readiness. PR #72 remains open and Draft. No merge or deployment.
+
+
+### SIX List One XML artifact inspected — 2026-11-09
+
+- Located and materialized the user's previously uploaded `list-one(1).xml` from the Library; parsed the raw XML successfully.
+- Recorded file size (47,491 bytes), SHA-256 (`33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`), publication metadata (2026-09-17), record counts, fund flags, minor-unit distribution, and exact EGP row in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- EGP source row is EGP / numeric 818 / minor unit 2 / non-fund. `N.A.` is preserved as distinct from exponent 0; repeated alpha codes across territories are not treated as separate currency definitions.
+- Direct SIX XML retrieval failed in this environment, so the uploaded-file hash is not claimed as a verified official-origin checksum/signature. Commercial reuse, internal registry release provisioning/activation, and all production writer/schema changes remain gated.
+- Documentation commit: `a5c63c715d8019056e28a526a39f1c69f5f8397d`. No runtime, schema, migration, test, currency registry, FX, payout, or financial state changed; no local test execution is claimed.
