@@ -106,6 +106,11 @@ A cross-mechanism transfer does not rewrite the origin of either instrument. Acc
 
 The source-attribution helper independently projects the cash and TAHAWY origin segments, pairs those segments, and can persist multiple rows for one semantic beneficiary/subpath when their original source origins differ. Each persisted row has its own deterministic identity and idempotency key. Compensation is therefore keyed to the exact persisted settlement-line ID, not a beneficiary/subpath aggregate. Return each instrument using the source origin stored on that exact row; do not recombine sibling rows or derive origin from the effective mechanism.
 
+
+### 4.8 Destination and case-history contract
+
+The inspected V3 path has no separate beneficiary cash-entitlement ledger or mutable TAHAWY pool account. The approved destination must therefore be represented by a new V3 append-only entitlement-return journal: cash is keyed to the exact beneficiary/source-line pair (with source_mechanism_minor provenance), and TAHAWY is keyed to the exact enrollment/allocation plus source_mechanism_tahawy. This is not a wallet or a mutable pool balance. Derive balances from the append-only journal; do not rewrite source, reserve, hold, enrollment, or settlement rows. Case state must also be append-only events. Use the existing configured owner check for approval; requester and approver must differ.
+
 ## 5. Acceptance tests required before implementation
 
 - Cash-backed and cashless cases separately, with exact source-specific destination identity.
