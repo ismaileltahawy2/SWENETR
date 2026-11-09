@@ -453,21 +453,21 @@ describe("Association TAHAWY mixed-length decimal aggregation regression (migrat
     resetDatabase("1000", true);
 
     insertAssociationReward("1", "a-short-reward");
-    db.query(`
+    expect(() => db.query(`
       INSERT INTO budget_surplus_tahawy_entries (
         id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
       ) VALUES (
         'z-large-surplus', 'association-allocation', 'association', '1000',
         'EGP', 'fractional_settlement_remainder', 'short-first-over-cap'
       )
-    `).run();
+    `).run()).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
 
     expect(db.query(
       "SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-short-reward'",
     ).get()).toEqual({ amount_tahawy: "1" });
     expect(db.query(
-      "SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='z-large-surplus'",
-    ).get()).toEqual({ amount_tahawy: "1000" });
+      "SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE id='z-large-surplus'",
+    ).get()).toEqual({ count: 0 });
   });
 
   test("accepts a very large reward plus a one-digit amount without precision loss", () => {
