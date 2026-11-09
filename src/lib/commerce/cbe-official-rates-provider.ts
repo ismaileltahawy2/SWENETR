@@ -70,7 +70,7 @@ function egyptLocalDate(date: Date): string {
 
 async function readBoundedBody(response: Response): Promise<Uint8Array> {
   const declaredLength = response.headers.get("content-length");
-  if (declaredLength && /^\\d+$/.test(declaredLength)
+  if (declaredLength && /^\d+$/.test(declaredLength)
     && Number(declaredLength) > MAX_RESPONSE_BYTES) {
     await response.body?.cancel();
     fail("response_too_large", "CBE response exceeds the 1 MiB read limit.");
@@ -187,11 +187,11 @@ export async function fetchCbeOfficialRates(
   }
 
   const contentType = response.headers.get("content-type") ?? "";
-  if (!/text\\/html/i.test(contentType)) {
+  if (!/text\/html/i.test(contentType)) {
     await response.body?.cancel();
     fail("invalid_content_type", "CBE official rates response must be HTML.");
   }
-  const charset = contentType.match(/charset\\s*=\\s*["']?([^;"'\\s]+)/i)?.[1];
+  const charset = contentType.match(/charset\s*=\s*["']?([^;"'\s]+)/i)?.[1];
   if (charset && !/^utf-?8$/i.test(charset)) {
     await response.body?.cancel();
     fail("invalid_content_type", "CBE response encoding must be UTF-8.");
@@ -205,7 +205,7 @@ export async function fetchCbeOfficialRates(
     fail("invalid_encoding", "CBE response is not valid UTF-8.");
   }
 
-  const digest = await crypto.subtle.digest("SHA-256", rawBytes);
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(rawBytes).buffer);
   const responseSha256 = [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
