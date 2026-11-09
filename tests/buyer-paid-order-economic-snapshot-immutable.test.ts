@@ -69,6 +69,12 @@ test("0182 makes the complete new buyer-paid order economic and attribution snap
       );
     }
 
+    // The authenticated customer account link has its own earlier immutable
+    // identity guard (migration 0070), separate from the economic trigger 0182.
+    expect(() => db.query(
+      "UPDATE orders SET customer_user_id='snapshot-customer' WHERE id='snapshot-order'",
+    ).run()).toThrow(/order customer identity is immutable/);
+
     expect(db.query(
       "SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,commission_basis_minor,currency FROM orders WHERE id='snapshot-order'",
     ).get()).toEqual({
