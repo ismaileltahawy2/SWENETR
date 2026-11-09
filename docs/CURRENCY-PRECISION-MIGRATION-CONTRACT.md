@@ -557,3 +557,19 @@ For implementation, the order-placement CAS must compare product price, currency
 Before implementation, define whether activation of a newer registry release affects only new/edited product definitions or also blocks new orders from existing product listings pinned to an older approved release. These are separate permissions from historical read/audit and from downstream claims/conversions/compensations. Historical orders and descendants always retain their captured release regardless of supersession.
 
 Do not implement a single global active-release pointer as the only order-eligibility predicate until this policy is explicit. The product→order CAS must always copy and compare the exact release already attached to the current product listing. Whether that older release remains acceptable for new orders, or requires a prospective product edit/revalidation, remains an owner-policy gate; no behavior is selected here.
+
+
+### P0-A1 source research addendum — no-cost ISO reference candidate (2026-11-09)
+
+SIX's official Financial Data Standards page identifies SIX as the ISO 4217 Maintenance Agency and states that current and historical currency/fund lists, including the Minor Unit field, are published online free of charge. The page identifies List One (current currency/funds) and List Three (historical currencies/funds), and records the EUR/BGN change effective 2026-01-01. This is the strongest candidate primary source for SWENETR's accounting currency code and ISO minor-unit registry.
+
+- Official SIX source: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- ISO overview: https://www.iso.org/iso-4217-currency-codes.html
+- CLDR 49 / currency fractions specification: https://www.unicode.org/reports/tr35/dev/tr35-numbers.html
+- CLDR data and license: https://github.com/unicode-org/cldr/blob/main/common/supplemental/supplementalData.xml and https://github.com/unicode-org/cldr/blob/main/LICENSE
+
+CLDR's specification explicitly allows fraction digits to deviate from ISO 4217 for customary practice. Accordingly, CLDR and runtime Intl may support localized display and cross-checks, but must not override the approved financial exponent. Cash rounding, display digits, and ISO accounting minor units remain separate concepts.
+
+The SIX page says the lists are free to access/download; it does not by itself settle automated mirroring, public redistribution, or commercial republishing terms. Before importing the complete list, retain the exact source artifact, effective/publication date, capture timestamp, SHA-256 and source reference, and complete a focused terms review. Do not scrape on a schedule or republish the source dataset by inference.
+
+**Status:** source candidate identified; no file downloaded/imported, no release ID generated, no registry table or ingestion process implemented, and no owner activation decision made. P0-A1 remains open.
