@@ -385,3 +385,33 @@ The existing claim reversal is exact-full only. It cannot safely represent a par
 6. Add full-payload replay, first-primary session, rollback/readback, legacy-claim, partial-vs-full claim, terminal immutability and direct-SQL tests.
 
 **Disposition:** Referral Tree remains design-only. Its claim bridge is exact-full, not partial; the unclaimed terminal update gap is known but must be addressed only after source-specific request/decision semantics and downstream accounting are settled. No code, migration or financial state changed; Bun tests were not executed.
+
+
+## Association — paired projection conservation refinement — 2026-11-09
+
+A further exact-migration pass covered 0032, 0038, 0057, 0076, 0078, 0157, 0158 and 0159, plus `tests/association-tahawy-pool-guard.test.ts`.
+
+### Two separate conserved pools
+
+Association is not one amount duplicated across two tables; it has two denomination domains anchored to the same immutable allocation:
+
+- Minor-unit projection: `association_pool_rewards` plus `commission_reserves.bucket_key='association'` are capped against `commission_allocations.association_pool_minor` by 0032. Migration 0057 also constrains reserve amount updates against existing rewards and other reserves.
+- TAHAWY projection: `association_reward_tahawy` plus Association `budget_surplus_tahawy_entries` are capped against `commission_allocations.association_share_tahawy` using exact decimal-string arithmetic in 0159. The 0078 aggregate reward cap predates surplus integration; 0159 replaces it with the combined reward-plus-surplus calculation.
+
+The two pools must be reconciled as a pair by exact allocation/order/merchant/currency/source identity and the approved TAHAWY conversion/allocation rule. Do not sum TAHAWY decimal text through SQLite INTEGER/REAL or JavaScript Number. A future compensation must identify the exact paired rows and amounts in both domains; reducing one projection alone creates a divergent financial state.
+
+### Lifecycle and claim constraints
+
+- Migration 0038 makes terminal `association_pool_rewards` states immutable after they are reached.
+- Migration 0079 requires an exact claim reversal before a claimed `association_reward_tahawy` may first transition to `reversed`; its Association branch does not cover `cancelled`.
+- Migration 0157 blocks every new first transition of an Association TAHAWY row to `reversed`, even if a claim compensation row exists, because the minor-unit companion has no paired compensation protocol. It preserves historical terminal rows.
+- Migration 0158 independently restores fulfilled-order, exact allocation/currency/rule, active-membership, merchant-owned active product, seller exclusion and verified canonical identity guards for both projections.
+- Migration 0159 protects the exact TAHAWY reward-plus-surplus pool; it is a cap, not a compensation or netting protocol.
+
+### Required paired protocol
+
+A future Association correction must atomically link: source allocation/order, exact Association minor-unit reward, exact TAHAWY reward, any TAHAWY claim and exact full-claim compensation if applicable, relevant Association reserve and minor-unit surplus, TAHAWY surplus, canonical-product/membership eligibility evidence, source-time currency release, authorization decision, append-only compensation facts and exact readback.
+
+The design must specify whether a partial correction is possible in each projection and how the paired amount is derived without mutable runtime currency metadata. If the TAHAWY claim is already recorded, the current 0072 book only permits exact-full claim compensation; partial claim correction remains unsupported until a separately versioned proportional protocol exists. A paired Association writer must not bypass 0157 by updating only the minor-unit row or by writing the TAHAWY claim reversal first.
+
+**Disposition:** Association remains excluded from generic partial reversal. Preserve 0032/0038/0057/0079/0157/0158/0159. No paired writer or schema is approved; static review only, tests not executed.
