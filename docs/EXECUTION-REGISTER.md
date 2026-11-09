@@ -4734,3 +4734,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Added a proposed canonical vocabulary: `currency_minor_digits` + `currency_definition_release_id`; explicit source/target release IDs for FX/gold; source release ID for TAHAWY.
 - Added a design recommendation for a generated immutable internal release primary key, normalized currency rows unique by `(release_id, currency_code)`, append-only owner lifecycle events, and strict separation of source publication time, source-supported effective dates, and SWENETR activation time.
 - The recommendation is design-only and not approved for activation. No registry row/seed, migration, application code, test, currency activation, financial record or money movement was changed. SIX byte-preserving acquisition and commercial-use/legal review remain open gates.
+
+
+### Exact read-model/API revalidation
+
+- Re-read the current API and UI source for merchant dashboard, public storefront, owner Budget Surplus and TAHAWY aggregation status.
+- Confirmed merchant dashboard still exposes a scalar fulfilled-sales sum across all currencies and renders it by dividing by 100; public product listing and storefront formatting also use a fixed 100-based conversion/two-digit cap. Current EGP-only product creation limits present exposure, but these paths must be changed in the coordinated provenance rollout before currency expansion.
+- Confirmed owner Budget Surplus minor totals group by currency/bucket without exponent/release, while TAHAWY amount strings remain exact and must not be SQLite-SUM cast. Confirmed TAHAWY status API still reads/groups only currency + exponent, so release-key separation must extend API response and read-model grouping as well as the helper.
+- Documentation-only source revalidation; no tests, UI/API/code/schema or financial state changed.
