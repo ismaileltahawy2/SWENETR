@@ -2351,3 +2351,86 @@ test("a product cannot start or join a second route chain", () => {
     db.close();
   }
 });
+
+
+test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route source facts", () => {
+  const db = createDatabase();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    insertRoute(db);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_referral_routes
+      SELECT 'route-replacement',original_product_id,original_merchant_id,
+        receiving_product_id,receiving_merchant_id,canonical_product_id,
+        manufacturing_year,confirmed_fulfilled_sales,identity_verified,
+        original_stock_at_route,attempt_no,idempotency_key,route_status,created_at
+      FROM stockout_referral_routes WHERE id='route-1'`).run())
+      .toThrow(/stockout route identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_referral_routes
+      SELECT id,original_product_id,original_merchant_id,receiving_product_id,
+        receiving_merchant_id,canonical_product_id,manufacturing_year,
+        confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+        attempt_no,idempotency_key,route_status,created_at
+      FROM stockout_referral_routes WHERE id='route-1'`).run())
+      .toThrow(/stockout route identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_chains
+      (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+       created_by_user_id,creation_source,idempotency_key)
+      VALUES ('replace-chain','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','replace-chain-key')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_chains
+      SELECT 'chain-replacement',root_product_id,root_merchant_id,canonical_product_id,
+        manufacturing_year,created_by_user_id,creation_source,idempotency_key,created_at
+      FROM stockout_route_chains WHERE id='replace-chain'`).run())
+      .toThrow(/stockout route chain identities cannot be replaced/);
+
+    db.query(`INSERT INTO stockout_route_hops
+      (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,
+       manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('replace-hop','replace-chain',1,NULL,'origin-product','merchant-a',
+        'receiver-product','merchant-b','canonical-1','2025','merchant-a','manual',
+        'replace-hop-key')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_hops
+      SELECT 'hop-replacement',chain_id,sequence_no,parent_hop_id,source_product_id,
+        source_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,
+        manufacturing_year,actor_user_id,creation_source,idempotency_key,created_at
+      FROM stockout_route_hops WHERE id='replace-hop'`).run())
+      .toThrow(/stockout route hop identities cannot be replaced/);
+
+    const referralCode = db.query(
+      "SELECT referral_code FROM user_referral_codes WHERE user_id='merchant-a'",
+    ).get() as { referral_code: string };
+    expect(() => db.query(`INSERT OR REPLACE INTO user_referral_codes
+      (user_id,referral_code,status,created_at)
+      SELECT 'merchant-d',referral_code,status,created_at
+      FROM user_referral_codes WHERE user_id='merchant-a'`).run())
+      .toThrow(/referral code identities cannot be replaced/);
+
+    db.query(`INSERT INTO referral_tree_edges
+      (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence)
+      VALUES ('replace-edge','merchant-a','merchant-b',?,'held','test-evidence')`)
+      .run(referralCode.referral_code);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO referral_tree_edges
+      SELECT 'edge-replacement',parent_user_id,child_user_id,referral_code_snapshot,
+        status,verification_evidence,rule_version,created_at,verified_at
+      FROM referral_tree_edges WHERE id='replace-edge'`).run())
+      .toThrow(/referral ancestry edge identities cannot be replaced/);
+
+    expect(db.query("SELECT id,attempt_no FROM stockout_referral_routes").all())
+      .toEqual([{ id: "route-1", attempt_no: 1 }]);
+    expect(db.query("SELECT id,sequence_no FROM stockout_route_hops").all())
+      .toEqual([{ id: "replace-hop", sequence_no: 1 }]);
+    expect(db.query("SELECT id,child_user_id FROM referral_tree_edges").all())
+      .toEqual([{ id: "replace-edge", child_user_id: "merchant-b" }]);
+    expect(db.query("SELECT user_id,referral_code FROM user_referral_codes WHERE user_id='merchant-a'").get())
+      .toEqual({ user_id: "merchant-a", referral_code: referralCode.referral_code });
+  } finally {
+    db.close();
+  }
+});
