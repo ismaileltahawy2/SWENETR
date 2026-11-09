@@ -5340,3 +5340,10 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Identified exact additional static gaps: per-beneficiary conditional reward inserts can affect zero rows; final fulfillment guard lacks exact TAHAWY reward/pair counts and TAHAWY equality; 0159 provides an aggregate upper cap, not exact equality. Existing Association claim inner join to minor reward rejects the approved zero-minor case. These are code-path gaps, not evidence of a historical committed orphan.
 - Defined required atomic write ordering, fail-closed cohort race behavior, exact held-source claim lookup and full-payload replay, while preserving source-time currency release provenance as a hard gate.
 - Documentation/design only. No executable source/schema/migration/tests changed or run; no financial movement.
+
+
+### Association frozen-cohort requirement — 2026-11-09
+
+- Pairing rows alone cannot prove the exact denominator/beneficiary cohort when zero-floor recipients have no positive reward rows and eligibility can race. Added a design gate for an immutable cohort header plus append-only member evidence (or a demonstrably equivalent DB-enforced exact-set mechanism).
+- Both denomination calculations must use the same frozen member set; final validation compares exact IDs, not just counts or hashes. Eligibility change before commit aborts the entire batch and requires cohort recomputation.
+- Cohort evidence is non-monetary and does not create zero-value rewards. Design/documentation only; no schema or writer changes.
