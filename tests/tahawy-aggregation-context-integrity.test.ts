@@ -49,9 +49,10 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
     INSERT INTO commission_allocations (
       id, order_id, idempotency_key, currency, gross_minor, commission_minor,
       project_share_minor, referral_share_minor, association_pool_minor,
-      referral_tree_share_minor, transaction_referral_share_minor, rule_version
+      referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+      commission_rate_basis_points, commission_rate_version
     ) VALUES (?, ?, ?, ?, 1000000, 25000, 12500, 10000, 2500, 5000, 5000,
-      'commission-split-v2-50-20-20-10')
+      'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
   `).run(allocationId, orderId, `precision-allocation:${sourceId}`, sourceCurrency);
 
   db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
