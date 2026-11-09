@@ -82,7 +82,7 @@ function validHttpsSourceUrl(value: string, sourceId: FxDisplaySourceId): boolea
       && url.port === ""
       && (SOURCE_HOSTS[sourceId].includes(url.hostname)
         || (sourceId === "fawaz_exchange_api_cc0"
-          && /^(?:latest|\\d{4}-\\d{2}-\\d{2})\\.currency-api\\.pages\\.dev$/.test(url.hostname)));
+          && /^(?:latest|\d{4}-\d{2}-\d{2})\.currency-api\.pages\.dev$/.test(url.hostname)));
   } catch {
     return false;
   }
@@ -146,7 +146,7 @@ export async function fetchApprovedFxDisplayQuote(
     targetCurrency: request.targetCurrency,
     signal: request.signal,
   });
-  if (!validateFxDisplayProviderQuote({
+  if (!quote || !validateFxDisplayProviderQuote({
     quote,
     expectedSourceId: request.adapter.sourceId,
     expectedTargetCurrency: request.targetCurrency,
