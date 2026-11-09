@@ -153,3 +153,20 @@ A minimal isolated SQLite reproduction using the reviewed 0079, 0080, and 0156 t
 - GitHub commit status API reports `ci/circleci: verify` = **success** for this exact SHA at `2026-11-09T02:03:34Z`.
 - This is the configured CircleCI status only. It does not mean the full-migration Referral Tree regression has been added or run, and it does not convert the isolated trigger reproduction into full-schema evidence.
 - PR #72 remains open and Draft; no merge or deployment occurred.
+
+
+## 2026-11-09 — owner approval closes reversal role-allocation policy gate
+
+The project owner approved the role separation recorded in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`:
+
+- A merchant/transaction participant may request and substantiate a reversal for a transaction they are legitimately associated with, but may not approve or execute it.
+- The project owner or explicitly delegated financial approver approves/rejects the exact request.
+- The accounting agent executes only an approved instruction.
+- An independent audit agent verifies authorization, source lineage, amount conservation, idempotency and readback without modifying ledger facts.
+- Original entries remain immutable; compensation is append-only. Paid-beneficiary recovery requires a separate legally reviewed receivable/debt or settlement process, not an automatic clawback.
+- A second approval for high-risk cases requires a separately defined owner-controlled threshold; none is inferred.
+
+**What this closes:** the prior human question about who may request, approve, execute and audit.
+
+**What remains blocked:** production reversal persistence/writers and all source-family-specific gates. This policy does not override migrations 0072/0079/0080/0156/0157, does not close P0-A currency precision provenance, and does not prove full-schema Referral Tree terminal guards. No runtime, schema, migration, test, source state, payout, reserve release, or money movement is authorized by the policy approval alone.
+
