@@ -531,3 +531,31 @@ Required conservation and commit invariants:
 6. The indivisible live-currency remainder and TAHAWY remainder remain in their own denomination-specific accounting paths. Neither may be moved to Budget Surplus or another beneficiary by inference from the other denomination.
 
 **Implementation boundary:** this decision resolves the business/accounting outcome only. It does not approve a schema, migration, writer, claim-path change, payout, conversion, reserve release, refund, or money movement. The next work is a forward-only design for the pairing identity and atomic fulfillment/claim readback, followed by migration-tail and failure-injection tests. Preserve 0032/0057/0069/0076/0078/0152/0157/0159 and do not weaken existing guards. Association remains excluded from generic partial reversal until paired compensation across both denomination projections and any TAHAWY claim is separately designed and authorized.
+
+
+### Association pairing-model design candidate — non-monetary bridge, not a zero reward — 2026-11-09
+
+The smallest candidate that satisfies the approved policy is a dedicated immutable Association beneficiary-pairing record, separate from both monetary ledgers. It is a relationship/evidence row, not a third money pool and not a zero-valued minor reward.
+
+Candidate shape (names illustrative; no schema is approved):
+- Stable pairing ID, unique per allocation + beneficiary merchant + exact matched product identity/rule context.
+- Exact allocation/order, beneficiary merchant, matched product and canonical product identity, policy/rule version, immutable eligibility snapshot or its content hash, and creation evidence.
+- Nullable FK to the positive `association_pool_rewards` row. It is NULL only when the merchant's calculated minor-unit share is exactly zero; a positive minor share requires exactly one matching minor reward FK.
+- Required FK to exactly one positive `association_reward_tahawy` row when the TAHAWY share is positive. A zero TAHAWY share creates no reward row and must not be represented as a zero entitlement.
+- Explicit pairing state such as `positive_minor_reward` or `minor_share_rounded_to_zero`; the latter is non-monetary evidence of the deterministic allocation result, not a booked amount or compensation destination.
+- Unique constraints prevent one reward from pairing to multiple beneficiaries/allocations; trigger checks enforce that both referenced rows agree on allocation, order, beneficiary, matched product, currency/rule and immutable eligibility identity. Pair rows are append-only and cannot be deleted.
+
+The existing claim API can then resolve an Association claim by exact `association_reward_tahawy.id` plus its one pairing row, rather than inner-joining to a required positive minor reward. For the zero-minor case, the pairing row is sufficient evidence that the absent minor reward is expected by the approved rule; it does not create a fictitious live-currency ledger entry. Claim remains blocked until source-time currency-definition provenance and full-payload idempotent replay are resolved under P0-A.
+
+Atomic fulfillment contract candidate:
+1. Derive one frozen distinct eligible-beneficiary set from the verified canonical product and policy snapshot; do not recompute a different cohort independently for the two denominations.
+2. Calculate minor-unit floor shares and TAHAWY floor shares independently with their own exact arithmetic; preserve each denomination's remainder separately.
+3. For every eligible beneficiary, conditionally insert the positive minor reward only when its share is >0; conditionally insert the positive TAHAWY reward only when its share is >0; then insert exactly one pairing evidence row for each positive TAHAWY entitlement, recording whether the minor reward exists or rounded to zero.
+4. Check actual affected-row counts or exact final row identities, not merely SQL success. A conditional insert that writes zero rows due to eligibility race must prevent a complete pairing record and fail the whole fulfillment batch/readback.
+5. Reconcile the minor pool independently across positive minor rewards + held minor reserve + approved minor surplus. Reconcile the TAHAWY pool independently across positive TAHAWY rewards + TAHAWY reserve/held remainder + TAHAWY surplus using arbitrary-precision decimal-string arithmetic. Both totals must equal their immutable component shares exactly.
+6. Verify exact expected beneficiary set, one pairing per positive TAHAWY reward, no orphan TAHAWY rows, no dangling minor references, no duplicate pairing, and exact component-accrual snapshot before fulfillment is accepted.
+7. Replay must return the original complete pairing/reward set only for an exact actor/order/allocation/denomination/payload match; altered cohort, product, amounts, or policy version is a conflict. Rollback must leave neither pool nor pairing partially committed.
+
+Open design checks before any migration proposal: confirm actual unique keys and deletion/update guards on both reward tables; determine whether a pairing table can reference existing reward rows without circular insert ordering (likely insert rewards then pairing inside one atomic batch); define eligibility-race behavior for a candidate that loses eligibility between the two reward inserts; define how a positive minor reward with zero TAHAWY share is represented (minor ledger remains valid but no positive TAHAWY pairing is required); and carry verified source-time currency release IDs through the P0-A lineage. Do not add an independent payable amount to the pairing row.
+
+This is a static design candidate only. No source, schema, migration, tests, claim behavior, payout, conversion, refund, reserve release or money movement is approved or changed by this note.
