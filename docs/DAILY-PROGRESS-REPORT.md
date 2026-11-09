@@ -1503,3 +1503,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Strengthened `tests/commerce-security.test.ts` so the persisted owner preview endpoint can INSERT into exactly two allowlisted preview tables and cannot UPDATE/DELETE; its explicit zero-receivable/zero-cash/zero-beneficiary-payable boundary remains asserted.
 - Exact-head CircleCI success: `71157522c9aab4c330a022c88b0b58c47a833371` — [workflow/job](https://app.circleci.com/workflow/1fe3454b-06fa-4bb0-ad63-6bec57a8a688/job/eb71cedc-bbb5-4358-b519-dc81edcee791).
 - No historical restatement execution, receivable posting, cash collection, beneficiary payout, production migration, merge, or deployment occurred.
+
+
+### 2026-11-09 — batch preview privacy and currency-safety guard
+
+- Strengthened `tests/commerce-security.test.ts`: batch historical preview must expose `legacy_unknown` precision, disable minor-unit monetary totals, avoid selecting customer phone/address, and keep collection/settlement disabled.
+- Exact-head CircleCI success: `01ca5de0cda34c28c653a86d1dff271f0052ff0d` — [workflow/job](https://app.circleci.com/workflow/af746c25-8605-4022-a931-58d978d81775/job/58f91345-7d26-486a-8c49-eb98b1df532d).
+- No production or shared D1 access, historical restatement execution, receivable posting, cash collection, payout, merge, or deployment occurred.
