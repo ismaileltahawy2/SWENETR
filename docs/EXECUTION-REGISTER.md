@@ -4902,3 +4902,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Strengthened the owner-only historical batch preview security test to assert that legacy-unknown currency precision prevents monetary aggregation, that the handler does not select customer phone or delivery address, and that cash collection/settlement remain disabled.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** on commit `01ca5de0cda34c28c653a86d1dff271f0052ff0d`.
 - **Scope:** static handler security assertions plus the full configured CI suite. No production query, restatement execution, receivable, collection, payout, or deployment occurred.
+
+
+## P0-0134 preview batch atomicity regression — 2026-11-09
+
+- [x] Added a populated regression that injects an invalid final preview component inside one transaction, requires the header and all prior component inserts to roll back, then retries the same idempotency key successfully and requires exactly five balanced components.
+- [x] Duplicate replay is rejected by the source/target uniqueness and idempotency constraints without adding rows.
+- [ ] Exact-head CircleCI result pending for commit `13688d71e65cfcbd97ea91124ab377f4c80d229e`; do not mark this regression passed until the check is green.
+- **Scope:** in-memory SQLite transaction test. It does not establish Cloudflare remote D1 concurrency/isolation or prove the live RPC race path.
