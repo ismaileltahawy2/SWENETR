@@ -592,3 +592,8 @@ Keep SIX/ISO 4217 as the owner-selected factual authority for the currency code 
 CLDR may be pinned separately for localized display names/symbols and cash display rules under Unicode License v3, with the license/notice retained. Do not let CLDR `digits`, `cashDigits`, `rounding`, or `cashRounding` silently change the ledger exponent or historical order snapshot. Cash rounding is a separate payment/settlement policy and is not currently approved by this source review.
 
 **Disposition:** source research refined; no legal opinion/permission received, no new source artifact imported, no registry release created, and no data/code/migration/financial state changed. Existing EGP/2/egp-v1 and EGP-only product creation remain untouched.
+
+
+### Owner-approved release supersession behavior — 2026-11-09
+
+The approved order-eligibility contract is listing-pinned, not globally active-release-only: an existing verified listing can continue creating orders with its stored release until explicitly suspended by an owner-controlled, evidenced decision. New product creation/prospective edits use the active release. Unknown legacy tuples cannot create new precision-dependent orders. Order and descendant historical tuples remain immutable. The suspension evidence schema and exact guard remain to be designed; approval does not authorize implementation of the product edit endpoint or automatic source refresh.
