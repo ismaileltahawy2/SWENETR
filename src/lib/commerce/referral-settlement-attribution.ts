@@ -2,7 +2,6 @@ import {
   loadVerifiedReferralAncestry,
   type ReferralEdgeReader,
 } from "./referral-ancestry-loader";
-import type { VerifiedReferralAncestry } from "./referral-ancestry-resolver";
 
 type D1Rows<T> = { results?: T[] };
 type D1Statement = {
@@ -164,7 +163,7 @@ async function resolveMerchantAncestries(
     }
     ancestries.push({
       merchantId,
-      rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
+      rootToLeafUserIds: [],
       edgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
       ruleVersions: ancestry.ok ? ancestry.ruleVersions : [],
     });
@@ -275,16 +274,6 @@ export async function loadVerifiedReferralSettlementAttribution(
 
   // Customer ancestry is intentionally not loaded: customer accounts are buyers only
   // and can never become referral beneficiaries or affect the vertical pool.
-  const ancestry: VerifiedReferralAncestry = {
-    ok: false,
-    reason: "no_referral_attribution",
-    rootToLeafUserIds: [],
-    edgeIdsRootToLeaf: [],
-    ruleVersions: [],
-  };
-
-
-
   let currentEvidenceRows: RouteEvidenceRow[];
   try {
     const response = await db.prepare(
@@ -362,9 +351,9 @@ export async function loadVerifiedReferralSettlementAttribution(
       transactionReferralShareMinor: source.transaction_referral_share_minor,
       referralTreeShareTahawy: source.referral_tree_share_tahawy,
       transactionReferralShareTahawy: source.transaction_referral_share_tahawy,
-      rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
-      ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
-      ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+      rootToLeafUserIds: [],
+      ancestryEdgeIdsRootToLeaf: [],
+      ancestryRuleVersions: [],
       sellerMerchantId: source.seller_user_id,
       merchantAncestries: merchantAncestryResult.ancestries,
       eligibleMerchantIds: [],
@@ -530,9 +519,9 @@ export async function loadVerifiedReferralSettlementAttribution(
     transactionReferralShareMinor: source.transaction_referral_share_minor,
     referralTreeShareTahawy: source.referral_tree_share_tahawy,
     transactionReferralShareTahawy: source.transaction_referral_share_tahawy,
-    rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
-    ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
-    ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
     sellerMerchantId: source.seller_user_id,
     merchantAncestries: merchantAncestryResult.ancestries,
     // Only source merchants that routed the sale onward earn the horizontal pool.
