@@ -207,8 +207,12 @@ test("migration backfills a current verified stockout without fabricating histor
       db.query(
         `INSERT INTO commission_allocations
           (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-           project_share_minor,referral_share_minor,association_pool_minor)
-         VALUES (?,? ,?,'EGP',100,10,5,4,1)`,
+           commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,
+           rule_version,referral_tree_share_minor,transaction_referral_share_minor,
+           referral_channel_rule_version)
+         VALUES (?,? ,?,'EGP',100,3,'commission-rate-v2-250bp',1,2,0,
+           'commission-split-v2-50-20-20-10',1,1,
+           'referral-channel-v2-full-share-to-sole-verified-path')`,
       ).run(`allocation-${index}`, orderId, `allocation-key-${index}`);
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
     }
