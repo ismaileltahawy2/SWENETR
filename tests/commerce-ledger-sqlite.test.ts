@@ -1573,8 +1573,24 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
     expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("order-unsafe-minor", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, unsafeMinor, unsafeMinor, unsafeMinor, "EGP", "pending"))
       .toThrow(/order money fields must be exact safe integers in minor units/);
-    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("allocation-unsafe-minor", "order-1", "commission:unsafe-minor", "EGP", unsafeMinor, 0, 0, 0, 0))
+    expect(() => db.query("INSERT INTO commission_allocations (
+      id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+      project_share_minor,referral_share_minor,association_pool_minor,
+      commission_rate_basis_points,commission_rate_version
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run(
+        "allocation-unsafe-minor",
+        "order-1",
+        "commission:unsafe-minor",
+        "EGP",
+        unsafeMinor,
+        90071992547410,
+        45035996273705,
+        36028797018964,
+        9007199254741,
+        100,
+        "commission-rate-v1-100bp",
+      ))
       .toThrow(/commission allocation amounts must be exact safe integer minor-unit amounts/);
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-unsafe-minor", "missing-allocation", "referral", unsafeMinor, "no_verified_referral"))
