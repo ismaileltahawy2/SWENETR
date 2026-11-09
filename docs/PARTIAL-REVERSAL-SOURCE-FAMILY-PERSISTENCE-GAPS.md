@@ -289,3 +289,28 @@ Unlike Association's two money projections, the route-role rows do not represent
 **Disposition:** Transaction Referral remains excluded from the generic partial-reversal writer. Require a dedicated aggregate-reward compensation design, immutable route-evidence linkage, reserve reclassification netting, source-specific actor/beneficiary policy, server-derived capabilities, append-only audit, exact idempotent replay and atomic post-commit readback before implementation. Do not mutate role evidence or add a broad terminal-state trigger as a substitute for that contract.
 
 **Evidence level:** static migration/source/test review only; the SQLite settlement tests were inspected but not executed. No code, schema, migration, status, reserve, payout or financial state changed.
+
+
+## Commission component accruals — dependent TAHAWY projection, not a reversal source — 2026-11-09
+
+Static review covered migrations 0064, 0068, 0091, 0156 and 0079/0080; the fulfillment writer in `src/lib/api/commerce.functions.ts`; the exact TAHAWY arithmetic helper; and the current migration/aggregation tests.
+
+### Persistence and creation contract
+
+- Migration 0068 creates exactly one `commission_component_accruals` row per (allocation, component_key) for the four fixed components: project, referral_tree, transaction_referral and association. It stores allocation/order, component, exact non-negative TAHAWY decimal text, currency, split rule, lifecycle status (held/eligible/payable/paid/reversed) and unique idempotency key.
+- The insert guard requires the row's amount, currency, order and rule to equal the corresponding immutable `commission_allocations` snapshot component. Financial facts cannot be updated; rows cannot be deleted.
+- The fulfillment writer creates all four rows with status `held` in the same batch as the allocation/order transition, using exact BigInt-derived TAHAWY amounts. Its fulfillment and retry readback checks count=4 and matches each component amount to the allocation snapshot.
+- These component rows do not independently encode the ultimate beneficiary, referral path, Association merchant, route participants, reserve reclassification destination or claim lineage. They are a parent allocation projection, not four independent beneficiary liabilities.
+
+### Lifecycle guards and downstream relationship
+
+- Migration 0091 blocks any component accrual insert/update to `eligible`, `payable` or `paid`; migration 0156 additionally blocks direct `reversed` inserts and first transitions to `reversed`. There is no source-specific component-accrual reversal workflow.
+- The 50/20/20/10 referral subcomponents are later materialized into their distinct reward/settlement families. Referral Tree and Transaction Referral reward rows, route children, reserve reclassifications and Association's paired minor/TAHAWY projections carry the downstream source-specific evidence. The component accrual is not a substitute for any of those rows.
+- The exact TAHAWY aggregation claim path is source-family-specific for Referral Tree and Association entitlements. A component accrual is not an allowed independent beneficiary claim source under the reviewed source guards.
+- Existing payout/terminal gates intentionally preserve the component accrual in `held`. Reversing it independently could contradict already-materialized downstream rewards, claims, reserve/surplus accounting or other components of the same allocation.
+
+### Required treatment
+
+Do not build a generic component-accrual reversal writer. Any future correction must be initiated against the authoritative underlying source family and reconcile all affected component projections as dependent evidence within that source-specific atomic protocol. If an entire allocation-level correction is ever needed, it requires a separately approved allocation-wide protocol that identifies all four components and every downstream descendant, reserve, surplus, claim and audit fact; it must not be inferred from a single component row. Preserve 0068 immutability, 0091 payout blocks and 0156 reversal blocks.
+
+**Evidence level:** static migration/source/test inspection only. The Bun migration/aggregation suites were inspected but not executed. No source rows, statuses, balances, code or schema were changed.
