@@ -4684,3 +4684,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Refined the migration propagation matrix after exact schema review: `commission_referral_settlement_audit_events` and `transaction_referral_reward_route_participants` carry no amount/currency and require immutable parent identity linkage, not synthetic precision columns.
 - Kept `commission_referral_settlements`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions` in the monetary propagation path because they carry currency and/or minor-unit amounts.
 - Updated `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`. No code/schema/test/financial changes.
+
+
+## 2026-11-09 — SQLite/D1 precision provenance test coverage audit
+
+- Inspected the current migration-chain, historical-backfill, runtime currency precision, FX writer/idempotency, gold-reference, TAHAWY context, and disposable partial-reversal SQLite tests.
+- Confirmed current tests prove runtime Intl exponent lookup, arithmetic, FX/gold evidence and replay controls, and TAHAWY source context, but do not yet prove immutable currency-definition release propagation.
+- Classified `commission-reserve-partial-reversal-sqlite-prototype.test.ts` as an isolated hand-written prototype: its `egp-v1` fixture is a placeholder and must not be mistaken for a provisioned registry release or production coverage.
+- Added a dependency-ordered test gap matrix to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, including legacy-null preservation, same-code/same-exponent/different-release replay conflicts, FX/gold tuple matching, TAHAWY release grouping, and D1 parity.
+- Static test-source inspection/documentation only. No tests authored or run in this subtask; no schema, application, financial, payout, reversal, merge or deployment changes.
