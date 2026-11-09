@@ -5121,4 +5121,4 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 - [x] Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to prove that a valid cashless claim reversal does not silently reopen the same immutable source line for a second claim.
 - [x] The regression also verifies the independent TAHAWY hold remains `held` and the aggregation book contains exactly one claim plus one reversal.
-- [ ] Verification of commits `0f90b0590056ab6666fd244267c8566249937c44` and `0755c505bb62cb4c9b43104beafce398a77a25b2` is pending on the latest branch head. No production balances or holds were changed.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact test-bearing branch head `129d248c58e39dbb7e4fd53fdc54fe06de7dc4de`, which includes both regression-test commits (`0f90b0590056ab6666fd244267c8566249937c44`, `0755c505bb62cb4c9b43104beafce398a77a25b2`). No production balances or holds were changed.
