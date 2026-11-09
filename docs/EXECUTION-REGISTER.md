@@ -4850,3 +4850,13 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - Exact subsequent documentation head: `716b316c9f187a67f58905bf6340dba41788d024`; CircleCI `ci/circleci: verify = success`.
 - Verified the new EGP→foreign BigInt display arithmetic and direct CBE quote resolver tests, including Sell-side selection, JPY-100 unit handling, half-up rounding, stale/unsupported/tampered evidence rejection.
 - This remains pure display-only code. No API, fetch orchestration, cache, customer preference, storefront amount, foreign-currency product/order, or financial writer is active.
+
+
+## P0 migration rollback/recovery rehearsal — 2026-11-09
+
+- [x] Added `docs/P0-MIGRATION-ROLLBACK-RECOVERY-REHEARSAL.md` defining the forward-fix vs whole-database restore decision tree, disposable populated-fixture matrix, deterministic interruption/repair tests, and owner-authorization boundary for any hosted/production recovery.
+- [x] Reviewed official Cloudflare D1 documentation for Time Travel, restore semantics, export behavior, and storage-version differences. No remote command was run.
+- [ ] Populate pre-migration fixtures for each financially relevant table rebuild/backfill and compare exact immutable facts before/after.
+- [ ] Rehearse interrupted migration and forward repair against disposable local D1; separately document a disposable restore rehearsal only after the safe fixture mechanism is proven.
+- [ ] Hosted D1 concurrency/isolation and production Worker default-off configuration remain separate gates.
+- **Evidence:** design document commit `f9f8e0f1fd5f24f31c742f34a31d3a88a9f820bd`. No CI result is attributed to this documentation-only commit; no production/shared database operation, merge, deployment, payout, or reserve release occurred.
