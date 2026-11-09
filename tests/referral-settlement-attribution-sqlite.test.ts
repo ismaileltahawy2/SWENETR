@@ -65,8 +65,9 @@ function insertAllocation(db: Database, input: {
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
        project_share_minor,referral_share_minor,association_pool_minor,
-       referral_tree_share_minor,transaction_referral_share_minor,rule_version)
-     VALUES (?,?,?,'EGP',10000,250,125,100,25,?,?,?)`,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_rate_basis_points,commission_rate_version)
+     VALUES (?,?,?,'EGP',10000,250,125,100,25,?,?,?,250,'commission-rate-v2-250bp')`,
   ).run(
     input.id,
     input.orderId,
