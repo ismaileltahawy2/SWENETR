@@ -2072,12 +2072,12 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
 
     expect(() => insertAllocation.run(
       "allocation-fractional-commission", "order-fractional-commission", "commission:fractional", "EGP",
-      1000, 10.5, 5, 4, 1,
+      1000, 10, 5.5, 3.5, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(() => insertAllocation.run(
       "allocation-unsafe-commission", "order-unsafe-commission", "commission:unsafe", "EGP",
-      1000, Number.MAX_SAFE_INTEGER + 1, 5, 4, 1,
+      1000, 10, Number.MAX_SAFE_INTEGER + 1, 4, 1,
     )).toThrow(/exact safe integer minor-unit amounts/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
