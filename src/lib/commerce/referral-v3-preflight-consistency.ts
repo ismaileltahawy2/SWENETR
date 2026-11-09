@@ -79,9 +79,9 @@ export function compareReferralV3PreflightWithFulfilledEvidence(
     && fulfilled.status === "unverified") {
     // A formerly verified path cannot silently degrade between the two phases.
     const fulfilledStates = [
-      fulfilled.snapshot.evidence.vertical_merchant.state,
-      fulfilled.snapshot.evidence.vertical_customer.state,
-      fulfilled.snapshot.evidence.horizontal_merchant.state,
+      fulfilled.snapshot.evidence.verticalMerchant.state,
+      fulfilled.snapshot.evidence.verticalCustomer.state,
+      fulfilled.snapshot.evidence.horizontalMerchant.state,
     ];
     if (fulfilledStates.every((state) => state !== "unverified")) {
       mismatchedPaths.push("snapshot");
