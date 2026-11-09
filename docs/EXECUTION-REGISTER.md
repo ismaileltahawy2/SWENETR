@@ -4719,3 +4719,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Recorded the additive migration constraint: preserve historical unknown release provenance without allowing new production claims to omit verified release identity; include release identity in grouping, ordering, claim/reversal equality, and FX snapshot/retry consistency. Preserve all existing beneficiary, amount, currency, exponent, source, FX and terminal-state predicates.
 - Documented unresolved registry key/effective interval and legacy unknown-claim policy choices; no implementation until provenance/legal and financial-policy gates are resolved.
 - Static source/migration inspection and docs only. No tests executed, no schema/code changes, no financial mutation.
+
+
+### Precision migration contract amendment — TAHAWY release identity
+
+- Promoted the confirmed TAHAWY release-key gap from the writer/test inventory into `CURRENCY-PRECISION-MIGRATION-CONTRACT.md` as a mandatory immutable context invariant.
+- Contract now requires verified release identity for new production claims, explicit unknown provenance for unreconstructable historical rows, release-aware grouping/reversal/FX retry equality, and a separate reviewed legacy compensation policy.
+- Registry key representation, effective-interval storage, and historical unknown-claim compensation policy remain unresolved gates; no schema or migration is authorized by this documentation update.
