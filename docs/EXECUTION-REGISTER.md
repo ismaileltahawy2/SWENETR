@@ -5038,3 +5038,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - 0150 restores aggregate immutability, no-delete, component cap, exact reclassification and complete route-role controls; 0155 validates source-only beneficiary cohort; 0156 blocks first terminal transitions. Preserve all.
 - Existing SQLite settlement tests demonstrate full settlement retry/concurrency/rollback/lost-ack and role evidence, but do not prove compensation, reversal authorization, partial netting or hosted D1 concurrency. Transaction Referral remains excluded from generic partial reversal pending source-specific financial destination and requester/evidence decisions plus atomic aggregate compensation.
 - Detailed refinement added to `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only; no Bun tests or financial state changed.
+
+
+### Owner-approved referral reserve exception-liability destination — 2026-11-09
+
+- Owner approved a separate, segregated, owner-controlled referral settlement/exception liability ledger as the destination for a valid reduction of a held referral reserve. It is not project revenue/profit, Budget Surplus, referral reward or spendable balance; no payout/reallocation/netting/use before separate authorized and audited disposition.
+- Buyer commission refund is a distinct path only where evidence and transaction/commission policy establish that the buyer is owed it; not the default destination of every reduced referral entitlement.
+- Bind exact reserve/allocation/order, amount/denomination/source-time precision release, reason/evidence, requester, approver, executor, independent auditor, policy version, timestamps and immutable later disposition.
+- This closes destination choice only. It does not authorize schema/writer, status transition, payout/refund execution, money movement or weakening 0029/0122/0123. Preparing settlement must serialize; after commit, correction targets exact reward/surplus destination.
+- Requester eligibility, source-specific evidence/reason predicates and cancelled-vs-reversed consequences remain open. Implementation gate remains closed pending unified conservation, provenance, authorization, idempotency, atomic readback, migration and hosted D1 evidence.
