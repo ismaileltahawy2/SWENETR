@@ -549,3 +549,52 @@ describe("Association TAHAWY mixed-length decimal aggregation regression (migrat
     ).get()).toEqual({ count: 0 });
   });
 });
+
+
+test("0164 rejects INSERT OR REPLACE for both Association reward projections", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+  insertAssociationReward("100", "replace-association-tahawy");
+
+  db.query(`INSERT INTO association_pool_rewards (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_minor,currency,status,eligibility_snapshot
+  ) VALUES ('replace-association-minor','association-allocation','association-order',
+    'association-merchant','association-product',1,'EGP','held','verified-product-and-membership')`).run();
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_reward_tahawy (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_tahawy,currency,rule_version,eligibility_snapshot,status
+  ) SELECT 'association-tahawy-replacement',allocation_id,order_id,merchant_id,
+    matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,status
+    FROM association_reward_tahawy WHERE id='replace-association-tahawy'`).run())
+    .toThrow(/TAHAWY Association reward identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_reward_tahawy (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_tahawy,currency,rule_version,eligibility_snapshot,status
+  ) SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,
+    currency,rule_version,eligibility_snapshot,status
+    FROM association_reward_tahawy WHERE id='replace-association-tahawy'`).run())
+    .toThrow(/TAHAWY Association reward identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_pool_rewards (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_minor,currency,status,eligibility_snapshot
+  ) SELECT 'association-minor-replacement',allocation_id,order_id,merchant_id,
+    matched_product_id,amount_minor,currency,status,eligibility_snapshot
+    FROM association_pool_rewards WHERE id='replace-association-minor'`).run())
+    .toThrow(/Association reward identities cannot be replaced/);
+
+  expect(() => db.query(`INSERT OR REPLACE INTO association_pool_rewards (
+    id,allocation_id,order_id,merchant_id,matched_product_id,
+    amount_minor,currency,status,eligibility_snapshot
+  ) SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,
+    currency,status,eligibility_snapshot
+    FROM association_pool_rewards WHERE id='replace-association-minor'`).run())
+    .toThrow(/Association reward identities cannot be replaced/);
+
+  expect(db.query("SELECT id,amount_tahawy FROM association_reward_tahawy").all())
+    .toEqual([{ id: "replace-association-tahawy", amount_tahawy: "100" }]);
+  expect(db.query("SELECT id,amount_minor FROM association_pool_rewards").all())
+    .toEqual([{ id: "replace-association-minor", amount_minor: 1 }]);
+});
