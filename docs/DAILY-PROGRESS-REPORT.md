@@ -1474,3 +1474,8 @@ The enrichment path now rejects zero-value source prices and the API skips the C
 ### PR #72 head refresh — 2026-11-09
 
 PR #72 advanced during review; latest observed head `23eb216ab40384a82a720030a5f530615b178eb9` has CircleCI pending. Its base `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` remains CircleCI failure. The previous 4b0eadd8 status is superseded for current-head reporting. Keep PR #72 Draft/unmerged and re-check its changed migration filenames before any future integration review.
+
+
+### PR #72 latest green-head recheck — 2026-11-09
+
+PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; CircleCI reports **success** for that exact SHA. The base commit `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` remains **failure**. The PR remains Draft and its 91-file diff still includes the historical 0005 modification and 0153–0159 migration-prefix conflicts. The head's green CI does not authorize merge or migration transplant.
