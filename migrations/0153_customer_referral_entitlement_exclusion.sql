@@ -16,27 +16,13 @@ END;
 
 CREATE TRIGGER trg_referral_tree_rewards_merchant_ancestry_only
 BEFORE INSERT ON referral_tree_rewards
-WHEN NOT EXISTS (
-  SELECT 1
-  FROM commission_referral_settlements s
-  JOIN json_each(s.attribution_snapshot,'$.merchantAncestries') m
-  JOIN json_each(m.value,'$.userIds') u
-  JOIN users beneficiary ON beneficiary.id=u.value AND beneficiary.role='merchant'
-  WHERE s.id=(
-    SELECT rc.settlement_id
-    FROM commission_reserve_reclassifications rc
-    WHERE rc.allocation_id=NEW.allocation_id
-      AND rc.destination_kind='referral_tree_reward'
-      AND rc.destination_id=NEW.id
-      AND rc.component_key='referral_tree'
-    LIMIT 1
-  )
-    AND s.status='preparing'
-    AND u.type='text'
-    AND u.value=NEW.beneficiary_user_id
+WHEN EXISTS (
+  SELECT 1 FROM users beneficiary
+  WHERE beneficiary.id=NEW.beneficiary_user_id
+    AND beneficiary.role='customer'
 )
 BEGIN
-  SELECT RAISE(ABORT, 'referral tree reward beneficiary must exist in a verified merchant registration ancestry');
+  SELECT RAISE(ABORT, 'customer accounts cannot receive referral tree entitlements');
 END;
 
 CREATE TRIGGER trg_referral_tree_path_contributions_reject_customer_paths
