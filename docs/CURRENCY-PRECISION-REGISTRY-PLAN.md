@@ -313,3 +313,8 @@ This is the implementation shape for the approved listing-pinned policy; it is n
 ### FX, gold and TAHAWY release binding
 
 Registry release identity must be carried beyond products/orders: exchange-rate snapshots and ordinary conversions need source/target definition release IDs; gold price snapshots need the currency release that defines their `minor_digits`, and gold conversions must preserve both legs; TAHAWY aggregation must pin the source release along with FX snapshot identity. Current writer's runtime `Intl` precision is transitional only and is not historical provenance. Resolve release IDs from trusted server-side immutable evidence, never caller-supplied payload. Keep settlement blocked until separately authorized.
+
+
+### TAHAWY grouping must include definition release
+
+Current aggregation summary key is `(source_currency, source_minor_digits)`. Extend it to `(source_currency, source_minor_digits, source_currency_definition_release_id)` once registry provenance is implemented. Distinct releases for the same code and exponent are distinct historical contexts. Existing book fixtures and conversion writer tests have no release-ID coverage; see the writer inventory for the exact missing regression cases.
