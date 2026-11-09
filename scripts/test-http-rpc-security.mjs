@@ -2596,6 +2596,7 @@ INSERT INTO orders (
   if (crossAccountV3CompensationRequest.response.status>=500 || crossAccountV3CompensationRequest.okValue?.s!==3) {
     throw new Error("A different account opened compensation for another user's V3 claim: "+crossAccountV3CompensationRequest.body.slice(0,1000));
   }
+  const v3BudgetStateBeforeCompensation=runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",v3ConfigPath,"--command","SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries);"]);
   const v3CompensationRequest = await postServerFunction(
     requestTahawyCompensationId,v3CompensationRequestPayload,
     {cookie:"swenetr_session=rpc-session-referrer-v3"},
@@ -2651,13 +2652,21 @@ INSERT INTO orders (
   if(v3CompensationApprovalReplay.response.status>=500 || v3CompensationApprovalReplay.okValue?.s!==2) {
     throw new Error("Exact owner compensation approval replay was not idempotent: "+v3CompensationApprovalReplay.body.slice(0,1000));
   }
+  const v3CashAmountState=runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",v3ConfigPath,"--command","SELECT amount_minor FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"';"]);
+  const v3ExpectedCashReturnCount=Number(v3CashAmountState.match(/(?:^|\s)([0-9]+)(?:\s|$)/)?.[1]??"0")>0?1:0;
   const v3CompensationState=runWrangler([
     "d1","execute",databaseName,"--local","--persist-to",persistDir,
     "--config",v3ConfigPath,"--command",
     "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id='"+v3ClaimId+"')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_approvals WHERE case_id='"+v3CaseId+"')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_case_events WHERE case_id='"+v3CaseId+"' AND event_type='completed')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE id='"+v3ClaimId+"' AND entry_kind='claim')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='"+v3ClaimId+"')||'|'||(CASE WHEN (SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries WHERE claim_entry_id='"+v3ClaimId+"' AND instrument_kind='cash_entitlement')=CASE WHEN (SELECT amount_minor FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')>0 THEN 1 ELSE 0 END THEN 1 ELSE 0 END)||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries WHERE claim_entry_id='"+v3ClaimId+"' AND instrument_kind='tahawy_source_pool')||'|'||(SELECT status FROM commission_reserves WHERE id=(SELECT reserve_id FROM commission_referral_v3_settlements WHERE id=(SELECT settlement_id FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')))||'|'||(SELECT status FROM commission_referral_v3_tahawy_holds WHERE id=(SELECT tahawy_hold_id FROM commission_referral_v3_settlements WHERE id=(SELECT settlement_id FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')))||'|'||(CASE WHEN (SELECT remaining_reserved_minor FROM commission_referral_v3_compensation_reserve_balances WHERE reserve_id=(SELECT reserve_id FROM commission_referral_v3_settlements WHERE id=(SELECT settlement_id FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')))=(SELECT r.amount_minor-l.amount_minor FROM commission_reserves r JOIN commission_referral_v3_settlements s ON s.reserve_id=r.id JOIN commission_referral_v3_settlement_lines l ON l.settlement_id=s.id WHERE l.id='"+v3LineId+"') THEN 1 ELSE 0 END)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-v3-replay' AND ca.status<>'held');",
   ]);
-  if(!v3CompensationState.includes("1|1|1|1|1|1|1|reserved|held|1|0")) {
-    throw new Error("Cash-backed V3 compensation did not atomically reverse the claim, return only its exact line amounts, and preserve remaining reserve/hold backing: "+v3CompensationState);
+  const v3CompensationFields=v3CompensationState.trim().split("|");
+  if(v3CompensationFields.length!==11 || v3CompensationFields[0]!=="1" || v3CompensationFields[1]!=="1" || v3CompensationFields[2]!=="1" || v3CompensationFields[3]!=="1" || v3CompensationFields[4]!=="1" || v3CompensationFields[5]!==String(v3ExpectedCashReturnCount) || v3CompensationFields[6]!=="1" || v3CompensationFields[7]!=="reserved" || v3CompensationFields[8]!=="held" || v3CompensationFields[9]!=="1" || v3CompensationFields[10]!=="0") {
+    throw new Error("Cash-backed V3 compensation did not atomically reverse the claim, return only its exact line amounts, and preserve remaining reserve/hold backing: "+v3CompensationState+"; source amount="+v3CashAmountState);
+  }
+  const v3BudgetStateAfterCompensation=runWrangler(["d1","execute",databaseName,"--local","--persist-to",persistDir,"--config",v3ConfigPath,"--command","SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries);"]);
+  const compactBudgetState=(output)=>output.match(/([0-9]+\|[0-9]+\|[0-9]+)/)?.[1];
+  if(!compactBudgetState(v3BudgetStateBeforeCompensation) || compactBudgetState(v3BudgetStateBeforeCompensation)!==compactBudgetState(v3BudgetStateAfterCompensation)) {
+    throw new Error("V3 compensation changed Budget Surplus: before="+v3BudgetStateBeforeCompensation+" after="+v3BudgetStateAfterCompensation);
   }
   const v3CompensationRequestConflict=await postServerFunction(
     requestTahawyCompensationId,
@@ -2855,10 +2864,10 @@ INSERT INTO orders (
   const cashlessReversalState = runWrangler([
     "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
     "--config", v3ConfigPath, "--command",
-    "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=(SELECT id FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim' LIMIT 1))||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE idempotency_key='rpc:aggregation:v3-cashless-direct-live-denied');",
+    "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='" + cashlessClaimId + "')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id='" + cashlessClaimId + "')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_case_events WHERE case_id='" + cashlessCaseId + "' AND event_type='completed')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries WHERE claim_entry_id='" + cashlessClaimId + "' AND instrument_kind='cash_entitlement')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries WHERE claim_entry_id='" + cashlessClaimId + "' AND instrument_kind='tahawy_source_pool')||'|'||(SELECT COUNT(*) FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-v3-cashless' AND r.bucket_key='referral')||'|'||(SELECT status FROM commission_referral_v3_tahawy_holds WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-v3-cashless'))||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE idempotency_key='rpc:aggregation:v3-cashless-direct-live-denied');",
   ]);
-  if (!cashlessReversalState.includes("1|1|0")) {
-    throw new Error("Cashless claim reversal or disabled direct-live choice left an unexpected ledger state: " + cashlessReversalState);
+  if (!cashlessReversalState.includes("1|1|1|1|0|1|0|held|0")) {
+    throw new Error("Cashless compensation did not create one exact reversal and TAHAWY-only return while preserving its hold and creating no cash reserve: " + cashlessReversalState);
   }
 
   console.log("[http-rpc-security] cashless TAHAWY-only fulfillment and settlement used independent holds, denied direct-live settlement without a write, converged concurrent claims, rejected altered/reversed replays, and preserved exact compensation without creating a cash reserve.");
