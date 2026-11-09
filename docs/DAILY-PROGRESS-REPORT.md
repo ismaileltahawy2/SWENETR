@@ -1556,3 +1556,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - This was a source/documentation review only. No hosted D1 or production resource was accessed or modified; live behavior remains untested.
 - Confirmed the source allocation's identity/financial facts are protected by migration 0133 immutability triggers; migration 0134 adds unique source/target and idempotency constraints, and the replay path requires a balanced reconciliation state. No custom retry loop was introduced for D1 overload: callers can retry the same deterministic request, but an overload remains a failed request, never a success.
 - This was a source/documentation review only. No hosted D1 or production resource was accessed or modified; live behavior remains untested.
+
+
+### 2026-11-09 — Restatement maximum-safe arithmetic coverage
+
+- Extended the migration SQL-versus-BigInt calculator reconciliation matrix to the maximum safe integer gross minor-unit boundary (9,007,199,254,740,991) and a nearby odd value.
+- Replaced fixture split calculations that used potentially unsafe Number intermediates with exact BigInt largest-remainder apportionment, preserving deterministic 50/40/10 tie priority.
+- Exact-head CircleCI passed for `0b866b1f629d6123ff744f33f15f2f75d51a988a`: https://app.circleci.com/workflow/f9a56062-763c-43fe-a05a-6f8bc51d7c7f/job/89661795-1400-44c2-8131-cd3fa7c9455d.
+- Disposable SQLite test only; no hosted/production database access.
