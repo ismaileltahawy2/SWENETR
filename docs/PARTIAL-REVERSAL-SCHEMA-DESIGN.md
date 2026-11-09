@@ -1065,3 +1065,25 @@ Before any production TAHAWY partial-compensation design is approved, specify an
 The current 256-digit/two-row fixture is useful proof of arithmetic correctness for that tested case only. It must not be interpreted as proof of unbounded exactness, acceptable worst-case performance, or a production-safe limit. No production limit is selected by this note; that remains a policy/design decision.
 
 This is a documentation-only gate. No test fixture, production schema, writer, claim, ledger, source status, payout, or financial behavior changed.
+
+
+## TAHAWY cumulative-total query complexity — 2026-11-09
+
+A focused read of the disposable D1 fixture shows that `rpc_test_tahawy_partial_totals` is a recursive view. For each claim it orders and numbers **all** partial rows, then performs digit-wise addition across those rows. The AFTER INSERT cap trigger joins this view to the claim cap, so each append recomputes the claim's cumulative total from its append-only history; it is not an incrementally maintained bounded accumulator.
+
+Consequences:
+
+- The 256-digit boundary test proves exactness for the fixture's tested values and row count, not a constant-cost append.
+- Per-append work grows with the number of prior rows and the digit lengths being added. Repeated appends can therefore cause cumulative work to grow superlinearly over the lifetime of a claim.
+- The fixture has no maximum partial-row count, and the recursive view is not a production implementation or hosted-D1 performance result.
+- An append-only evidence table is still appropriate for immutable facts, but it need not be the read/aggregation mechanism for every write.
+
+Before selecting a production strategy, compare at least these designs without changing production schema:
+
+1. **Full-history recomputation:** simplest audit/readback model; requires a strict row-count bound and measured worst-case query cost.
+2. **Atomic per-claim accumulator projection:** keep immutable partial facts plus a mutable, versioned aggregate projection updated in the same transaction as each append. The update must use a conditional cumulative-cap check, serialize competing appends, and be independently reconcilable from immutable facts. The projection is derived state, never the sole audit evidence.
+3. **Bounded chunk/checkpoint aggregation:** preserve immutable facts and immutable checkpoints, with a strictly bounded tail per claim; define checkpoint creation, recovery, and full-history reconciliation before use.
+
+Any candidate must prove exact decimal arithmetic without SQLite numeric casts on TAHAWY values, atomic rejection above the source cap, same-key replay behavior, competing distinct-key serialization, rollback on injected failure, and reconciliation of the mutable projection/checkpoints against immutable rows. Do not select a strategy based only on theoretical complexity; measure the maximum permitted workload on hosted D1.
+
+This is static source inspection and design analysis only. No test was executed and no production schema, writer, migration, claim, ledger, source status, reserve, payout, or financial behavior changed.
