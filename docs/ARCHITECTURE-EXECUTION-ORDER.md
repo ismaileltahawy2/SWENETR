@@ -992,3 +992,8 @@ The existing owner-only V3 settlement endpoint uses the authenticated actor ID, 
 The inspected V3 path does not currently materialize a separate beneficiary cash-entitlement ledger or mutable TAHAWY pool account. The proposed V3 compensation return journal must therefore act as the explicit source-linked entitlement-return ledger: cash keyed to exact beneficiary + persisted source-line identity, TAHAWY keyed to exact enrollment/allocation + original source mechanism. These are internal accounting destinations, not wallets.
 
 The case header, approval, state-transition events, and return legs must be append-only. Derive current case state and returned/net balances from journals rather than rewriting immutable source/hold facts. Approval is owner-only through the existing SWENETR_OWNER_USER_ID + canReadBudgetSurplus guard; requester and approver must differ.
+
+
+## 2026-11-09 — Compensation return legs follow positive persisted instrument segments
+
+The V3 source-aware materializer independently projects cash and TAHAWY origins and may persist a segment with one instrument amount equal to zero. Compensation must create return entries only for positive instrument amounts; never insert zero-value legs. Cash-backed TAHAWY origin is source_mechanism_tahawy, cash origin is source_mechanism_minor; cashless TAHAWY origin is source_mechanism and cash must remain zero. Effective mechanism is never the return destination.
