@@ -153,3 +153,8 @@ The broader order-attribution audit confirmed that `referral_tree_rule_version` 
 
 
 The migration-0183 regression was extended to cover both identity cases: changing a previously stored non-NULL key is rejected, and a legacy order with a NULL key cannot be assigned a new key after insertion; the NULL remains unchanged. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
+
+
+## Corrupted-snapshot idempotent retry Worker regression — 2026-11-09
+
+Extended `scripts/test-http-rpc-security.mjs` to exercise the actual `placeOrder` Worker RPC against disposable local D1: after creating a valid same-key order, the test deliberately drops only the commission-snapshot immutability trigger and tampers with `buyer_commission_minor`; replaying the original idempotency key must fail closed and leave stock/order/event counts unchanged. This tests the new retry validator at the real server-function boundary rather than only its pure helper. Commit `ede708072de3a30f5b60040c665630b02f379cf3`; exact-head CI pending. The deliberate trigger removal occurs only in the disposable local test database.
