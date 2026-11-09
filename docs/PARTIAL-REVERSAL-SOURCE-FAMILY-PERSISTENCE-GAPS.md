@@ -857,3 +857,6 @@ Migration `0164_financial_ledgers_no_replace.sql` adds source-specific BEFORE IN
 Regression tests were added to the existing migration-backed Budget Surplus, Association TAHAWY, and TAHAWY aggregation suites. They disable recursive triggers, attempt same-ID and natural-identity replacements, and verify original amounts and rows remain unchanged. The tests are authored, not locally executed; exact-head CircleCI is the execution evidence still required.
 
 No payout, reserve release, TAHAWY conversion, compensation, hosted D1 migration, deployment, merge, or money movement occurred.
+
+
+The 0164 guard inventory also includes the aggregate `referral_tree_rewards` and `transaction_referral_rewards` source rows. A migration-backed Referral Tree regression verifies both same-ID and reused allocation/beneficiary identity replacement attempts are rejected while the original aggregate reward remains unchanged. The Transaction Referral trigger is included in the existing migration trigger-inventory assertion; a separate populated-row replacement fixture remains a follow-up coverage gap.
