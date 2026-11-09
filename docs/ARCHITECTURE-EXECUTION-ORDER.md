@@ -911,4 +911,4 @@ Phase 3 follow-up: migration 0060's unique partial index prevents duplicate live
 
 ### Registration referral rule-version snapshot check — 2026-11-09
 
-The order's `referral_tree_rule_version` is independently frozen by migration 0161. Extended the order integrity regression to attempt a v1→v2 rewrite and require the database guard to reject it. Test commit `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; exact-head CI pending. This is regression coverage for the existing rule snapshot; it does not change the weighting algorithm or historical rows.
+The order's `referral_tree_rule_version` is independently frozen by migration 0161. Extended the order integrity regression to attempt a v1→v2 rewrite and require the database guard to reject it. Test commit `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; CircleCI passed for that test commit and documentation head `3d1bce676d13d05434e6bb1939ff20f578f89ec9`. This is regression coverage for the existing rule snapshot; it does not change the weighting algorithm or historical rows.
