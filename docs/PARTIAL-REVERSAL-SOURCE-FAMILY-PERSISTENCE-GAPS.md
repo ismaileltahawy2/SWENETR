@@ -824,3 +824,14 @@ Migration `0161_referral_tree_path_contributions_no_replace.sql` adds a `BEFORE 
 A migration-chain test now sets `recursive_triggers=OFF` explicitly and attempts both a new row ID reusing an existing path identity and a same-ID amount replacement. It asserts rejection and exact preservation of the original row. The test is authored but has not been executed locally; exact-head CI is the required execution evidence.
 
 No payout, compensation, source status transition, reserve release, hosted D1 migration, deployment, or merge occurred.
+
+
+## Transaction Referral route-evidence REPLACE hardening — 2026-11-09
+
+The same SQLite conflict-resolution issue also applies to the separate `transaction_referral_reward_route_participants` evidence ledger. Migration 0150 installs UPDATE and DELETE immutability triggers, but those alone do not block `INSERT OR REPLACE` when `recursive_triggers=OFF`.
+
+Migration `0162_transaction_referral_route_participants_no_replace.sql` adds a `BEFORE INSERT` guard for existing row IDs, path identities, idempotency keys, and reward/snapshot/hop/role identities. It is intentionally separate from the Referral Tree guard because the two child ledgers have different canonical identities and source semantics.
+
+The migration-backed test disables recursive triggers and isolates this identity guard from the separate source-attribution guard, then attempts replacement through a new ID reusing the same path identity and through the existing ID. It verifies the original evidence row remains unchanged. This isolated test does not prove route-source attribution; the existing 0150 source guard and settlement commit guard remain independently responsible for that validation.
+
+No reward, route attribution, payout, compensation, reserve release, hosted D1 migration, deployment, or merge occurred. Test execution awaits exact-head CI; no local Bun execution is claimed.
