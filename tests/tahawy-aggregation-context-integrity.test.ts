@@ -13,7 +13,7 @@ let db: Database;
 function insertUser(id: string) {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
-  ).run(id, id, `${id}@example.test`, "test-hash", "test-salt", "customer");
+  ).run(id, id, `${id}@example.test`, "test-hash", "test-salt", "merchant");
 }
 
 function seedReferralEntitlement(row: ReturnType<typeof claim>) {
