@@ -145,3 +145,8 @@ The order-placement idempotency replay path now reloads the complete persisted b
 ## Order idempotency-key immutability — 2026-11-09
 
 A focused retry-identity review found that migration 0060 created a unique index for `orders.idempotency_key` but did not prevent later mutation. Replacing or clearing a committed order's key could make a retry with the original key appear to be a new request. Added migration `0183_order_idempotency_key_immutable.sql` to reject any change to the key, including NULL-to-value initialization after insertion. The regression fixture now starts with a non-NULL key and verifies replacement is rejected. This preserves legacy NULL keys without backfilling them. Code/migration commits: `62d37936ac424dc7bca420063ef224440d5d0b44`, `3f00b81d8710e59b3df3c3ae49965850282633e6`, `385fdc157c091b03d0ee85700d4b01d41a0af552`. CircleCI `ci/circleci: verify` passed for migration commit `62d37936ac424dc7bca420063ef224440d5d0b44`, trigger-test commit `3f00b81d8710e59b3df3c3ae49965850282633e6`, and the non-NULL-key regression commit `385fdc157c091b03d0ee85700d4b01d41a0af552`.
+
+
+## Registration referral algorithm snapshot regression — 2026-11-09
+
+The broader order-attribution audit confirmed that `referral_tree_rule_version` is separately frozen by migration `0161_registration_tree_weighting_version_snapshots.sql`. Added a direct mutation assertion to the same order-integrity regression, ensuring a committed order cannot be reinterpreted under a different vertical referral weighting algorithm. Test commit: `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; exact-head CI pending.
