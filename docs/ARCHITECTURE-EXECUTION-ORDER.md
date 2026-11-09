@@ -897,3 +897,8 @@ Regression coverage now includes the pure enrichment helper (original-price immu
 - The latest documentation-only branch head is checked separately; never infer its CI status from an earlier code/test head.
 - **Next ordered checks:** (1) verify the newest documentation head's CircleCI result; (2) continue read-only review of order creation/idempotency replay and the complete snapshot read path; (3) retain the legacy-order no-rewrite/reconciliation gate; (4) do not enable collection, reserve release, payout, production D1 migration, merge, or deployment without the separate owner approval.
 - **Evidence boundary:** green CI covers the configured full Bun test suite, local D1 migration smoke harness, Worker build and configured RPC/security checks on the tested code head. It does not establish hosted/production D1 concurrency, payment collection, legal readiness, or production financial readiness.
+
+
+## 2026-11-09 — Idempotent retry snapshot revalidation
+
+Added a fail-closed check to the order-placement replay path. The prior-order lookup now retrieves all persisted buyer-paid snapshot fields; a retry for a row marked `commission_snapshot_required=1` must pass the same runtime validator used by fulfillment, including currency, gross, commission basis, rate/payer/split versions, fee, buyer payable total, and seller net. Invalid stored snapshots are rejected without recalculation or new order creation. Legacy rows with the flag off remain unchanged. Code commit `d6ff69cc0d98c68f049af69a5a464b6483ee1595`; exact-head CI pending. This is a read-only validation guard and does not change settlement or payment behavior.
