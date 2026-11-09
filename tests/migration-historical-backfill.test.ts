@@ -288,7 +288,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
     const claim = {
       id: "claimable-referral-claim",
       account_user_id: "claimable-referral-beneficiary",
-      entry_kind: "claim",
+      entry_kind: "claim" as const,
       route_choice: "swenetr_threshold",
       source_entitlement_type: "referral_tree_reward",
       source_entitlement_id: "claimable-referral-reward",
