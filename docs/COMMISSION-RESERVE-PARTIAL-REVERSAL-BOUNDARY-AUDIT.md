@@ -274,3 +274,19 @@ A requester may withdraw/cancel only a request that has not been approved or exe
 Do not use a generic reason named simply reversed/cancelled to encode the underlying cause. Keep reason, decision outcome, and source lifecycle as separate dimensions. Migration 0005 permits reserve statuses reserved/released/reversed only; migration 0029 blocks the reversed transition until a reviewed workflow exists. A request cancellation is not a reserve reversal.
 
 **Disposition:** candidate reason/evidence taxonomy only. It requires owner/finance/legal review before becoming an accepted source policy. No request endpoint, schema, status transition, writer, or financial operation was added.
+
+## 2026-11-09 — full-chain fixture and pending-capacity semantics review
+
+The existing `tests/commission-reserve-terminal-states.test.ts` does construct an in-memory SQLite database by applying every numbered migration file in sorted order with foreign keys enabled. This is useful full-chain schema/trigger evidence when actually executed, but this static review did not run Bun and therefore does not claim a passing full-chain test on the current head. Its fixture also seeds a narrow set of users/products/orders and does not establish compatibility against a populated historical production D1 database.
+
+The precise 0123 accounting semantics must be preserved when designing the exception-liability ledger:
+
+- `consumed_minor` is the sum of all reclassification rows, including rows whose destination has not yet been inserted.
+- `pending_minor` is the subset of consumed reclassification rows whose exact destination is not yet present.
+- The current balance view calculates `gross_minor - consumed_minor + pending_minor`; this represents gross less committed destinations, because pending reclassifications are still held and must not be displayed as permanently consumed.
+- That display/balance identity is not the correct admission-cap formula for a new competing reservation. To prevent two in-flight operations from reserving the same units, new compensation capacity must subtract both committed and pending reclassification and compensation reservations exactly once. A pending item is still held for accounting presentation, but is unavailable to another operation until it commits or is explicitly resolved.
+- On settlement commit, all component shares must still reconcile exactly. A pending liability reservation cannot be ignored, added back as free capacity, or counted both as a liability and as a reward/surplus destination.
+
+Therefore the future design needs two explicitly named projections: (1) committed destination balance for reporting, and (2) available-to-reserve capacity for concurrency admission. They must share the same immutable source facts but must not reuse one formula for both purposes. A failed/abandoned pending operation requires an append-only, authorized resolution protocol; no timeout deletion or silent release is permitted.
+
+**Disposition:** static source review only. No tests executed; no schema, trigger, or writer changed. Full-chain SQLite execution and populated-D1 compatibility remain separate acceptance gates.
