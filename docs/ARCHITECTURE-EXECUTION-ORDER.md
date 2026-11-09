@@ -898,3 +898,8 @@ Added `docs/ASSOCIATION-COHORT-PAIRING-HELD-LIABILITY-DESIGN.md` as a design-onl
 ### Association zero-minor claim-path source trace — 2026-11-09
 
 A read-only source trace confirms the current Association TAHAWY claim SELECT in `recordMyTahawyAggregationChoice` INNER JOINs `association_reward_tahawy` to `association_pool_rewards`. Both fulfillment projections skip zero-value reward inserts. Therefore an optional NULL minor-unit pair for a future zero-minor entitlement is not currently claimable through the application query, even though migration 0152's database guard checks the TAHAWY source independently. Keep this as a separate claim/read-model approval gate; do not change the INNER JOIN or claim behavior during the design stage. No source change authorized.
+
+
+### Association design dependency on currency precision provenance — 2026-11-09
+
+Read the existing currency precision contract and traced the current order/allocation schema. Confirmed that orders and commission allocations persist currency codes and minor-unit amounts but not a source-time minor-digit exponent or immutable currency-definition release ID; component accrual, Association TAHAWY reward, and TAHAWY surplus rows likewise do not establish that provenance. Runtime `Intl`/ICU precision lookup is not a historical source snapshot, and FX conversion digits are not a substitute for order provenance. Association cohort design now explicitly depends on the existing P0 currency precision workstream; it must not create a parallel registry or backfill legacy precision by assuming EGP/2. No registry, schema, writer, or financial record changed.
