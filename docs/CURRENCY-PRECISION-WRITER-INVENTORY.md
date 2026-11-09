@@ -2864,3 +2864,28 @@ A direct read of migrations `0002_commerce_core.sql` and `0013_product_owner_imm
 - Do not remove the historical `DEFAULT 'EGP'` in a way that rewrites legacy semantics without a migration review; instead make the new tuple mandatory for new precision-aware writes while retaining NULL for old rows. The code-shape trigger from 0050 remains a shape check only.
 
 **Disposition:** migration-source inspection only. No migration or test changed.
+
+
+### Product creation → order placement → fulfillment source audit (exact PR head 2026-11-09)
+
+Re-read the executable handlers and effective migrations at `df470ce7961c7d0f42ff8592fdda2101c2f3b5b1`.
+
+**Product creation (`createProduct`)**
+- The validator converts the entered major-unit price using a literal exponent `2`; the INSERT writes `currency='EGP'` as a literal. There is no registry lookup or persisted definition release. This is the current EGP-only path and must remain gated; it is not a verified `EGP / 2 / egp-v1` release snapshot.
+- No merchant product price/currency edit handler was found in the reviewed `commerce.functions.ts` surface. Migration `0013` only prevents owner transfer after order history; it does not freeze price/currency. The approved prospective-edit policy remains a future requirement, not a currently implemented edit workflow.
+
+**Order placement (`placeOrder`)**
+- The initial product read selects price/currency but not exponent/release. The stock CAS checks price, currency, owner, status, stock and canonical product ID; it does not compare precision/release. The order INSERT copies price/currency under `WHERE changes()=1`, but has no precision/release columns to capture.
+- Therefore the future order CAS and INSERT must include both `currency_minor_digits` and `currency_definition_release_id` in the exact same atomic snapshot. If product tuple changes after the initial read, the CAS must fail rather than write a mixed order. The idempotency prior-order lookup/readback and `matchesOrderPlacementRequest` path should return and verify the stored tuple, while retries remain bound to the already-created order (not current product metadata).
+- Product edits are prospective only: they may update the current product tuple; they must never rewrite existing order snapshots. The product itself must not be frozen merely because historical orders exist.
+
+**Fulfillment (`commission_allocations` and descendants)**
+- Fulfillment reads the order's commission basis/currency and writes `commission_allocations.currency` from the order. It also writes `commission_component_accruals.currency`, Association minor/TAHAWY reward currency and other monetary descendants from the same order/allocation context. No exponent/release is selected or persisted by this chain today.
+- Future allocation creation must copy the order's exact tuple and be constrained to it. Every amount-bearing child must inherit/validate the exact allocation tuple; amount-free route/audit evidence remains without synthetic precision fields. Existing atomic batch/readback and idempotency conditions must remain intact.
+
+**Database enforcement gap**
+- Migration `0062` introduced the order commercial-snapshot guard; `0098` drops and recreates it as the effective final trigger, preserving the commission-basis-only initialization exception. Both current definitions cover currency but not exponent/release. The future migration must extend the effective 0098 definition and preserve the exception only when all new tuple fields remain unchanged.
+- `0006` only requires an allocation before fulfillment; it does not enforce allocation currency/precision equality with the order. The future guard must ensure allocation/order exact tuple equality before fulfillment and reject mismatched child rows.
+- Existing `products.currency` and `orders.currency` EGP defaults are legacy defaults, not provenance. Future new writes need explicit verified tuple requirements while historical rows remain unknown; do not infer release from defaults or current runtime metadata.
+
+**Disposition:** static source and migration review only. No code, schema, test or financial row changed; no test executed.
