@@ -5376,3 +5376,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The floor remainder insertion is also conditional and lacks an explicit final assertion that the expected surplus row exists. For an all-zero TAHAWY floor, no reward or surplus is written; the component accrual remains but no explicit allocation-level held-destination row is created by this branch.
 - This is a static code-path gap, not a runtime reproduction or proof of live ledger loss. No executable changes or tests were made/run.
 - P0 before any Association pairing migration/writer: design a frozen cohort, exact positive-row/remainder sentinels, exact final identity-set readback, independent denomination conservation, and explicit held destination for all-zero floor. Require same-batch rollback on any mismatch.
+
+
+### Association normal-success readback omission — 2026-11-09
+
+- Traced `executeFulfillmentBatchWithRecovery` and its caller at `39b59350ae4acbaa4819b8290ea237edee46a128`. Its readback callback runs only when `db.batch()` rejects; a resolved batch returns immediately as `kind:'batch'`.
+- The caller checks allocation and order-transition row counts, but not each Association reward insert, TAHAWY remainder insert, or `fulfillment_guard` marker insert. The latter is a conditional marker write and its `meta.changes` is not asserted.
+- The recovery predicate repeats minor Association conservation and component accrual checks, not TAHAWY pool equality, exact cohort membership, or pairing completeness. It is not a complete Association reconciliation even on ambiguous acknowledgement.
+- Therefore Association exact readback is missing from both the ordinary resolved-batch path and the complete recovery predicate. Required gate: one shared exact full reconciliation predicate after batch resolution and during recovery, with exact beneficiary IDs/pairs and independent minor/TAHAWY conservation; success must fail closed on any missing/extra row or missing remainder/held destination.
+- Static code review only; no runtime reproduction, test execution, or source/schema change.
