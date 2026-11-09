@@ -5563,3 +5563,10 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Required exact liability/source linkage, arbitrary-precision outstanding-balance bounds, idempotent replay, database enforcement against concurrent over-disposition, authenticated server-derived actor identity, evidence references, and separate approval for owner-sensitive reclassification.
 - Kept release/reclassification authority, initiator/approver matrix, and automation policy explicitly unapproved. Held liabilities remain non-claimable until those decisions are approved.
 - Documentation only. No migration, schema, writer, endpoint, claim path, payout, reserve release, deployment, merge, or money movement changed. No local test execution is claimed.
+
+
+### Association held-liability policy reconciliation — 2026-11-09
+
+- Corrected the design proposal to defer to the owner-approved reversal authorization policy for requester, approver, accounting executor, independent auditor, and separation-of-duties controls.
+- Narrowed unresolved decisions to Association-specific classification and permitted held-liability disposition/release. Explicitly prohibited copying the referral-reserve exception destination into Association by analogy.
+- Exact latest documentation commit: 20bc09bea63635af799cbda17b3396a04f4369f3. No runtime/schema/migration/test/writer or financial state changed.
