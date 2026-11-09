@@ -5018,3 +5018,11 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Corrected the migration filename matcher and added a direct `canonical_product_id` mutation assertion in commit `400938c4256eceb1c208197dee2b9093513d5b1a`.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`. The corrected test is now covered by the configured full `bun run test` step and local D1 migration smoke step; this is CI evidence, not a production migration or live-D1 verification.
 - **Safety boundary:** the trigger applies only to `commission_snapshot_required=1`; it does not backfill or rewrite legacy orders. No production D1 migration, payment collection, historical restatement, reserve release, payout, merge, or deployment was performed.
+
+
+## Authenticated customer attribution immutability regression — 2026-11-09
+
+- [x] Reviewed migration `0070_order_customer_account_link.sql`: `customer_user_id` has a separate immutable identity trigger, independent of the economic/merchant attribution trigger added in 0182.
+- [x] Added a direct regression assertion that attempts to change `customer_user_id` on a snapshot-required order and expects the migration-0070 immutable-identity rejection. Test commit: `ab2a1b2affd327996e7c8470ab164221d64aa918`.
+- [ ] Exact-head CircleCI for this additional assertion and the following documentation update is pending. Earlier CI success for `400938c` and `cc355dd` does not validate this new assertion.
+- **Boundary:** this is regression coverage for an existing guard; no schema or production database changes were made.
