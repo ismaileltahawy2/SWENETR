@@ -109,7 +109,7 @@ The user supplied the official-format SIX List One XML artifact for this review.
 - Size: `47,491` bytes
 - SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`
 - SIX XML publication attribute: `Pblshd="2026-09-17"`
-- Parsed records: 277 country/fund/territory entries; 178 distinct alphabetic currency codes. Repeated codes across countries are expected and are not distinct currencies.
+- Parsed records: 280 total country/fund/territory entries, including 277 coded rows and 3 rows without a currency code; 178 distinct alphabetic currency codes. Repeated codes across countries are expected and are not distinct currencies.
 
 The pinned CLDR 49 `release-49` source was retrieved from the exact raw GitHub URL above. A direct field-by-field check of the 15 previously flagged codes is now reproduced from the uploaded SIX bytes and CLDR's ordinary `digits` field:
 
@@ -139,7 +139,7 @@ EGP control sample: SIX List One reports `EGP` / numeric code `818` / `CcyMnrUnt
 
 - The SIX SHA-256 above is calculated from the exact uploaded file bytes; it is not a SIX-published checksum.
 - The CLDR source is pinned to the stable `release-49` tag. A separate local byte-for-byte CLDR artifact digest has not been recorded in this review.
-- The 15-code comparison is verified; the full 178-code comparison, status/history classification, absent-code handling, and reproducible report generator remain pending.
+- The full 178-code precision comparison is now completed as a source-analysis pass; a reproducible committed report-generator run and deeper code-status/history classification remain pending.
 - All 15 conflicts remain fail-closed for future currency-registry use pending a documented accounting-source decision. Do not substitute CLDR values automatically.
 - No application code, schema, migrations, historical transaction, wallet, balance, or EGP write guard was changed.
 
@@ -155,3 +155,23 @@ A source-only comparison utility is now present on this branch:
 The utility accepts the two source files as external inputs; it does not vendor either upstream dataset. It hashes the exact input bytes, requires an explicit CLDR release/tag, validates duplicate source mappings, compares SIX `CcyMnrUnts` with CLDR ordinary `digits`, applies CLDR `DEFAULT` only when a code has no explicit fraction record, and reports `MATCH`, `DISPUTED`, and `NOT_COMPARABLE` separately. Cash-specific fields are emitted separately. The output is deterministic and deliberately omits a generated timestamp.
 
 The automated test fixtures are synthetic and explicitly labelled as such; they exercise matching, conflicts, default fallback, fund `N.A.`, malformed inputs, missing release metadata, and cash-rounding separation. The utility and tests are committed but have **not** been executed locally in this session. CI status must be checked on the exact final commit before classifying them as tested.
+
+
+### Full 178-code precision comparison result
+
+A complete comparison pass was subsequently performed across all 178 distinct coded SIX List One entries against the pinned CLDR 49 `currencyData/fractions` section, applying CLDR `DEFAULT` only where no explicit currency record exists. Results:
+
+| Classification | Count |
+| --- | ---: |
+| Matching ordinary precision | 150 |
+| Conflicting ordinary precision | 15 |
+| SIX minor unit marked `N.A.` (not comparable) | 13 |
+| **Total distinct SIX codes** | **178** |
+
+The 15 disputed codes are: `AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP, YER`. For each, SIX List One has 2 digits except `IQD`, which has 3; CLDR 49's ordinary `digits` is 0 for all 15. HUF's separate `cashRounding=5` does not change its ordinary fraction digits.
+
+The 13 non-comparable SIX entries (because `CcyMnrUnts=N.A.`) are: `XDR, XUA, XSU, XBA, XBB, XBC, XBD, XTS, XXX, XAU, XPD, XPT, XAG`. They must not inherit CLDR's default 2 digits as an accounting precision: the SIX source explicitly says the minor-unit field is not applicable.
+
+Across the 178 unique codes, 61 had an explicit CLDR fractions record (including one `N.A.` entry); the remaining 117 used CLDR `DEFAULT`. This comparison is a precision reconciliation only. It does not decide which source should govern a disputed code, establish current legal-tender status for every code, or authorize use of funds, metals, historical, or special-purpose codes in commerce.
+
+The counts above were computed from the exact user-supplied SIX artifact and the pinned CLDR 49 source in this review. The committed CLI comparison utility is the reproducibility mechanism, but its own automated tests and end-to-end report generation still require a passing CI run on the exact commit.
