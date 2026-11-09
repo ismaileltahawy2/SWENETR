@@ -253,3 +253,24 @@ Migration 0005 defines commission_reserves.status as reserved, released, or reve
 The existing referral settlement writer accepts a server-authenticated merchant actor and requires actor.id to equal the merchant_id on the fulfilled source order. That is evidence for who may execute the current settlement operation only. It does not establish who may request a reserve compensation, approve it, or execute it. The owner-approved reversal policy still requires requester/approver/executor/auditor separation. A source-specific requester rule must identify whether the source-order merchant, an exact affected referral beneficiary, or another verified transaction participant may request a particular component correction. Do not copy settlement actor authorization into reversal authorization.
 
 No source-specific reversal requester is inferred from this static inspection. The requester mapping and evidence taxonomy remain open; no status vocabulary, trigger, schema, or writer was changed.
+
+
+## 2026-11-09 — referral-reserve request and evidence taxonomy (proposal; not policy approval)
+
+The owner-approved destination decision does not itself establish a valid reason to reduce a held referral reserve. The request layer must distinguish an unexecuted request cancellation from an approved source compensation. The following is a candidate taxonomy for finance/legal review, not an authorization to execute:
+
+| Candidate reason | Minimum evidence required before review | Boundary |
+|---|---|---|
+| duplicate entitlement / duplicate allocation | both immutable source identities, allocation/order linkage, duplicate determination, exact overlapping amount | Do not delete either original fact; identify which source is authoritative |
+| incorrect referral attribution | original attribution snapshot, corrected authoritative attribution evidence, affected component and beneficiary/path lineage | Do not rewrite the allocation snapshot or infer a new beneficiary from client input |
+| eligibility failure discovered after hold | exact eligibility rule/version, source facts showing the failed condition, effective time and affected amount | Must distinguish an invalid entitlement from a later policy change |
+| source transaction correction / cancellation | authoritative order lifecycle event, exact source order/allocation and any fulfillment/refund evidence | Buyer refund is a separate remedy; it is not implied by reducing referral reserve |
+| administrative/data-integrity correction | incident/case reference, before/after source evidence, reproducible discrepancy and owner decision | Cannot be used as an untyped catch-all or to bypass beneficiary rights |
+
+Every request must carry an exact source reserve ID, allocation ID, order ID, one component key, positive integer minor amount, currency and verified source-time precision/release tuple, requester identity derived from authentication, reason code, narrative, immutable evidence references, and idempotency/correlation identity. Server-side code must resolve all financial facts and lineage; client-supplied amounts, beneficiaries, roles, source ownership, and capabilities are untrusted.
+
+A requester may withdraw/cancel only a request that has not been approved or executed; this changes request evidence only and never the reserve. After approval, rejection/withdrawal rules must be explicit and append-only; an approved instruction cannot be silently edited. No source-specific requester class is inferred here: the exact participant entitled to request a correction remains to be established against the affected referral component.
+
+Do not use a generic reason named simply reversed/cancelled to encode the underlying cause. Keep reason, decision outcome, and source lifecycle as separate dimensions. Migration 0005 permits reserve statuses reserved/released/reversed only; migration 0029 blocks the reversed transition until a reviewed workflow exists. A request cancellation is not a reserve reversal.
+
+**Disposition:** candidate reason/evidence taxonomy only. It requires owner/finance/legal review before becoming an accepted source policy. No request endpoint, schema, status transition, writer, or financial operation was added.
