@@ -5622,3 +5622,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - Referral Tree aggregate rewards can be supported by multiple immutable customer/merchant path contribution rows; any future compensation must name and conserve the exact affected path contribution identities. Transaction Referral aggregate rewards instead require exact route-hop/role evidence and must preserve the terminal-executor exclusion.
 - Static migration-chain review found a likely Referral Tree terminal-update guard gap: 0066 and 0156 block terminal inserts, but 0156 does not add a Tree status-update guard, while 0086's terminal immutability guard applies to Transaction Referral. Recorded as P0 to verify with a focused migration-backed test before proposing a schema change; no status transition was attempted.
 - Documented separate source-family contracts in `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. No production migration, writer, status guard, route/path evidence, payout, or financial state changed. Static review only; no local test execution is claimed.
+
+
+## Referral Tree terminal-transition hardening finding — 2026-11-09
+
+- [x] Re-read migrations 0066, 0079, 0080, 0086 and 0156 on the current PR branch. Confirmed that an unclaimed held `referral_tree_rewards` row can transition directly to `cancelled`/`reversed`: 0066 blocks payout states only, 0079 is conditional on an existing TAHAWY claim, 0086 has no Referral Tree first-transition guard, and 0156 guards terminal insertion but not Referral Tree terminal updates.
+- [ ] **P0 hardening remains open:** add a migration-backed rejection test and a fail-closed database guard that preserves the existing exact-full-claim 0079 bridge and does not rewrite historical terminal rows. Keep this blocked until the approved actor/authorization and source-specific compensation controls can be enforced atomically; do not add a bypass or financial writer.
+- Evidence boundary: static inspection of the actual migration chain only in this checkpoint. No production row was updated; no payout, claim reversal, reserve release, migration execution against hosted D1, deployment or merge occurred.
+- Prior exact head `05ca3fa752eed43df7826212bb1ad86d6723b4f7` had CircleCI `ci/circleci: verify = success`; the documentation follow-up requires its own exact-head status check.
