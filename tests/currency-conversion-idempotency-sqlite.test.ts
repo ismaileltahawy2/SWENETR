@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 function createMigratedDatabase() {
   const db = new Database(":memory:");
@@ -9,7 +10,7 @@ function createMigratedDatabase() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0158_legacy_currency_conversion_writes_fail_closed.sql").sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
 
   db.query(`INSERT INTO exchange_rate_snapshots
