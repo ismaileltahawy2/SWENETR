@@ -5367,3 +5367,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Missing cases for a future approved schema: frozen cohort header/member identities; positive TAHAWY/zero minor; positive minor/zero TAHAWY; all-zero TAHAWY floor; legacy pre-pair divergent projection preservation; exact cohort membership and both independent pool equalities; duplicate/dangling/cross-identity pair rejection; eligibility race/zero-row insert rollback; complete migration-tail trigger inventory.
 - Ordered recommendation: keep the existing legacy seed and assertions unchanged; add new post-migration rows only after an owner-approved forward-only schema contract exists. Never backfill invented pair/cohort evidence onto legacy rows without authoritative historical evidence.
 - Static fixture review only. No test, migration, schema or executable source was changed or run.
+
+
+### Association fulfillment exact-readback gap — 2026-11-09
+
+- Static-traced the Association fulfillment writer and recovery readback in `src/lib/api/commerce.functions.ts` at `df543fabe78eaee894ee040324d83f0c2ef6d4c5` (approximately lines 580–670).
+- Found that TAHAWY reward inserts are conditional per eligible merchant, while `expectedTahawyRewardCount` is derived from in-memory candidate IDs. No final exact persisted TAHAWY beneficiary-set readback exists. The final guard verifies minor-unit Association conservation and component accruals, but not TAHAWY reward + held remainder + TAHAWY surplus equality or pairing completeness.
+- The floor remainder insertion is also conditional and lacks an explicit final assertion that the expected surplus row exists. For an all-zero TAHAWY floor, no reward or surplus is written; the component accrual remains but no explicit allocation-level held-destination row is created by this branch.
+- This is a static code-path gap, not a runtime reproduction or proof of live ledger loss. No executable changes or tests were made/run.
+- P0 before any Association pairing migration/writer: design a frozen cohort, exact positive-row/remainder sentinels, exact final identity-set readback, independent denomination conservation, and explicit held destination for all-zero floor. Require same-batch rollback on any mismatch.
