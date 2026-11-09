@@ -1536,5 +1536,5 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 ### 2026-11-09 — Worker RPC lost-acknowledgement retry
 
 - Added a real Worker/D1 integration case: allow the handler to finish and response headers to arrive, discard the response body, then retry the identical request. The durable state must remain exactly one header + five balanced components.
-- Code commit: `9225f95ed9db2491e61dd34f6caa60dad3631eae`; exact-head CircleCI pending at documentation time.
+- Code commit: `9225f95ed9db2491e61dd34f6caa60dad3631eae`; exact-head CircleCI `ci/circleci: verify` = **success**: [workflow/job](https://app.circleci.com/workflow/f9eab0ea-2b16-4ec9-88cc-4d7f41f45b81/job/7dee012a-4530-474f-8dd7-a61175dfc198).
 - Limitation: this is response-body acknowledgement loss after headers, not a disconnect before headers. Hosted/production D1 remains untested.
