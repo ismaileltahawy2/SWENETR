@@ -805,3 +805,11 @@ The current migration chain was re-read directly on the PR branch, including 006
 **Disposition:** keep this fail-closed hardening item open. Do not add a production transition exception, claim reversal, writer or payout path until the approved actor/authorization and source-specific compensation contract can be enforced atomically. The 0079 full-claim bridge must remain intact; historical terminal rows must remain unchanged. A regression test should be added together with the approved guard so the suite tests the intended rejection rather than encoding the current unsafe acceptance.
 
 **Exact-head verification:** PR #72 head `05ca3fa752eed43df7826212bb1ad86d6723b4f7`; CircleCI `ci/circleci: verify` = success on this exact SHA before this documentation-only follow-up. Recheck the new head independently.
+
+
+
+## Referral Tree first-terminal-transition guard added (2026-11-09)
+
+Migration `0160_fail_closed_referral_tree_terminal_transitions.sql` now blocks the first transition of an existing `referral_tree_rewards` row to `cancelled` or `reversed`. It does not rewrite existing terminal rows, alter entitlement facts, change the 0079 exact TAHAWY claim-compensation requirement, or create a compensation/payout path. The guard remains intentionally fail-closed until a source-family writer can enforce the approved owner/delegate authorization, append-only compensation, exact cumulative conservation and atomic readback.
+
+A migration-chain regression test was added to `tests/referral-tree-path-contributions-migration.test.ts`: it exercises both blocked terminal targets against the real ordered migration set and verifies the held source remains held plus foreign-key integrity. The test is authored but has not been run locally; exact-head CI is the required execution evidence.
