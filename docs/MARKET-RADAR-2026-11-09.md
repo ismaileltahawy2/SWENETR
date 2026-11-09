@@ -63,7 +63,7 @@ Reuters reported on 4 November that AI shopping agents could reduce shopper expo
 
 **Etsy's updated listing-image policy (22 October 2026).** For most physical products, listings must include at least one unedited photograph of the actual item against a real background. Other images may use AI-assisted editing only if they remain accurate. Hiding defects, changing the item's actual appearance, or using misleading approximations is prohibited.
 
-This reinforces a distinction SWENETR should make between AI used to improve listing quality and AI used to fabricate product evidence. C2C and used-goods listings should preserve original media, disclose material edits, describe condition and defects, and avoid exposing a seller's home address or unnecessary identity data.
+This reinforces a distinction SWENETR should make between AI used to improve listing quality and AI used to fabricate product evidence. C2C and used-goods listings should preserve original media, disclose material edits, describe condition and defects, and avoid exposing a seller's home address or unnecessary identity data. Etsy's Q3 2026 marketplace results also reported $2.6 billion GMS (+8.8% year over year), $692.5 million revenue (+10.9%), and approximately 88 million trailing-twelve-month active buyers (+1%). This is a company-specific signal that differentiated seller marketplaces can grow while tightening listing quality and buyer trust; it is not a universal C2C market forecast.
 
 ### 2.7 EU cross-border compliance has become more data-intensive
 
