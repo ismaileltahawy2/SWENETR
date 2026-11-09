@@ -2934,7 +2934,7 @@ This scan is scoped to `src/lib/api/*.ts`; it does not claim there are no additi
 
 ## 2026-11-09 — targeted source-time precision writer audit (P0-A)
 
-**Audited source snapshot:** branch `feat/partial-reversal-on-referral-settlement-stack-20261104`, code head `0d251b3e8bf7fecbc57183177cf539b909ce2259`.  
+**Audited source snapshot:** branch `feat/partial-reversal-on-referral-settlement-stack-20261104`, code head `75456fe9a245c0ba7cf07d336ce4d0e850ffa4e6` (the code head at this audit refresh; subsequent commits in this pass are documentation-only).  
 **Method:** read-only inspection of `commerce.functions.ts`, currency helper/writer, selected migrations, and the recursive repository tree. No test command was run.
 
 ### Confirmed writer-chain findings
@@ -2985,9 +2985,9 @@ The targeted UI trace found two additional presentation contracts that must be i
 No UI change or test was made; this is a read-only finding.
 
 
-### Reversal validator naming reconciliation — 2026-11-09
+### Reversal validator naming reconciliation — 2026-11-09 (superseded by release-ID alignment)
 
-`src/lib/commerce/partial-ledger-reversal.ts` validates a supplied `currencyDefinitionVersion` alongside `sourceMinorDigits`. This is a pure validation contract and is not evidence of persisted production source provenance. The migration contract's canonical persisted field is now `currency_definition_release_id`; therefore, before any production persistence/API writer is designed, this validator and its payload vocabulary must be reconciled to the canonical immutable release identity. Do not introduce both `currency_definition_version` and `currency_definition_release_id` as parallel database columns. Any existing test fixture identifiers remain synthetic unless tied to a reviewed registry release artifact.
+`src/lib/commerce/partial-ledger-reversal.ts` and its unit test now use `currencyDefinitionReleaseId`, aligned with the canonical persisted field `currency_definition_release_id`. This is caller-supplied equality context only. The pure helper does not resolve a registry release, authenticate the caller, or prove that the supplied ID is a real owner-approved/activated release. No production schema or writer persists this field yet. Synthetic SQLite/RPC fixtures using `currency_definition_version` remain isolated test contracts, not production schema proposals. Do not introduce parallel version and release-ID columns.
 
 
 ### API contract and test-coverage reconciliation — 2026-11-09
@@ -3006,7 +3006,7 @@ No UI change or test was made; this is a read-only finding.
 - `currency-minor-units.test.ts` covers representative 0-, 2-, and 3-digit runtime currencies plus invalid codes. It tests the current runtime metadata helper, not release pinning or historical replay.
 - `currency-conversion-writer.test.ts` and its SQLite companion cover conversion arithmetic/context, idempotency, immutable records and zero-digit conversion scenarios. Their persisted contract contains digits and conversion-rule version, not currency registry release IDs.
 - `tahawy-aggregation-book.test.ts` covers immutable source digits and compensation matching, but the schema's source context has no registry release ID.
-- `partial-ledger-reversal.test.ts` and its SQLite prototype use synthetic `currencyDefinitionVersion` / `currency_definition_version` fields. These fixtures do not establish a production currency registry release, and the prototype vocabulary conflicts with canonical `currency_definition_release_id`.
+- `partial-ledger-reversal.test.ts` and its SQLite prototype use synthetic release/version context fields. The pure helper now uses `currencyDefinitionReleaseId`; the SQLite prototype's `currency_definition_version` remains an isolated fixture and does not establish a production currency registry release.
 - These are source/test inspections only. No Bun command or test execution is claimed in this audit.
 
 #### Coordinated implementation gates
@@ -3242,3 +3242,20 @@ Static read of `src/lib/commerce/partial-ledger-reversal.ts`, `tests/partial-led
 - The disposable SQLite prototype defines `currency_definition_version` on its hand-written source/reversal tables and uses the same synthetic labels. It is not built from production migrations and has no authoritative registry FK or approved release artifact.
 - The canonical future persisted identity is `currency_definition_release_id` (and `source_currency_definition_release_id` for TAHAWY claim context). The helper's current field name must not be copied into a production API/schema as a parallel version column. A future bounded helper/test refactor should rename the semantic identity to release ID and retain obviously synthetic test values; the SQLite prototype should remain explicitly isolated until replaced by full-chain migration tests.
 - No helper, test, schema, migration or production writer was changed in this cross-check. No Bun tests were run. This is static review only.
+
+
+### TAHAWY source-time precision enforcement gap — 2026-11-09 (targeted code readback)
+
+The current `recordMyTahawyAggregationChoice` implementation was reread at code head `75456fe9a245c0ba7cf07d336ce4d0e850ffa4e6`, including both source-family queries and the claim insert:
+
+- Referral Tree source query reads reward currency and minor-unit amount, then joins the order for status only. It does not join `commission_allocations` or read an immutable order/allocation precision tuple.
+- Association source query joins `association_reward_tahawy` to `association_pool_rewards` on order/allocation/merchant/currency and reads the paired minor amount, then joins the order for status only. Neither source side supplies a definition release ID or source-time exponent.
+- After beneficiary, amount, currency-shape, fulfilled-order and held-source checks, the handler calls `getCurrencyMinorDigits(source.currency)` at claim time and inserts that runtime-derived exponent into `tahawy_aggregation_book_entries`.
+- Migration 0072 stores `source_currency` and `source_minor_digits` as required immutable facts and compares them for exact claim compensation, but has no `source_currency_definition_release_id`. Therefore its existing immutability/reversal trigger protects the claim-time observation, not the source-time definition.
+- The claim idempotency replay returns the original stored amount/currency/digits for the same account, route and entitlement identity. This preserves the original claim result; it does not establish that the initial digits were sourced from the order's historical definition.
+- Both `issuanceEnabled` and `liveCurrencySettlementEnabled` remain false in this handler. This audit does not describe the claim as a payout or live-currency transfer.
+
+**Policy consequence:** the current claim writer does not yet satisfy the approved source-time precision contract. A future coordinated correction must obtain the exact verified tuple from the source order/allocation lineage, persist its release ID in the claim book, and include it in claim replay, aggregation grouping and reversal equality. If the source lineage has no verified tuple, a new precision-dependent claim must fail closed; runtime Intl must not be used to reconstruct legacy provenance.
+
+**No code/schema change was made for this finding.** Blocking all current claims or changing their behavior is deferred until the source tuple migration and registry activation are designed as one reviewed, forward-only change. Existing claims remain immutable historical facts with their recorded digits explicitly understood as claim-time runtime observations, not verified source-time provenance.
+
