@@ -8,6 +8,11 @@ DROP TRIGGER IF EXISTS trg_referral_reward_no_release_after_tahawy_aggregation;
 DROP TRIGGER IF EXISTS trg_association_reward_no_release_after_tahawy_aggregation;
 DROP TRIGGER IF EXISTS trg_referral_tahawy_claim_requires_compensation;
 DROP TRIGGER IF EXISTS trg_association_tahawy_claim_requires_compensation;
+-- These cross-table reserve locks were added after 0171. They must also be
+-- detached before the second aggregation-book rebuild, then restored against
+-- the final table name below.
+DROP TRIGGER IF EXISTS trg_tahawy_v3_aggregation_locks_referral_reserve_update;
+DROP TRIGGER IF EXISTS trg_tahawy_v3_aggregation_locks_referral_reserve_delete;
 
 ALTER TABLE tahawy_aggregation_book_entries
   RENAME TO tahawy_aggregation_book_entries_legacy_0171;
@@ -503,6 +508,49 @@ END;
 -- as the still-held cash reserve. The source line -> settlement -> hold chain is
 -- immutable; reversals must continue to compensate the exact original claim.
 DROP TRIGGER IF EXISTS trg_tahawy_v3_aggregation_reserve_conservation;
+
+CREATE TRIGGER trg_tahawy_v3_aggregation_locks_referral_reserve_update
+BEFORE UPDATE OF status,amount_minor,bucket_key,reason,allocation_id ON commission_reserves
+WHEN EXISTS (
+  SELECT 1
+  FROM commission_referral_v3_settlements s
+  JOIN commission_referral_v3_settlement_lines l ON l.settlement_id=s.id
+  JOIN tahawy_aggregation_book_entries b
+    ON b.source_entitlement_type='referral_v3_settlement_line'
+   AND b.source_entitlement_id=l.id
+   AND b.entry_kind='claim'
+  WHERE s.reserve_id=OLD.id
+)
+AND (
+  NEW.status IS NOT 'reserved'
+  OR NEW.bucket_key IS NOT 'referral'
+  OR NEW.reason IS NOT 'held_for_review'
+  OR NEW.allocation_id IS NOT OLD.allocation_id
+  OR NEW.amount_minor IS NOT (
+    SELECT s.vertical_source_pool_minor+s.horizontal_source_pool_minor
+    FROM commission_referral_v3_settlements s
+    WHERE s.reserve_id=OLD.id
+  )
+)
+BEGIN
+  SELECT RAISE(ABORT,'V3 referral reserve is locked by a TAHAWY aggregation claim; use a reviewed compensating workflow');
+END;
+
+CREATE TRIGGER trg_tahawy_v3_aggregation_locks_referral_reserve_delete
+BEFORE DELETE ON commission_reserves
+WHEN EXISTS (
+  SELECT 1
+  FROM commission_referral_v3_settlements s
+  JOIN commission_referral_v3_settlement_lines l ON l.settlement_id=s.id
+  JOIN tahawy_aggregation_book_entries b
+    ON b.source_entitlement_type='referral_v3_settlement_line'
+   AND b.source_entitlement_id=l.id
+   AND b.entry_kind='claim'
+  WHERE s.reserve_id=OLD.id
+)
+BEGIN
+  SELECT RAISE(ABORT,'V3 referral reserve is locked by a TAHAWY aggregation claim and cannot be deleted');
+END;
 
 CREATE TRIGGER trg_tahawy_v3_aggregation_reserve_conservation
 BEFORE INSERT ON tahawy_aggregation_book_entries
