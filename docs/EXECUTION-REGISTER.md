@@ -4955,3 +4955,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - **Retry boundary:** no application-level retry loop was added for D1 overload/temporary errors. The client may retry the same deterministic source/target request; the database uniqueness constraints and atomic batch prevent duplicate preview persistence. A database overload may still surface as a failed request and must not be represented as success.
 - [ ] No hosted D1 request, credential inspection, dashboard/config mutation, migration, or production query was performed. Hosted behavior remains unverified empirically; no production write authorization is implied.
 - **Conclusion:** the documented D1 Worker Binding contract supports the handler's all-or-nothing batch design. It does not replace a future disposable hosted-D1 integration test, nor justify extrapolating local concurrency results to a live database.
+
+
+## P0 Restatement arithmetic at maximum safe minor-unit boundary — 2026-11-09
+
+- [x] Extended the SQL-vs-TypeScript restatement reconciliation matrix with gross amounts `9,007,199,254,740,989` and `9,007,199,254,740,991` minor units, in addition to small rounding-boundary samples.
+- [x] Reworked historical 50/40/10 fixture apportionment to use BigInt quotient/remainder and deterministic largest-remainder ordering; removed unsafe intermediate JavaScript Number multiplication from fixture setup.
+- [x] SQL-generated five components are compared with the pure BigInt calculator and inserted through the migration constraints; reconciliation must be balanced.
+- [x] Exact-head CircleCI `ci/circleci: verify` = **success** for `0b866b1f629d6123ff744f33f15f2f75d51a988a`: https://app.circleci.com/workflow/f9a56062-763c-43fe-a05a-6f8bc51d7c7f/job/89661795-1400-44c2-8131-cd3fa7c9455d.
+- **Scope:** disposable SQLite migration test only; no hosted or production database access.
