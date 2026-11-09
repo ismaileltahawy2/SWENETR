@@ -4871,3 +4871,14 @@ User-supplied List One XML bytes produce Git blob SHA-1 `1b8df1bec436592b955286d
 ### TAHAWY aggregation and FX writer release-ID test gap — 2026-11-09
 
 Static review confirms TAHAWY grouping currently keys only currency code + minor digits. FX writer tests cover concurrency/idempotency/lost acknowledgements/int64/runtime precision and settlement fail-closed, but do not cover source/target currency-definition release IDs or changed-release replay conflicts. Add release-aware grouping and retry tests after registry schema design; no tests executed.
+
+
+### FX/gold/TAHAWY migration-chain provenance cross-check — 2026-11-09
+
+- Read exact branch migrations 0018–0027, 0052, and 0072–0074. FX and gold snapshots/conversions are immutable and have timestamp, currency-pair, arithmetic-version, same-currency, canonical-identity, and duplicate-identity guards, but do not bind currency-definition release IDs.
+- FX migration 0022 rejects duplicate logical conversion identity; application exact-retry reconciliation must return the existing row. Keep this as conflict-at-DB-boundary, not an upsert.
+- Gold migrations 0020/0026 compare valid effective instants; 0021 enforces capture >= effective; 0027 limits gold timestamp precision to milliseconds. Preserve all three.
+- Migration 0052 rejects settlement conversions at DB boundary. Migrations 0023/0024 pin distinct FX/gold arithmetic rules; 0025 preserves same-currency gold identity; 0073 enforces canonical FX reference identity.
+- Migration 0074 binds TAHAWY FX evidence to source currency, rate source and exact effective_at text, but not a currency release. Keep its existing text-equality semantics unless separately reviewed. Extend future claim/reversal equality with source release identity; do not infer IDs for legacy rows.
+- Required future work: additive release-bound FX two-leg and gold one-leg snapshots; exact conversion retry/readback equality; gold source/target provenance; TAHAWY source/reversal tuple; regression coverage preserving all existing guards.
+- Static source/migration review only. No Bun tests, migration, writer, snapshot, conversion, TAHAWY claim, registry activation, or financial-state mutation occurred.
