@@ -4677,3 +4677,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Verified `commission_referral_settlement_audit_events` in migration 0143 is an append-only actor/action audit table with no monetary amount/currency, so it needs parent identity linkage rather than synthetic precision columns.
 - Corrected the reserve row in `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md` and recorded the exact object-type distinction.
 - Static migration review/documentation only; no schema/runtime/test/financial changes.
+
+
+## 2026-11-09 — amount-free evidence objects excluded from precision tuple storage
+
+- Refined the migration propagation matrix after exact schema review: `commission_referral_settlement_audit_events` and `transaction_referral_reward_route_participants` carry no amount/currency and require immutable parent identity linkage, not synthetic precision columns.
+- Kept `commission_referral_settlements`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions` in the monetary propagation path because they carry currency and/or minor-unit amounts.
+- Updated `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`. No code/schema/test/financial changes.
