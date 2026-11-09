@@ -235,3 +235,16 @@ Recommended behavior separates four scopes:
 This recommendation avoids a global `active_release_id` check that would accidentally invalidate existing listings and is consistent with the prospective-only price/currency rule. It does not approve additional transaction currencies, automatic revalidation, backfill, or registry activation.
 
 **Owner confirmation required before the release-eligibility trigger/API contract is finalized.**
+
+
+## OWNER-APPROVED POLICY — superseded currency releases and existing listings (2026-11-09)
+
+**Status: APPROVED by project owner on 2026-11-09.**
+
+1. An existing verified product listing remains eligible to accept new orders using its exact pinned currency-definition release after a newer release is published or activated.
+2. A newer release does not silently rewrite the listing tuple and does not invalidate the listing. It applies to new product creation and authorized prospective product edits.
+3. An existing listing may be blocked from creating new orders against its pinned release only through an explicit owner-controlled suspension decision, with immutable actor/reason/effective-time evidence and a fail-closed order-creation guard. No automatic suspension is implied merely by release supersession.
+4. A legacy listing whose currency precision/release provenance is unknown remains readable, but cannot create a new precision-dependent order until authorized prospective revalidation binds a verified tuple.
+5. Existing orders and every historical descendant retain their exact original currency code, minor digits and definition release identity for display, accounting, replay and audit. Later release changes or listing edits never rewrite them.
+
+This approval settles only the superseded-release eligibility policy. It does not approve automatic source ingestion, a full SIX XML mirror, enabling additional currencies, historical backfill, product-edit endpoint implementation, financial writers, payouts, or deployment.
