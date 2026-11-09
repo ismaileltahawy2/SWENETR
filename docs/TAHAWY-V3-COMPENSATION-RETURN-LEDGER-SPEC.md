@@ -29,9 +29,9 @@ Consequently, a line reversal is not permission to release the entire reserve or
 A verified reversed claim may create two separate return legs, each tied to the same source line but conserved independently:
 
 1. **Cash entitlement leg:** exact commission_referral_v3_settlement_lines.amount_minor, with the settlement currency and approved minor-digit precision, returned to the beneficiary's original cash-entitlement ledger. This is not a wallet credit.
-2. **TAHAWY pool leg:** exact commission_referral_v3_settlement_lines.amount_tahawy, returned to the exact original vertical or horizontal TAHAWY source pool identified by the line's source-mechanism field and immutable settlement/hold evidence.
+2. **TAHAWY pool leg:** exact commission_referral_v3_settlement_lines.amount_tahawy, returned to the exact original vertical or horizontal TAHAWY source pool identified by source_mechanism_tahawy and immutable settlement/hold evidence.
 
-Never release the full commission_reserves.amount_minor for one line. Other reward lines, active claims, and unallocated pool amounts remain reserved.
+Never release the full commission_reserves.amount_minor for one line. Other reward lines, active claims, and unallocated pool amounts remain reserved. If a V3 sole-available-mechanism transfer made the line's effective mechanism differ from its original source mechanism, return each instrument to its own original source mechanism; never use effective_mechanism as the return destination.
 
 ### 3.2 Cashless V3 line
 
@@ -105,7 +105,7 @@ For TAHAWY, calculate the remaining held amount separately for vertical and hori
 
 Before closing a case, enforce:
 - cash returns for a settlement do not exceed its original cash source pool;
-- TAHAWY returns per mechanism do not exceed that mechanism's original hold-line amount;
+- TAHAWY returns per mechanism do not exceed that mechanism's original hold-line amount for source_mechanism_tahawy;
 - no source line/instrument has more than one return;
 - active claims and untouched lines remain fully backed;
 - cash and TAHAWY amounts are never netted or cross-converted;
