@@ -751,3 +751,17 @@ The existing `tests/commission-reserve-partial-reversal-sqlite-prototype.test.ts
 - Its currency-definition field is test-only evidence. It cannot be treated as proof that the current production reserve has immutable currency-definition provenance.
 
 **Verification classification:** the prototype is useful for exploring SQL constraints, exact caps, and idempotency shape, but it is not production-schema evidence and must not be cited as proof of a deployable partial-reversal path. A production bridge requires coordinated schema provenance, source-family compensation facts, trigger-level conservation, Worker authorization, exact replay/readback, and D1 concurrency proof. No production schema or financial behavior was changed.
+
+
+## 2026-11-09 — TAHAWY aggregation reversal is exact full compensation, not partial reversal
+
+Inspection of migrations 0072, 0075, 0079, 0080, 0116, 0119, and 0152 establishes the existing TAHAWY aggregation-book contract:
+
+- `tahawy_aggregation_book_entries` permits `claim` and `reversal`; a reversal must reference one `compensates_entry_id`.
+- The partial unique index `uq_tahawy_aggregation_single_reversal` permits at most one reversal per claim.
+- The reversal-match trigger requires exact equality with the original claim for account, route choice, source family and entitlement ID, TAHAWY amount, source minor amount (including NULL-vs-value), source currency, source minor digits, FX snapshot metadata, and choice policy version.
+- Entries are immutable and undeletable. Migration 0079 requires this compensating reversal before a claimed source entitlement can transition to its terminal reversed/cancelled state. Migration 0080 prevents reopening terminal source rows.
+- This means the existing book supports one exact, full-claim compensation. It does not support multiple partial reversals, cumulative partial amounts, or a remaining-balance ledger.
+- It compensates the TAHAWY aggregation claim, not the underlying referral-tree or Association earning itself. Association additionally has a separate paired-projection reversal gate (migration 0157), so the TAHAWY claim reversal is not authority to reverse the Association earning.
+
+**Boundary:** do not extend or reinterpret this exact-claim reversal as the generic partial-reversal mechanism. A future partial TAHAWY aggregation reversal would require an explicitly approved replacement/extension contract addressing multiple immutable compensation entries, cumulative exact BigInt conservation, remaining claim balance, idempotency/replay, and source terminal-state interaction. Association must retain its distinct paired minor-unit/TAHAWY gate. No schema or runtime behavior changed.
