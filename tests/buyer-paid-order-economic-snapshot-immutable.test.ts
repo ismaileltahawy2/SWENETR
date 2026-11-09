@@ -9,7 +9,7 @@ function createDatabase() {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
@@ -60,6 +60,7 @@ test("0182 makes the complete new buyer-paid order economic and attribution snap
       "UPDATE orders SET product_id='snapshot-other-product' WHERE id='snapshot-order'",
       "UPDATE orders SET merchant_id='snapshot-other-merchant' WHERE id='snapshot-order'",
       "UPDATE orders SET referral_code='tampered-referral' WHERE id='snapshot-order'",
+      "UPDATE orders SET canonical_product_id='tampered-canonical-product' WHERE id='snapshot-order'",
     ];
 
     for (const sql of blockedUpdates) {
