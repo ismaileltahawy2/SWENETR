@@ -5044,3 +5044,12 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Legacy rows with `commission_snapshot_required=0` remain unchanged and are not initialized or repriced by the retry path.
 - [x] CircleCI `ci/circleci: verify` reports **success** for code commit `d6ff69cc0d98c68f049af69a5a464b6483ee1595` and plan/documentation head `4330844abeb9c0c786ff1b43f8233e81d03a2f1b`. This confirms the configured suite/build pipeline, but no dedicated RPC test that injects a corrupted prior snapshot has yet been added.
 - **Safety boundary:** read/validation only; no stock decrement, ledger write, historical restatement, payment collection, reserve release, payout, production migration, or deployment was performed.
+
+
+## Order idempotency-key immutability — 2026-11-09
+
+- [x] Reviewed migration 0060: it creates a unique partial index for `idempotency_key` but does not freeze the key after order insertion.
+- [x] Added migration `0183_order_idempotency_key_immutable.sql`; any update that changes the stored key is rejected, including NULL-to-value mutation. Existing NULL legacy keys are not rewritten.
+- [x] Extended the buyer-paid order integrity regression to create a non-NULL key and assert that replacing it is rejected.
+- [ ] Exact-head CircleCI for migration/test commits `62d37936ac424dc7bca420063ef224440d5d0b44`, `3f00b81d8710e59b3df3c3ae49965850282633e6`, and `385fdc157c091b03d0ee85700d4b01d41a0af552` is pending.
+- **Safety boundary:** this is an insert-to-retry identity guard only; no backfill, stock change, order rewrite, payment, ledger posting, reserve release, payout, production migration, or deployment occurred.
