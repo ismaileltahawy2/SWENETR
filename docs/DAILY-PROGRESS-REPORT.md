@@ -1494,3 +1494,12 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added deterministic post-migration failure injection inside the SQLite transaction wrapper and asserted rollback to the pre-0133 schema plus preservation of the exact seeded legacy allocation/reserve rows and clean foreign-key check.
 - Test commit: `bd75091091a0630410531fdaad017202d753bc43`; exact-head CircleCI `ci/circleci: verify` = **success**: [workflow/job](https://app.circleci.com/workflow/a02ac673-3d46-46f7-9616-a135dab25d12/job/731ab08b-7d91-4b1d-be87-876418f22e39).
 - Combined with the preceding dependent-ledger/schema preservation regression on `fd003c119113d3ed6352ba13cdca0a61f100a793`, this adds test coverage for 0133's child-row preservation, external trigger/view retention, index recreation, and transaction rollback. This remains disposable SQLite evidence, not hosted D1 recovery proof.
+
+
+### 2026-11-09 — 0134 rounding parity and preview-only write boundary
+
+- Added 10 populated historical gross-amount fixtures around half-up and split remainder boundaries. SQL `commission_rate_restatement_preview_expected_components` output is compared against the BigInt pure calculator for project, aggregate referral, Association, referral-tree target and transaction-referral target; all five rows must reconcile to `balanced`.
+- The same fixture preserves an existing 395-minor referral reserve and 5-minor Budget Surplus entry within the 400-minor referral pool, alongside the immutable 1% source allocation.
+- Strengthened `tests/commerce-security.test.ts` so the persisted owner preview endpoint can INSERT into exactly two allowlisted preview tables and cannot UPDATE/DELETE; its explicit zero-receivable/zero-cash/zero-beneficiary-payable boundary remains asserted.
+- Exact-head CircleCI success: `71157522c9aab4c330a022c88b0b58c47a833371` — [workflow/job](https://app.circleci.com/workflow/1fe3454b-06fa-4bb0-ad63-6bec57a8a688/job/eb71cedc-bbb5-4358-b519-dc81edcee791).
+- No historical restatement execution, receivable posting, cash collection, beneficiary payout, production migration, merge, or deployment occurred.
