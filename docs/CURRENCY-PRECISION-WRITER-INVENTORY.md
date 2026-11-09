@@ -3266,3 +3266,10 @@ The current `recordMyTahawyAggregationChoice` implementation was reread at code 
 `tests/schema.test.ts` already applies all numbered migrations in lexical order to a clean in-memory SQLite database. It now additionally enumerates every final `sqlite_master` trigger and asserts unique trigger names, non-empty SQL/table metadata, and parseable timing/event/owning-table identity, including `UPDATE OF` events. This adds a structural inventory regression for the clean-install final schema.
 
 This test is not a populated historical upgrade, semantic proof of every trigger body, Worker/D1 parity test, or hosted concurrency test. `tests/migration-historical-backfill.test.ts` still stages populated fixtures at selected checkpoints (0005, 0064, 0071), not one populated legacy database through the complete migration tail. The full populated-tail preservation and final-trigger semantic audit remain open. No production schema or financial behavior changed; local Bun was not run.
+
+
+### Populated migration-tail regression fixture — 2026-11-09
+
+The historical migration test now carries one populated legacy Referral Tree fixture (order + commission allocation + held reward) from immediately before migration 0071 through every remaining numbered migration in lexical order. It asserts preservation of core order, allocation and reward identity/amount/currency/rule/status facts after the tail, and confirms the final TAHAWY aggregation table/immutability trigger exist. The separate clean-install schema test enumerates all final SQLite triggers and validates name/table/timing/event/SQL metadata.
+
+This improves evidence beyond selected checkpoint-only fixtures, but it is not exhaustive populated-upgrade coverage for every legacy table/source family, does not semantically prove every trigger, and does not establish Cloudflare D1 behavior. Exact-head CI is required; no local Bun execution is claimed.
