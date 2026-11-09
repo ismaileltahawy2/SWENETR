@@ -925,3 +925,12 @@ Added a test-only fault injection to `scripts/test-http-rpc-security.mjs`: after
 ### 2026-11-09 — Cashless V3 TAHAWY hold/settlement immutable-fact coverage
 
 Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to attack all persisted source facts after the fixture reaches `held`/`committed`: hold header, hold lines, settlement header, and reward lines. Updates and deletes must fail under migrations 0177/0180, with foreign keys remaining valid. Test commit `c825957740ca1830b7fb0d82c037c4672df33a69`; CircleCI passed on exact branch head `ac4c2c310a97e82999af091071a2d76cac477132`. This is coverage only, not a settlement or payout change.
+
+
+### TAHAWY V3 reversal compensation — ordered design gate (2026-11-09)
+
+The current claim/reversal regression gates now cover cashless and cash-backed V3 referral lines, including competing idempotency keys. The next financial design gate is recorded in `docs/TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md`.
+
+**Order:** (1) preserve current fail-closed triggers and unique source-claim index; (2) owner selects whether reversal permanently consumes the source, releases backing without reopening, or permits a new successor entitlement; (3) define independent authorization, append-only disposition ledger, exact cash/TAHAWY conservation, idempotency, recovery and audit; (4) add populated local D1 and Worker/RPC acceptance tests; (5) only then consider schema/API/UI implementation.
+
+**Status:** design gate documented; owner outcome not selected; no implementation or financial state change authorized. Do not infer a release destination, reuse the original source identity, or reopen a reversed source.
