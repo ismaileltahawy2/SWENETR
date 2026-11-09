@@ -997,3 +997,8 @@ The case header, approval, state-transition events, and return legs must be appe
 ## 2026-11-09 — Compensation return legs follow positive persisted instrument segments
 
 The V3 source-aware materializer independently projects cash and TAHAWY origins and may persist a segment with one instrument amount equal to zero. Compensation must create return entries only for positive instrument amounts; never insert zero-value legs. Cash-backed TAHAWY origin is source_mechanism_tahawy, cash origin is source_mechanism_minor; cashless TAHAWY origin is source_mechanism and cash must remain zero. Effective mechanism is never the return destination.
+
+
+## 2026-11-09 — Compensation workflow must create reversal atomically
+
+The audited commerce API contains the beneficiary claim writer but no production reversal writer; existing reversal behavior is represented by SQL/test fixtures. The compensation design therefore cannot depend on a reversal that the application cannot create. Add a beneficiary case-request endpoint and configured-owner approval/execution endpoint. The executor must create the exact reversal from persisted claim facts and all positive line-level return legs in one atomic D1 transaction. Any failure rolls back both; an existing reversal is an audit/reconciliation case, never a second reversal.
