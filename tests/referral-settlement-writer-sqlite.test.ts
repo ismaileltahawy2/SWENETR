@@ -76,7 +76,6 @@ function createDatabase(options: { customerUserId?: string } = {}) {
        NULL,'not_applicable','settlement-canonical','settlement-order-key',?)`,
   ).run(options.customerUserId ?? null);
   sqlite.query("UPDATE orders SET status='accepted' WHERE id='settlement-order'").run();
-  sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
     `INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
@@ -85,6 +84,7 @@ function createDatabase(options: { customerUserId?: string } = {}) {
      VALUES ('settlement-allocation','settlement-order','commission:settlement-order',
        'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10')`,
   ).run();
+  sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
     "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
   ).run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
