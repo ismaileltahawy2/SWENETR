@@ -72,3 +72,33 @@ This means a future reversal cannot safely append only a negative/compensating a
 The terminal-state gate is migration `0156_fail_closed_terminal_source_transitions.sql` (not a generic reversal writer): it blocks direct terminal inserts for Referral Tree, Transaction Referral, Association TAHAWY and component accruals, and blocks first terminal transitions for Transaction Referral and component accruals. Migration 0157 separately blocks Association TAHAWY reversal without paired minor-unit + TAHAWY controls. These guards preserve fail-closed behavior; they do not authorize partial reversal or remove the earlier 0079 claim-scoped full-reversal requirement.
 
 **Disposition:** keep Referral Tree and Transaction Referral as separate source-family designs. Their child evidence, aggregate destination, reserve reclassification, and settlement audit contracts must each be covered by source-specific append-only compensation evidence and exact readback before any production writer is considered. Static migration/source inspection only; no test execution or runtime/financial changes in this pass.
+
+
+## 2026-11-09 — source-family authorization decision matrix
+
+The current settlement writer provides a useful but narrow precedent: `settleHeldReferralReserve` receives an actor derived by the authenticated API, and its source loader requires a fulfilled order whose `merchant_id` equals that actor's ID. The API call sites inspected use a `first-primary` D1 session. This proves the existing *settlement* actor/ownership check; it does not authorize a reversal actor or establish that every source family should use the same role rule.
+
+The reversal design must keep these authorization subjects distinct:
+
+| Source family | Protected source/beneficiary facts | Authorization proof a future writer must bind | Current disposition |
+|---|---|---|---|
+| Referral reserve (first bounded candidate) | Reserve → allocation → order → merchant; bucket/reason; gross and net reclassification balance; destinations | Authenticated actor; approved action capability; exact source-owner/merchant relationship where applicable; source allocation/order identity; source status and net balance read on first-primary | Test-only fixture may proceed; production writer blocked |
+| Referral Tree | Aggregate beneficiary reward plus every path-contribution child, settlement ancestry and reserve reclassification | Actor/action authorization for the exact source entitlement; beneficiary and path identity; settlement/allocation/order linkage; all child evidence and destination conservation | Separate design only; 0072/0079 bridge and precision provenance unresolved |
+| Transaction Referral | Beneficiary merchant reward plus each route-role participant, fulfilled order snapshot, hop, route chain and reserve destination | Actor/action authorization tied to the exact source entitlement and route; prove source/receiver roles and beneficiary; reconcile all route-role children and destinations | Excluded pending multi-row protocol |
+| Association TAHAWY | TAHAWY reward plus paired minor-unit `association_pool_rewards`, exact product eligibility and merchant beneficiary | Actor/action authorization for both paired projections; exact product/merchant/allocation/order evidence; paired amounts/currency/rule and eligibility; atomic paired compensation | Excluded pending paired-projection protocol |
+| Commission component accrual | Allocation/order/component, beneficiary, TAHAWY amount, currency/rule and lifecycle status | Actor/action authorization for the parent allocation/source; prove this accrual is not being reversed independently of its beneficiary/reserve/destination projections | Dependent projection; never a stand-alone reversal source |
+
+### Mandatory authorization evidence for any future writer
+
+1. Derive the actor from the authenticated session on the server; never accept `actor_user_id`, role, beneficiary, merchant owner, source amount, or capability as trusted client facts.
+2. Resolve the exact source row and its complete parent chain on the same first-primary database session used for the write/readback. Bind actor, role, action capability, source owner, source ID, allocation/order ID, and source-family discriminator into the authorization decision.
+3. Persist an append-only authorization snapshot containing actor ID, effective role, capability/policy version, source owner and identity, action/reason, request correlation/idempotency identity, and decision timestamp. Do not treat a settlement audit row as reversal authorization merely because it links actor to settlement.
+4. Re-evaluate authorization on exact-key replay. A replay may return the original persisted result only when authenticated actor, permitted action, source identity, source family, denomination, and canonical full payload all match; otherwise return a conflict/forbidden result without mutation.
+5. Enforce the boundary below the API as well: use a database-restricted writer boundary or trigger-validated immutable authorization evidence so direct SQL cannot bypass source ownership, role/capability, family, or append-only rules.
+6. Fail closed if source ownership, actor status/role, capability version, source lineage, or the required authorization snapshot is absent or ambiguous. Do not infer authority from beneficiary identity or from access to a ledger read endpoint.
+
+### Decisions deliberately not inferred
+
+The repository evidence does not settle who is entitled to initiate each class of reversal (beneficiary, source merchant, platform owner/admin, or a designated accounting/audit actor), whether a dual-control approval is required, or which reason codes are acceptable. Those are policy decisions, not safe implementation defaults. Keep production reversal disabled until an owner-approved role/action matrix names the initiator, approver (if any), allowed reasons, and escalation path per source family. This is an explicit human approval gate; no permission is inferred here.
+
+Static source/design review only. No API, role, permission, schema, test, reserve, reward, payout, or financial state changed.
