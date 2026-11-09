@@ -5229,3 +5229,13 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Added an explicit helper contract warning: the release ID is caller-provided equality context only; the pure helper does not resolve, authenticate or validate registry membership.
 - Synthetic SQLite prototype and RPC harness fields named `currency_definition_version` remain isolated test schemas, not production migration instructions.
 - Source/test/doc readback is required. This is vocabulary-only; no production schema/writer/financial behavior changed, and no Bun execution is claimed.
+
+
+### TAHAWY claim source-time currency precision gap — 2026-11-09
+
+- Re-read the exact Referral Tree and Association source queries in `recordMyTahawyAggregationChoice`, the claim insert, and migration 0072.
+- Both source branches provide source currency and minor amount but no immutable source-time precision/release tuple. Referral Tree does not join the source allocation; Association joins its paired pool reward but still has no release identity. Both then derive digits from runtime `Intl` at claim time.
+- Migration 0072 preserves the claim-time `source_minor_digits` immutably and compares it on compensation, but cannot prove source-time release provenance because it has no `source_currency_definition_release_id`.
+- Exact idempotent replay returns the original stored claim facts; that prevents replay from rewriting digits but does not retroactively validate the original precision source.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with this source-level finding and the required coordinated correction: resolve the verified tuple through source order/allocation, persist release ID in claim book, include it in grouping/replay/reversal equality, and reject new precision-dependent claims whose source tuple is unknown.
+- No claim behavior, schema, migration, settlement, payout, issuance or money movement was changed. A coordinated forward-only schema/writer plan is still required; existing claims remain historical observations, not verified source-time provenance. Documentation-only update; no Bun command run in this pass.
