@@ -192,3 +192,14 @@ The same first-primary audit found a second instance in `createStockoutReferral`
 - Added a source-contract regression asserting this exact ordering and rejecting the default-handle `currentUser()` call in the handler.
 - Together with the preceding `placeOrder` correction, the current scan of all seven `first-primary` sites in `commerce.functions.ts` now shows the relevant session lookups bound to their operation handle; `createStockoutReferral` was the remaining actor-before-session exception found in this pass.
 - Readback is required; no Bun execution is claimed. This does not provide DB-native authenticated-principal enforcement or financial reversal capabilities.
+
+
+
+
+## Referral Tree terminal-transition guard reconciliation — 2026-11-09
+
+The earlier correction describing unclaimed held → cancelled/reversed as currently accepted is superseded by the later branch migration `0160_fail_closed_referral_tree_terminal_transitions.sql`. The current branch contains a BEFORE UPDATE OF status guard on `referral_tree_rewards` that rejects both `cancelled` and `reversed` transitions whenever the status changes. Its explicit error is: “referral tree rewards cannot be cancelled or reversed before reviewed compensation controls exist”. Migration `0156_fail_closed_terminal_source_transitions.sql` separately rejects direct insertion of Referral Tree rows already in either terminal state. Existing historical terminal rows are preserved by these insert/update guards.
+
+A direct search of `tests/commission-reserve-terminal-states.test.ts` found no assertion naming the 0160 trigger or its error, and the inspected `tests/schema.test.ts` contains no Referral Tree reward fixture. The protection therefore exists in migration SQL, but its direct regression coverage remains unproven from the inspected tests. The next test should seed a valid held Referral Tree reward under the complete migration chain, attempt both terminal transitions independently, and verify the full source row remains unchanged after each rejection; it should also verify the named trigger is installed. Do not remove or weaken 0160 to make fixtures pass.
+
+**Evidence level:** static inspection of complete migration 0160 and targeted test-source searches. No Bun execution or database runtime reproduction was performed in this pass. No migration or financial behavior changed.
