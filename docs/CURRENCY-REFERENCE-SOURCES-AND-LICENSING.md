@@ -142,3 +142,16 @@ EGP control sample: SIX List One reports `EGP` / numeric code `818` / `CcyMnrUnt
 - The 15-code comparison is verified; the full 178-code comparison, status/history classification, absent-code handling, and reproducible report generator remain pending.
 - All 15 conflicts remain fail-closed for future currency-registry use pending a documented accounting-source decision. Do not substitute CLDR values automatically.
 - No application code, schema, migrations, historical transaction, wallet, balance, or EGP write guard was changed.
+
+
+### Reproducible comparison utility added
+
+A source-only comparison utility is now present on this branch:
+
+- Script: `scripts/compare-currency-precision.mjs`
+- Test: `tests/currency-precision-source-comparison.test.ts`
+- Package command: `bun run compare:currency-precision -- <six-list-one.xml> <cldr-supplementalData.xml> <cldr-release-tag>`
+
+The utility accepts the two source files as external inputs; it does not vendor either upstream dataset. It hashes the exact input bytes, requires an explicit CLDR release/tag, validates duplicate source mappings, compares SIX `CcyMnrUnts` with CLDR ordinary `digits`, applies CLDR `DEFAULT` only when a code has no explicit fraction record, and reports `MATCH`, `DISPUTED`, and `NOT_COMPARABLE` separately. Cash-specific fields are emitted separately. The output is deterministic and deliberately omits a generated timestamp.
+
+The automated test fixtures are synthetic and explicitly labelled as such; they exercise matching, conflicts, default fallback, fund `N.A.`, malformed inputs, missing release metadata, and cash-rounding separation. The utility and tests are committed but have **not** been executed locally in this session. CI status must be checked on the exact final commit before classifying them as tested.
