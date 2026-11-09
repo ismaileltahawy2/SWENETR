@@ -403,3 +403,94 @@ describe("Association paired reversal gate", () => {
     ).get()).toEqual({ status: "held", amount_tahawy: "400" });
   });
 });
+
+
+describe("Association TAHAWY mixed-length decimal aggregation regression (migration 0159)", () => {
+  function addSecondEligibleMerchant(merchantId: string, productId: string, prefix: string) {
+    insertUser(merchantId, "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES (?, ?, 'Mixed-length matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run(productId, merchantId);
+    seedCompletedSalesForMerchant(merchantId, productId, prefix);
+  }
+
+  test("accepts mixed-length reward amounts when carry crosses the shorter operand boundary", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    // Lexical IDs force 999 to be accumulated before the shorter amount 1.
+    insertAssociationReward("999", "a-large-reward");
+    addSecondEligibleMerchant("merchant-mixed-carry", "product-mixed-carry", "mixed-carry");
+    insertAssociationReward("1", "z-short-reward", "held", "merchant-mixed-carry", "product-mixed-carry");
+
+    const rows = db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all() as Array<{ amount_tahawy: string }>;
+    expect(rows.map((row) => row.amount_tahawy)).toEqual(["999", "1"]);
+    expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n)).toBe(1000n);
+  });
+
+  test("accepts mixed-length reward amounts without carry and rejects a one-unit overage", () => {
+    db.close();
+    resetDatabase("120", true);
+
+    insertAssociationReward("100", "a-hundred-reward");
+    addSecondEligibleMerchant("merchant-mixed-no-carry", "product-mixed-no-carry", "mixed-no-carry");
+    insertAssociationReward("20", "z-twenty-reward", "held", "merchant-mixed-no-carry", "product-mixed-no-carry");
+
+    expect(() => insertAssociationReward(
+      "1",
+      "zz-over-cap",
+      "held",
+      "merchant-mixed-no-carry",
+      "product-mixed-no-carry",
+    )).toThrow();
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all()).toEqual([{ amount_tahawy: "100" }, { amount_tahawy: "20" }]);
+  });
+
+  test("accepts mixed-length reward plus exact TAHAWY surplus remainder", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    insertAssociationReward("999", "a-large-reward");
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'z-short-surplus', 'association-allocation', 'association', '1',
+        'EGP', 'fractional_settlement_remainder', 'mixed-length-association-remainder'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-large-reward') AS reward,
+        (SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='z-short-surplus') AS surplus
+    `).get()).toEqual({ reward: "999", surplus: "1" });
+  });
+
+  test("rejects mixed-length reward plus one-unit-over-cap surplus", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    insertAssociationReward("999", "a-large-reward");
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'z-over-cap-surplus', 'association-allocation', 'association', '2',
+        'EGP', 'fractional_settlement_remainder', 'mixed-length-association-over-cap'
+      )
+    `).run()).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
+
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-large-reward'",
+    ).get()).toEqual({ amount_tahawy: "999" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE allocation_id='association-allocation' AND component_key='association'",
+    ).get()).toEqual({ count: 0 });
+  });
+});
