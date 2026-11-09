@@ -165,62 +165,6 @@ CREATE TABLE tahawy_aggregation_compensation_case_events (
   UNIQUE(case_id,sequence)
 );
 
-CREATE TRIGGER trg_tahawy_compensation_case_event_order
-BEFORE INSERT ON tahawy_aggregation_compensation_case_events
-WHEN NEW.sequence<>COALESCE((
-    SELECT MAX(sequence)+1 FROM tahawy_aggregation_compensation_case_events WHERE case_id=NEW.case_id
-  ),1)
-  OR (
-    NEW.event_type='opened'
-    AND (NEW.sequence<>1 OR NEW.actor_user_id IS NOT (
-      SELECT requester_user_id FROM tahawy_aggregation_compensation_cases WHERE id=NEW.case_id
-    ))
-  )
-  OR (
-    NEW.event_type='approved'
-    AND (
-      NEW.sequence<>2
-      OR NOT EXISTS (
-        SELECT 1 FROM tahawy_aggregation_compensation_case_events e
-        WHERE e.case_id=NEW.case_id AND e.sequence=1 AND e.event_type='opened'
-      )
-      OR NOT EXISTS (
-        SELECT 1 FROM tahawy_aggregation_compensation_approvals a
-        WHERE a.case_id=NEW.case_id AND a.approver_user_id=NEW.actor_user_id
-      )
-    )
-  )
-  OR (
-    NEW.event_type='completed'
-    AND (
-      NEW.sequence<>3
-      OR NOT EXISTS (
-        SELECT 1 FROM tahawy_aggregation_compensation_case_events e
-        WHERE e.case_id=NEW.case_id AND e.sequence=2 AND e.event_type='approved'
-      )
-      OR NOT EXISTS (
-        SELECT 1 FROM tahawy_aggregation_compensation_return_entries r
-        WHERE r.case_id=NEW.case_id
-      )
-    )
-  )
-  OR (
-    NEW.event_type='rejected'
-    AND (
-      NEW.sequence<>2
-      OR NOT EXISTS (
-        SELECT 1 FROM tahawy_aggregation_compensation_case_events e
-        WHERE e.case_id=NEW.case_id AND e.sequence=1 AND e.event_type='opened'
-      )
-      OR EXISTS (
-        SELECT 1 FROM tahawy_aggregation_compensation_approvals a WHERE a.case_id=NEW.case_id
-      )
-    )
-  )
-BEGIN
-  SELECT RAISE(ABORT,'TAHAWY compensation case events must follow the guarded append-only lifecycle');
-END;
-
 CREATE TABLE tahawy_aggregation_compensation_approvals (
   id TEXT PRIMARY KEY,
   case_id TEXT NOT NULL UNIQUE REFERENCES tahawy_aggregation_compensation_cases(id),
@@ -296,6 +240,63 @@ CREATE TABLE tahawy_aggregation_compensation_return_entries (
       AND amount_tahawy NOT GLOB '0*')
   )
 );
+
+CREATE TRIGGER trg_tahawy_compensation_case_event_order
+BEFORE INSERT ON tahawy_aggregation_compensation_case_events
+WHEN NEW.sequence<>COALESCE((
+    SELECT MAX(sequence)+1 FROM tahawy_aggregation_compensation_case_events WHERE case_id=NEW.case_id
+  ),1)
+  OR (
+    NEW.event_type='opened'
+    AND (NEW.sequence<>1 OR NEW.actor_user_id IS NOT (
+      SELECT requester_user_id FROM tahawy_aggregation_compensation_cases WHERE id=NEW.case_id
+    ))
+  )
+  OR (
+    NEW.event_type='approved'
+    AND (
+      NEW.sequence<>2
+      OR NOT EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_case_events e
+        WHERE e.case_id=NEW.case_id AND e.sequence=1 AND e.event_type='opened'
+      )
+      OR NOT EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_approvals a
+        WHERE a.case_id=NEW.case_id AND a.approver_user_id=NEW.actor_user_id
+      )
+    )
+  )
+  OR (
+    NEW.event_type='completed'
+    AND (
+      NEW.sequence<>3
+      OR NOT EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_case_events e
+        WHERE e.case_id=NEW.case_id AND e.sequence=2 AND e.event_type='approved'
+      )
+      OR NOT EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_return_entries r
+        WHERE r.case_id=NEW.case_id
+      )
+    )
+  )
+  OR (
+    NEW.event_type='rejected'
+    AND (
+      NEW.sequence<>2
+      OR NOT EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_case_events e
+        WHERE e.case_id=NEW.case_id AND e.sequence=1 AND e.event_type='opened'
+      )
+      OR EXISTS (
+        SELECT 1 FROM tahawy_aggregation_compensation_approvals a WHERE a.case_id=NEW.case_id
+      )
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT,'TAHAWY compensation case events must follow the guarded append-only lifecycle');
+END;
+
 
 CREATE TRIGGER trg_tahawy_compensation_return_guard
 BEFORE INSERT ON tahawy_aggregation_compensation_return_entries
