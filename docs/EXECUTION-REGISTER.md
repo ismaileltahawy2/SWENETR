@@ -5132,4 +5132,4 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 
 - [x] Extended the authenticated RPC test again: after an exact claim reversal, a **new** idempotency key also cannot reclaim the same source. This exercises the database's source-level uniqueness boundary independently of same-key replay behavior.
-- [ ] Verification pending for test commit `78bdb5dbe6edcef510f39cf7c5710b77773ce4e0` and this register update.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact test-bearing commit `78bdb5dbe6edcef510f39cf7c5710b77773ce4e0`, including both the competing-key test and the post-reversal new-key test. The subsequent register-only commit is `35410309444003560abaffa2c76e7b2eaa30c2e8`; its own CI status is tracked separately.
