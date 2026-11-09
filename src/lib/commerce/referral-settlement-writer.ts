@@ -619,7 +619,8 @@ export async function settleHeldReferralReserve(
   let batchPlan: ReturnType<typeof makeStatements>;
   try {
     batchPlan = makeStatements(db, expected);
-  } catch {
+  } catch (error) {
+    console.error("SWENETR settlement statement construction failed", error);
     return { ok: false, reason: "settlement_unverified" };
   }
   const outcome = await executeD1BatchWithReadback(
@@ -627,7 +628,10 @@ export async function settleHeldReferralReserve(
     async () => exactReadback(db, expected),
   );
 
-  if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
+  if (outcome.kind === "unavailable") {
+    console.error("SWENETR settlement batch outcome unavailable", outcome);
+    return { ok: false, reason: "settlement_unverified" };
+  }
 
   if (outcome.kind === "readback") {
     if (!outcome.value) return { ok: false, reason: "settlement_unverified" };
