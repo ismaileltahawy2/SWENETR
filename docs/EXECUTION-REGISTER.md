@@ -5074,3 +5074,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] The test retries the original idempotency key and requires a controlled rejection, with stock/order/creation-event counts unchanged.
 - [x] CircleCI `ci/circleci: verify` reports **success** on exact branch head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402`, including the corrupted-snapshot Worker/D1 retry regression.
 - **Safety boundary:** trigger removal and corruption are test-only in disposable local D1; no hosted/production database is touched.
+
+
+## Cashless V3 TAHAWY hold/settlement immutability regression — 2026-11-09
+
+- [x] Added mutation and deletion assertions for held TAHAWY source facts and hold lines.
+- [x] Added mutation and deletion assertions for committed TAHAWY-only settlement headers and reward lines.
+- [x] Assertions require the existing migration-0177/0180 triggers to reject every attempt and preserve foreign-key integrity.
+- [ ] Exact-head CircleCI for test commit `c825957740ca1830b7fb0d82c037c4672df33a69` and documentation updates is pending.
+- **Boundary:** test-only regression; no migration, settlement writer, hold state, or production data changed.
