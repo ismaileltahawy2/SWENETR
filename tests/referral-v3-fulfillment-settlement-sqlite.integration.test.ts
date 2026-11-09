@@ -32,6 +32,7 @@ function createDatabase() {
   sqlite.exec("PRAGMA foreign_keys=ON");
   sqlite.exec(`
     CREATE TABLE users (id TEXT PRIMARY KEY, role TEXT NOT NULL);
+    CREATE TABLE exchange_rate_snapshots (id TEXT PRIMARY KEY);
     CREATE TABLE orders (
       id TEXT PRIMARY KEY, status TEXT NOT NULL, merchant_id TEXT NOT NULL REFERENCES users(id),
       customer_user_id TEXT NOT NULL REFERENCES users(id), product_id TEXT NOT NULL,
@@ -110,6 +111,7 @@ function createDatabase() {
       canonical_product_id TEXT, manufacturing_year TEXT, route_status_snapshot TEXT
     );
   `);
+  sqlite.exec(migration("0072_tahawy_aggregation_book.sql"));
   sqlite.exec(migration("0162_merchant_product_stockout_episodes_and_restock_events.sql"));
   sqlite.exec(migration("0163_horizontal_referral_eligibility_decisions.sql"));
   sqlite.exec(migration("0166_referral_v3_policy_enrollment_and_evidence_snapshots.sql"));
