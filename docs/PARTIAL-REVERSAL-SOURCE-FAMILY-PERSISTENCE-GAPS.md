@@ -765,3 +765,28 @@ Inspection of migrations 0072, 0075, 0079, 0080, 0116, 0119, and 0152 establishe
 - It compensates the TAHAWY aggregation claim, not the underlying referral-tree or Association earning itself. Association additionally has a separate paired-projection reversal gate (migration 0157), so the TAHAWY claim reversal is not authority to reverse the Association earning.
 
 **Boundary:** do not extend or reinterpret this exact-claim reversal as the generic partial-reversal mechanism. A future partial TAHAWY aggregation reversal would require an explicitly approved replacement/extension contract addressing multiple immutable compensation entries, cumulative exact BigInt conservation, remaining claim balance, idempotency/replay, and source terminal-state interaction. Association must retain its distinct paired minor-unit/TAHAWY gate. No schema or runtime behavior changed.
+
+
+## 2026-11-09 — Referral Tree versus Transaction Referral compensation boundaries
+
+A source-family comparison of migrations 0064, 0066, 0067, 0084, 0086, 0095, 0097, 0099, 0100, 0130–0132, 0138–0140, 0148–0150, 0155, and 0156 establishes that the two reward families cannot share a generic child-evidence reversal rule.
+
+### Referral Tree
+
+- One aggregate `referral_tree_rewards` row can be explained by multiple independently attributable `referral_tree_reward_path_contributions` rows: customer ancestry and one or more merchant ancestry paths. Migration 0148 requires the path amounts to sum exactly to the aggregate reward at settlement commit; path rows are immutable and undeletable.
+- A partial compensation against the aggregate reward therefore needs an explicit allocation across the contributing path identities. It cannot infer which path was invalid, prorate by depth/weight, or mutate/delete the original path facts. The compensation must identify exact path contribution source IDs and preserve the original edge IDs/rule versions/path snapshot.
+- The aggregate reward itself is immutable in its financial/attribution facts and cannot be deleted. Existing settlement reclassification rows are reserve-consumption facts, not compensation records.
+- **Additional terminal-transition gap:** in the inspected migration chain, 0066 blocks direct creation of eligible/payable/paid tree rewards and 0156 blocks direct insertion of cancelled/reversed tree rewards, but 0156 does not install a corresponding `BEFORE UPDATE OF status` guard for `referral_tree_rewards`. Migration 0086's terminal-status immutability trigger covers Transaction Referral, not Referral Tree. No matching Referral Tree terminal-update guard was found in the inspected migration files. Treat direct Tree status transition as a P0 schema-guard gap to verify with a focused migration-backed regression before any compensation work; do not use status mutation as the compensation mechanism.
+
+### Transaction Referral
+
+- One aggregate `transaction_referral_rewards` row is per allocation/beneficiary. The scalar `referred_to_merchant_id` is the first direct outgoing receiver and is NULL for the final executing merchant; migration 0150 preserves the full route-role evidence separately.
+- `transaction_referral_reward_route_participants` preserves each route hop/role/evidence identity. A partial compensation must identify which immutable route participant/hop facts justify the compensated amount; it must not delete, rewrite, or collapse the full route evidence, and must retain the rule that the terminal executor is not an extra horizontal beneficiary (0155).
+- Direct terminal transitions are explicitly blocked by migration 0156, and once a Transaction Referral reward is terminal its status cannot be reopened (0086). Thus its current status path is stricter than the Referral Tree status path.
+- As with Tree, the aggregate reward's original financial facts and identity are append-only; no dedicated compensation table currently records cumulative partial amounts or remaining balance.
+
+### Shared constraints, separate implementations
+
+Both families need an append-only compensation fact with source-family-specific child identity, original reward ID, exact amount/currency context, canonical idempotency, actor/evidence/approval linkage, and an atomic cumulative cap. The source family's child evidence must be conserved independently from the financial reward amount. A generic helper may validate decimal arithmetic, but it cannot decide Tree path allocation or Transaction Referral hop attribution.
+
+No migration, status guard, reward writer, route/path evidence, payout, or financial state was changed. The Referral Tree terminal-update finding is a static migration-chain finding and requires a focused test to confirm the executable SQLite/D1 behavior before proposing a production fix.
