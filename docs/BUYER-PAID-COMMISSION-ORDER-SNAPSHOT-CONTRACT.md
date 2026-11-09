@@ -1,6 +1,6 @@
 # Buyer-Paid 2.50% Commission — Order Snapshot Contract
 
-**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. CircleCI `ci/circleci: verify` passed for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`. A subsequent audit added explicit coverage for the separately guarded authenticated customer identity link. CircleCI `ci/circleci: verify` passed on that test commit `ab2a1b2affd327996e7c8470ab164221d64aa918`. The newest documentation-only head is checked separately; production D1 upgrade/concurrency and payment collection remain unverified. Production D1 upgrade/concurrency and payment collection remain unverified.  
+**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. CircleCI `ci/circleci: verify` passed for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`. A subsequent audit added explicit coverage for the separately guarded authenticated customer identity link. CircleCI `ci/circleci: verify` passed on that test commit `ab2a1b2affd327996e7c8470ab164221d64aa918`. The newest currency-validation hardening is awaiting exact-head CI; production D1 upgrade/concurrency and payment collection remain unverified. Production D1 upgrade/concurrency and payment collection remain unverified.  
 **Scope:** Ordinary completed sales only. Auction policy remains separately gated.
 
 ## 1. Governing policy
@@ -130,3 +130,8 @@ A post-CI source audit found that the new regression test's migration filename r
 ## Authenticated customer identity immutability regression — 2026-11-09
 
 The order snapshot review confirmed that `customer_user_id` is guarded separately by migration `0070_order_customer_account_link.sql`, rather than by migration 0182. Added a direct mutation assertion to `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` to ensure that the pre-existing identity trigger rejects changing a buyer's authenticated account link. The test is committed in `ab2a1b2affd327996e7c8470ab164221d64aa918`; exact-head CircleCI is pending.
+
+
+## Persisted snapshot currency validation — 2026-11-09
+
+The runtime snapshot validator previously checked rate, payer, arithmetic, split, and gross consistency but did not independently inspect the persisted order currency. The insert trigger already restricts current new ordinary-sale snapshots to EGP and the economic snapshot guard freezes currency, but the runtime validator now also requires `currency === 'EGP'` as a fail-closed defense-in-depth check. `updateOrderStatus` passes the stored currency into the validator, and the pricing regression rejects an otherwise valid snapshot changed to USD. Code commits: `f446ebc346dc8822e89a64b3cb87a03d774f178b`, `6b481639203c665f1b3cdc82408c1c3e44a2ae58`, and `961203f423a25b88378187e8716a1f79967512f6`. Exact-head CI is pending; do not mark this hardening tested until the branch's full CircleCI workflow completes.
