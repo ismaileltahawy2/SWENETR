@@ -657,3 +657,49 @@ test("0165 rejects INSERT OR REPLACE for exact TAHAWY component accrual and surp
     idempotency_key: "association-tahawy-surplus-key",
   }]);
 });
+
+
+test("0167 rejects INSERT OR REPLACE for Association membership and canonical identity evidence", () => {
+  db.exec("PRAGMA recursive_triggers = OFF");
+
+  const membershipBefore = db.query(
+    "SELECT merchant_id,status,policy_version,joined_at FROM merchant_association_memberships WHERE merchant_id='association-merchant'",
+  ).get();
+  expect(membershipBefore).toBeDefined();
+
+  expect(() => db.query(`
+    INSERT OR REPLACE INTO merchant_association_memberships
+      (merchant_id,status,policy_version,joined_at)
+    VALUES ('association-merchant','withdrawn','attacker-policy','2000-01-01T00:00:00Z')
+  `).run()).toThrow(/Association membership identities cannot be replaced/);
+
+  expect(db.query(
+    "SELECT merchant_id,status,policy_version,joined_at FROM merchant_association_memberships WHERE merchant_id='association-merchant'",
+  ).get()).toEqual(membershipBefore);
+
+  const identityBefore = db.query(
+    "SELECT id,brand,model,canonical_key,verification_status,verified_at FROM canonical_product_identities WHERE id='canonical-product'",
+  ).get();
+  expect(identityBefore).toBeDefined();
+
+  expect(() => db.query(`
+    INSERT OR REPLACE INTO canonical_product_identities
+      (id,brand,model,condition,canonical_key,verification_status,verified_at)
+    VALUES ('canonical-product','Forged Brand','Forged Model','new',
+      'forged-replacement-key','verified','2000-01-01T00:00:00Z')
+  `).run()).toThrow(/canonical product identity records cannot be replaced/);
+
+  expect(() => db.query(`
+    INSERT OR REPLACE INTO canonical_product_identities
+      (id,brand,model,condition,canonical_key,verification_status)
+    VALUES ('replacement-canonical-id','Forged Brand','Forged Model','new',
+      'test-model-new','verified')
+  `).run()).toThrow(/canonical product identity records cannot be replaced/);
+
+  expect(db.query(
+    "SELECT id,brand,model,canonical_key,verification_status,verified_at FROM canonical_product_identities WHERE id='canonical-product'",
+  ).get()).toEqual(identityBefore);
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM canonical_product_identities WHERE id='replacement-canonical-id'",
+  ).get()).toEqual({ count: 0 });
+});
