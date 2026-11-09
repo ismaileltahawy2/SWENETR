@@ -3173,6 +3173,23 @@ test("Referral Tree held rewards reject unreviewed cancelled and reversed transi
         "immutable ancestry fixture",
         "review pending fixture",
       );
+
+      const terminalInsertGuard = db.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_tree_reward_no_terminal_insert'",
+      ).get() as { sql: string } | undefined;
+      expect(terminalInsertGuard?.sql).toContain("BEFORE INSERT ON referral_tree_rewards");
+      for (const terminalStatus of ["cancelled", "reversed"]) {
+        const id = `tree-terminal-insert-${terminalStatus}`;
+        expect(() => db.query(
+          "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        ).run(
+          id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test",
+          "customer-reserve-test", 1, 1, "EGP", "referral-tree-v1-parent-half-child",
+          "terminal insert must fail", "unreviewed terminal fixture", terminalStatus,
+        )).toThrow(/referral tree rewards must be created held; terminal insertion requires reviewed reconciliation/);
+        expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id=?").get(id))
+          .toEqual({ count: 0 });
+      }
     } finally {
       for (const item of capTriggers) db.exec(item.sql);
     }
