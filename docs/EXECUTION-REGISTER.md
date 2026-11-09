@@ -4693,3 +4693,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Classified `commission-reserve-partial-reversal-sqlite-prototype.test.ts` as an isolated hand-written prototype: its `egp-v1` fixture is a placeholder and must not be mistaken for a provisioned registry release or production coverage.
 - Added a dependency-ordered test gap matrix to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, including legacy-null preservation, same-code/same-exponent/different-release replay conflicts, FX/gold tuple matching, TAHAWY release grouping, and D1 parity.
 - Static test-source inspection/documentation only. No tests authored or run in this subtask; no schema, application, financial, payout, reversal, merge or deployment changes.
+
+
+### Follow-up fixture coverage — order and settlement writers
+
+- Extended the provenance test audit to order placement stock-claim fixtures, migration-backed fulfillment/order consistency/safe-integer/included-price tests, SQLite-backed referral settlement writer, generic D1 batch readback helper, and TAHAWY context reversal isolation.
+- Distinguished hand-written minimal SQLite schemas from tests that apply the full migration chain; identified where existing tests can be extended without weakening current stock, idempotency, allocation, atomicity or safe-integer assertions.
+- Confirmed no observed test proves end-to-end release tuple propagation from product through order/allocation/financial descendants or D1 database guard parity. Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Static test-source review/documentation only; no test code changed or executed.
