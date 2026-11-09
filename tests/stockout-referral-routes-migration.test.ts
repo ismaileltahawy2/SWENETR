@@ -59,8 +59,8 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   db.query(
     `INSERT INTO products
       (id, owner_id, title, price_minor, stock, status,
-       canonical_product_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       canonical_product_id, manufacturing_year)
+     VALUES (?, ?, ?, ?, ?, ?, ?, '2025')`,
   ).run(
     "origin-product",
     "merchant-a",
