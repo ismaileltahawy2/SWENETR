@@ -245,10 +245,13 @@ test("persisted historical restatement preview writes only immutable preview row
   expect(handler).toContain('beneficiaryPayableCreatedMinor: "0"');
   expect(handler).toContain("receivablePostingEnabled: false as const");
   expect(handler).toContain("settlementEnabled: false as const");
-  expect(handler).not.toContain("INSERT INTO commission_allocations");
-  expect(handler).not.toContain("INSERT INTO commission_reserves");
-  expect(handler).not.toContain("INSERT INTO association_pool_rewards");
-  expect(handler).not.toContain("INSERT INTO referral_tree_rewards");
+  const insertTargets = [...handler.matchAll(/INSERT INTO\\s+([a-z_]+)/gi)]
+    .map((match) => match[1].toLowerCase())
+    .sort();
+  expect(insertTargets).toEqual([
+    "commission_rate_restatement_preview_components",
+    "commission_rate_restatement_previews",
+  ]);
   expect(handler).not.toContain("UPDATE ");
   expect(handler).not.toContain("DELETE FROM");
 });
