@@ -5053,3 +5053,11 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Extended the buyer-paid order integrity regression to create a non-NULL key and assert that replacing it is rejected.
 - [x] CircleCI `ci/circleci: verify` reports **success** for migration commit `62d37936ac424dc7bca420063ef224440d5d0b44`, trigger-test commit `3f00b81d8710e59b3df3c3ae49965850282633e6`, and non-NULL-key regression commit `385fdc157c091b03d0ee85700d4b01d41a0af552`.
 - **Safety boundary:** this is an insert-to-retry identity guard only; no backfill, stock change, order rewrite, payment, ledger posting, reserve release, payout, production migration, or deployment occurred.
+
+
+## Registration referral rule-version snapshot regression — 2026-11-09
+
+- [x] Reviewed migration `0161_registration_tree_weighting_version_snapshots.sql`: order-level `referral_tree_rule_version` is immutable and allocation insertion must match it.
+- [x] Added a direct update attempt to the buyer-paid order integrity test; changing the order from the captured v1 weighting rule to v2 is rejected by the existing migration-0161 guard.
+- [ ] Exact-head CircleCI for test commit `6e06b0856b3f462fa1f2cf1b8162260e568d9eac` and the following documentation updates is pending.
+- **Boundary:** regression coverage only; no referral algorithm, beneficiary calculation, or historical allocation was changed.
