@@ -5239,3 +5239,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Exact idempotent replay returns the original stored claim facts; that prevents replay from rewriting digits but does not retroactively validate the original precision source.
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with this source-level finding and the required coordinated correction: resolve the verified tuple through source order/allocation, persist release ID in claim book, include it in grouping/replay/reversal equality, and reject new precision-dependent claims whose source tuple is unknown.
 - No claim behavior, schema, migration, settlement, payout, issuance or money movement was changed. A coordinated forward-only schema/writer plan is still required; existing claims remain historical observations, not verified source-time provenance. Documentation-only update; no Bun command run in this pass.
+
+
+### Final SQLite migration trigger inventory coverage — 2026-11-09
+
+- Extended `tests/schema.test.ts`, whose existing harness applies every numbered SQL migration in lexical order to a fresh in-memory SQLite database, with a final-schema trigger inventory assertion.
+- The test enumerates every row in `sqlite_master` where `type='trigger'`, captures trigger name, owning table, SQL definition, timing and event, and checks that the inventory is complete, uniquely named and deterministically ordered. It recognizes `UPDATE OF` trigger events as well as ordinary INSERT/UPDATE/DELETE triggers.
+- This is a clean-install final-schema metadata inventory only. It does **not** prove trigger business semantics, populated historical upgrade preservation, Cloudflare D1 parity/concurrency, or production authorization.
+- The separate historical-backfill test currently stages populated fixtures at migrations 0005, 0064 and 0071; it does not yet provide one populated legacy database carried through the complete migration tail. That remains an explicit P0-A test gap.
+- No migration or production financial data was changed. No local Bun test was run. Exact-head CircleCI verification is pending for the updated test commit.
