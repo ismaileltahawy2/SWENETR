@@ -4860,3 +4860,13 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [ ] Rehearse interrupted migration and forward repair against disposable local D1; separately document a disposable restore rehearsal only after the safe fixture mechanism is proven.
 - [ ] Hosted D1 concurrency/isolation and production Worker default-off configuration remain separate gates.
 - **Evidence:** design document commit `f9f8e0f1fd5f24f31c742f34a31d3a88a9f820bd`. No CI result is attributed to this documentation-only commit; no production/shared database operation, merge, deployment, payout, or reserve release occurred.
+
+
+## P0 exact migration-tree and PR #72 collision refresh — 2026-11-09
+
+- [x] Re-read the active recursive Git tree: **169** numbered SQL migrations, **162** unique numeric prefixes. The 2026-11-08 count of 168/161 is superseded by this fresh count; duplicate groups remain 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2.
+- [x] Recorded current missing prefixes through 0181: 0054, 0137–0152, 0169, 0174. Gaps are not failed migrations and are not to be filled automatically.
+- [x] Reconciled PR #72 exact head `4b0eadd8e4f38b6160507a69b445f2ccb481309e` against its base `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4`. PR #72 is Draft/pending; its base commit's CircleCI status is failure. It is based on PR #70's feature branch, not the active working branch.
+- [x] Identified that PR #72 modifies historical migration 0005 and has seven conflicting numeric prefixes 0153–0159 with different active-branch migrations. Exact mapping is in `docs/P0-A-TARGET-BRANCH-CI-MIGRATION-COVERAGE-AUDIT.md`.
+- [ ] Keep PR #72 unmerged. Any selected fix must be individually ported through a new unique forward migration after source/policy review, with populated legacy fixtures and exact-head CI.
+- **Safety:** no branch/PR state, migration, production/shared database, payout, reserve release, or deployment was changed.
