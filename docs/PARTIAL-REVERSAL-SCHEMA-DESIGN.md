@@ -1182,3 +1182,18 @@ The projection must never be the only financial evidence. Reconciliation must re
 No production digit limit, maximum partial-row count, checkpoint size, reconciliation cadence, or hosted-D1 performance budget is selected. The 256-digit fixture is not a policy maximum. Any approved design still requires explicit source-family amount denomination, immutable source-time currency-definition release provenance, actor/capability and source-owner authorization, canonical request identity, paired-ledger rules, bounded storage/query behavior, and actual hosted-D1 tests for maximum workload, same-key retry, distinct-key concurrency, over-cap rejection, injected mid-batch rollback, post-commit lost acknowledgement, and projection/checkpoint reconciliation.
 
 No migration, trigger, index, source status, claim, ledger, writer, API, reserve, payout, or financial behavior was changed. Static migration/source review and design comparison only; no tests were executed.
+
+
+## Association paired-ledger identity gap — 2026-11-09
+
+An additional schema-level review of migrations 0005, 0031, 0032, 0039, 0042, 0069, 0076, 0078, 0085, and 0157 makes the Association blocker more specific:
+
+- The minor-unit Association ledger is association_pool_rewards. Its immutable facts include allocation, order, merchant, matched product, amount_minor, currency, and eligibility snapshot. Its uniqueness is (order_id, merchant_id).
+- The TAHAWY projection is association_reward_tahawy. Its immutable facts include allocation, order, merchant, matched product, amount_tahawy, currency, rule version, and eligibility snapshot. Its uniqueness is (allocation_id, merchant_id).
+- Both rows are associated with the same allocation/order and merchant by their fields and insertion guards, but there is no explicit shared paired-reward identifier or foreign key tying one row to its counterpart. The TAHAWY row also does not snapshot the exact minor-unit amount; that value must currently be recovered by joining the other ledger.
+- The minor-unit pool has its own finite-pool conservation guard (0032) and exact safe-integer boundary (0085). TAHAWY has separate digit-wise arbitrary-precision pool guards (0076/0078). They are separate amount domains and must not be collapsed into one numeric field or summed together.
+- Migration 0039 blocks first terminal transitions in association_pool_rewards. Migration 0157 independently blocks first reversal in association_reward_tahawy. Both protections must remain fail-closed until one reviewed transaction protocol handles both rows and both amount domains.
+
+Before an Association partial-compensation writer can be designed, the schema contract must define a deterministic pair identity (or a rigorously guarded composite key), prove exactly one counterpart exists on each side for the same allocation/order/merchant/product/currency, and snapshot the exact source minor-unit amount and TAHAWY amount independently. Each partial compensation must state which amount domains it compensates and how the two amounts reconcile to their original respective ledger facts; do not assume a current FX rate or recompute one. The final full-compensation bridge must satisfy both original source caps independently and create the legacy TAHAWY full-reversal marker only after the TAHAWY claim is fully compensated. A paired minor-unit compensation marker and reviewed transition path must also satisfy the 0039 guard. Until those controls are defined, Association partial reversal is unavailable even if the generic BigInt validator passes.
+
+No paired identifier, amount snapshot, migration, trigger, writer, or financial behavior was added. Static migration review only; no tests executed.
