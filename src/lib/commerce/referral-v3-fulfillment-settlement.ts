@@ -96,7 +96,7 @@ export async function prepareReferralV3FulfillmentSettlement(
     const evidence = await loadReferralV3FulfilledOrderEvidence(db as unknown as ReferralV3FulfilledOrderEvidenceDb, orderId, allocationId);
     if ((evidence.status !== "resolved" && evidence.status !== "unverified")
       || !evidence.snapshot || !evidence.snapshotDigest
-      || evidence.orderId !== orderId || evidence.allocationId !== allocationId) {
+      || evidence.orderId !== orderId || evidence.allocationId !== allocationId || !clean(evidence.customerId)) {
       return { ok: false, reason: "settlement_unverified" };
     }
     const evidenceWrite = await persistReferralV3EvidenceSnapshot(db, enrollment.id, evidence);
@@ -106,9 +106,9 @@ export async function prepareReferralV3FulfillmentSettlement(
       orderId,
       merchantId: evidence.merchantId,
       customerId: evidence.customerId,
-      verticalMerchant: evidence.snapshot.evidence.verticalMerchant,
-      verticalCustomer: evidence.snapshot.evidence.verticalCustomer,
-      horizontalMerchant: evidence.snapshot.evidence.horizontalMerchant,
+      verticalMerchant: evidence.snapshot.evidence.vertical_merchant,
+      verticalCustomer: evidence.snapshot.evidence.vertical_customer,
+      horizontalMerchant: evidence.snapshot.evidence.horizontal_merchant,
     };
     const verticalMerchantRecipients = evidence.verticalMerchant.beneficiaryIdsRootToLeaf
       .map((id, depthFromRoot) => ({ id, depthFromRoot }));
