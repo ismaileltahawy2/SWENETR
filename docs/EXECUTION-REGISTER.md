@@ -4943,3 +4943,14 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [ ] Exact-head CircleCI result pending for `a561f7311e1c94a4837019c6d8c7281be9af708f`.
 - **Interpretation:** the first request's server-side outcome is intentionally treated as unknown; the retry must converge safely whether the aborted request reached the Worker or not. This does not claim the aborted request committed.
 - **Scope:** disposable local Worker/D1 only; no hosted or production writes.
+
+
+## P0 D1 hosted-semantics review — 2026-11-09 (documentation/code review only)
+
+- [x] Inspected `createOwnerCommissionRateRestatementPreview`: source/existing reads use the normal Worker D1 binding; the preview header and all five components are submitted together through one `db.batch(statements)`; the handler catches a batch failure and then reconciles by the unique source/target key and balanced reconciliation view.
+- [x] Cloudflare D1 Worker Binding documentation states that `D1Database.batch()` executes statements sequentially/non-concurrently as a transaction and rolls back the entire batch if a statement fails: https://developers.cloudflare.com/d1/worker-api/d1-database/.
+- [x] Cloudflare D1 FAQ states each individual database is single-threaded and queues concurrent requests; an overloaded queue can return an overload error: https://developers.cloudflare.com/d1/reference/faq/.
+- [x] Cloudflare read-replication documentation states writes go to the primary and sequentially consistent reads across replicas require the Sessions API/bookmarks: https://developers.cloudflare.com/d1/best-practices/read-replication/.
+- [x] The inspected handler does not use `withSession()`; current code path therefore does not opt into read replicas. Keep this as a code observation, not a live configuration assertion.
+- [ ] No hosted D1 request, credential inspection, dashboard/config mutation, migration, or production query was performed. Hosted behavior remains unverified empirically; no production write authorization is implied.
+- **Conclusion:** the documented D1 Worker Binding contract supports the handler's all-or-nothing batch design. It does not replace a future disposable hosted-D1 integration test, nor justify extrapolating local concurrency results to a live database.
