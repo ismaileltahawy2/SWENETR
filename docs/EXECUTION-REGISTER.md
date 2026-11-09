@@ -5087,3 +5087,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Targeted static review of 0005/0014/0015/0016/0029/0033/0036/0041/0047/0082/0090/0122/0123 confirms immutable reserve facts, reserved-only insertion, terminal-state protection, allocation-bucket cap, identity/reason guards, safe-integer amounts, reversal fail-closed guard, and referral settlement conservation.
 - Migration 0016's cap counts reserve rows only; it does not account for future exception-liability reservations. 0122's destination allow-list is currently reward/Budget Surplus only and its commit predicate requires exact full reserve/component conservation. 0123 exposes no exception-liability term.
 - A liability ledger alone is insufficient: future design must integrate both admission cap and settlement commit proof, serialize against preparing settlement, and preserve historical facts. Static review only; no migration/trigger/test/writer changed.
+
+### Exception-liability / referral settlement compatibility matrix — 2026-11-09
+
+- Mapped 0122/0123 settlement identity, preparing/reclassification/destination/commit guards, append-only behavior, net reporting, and admission-capacity requirements against the approved segregated liability destination.
+- 0122 SQL uniqueness is not API exact-replay semantics; the future Worker must return the original outcome only for exact authenticated actor/action/source/payload matches and reject changed-payload reuse.
+- 0122 requires full component + gross reserve conservation. A liability reservation must participate in that equation without weakening immutable allocation shares or being counted both as pending and committed.
+- 0123 currently recognizes only reward and referral Budget Surplus destinations in its pending calculation. A forward compatibility migration must recognize the liability destination; admission capacity must independently keep pending reservations unavailable.
+- Added a pre-implementation regression matrix for both concurrency orderings, mixed pending/committed states, source/destination mismatch, exact replay, post-commit lost acknowledgement, abandoned requests, conservation, clean/populated full-chain migrations, sqlite_master trigger inventory, and hosted D1/Worker concurrency.
+- Documentation/static review only. No schema, migration, trigger, tests, writer, financial status, payout, reserve release, deployment, or money movement changed.
