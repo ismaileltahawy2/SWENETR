@@ -2976,3 +2976,40 @@ No UI change or test was made; this is a read-only finding.
 ### Reversal validator naming reconciliation — 2026-11-09
 
 `src/lib/commerce/partial-ledger-reversal.ts` validates a supplied `currencyDefinitionVersion` alongside `sourceMinorDigits`. This is a pure validation contract and is not evidence of persisted production source provenance. The migration contract's canonical persisted field is now `currency_definition_release_id`; therefore, before any production persistence/API writer is designed, this validator and its payload vocabulary must be reconciled to the canonical immutable release identity. Do not introduce both `currency_definition_version` and `currency_definition_release_id` as parallel database columns. Any existing test fixture identifiers remain synthetic unless tied to a reviewed registry release artifact.
+
+
+### API contract and test-coverage reconciliation — 2026-11-09
+
+#### API/read-model DTO gaps
+
+- The shared `Product` and `Order` API row types contain `price_minor` / `total_minor` and `currency`, but no source-time minor-digit or definition-release fields.
+- `listProducts` and `getMerchantDashboard` select and return product/order amounts and currency only. Storefront and dashboard formatters therefore cannot recover the exact historical precision from their API payloads.
+- `getMyTahawyAggregationLedgerStatus` groups by `source_currency + source_minor_digits`, not by a registry release. Same currency and exponent across two registry releases collapse into one display context.
+- `recordMyTahawyAggregationChoice` derives precision from current `Intl` metadata and stores `source_minor_digits`; the idempotency replay comparison checks account, route, entitlement type and entitlement ID, but the persisted row does not pin a registry release.
+- `createOrderReportingConversion` reads the immutable order currency and resolves both source and target digits at request time. `persistCurrencyConversion` independently resolves runtime digits again, then stores digits and conversion-rule version only. The conversion row is not bound to the order's historical currency-definition release or the target registry release used at conversion time.
+- The current schema has no product-edit endpoint in the reviewed API module. Do not treat this as authorization to add a product currency/price mutation endpoint without a separate ownership, audit, and prospective-effective-date contract.
+
+#### Existing test evidence — what it proves and does not prove
+
+- `currency-minor-units.test.ts` covers representative 0-, 2-, and 3-digit runtime currencies plus invalid codes. It tests the current runtime metadata helper, not release pinning or historical replay.
+- `currency-conversion-writer.test.ts` and its SQLite companion cover conversion arithmetic/context, idempotency, immutable records and zero-digit conversion scenarios. Their persisted contract contains digits and conversion-rule version, not currency registry release IDs.
+- `tahawy-aggregation-book.test.ts` covers immutable source digits and compensation matching, but the schema's source context has no registry release ID.
+- `partial-ledger-reversal.test.ts` and its SQLite prototype use synthetic `currencyDefinitionVersion` / `currency_definition_version` fields. These fixtures do not establish a production currency registry release, and the prototype vocabulary conflicts with canonical `currency_definition_release_id`.
+- These are source/test inspections only. No Bun command or test execution is claimed in this audit.
+
+#### Coordinated implementation gates
+
+| Priority | Required contract | Acceptance evidence |
+|---|---|---|
+| P0-A1 | Authoritative, versioned currency registry with immutable release IDs, provenance/licensing, supported code and exponent policy | Reviewed source/release artifact; deterministic resolver tests; no dependence on mutable runtime ICU for historical facts |
+| P0-A2 | Product tuple + prospective authorized edit contract | DB tuple guards; unknown legacy products fail closed for new precision-dependent orders; edit affects new orders only |
+| P0-A3 | Immutable order tuple and exact idempotent replay | Order insert matches product tuple; replay compares amount, currency, digits and release ID; old order snapshots unchanged |
+| P0-A4 | Exact tuple inheritance by allocations, component accruals, reserves, Referral Tree, Transaction Referral, Association and Budget Surplus | DB guards plus full fulfillment readback and populated legacy migration tests |
+| P0-A5 | FX source/target release identity | Immutable snapshots/conversions bind both releases; conversion replay conflicts on release mismatch |
+| P0-A6 | TAHAWY source tuple and aggregation grouping | Claims, compensations and status read models preserve/group by source release as well as currency/digits |
+| P0-A7 | All money read models and formatters | API DTOs return persisted tuple; storefront/dashboard/owner ledger/report formatters use it; unknown legacy precision is explicit |
+| P0-A8 | Reversal payload/schema alignment | Canonical `currency_definition_release_id` used end-to-end; no parallel `*_version` persistence field |
+
+**Sequencing:** P0-A1 must precede all tuple writers. P0-A2/A3 precede order descendants; P0-A4 follows the order contract; P0-A5 and P0-A6 bind their own source contexts; P0-A7 follows persisted tuple availability. P0-A8 must be reconciled before any reversal persistence work. Referral Tree full-schema terminal regression remains a separate required gate after the P0-A dependency is resolved.
+
+**No implementation authorization inferred:** this audit does not select a paid registry provider, approve commercial redistribution, create a currency edit UI, change the EGP-only product writer, backfill legacy release IDs, or authorize any financial movement.
