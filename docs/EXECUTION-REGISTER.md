@@ -5742,3 +5742,10 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [ ] Add a migration-chain regression that seeds a valid held Referral Tree reward, independently attempts both terminal transitions, verifies the complete source row is unchanged, and asserts the named 0160 trigger exists.
 - [ ] Run the focused Bun test and obtain exact-head CircleCI verification before marking the test verified.
 - Scope: documentation reconciliation only in this pass. No migration, writer, reward status, payout, reserve release, hosted D1 migration, deployment, merge, or money movement changed.
+
+### Referral Tree terminal-transition regression added — 2026-11-09
+
+- [x] Added a migration-chain test that confirms the named 0160 trigger is installed.
+- [x] Test seeds a held Referral Tree source row, attempts `cancelled` and `reversed` independently, and compares the complete source row after each rejected transition.
+- [ ] Focused Bun execution and exact-head CircleCI result pending; source addition is not yet marked tested.
+- Scope: test-only change. No production migration, payout, entitlement, reserve, or financial writer changed.
