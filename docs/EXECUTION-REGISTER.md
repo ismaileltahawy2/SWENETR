@@ -4985,3 +4985,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Settlement writer exact readback includes both reward aggregates and route-role evidence, reserve reclassifications and audit. This does not authorize reversal. Future compensation must target the aggregate reward and bind all immutable route roles, exact settlement/allocation/order, reserve reclassification and net-consumption arithmetic; never reverse or delete role rows independently.
 - Transaction Referral remains excluded from generic partial reversal pending source-specific lifecycle/authorization, atomic compensating facts, reserve netting, server-derived capabilities, append-only audit, exact replay and post-commit readback. No production terminal transition authorized.
 - Detailed trace added to `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only; no Bun tests run and no code/schema/financial state changed.
+
+
+### Commission component accrual dependency boundary — 2026-11-09
+
+- Migration 0068 defines one immutable exact-decimal TAHAWY accrual per allocation/component (project, referral_tree, transaction_referral, association), validated against the immutable allocation snapshot. Fulfillment inserts all four as `held` in the order/allocation batch; retry/fulfillment readback checks exactly four rows and each component amount.
+- These rows do not identify downstream beneficiaries, route participants, Association merchant, reserve destination or claim lineage. They are dependent parent-allocation projections, not independent beneficiary liabilities or generic reversal sources.
+- Migration 0091 blocks eligible/payable/paid states; 0156 blocks direct reversed inserts and first reversed transitions. Preserve both gates. Referral/Transaction reward descendants, Association paired ledgers, reserves/reclassifications, claims and surplus must be reconciled through their own source-family protocols.
+- Do not create a component-accrual reversal writer. Correct the authoritative downstream source family and reconcile its component projection in the same approved protocol. Any allocation-wide correction requires a separately approved all-descendant contract.
+- Detailed findings added to `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only; Bun tests not executed and no financial state changed.
