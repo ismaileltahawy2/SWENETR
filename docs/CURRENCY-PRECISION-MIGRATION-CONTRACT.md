@@ -468,3 +468,24 @@ Accordingly, the product/order/allocation schema and writer proposal may be prep
 - use runtime `Intl`/ICU as a substitute for the missing approved release.
 
 The next release prerequisite is the original SIX artifact bytes, integrity metadata and validated source-row evidence, followed by a separately reviewed internal release proposal and explicit owner activation. Until then, keep the existing EGP-only runtime path unchanged and keep this migration gate closed. This is distinct from the already-approved architecture direction that future monetary roots must retain an immutable precision tuple.
+
+
+## 2026-11-09 — FX and gold-reference snapshot schema cross-check
+
+Static inspection of migrations `0018_currency_conversion_snapshots.sql` and `0019_gold_reference_fx_fallback.sql`, plus the current `currency-conversion-writer.ts` implementation, adds a specific downstream provenance requirement:
+
+- `exchange_rate_snapshots` freezes the currency pair, rate, source and effective/capture timestamps, but it does not bind either currency to a registry release or minor-unit exponent.
+- `currency_conversions` stores source/target digits and immutable amount/rule facts, and its insert trigger verifies the currency pair against the selected rate snapshot. Neither the row nor the trigger proves which immutable currency-definition release supplied those digits.
+- The current conversion writer resolves both exponents through runtime `getCurrencyMinorDigits`, compares them to the caller payload, and persists the digits. Its accepted purposes remain reporting/comparison; settlement is rejected by the writer. The retry equality therefore freezes the digits but not their authoritative source version.
+- `gold_reference_price_snapshots` stores a currency and `minor_digits`, but no definition-release ID. `gold_reference_conversions` binds to source/target gold snapshots and validates currency pairing plus equal effective time; it cannot establish release provenance beyond those snapshot IDs. The snapshot IDs are valuable rate evidence and must remain immutable, but they are not currency-definition IDs.
+- The inspected `commerce.functions.ts` contains the reporting conversion call path; it derives digits at conversion time and uses the order's currency as source. No gold-reference writer/caller was identified in that file during this bounded pass; this is not a repository-wide proof that no other caller exists.
+
+### Required FX/gold extension to the propagation matrix
+
+1. Add source and target currency-definition release references to new exchange-rate snapshots, and validate each currency against the exact release-scoped definition.
+2. Add source and target release references to new currency-conversion rows and include them in immutable payload, idempotency equality, insert guards, and exact readback.
+3. Add the currency-definition release reference to new gold price snapshots; gold conversion rows must resolve both release identities through their immutable source/target price snapshots and verify the snapshot's currency, digits and release tuple.
+4. Preserve legacy rows with missing release IDs as unknown; do not assign current releases to old FX/gold snapshots or conversions.
+5. Keep FX purpose restrictions unchanged: this provenance work does not enable settlement conversion, payment, wallet movement or payout.
+
+**Disposition:** schema and writer inspection only. No FX/gold writer, migration, rate snapshot, conversion, registry release, test, or financial state was changed. This cross-check adds FX/gold snapshot provenance to the coordinated Stage 0 inventory; it does not clear the registry/legal/activation gates.
