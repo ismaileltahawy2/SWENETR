@@ -5522,3 +5522,11 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Confirmed runtime `Intl`/ICU precision and per-conversion FX digits do not establish the historical order currency-definition release.
 - Added a strict dependency on the existing P0 currency precision workstream; no parallel registry or assumed EGP/2 historical backfill is permitted.
 - No production source, schema, migration, test, registry release, financial record, payout, deployment, or merge changed. Static review only.
+
+
+### Association zero-minor claim DB guard — 2026-11-09
+
+- Reviewed migration 0119 and confirmed every Association TAHAWY aggregation claim requires non-NULL `source_amount_minor` backed by an exact `association_pool_rewards` join on allocation/order/merchant/currency.
+- Migration 0152's exact held-beneficiary check is additive and does not remove the 0119 amount/pair requirement.
+- Updated the design proposal: a zero-minor NULL pair needs a separate claim-book/source-amount contract and migration review; application-only changes are insufficient.
+- No claim path, migration, schema, or production source changed.
