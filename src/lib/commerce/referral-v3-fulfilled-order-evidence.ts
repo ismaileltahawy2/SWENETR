@@ -150,9 +150,9 @@ export async function loadReferralV3FulfilledOrderEvidence(
     });
     const snapshotDigest = await digestReferralV3OrderEvidenceSnapshot(snapshot);
     const status = [
-      snapshot.evidence.vertical_merchant,
-      snapshot.evidence.vertical_customer,
-      snapshot.evidence.horizontal_merchant,
+      snapshot.evidence.verticalMerchant,
+      snapshot.evidence.verticalCustomer,
+      snapshot.evidence.horizontalMerchant,
     ].every((item) => item.state !== "unverified")
       ? "resolved"
       : "unverified";
