@@ -5570,3 +5570,8 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Corrected the design proposal to defer to the owner-approved reversal authorization policy for requester, approver, accounting executor, independent auditor, and separation-of-duties controls.
 - Narrowed unresolved decisions to Association-specific classification and permitted held-liability disposition/release. Explicitly prohibited copying the referral-reserve exception destination into Association by analogy.
 - Exact latest documentation commit: 20bc09bea63635af799cbda17b3396a04f4369f3. No runtime/schema/migration/test/writer or financial state changed.
+
+
+### Exact-head CI status reconciliation — 2026-11-09
+
+A fresh GitHub combined-status read for the then-current PR #72 head `c367dc594169ad7c31e37f4846ce97a4c5b71d00` reports `ci/circleci: verify = success`, with CircleCI job URL `https://app.circleci.com/workflow/921b0a0c-45c6-48be-940d-021fadec2a34/job/e7a7bff5-99ef-481e-bf25-1ccca70b8fa7`. This supersedes the immediately preceding observed `failure` status for that same SHA; the status had changed by the subsequent recheck. No failure cause is inferred. This is exact-head configured CI evidence only, not a claim of hosted D1 concurrency proof or production financial readiness. PR #72 remains open and Draft. No merge or deployment.
