@@ -4803,3 +4803,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Identified a lifecycle ambiguity in dataset-level immutable release IDs: activating a newer release must not silently decide whether existing product listings pinned to an older approved release can continue accepting new orders.
 - Recorded separate scopes for new definition selection, existing listing order creation, historical interpretation (must remain available), and downstream precision-dependent operations. A global active-release pointer alone is insufficient until owner policy defines supersession behavior.
 - No policy default or runtime behavior selected; no implementation or financial state changed.
+
+
+### Product/order/fulfillment precision source-chain review
+
+- Revalidated `createProduct`, `placeOrder`, fulfillment allocation creation, migrations 0002/0006/0013/0062/0098 and related schema/fulfillment tests at the exact PR head.
+- `createProduct` still hard-codes EGP and exponent 2; it does not capture a registry release. No product price/currency edit handler was found in the reviewed commerce API surface. This is consistent with current EGP-only behavior but does not yet implement the approved prospective-edit workflow.
+- `placeOrder` reads price/currency and the stock CAS checks those fields, but neither reads nor compares the future precision tuple. Order insertion is atomic after stock CAS but cannot capture a release that is not in schema. Idempotent replay currently returns existing order data without a precision tuple.
+- Fulfillment copies currency from the order into allocation and monetary descendants, but does not propagate exponent/release. Migration 0006 requires an allocation before fulfillment without exact currency-definition tuple equality. Migration 0098 is the effective final immutable order snapshot trigger; future extension must preserve its narrow commission-basis initialization exception and keep new tuple fields unchanged during that exception.
+- Added the exact writer-chain and DB-enforcement gaps to the precision inventory. No implementation/test/schema/financial state changed; static review only.
