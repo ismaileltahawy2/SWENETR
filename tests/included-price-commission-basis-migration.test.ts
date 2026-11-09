@@ -98,6 +98,34 @@ function insertCurrentAllocation(db: Database, orderId: string, grossMinor: numb
     );
 }
 
+function insertCurrentAllocation(db: Database, orderId: string, grossMinor: number) {
+  const fee = calculateCurrentCommissionFee(grossMinor);
+  const split = calculateFixedCommissionComponents(fee.commissionMinor);
+  const referralShareMinor = split.referralTreeShareMinor + split.transactionReferralShareMinor;
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(
+      "allocation-" + orderId,
+      orderId,
+      "key-" + orderId,
+      "EGP",
+      grossMinor,
+      fee.commissionMinor,
+      split.projectShareMinor,
+      referralShareMinor,
+      split.associationPoolMinor,
+      split.referralTreeShareMinor,
+      split.transactionReferralShareMinor,
+      split.ruleVersion,
+      fee.rateBasisPoints,
+      fee.rateVersion,
+      "pending",
+    );
+}
+
+function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+  insertCurrentAllocation(db, orderId, grossMinor);
+}
+
 test("legacy order inserts preserve their previous payable-total commission basis", () => {
   const db = makeDb();
   try {
@@ -199,15 +227,15 @@ test("current merchant-listed order SQL records the listed total and allocates c
     });
     expect(result.allocation).toMatchObject({
       grossMinor: 150_000,
-      commissionMinor: 3_750,
-      projectShareMinor: 1_875,
-      referralShareMinor: 1_500,
-      associationPoolMinor: 375,
+      commissionMinor: 1_500,
+      projectShareMinor: 750,
+      referralShareMinor: 600,
+      associationPoolMinor: 150,
     });
     expect(db.query("SELECT status,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ status: "fulfilled", unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
-      .toEqual({ gross_minor: 150_000, commission_minor: 3_750, project_share_minor: 1_875, referral_share_minor: 1_500, association_pool_minor: 375 });
+      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
   } finally {
     db.close();
   }
@@ -220,13 +248,10 @@ test("current merchant-listed order SQL preserves the listed total and allocates
   try {
     const orderId = "merchant-listed-order";
     const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
-    const allocation = calculateCommissionAllocation(orderPrice.commissionBasisMinor);
-
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
       .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
 
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", allocation.grossMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "pending");
+    insertCurrentAllocation(db, orderId, orderPrice.commissionBasisMinor);
 
     expect(db.query("SELECT unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });

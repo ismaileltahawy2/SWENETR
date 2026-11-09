@@ -195,6 +195,7 @@ test("rejects role evidence that is incomplete, duplicated, or inconsistent with
   }))).toThrow("transaction-referral merchant, route, and participant evidence must either all be present or all be empty");
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    eligibleMerchantIds: ["origin"],
     routeParticipants: [
       { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin", receivingMerchantId: "merchant-b", attemptNo: 1 },
       { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin", receivingMerchantId: "merchant-c", attemptNo: 2 },
