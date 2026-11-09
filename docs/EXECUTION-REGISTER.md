@@ -5694,3 +5694,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added migration-chain tests with SQLite recursive triggers disabled, covering new-ID and same-ID replacement attempts for both tables and verifying original amount/idempotency facts remain intact.
 - [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
 - Scope: no TAHAWY issuance/conversion, surplus disposition, aggregation claim, payout, compensation, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Referral ancestry and stockout-route source evidence REPLACE guards — 2026-11-09
+
+- [x] Added `0166_referral_and_stockout_evidence_no_replace.sql` for immutable referral-code/ancestry evidence, legacy stockout route intent and fulfillment evidence, route chains/hops, order snapshots/snapshot hops/fulfillment evidence, and canonical-product identity audit events.
+- [x] Added migration-chain tests with `recursive_triggers=OFF` covering referral-code ownership, ancestry child identity, route/chain/hop replacement attempts, and inventory of all 12 new triggers.
+- [ ] Await exact-head CircleCI verification. No local Bun execution is claimed.
+- Scope: no route selection change, entitlement creation, compensation, payout, hosted D1 migration, deployment, merge, or money movement.
