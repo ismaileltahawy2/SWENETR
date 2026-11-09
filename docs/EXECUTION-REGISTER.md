@@ -5072,5 +5072,5 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 - [x] Extended `scripts/test-http-rpc-security.mjs` to create a valid order through the actual Worker RPC, then deliberately bypass the commission snapshot immutability trigger in disposable local D1 and corrupt `buyer_commission_minor`.
 - [x] The test retries the original idempotency key and requires a controlled rejection, with stock/order/creation-event counts unchanged.
-- [ ] Exact-head CircleCI for script commit `ede708072de3a30f5b60040c665630b02f379cf3` and subsequent documentation commits is pending.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact branch head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402`, including the corrupted-snapshot Worker/D1 retry regression.
 - **Safety boundary:** trigger removal and corruption are test-only in disposable local D1; no hosted/production database is touched.
