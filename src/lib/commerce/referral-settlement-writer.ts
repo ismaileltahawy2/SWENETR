@@ -573,7 +573,8 @@ export async function settleHeldReferralReserve(
   let expected: ExpectedSettlement | null;
   try {
     expected = await buildExpectedSettlement(db, actor, allocationId);
-  } catch {
+  } catch (error) {
+    console.error("SWENETR referral settlement attribution build diagnostic", error);
     return { ok: false, reason: "invalid_attribution" };
   }
   if (!expected) return { ok: false, reason: "source_not_eligible" };
