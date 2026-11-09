@@ -1,6 +1,7 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
@@ -42,7 +43,7 @@ function createDatabaseBeforeChannelMigrations() {
     .filter((name) => /^\d+_.*\.sql$/.test(name) && !migrationNames.includes(name as typeof migrationNames[number]))
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+    if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
   }
   return db;
 }
