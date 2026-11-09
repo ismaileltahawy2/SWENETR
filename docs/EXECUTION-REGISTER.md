@@ -5513,3 +5513,12 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - Added this as a separate claim/read-model approval gate in the design proposal. The existing INNER JOIN and claim behavior were not changed.
 - Also re-confirmed that current fulfillment success/recovery predicates do not read back exact TAHAWY reward, surplus, held-liability, cohort, or pair identities.
 - Static source inspection only. No runtime source, schema, migration, test, claim, payout, deployment, merge, or money movement changed; no local Bun run is claimed.
+
+
+### Association currency-provenance dependency audit — 2026-11-09
+
+- Cross-checked the Association design against the existing currency precision snapshot contract and exact-branch migrations/source.
+- Confirmed source-time precision/release provenance is absent from current order and commission-allocation snapshots and is not supplied by TAHAWY component/reward/surplus currency fields.
+- Confirmed runtime `Intl`/ICU precision and per-conversion FX digits do not establish the historical order currency-definition release.
+- Added a strict dependency on the existing P0 currency precision workstream; no parallel registry or assumed EGP/2 historical backfill is permitted.
+- No production source, schema, migration, test, registry release, financial record, payout, deployment, or merge changed. Static review only.
