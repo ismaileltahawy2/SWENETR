@@ -5042,5 +5042,5 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Expanded the idempotent prior-order read to load the complete persisted buyer-paid commission snapshot.
 - [x] New snapshot-required orders now pass the full persisted snapshot through `hasValidBuyerPaidCommissionOrderSnapshot` before a retry can return success. Invalid snapshots fail closed; the retry never recalculates the fee or creates a replacement order.
 - [x] Legacy rows with `commission_snapshot_required=0` remain unchanged and are not initialized or repriced by the retry path.
-- [ ] Exact-head CircleCI for code commit `d6ff69cc0d98c68f049af69a5a464b6483ee1595` and the documentation updates is pending.
+- [x] CircleCI `ci/circleci: verify` reports **success** for code commit `d6ff69cc0d98c68f049af69a5a464b6483ee1595` and plan/documentation head `4330844abeb9c0c786ff1b43f8233e81d03a2f1b`. This confirms the configured suite/build pipeline, but no dedicated RPC test that injects a corrupted prior snapshot has yet been added.
 - **Safety boundary:** read/validation only; no stock decrement, ledger write, historical restatement, payment collection, reserve release, payout, production migration, or deployment was performed.
