@@ -1546,3 +1546,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - The first request's commit outcome remains unknown by design; the test validates safe convergence after retry, not proof that the aborted request committed.
 - Code commit: `a561f7311e1c94a4837019c6d8c7281be9af708f`; exact-head CircleCI pending.
 - Disposable local Worker/D1 only. No hosted/production writes.
+
+
+### 2026-11-09 — D1 hosted-semantics review (no live access)
+
+- Reviewed the actual restatement handler: one D1 `batch()` contains the header plus all five components; failure is caught and the handler reconciles by source/target identity and balanced-view state.
+- Cloudflare's Worker Binding documentation explicitly guarantees sequential, non-concurrent execution of batch statements and whole-batch rollback on a failed statement. D1 databases are single-threaded and queue concurrent requests; overload remains a possible operational error. Read replication requires Sessions API for sequential consistency; the inspected handler does not call `withSession()`.
+- References: https://developers.cloudflare.com/d1/worker-api/d1-database/ ; https://developers.cloudflare.com/d1/reference/faq/ ; https://developers.cloudflare.com/d1/best-practices/read-replication/.
+- This was a source/documentation review only. No hosted D1 or production resource was accessed or modified; live behavior remains untested.
