@@ -4828,3 +4828,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed no product price/currency edit writer exists in the reviewed API directory. Product create hard-codes EGP and exponent 2; stock/cancellation paths do not intentionally rewrite commercial tuple fields. Monetary descendants currently copy currency but have no precision/release fields.
 - Recorded scan scope explicitly: this does not prove absence of non-API writers; separate settlement, TAHAWY, FX/gold and prototype writer families remain inventoried independently. Future tuple rollout must update the concentrated create/order/fulfillment batch and readback together.
 - Static SQL enumeration only; no code/schema/test/financial state changed.
+
+
+### No-cost ISO 4217 registry candidate research — 2026-11-09
+
+- Checked official ISO and SIX pages. SIX identifies itself as the ISO 4217 Maintenance Agency and publishes current List One and historical List Three currency/fund lists online free of charge, with minor-unit information. Recommended candidate: List One for current currency + ISO minor unit, List Three for historical identity; carefully filter fund/precious-metal rows and entries without a numeric minor unit before ordinary merchant-currency eligibility.
+- Checked Unicode CLDR 49 documentation and license. CLDR is a suitable open-data localization/display cross-check, but its own specification allows fraction digits to differ from ISO 4217. Do not use CLDR or runtime Intl as the accounting source of truth. Keep ISO minor units, cash rounding and UI display policy separate.
+- Exact SIX XML link was exposed from the official page but browser retrieval rejected the XML content type; no local artifact or checksum was captured. No source data was imported, no release ID generated, and no legal permission for automated mirroring/republication inferred.
+- Documentation updated in CURRENCY-PRECISION-WRITER-INVENTORY.md, CURRENCY-PRECISION-MIGRATION-CONTRACT.md, and ARCHITECTURE-EXECUTION-ORDER.md. Source review only; no code, schema, tests or financial state changed.
