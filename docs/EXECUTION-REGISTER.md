@@ -5142,4 +5142,4 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 - [x] Extended the authenticated Worker/D1 integration scenario for the cash-backed `referral_v3_settlement_line` source: after a successful claim and same-key replay, a second request with a different idempotency key must be rejected.
 - [x] The existing assertions continue to verify that the claim leaves its referral reserve `reserved`, component accruals held, and Budget Surplus untouched.
-- [ ] CircleCI verification pending for code commit `e7ff9da8401ea08af045f31cae13f63fc6589bf7` and this register update. Test harness uses disposable local D1 only; no production balances, holds, or payouts changed.
+- [x] CircleCI `ci/circleci: verify` reports **success** on the current branch head `f869c9469e4c8e448af7b8a551ff241f5c8ed65b`, which includes code commit `e7ff9da8401ea08af045f31cae13f63fc6589bf7` and this register update. Test harness uses disposable local D1 only; no production balances, holds, or payouts changed.
