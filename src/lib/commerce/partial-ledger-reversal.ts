@@ -1,5 +1,6 @@
 /**
  * Exact, pure validation for immutable partial ledger reversals.
+ * The release ID field is provenance context only, not proof of registry membership.
  *
  * This helper does not persist, authorize, or settle reversals. The database
  * writer must serialize the read/validate/append sequence and enforce the same
@@ -10,7 +11,7 @@ export type ExactLedgerAmount = {
   amount: string;
   currency: string;
   sourceMinorDigits: number;
-  currencyDefinitionVersion: string;
+  currencyDefinitionReleaseId: string;
 };
 
 export type PartialReversalValidationInput = {
@@ -22,7 +23,7 @@ export type PartialReversalValidationInput = {
 export type PartialReversalValidation = {
   currency: string;
   sourceMinorDigits: number;
-  currencyDefinitionVersion: string;
+  currencyDefinitionReleaseId: string;
   amountScale: number;
   originalCoefficient: bigint;
   priorReversedCoefficient: bigint;
@@ -63,7 +64,7 @@ function parseCanonicalAmount(value: string): ParsedAmount {
 
 function assertContext(
   value: ExactLedgerAmount,
-  expected: { currency: string; sourceMinorDigits: number; currencyDefinitionVersion: string; amountScale: number },
+  expected: { currency: string; sourceMinorDigits: number; currencyDefinitionReleaseId: string; amountScale: number },
   label: string,
 ): ParsedAmount {
   if (
@@ -75,11 +76,11 @@ function assertContext(
     throw new TypeError(`${label} currency context does not match the original earning`);
   }
   if (
-    typeof value.currencyDefinitionVersion !== "string" ||
-    value.currencyDefinitionVersion.length < 1 ||
-    value.currencyDefinitionVersion.length > 128 ||
-    value.currencyDefinitionVersion !== value.currencyDefinitionVersion.trim() ||
-    value.currencyDefinitionVersion !== expected.currencyDefinitionVersion
+    typeof value.currencyDefinitionReleaseId !== "string" ||
+    value.currencyDefinitionReleaseId.length < 1 ||
+    value.currencyDefinitionReleaseId.length > 128 ||
+    value.currencyDefinitionReleaseId !== value.currencyDefinitionReleaseId.trim() ||
+    value.currencyDefinitionReleaseId !== expected.currencyDefinitionReleaseId
   ) {
     throw new TypeError(`${label} currency definition version does not match the original earning`);
   }
@@ -117,10 +118,10 @@ export function validatePartialLedgerReversal(
     !Number.isInteger(original.sourceMinorDigits) ||
     original.sourceMinorDigits < 0 ||
     original.sourceMinorDigits > 4 ||
-    typeof original.currencyDefinitionVersion !== "string" ||
-    original.currencyDefinitionVersion.length < 1 ||
-    original.currencyDefinitionVersion.length > 128 ||
-    original.currencyDefinitionVersion !== original.currencyDefinitionVersion.trim()
+    typeof original.currencyDefinitionReleaseId !== "string" ||
+    original.currencyDefinitionReleaseId.length < 1 ||
+    original.currencyDefinitionReleaseId.length > 128 ||
+    original.currencyDefinitionReleaseId !== original.currencyDefinitionReleaseId.trim()
   ) {
     throw new TypeError("Original earning currency context is invalid");
   }
@@ -129,7 +130,7 @@ export function validatePartialLedgerReversal(
   const context = {
     currency: original.currency,
     sourceMinorDigits: original.sourceMinorDigits,
-    currencyDefinitionVersion: original.currencyDefinitionVersion,
+    currencyDefinitionReleaseId: original.currencyDefinitionReleaseId,
     amountScale: parsedOriginal.scale,
   };
 
