@@ -5104,3 +5104,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Added a regression assertion in `tests/commerce-security.test.ts` for session creation → authenticated user lookup on that session → merchant-role gate.
 - The settlement writer still independently checks actor role and exact fulfilled-order merchant ownership. These checks do not authorize reversal requests or approvals.
 - Source/test/docs changes only. Bun not executed; exact-head CI must confirm. No financial rows or payout/refund/reserve state changed.
+
+### Referral settlement call-site / authorization boundary refresh — 2026-11-09
+
+- Re-traced every production `settleHeldReferralReserve` call site in `src/lib/api/commerce.functions.ts`: normal fulfillment, fulfillment recovery callback, ambiguous-ack readback recovery, and dedicated merchant retry endpoint.
+- Confirmed the inspected call sites pass the same first-primary D1 session used for source reads and settlement to the writer; fulfillment now resolves `currentUser(db)` after opening that session. Dedicated retry already followed this order.
+- Rechecked exact settlement replay: expected facts are rebuilt from server-side attribution/order data and exact readback includes all multi-row destinations, path/route evidence, audit actor/timestamp, reserve accounting, and conservation totals. Actor mismatch fails the exact audit comparison.
+- Important limitation: writer signature accepts a structural database handle and plain actor object; it does not itself prove primary-session provenance or authenticated actor origin. Current call sites establish those facts, but future call sites must preserve the boundary. Settlement authorization is not reversal authorization.
+- Updated `docs/PARTIAL-REVERSAL-FINANCIAL-WRITER-AUTHORIZATION-TRACE.md`. Static review only; no tests run in this pass, no financial data changed, and no reversal implementation authorized.
