@@ -2642,3 +2642,20 @@ A focused read of `src/lib/api/commerce.functions.ts` and `src/lib/commerce/taha
 4. Before any schema work, finish the wider writer/read-model/fixture matrix and close the SIX source-byte/integrity and licensing gates already recorded above.
 
 **Disposition:** static code inspection only. No local tests were run. No schema, migration, writer, endpoint, claim, ledger, balance, payout, reserve release, FX conversion, deployment, or merge changed. The inspected head's CircleCI status was `ci/circleci: verify = success`; that result applies only to SHA `04a6e88eb7d31517a313770dd5265956bb074f43`.
+
+
+## 2026-11-09 — exact PR-branch writer contract refresh
+
+The current source and migration reads confirm the precision-provenance gap at each financial boundary:
+
+1. **Product writer:** `createProduct` accepts a major-unit price, converts using a hard-coded two digits, and inserts `currency='EGP'`. The product row has no persisted `minor_digits` or currency-definition release ID in the writer contract. This is consistent with the current EGP-only commerce gate, but it is not a versioned currency-definition snapshot.
+2. **Order writer:** `placeOrder` reads the product's `price_minor` and `currency`, calculates unit/total/commission-basis minor values, and snapshots those plus currency to `orders`. It does not snapshot minor digits or a currency-definition release ID. Its product/order idempotency checks preserve request/order facts but cannot recreate the absent precision-release provenance.
+3. **Commission allocation writer:** fulfillment copies the order currency and gross/commission component minor values into `commission_allocations`, and snapshots the 250bp rate/version. Migration 0151 correctly keeps the commission-rate snapshot distinct from the 50/20/20/10 split-rule version and preserves historical 100bp defaults. It does not add currency precision or definition-release provenance to allocation rows.
+4. **TAHAWY aggregation claim writer:** migration 0072 persists `source_currency` and `source_minor_digits`, and its compensating reversal trigger compares those fields. It has no currency-definition release ID. The API claim path still derives digits at claim time using the runtime currency-digit resolver; this is not source-time provenance copied from the immutable entitlement.
+5. **Source terminal bridge:** migrations 0079/0080 protect claimed-source compensation and terminal immutability. Migration 0157 blocks Association TAHAWY reversal without paired minor-unit and TAHAWY controls. None of these migrations supplies the missing precision-release identity or a complete production partial-reversal writer.
+
+### Consequence / implementation gate
+
+The pure `validatePartialLedgerReversal` helper expects a `currencyDefinitionVersion` string, but the reviewed product→order→commission→TAHAWY production writer chain does not persist or propagate an approved release identity. The helper is not evidence that production source rows can satisfy this contract. Do not substitute the currency code, current runtime digits, `Intl` output, or an unapproved synthetic version for an immutable release ID.
+
+No schema or application change is authorized by this inventory. Before a production writer can be designed, the project needs a reviewed, licensable currency-definition source artifact and explicit approval of a versioned release identity; then a migration plan must preserve legacy rows as provenance-unknown and propagate the tuple `(currency, minor_digits, currency_definition_release_id)` from source creation into every descendant. Existing historical values must not be rewritten or inferred from current EGP settings.
