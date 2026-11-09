@@ -203,3 +203,10 @@ The earlier correction describing unclaimed held → cancelled/reversed as curre
 A direct search of `tests/commission-reserve-terminal-states.test.ts` found no assertion naming the 0160 trigger or its error, and the inspected `tests/schema.test.ts` contains no Referral Tree reward fixture. The protection therefore exists in migration SQL, but its direct regression coverage remains unproven from the inspected tests. The next test should seed a valid held Referral Tree reward under the complete migration chain, attempt both terminal transitions independently, and verify the full source row remains unchanged after each rejection; it should also verify the named trigger is installed. Do not remove or weaken 0160 to make fixtures pass.
 
 **Evidence level:** static inspection of complete migration 0160 and targeted test-source searches. No Bun execution or database runtime reproduction was performed in this pass. No migration or financial behavior changed.
+
+
+## Regression test added — 2026-11-09
+
+`tests/commission-reserve-terminal-states.test.ts` now includes a migration-chain regression for the 0160 Referral Tree terminal-transition guard. It asserts that the named trigger exists, seeds a held reward, attempts `cancelled` and `reversed` separately, and verifies all selected source columns remain unchanged after each rejected update. The fixture bypasses only the legacy allocation's tree-component cap during row seeding and restores those cap triggers before testing terminal transitions.
+
+**Evidence level:** test source committed; runtime execution and exact-head CI result pending. Do not describe this regression as passing until CI confirms it.
