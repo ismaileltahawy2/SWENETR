@@ -5674,3 +5674,6 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added migration-backed replacement regressions to `tests/budget-surplus-ledger.test.ts`, `tests/association-tahawy-pool-guard.test.ts`, and `tests/tahawy-aggregation-book.test.ts`; each explicitly disables SQLite recursive triggers.
 - [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
 - Scope: no compensation writer, payout, reserve release, TAHAWY conversion, hosted D1 migration, deployment, merge, or money movement.
+
+- [x] Extended 0164 to protect aggregate Referral Tree and Transaction Referral reward rows; added a populated-row replacement regression for Referral Tree and a trigger-inventory assertion for Transaction Referral.
+- [ ] A populated Transaction Referral aggregate-row replacement regression remains a follow-up test gap; route-role child evidence already has a dedicated replacement regression.
