@@ -4923,3 +4923,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Static inspection found the pure partial-reversal validator and its unit tests use `currencyDefinitionVersion` with synthetic `egp-v1` / `egp-v2` values; the disposable SQLite prototype uses `currency_definition_version` in a hand-written schema. These are not production registry records or migration evidence.
 - Canonical future persisted identity remains `currency_definition_release_id` (TAHAWY source context: `source_currency_definition_release_id`). Do not add a parallel `*_version` database field. A bounded pure-helper/test terminology alignment is a follow-up candidate; the prototype remains isolated until actual full-chain migration coverage supersedes it.
 - No helper, test, migration, production writer or financial state changed; no Bun tests were run. P0-A remains in static/design evidence closure, not implementation.
+
+
+### P0-A read-model and TAHAWY arithmetic boundary revalidation — 2026-11-09
+
+- Re-read the product→order→allocation source trace and financial read-model audit against the current branch. Confirmed the production write path still lacks persisted `currency_minor_digits` / `currency_definition_release_id`; order CAS currently binds price/currency but not precision authority; fulfillment allocation does not inherit a release tuple.
+- Confirmed consumer-side gaps: public storefront and merchant dashboard retain fixed two-digit formatting; merchant `salesMinor` is an ungrouped aggregate; owner Budget Surplus projections/grouping omit release identity; TAHAWY aggregation status groups by currency and digits only. These must be corrected in one coordinated migration, not isolated UI changes.
+- Normalized `CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md` to canonical `currency_definition_release_id` vocabulary and recorded exact source findings.
+- Checked pure arithmetic boundaries: commission TAHAWY uses bigint and 100,000,000 TAHAWY per minor unit; its `100n` division is weighted percentage apportionment, not currency scaling. Referral settlement pure distribution must receive source provenance through its verified allocation boundary rather than infer currency precision itself.
+- Static source review only. No application code, SQL, migration, tests, fixtures or financial state changed. No Bun tests executed. Source/legal and owner release activation gates remain open.
