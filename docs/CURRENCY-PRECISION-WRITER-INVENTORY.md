@@ -3172,3 +3172,16 @@ Static review of `src/lib/commerce/currency-conversion-writer.ts`, `currency-con
 **Required tests:** same currency code with two distinct definition releases must not merge; conversion replay with changed source or target release must conflict; release IDs must be inherited from trusted immutable quote/source evidence; gold source/target legs must preserve independent release IDs; TAHAWY aggregation grouping must include release ID; settlement purpose remains rejected in both application and DB.
 
 Static source/migration inspection only; no Bun test execution and no schema/code change in this audit.
+
+
+### TAHAWY aggregation grouping and FX writer test coverage — 2026-11-09
+
+Additional static inspection of `src/lib/commerce/tahawy-aggregation.ts` and `tests/currency-conversion-writer.test.ts`:
+
+- `summarizeTahawyAggregationByCurrencyContext` currently keys contexts by `${source_currency}:${source_minor_digits}`. Once release identity is available, the key must become `(source_currency, source_minor_digits, source_currency_definition_release_id)` so identical code/digits from distinct approved releases are not merged.
+- `tahawy-aggregation-book.test.ts` fixtures persist `source_currency` and `source_minor_digits`, but no source definition release. Existing tests cover ownership, exact source beneficiary, reservation, compensation and source FX snapshot matching; they cannot test release-aware grouping or release changes.
+- `currency-conversion-writer.test.ts` covers exact retry, 12-way concurrent exact retry, conflicting payload, ambiguous/lost acknowledgement reconciliation, int64 bounds, runtime precision mismatch, rate-snapshot currency mismatch, and settlement rejection. It has no source/target release-ID assertions, no distinct-release same-code scenario, and no release-aware replay conflict case.
+
+Add the following focused cases after the registry schema exists: (a) two entries with EGP/2 but different releases remain separate aggregation contexts; (b) exact retry with same source/target release IDs reuses; (c) same logical identity with changed source or target release conflicts without changing the winner; (d) release metadata is resolved from trusted snapshot/definition rows, not request payload; (e) a release suspended for new transactions does not invalidate already-recorded reporting conversions or historical aggregation claims.
+
+Static source/test review only. No Bun tests were executed.
