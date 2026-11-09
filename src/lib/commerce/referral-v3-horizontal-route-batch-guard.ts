@@ -46,7 +46,7 @@ export function buildReferralV3HorizontalRouteBatchGuard(
     || preflight.evidence.source !== "stockout_route_order_intents.accepted_order_preflight"
     || !preflight.evidence.authoritativeComplete
     || !/^[0-9a-f]{64}$/.test(preflight.evidence.snapshotDigest ?? "")
-    || preflight.evidence.state === "unverified") return null;
+) return null;
 
   const absent = preflight.evidence.state === "verified_absent";
   const evidenceIds = preflight.evidence.evidenceIds;
