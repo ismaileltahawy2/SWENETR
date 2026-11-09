@@ -52,6 +52,7 @@ WHEN NOT EXISTS (
   FROM tahawy_aggregation_book_entries b
   WHERE b.id=NEW.claim_entry_id
     AND b.entry_kind='claim'
+    AND b.route_choice='swenetr_threshold'
     AND b.account_user_id=NEW.beneficiary_user_id
     AND b.account_user_id=NEW.requester_user_id
     AND b.source_entitlement_type=NEW.source_entitlement_type
@@ -257,7 +258,7 @@ CREATE TABLE tahawy_aggregation_compensation_return_entries (
   case_id TEXT NOT NULL REFERENCES tahawy_aggregation_compensation_cases(id),
   approval_id TEXT NOT NULL REFERENCES tahawy_aggregation_compensation_approvals(id),
   claim_entry_id TEXT NOT NULL REFERENCES tahawy_aggregation_book_entries(id),
-  reversal_entry_id TEXT NOT NULL UNIQUE REFERENCES tahawy_aggregation_book_entries(id),
+  reversal_entry_id TEXT NOT NULL REFERENCES tahawy_aggregation_book_entries(id),
   source_entitlement_type TEXT NOT NULL CHECK(source_entitlement_type IN (
     'referral_v3_settlement_line',
     'referral_v3_tahawy_only_settlement_line'
@@ -408,6 +409,8 @@ SELECT
   r.amount_minor AS original_reserved_minor,
   COALESCE(SUM(CASE WHEN e.source_mechanism='vertical' THEN e.amount_minor ELSE 0 END),0) AS vertical_returned_minor,
   COALESCE(SUM(CASE WHEN e.source_mechanism='horizontal' THEN e.amount_minor ELSE 0 END),0) AS horizontal_returned_minor,
+  s.vertical_source_pool_minor-COALESCE(SUM(CASE WHEN e.source_mechanism='vertical' THEN e.amount_minor ELSE 0 END),0) AS vertical_remaining_minor,
+  s.horizontal_source_pool_minor-COALESCE(SUM(CASE WHEN e.source_mechanism='horizontal' THEN e.amount_minor ELSE 0 END),0) AS horizontal_remaining_minor,
   r.amount_minor-COALESCE(SUM(e.amount_minor),0) AS remaining_reserved_minor
 FROM commission_reserves r
 JOIN commission_referral_v3_settlements s ON s.reserve_id=r.id
