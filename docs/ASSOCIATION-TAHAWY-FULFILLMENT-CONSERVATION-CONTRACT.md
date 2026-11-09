@@ -133,3 +133,35 @@ A second static trace of `updateOrderStatus` confirms the following implementati
 - Both the fulfillment sentinel and the fulfilled-order replay readback validate the four component-accrual snapshots and the Association **minor-unit** pool. Neither performs the required exact-decimal equality over TAHAWY beneficiary rewards, TAHAWY surplus, and a held/review destination.
 
 This trace narrows the unresolved requirement; it does not establish an observed loss or authorize a production writer/schema change. The successful migration-backed CI tests validate the decimal pool-cap triggers under the tested permutations, not this separate fulfillment-destination contract.
+
+
+## 9. Exact-head reconciliation — mixed-length arithmetic coverage and live fulfillment gap
+
+### 9.1 Migration 0159 test-coverage status
+
+The previously stated mixed-length arithmetic test gap is closed in the current branch test source `tests/association-tahawy-pool-guard.test.ts`. The migration-backed suite includes:
+- `999 + 1` with carry crossing the shorter operand boundary;
+- `1 + 999` where the accumulated sum is the shorter operand;
+- mixed-length addition without carry and an exact pool total;
+- a one-unit over-cap rejection;
+- a mixed-length reward plus exact Association TAHAWY surplus;
+- a mixed-length reward plus one-unit-over-cap surplus; and
+- a 19-digit reward plus a one-digit amount.
+
+CircleCI `ci/circleci: verify` reports success for exact branch head `a8361a5f7389d4b52d6a9ada33dcf5d9ebbd8a06`. Therefore the earlier subsection titled “Exact decimal trigger test coverage” is historical and must not be treated as an outstanding test task. This verifies the configured branch CI suite, not hosted production D1 behavior.
+
+### 9.2 Current fulfillment writer and guard boundary
+
+Direct source trace of `src/lib/api/commerce.functions.ts` confirms:
+- Candidate merchants are queried before the D1 batch and their IDs/products are held in an in-memory distribution/map; no immutable allocation-scoped cohort is persisted.
+- Each positive TAHAWY beneficiary insert is a conditional `INSERT ... SELECT`. A changed membership/product/identity condition can suppress an individual insert without raising a SQL error.
+- The floor remainder is inserted only when the persisted `association_reward_tahawy` row count equals the expected count. This prevents an unearned remainder from being placed in Budget Surplus, but does not create a held-liability destination for suppressed floor shares or the remainder.
+- `commission_component_accruals` stores the full Association component snapshot in `held`; it is not a residual-liability destination and must not be added to reward/surplus totals as another destination.
+- The fulfillment sentinel and commit-then-lost-ack readback reconcile the Association minor-unit projection (`association_pool_rewards + commission_reserves + budget_surplus_entries`) and verify the four component-accrual snapshots. They do not reconcile the TAHAWY Association source pool against TAHAWY beneficiary rewards plus TAHAWY surplus plus a held/review destination.
+- The current tests in `tests/order-fulfillment-idempotency.test.ts` do not include `association_reward_tahawy`, `budget_surplus_tahawy_entries`, or `association_share_tahawy` in their fulfillment guard fixtures/assertions. Existing `association-tahawy-pool-guard.test.ts` validates pool-cap triggers, not the complete fulfillment transaction/readback equation.
+
+### 9.3 Classification and next implementation gate
+
+This is a confirmed source-level conservation/readback gap, not evidence of an observed lost balance. The parent component-accrual snapshot is source evidence only. Do not label a suppressed amount as Budget Surplus or as a beneficiary entitlement. Before any writer change, the design must persist a frozen eligible cohort and a positive append-only TAHAWY held/review destination; define actor/owner authorization and release/reclassification rules; and make the primary batch, replay path, and lost-ack readback prove the exact BigInt equation over mutually exclusive destinations. Keep all Association TAHAWY rewards held and payout-disabled until those gates are implemented and verified.
+
+Evidence boundary: static source and test inventory only in this reconciliation. No production writer, migration, schema, payout state, reserve, entitlement, hosted D1, deployment, merge, or money movement changed.
