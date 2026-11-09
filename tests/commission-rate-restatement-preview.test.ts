@@ -36,13 +36,30 @@ function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] =
     const grossMinor = additionalGrossMinor[index];
     const suffix = "rounding-" + index;
     const commissionMinor = Number((BigInt(grossMinor) * 100n + 5_000n) / 10_000n);
-    const remainder = commissionMinor % 10;
-    const projectShareMinor = Math.floor(commissionMinor * 50 / 100) +
-      ([1, 3, 5].includes(remainder) ? 1 : 0);
-    const referralShareMinor = Math.floor(commissionMinor * 40 / 100) +
-      ([2, 4, 7, 9].includes(remainder) ? 1 : 0);
-    const associationPoolMinor = Math.floor(commissionMinor * 10 / 100) +
-      ([6, 7, 8, 9].includes(remainder) ? 1 : 0);
+    const legacyWeights = [
+      { key: "project", weight: 50 },
+      { key: "referral", weight: 40 },
+      { key: "association", weight: 10 },
+    ] as const;
+    const commissionBigInt = BigInt(commissionMinor);
+    const legacyBases = legacyWeights.map((component, sortOrder) => ({
+      ...component,
+      sortOrder,
+      base: commissionBigInt * BigInt(component.weight) / 100n,
+      remainder: commissionBigInt * BigInt(component.weight) % 100n,
+    }));
+    let undistributed = commissionBigInt - legacyBases.reduce((sum, component) => sum + component.base, 0n);
+    const legacyShares = new Map(legacyBases.map((component) => [component.key, component.base]));
+    for (const component of [...legacyBases].sort((a, b) =>
+      a.remainder === b.remainder ? a.sortOrder - b.sortOrder : a.remainder > b.remainder ? -1 : 1
+    )) {
+      if (undistributed <= 0n) break;
+      legacyShares.set(component.key, (legacyShares.get(component.key) ?? 0n) + 1n);
+      undistributed -= 1n;
+    }
+    const projectShareMinor = Number(legacyShares.get("project"));
+    const referralShareMinor = Number(legacyShares.get("referral"));
+    const associationPoolMinor = Number(legacyShares.get("association"));
     const merchantId = "rounding-merchant-" + suffix;
     const productId = "rounding-product-" + suffix;
     const orderId = "rounding-order-" + suffix;
@@ -191,7 +208,7 @@ test("0134 makes preview headers and components immutable and idempotent", () =>
 });
 
 test("0134 SQL reconciliation matches the pure calculator across rounding boundaries", () => {
-  const grossSamples = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001];
+  const grossSamples = [50, 150, 250, 350, 450, 550, 950, 1_050, 9_999, 10_001, 9_007_199_254_740_989, 9_007_199_254_740_991];
   const db = createDatabaseWithHistoricalAllocation(grossSamples);
   try {
     for (let index = 0; index < grossSamples.length; index += 1) {
