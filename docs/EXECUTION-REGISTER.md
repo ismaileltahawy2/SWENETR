@@ -4856,3 +4856,8 @@ Inspected `commerce.functions.ts`, conversion/TAHAWY/reward writers, storefront,
 ### P0-A test coverage audit — 2026-11-09
 
 Inspected order stock-claim, order idempotency, concurrency, historical migration, schema and currency minor-unit tests. Existing tests cover stale price/owner/currency code/canonical identity and stock rollback, but not minor-digit/release CAS, pinned superseded release, explicit suspension, authorized prospective edits, unknown legacy provenance, or release-aware replay. Runtime Intl helper tests do not establish immutable registry-release semantics. Added a regression matrix to the precision writer inventory. Static test-source review only; no test execution claimed.
+
+
+### Candidate ISO artifact inspected — 2026-11-09
+
+Read-only inspection of Library `list-one(1).xml` v1: 47,491 bytes, publication header 2026-09-17, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`; 280 entries, 178 distinct codes, 264 numeric minor-unit rows, 16 N.A./missing minor units, 10 fund-marked rows. EGP 818/2. Source URL/acquisition authenticity and reuse rights remain unverified; no registry release/import/activation occurred.
