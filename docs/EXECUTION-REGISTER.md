@@ -5175,3 +5175,14 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [ ] Inspect the complete V3 reserve-balance projection and existing beneficiary cash-entitlement destination; define a dedicated append-only line-level return journal and balance projection if no compatible ledger exists.
 - [ ] Complete exact per-leg schema, authority mapping, approval hash, concurrency/idempotency/recovery design, and populated Worker/D1 acceptance tests before implementation.
 - **Boundary:** read-only audit and documentation only. No code, migration, database, reserve, hold, wallet, payout, or production state changed.
+
+
+### TAHAWY V3 compensation return-ledger specification — 2026-11-09
+
+- [x] Added docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPEC.md with proposed case, approval, per-instrument return journal, balance projection, recovery, and acceptance matrix.
+- [x] Specified line-level returns only: exact source-line cash amount for cash-backed V3 and exact source-line TAHAWY amount for the original vertical/horizontal mechanism.
+- [x] Specified cashless parity: TAHAWY-only return; no commission reserve creation or mutation.
+- [x] Confirmed that the aggregate reserve and allocation-level hold must remain historical evidence and cannot be released wholesale for one reversed beneficiary line.
+- [x] Kept the existing claim/reversal book, reserve reclassification path, reserve locks, and hold immutability separate until compatibility is proven.
+- [ ] Reconcile all V3 line totals and existing reserve accounting projection; confirm exact original cash-entitlement and TAHAWY-pool destination identities before schema/API work.
+- **Boundary:** design only; no code, migration, production D1, reserve/hold state, wallet, payout, or issuance changed.
