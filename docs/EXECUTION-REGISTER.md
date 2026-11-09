@@ -5467,3 +5467,11 @@ Static source inspection confirms that when `associationBaseTahawy` is zero, no 
 - The carry case orders immutable source IDs so the 999 amount is accumulated before the shorter 1 amount, exercising the negative-substring boundary corrected by migration 0159.
 - The test file was fetched back from exact commit `ce03c18494753a54ab3d1b919da985c2636b544f` and the added cases were confirmed present. CI `ci/circleci: verify` was **pending** at the time of this register update; no local Bun run is claimed. Await exact-head CI before marking these cases tested.
 - No production SQL trigger, writer, schema, migration, ledger, payout, deployment, merge, or money movement changed.
+
+
+### Migration 0159 mixed-length TAHAWY exact-head verification — 2026-11-09
+
+- Exact-head CircleCI status for commit `d3466af66e5419ddab0ba6e7578c89d47bcb6761`: `ci/circleci: verify = success`. The configured verify job includes dependency installation, UI/adaptation checks, lint, typecheck, the complete `bun run test` suite, the local D1 migration smoke test, branch-scoped Cloudflare checks, and production build. The successful exact-head status therefore supplies hosted CI evidence for the added migration-backed regression cases; no separate local Bun run is claimed.
+- PR #72 remains open and Draft; it is not merged.
+- Added two further migration-backed order permutations: short accumulated operand before longer incoming reward (exact-cap acceptance), and short accumulated reward before longer surplus (over-cap rejection with no inserted surplus row). Both are present in the test file at the verified head.
+- No production writer, trigger, schema, migration, payout, reserve release, deployment, merge, or money movement changed.
