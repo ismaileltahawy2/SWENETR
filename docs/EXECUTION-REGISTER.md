@@ -5094,3 +5094,15 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Reviewed tests in `tests/tahawy-aggregation-v3-source.test.ts` and `tests/referral-v3-tahawy-only-settlement.test.ts`: source ownership/amount, held state, fulfillment, one-time claim, exact reversal, hold immutability, and reserve locks are covered.
 - [ ] Remaining integration gap: the actual authenticated `recordMyTahawyAggregationChoice` server-function has no dedicated Worker/D1 RPC test for same-key replay, same-source concurrent claims, reversed-claim retry, and direct-live-currency no-write behavior. Existing SQL migration tests do not substitute for that endpoint-level proof.
 - **Boundary:** source review only; no code, schema, ledger rows, held balances, cash reserves, production D1, payout, or issuance were changed.
+
+
+## TAHAWY aggregation authenticated Worker/D1 regression expansion — 2026-11-09
+
+- [x] Extended `scripts/test-http-rpc-security.mjs` for the cashless V3 beneficiary claim path.
+- [x] Added synchronized same-key claim requests and requires both responses to converge on the same immutable claim entry.
+- [x] Added a direct-live-currency choice attempt and requires denial before any aggregation-book row is written.
+- [x] Added altered-payload reuse of the original idempotency key and requires rejection.
+- [x] Added an exact compensating reversal in disposable local D1, then retries the original claim and requires rejection rather than reporting the reversed claim as active.
+- [x] Added a final ledger assertion for exactly one claim, exactly one compensating reversal, and zero rows for the denied direct-live idempotency key.
+- [ ] **Verification pending:** code commits `50abd58df55b83d292b75546270a9b4f6a64c284` and `f719708156a23f36e44f76d65c5cf9bcc827e345` have not yet reported a CircleCI result. Do not treat this test expansion as passed until the exact head completes the configured pipeline.
+- **Boundary:** the test uses the existing disposable local Worker/D1 harness. No production D1, live wallet, TAHAWY issuance, cash reserve release, or payout was touched.
