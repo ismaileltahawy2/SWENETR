@@ -658,3 +658,17 @@ A focused static trace of `src/lib/api/commerce.functions.ts` around the Associa
 **Required future writer contract (not implemented):** freeze exact cohort IDs; persist cohort header and member evidence; use explicit expected insert counts/identity sentinels for every positive reward and required remainder; query final persisted rows by exact allocation and compare full expected ID sets; verify pairing completeness and no dangling/duplicate refs; verify minor and TAHAWY equations independently using exact decimal-string arithmetic; require a durable explicit held TAHAWY destination for an all-zero floor; make any mismatch abort the same atomic batch. A `.batch()` success or matching component accrual alone is not fulfillment proof.
 
 No writer/schema/migration/test change was made. This is a static finding and must not be described as a reproduced production failure or as evidence of an existing monetary discrepancy.
+
+
+### Association success-path verification and recovery boundary — 2026-11-09
+
+A further trace of `executeFulfillmentBatchWithRecovery` and its caller at PR head `39b59350ae4acbaa4819b8290ea237edee46a128` narrows the previous finding:
+
+- `executeFulfillmentBatchWithRecovery` returns `{kind:'batch'}` immediately when `db.batch()` resolves. Its `readBack` callback is invoked only after the batch promise rejects. Therefore the exact reconciliation query is an ambiguous-acknowledgement recovery path, not a mandatory success-path readback.
+- The caller checks the allocation insert result (`results[0]`) and the order transition result (`results[fulfillmentTransitionResultIndex]`). It does not inspect per-beneficiary Association reward insert results, the TAHAWY remainder insert result, or the `fulfillment_guard` statement result.
+- The `fulfillment_guard` statement is a conditional `INSERT ... SELECT ... WHERE NOT EXISTS(valid-completion-predicate)`. On an incomplete predicate it can insert a marker row; on a complete predicate it inserts no row. The caller does not check that statement's `meta.changes`, so the presence/absence of that marker is not currently converted into an explicit application-level fail-closed result on the resolved-batch path.
+- The recovery readback's `complete` predicate repeats minor Association pool conservation and component-accrual equality, but still omits TAHAWY pool conservation, exact cohort identity, and pair completeness. Even when invoked, it does not close the Association-specific gap.
+
+This means the missing exact Association readback is not merely a post-commit acknowledgement issue: it is absent from the ordinary resolved-batch success path. The future contract must make the final readback/verification an explicit required gate before returning fulfillment success, and must check all expected statement outcomes or replace conditional writes with a batch design whose failure is guaranteed to abort. The same full predicate must be used for normal success and ambiguous-outcome recovery. Referral settlement recovery remains separate and must not be conflated with Association verification.
+
+Static review only; no runtime failure was reproduced and no source/schema/test changes were made.
