@@ -5106,3 +5106,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added a final ledger assertion for exactly one claim, exactly one compensating reversal, and zero rows for the denied direct-live idempotency key.
 - [x] CircleCI `ci/circleci: verify` reports **success** on exact branch head `9f8c1d4f01938107aef9328e5b99a235a413b61d`, which includes both code/test commits (`50abd58df55b83d292b75546270a9b4f6a64c284`, `f719708156a23f36e44f76d65c5cf9bcc827e345`) and this execution-register update. This is configured CI evidence for the complete branch head; no production database was involved.
 - **Boundary:** the test uses the existing disposable local Worker/D1 harness. No production D1, live wallet, TAHAWY issuance, cash reserve release, or payout was touched.
+
+
+## TAHAWY claim reversal / source reopening boundary — 2026-11-09
+
+- [x] Audited migration 0180's compensating-reversal trigger, unique source-claim index, source-status guards, and V3 cash-reserve locks.
+- [x] Added a regression assertion to `tests/tahawy-aggregation-v3-source.test.ts`: after an exact reversal, a second claim for the same immutable V3 source remains rejected; the linked cash reserve remains `reserved`; and the ledger contains exactly one claim plus its one reversal.
+- [x] Confirmed the current design does **not** automatically reopen a source entitlement after reversal. The unique index `uq_tahawy_aggregation_source_claim` remains occupied by the original claim. The V3 reserve-lock trigger also keys on the existence of any claim, without excluding a claim that has a compensating reversal.
+- [ ] **Open architecture gap (no financial behavior changed):** the migration's reserve-lock error refers to a "reviewed compensating workflow", but this audit did not find an implemented workflow that safely releases/reclassifies the cash reserve after reversal. Reversal therefore compensates the aggregation-book choice but does not itself restore source re-claimability or unlock the V3 reserve. Keep this fail-closed until the separate compensation policy and its authorization/accounting steps are specified; do not weaken the trigger by simply excluding reversed claims.
+- [ ] Verification of the new SQL regression assertion is pending on the current branch head. No production D1, live-wallet settlement, payout, TAHAWY issuance, or reserve release was performed.
