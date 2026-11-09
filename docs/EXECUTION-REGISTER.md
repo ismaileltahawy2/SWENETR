@@ -5323,3 +5323,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Updated `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md` with the owner decision and implementation boundary. This closes the business outcome decision only; it does not approve schema, migration, source writer, claim writer, payout, conversion, reserve release, refund or money movement.
 - Next: design the smallest forward-only pairing identity and atomic fulfillment/claim readback contract; then add migration-tail, small-pool, eligibility-race, duplicate/replay, rollback and incomplete-projection tests. Preserve existing Association guards and keep generic partial reversal blocked pending paired compensation design.
 - Documentation-only in this checkpoint. No executable code, schema, migration, tests, financial records or money movement changed; no Bun execution or hosted D1 evidence is claimed.
+
+
+### Association pairing model static design — 2026-11-09
+
+- Inspected the current fulfillment writer and claim source query. The writer skips a zero TAHAWY floor share, but when TAHAWY per-merchant share is positive it can insert TAHAWY rewards independently of positive minor-unit rewards. The claim query still inner-joins to a positive `association_pool_rewards` row, so the approved zero-minor case remains unclaimable under the current query.
+- Recorded a non-monetary pairing-record design candidate: one immutable row binds exact allocation/order/beneficiary/product/policy evidence to the TAHAWY reward and optionally to a positive minor reward; the minor FK is absent only for an explicitly recorded rounded-to-zero case. It is not a zero-value monetary reward and does not create a third ledger.
+- Defined separate exact conservation for minor and TAHAWY pools, shared frozen beneficiary cohort, positive-only monetary rows, affected-row/final-identity checks, claim lookup by exact TAHAWY source plus pairing, full-payload replay, rollback and race handling.
+- This remains a design candidate, not an approved schema. P0-A source-time currency release provenance remains a hard claim gate. No source/schema/migration/tests/claim behavior or financial movement changed; no Bun/D1 execution is claimed.
