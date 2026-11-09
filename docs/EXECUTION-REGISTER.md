@@ -5685,3 +5685,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Confirmed Transaction Referral route-role children persist hop/role attribution only; monetary value remains at beneficiary aggregate reward level.
 - [x] Recorded separate decision gates: Referral Tree needs a paired minor/TAHAWY compensation rule; Transaction Referral needs per-hop/role monetary attribution or an explicit aggregate-only reversal boundary.
 - [ ] No source-family partial reversal writer is safe until the relevant rule is approved. The generic BigInt helper remains pure validation only.
+
+
+### Exact-TAHAWY component accrual and Budget Surplus REPLACE guards — 2026-11-09
+
+- [x] Identified two append-only exact-TAHAWY tables omitted from migration 0164's REPLACE guard inventory: `commission_component_accruals` and `budget_surplus_tahawy_entries`.
+- [x] Added migration `0165_tahawy_component_and_surplus_no_replace.sql` to reject reused row IDs, idempotency keys, and allocation/component[/reason] identities.
+- [x] Added migration-chain tests with SQLite recursive triggers disabled, covering new-ID and same-ID replacement attempts for both tables and verifying original amount/idempotency facts remain intact.
+- [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
+- Scope: no TAHAWY issuance/conversion, surplus disposition, aggregation claim, payout, compensation, hosted D1 migration, deployment, merge, or money movement.
