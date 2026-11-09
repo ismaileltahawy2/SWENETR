@@ -534,3 +534,12 @@ The production TAHAWY aggregation implementation currently groups and validates 
 ### Schema design decisions still open
 
 The final registry primary-key representation (canonical immutable release ID versus a composite key referencing registry version and artifact hash), effective-interval representation, and treatment of historical unknown TAHAWY claims remain design/legal/financial-policy gates. This contract records the mandatory invariant but does not select a registry implementation or authorize a migration.
+
+
+### Canonical precision field vocabulary and registry lifecycle recommendation — 2026-11-09
+
+For future migration design, standardize on `currency_minor_digits` and `currency_definition_release_id` as the persisted tuple names. FX/gold source and target sides use `source_currency_definition_release_id` and `target_currency_definition_release_id`; TAHAWY source context uses `source_currency_definition_release_id`. Earlier draft occurrences of `currency_definition_version` describe the same conceptual provenance dimension and must be normalized before implementation; do not create parallel version and release-ID columns.
+
+The registry-plan recommendation is a generated immutable internal `release_id` referencing one reviewed import record, with normalized definitions unique by `(release_id, currency_code)`. Artifact SHA-256 remains source-integrity evidence, not the sole business key. Owner lifecycle decisions should be represented as append-only activation/review events rather than mutable `active` flags on immutable release/definition rows. Source publication time, source-supported currency effective dates, and SWENETR activation time are separate facts and must not be conflated. This recommendation is not yet an approved schema or activation policy.
+
+The owner-authorized activation event must bind the exact release ID and scope, and the server must reject activation without explicit owner authorization. A release merely being imported, parsed, or approved for review does not make it operational. No new release is provisioned or activated by this contract amendment.
