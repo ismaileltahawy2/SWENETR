@@ -5129,3 +5129,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Inspected `tests/schema.test.ts`: it applies every non-empty numbered migration in lexical order to a fresh in-memory SQLite database. `tests/currency-conversion-writer.test.ts` has a parallel full-chain `createMigratedDatabase()` helper. These establish that a full-chain harness exists, not that it has passed in this session.
 - Populated legacy-upgrade compatibility for future registry changes and a complete post-migration `sqlite_master` trigger inventory are not established by the inspected tests; add both when a concrete migration is proposed.
 - Static review only. Bun not run. No auth schema, migration, trigger, reversal writer, or financial movement changed.
+
+### Allocation-to-reserve currency provenance inventory — 2026-11-09
+
+- Traced product/order/allocation/reserve/reward/TAHAWY/conversion schemas and the current order-creation path.
+- Current product creation is EGP-only and hard-codes two minor digits. Order snapshots preserve amount and currency; allocation snapshots preserve currency and immutable amount/rate/split facts, but neither records a versioned currency-definition release or minor-digit provenance.
+- Commission reserves inherit denomination indirectly through immutable allocation linkage; reserve and descendant reward rows do not independently carry precision-release provenance. This remains acceptable only for exact joined source resolution, not as proof of historical currency-definition version.
+- TAHAWY aggregation stores source currency and minor digits, but derives the digits at claim time from runtime Intl rather than the source order/allocation snapshot. Reporting conversions likewise recompute precision from runtime Intl; FX snapshot IDs do not identify currency-definition releases.
+- Documented a forward-only registry gate: define approved currency catalogue/release semantics, evidence-backed historical EGP backfill, unknown legacy handling, and exact order/allocation provenance fields before proposing schema. No guessing historical precision from current ICU.
+- Updated `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md`; static review only. No migration/source change, no registry activation, no Bun execution, no money movement.
