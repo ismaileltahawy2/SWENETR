@@ -59,11 +59,17 @@ A case header should identify:
 - hold ID and exact hold-line ID when a TAHAWY leg exists;
 - source mechanism (vertical/horizontal);
 - canonical evidence snapshot JSON + SHA-256;
-- reason code, requester ID, lifecycle state, timestamps.
+- reason code, requester ID, immutable request timestamp.
+
+The case identity/snapshot row is immutable after creation. Do not maintain its lifecycle by rewriting a status column; append state-transition events to a separate case-event journal and derive current state from those events.
 
 Unique constraints must prevent two open/completed cases from returning the same original claim.
 
-### 4.2 Approval record
+### 4.2 Append-only case-event journal
+
+Use append-only events for opened, review_pending, approved, executing, completed, rejected, execution_failed, and reconciliation_required. Each event records case ID, monotonic per-case sequence, prior event reference/hash, event kind, actor/service identity, timestamp, reason, and idempotency key. A derived read model may expose current state, but the event history is authoritative and cannot be updated or deleted.
+
+### 4.3 Approval record
 
 Approval must be a separate append-only row bound to:
 - case ID;
@@ -74,11 +80,11 @@ Approval must be a separate append-only row bound to:
 - approver identity and timestamp;
 - approval idempotency key.
 
-Requester and approver must be distinct. The approver must be the configured project owner or a separately authorized administrator. The executor must be a server-controlled accounting process. Reuse the existing fail-closed owner check used by prepareOwnerReferralV3Settlement: compare the authenticated actor ID with bindings().SWENETR_OWNER_USER_ID through canReadBudgetSurplus. Do not invent an owner role in the ordinary customer/merchant/supplier role union or trust a client-supplied role.
+Requester and approver must be distinct. The approver must be the configured project owner or a separately authorized administrator. The executor must be a server-controlled accounting process. Reuse the existing fail-closed owner check used by prepareOwnerReferralV3Settlement: compare the authenticated actor ID with bindings().SWENETR_OWNER_USER_ID through canReadBudgetSurplus. Do not invent an owner role in the ordinary customer/merchant/supplier role union or trust a client-supplied role. The beneficiary or another authorized non-owner requester may open the case; the configured owner approves it. Requester and approver must not be the same identity.
 
 Any change to source facts, amount, destination, or evidence invalidates the approval.
 
-### 4.3 Append-only return journal
+### 4.4 Append-only return journal
 
 Use one row per return instrument, not one ambiguous net amount. Suggested fields:
 - journal entry ID, case ID, claim ID, reversal ID;
@@ -117,7 +123,7 @@ If the complete existing V3 source-pool allocation and all other dispositions ca
 
 1. Read-only eligibility check builds the canonical snapshot.
 2. Independent approver signs the exact snapshot and destination amounts.
-3. A single D1 transaction inserts the approved case transition and all required return legs, guarded by uniqueness and source-balance checks.
+3. A single D1 transaction appends the approved/executing case events and all required return legs, guarded by uniqueness and source-balance checks. The case header and event/approval/return journals remain append-only.
 4. A deterministic retry returns the already-created case/journal IDs only when the request and snapshot match exactly.
 5. A conflicting idempotency key, changed payload, stale snapshot, duplicate claim/case, or partial backing mismatch is rejected.
 6. If a cross-system boundary is later introduced, use an outbox with explicit pending/confirmed/failed states and reconciliation; never present a one-leg success as a completed two-leg return.
