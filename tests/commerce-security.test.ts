@@ -592,3 +592,17 @@ test("both fulfilled-order replay and ambiguous-batch readback require exact TAH
     expect(handler.split(equality).length - 1).toBe(2);
   }
 });
+
+test("fulfillment authenticates the merchant session on the same first-primary D1 session used for financial writes", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const dbSession = handler.indexOf('const db = requireDb().withSession("first-primary")');
+  const sessionLookup = handler.indexOf("const user = await currentUser(db)");
+  const merchantGate = handler.indexOf('if (!user || user.role !== "merchant")');
+
+  expect(dbSession).toBeGreaterThanOrEqual(0);
+  expect(sessionLookup).toBeGreaterThan(dbSession);
+  expect(merchantGate).toBeGreaterThan(sessionLookup);
+  expect(handler).not.toContain("const user = await currentUser();");
+});
