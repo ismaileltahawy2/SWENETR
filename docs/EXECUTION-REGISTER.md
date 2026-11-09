@@ -5143,3 +5143,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Extended the authenticated Worker/D1 integration scenario for the cash-backed `referral_v3_settlement_line` source: after a successful claim and same-key replay, a second request with a different idempotency key must be rejected.
 - [x] The existing assertions continue to verify that the claim leaves its referral reserve `reserved`, component accruals held, and Budget Surplus untouched.
 - [x] CircleCI `ci/circleci: verify` reports **success** on the current branch head `f869c9469e4c8e448af7b8a551ff241f5c8ed65b`, which includes code commit `e7ff9da8401ea08af045f31cae13f63fc6589bf7` and this register update. Test harness uses disposable local D1 only; no production balances, holds, or payouts changed.
+
+
+### TAHAWY V3 compensating workflow — design gate recorded (2026-11-09)
+
+- [x] Rechecked CircleCI on prior head `770278bc491cd4f28139b04526de1e4cea4865d3`: `ci/circleci: verify = success`.
+- [x] Recorded current behavior and required invariants in `docs/TAHAWY-V3-COMPENSATING-WORKFLOW-DESIGN.md`: no implicit source reopening; no duplicate entitlement; exact reserve/hold backing; append-only evidence; conservation; independent authorization; idempotency/concurrency; and no implied payout/issuance.
+- [x] Added the ordered design gate to `docs/ARCHITECTURE-EXECUTION-ORDER.md`. The owner outcome remains unselected among permanent source consumption, backing release without reopening, or a separately identified successor entitlement.
+- [ ] CircleCI verification pending for design commit `15a24b97cb4bb1b51505ffc910d1668c085510b3` and architecture-order commit `91338b1d4731d89334d33bf35ad54bb98682b4cf`.
+- **Boundary:** documentation only. No schema, endpoint, UI, production D1, reserve/hold status, payout, wallet, TAHAWY issuance, FX, or Budget Surplus changed.
