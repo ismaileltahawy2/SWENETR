@@ -5385,3 +5385,13 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The recovery predicate repeats minor Association conservation and component accrual checks, not TAHAWY pool equality, exact cohort membership, or pairing completeness. It is not a complete Association reconciliation even on ambiguous acknowledgement.
 - Therefore Association exact readback is missing from both the ordinary resolved-batch path and the complete recovery predicate. Required gate: one shared exact full reconciliation predicate after batch resolution and during recovery, with exact beneficiary IDs/pairs and independent minor/TAHAWY conservation; success must fail closed on any missing/extra row or missing remainder/held destination.
 - Static code review only; no runtime reproduction, test execution, or source/schema change.
+
+
+### Association TAHAWY held destination is not represented by component accrual — 2026-11-09
+
+- Migration 0068 defines `commission_component_accruals` as exact immutable TAHAWY accrual/audit records; migration 0091 blocks payout-status transitions. A component row with status `held` is not a separate allocation-level held-destination entry.
+- Fulfillment inserts the full Association amount into that audit snapshot. Positive beneficiary rows are created only when floor share > 0; the fractional remainder row is created only when remainder > 0 and at least one positive beneficiary row is expected.
+- If no eligible merchants exist, or the positive pool is smaller than the cohort count and all floor shares are zero, there is no positive Association TAHAWY reward and no TAHAWY remainder/surplus row. The component accrual alone does not establish a held destination.
+- Migrations 0118/0159 cap aggregate rewards + surplus from exceeding the pool, but do not enforce exact pool equality or represent the unallocated balance.
+- Required design gate: explicit held/remainder destination with owner/liability semantics; independent exact TAHAWY conservation across beneficiary rows + held remainder + separately authorized surplus; exact cohort proof. Do not treat the component audit snapshot as the held destination.
+- Static review only; no runtime test or source/schema change.
