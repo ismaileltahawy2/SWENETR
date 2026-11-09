@@ -5203,3 +5203,12 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Verified the existing owner-only V3 endpoint's authorization pattern: authenticated actor ID + configured SWENETR_OWNER_USER_ID + canReadBudgetSurplus fail-closed comparison.
 - [x] Required reuse of that owner identity check; ordinary customer/merchant/supplier role labels are not sufficient authority.
 - **Boundary:** read-only code review and documentation only.
+
+
+### V3 compensation — destination and event-sourcing contract (2026-11-09)
+
+- [x] Confirmed no separate beneficiary cash-entitlement ledger or mutable TAHAWY pool account is materialized in the inspected V3 path; the new return journal must explicitly represent these source-linked internal entitlements.
+- [x] Defined stable destination identity: beneficiary + exact persisted source line for cash; enrollment/allocation + original TAHAWY mechanism for TAHAWY.
+- [x] Specified append-only case, approval, state-event, and return records; current state and balances are derived projections, not mutable source facts.
+- [x] Bound approval to the existing configured owner identity guard; requester and approver must be distinct.
+- **Boundary:** design only. No code, migration, account balance, reserve, hold, wallet, payout, or issuance changed.
