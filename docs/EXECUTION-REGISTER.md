@@ -4701,3 +4701,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Distinguished hand-written minimal SQLite schemas from tests that apply the full migration chain; identified where existing tests can be extended without weakening current stock, idempotency, allocation, atomicity or safe-integer assertions.
 - Confirmed no observed test proves end-to-end release tuple propagation from product through order/allocation/financial descendants or D1 database guard parity. Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Static test-source review/documentation only; no test code changed or executed.
+
+
+### TAHAWY and reserve/settlement provenance test audit
+
+- Reviewed migration-backed TAHAWY claim/source-context and legacy partial-bridge tests, Association minor/TAHAWY reward fixtures, commission reserve terminal-state guards, reserve reclassification/view tests, referral settlement attribution and SQL insert-contract tests.
+- Confirmed claim fixtures currently bind currency + minor digits but not a currency-definition release; legacy reward schemas intentionally lack direct minor-digit columns. Preserved the rule against adding guessed precision to those rows.
+- Confirmed reserve currency/precision is inherited through allocation identity, and the reserve-balance object remains a derived SQL view. Settlement/reclassification guards validate currency/order/allocation context but do not yet prove release identity.
+- Added the required release-aware claim/reversal, Association pair/cap, reserve-view inheritance, and legacy-unknown acceptance cases to `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Static source review/documentation only. No tests executed or modified; no production code, schema, migration, financial rows, payout or deployment changed.
