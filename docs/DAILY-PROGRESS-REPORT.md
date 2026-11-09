@@ -1479,3 +1479,11 @@ PR #72 advanced during review; latest observed head `23eb216ab40384a82a720030a5f
 ### PR #72 latest green-head recheck — 2026-11-09
 
 PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; CircleCI reports **success** for that exact SHA. The base commit `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` remains **failure**. The PR remains Draft and its 91-file diff still includes the historical 0005 modification and 0153–0159 migration-prefix conflicts. The head's green CI does not authorize merge or migration transplant.
+
+
+### 2026-11-09 — 0133 dependent-ledger preservation regression test
+
+- Added a regression test to `tests/commission-rate-version-migration.test.ts` that compares all rows in every FK-dependent table for the seeded allocation, plus external triggers/views referencing `commission_allocations`, before and after 0133's table rebuild. It also asserts the expected index and clean `PRAGMA foreign_key_check`.
+- Commits: initial test `84918348ae7f1adca8031950b77eb5fdcc064f89`; portability correction `fd003c119113d3ed6352ba13cdca0a61f100a793` (current test commit).
+- **Verification:** no local Bun execution was possible through the connected GitHub workflow. Exact-head CircleCI status had no result at the time of this note. Test remains **committed / unverified**, not passed.
+- Next: wait for exact-head CI; if it fails, inspect the specific assertion/runtime issue and correct it before adding more migration scope.
