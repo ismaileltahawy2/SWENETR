@@ -113,7 +113,8 @@ if (!orderHandler.includes("await db.batch([") ||
   failures.push("Order creation must atomically reserve available non-deleted merchant stock and guard the order/event batch against partial success");
 }
 
-if (!orderHandler.includes("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)") ||
+if (!orderHandler.includes("EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r") ||
+    !orderHandler.includes("i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden')") ||
     !stockClaimTests.includes("missing stockout route intent forces the production-style order batch to roll back")) {
   failures.push("A routed order must roll back stock and order creation if its required stockout route intent is not persisted");
 }
@@ -189,15 +190,17 @@ const orderSubmitEnd = home.indexOf("\n  return (", orderSubmitStart + 1);
 const orderSubmitHandler = orderSubmitStart >= 0
   ? home.slice(orderSubmitStart, orderSubmitEnd > orderSubmitStart ? orderSubmitEnd : undefined)
   : "";
-const orderSuccessBranch = orderSubmitHandler.indexOf("if (result.ok) {");
-const orderKeyClear = orderSubmitHandler.indexOf("orderIdempotencyKey.current = null;");
-const orderFailureBranch = orderSubmitHandler.indexOf("else setMessage(result.message)");
-const orderCatchBranch = orderSubmitHandler.indexOf("catch (error)");
-if (orderSuccessBranch < 0 ||
-    orderKeyClear < orderSuccessBranch ||
-    (orderFailureBranch >= 0 && orderKeyClear > orderFailureBranch) ||
+const orderRequestStart = orderSubmitHandler.indexOf("const result = await placeOrder({");
+const orderSuccessBranch = orderSubmitHandler.indexOf("if (result.ok) {", orderRequestStart);
+const orderKeyClearAfterSuccess = orderSubmitHandler.indexOf("orderIdempotencyKey.current = null;", orderSuccessBranch);
+const orderFailureBranch = orderSubmitHandler.indexOf("else setMessage(result.message)", orderSuccessBranch);
+const orderCatchBranch = orderSubmitHandler.indexOf("catch (error)", orderRequestStart);
+if (orderRequestStart < 0 ||
+    orderSuccessBranch < orderRequestStart ||
+    orderKeyClearAfterSuccess < orderSuccessBranch ||
+    (orderFailureBranch >= 0 && orderKeyClearAfterSuccess > orderFailureBranch) ||
     (orderCatchBranch >= 0 && orderSubmitHandler.slice(orderCatchBranch).includes("orderIdempotencyKey.current = null;"))) {
-  failures.push("The storefront must clear an order retry key only after a confirmed success, preserving it after ambiguous failures and rejected responses");
+  failures.push("The storefront must clear a submitted order retry key only after a confirmed success, preserving it after ambiguous failures and rejected responses");
 }
 if (!home.includes("if (orderIdempotencyKey.current !== null)") ||
     !home.includes("setMessage(\"لم يتم تأكيد نتيجة الطلب بعد. أعد المحاولة من نفس النموذج قبل بدء طلب جديد.\")")) {
