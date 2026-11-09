@@ -34,9 +34,11 @@ function validateInputs(
   if (rootToLeafUserIds.length > MAX_REGISTRATION_ANCESTRY_DEPTH) {
     throw new RangeError("registration ancestry exceeds the verified maximum depth");
   }
-  if (rootToLeafUserIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())
-    || new Set(rootToLeafUserIds).size !== rootToLeafUserIds.length) {
-    throw new TypeError("registration ancestry identities must be unique non-empty trimmed strings");
+  if (rootToLeafUserIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())) {
+    throw new TypeError("participant ids must be non-empty trimmed strings");
+  }
+  if (new Set(rootToLeafUserIds).size !== rootToLeafUserIds.length) {
+    throw new TypeError("participant ids must be distinct");
   }
 }
 
