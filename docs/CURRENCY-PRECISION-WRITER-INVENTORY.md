@@ -2816,3 +2816,25 @@ A focused source review of `src/lib/commerce/tahawy-aggregation.ts` and migratio
 **Migration design constraint:** adding a nullable release-identity column to preserve historical rows as explicitly unknown is a plausible additive compatibility strategy, but it is not sufficient by itself. New production claims must be required to carry a verified release identity from the authoritative source allocation; a new claim must not be allowed to masquerade as a legacy unknown. Reversal equality must compare release identity with null-safe exact semantics, and known/unknown contexts must never net together. The aggregation helper's input/output contract and grouping/sorting key must include release identity (including an explicit unknown bucket only for legacy reporting). FX snapshot/retry equality must independently bind source and target release IDs. All existing 0072/0074/0079 predicates remain required.
 
 **Not yet resolved:** whether the release ID should be a canonical immutable registry-release primary key or a composite `(registry_id, release_version, artifact_hash)` foreign key; whether a currency definition's effective interval must be stored directly in each snapshot or resolved via immutable release membership; and the exact policy for old TAHAWY claims whose release is unknown. These require registry/legal and financial-policy gates before schema implementation.
+
+
+## 2026-11-09 — Actual local D1 / Worker harness boundary audit
+
+Inspected `scripts/test-d1-local.sh` and `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md` at the exact PR head.
+
+- `scripts/test-d1-local.sh` is safely pinned to Wrangler local mode, a test-only database name and a zero UUID placeholder. It applies migrations twice, checks the migration ledger, then smoke-checks selected current tables/columns/views/triggers. It does **not** currently assert any currency minor-digit or definition-release schema because those fields/registry tables do not exist yet. It is migration/schema smoke coverage, not source-tuple propagation coverage.
+- The built-Worker HTTP/RPC suite uses a disposable local D1 database and verifies actual persisted order/fulfillment/referral-routing behavior. The documented covered cases focus on stockout routing, checkout/fulfillment, authorization, idempotency and race/retry outcomes. They do not exercise a product→order→allocation→monetary-descendant currency-release tuple, TAHAWY release-aware claim/reversal, or FX/gold source/target release binding.
+- SQLite migration-chain tests and the local D1 migration smoke script must not be described as equivalent to the actual Worker/D1 tuple integration gate. All three layers have distinct evidentiary roles: pure/helper tests, SQLite migration/writer tests, and built-Worker HTTP/RPC tests with persisted local D1 readback.
+
+### Required Worker/D1 acceptance suite after the coordinated migration is approved
+
+1. Build the real Worker and create a product through RPC using an owner-activated test registry release; assert persisted `currency_minor_digits` and `currency_definition_release_id`.
+2. Place an order through RPC while racing a product price/definition update; prove the stock compare-and-swap either captures the complete old tuple or rejects/retries, never a mixed tuple. Verify idempotent replay returns the exact tuple.
+3. Fulfill through RPC and read back allocation, reserves, Association, Referral Tree, Transaction Referral, Budget Surplus and component accruals. Assert each amount-bearing descendant inherits the exact allocation tuple; reserve balance view derives it from allocation; amount-free audit/route rows remain amount-free.
+4. Attempt direct SQL inserts/updates with missing, wrong-exponent, wrong-release, or same-code/same-exponent/different-release values at each parent/child boundary; assert database triggers reject them and no partial batch writes survive.
+5. Exercise referral settlement, TAHAWY claims and exact reversals only where the relevant production writer exists and remains authorized; verify source allocation release identity, exact retry/readback and release mismatch rejection. Do not implement a test-only fake production writer as a substitute.
+6. Exercise reporting FX and gold snapshot/conversion source/target release matching, exact retry conflict and settlement-purpose rejection. Provider ingestion remains a separate gate and must not be fabricated inside this suite.
+7. Seed pre-migration legacy rows and prove they remain unchanged/visible as unknown; assert new precision-dependent paths reject unknown legacy source context without assigning a current release.
+8. Repeat the key migration/trigger/readback cases against the supported local D1 emulator, then require CircleCI success on the exact final commit. Do not call local D1 emulator success hosted/production D1 proof.
+
+**Disposition:** harness-source inspection and test-plan refinement only. No test executed or changed, no D1 database was created or mutated in this pass, and no application/schema/financial state changed.
