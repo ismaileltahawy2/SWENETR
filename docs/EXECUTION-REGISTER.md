@@ -4994,3 +4994,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Migration 0091 blocks eligible/payable/paid states; 0156 blocks direct reversed inserts and first reversed transitions. Preserve both gates. Referral/Transaction reward descendants, Association paired ledgers, reserves/reclassifications, claims and surplus must be reconciled through their own source-family protocols.
 - Do not create a component-accrual reversal writer. Correct the authoritative downstream source family and reconcile its component projection in the same approved protocol. Any allocation-wide correction requires a separately approved all-descendant contract.
 - Detailed findings added to `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only; Bun tests not executed and no financial state changed.
+
+
+### Referral reserve cross-ledger conservation blocker — 2026-11-09
+
+- Cross-checked the synthetic reserve partial-reversal fixture against production migrations 0005, 0014–0016, 0029, 0040 and 0122–0123. The prototype caps its own reversal rows at gross minus modeled reclassification, but production 0122 reclassification guards do not account for any partial-reversal rows; 0122 commit requires full gross reserve reclassification, and 0123 counts all reclassification rows as consumed with pending as a subset.
+- A standalone production partial-reversal ledger would therefore permit the same reserve units to be partially reversed and later fully reclassified unless both writers and settlement commit guard share one atomic conservation equation. This is a newly identified double-consumption blocker; the prototype does not test cross-ledger interaction.
+- Reserve source inherits currency from allocation and lacks source-time minor digits/immutable currency-definition release. Reversal-specific server-derived actor/capability proof is absent. Reserve status reversal remains blocked by 0029; 0014/0040 preserve terminal immutability.
+- Keep 0029/0122/0123 unchanged. Do not add a production table/writer or relax exact-full-reserve settlement. Next step is a design-only unified source-consumption and settlement-compatibility contract, including committed/pending reclassifications and reversals, remaining capacity, and exact component/surplus recomputation.
+- Detailed analysis added to `docs/COMMISSION-RESERVE-PARTIAL-REVERSAL-BOUNDARY-AUDIT.md`. Static review only; no Bun tests run and no financial state changed.
