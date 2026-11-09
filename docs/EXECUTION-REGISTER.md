@@ -5204,3 +5204,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Unicode CLDR remains a possible display/localization metadata source, not a replacement for the approved ISO minor-unit evidence authority because CLDR documents deviations.
 - The same reconciliation points to the owner-approved superseded-release policy: verified listings stay pinned to their immutable release unless explicitly suspended; supersession alone does not invalidate them; unknown legacy listings remain blocked pending prospective revalidation.
 - Documentation-only update. No registry seed/migration, production precision writer, currency expansion, historical backfill, financial state change, payout, deployment or merge.
+
+
+### Order-placement first-primary session binding correction — 2026-11-09
+
+- Static review found `placeOrder` opened a `first-primary` database session but resolved the optional authenticated customer through `currentUser()`'s default database handle instead of that same session.
+- Updated the handler to use `currentUser(db)` before product reads and order writes; added a source-contract test for the required ordering and same-handle call.
+- Source and test readback verified. No Bun execution in this pass; mark as source change + static readback only, not runtime-tested.
+- This is not DB-authenticated-principal enforcement and does not grant reversal approval/execution capability. No schema, financial calculation, allocation, reserve, payout, refund, or money-movement behavior was changed.
