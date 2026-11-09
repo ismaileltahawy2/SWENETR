@@ -2838,3 +2838,17 @@ Inspected `scripts/test-d1-local.sh` and `docs/REAL-WORKER-D1-INTEGRATION-TEST-P
 8. Repeat the key migration/trigger/readback cases against the supported local D1 emulator, then require CircleCI success on the exact final commit. Do not call local D1 emulator success hosted/production D1 proof.
 
 **Disposition:** harness-source inspection and test-plan refinement only. No test executed or changed, no D1 database was created or mutated in this pass, and no application/schema/financial state changed.
+
+
+### Exact TAHAWY claim handler source-chain revalidation
+
+A targeted re-read of `recordMyTahawyAggregationChoice` in `src/lib/api/commerce.functions.ts` confirms the following live writer behavior:
+
+- Referral Tree source lookup joins `referral_tree_rewards` to `orders` by order ID, but does not join the exact `commission_allocations` row. Association lookup pairs `association_reward_tahawy` with `association_pool_rewards` by order/allocation/merchant/currency and joins the order, but likewise does not join the allocation to obtain a verified precision release.
+- After source ownership, held status, fulfilled order, amount syntax and currency shape checks, the handler calls `getCurrencyMinorDigits(source.currency)` at claim time and writes that runtime result to `source_minor_digits`. This is not source-time precision provenance and conflicts with the approved legacy-unknown fail-closed policy whenever the original order/allocation has no verified tuple.
+- Existing claim replay and concurrent retry checks compare account, route choice, source family and source entitlement ID, then return the stored amount/currency/digits. They do not independently verify a source allocation release tuple because neither the source query nor the claim schema currently carries one.
+- The Association join's exact order/allocation/merchant/currency pairing is useful evidence but does not establish a durable pair ID or exact release identity; do not treat it as a substitute for the source allocation's authoritative tuple.
+
+**Required coordinated correction:** resolve both source families through their exact allocation and order; require a verified `(currency, currency_minor_digits, currency_definition_release_id)` tuple from that source; persist `source_currency_definition_release_id`; include it in claim readback, idempotency/replay equality and exact reversal matching. If the source allocation lacks verified provenance, reject the new claim rather than reconstructing it from runtime metadata. Preserve the current no-cash-settlement/no-issuance flags and all beneficiary/held/fulfilled/source-amount guards.
+
+**Disposition:** exact source inspection only. No handler, test, migration or financial row changed.
