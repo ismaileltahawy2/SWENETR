@@ -920,3 +920,8 @@ The 0183 regression also verifies that a legacy NULL `idempotency_key` stays NUL
 ### Corrupted buyer snapshot retry through local Worker RPC — 2026-11-09
 
 Added a test-only fault injection to `scripts/test-http-rpc-security.mjs`: after a same-key order is persisted, the disposable local D1 fixture drops the commission snapshot immutability trigger, tampers with the stored buyer fee, and retries the original `placeOrder` request. Acceptance requires a controlled failure and unchanged stock/order/event counts. This exercises the API replay validator through the built Worker, beyond pure arithmetic tests. Commit `ede708072de3a30f5b60040c665630b02f379cf3`; CircleCI passed on exact branch head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402`, including this regression. The trigger drop/corruption is confined to the disposable local test database.
+
+
+### 2026-11-09 — Cashless V3 TAHAWY hold/settlement immutable-fact coverage
+
+Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to attack all persisted source facts after the fixture reaches `held`/`committed`: hold header, hold lines, settlement header, and reward lines. Updates and deletes must fail under migrations 0177/0180, with foreign keys remaining valid. Test commit `c825957740ca1830b7fb0d82c037c4672df33a69`; exact-head CI pending. This is coverage only, not a settlement or payout change.
