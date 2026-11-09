@@ -423,6 +423,8 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
+  const requestTahawyCompensationId = findRpcId("requestMyTahawyAggregationCompensation");
+  const approveOwnerTahawyCompensationId = findRpcId("approveOwnerTahawyAggregationCompensation");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
   const referralEvidencePreviewId = findRpcId("getOwnerReferralSettlementEvidencePreview");
@@ -2574,6 +2576,106 @@ INSERT INTO orders (
   if (crossAccountV3Aggregation.response.status >= 500 || crossAccountV3Aggregation.okValue?.s !== 3) {
     throw new Error("Cross-account V3 referral-line aggregation was not denied: " + crossAccountV3Aggregation.body.slice(0, 1000));
   }
+
+  const v3ClaimLookup = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT 'V3CLAIM:'||hex(id)||':END' FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_settlement_line' AND source_entitlement_id='" + v3LineId + "' AND entry_kind='claim' LIMIT 1;",
+  ]);
+  const encodedV3ClaimId = v3ClaimLookup.match(/V3CLAIM:([0-9A-F]+):END/)?.[1];
+  if (!encodedV3ClaimId) throw new Error("Could not locate the persisted V3 claim for compensation: " + v3ClaimLookup);
+  const v3ClaimId = Buffer.from(encodedV3ClaimId,"hex").toString("utf8");
+  const v3CompensationRequestPayload = {
+    claimEntryId:v3ClaimId,reasonCode:"user_requested",
+    idempotencyKey:"rpc:compensation:v3-cash-backed-request",
+  };
+  const crossAccountV3CompensationRequest = await postServerFunction(
+    requestTahawyCompensationId,v3CompensationRequestPayload,
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if (crossAccountV3CompensationRequest.response.status>=500 || crossAccountV3CompensationRequest.okValue?.s!==3) {
+    throw new Error("A different account opened compensation for another user's V3 claim: "+crossAccountV3CompensationRequest.body.slice(0,1000));
+  }
+  const v3CompensationRequest = await postServerFunction(
+    requestTahawyCompensationId,v3CompensationRequestPayload,
+    {cookie:"swenetr_session=rpc-session-referrer-v3"},
+  );
+  if (v3CompensationRequest.response.status>=500 || v3CompensationRequest.okValue?.s!==2) {
+    throw new Error("Beneficiary could not request compensation for their V3 claim: "+v3CompensationRequest.body.slice(0,1200));
+  }
+  const v3CompensationRequestReplay = await postServerFunction(
+    requestTahawyCompensationId,v3CompensationRequestPayload,
+    {cookie:"swenetr_session=rpc-session-referrer-v3"},
+  );
+  if (v3CompensationRequestReplay.response.status>=500 || v3CompensationRequestReplay.okValue?.s!==2) {
+    throw new Error("Exact V3 compensation request replay did not return the same case: "+v3CompensationRequestReplay.body.slice(0,1000));
+  }
+  const v3CompensationCaseLookup = runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",v3ConfigPath,"--command",
+    "SELECT 'V3CASE:'||hex(id)||':END' FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id='"+v3ClaimId+"' LIMIT 1;",
+  ]);
+  const encodedV3CaseId=v3CompensationCaseLookup.match(/V3CASE:([0-9A-F]+):END/)?.[1];
+  if(!encodedV3CaseId) throw new Error("V3 compensation request did not persist its case: "+v3CompensationCaseLookup);
+  const v3CaseId=Buffer.from(encodedV3CaseId,"hex").toString("utf8");
+  const nonOwnerV3CompensationApproval=await postServerFunction(
+    approveOwnerTahawyCompensationId,
+    {caseId:v3CaseId,idempotencyKey:"rpc:compensation:v3-cash-backed-nonowner"},
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if(nonOwnerV3CompensationApproval.response.status>=500 || nonOwnerV3CompensationApproval.okValue?.s!==3) {
+    throw new Error("Non-owner approved a TAHAWY V3 compensation case: "+nonOwnerV3CompensationApproval.body.slice(0,1000));
+  }
+  const beneficiaryV3CompensationApproval=await postServerFunction(
+    approveOwnerTahawyCompensationId,
+    {caseId:v3CaseId,idempotencyKey:"rpc:compensation:v3-cash-backed-beneficiary"},
+    {cookie:"swenetr_session=rpc-session-referrer-v3"},
+  );
+  if(beneficiaryV3CompensationApproval.response.status>=500 || beneficiaryV3CompensationApproval.okValue?.s!==3) {
+    throw new Error("Beneficiary self-approved a TAHAWY V3 compensation case: "+beneficiaryV3CompensationApproval.body.slice(0,1000));
+  }
+  const v3CompensationApprovalPayload={
+    caseId:v3CaseId,idempotencyKey:"rpc:compensation:v3-cash-backed-owner-approval",
+  };
+  const v3CompensationApproval=await postServerFunction(
+    approveOwnerTahawyCompensationId,v3CompensationApprovalPayload,
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if(v3CompensationApproval.response.status>=500 || v3CompensationApproval.okValue?.s!==2) {
+    throw new Error("Configured owner could not approve and atomically execute cash-backed V3 compensation: "+v3CompensationApproval.body.slice(0,1500));
+  }
+  const v3CompensationApprovalReplay=await postServerFunction(
+    approveOwnerTahawyCompensationId,v3CompensationApprovalPayload,
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if(v3CompensationApprovalReplay.response.status>=500 || v3CompensationApprovalReplay.okValue?.s!==2) {
+    throw new Error("Exact owner compensation approval replay was not idempotent: "+v3CompensationApprovalReplay.body.slice(0,1000));
+  }
+  const v3CompensationState=runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",v3ConfigPath,"--command",
+    "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id='"+v3ClaimId+"')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_approvals WHERE case_id='"+v3CaseId+"')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_case_events WHERE case_id='"+v3CaseId+"' AND event_type='completed')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE id='"+v3ClaimId+"' AND entry_kind='claim')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='"+v3ClaimId+"')||'|'||(CASE WHEN (SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries WHERE claim_entry_id='"+v3ClaimId+"' AND instrument_kind='cash_entitlement')=CASE WHEN (SELECT amount_minor FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')>0 THEN 1 ELSE 0 END THEN 1 ELSE 0 END)||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_compensation_return_entries WHERE claim_entry_id='"+v3ClaimId+"' AND instrument_kind='tahawy_source_pool')||'|'||(SELECT status FROM commission_reserves WHERE id=(SELECT reserve_id FROM commission_referral_v3_settlements WHERE id=(SELECT settlement_id FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')))||'|'||(SELECT status FROM commission_referral_v3_tahawy_holds WHERE id=(SELECT tahawy_hold_id FROM commission_referral_v3_settlements WHERE id=(SELECT settlement_id FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')))||'|'||(CASE WHEN (SELECT remaining_reserved_minor FROM commission_referral_v3_compensation_reserve_balances WHERE reserve_id=(SELECT reserve_id FROM commission_referral_v3_settlements WHERE id=(SELECT settlement_id FROM commission_referral_v3_settlement_lines WHERE id='"+v3LineId+"')))=(SELECT r.amount_minor-l.amount_minor FROM commission_reserves r JOIN commission_referral_v3_settlements s ON s.reserve_id=r.id JOIN commission_referral_v3_settlement_lines l ON l.settlement_id=s.id WHERE l.id='"+v3LineId+"') THEN 1 ELSE 0 END)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-v3-replay' AND ca.status<>'held');",
+  ]);
+  if(!v3CompensationState.includes("1|1|1|1|1|1|1|reserved|held|1|0")) {
+    throw new Error("Cash-backed V3 compensation did not atomically reverse the claim, return only its exact line amounts, and preserve remaining reserve/hold backing: "+v3CompensationState);
+  }
+  const v3CompensationRequestConflict=await postServerFunction(
+    requestTahawyCompensationId,
+    {...v3CompensationRequestPayload,idempotencyKey:"rpc:compensation:v3-cash-backed-conflicting-request"},
+    {cookie:"swenetr_session=rpc-session-referrer-v3"},
+  );
+  if(v3CompensationRequestConflict.response.status>=500 || v3CompensationRequestConflict.okValue?.s!==3) {
+    throw new Error("A second compensation request opened for the same V3 claim: "+v3CompensationRequestConflict.body.slice(0,1000));
+  }
+  const v3ClaimAfterCompensation=await postServerFunction(
+    aggregationChoiceId,v3AggregationPayload,
+    {cookie:"swenetr_session=rpc-session-referrer-v3"},
+  );
+  if(v3ClaimAfterCompensation.response.status>=500 || v3ClaimAfterCompensation.okValue?.s!==3) {
+    throw new Error("Original V3 source claim became claimable again after compensation: "+v3ClaimAfterCompensation.body.slice(0,1000));
+  }
+  console.log("[http-rpc-security] cash-backed V3 compensation passed beneficiary ownership, owner-only approval, exact replay, atomic reversal + line-level cash/TAHAWY returns, reserve/hold preservation, and source-claim uniqueness.");
+
   console.log("[http-rpc-security] owner-only V3 settlement preparation exposed an immutable held reward line; beneficiary claimed it into the same TAHAWY aggregation book, exact replay was idempotent, and cross-account access was denied without reserve release.");
 
   // A one-minor-unit sale produces zero rounded cash commission but a positive
@@ -2682,13 +2784,58 @@ INSERT INTO orders (
     throw new Error("Changed cashless claim payload reused an existing idempotency key: " + changedCashlessReplay.body.slice(0, 1200));
   }
 
-  const reverseCashlessClaim = runWrangler([
-    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
-    "--config", v3ConfigPath, "--command",
-    "INSERT INTO tahawy_aggregation_book_entries(id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id) SELECT 'rpc-cashless-reversal',account_user_id,'reversal',route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,choice_confirmed_at,choice_policy_version,'rpc:aggregation:v3-cashless-reversal',id FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim' LIMIT 1;",
+
+  const cashlessClaimLookup = runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",v3ConfigPath,"--command",
+    "SELECT 'CASHLESSCLAIM:'||hex(id)||':END' FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='"+cashlessLineId+"' AND entry_kind='claim' LIMIT 1;",
   ]);
-  if (!reverseCashlessClaim.includes("success")) {
-    throw new Error("Exact compensating reversal fixture for cashless claim was not persisted: " + reverseCashlessClaim);
+  const encodedCashlessClaimId=cashlessClaimLookup.match(/CASHLESSCLAIM:([0-9A-F]+):END/)?.[1];
+  if(!encodedCashlessClaimId) throw new Error("Could not locate cashless V3 claim for compensation: "+cashlessClaimLookup);
+  const cashlessClaimId=Buffer.from(encodedCashlessClaimId,"hex").toString("utf8");
+  const cashlessCompensationRequestPayload={
+    claimEntryId:cashlessClaimId,reasonCode:"user_requested",
+    idempotencyKey:"rpc:compensation:v3-cashless-request",
+  };
+  const cashlessCompensationRequest=await postServerFunction(
+    requestTahawyCompensationId,cashlessCompensationRequestPayload,
+    {cookie:"swenetr_session=rpc-session-referrer-v3-cashless"},
+  );
+  if(cashlessCompensationRequest.response.status>=500 || cashlessCompensationRequest.okValue?.s!==2) {
+    throw new Error("Cashless V3 beneficiary could not request compensation: "+cashlessCompensationRequest.body.slice(0,1200));
+  }
+  const cashlessCompensationCaseLookup=runWrangler([
+    "d1","execute",databaseName,"--local","--persist-to",persistDir,
+    "--config",v3ConfigPath,"--command",
+    "SELECT 'CASHLESSCASE:'||hex(id)||':END' FROM tahawy_aggregation_compensation_cases WHERE claim_entry_id='"+cashlessClaimId+"' LIMIT 1;",
+  ]);
+  const encodedCashlessCaseId=cashlessCompensationCaseLookup.match(/CASHLESSCASE:([0-9A-F]+):END/)?.[1];
+  if(!encodedCashlessCaseId) throw new Error("Cashless V3 compensation case was not persisted: "+cashlessCompensationCaseLookup);
+  const cashlessCaseId=Buffer.from(encodedCashlessCaseId,"hex").toString("utf8");
+  const cashlessNonOwnerApproval=await postServerFunction(
+    approveOwnerTahawyCompensationId,
+    {caseId:cashlessCaseId,idempotencyKey:"rpc:compensation:v3-cashless-nonowner"},
+    {cookie:"swenetr_session=rpc-session-merchant-a"},
+  );
+  if(cashlessNonOwnerApproval.response.status>=500 || cashlessNonOwnerApproval.okValue?.s!==3) {
+    throw new Error("Non-owner approved cashless V3 compensation: "+cashlessNonOwnerApproval.body.slice(0,1000));
+  }
+  const cashlessCompensationApprovalPayload={
+    caseId:cashlessCaseId,idempotencyKey:"rpc:compensation:v3-cashless-owner-approval",
+  };
+  const cashlessCompensationApproval=await postServerFunction(
+    approveOwnerTahawyCompensationId,cashlessCompensationApprovalPayload,
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if(cashlessCompensationApproval.response.status>=500 || cashlessCompensationApproval.okValue?.s!==2) {
+    throw new Error("Owner could not approve and execute cashless V3 compensation: "+cashlessCompensationApproval.body.slice(0,1400));
+  }
+  const cashlessCompensationApprovalReplay=await postServerFunction(
+    approveOwnerTahawyCompensationId,cashlessCompensationApprovalPayload,
+    {cookie:"swenetr_session=rpc-session-owner-policy"},
+  );
+  if(cashlessCompensationApprovalReplay.response.status>=500 || cashlessCompensationApprovalReplay.okValue?.s!==2) {
+    throw new Error("Cashless V3 compensation approval replay was not idempotent: "+cashlessCompensationApprovalReplay.body.slice(0,1000));
   }
   const replayAfterCashlessReversal = await postServerFunction(
     aggregationChoiceId, cashlessAggregationPayload,
