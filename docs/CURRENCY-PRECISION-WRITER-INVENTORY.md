@@ -3200,3 +3200,11 @@ Read the checked-in migrations 0018–0027, 0052, and 0072–0074 on the working
 - 0072/0079 require immutable TAHAWY claim facts and exact compensating reversal. A future source release ID must be included in claim/reversal equality; legacy rows remain unknown.
 
 Required additive design must preserve all listed guards, bind FX two-leg and gold one-leg release provenance to immutable definitions, extend exact retry/readback equality, and keep settlement disabled. Static migration review only; no tests run and no code/schema/financial state changed.
+
+### TAHAWY source claim and terminal guard cross-check — 2026-11-09
+
+Static review of migrations 0075–0079, 0080, 0116/0117/0119, 0152, 0156/0157/0159 and focused tests confirms: claim source ownership/amount/currency, fulfilled order, exact held beneficiary, source reservation, exact claim compensation, terminal immutability, paired Association projections, and arbitrary-precision Association+Budget Surplus pool cap are guarded. Migration 0159 fixes decimal digit handling and includes existing Budget Surplus rows in the same exact pool cap.
+
+**Open gap:** 0156 rejects direct terminal Referral Tree inserts but does not reject an unclaimed held Referral Tree row's first update to cancelled/reversed. 0079 only requires compensation when a claim exists; 0080 only prevents reopening an already-terminal row. The focused 0156 integration test covers first terminal updates for Transaction Referral and component accrual, but not Referral Tree. Existing context tests exercise cancellation of unclaimed Referral Tree sources. This needs a source-family policy decision (actor, reason/evidence, cancellation vs reversal) before any trigger change; do not add a blanket trigger.
+
+Tests inspected are not executed tests. No Bun tests, migrations, code, or financial state changed.
