@@ -4796,3 +4796,10 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Verified migrations 0002 and 0013: product and order currency columns default to EGP; migration 0013 freezes product ownership only, not current listing price/currency. The EGP default is not a registry release or precision provenance.
 - Recorded the new-write requirement: after nullable legacy-compatible tuple columns are introduced, database insert guards must reject new product/order writes that omit the verified tuple; order insert must match current product tuple; allocation must match order. Preserve historical NULL rows and do not reinterpret the old EGP defaults.
 - Static migration inspection only; no migration/test/schema change.
+
+
+### Registry release supersession policy gate
+
+- Identified a lifecycle ambiguity in dataset-level immutable release IDs: activating a newer release must not silently decide whether existing product listings pinned to an older approved release can continue accepting new orders.
+- Recorded separate scopes for new definition selection, existing listing order creation, historical interpretation (must remain available), and downstream precision-dependent operations. A global active-release pointer alone is insufficient until owner policy defines supersession behavior.
+- No policy default or runtime behavior selected; no implementation or financial state changed.
