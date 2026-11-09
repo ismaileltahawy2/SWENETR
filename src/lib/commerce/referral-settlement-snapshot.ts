@@ -159,14 +159,17 @@ export function buildReferralSettlementAttributionSnapshot(
       receivingMerchantId: participant.receivingMerchantId,
     })) assertIdentity(value, `transactionReferral.routeParticipants.${key}`);
     if (!Number.isSafeInteger(participant.sequenceNo) || participant.sequenceNo < 1 || participant.sequenceNo > 3
-      || participant.sequenceNo !== participant.attemptNo || participant.hopId !== participant.routeId) {
-      throw new RangeError("route participant sequence, hop, and legacy compatibility fields must agree");
-    }
-    if (participant.originalMerchantId === participant.receivingMerchantId) {
-      throw new RangeError("route participant original and receiving merchants must differ");
+      || participant.hopId !== participant.routeId) {
+      throw new RangeError("route participant sequence and hop compatibility fields must agree");
     }
     if (!Number.isSafeInteger(participant.attemptNo) || participant.attemptNo < 1 || participant.attemptNo > 3) {
       throw new RangeError("route participant attemptNo must be an integer from 1 through 3");
+    }
+    if (participant.sequenceNo !== participant.attemptNo) {
+      throw new RangeError("route participant sequence and attempt number must agree");
+    }
+    if (participant.originalMerchantId === participant.receivingMerchantId) {
+      throw new RangeError("route participant original and receiving merchants must differ");
     }
     return {
       evidenceId: participant.evidenceId,
