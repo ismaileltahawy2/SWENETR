@@ -120,3 +120,16 @@ The current PR branch source was re-read directly for `src/lib/api/commerce.func
 5. Keep the present EGP-only write gate and avoid widening currencies until a separately approved registry release and coordinated migration exist.
 
 **Disposition:** static exact-branch source inspection only; no tests run in this pass. No API, formatter, query, schema, financial record, claim, payout, reserve, FX, deployment, or merge changed. Parent-head CI success applies only to `c583135627abbc800a14f93fd82658cf9ae3f70d`; the documentation changes require exact-head CI verification.
+
+
+## 2026-11-09 — Exact API/UI source revalidation
+
+Re-read the current executable files at the reviewed PR head: `src/lib/api/commerce.functions.ts`, `src/routes/dashboard.tsx`, and `src/routes/index.tsx`.
+
+- `getMerchantDashboard` still returns one `stats.salesMinor` value from `SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END)` across all merchant orders. Its SQL does not group by currency, exponent or release. The dashboard renders this scalar with a local `money()` helper that divides by 100 and caps display at two fraction digits.
+- `listProducts` selects `price_minor` and `currency` only. The public storefront `money()` helper also divides by 100 and caps display at two fraction digits. This is consistent only with the currently enforced EGP-only creation path; it is not a safe generic currency formatter.
+- `getOwnerBudgetSurplusLedger` returns minor rows with amount/currency but no exponent/release, and aggregates by `currency,bucket_key`. Its TAHAWY rows remain exact decimal strings and must continue to avoid SQLite numeric SUM; their release provenance is still absent.
+- `getMyTahawyAggregationLedgerStatus` selects `source_currency` and `source_minor_digits` only and calls the current currency+exponent grouping helper. The newly documented same-code/same-exponent release collision is therefore present in the API read path, not just in the pure helper.
+- The product/order/allocation writer chain remains unmodified; no display or API patch was made. These findings reinforce the coordinated rollout requirement: server projections, aggregation keys, API response types, UI row identity/formatting, and legacy warning behavior must ship with the same reviewed schema/writer migration, not as isolated UI changes.
+
+**Disposition:** exact-branch static source revalidation only. No tests run, no UI/API/code/schema changes, and no financial state changed.
