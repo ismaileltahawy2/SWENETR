@@ -32,7 +32,7 @@ export function parseSixListOne(xml) {
     const code = readTag(block, "Ccy");
     const numeric = readTag(block, "CcyNbr");
     const minor = readTag(block, "CcyMnrUnts");
-    const isFund = /<CcyNm\s+IsFund="true"\\s*>/.test(block);
+    const isFund = /<CcyNm\s+IsFund="true"\s*>/.test(block);
     if (!readTag(block, "CtryNm") || !readTag(block, "CcyNm")) {
       throw new Error(`Missing country or currency name at SIX row ${index + 1}`);
     }
