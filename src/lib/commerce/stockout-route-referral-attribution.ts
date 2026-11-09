@@ -50,16 +50,6 @@ export function deriveHorizontalRouteReferrers(
     ) {
       throw new TypeError("journey hop is incomplete, unordered, or has an unsupported route state");
     }
-    if (
-      hop.originalProductId === hop.receivingProductId
-      || hop.originalMerchantId === hop.receivingMerchantId
-      || products.has(hop.originalProductId)
-      || merchants.has(hop.originalMerchantId)
-      || products.has(hop.receivingProductId)
-      || merchants.has(hop.receivingMerchantId)
-    ) {
-      throw new TypeError("journey contains a product or merchant cycle");
-    }
     if (prior && (
       prior.receivingProductId !== hop.originalProductId
       || prior.receivingMerchantId !== hop.originalMerchantId
@@ -68,10 +58,28 @@ export function deriveHorizontalRouteReferrers(
     )) {
       throw new TypeError("journey hops do not form an exact canonical product handoff");
     }
+    const repeatedOriginProduct = prior
+      ? hop.originalProductId !== prior.receivingProductId && products.has(hop.originalProductId)
+      : products.has(hop.originalProductId);
+    const repeatedOriginMerchant = prior
+      ? hop.originalMerchantId !== prior.receivingMerchantId && merchants.has(hop.originalMerchantId)
+      : merchants.has(hop.originalMerchantId);
+    if (
+      hop.originalProductId === hop.receivingProductId
+      || hop.originalMerchantId === hop.receivingMerchantId
+      || repeatedOriginProduct
+      || repeatedOriginMerchant
+      || products.has(hop.receivingProductId)
+      || merchants.has(hop.receivingMerchantId)
+    ) {
+      throw new TypeError("journey contains a product or merchant cycle");
+    }
 
-    products.add(hop.originalProductId);
+    if (!prior) {
+      products.add(hop.originalProductId);
+      merchants.add(hop.originalMerchantId);
+    }
     products.add(hop.receivingProductId);
-    merchants.add(hop.originalMerchantId);
     merchants.add(hop.receivingMerchantId);
     referrers.push({
       merchantId: hop.originalMerchantId,
