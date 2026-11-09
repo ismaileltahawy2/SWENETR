@@ -196,6 +196,18 @@ Targeted direct reads have now covered the migration ranges `0018`–`0119` in b
 - This pass did not find a second route-level money writer. `src/lib/api/commerce.functions.ts` remains the primary confirmed server writer for product prices, order/commission flows, reporting FX and TAHAWY aggregation choices in the inspected files.
 
 
+## Governance reconciliation — approved evidence authority vs operational release — 2026-11-09
+
+The historical candidate wording below predates and is superseded in part by the owner decision recorded in `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md`:
+
+- On 2026-11-04, the project owner approved SIX Group / ISO 4217 Maintenance Agency Secretariat as the external evidence authority for currency codes and ISO minor-unit metadata. SIX is therefore no longer merely an unapproved candidate evidence source.
+- On 2026-11-09, the owner-supplied 47,491-byte List One XML artifact was matched byte-for-byte to the independently mirrored `unitsml/iso4217` snapshot, with the mirror's fetch script identifying SIX's official download URL. This corroborates artifact identity and source chain, but is not a SIX signature, direct contemporaneous retrieval proof, latest-version proof, or commercial redistribution licence.
+- These approvals do **not** approve bundling/re-publishing the full SIX dataset, importing the full currency table, activating an EGP release, enabling additional currencies, or backfilling historical financial rows. The supplied artifact is currently suitable as a pinned internal parser/schema-test reference only; production provisioning still requires the documented source-use/legal review, exact release proposal and explicit owner activation.
+- The Unicode CLDR comparison remains useful for display/localization metadata, but CLDR's documented deviations from ISO minor units mean it must not replace SIX/ISO as the approved financial evidence authority.
+- The approved 2026-11-09 superseded-release policy is also controlling: existing verified listings remain eligible on their pinned immutable release unless an explicit owner suspension takes effect; a newer release does not rewrite or automatically invalidate them. Unknown legacy listings remain blocked pending prospective revalidation. See the registry plan for the full approved rules.
+
+This section reconciles evidence-source approval, dataset-use rights, and internal operational activation as three distinct gates. The dated 2026-10-27 research notes below are retained as history, not current approval status.
+
 ## Candidate authoritative currency precision source — research checkpoint — 2026-10-27
 
 **Candidate for review, not yet approved for implementation:** ISO 4217 List One maintained by SIX Financial Information AG.
