@@ -762,3 +762,13 @@ The owner-approved role separation is now in force as a design contract (see `do
 The remaining Referral Tree design work is narrower and source-specific: define which exact source owner/participant may request a given unclaimed reward cancellation versus reversal; accepted reason/evidence categories; source eligibility and settlement timing conditions; whether the two terminal outcomes have distinct financial consequences; and how an approved decision is represented as immutable authorization evidence. The generic role separation does not itself answer those source predicates or permit a direct status update.
 
 **Updated sequence:** after P0-A evidence closure, complete full-chain trigger enumeration and regression tests; then bind the approved generic roles to the Referral Tree-specific requester/source relationship, reason/evidence and terminal-outcome contract. Only then design a forward-only database gate. Keep 0079 exact claim compensation and 0080 terminal immutability unchanged.
+
+### Referral reserve compensation — unified conservation and destination gate — 2026-11-09
+
+The reserve candidate now has a formal design boundary. A single gross reserve must conserve committed and pending reclassification, committed and pending compensation, and uncommitted capacity in one denomination/source identity. The 0123 pending amount is a subset of consumed reclassification, not an extra debit; the current 0123 projection is specific to reclassification-only settlement and cannot be extended by adding an isolated compensation ledger.
+
+Preserve the 0122 all-or-nothing settlement contract: exact component totals, full gross reserve reclassification, exact destination rows and complete readback. A compensation operation must not race a preparing settlement. After settlement commit, the reserve is fully reclassified and any correction belongs to the exact reward/surplus source family, not the reserve.
+
+**Blocking owner decision:** determine the approved financial destination and allocation reconciliation for a reduction of a held reserve (buyer commission refund, separate owner-controlled liability/exception, or another explicit destination). Also define source-specific requester eligibility, reason/evidence predicates and the consequences of `cancelled` versus `reversed`. The generic authorization policy does not decide these financial semantics.
+
+Until that decision is recorded, no reserve compensation schema/writer, 0122 commit-guard relaxation, 0029 status change, or money movement is permitted. See `COMMISSION-RESERVE-PARTIAL-REVERSAL-BOUNDARY-AUDIT.md` and `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static design review only; no tests or financial state changed.
