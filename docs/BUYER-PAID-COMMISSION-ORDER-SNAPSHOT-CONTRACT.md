@@ -140,3 +140,8 @@ The runtime snapshot validator previously checked rate, payer, arithmetic, split
 ## Idempotent retry snapshot revalidation — 2026-11-09
 
 The order-placement idempotency replay path now reloads the complete persisted buyer-paid snapshot and, when `commission_snapshot_required=1`, validates the original unit price, quantity, currency, gross, commission basis, policy/rate/payer/split versions, fee amounts, buyer payable total, and seller net before returning success. A malformed or inconsistent new snapshot fails closed; the retry does not recalculate a new fee or create another order. Legacy rows with `commission_snapshot_required=0` remain on their separate historical path and are not backfilled. Code commit: `d6ff69cc0d98c68f049af69a5a464b6483ee1595`. CircleCI `ci/circleci: verify` passed for that code commit and plan/documentation head `4330844abeb9c0c786ff1b43f8233e81d03a2f1b`. The newest documentation-only head is checked separately.
+
+
+## Order idempotency-key immutability — 2026-11-09
+
+A focused retry-identity review found that migration 0060 created a unique index for `orders.idempotency_key` but did not prevent later mutation. Replacing or clearing a committed order's key could make a retry with the original key appear to be a new request. Added migration `0183_order_idempotency_key_immutable.sql` to reject any change to the key, including NULL-to-value initialization after insertion. The regression fixture now starts with a non-NULL key and verifies replacement is rejected. This preserves legacy NULL keys without backfilling them. Code/migration commits: `62d37936ac424dc7bca420063ef224440d5d0b44`, `3f00b81d8710e59b3df3c3ae49965850282633e6`, `385fdc157c091b03d0ee85700d4b01d41a0af552`. Exact-head CI is pending.
