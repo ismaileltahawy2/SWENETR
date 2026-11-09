@@ -5648,3 +5648,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added migration-chain regression coverage with recursive triggers explicitly disabled. It attempts replacement through both a new ID reusing an existing path identity and a same-ID amount replacement, then asserts the original row remains unchanged.
 - [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
 - Scope: no compensation writer, reward status transition, payout, reserve release, hosted D1 migration, deployment, merge, or money movement.
+
+
+### Transaction Referral immutable route-evidence REPLACE guard — 2026-11-09
+
+- [x] Confirmed migration 0150's route-participant UPDATE/DELETE triggers did not by themselves block SQLite `INSERT OR REPLACE` with `recursive_triggers=OFF`.
+- [x] Added migration `0162_transaction_referral_route_participants_no_replace.sql`, with a source-family-specific guard for row ID, path identity, idempotency key, and reward/snapshot/hop/role identity.
+- [x] Added a migration-backed regression that disables recursive triggers, isolates the identity guard from source attribution, tests both new-ID/path-identity and same-ID replacement attempts, and verifies the original row remains unchanged.
+- [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
+- Scope: no route attribution change, compensation writer, reward status transition, payout, reserve release, hosted D1 migration, deployment, merge, or money movement.
