@@ -914,3 +914,14 @@ This closes the remaining identified test-coverage gap for the 0164 referral set
 Extended the migration-chain test for 0166 to exercise the previously inventory-only guards for stockout route order intents, legacy fulfilled-route evidence, legacy route-to-hop links, order route snapshots, ordered snapshot-hop children, order fulfillment evidence, and canonical-product identity audit events. Each fixture is inserted through its source-validation guard first; the test then isolates the corresponding no-replace guard and attempts a conflicting replacement with `recursive_triggers=OFF`. The original rows are checked afterward.
 
 Together with the existing replacement cases for referral codes, ancestry edges, legacy route rows, route chains/hops, and stockout notifications, this gives behavioral regression coverage across all 13 guards installed by 0166. The tests are authored and await exact-head CI; no local Bun execution is claimed.
+
+
+## FX valuation and owner-policy audit REPLACE hardening — 2026-11-09
+
+A broader append-only inventory found that immutable exchange-rate snapshots, currency-conversion records, gold-reference price snapshots/conversions, and owner-policy audit events were not protected against SQLite `INSERT OR REPLACE` with recursive triggers disabled. The mutable `owner_policy_settings` singleton was also replaceable or deletable outside its required audited UPDATE transition.
+
+Migration `0168_fx_and_owner_policy_ledgers_no_replace.sql` adds source-specific identity guards for all four FX tables and the owner-policy audit table, plus no-replace and no-delete protection for the owner-policy setting row. Natural identities match the actual table constraints: conversion reference plus snapshot identity; gold currency/effective-time/source; and owner-policy idempotency.
+
+Migration-chain tests now attempt FX and gold snapshot/conversion replacement, owner setting replacement/deletion, and owner audit ID/idempotency replacement while `recursive_triggers=OFF`. The currency-conversion test isolates the 0168 guard from migration 0022's separate duplicate-request guard. The owner-policy test isolates the audit identity guard from the independent stale-state validator. Tests are authored and await exact-head CI; no local Bun execution is claimed.
+
+The canonical-product creation writer's `INSERT OR IGNORE` compatibility adjustment is separate and remains covered by the 0167 regression. No FX conversion, policy setting change, settlement conversion, payout, hosted migration, deployment, merge, or money movement occurred.
