@@ -338,7 +338,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
 
   test("rejects a null source minor amount for both Referral and Association claims", () => {
     expect(() => insertClaim({ sourceAmountMinor: null })).toThrow(
-      /exact source minor amount and currency/,
+      /TAHAWY aggregation claim requires exact held source beneficiary/,
     );
 
     expect(() => insertClaim({
@@ -348,18 +348,18 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
       amountTahawy: "2500",
       account: "association-beneficiary",
       sourceAmountMinor: null,
-    })).toThrow(/exact source minor amount and currency/);
+    })).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
   });
 
   test("rejects a claim whose source minor amount differs from the referral reward", () => {
     expect(() => insertClaim({ sourceAmountMinor: "101" })).toThrow(
-      /exact source minor amount and currency/,
+      /TAHAWY aggregation claim requires exact held source beneficiary/,
     );
   });
 
   test("rejects a claim whose source currency differs from the referral reward", () => {
     expect(() => insertClaim({ sourceCurrency: "USD" })).toThrow(
-      /exact source minor amount and currency/,
+      /TAHAWY aggregation claim requires exact held source beneficiary/,
     );
   });
 
@@ -378,7 +378,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
         id: "claim-missing-source",
         sourceId: "missing-source",
       }),
-    ).toThrow(/exact source minor amount and currency/);
+    ).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
   });
 
   test("rejects a claim whose declared source family does not match the source row", () => {
@@ -391,7 +391,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
         amountTahawy: "2500",
         sourceAmountMinor: "200",
       }),
-    ).toThrow(/exact source minor amount and currency/);
+    ).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
   });
 
   test("accepts an Association claim only when merchant beneficiary, amount and currency match", () => {
@@ -425,7 +425,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
         account: "association-beneficiary",
         sourceAmountMinor: "201",
       }),
-    ).toThrow(/exact source minor amount and currency/);
+    ).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
   });
 
   test("rejects an Association claim whose source currency differs from its legacy pool row", () => {
@@ -439,7 +439,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
         sourceAmountMinor: "200",
         sourceCurrency: "USD",
       }),
-    ).toThrow(/exact source minor amount and currency/);
+    ).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
   });
 
   test("rejects an Association claim whose source order is not fulfilled", () => {
@@ -474,7 +474,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
         id: "claim-pending-source-state",
         sourceId: "referral-pending-state",
       }),
-    ).toThrow(/held source entitlement/);
+    ).toThrow(/TAHAWY aggregation claim requires exact held source beneficiary/);
   });
 
   test("rejects a claim against an already-reversed referral source", () => {
