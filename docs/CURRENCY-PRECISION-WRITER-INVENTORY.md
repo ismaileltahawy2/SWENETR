@@ -2958,3 +2958,16 @@ This scan is scoped to `src/lib/api/*.ts`; it does not claim there are no additi
 The owner-approved rule remains: prospective product changes affect new orders only; historical orders and descendants retain their original snapshot. A legacy product with unknown registry provenance must not create a new precision-dependent order until it is prospectively revalidated with trusted currency/release data.
 
 **Acceptance still open:** exhaustive repository-wide writer/read-model trace; authoritative registry source/release/licensing decision; full schema and populated legacy migration compatibility; stale-release CAS rejection; same-currency/same-exponent/different-release isolation; descendant inheritance; exact replay; complete SQLite migration-chain tests; separate Worker/local-D1 and hosted-D1 evidence. No schema, runtime, migration, product, order, reserve, reward, payout, or financial state changed in this audit.
+
+
+### Read-model follow-up — 2026-11-09
+
+The targeted UI trace found two additional presentation contracts that must be included in P0-A:
+
+- `src/routes/index.tsx` and `src/routes/dashboard.tsx` format product/order minor amounts by dividing by 100 and forcing at most two fraction digits. They do not receive or use a persisted product/order precision tuple. This is only correct for a two-digit currency and is incompatible with zero-, three-, or four-digit currencies.
+- `src/routes/developer.tsx` derives display digits from the current runtime `Intl.NumberFormat` metadata and divides by that exponent. It is better than a fixed /100 assumption, but it still does not use the historical release pinned to the source row; future runtime metadata changes could alter the rendering of historical ledger facts.
+- The storefront product type and dashboard product/order render paths currently carry amount and currency but not the source-time precision/release identity.
+
+**Read-model acceptance:** every monetary query must return the exact persisted precision/release tuple for its source row (or an explicit unknown legacy state); every formatter must consume that tuple rather than a hard-coded exponent or current runtime metadata. Unknown legacy precision must be displayed as an explicitly unverified/raw amount or otherwise safely labeled, never silently interpreted as EGP/2.
+
+No UI change or test was made; this is a read-only finding.
