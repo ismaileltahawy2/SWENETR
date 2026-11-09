@@ -279,6 +279,25 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       rule_version: "commission-split-v2-50-20-20-10",
     });
     expect(db.query(
+      "SELECT id,allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='legacy-referral-reserve'",
+    ).get()).toEqual({
+      id: "legacy-referral-reserve",
+      allocation_id: "legacy-reserve-allocation",
+      bucket_key: "referral",
+      amount_minor: 4,
+      reason: "held_for_review",
+      status: "reserved",
+    });
+    expect(db.query(
+      "SELECT reserve_id,gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='legacy-referral-reserve'",
+    ).get()).toEqual({
+      reserve_id: "legacy-referral-reserve",
+      gross_minor: 4,
+      consumed_minor: 0,
+      pending_minor: 0,
+    });
+
+    expect(db.query(
       "SELECT id,unit_price_minor,total_minor,currency,status FROM orders WHERE id='legacy-referral-order'",
     ).get()).toEqual({
       id: "legacy-referral-order",
