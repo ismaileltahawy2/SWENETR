@@ -205,3 +205,30 @@ The complete PR #72 changed-file list (93 paths) and returned patch text were sc
 - Documentation occurrences describe design vocabulary and are not executable consumers. The PR-wide scan does not establish absence of consumers outside the PR changed-file set or in external integrations.
 
 **Refactor disposition:** within the changed-file scope, a vocabulary-only rename of the pure helper and its unit test to `currencyDefinitionReleaseId` has no production callsite to migrate. However, the rename remains intentionally deferred: it should be performed together with an explicit helper contract that labels the ID as caller-provided provenance context, not registry validation. Keep both synthetic SQLite harnesses clearly identified as fixtures; do not silently convert their schemas into production migration specifications. No code or tests changed in this inventory pass; no Bun tests were run.
+
+
+## Referral Tree settlement lineage — focused writer and path-child trace — 2026-11-09
+
+A focused static trace of the current PR branch reviewed `referral-settlement-attribution.ts`, `referral-settlement-snapshot.ts`, `referral-settlement-plan.ts`, `referral-tree-path-contributions.ts`, `referral-settlement-writer.ts`, its SQL statement builder, and the SQLite writer tests.
+
+### Persisted entitlement graph
+
+- One aggregate `referral_tree_rewards` row is materialized per beneficiary and allocation. Its deterministic ID is derived from allocation plus beneficiary. The aggregate amount is the sum of its verified merchant-path contributions.
+- Each `referral_tree_reward_path_contributions` child stores settlement/allocation/order, aggregate reward ID, beneficiary, merchant path subject/key, child, depth, geometric weight numerator, amount/currency/rule, ordered ancestry edge/rule IDs, canonical path snapshot, deterministic path identity and idempotency key.
+- The materializer verifies that the beneficiary is the exact user at the declared depth in the immutable attribution snapshot, rejects duplicate deterministic path identities, and requires child contribution amounts to sum exactly to each aggregate reward.
+- Customer ancestry is explicitly excluded from the current attribution resolver and migration 0153 rejects customer-path entitlement inserts. The current path-child contract is merchant-only; do not carry older customer-path assumptions into reversal design.
+- The settlement writer writes the aggregate reward, all path children, reserve reclassification destinations, transaction-referral rewards/route-role evidence, surplus entries, settlement header and audit event as one batch. It does not pay beneficiaries: rewards remain `held`, and payout-state transitions remain blocked.
+
+### Existing settlement readback boundary
+
+The writer's `exactReadback` compares the exact expected row sets and selected columns for reclassifications, aggregate rewards, path children, transaction rewards, route-role evidence and surplus. It also checks the committed header/audit, original reserve gross/consumed/pending values, aggregate accounted amount against the referral share, and equality between total path-child amount and aggregate tree-reward amount. This is meaningful settlement evidence, but it is not a reversal protocol and does not authorize later mutation of any of those rows.
+
+### Reversal contract that follows from this graph
+
+A future Referral Tree compensation request must identify one exact aggregate reward and bind its complete immutable path-child set as ancestry evidence. It must not treat each path child as an independently payable or independently reversible reward. Any compensation must additionally resolve whether the reward has a TAHAWY aggregation claim, and if so reconcile the existing 0072 append-only claim and 0079 full-reversal transition guard without weakening either. It must account for the source allocation's referral-reserve reclassification and its exact destination rows so an already-consumed reserve or held reward is not compensated twice. The generic partial-reversal helper does not currently prove any of these joins.
+
+### Authorization distinction
+
+The current settlement writer authorizes the settlement request using merchant role and exact ownership of the fulfilled order. Its audit actor is therefore a settlement initiator, not evidence of permission to cancel/reverse a beneficiary's reward. Future reversal authorization must be evaluated against the exact reward beneficiary, source transaction association, owner/delegated approver decision, accounting executor and independent auditor, with identities/capabilities resolved server-side. Do not reuse the settlement actor check as a reversal permission.
+
+**Evidence level:** static source and migration review only. The existing SQLite writer tests are present in the repository, but they were not executed in this pass. This review does not prove hosted D1 concurrency, reversal behavior, production currency-release provenance, or a permitted Referral Tree terminal transition. No code, migration, status, payout or financial state changed.
