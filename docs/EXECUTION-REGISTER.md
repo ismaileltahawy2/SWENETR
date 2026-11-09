@@ -5313,3 +5313,13 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Corrected the comment to state the actual current boundary: this helper returns the merchant-listed request subtotal and immutable commission basis only; it does not quote or collect the separate commission, and the request-only flow remains unpaid. The returned `payableTotalMinor` is therefore the merchant-listed subtotal in this prototype, not a final post-commission payable total.
 - Executable behavior, field names, order snapshots, fee calculation, checkout, and payment collection were not changed. This is a comment-only source clarification; no test execution is claimed.
 - No schema, migration, financial writer, payout, refund, conversion, reserve release, money movement, merge, or deployment.
+
+
+### Owner-approved Association zero-minor / positive-TAHAWY policy — 2026-11-09
+
+- Owner approved that a positive Association TAHAWY entitlement may exist when the corresponding per-merchant live-currency share rounds to zero minor units.
+- This is conditional on a distinct auditable pairing/claim model. Do not fabricate a zero-valued minor-unit reward row, silently drop or redirect the TAHAWY entitlement, or cross-net the two denomination pools.
+- Required design invariants: exact separate conservation for live currency and TAHAWY; immutable allocation/order/product/beneficiary/eligibility/policy/denomination provenance; a durable pairing identity resolvable without a positive minor reward; claim resolution against that identity and exact held TAHAWY source; fail-closed fulfillment/readback on incomplete beneficiary sets, zero-row conditional inserts or either pool's conservation mismatch; denomination-specific remainder/surplus handling.
+- Updated `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md` with the owner decision and implementation boundary. This closes the business outcome decision only; it does not approve schema, migration, source writer, claim writer, payout, conversion, reserve release, refund or money movement.
+- Next: design the smallest forward-only pairing identity and atomic fulfillment/claim readback contract; then add migration-tail, small-pool, eligibility-race, duplicate/replay, rollback and incomplete-projection tests. Preserve existing Association guards and keep generic partial reversal blocked pending paired compensation design.
+- Documentation-only in this checkpoint. No executable code, schema, migration, tests, financial records or money movement changed; no Bun execution or hosted D1 evidence is claimed.
