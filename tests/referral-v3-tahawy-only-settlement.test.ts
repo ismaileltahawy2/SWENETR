@@ -51,7 +51,7 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
     );
     CREATE TABLE commission_referral_v3_settlement_lines(
       id TEXT PRIMARY KEY,settlement_id TEXT,recipient_id TEXT,disposition TEXT,
-      subpath TEXT,amount_tahawy TEXT,amount_minor INTEGER,source_mechanism_tahawy TEXT
+      subpath TEXT,amount_tahawy TEXT,amount_minor INTEGER,source_mechanism_minor TEXT,source_mechanism_tahawy TEXT
     );
   `);
   db.exec(migration("0072_tahawy_aggregation_book.sql"));
@@ -63,8 +63,9 @@ function cashlessDb(beforeCashlessMigration?: (db: Database) => void) {
   db.exec(migration("0177_referral_v3_tahawy_only_hold_ledger.sql"));
   db.exec(migration("0179_tahawy_claim_requires_independent_hold.sql"));
   db.exec(migration("0180_tahawy_only_referral_settlement_and_claims.sql"));
+  db.exec(migration("0184_tahawy_aggregation_compensation_return_ledger.sql"));
 
-  db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b')").run();
+  db.query("INSERT INTO users(id) VALUES ('recipient-a'),('recipient-b'),('owner-user')").run();
   db.query("INSERT INTO orders(id,status) VALUES ('order-a','fulfilled')").run();
   db.query(`
     INSERT INTO commission_allocations(
