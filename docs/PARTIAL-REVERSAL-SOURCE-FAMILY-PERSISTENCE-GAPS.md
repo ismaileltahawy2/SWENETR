@@ -458,3 +458,16 @@ A buyer refund is a separate path only when evidence and the applicable transact
 The record must bind exact reserve/allocation/order, amount and denomination, source-time currency precision/release provenance, reason/evidence, requester, owner/delegated approver, accounting executor, independent auditor, policy version, timestamps and immutable later-disposition linkage.
 
 This closes the destination-choice decision only. It does not authorize schema/writer, reserve status change, payout, refund execution, money movement, or weakening 0029/0122/0123. Preparing settlement must serialize against compensation; after commit, correct the exact reward/surplus destination rather than reopening the reserve. Source-specific requester eligibility, reason/evidence predicates, and cancelled-vs-reversed semantics remain unresolved. Implementation remains blocked by the unified conservation and technical gates in the boundary audit.
+
+
+## Referral reserve — exception-liability component conservation — 2026-11-09
+
+The owner-approved exception-liability destination must consume a specifically identified portion of one immutable referral component; it cannot sit outside the reserve/allocation conservation proof.
+
+The allocation's immutable referral share is split into referral_tree_share_minor and transaction_referral_share_minor. Any reserve reduction must name one exact component. For each component, the full immutable share must reconcile exactly across reward/surplus reclassification, committed or pending exception-liability compensation, and remaining uncommitted capacity. The two components together must continue to conserve the immutable gross referral reserve. If the affected component cannot be proven, fail closed; do not rewrite the allocation or invent a proportional split.
+
+Migration 0122 currently allows only reward and Budget Surplus destinations and requires full gross reserve plus exact component-share reclassification at settlement commit. Migration 0123's balance view counts only reclassification rows. The liability destination therefore requires a separately reviewed compatibility migration and revised readback that includes exact immutable liability destination rows in both component and aggregate conservation. Preserve the all-or-nothing accounting guarantee; do not relax the current commit guard before the replacement predicate proves every minor unit is accounted for exactly once. Keep committed and pending reclassification and compensation terms distinct; pending is not subtracted twice.
+
+Before settlement preparation, a fully approved and evidenced compensation may reserve component capacity. During preparing, compensation and settlement must serialize on the same first-primary database transaction/session. After committed, correction belongs to the exact reward/surplus source family, not the reserve. The liability row itself does not authorize a reserve status transition or money movement.
+
+No schema/writer/migration is approved. Requester eligibility, reason/evidence taxonomy, and the distinct cancelled/reversed source outcomes remain unresolved. Preserve 0029/0122/0123 and existing terminal guards.
