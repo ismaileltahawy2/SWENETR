@@ -107,3 +107,15 @@ The migration must:
 - Exact head `d31b3353b0446e897e40f3fb0e7668a61ab18226`: CircleCI `ci/circleci: verify = success`, including full Bun tests, local D1 migration apply twice, Worker build and RPC integration harness.
 
 **Remaining gates:** test migration 0154 against a populated production-like copy, run D1 concurrency/rollback stress on the supported environment, reconcile legacy accepted orders without snapshots, and obtain approval before any production migration. No collection, payout, reserve release or historical restatement execution is enabled.
+
+
+## Economic and attribution snapshot immutability follow-up — 2026-11-09
+
+A focused review found that the original 0153 guard protected the newly added commission payer/rate/amount fields, while the order's underlying gross basis and currency were not all covered by that trigger. The earlier quantity/unit-price arithmetic guard and post-allocation attribution guard did not provide a complete insert-to-fulfillment immutability boundary for every new buyer-paid order.
+
+- Added migration `0182_buyer_paid_order_economic_snapshot_immutable.sql`.
+- For orders with `commission_snapshot_required=1`, the migration prevents updates to product, merchant, quantity, merchant unit price, merchant gross total, commission basis, currency, referral code, and canonical product identity.
+- The guard does not block order status transitions or ordinary non-financial customer/order workflow fields.
+- Legacy orders with `commission_snapshot_required=0` are deliberately outside this new trigger and remain subject to their separate manual-reconciliation controls.
+- Added `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` covering currency/basis mutation, coordinated gross/quantity/price mutation, product/merchant reassignment, referral attribution mutation, status transition, and foreign-key integrity.
+- Exact-head CI for the new migration/test commits is pending; do not treat the guard as verified until the branch head's configured CI completes.
