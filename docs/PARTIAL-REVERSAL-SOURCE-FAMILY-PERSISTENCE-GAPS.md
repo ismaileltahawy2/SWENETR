@@ -480,3 +480,12 @@ Migration 0005 constrains commission_reserves.status to reserved, released, or r
 The current settlement writer's merchant actor check requires the actor to own the fulfilled source order. This is settlement-specific authorization, not a reversal requester policy. Do not reuse it as proof that the order merchant alone, a referral beneficiary, or any other participant may request compensation. The source-specific mapping must identify the eligible requester for the exact referral component and preserve the owner-approved approver, accounting executor, and independent auditor separation.
 
 No source-specific requester eligibility or evidence taxonomy is approved by this static finding. Preserve 0005/0029 and do not add a cancelled reserve state or reversal writer.
+
+
+## Referral reserve — proposed reason/evidence dimensions — 2026-11-09
+
+A reduction request must not use cancelled/reversed as a substitute for its reason. Candidate reason codes for review are duplicate entitlement, incorrect referral attribution, eligibility failure discovered after hold, source transaction correction/cancellation, and administrative/data-integrity correction. Each needs source-specific evidence (immutable allocation/order/source IDs, attribution or eligibility snapshot, authoritative lifecycle evidence where relevant, affected component/beneficiary lineage, exact amount, case reference where applicable). This is a proposal only, not owner-approved reason policy.
+
+Keep three separate dimensions: (1) request lifecycle (including withdrawal before approval), (2) approval decision, and (3) source/compensation lifecycle. Cancelling an unapproved request must append a request event only and cannot change commission_reserves.status. Migration 0005 allows reserved/released/reversed; 0029 blocks a reversed reserve transition. Do not add cancelled to the reserve status enum.
+
+The request must bind to one exact reserve/allocation/order and one exact immutable component, with positive minor-unit amount, currency/source-time release provenance, authenticated requester, evidence references, and durable idempotency. Server resolves financial facts and authority; caller-supplied amount/beneficiary/role/source ownership/capability is not trusted. Exact requester eligibility remains unresolved and must not be inferred from the existing settlement merchant actor check.
