@@ -43,7 +43,7 @@ function createDatabase(options: { customerUserId?: string } = {}) {
   const migrations = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrations).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     const sql = readFileSync(join(migrations, file), "utf8");
-    if (sql.trim()) sqlite.exec(sql);
+    if (sql.replace(/--.*$/gm, "").trim()) sqlite.exec(sql);
   }
 
   sqlite.query(
