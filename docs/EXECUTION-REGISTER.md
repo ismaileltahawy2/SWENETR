@@ -4910,3 +4910,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Duplicate replay is rejected by the source/target uniqueness and idempotency constraints without adding rows.
 - [ ] Exact-head CircleCI result pending for commit `13688d71e65cfcbd97ea91124ab377f4c80d229e`; do not mark this regression passed until the check is green.
 - **Scope:** in-memory SQLite transaction test. It does not establish Cloudflare remote D1 concurrency/isolation or prove the live RPC race path.
+
+
+## P0 real Worker/D1 concurrent restatement preview RPC test — 2026-11-09
+
+- [x] Extended `scripts/test-http-rpc-security.mjs` to submit two simultaneous authenticated owner POST RPCs for the same second legacy 1% allocation in the disposable local Worker/D1 database.
+- [x] The integration assertion requires both responses to reconcile as balanced and the persisted state to converge to exactly one preview header and five components.
+- [ ] Exact-head CircleCI result pending for `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`; this is not yet a verified integration result.
+- **Scope:** built Worker + local Wrangler D1 only. No hosted/production D1 concurrency or payout behavior is inferred.
