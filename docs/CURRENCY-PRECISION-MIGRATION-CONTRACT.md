@@ -64,7 +64,7 @@ For child financial rows, copy the parent's tuple exactly. A child cannot choose
 | Sale | `orders` | Atomic copy of product tuple; allocated order snapshot immutable |
 | Commission | `commission_allocations` | Exact copy of order tuple; rate version and split version remain separate |
 | Association | `association_pool_rewards`, `association_reward_tahawy` | Exact copy of allocation tuple; eligibility/canonical product guards retained |
-| Reserves | `commission_reserves`, `commission_referral_reserve_balances` | Exact allocation tuple; reserve identity and terminal-state guards retained |
+| Reserves | `commission_reserves` (monetary base table); `commission_referral_reserve_balances` (derived SQL view) | Reserve amount inherits currency/precision through `allocation_id`; the view must project the same parent tuple without storing duplicate facts |
 | Surplus | `budget_surplus_entries`, `budget_surplus_tahawy_entries` | Exact allocation tuple; existing bucket caps/conservation retained |
 | Referral | `referral_tree_rewards`, `transaction_referral_rewards`, `referral_tree_reward_path_contributions` | Exact allocation tuple; beneficiary, ancestry, route, target and role evidence retained |
 | Referral settlement | `commission_referral_settlements`, `commission_reserve_reclassifications`, `commission_referral_settlement_audit_events` | Exact allocation tuple; source/destination conservation and audit-before-commit remain enforced |
@@ -501,3 +501,14 @@ The follow-up migration review confirms the existing protections that must be re
 - `0074` requires a TAHAWY claim's FX snapshot to match source currency, rate source and effective timestamp. It does not compare a currency-definition release because neither the FX snapshot nor claim currently stores one.
 
 These controls establish rate identity, arithmetic-rule identity, timestamp integrity, replay protection and settlement prohibition. They must not be mistaken for currency-definition provenance. The future additive tuple check must coexist with all of them and must extend the exact retry/claim equality rather than replace existing predicates.
+
+
+## 2026-11-09 — reserve balance view and settlement audit evidence classification
+
+A targeted migration cross-check corrects the propagation matrix's object types:
+
+- `commission_referral_reserve_balances` is a SQL **VIEW** created by migration `0123_referral_reserve_net_pool_conservation.sql`, not a base financial table. It derives gross/consumed/pending minor amounts from `commission_reserves` and `commission_reserve_reclassifications`. It must expose precision context by joining the exact `commission_allocations` parent; do not add independent stored precision facts to the view.
+- `commission_reserves` remains a base table with `amount_minor` and `allocation_id`, and no currency column. Its unit is inherited through the referenced allocation.
+- `commission_referral_settlement_audit_events` is a base append-only audit table created by migration `0143`, but it stores actor/action, settlement/allocation/order IDs and timestamp—not a monetary amount or currency. It needs immutable parent identity linkage, not synthetic money precision columns.
+
+This corrects the earlier matrix row without changing the underlying financial design. Static migration inspection only; no schema, view, writer, test, or financial state changed.
