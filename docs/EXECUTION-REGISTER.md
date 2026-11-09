@@ -4742,3 +4742,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed merchant dashboard still exposes a scalar fulfilled-sales sum across all currencies and renders it by dividing by 100; public product listing and storefront formatting also use a fixed 100-based conversion/two-digit cap. Current EGP-only product creation limits present exposure, but these paths must be changed in the coordinated provenance rollout before currency expansion.
 - Confirmed owner Budget Surplus minor totals group by currency/bucket without exponent/release, while TAHAWY amount strings remain exact and must not be SQLite-SUM cast. Confirmed TAHAWY status API still reads/groups only currency + exponent, so release-key separation must extend API response and read-model grouping as well as the helper.
 - Documentation-only source revalidation; no tests, UI/API/code/schema or financial state changed.
+
+
+### Local D1 and built-Worker currency provenance coverage boundary
+
+- Inspected `scripts/test-d1-local.sh`: it is test-only/local-only and validates migration ledger plus selected schema objects, but contains no currency-definition release assertions because the production tuple is not implemented.
+- Inspected `REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md`: its actual built-Worker RPC evidence covers stockout/order/fulfillment and idempotency flows, not currency provenance end-to-end.
+- Added the staged Worker/D1 acceptance suite to the currency writer inventory: product→order CAS/replay, allocation descendants, direct-SQL mismatch triggers, reserve-view derivation, TAHAWY/settlement only where production writers exist, FX/gold source-target tuple checks, legacy unknown preservation, and exact local-D1/CircleCI SHA evidence.
+- Clarified that helper tests, SQLite migration/writer tests, local D1 migration smoke tests and built-Worker HTTP/RPC tests are distinct evidence layers. No test was executed or changed; no database or financial state was mutated.
