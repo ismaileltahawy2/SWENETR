@@ -46,9 +46,9 @@ This decision supersedes the three-way undecided outcome in the initial draft. I
 
 ### 4.1 Destination contract
 
-- A cash-backed V3 source must return its cash reserve only to the exact original source entitlement ledger/account identified by immutable source and reserve references. It must not be sent to the beneficiary's live-currency wallet, the project share, merchant payable, or Budget Surplus.
-- The independent TAHAWY hold must be released only back to its exact originating TAHAWY source pool, preserving its original source-pool identity and amount. This is not a TAHAWY issuance, conversion, or wallet credit.
-- A cashless V3 source has no cash reserve. Its disposition may release only the exact independent TAHAWY hold back to its originating TAHAWY source pool; the workflow must never create or mutate a cash reserve for it.
+- A cash-backed V3 source must return only the exact reversed reward line's cash amount to the beneficiary's original cash-entitlement ledger, linked to the original reserve and settlement. It must not release the whole aggregate reserve for one line, and must not send the amount to a live-currency wallet, project share, merchant payable, or Budget Surplus.
+- The reversed reward line's exact TAHAWY amount must be returned only to its original vertical or horizontal TAHAWY source pool. Do not release the entire allocation-level hold for one line. This is not a TAHAWY issuance, conversion, or wallet credit.
+- A cashless V3 source has no cash reserve. Its disposition returns only the reversed line's exact TAHAWY amount to its originating mechanism pool; the workflow must never create or mutate a cash reserve for it.
 - The original claim and source-line identity remain permanently consumed for aggregation-claim uniqueness. The released backing is not automatically claimable again. Any future entitlement requires a separately approved new source identity and contract; this B decision does not create one.
 - Both destinations are source-specific, non-spendable accounting destinations. If the system cannot prove the exact original destination and reconcile the full amount, the case remains blocked. No fallback destination is inferred.
 
@@ -69,6 +69,20 @@ Exact state names are a schema-design task, but the workflow must distinguish at
 A disposition record must identify the source mechanism (cash-backed V3 or cashless V3), original claim and reversal, source line, reserve ID when present, hold ID, source destination ledger/pool IDs, exact amount/currency/precision, approval snapshot/hash, requester, approver, executor, idempotency key, and reconciliation result.
 
 The cash reserve and TAHAWY hold are separate instruments and must never be netted, cross-converted, or substituted for one another. For cash-backed lines, both original backing legs must reconcile independently. For cashless lines, only the TAHAWY leg exists.
+
+### 4.4 Critical granularity constraint from the existing schema
+
+The inspected V3 schema changes the meaning of “release backing” from a whole-reserve operation to a **source-line-level return**:
+
+- A cash-backed V3 settlement has one cash reserve for the combined vertical + horizontal source-pool amount. Its settlement lines are beneficiary-specific and each line carries its own amount_minor and amount_tahawy. One reversed claim must never release the entire settlement reserve.
+- The independent TAHAWY hold is allocation-level; its hold lines represent the full vertical or horizontal source pool. A claim/reversal refers to one beneficiary settlement line, not the entire hold line. One reversed claim must never release the entire mechanism pool.
+- Therefore B must create exact, partial return entries for the reversed source line only: the cash leg, when present, uses that line's amount_minor and original currency/precision; the TAHAWY leg uses that line's amount_tahawy and exact source mechanism. Cashless lines have no cash leg and must return no cash amount.
+- Other beneficiaries' active claims and unclaimed settlement lines remain backed. The reserve and hold remain historical evidence of the original aggregate reservation; their source facts must not be rewritten or deleted. The accounting projection must separately show returned, still-claimed, and still-unallocated amounts.
+- The existing reserve lock trigger is intentionally claim-existence-based, and the hold ledger has no released status. Do not weaken the trigger or mutate the immutable hold merely to make a return possible.
+
+**Required ledger design:** add a dedicated append-only V3 compensation case/return journal (or a formally equivalent extension after a full schema review). It must link each return leg to the exact claim, reversal, beneficiary reward line, settlement, reserve when present, hold/hold-line, and original destination. The cash return destination is the beneficiary's original cash-entitlement ledger, not a wallet. The TAHAWY return destination is the exact original vertical or horizontal source pool. This is a new auditable return posting, not a rewrite of the original claim, reserve, hold, or settlement line.
+
+The new journal must not be conflated with the existing aggregation claim/reversal book or generic commission reserve reclassification table. Before implementation, verify how the existing reserve-balance projection accounts for V3 settlement lines and define how each partial return reduces the remaining reserved amount without making any unrelated line spendable. If no compatible original cash-entitlement or TAHAWY source-pool ledger exists, create the destination ledger explicitly; do not pretend the enrollment/hold snapshot fields are mutable balances.
 
 ## 5. Acceptance tests required before implementation
 
