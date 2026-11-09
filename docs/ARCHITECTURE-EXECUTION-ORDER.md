@@ -655,3 +655,8 @@ The complete migration-tail inventory now covers all 99 SQL migrations from 0064
 A minimal isolated SQLite reproduction of the reviewed trigger definitions accepted an unclaimed `held → cancelled` transition, rejected a claimed `held → reversed` transition without its claim reversal, and rejected reopening the cancelled row. This proves the reviewed trigger interaction in isolation, **not** the full migration-bootstrap result. The production-shaped regression still must use the existing `createMigratedDatabase()` harness in `tests/commission-reserve-terminal-states.test.ts`, then enumerate `sqlite_master` triggers for `referral_tree_rewards` after every migration has run.
 
 Do not implement a blanket terminal-transition trigger until the source-family cancellation/reversal authorization and future reviewed-compensation path are specified. No production migration, writer, or test-suite result is claimed by this evidence refresh. The detailed scan and reproduction boundary are recorded in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
+
+
+### Exact-head CI evidence refresh — Referral Tree gate (2026-11-09)
+
+CircleCI `ci/circleci: verify` reports **success** for exact PR #72 head `45bb6e2cb534ad2784578cde3d87927da8d09884` (status timestamp `2026-11-09T02:03:34Z`). This validates the configured CI run for that SHA only. The complete-migration SQLite regression and live `sqlite_master` trigger inventory for Referral Tree are still outstanding; do not mark that gate complete. PR #72 remains Draft/open/unmerged.
