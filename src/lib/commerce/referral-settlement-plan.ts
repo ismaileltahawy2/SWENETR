@@ -246,7 +246,7 @@ export function buildReferralSettlementPlan(
     customerAccounted !== customerTreeShareMinor
     || merchantDistributedMinor + merchantDistributionRemainderMinor + merchantChainRemainderMinor
       !== merchantTreeShareMinor
-    || customerTreeShareMinor + merchantTreeShareMinor + sideRemainderMinor !== referralTreeShareMinor
+    || customerTreeShareMinor + merchantTreeShareMinor + unassignedTreeMinor + sideRemainderMinor !== referralTreeShareMinor
     || transactionAccounted !== transactionReferralShareMinor
     || treeBeneficiaryAggregateTotal !== customerRewardTotal + merchantDistributedMinor
     || !Number.isSafeInteger(treeBeneficiaryAggregateTotal)
