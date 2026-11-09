@@ -4934,3 +4934,12 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Requires exact readback of one preview header, five components, and balanced reconciliation after retry; duplicate persistence is rejected by the count assertion.
 - [x] Exact-head CircleCI `ci/circleci: verify` = **success** for `9225f95ed9db2491e61dd34f6caa60dad3631eae`: [workflow/job](https://app.circleci.com/workflow/f9eab0ea-2b16-4ec9-88cc-4d7f41f45b81/job/7dee012a-4530-474f-8dd7-a61175dfc198).
 - **Scope:** this simulates loss of the acknowledgement body after response headers, not a full transport disconnect before headers. Disposable local Worker/D1 only.
+
+
+## P0 Worker RPC pre-response abort retry — 2026-11-09
+
+- [x] Added a client-side abort immediately after dispatch and before awaiting Worker response headers.
+- [x] Retried the exact same owner request and asserted final durable state is exactly one preview header, five components, and balanced reconciliation.
+- [ ] Exact-head CircleCI result pending for `a561f7311e1c94a4837019c6d8c7281be9af708f`.
+- **Interpretation:** the first request's server-side outcome is intentionally treated as unknown; the retry must converge safely whether the aborted request reached the Worker or not. This does not claim the aborted request committed.
+- **Scope:** disposable local Worker/D1 only; no hosted or production writes.
