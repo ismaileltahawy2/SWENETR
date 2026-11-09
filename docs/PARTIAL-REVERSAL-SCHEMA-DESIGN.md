@@ -1009,3 +1009,19 @@ A fresh read of `scripts/test-http-rpc-security.mjs` (the `rpc_test_*` section, 
 The harness-only decimal arithmetic, direct-SQL rejection, lineage, local concurrency, and immutable-row scenarios are present in source. Do not duplicate those tests merely to restate them. The remaining implementation gate is to exercise the actual source-specific production writer and migration contract in a disposable integration harness once the precision-release and actor/authorization decisions are approved; separately prove hosted D1 behavior where an authorized deployment/test environment exists. Keep production TAHAWY partial compensation and all source terminal transitions disabled until the versioned legacy bridge, API exact-replay semantics, source-family lineage, and atomic transition tests exist.
 
 This section is a source-level coverage inventory, not a claim that these scenarios were run during this review. The exact-head CI status is tracked separately in `docs/EXECUTION-REGISTER.md`. No code, migration, production table, trigger, writer, claim, reversal, reserve, payout, or financial state was changed by this review.
+
+
+## 2026-11-09 — amount denomination boundary in the pure validator
+
+A focused comparison of `src/lib/commerce/partial-ledger-reversal.ts` with `tests/partial-ledger-reversal.test.ts` confirms that the validator deliberately keeps two independent precision dimensions:
+
+- `sourceMinorDigits` is the source currency's minor-unit exponent (0–4) and must match across the original earning and every reversal.
+- `amountScale` is the decimal scale of the canonical `amount` string. The helper requires all entries in one reversal family to use the same scale, but does not require that scale to equal `sourceMinorDigits`.
+
+That distinction is necessary for the existing TAHAWY test: a TAHAWY-native integer amount can have `sourceMinorDigits=2` while its own amount string has scale 0. Therefore it would be incorrect to “fix” the helper by globally forcing decimal scale to equal currency minor digits.
+
+**Remaining contract gap:** the input type has no explicit denomination/unit discriminator. A caller could supply a decimal major-currency amount, a minor-unit integer, or a TAHAWY-native integer under the same structural shape; the helper can prove canonical arithmetic and same-context equality, but cannot prove that the amount is expressed in the correct unit for its source family. This is not a demonstrated arithmetic defect in the current helper; it is a missing semantic contract at the generic API boundary.
+
+Before any production writer reuses this helper, the source-family contract must explicitly bind amount denomination (for example, `currency_major_decimal`, `currency_minor_integer`, `tahawy_integer`) to the exact source table and amount field. The writer must derive this discriminator from server-owned source metadata, never accept it as an unchecked client assertion, and include it in persisted reversal evidence, exact replay identity, and database guards. Currency exponent/release provenance remains separate from TAHAWY denomination and must be preserved even for TAHAWY-native integer amounts.
+
+No helper, test, schema, API, ledger or financial behavior was changed in this review. Static source/test inspection only; tests were not executed.
