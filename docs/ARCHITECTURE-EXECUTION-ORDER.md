@@ -781,3 +781,10 @@ The legacy TAHAWY aggregation book (0072) permits one immutable reversal that mu
 Migration 0156 blocks terminal reward inserts but does not block first terminal updates on existing unclaimed Referral Tree rewards. This is a known database guard gap, not permission to transition. Before a narrow guard is designed, define source-specific requester eligibility, reason/evidence, distinct `cancelled`/`reversed` consequences, and reserve/destination accounting. The current claim writer also lacks source-time currency release provenance, full-payload replay comparison and first-primary source/write/readback continuity; resolve P0-A lineage first.
 
 No blanket trigger, claim schema weakening, or production reversal writer is authorized. See `PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`. Static review only.
+
+
+### Association compensation — paired denomination pools — 2026-11-09
+
+Association's minor-unit pool (`association_pool_rewards` + Association reserve rows) and TAHAWY pool (`association_reward_tahawy` + Association TAHAWY surplus) are distinct conserved projections anchored to the same immutable allocation. 0032/0057 protect the minor-unit pool; 0159 protects the TAHAWY reward-plus-surplus pool using exact decimal-string arithmetic. A compensation protocol must pair both projections and reconcile any TAHAWY claim, exact claim reversal, reserves, both surplus ledgers and verified product/membership evidence atomically.
+
+Preserve 0038/0079/0157/0158/0159. The current TAHAWY claim reversal is exact-full only; do not use it for a partial reward correction. Association remains excluded from the generic partial-reversal writer until paired arithmetic, source-specific authorization, immutable evidence, replay and exact readback are designed. No implementation authorized.
