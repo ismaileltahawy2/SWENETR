@@ -743,3 +743,8 @@ The owner approved the superseded-release policy recorded in `CURRENCY-PRECISION
 ### P0-A execution gate refinement — product and order writer
 
 Exact `createProduct` source currently hardcodes EGP and exponent 2; no product edit handler is present. `placeOrder` CAS compares owner/price/currency/canonical identity/stock but not a precision-release tuple, and idempotent replay likewise lacks it. Next implementation unit is therefore not a currency UI: first design immutable release + release suspension evidence, then product tuple binding, then order tuple snapshot/CAS/replay under first-primary session, then descendants and read models. Keep release suspension separate from listing pause. Legacy unknown rows remain nullable/unknown and fail closed for new orders. No code or migrations authorized/executed.
+
+
+### P0-A release governance schema design dependency — 2026-11-09
+
+Before product/order tuple migration, specify immutable release and currency rows, purpose-scoped append-only governance events, active release pointer semantics, owner-only activation/suspension, and listing-pinned order eligibility. Keep `superseded` distinct from `suspended`; only effective suspension blocks new orders against a pinned release. All checks must be first-primary and part of the stock CAS/order batch. See `CURRENCY-PRECISION-REGISTRY-PLAN.md`. No implementation or activation yet.
