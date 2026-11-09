@@ -5305,3 +5305,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The final fulfillment guard checks the minor-unit Association conservation equation but not exact TAHAWY aggregate conservation or the paired beneficiary count. The Association claim query inner-joins each TAHAWY reward to a minor-unit reward by order/allocation/merchant/currency, so the three TAHAWY rows in this deterministic path cannot be resolved by that claim query.
 - This is a code-path example, not evidence of a production orphan. Owner decision required: permit positive TAHAWY entitlements when the per-merchant minor-unit share rounds to zero, with an explicit pairing/claim model, or hold/reconcile the TAHAWY share under a separately approved rule. No behavior was selected or changed.
 - Documentation-only. No source, schema, migration, tests, financial data, payout, refund, or money movement changed. Static review only; no Bun execution or hosted D1 evidence.
+
+
+### Buyer-paid commission versus unpaid request subtotal wording — 2026-11-09
+
+- Static review found the opening comment in `src/lib/commerce/merchant-listed-price.ts` said “The customer pays the merchant-listed price,” which could be read as the final buyer obligation and conflict with the approved separate buyer-paid 2.5% commission.
+- Corrected the comment to state the actual current boundary: this helper returns the merchant-listed request subtotal and immutable commission basis only; it does not quote or collect the separate commission, and the request-only flow remains unpaid. The returned `payableTotalMinor` is therefore the merchant-listed subtotal in this prototype, not a final post-commission payable total.
+- Executable behavior, field names, order snapshots, fee calculation, checkout, and payment collection were not changed. This is a comment-only source clarification; no test execution is claimed.
+- No schema, migration, financial writer, payout, refund, conversion, reserve release, money movement, merge, or deployment.
