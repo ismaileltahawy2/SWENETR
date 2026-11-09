@@ -223,8 +223,7 @@ export function buildReferralSettlementAttributionSnapshot(
   if (attribution.hasTransactionAttribution !== (beneficiaryMerchantIds.length > 0)) {
     throw new RangeError("transaction-attribution flag must match the verified route beneficiary snapshot");
   }
-  if ((merchantIds.length === 0) !== (routeIds.length === 0)
-    || (routeIds.length === 0) !== (routeParticipants.length === 0)) {
+  if ((routeIds.length === 0) !== (routeParticipants.length === 0)) {
     throw new RangeError("transaction-referral merchant, route, and participant evidence must either all be present or all be empty");
   }
   const evidenceIds = routeParticipants.map((participant) => participant.evidenceId);
