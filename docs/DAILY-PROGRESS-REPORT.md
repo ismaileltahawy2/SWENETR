@@ -1450,3 +1450,14 @@ The enrichment path now rejects zero-value source prices and the API skips the C
 
 
 **Formatting precision hardening:** The secondary CBE formatter now keeps the amount in BigInt major/minor units and uses `Intl.NumberFormat.formatToParts` only for locale grouping, currency placement, decimal separator, and localized fractional digits. This avoids converting a large safe minor-unit integer to a floating-point major amount and accidentally losing the last minor units. A maximum-safe-integer regression verifies the exact USD `.91` fractional tail; the formatter tests also cover USD 2 digits, JPY 0 digits, and KWD 3 digits. Exact-head CircleCI passed on `f9ca80ac6fb1ca16701c695e0b93d2d5b7fabecd`: https://app.circleci.com/workflow/60e1b0be-9396-4daa-88ad-2856e1c653fc/job/5e01a815-3f94-4e42-a28e-34e0727c2084.
+
+
+## 2026-11-09 — CI branch coverage and recovery-plan checkpoint
+
+- Active branch: `fix/commission-reserve-terminal-states`.
+- CI configuration correction: the branch is included in GitHub Actions push triggers and the Cloudflare Worker build condition. The existing pull-request base-branch filter was preserved because it matches the PR target branch, while the Worker condition explicitly checks `github.head_ref` for source-branch builds.
+- Exact code/config commit `9728734d69acb8cb972d45a9670307ef215723b1`: CircleCI `ci/circleci: verify` = **success**. The configured job includes full Bun tests, local-only D1 migration smoke test, Worker build, server-transport/HTTP-RPC security checks, and production build. This is CI/local-emulator evidence, not hosted or production D1 acceptance.
+- Added design-only `docs/P0-MIGRATION-ROLLBACK-RECOVERY-REHEARSAL.md` and linked it from the architecture/execution records. Documentation commit: `f9f8e0f1fd5f24f31c742f34a31d3a88a9f820bd`; no CI result is claimed for that docs-only commit.
+- PR #72 remains Draft/open/unmerged and is based on `feat/automatic-referral-settlement-after-fulfillment-20261103`, not the active working branch. Its migrations 0153–0159 use numeric prefixes already occupied by different active-branch migrations. Do not merge or renumber; any selected change requires a reviewed port to new unique migration filenames and a populated-data compatibility plan.
+- Next: expand populated legacy fixtures for financially relevant table rebuilds and rehearse interrupted migration/forward repair on disposable local D1. No hosted/production export, restore, migration, merge, deployment, payout, or reserve release was performed.
+- Overall completion remains **Baseline pending audit**; no unmeasured hours or percentage added.
