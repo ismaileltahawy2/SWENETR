@@ -387,3 +387,19 @@ describe("TAHAWY Association floor remainder to Budget Surplus", () => {
       .toEqual({ amount_tahawy: "1" });
   });
 });
+
+describe("Association paired reversal gate", () => {
+  test("blocks a first TAHAWY reversal until paired minor-unit and TAHAWY controls exist", () => {
+    insertAssociationReward("400", "association-unpaired-reversal");
+
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-unpaired-reversal'",
+    ).run()).toThrow(
+      /Association TAHAWY reversal requires paired minor-unit and TAHAWY reconciliation controls/,
+    );
+
+    expect(db.query(
+      "SELECT status, amount_tahawy FROM association_reward_tahawy WHERE id = 'association-unpaired-reversal'",
+    ).get()).toEqual({ status: "held", amount_tahawy: "400" });
+  });
+});
