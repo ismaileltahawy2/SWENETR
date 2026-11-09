@@ -24,7 +24,7 @@ function createMigratedDatabase() {
     .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+  db.query("undefined")
     .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 1000, 10, 5, 4, 1);
 
   return db;
@@ -67,14 +67,14 @@ function createEligibleAssociationRewardDatabase() {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
       .run(saleOrderId, "association-eligible-product", "association-eligible-merchant", `Customer ${index}`, "0000000000", "Test Address", 1, 2000, 2000, "pending", "association-canonical-product");
     db.query("UPDATE orders SET status='accepted' WHERE id=?").run(saleOrderId);
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 20, 10, 8, 2);
+    db.query("undefined")
+      .run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`, "EGP", 2000, 50, 25, 20, 5, 250, "commission-rate-v2-250bp");
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
   }
   db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
   // Fulfillment is guarded by the ledger invariant, so seed its allocation first.
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 20, 10, 8, 2);
+    INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?)
   db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
 
   return db;
