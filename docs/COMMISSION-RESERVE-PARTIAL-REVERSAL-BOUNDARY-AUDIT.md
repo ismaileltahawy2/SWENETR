@@ -306,3 +306,41 @@ A targeted read of the effective reserve migrations confirms the current guard s
 - 0122/0123: referral-only reclassification and aggregate/component conservation operate on their own append-only destination ledger. 0122's current destination allow-list is reward or Budget Surplus; 0123's view has no exception-liability term.
 
 This means an exception-liability reservation cannot be made safe by adding only a new ledger table. The admission cap and the 0122 settlement commit proof must both account for it, while preserving 0016's immutable allocation cap and the current exact full-reserve settlement requirement. The future compatibility change must be forward-only, explicitly serialize reserve compensation with settlement preparation, and prove no historical row is reinterpreted. No trigger or migration was changed.
+
+## 2026-11-09 — settlement/exception-liability compatibility matrix
+
+### Existing settlement protocol (0122/0123)
+
+| Boundary | Existing enforcement | Exception-liability compatibility requirement |
+|---|---|---|
+| Settlement identity | One settlement per allocation, order, reserve; unique idempotency key | Preserve one immutable source tuple; request/decision identifiers must not be confused with settlement idempotency |
+| Preparing header | Insert requires fulfilled order, v2 allocation, exact full held referral reserve and component sum | Compensation reservation must bind the same exact reserve/allocation/order/component and serialize with settlement preparation |
+| Reclassification insert | Only while preparing; exact source/reserve, component cap, destination allow-list, unique destination identity, aggregate cap | Add a distinct liability destination only through forward migration; validate approved decision and exact component amount, not client-supplied facts |
+| Destination creation | Reward/surplus insert requires predeclared reclassification | Liability row must require a predeclared approved liability allocation; approval alone is not committed accounting |
+| Settlement commit | Both components and gross reserve must reconcile exactly; destination rows must match source/allocation/order/amount/currency/status; no unlinked financial descendants | Commit must include committed and pending liability reservations in the exact component conservation equation, without counting them twice |
+| Append-only facts | Reclassification immutable/no-delete; settlement header only permits preparing→committed and cannot be deleted | Keep request events, decisions, liability reservations and later dispositions append-only; cancellation/withdrawal must be evidence events, not reserve status edits |
+| Net reporting | 0123 consumed includes all reclassification rows; pending is the subset with destination not yet materialized; gross-consumed+pending reports gross less committed destinations | Extend pending recognition to the exact liability destination and distinguish reporting balance from admission capacity |
+| Capacity admission | Existing 0122 component/reserve sums cover reclassification rows, not a second liability-reservation family | A separate admission projection must subtract both committed and pending reclassification and liability reservations exactly once |
+
+### Additional source-level observations
+
+1. 0122's settlement header uniqueness prevents a second settlement for the same allocation/order/reserve, but the SQL uniqueness constraint does not provide API-level idempotent replay. The application contract must return the original committed result for an exact same-key/same-actor/same-payload retry and reject any changed payload; uniqueness errors alone are not replay semantics.
+2. 0122 requires the complete reserve to be reclassified across the two referral components before commit. The future exception path must therefore either be represented as a first-class component destination inside that same conservation equation, or be committed as a prior/serialized exact component reservation that the settlement writer recognizes. It must not silently reduce the immutable component shares or weaken the full-reserve equality.
+3. 0123's pending predicate currently recognizes only the three existing destination kinds (two reward tables and referral Budget Surplus). A liability destination requires a matching forward update to this view; otherwise its rows would remain classified as pending even after materialization. Conversely, admission capacity must still count pending liability rows as unavailable until their outcome is durably resolved.
+4. Existing reserve identity, amount and allocation-bucket guards remain authoritative. A future liability reservation must not mutate commission_reserves, change its status, or exceed the original referral allocation share.
+5. Local full-chain test fixture exists in commission-reserve-terminal-states.test.ts, but static reading is not execution evidence. CI exact-head status is a separate check, and neither local SQLite nor CI local-D1 emulation proves hosted Cloudflare D1 serialization/concurrency.
+
+### Required regression matrix before any schema/writer implementation
+
+- Same allocation: race settlement preparation against exact-component liability reservation; prove only one operation can consume/reserve each minor unit and final committed accounting equals the immutable component shares.
+- Both operation orders: liability reservation first then settlement; settlement preparation first then liability reservation. Verify deterministic serialization and no over-reservation.
+- Pending states: pending reward, pending surplus, pending liability, and mixed pending/committed destinations; verify reporting balance and admission capacity independently.
+- Destination mismatch: wrong reserve/allocation/order/component/amount/currency/precision-release/decision/idempotency must reject with unchanged source and destination rows.
+- Exact retry: same key and identical authenticated actor/action/source/payload returns the original result; same key with changed actor, component, amount, reason, evidence, or destination conflicts.
+- Lost acknowledgement: commit succeeds but response is lost; retry must read back and return the exact committed outcome, with no duplicate liability/reclassification/destination.
+- Abandoned request: requester withdrawal, denial, and approved-but-not-committed decision each have append-only events; no silent capacity release, timeout deletion, or reserve status mutation.
+- Settlement conservation: commit is rejected if any component is short, over, duplicated, pending-but-unresolved, or not backed by its exact destination; existing reward/surplus behavior remains unchanged for historical fixtures.
+- Full-chain migration: apply every numbered migration in order on a clean DB and a representative populated historical fixture; enumerate effective triggers from sqlite_master; assert no historical rows are rewritten.
+- Worker/hosted D1: authenticate actor server-side, execute atomic batch, test concurrent requests and commit-then-lost-ack against hosted D1 before release.
+
+**Disposition:** design/compatibility review only. No schema, trigger, migration, application writer, test, payout, reserve status, or money movement changed.
