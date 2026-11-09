@@ -3259,3 +3259,10 @@ The current `recordMyTahawyAggregationChoice` implementation was reread at code 
 
 **No code/schema change was made for this finding.** Blocking all current claims or changing their behavior is deferred until the source tuple migration and registry activation are designed as one reviewed, forward-only change. Existing claims remain immutable historical facts with their recorded digits explicitly understood as claim-time runtime observations, not verified source-time provenance.
 
+
+
+### Final-schema trigger inventory test coverage — 2026-11-09
+
+`tests/schema.test.ts` already applies all numbered migrations in lexical order to a clean in-memory SQLite database. It now additionally enumerates every final `sqlite_master` trigger and asserts unique trigger names, non-empty SQL/table metadata, and parseable timing/event/owning-table identity, including `UPDATE OF` events. This adds a structural inventory regression for the clean-install final schema.
+
+This test is not a populated historical upgrade, semantic proof of every trigger body, Worker/D1 parity test, or hosted concurrency test. `tests/migration-historical-backfill.test.ts` still stages populated fixtures at selected checkpoints (0005, 0064, 0071), not one populated legacy database through the complete migration tail. The full populated-tail preservation and final-trigger semantic audit remain open. No production schema or financial behavior changed; local Bun was not run.
