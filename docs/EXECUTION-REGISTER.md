@@ -4983,3 +4983,15 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] Closed the presence-only inventory gap in `scripts/test-d1-local.sh`: after applying the local migrations, the harness now extracts the complete ledger filename set and compares it against the complete checked-in migration filename set; stale/orphaned ledger entries and missing migrations fail the harness with a diff.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** for harness change `ca341d410dfd15e2723b9fc54ec30f1dfac4c069`: https://app.circleci.com/workflow/c958d0e6-fe01-46c2-951d-4110ee58c85b/job/ab60cc04-a373-43f0-819f-b5c4df01744e. The subsequent documentation-only head is checked separately.
 - **Safety boundary:** no migration file was renamed, reordered, edited, or applied to hosted/production D1. No restore, deployment, merge, payout, or money movement occurred.
+
+
+## Currency reference-source reconciliation — 2026-11-09
+
+- [x] Received and parsed the user-supplied SIX ISO 4217 List One XML artifact (`Pblshd=2026-09-17`; 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`). The digest is for the exact uploaded bytes, not a SIX-published checksum.
+- [x] Pinned the independent comparison source to Unicode CLDR 49 tag `release-49`. Compared all 178 distinct SIX currency codes: 150 ordinary-digit matches, 15 conflicts, and 13 SIX `N.A.` entries that are not comparable. The 15 conflicts are AFN, ALL, COP, HUF, IDR, IRR, IQD, KPW, LAK, LBP, MGA, MMK, SOS, SYP, YER. No automatic source override is approved.
+- [x] Added `scripts/compare-currency-precision.mjs`, `tests/currency-precision-source-comparison.test.ts`, and `bun run compare:currency-precision`. The CLI requires both exact source files and an explicit CLDR release/tag; it reports source digests, matching/disputed/non-comparable codes, fallback use, and cash metadata separately. Synthetic tests are included.
+- [x] Updated `docs/CURRENCY-REFERENCE-SOURCES-AND-LICENSING.md` with source provenance, full comparison counts, conflict list, and evidence boundaries.
+- [ ] **CI / automated execution pending:** latest code-and-test checkpoint before this register update was `6ab9c2702748533c0d1053b4db64fe00ecda71b5`; CircleCI `ci/circleci: verify` was observed as **pending**. The comparison CLI and new tests have not been executed locally in this session. Recheck the exact latest head after this register update.
+- [ ] Full code-status/history classification, legal review of SIX redistribution terms, and approval of any accounting source for the 15 disputed codes remain open.
+
+No currency registry activation, foreign-currency transaction support, migration, financial writer, historical rewrite, wallet/balance change, payout, or deployment was performed.
