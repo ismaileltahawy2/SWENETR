@@ -1,6 +1,6 @@
 # Buyer-Paid 2.50% Commission — Order Snapshot Contract
 
-**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. The previously checked branch head reported CircleCI success; a subsequent test-source audit corrected migration-file enumeration and added canonical-product mutation coverage. Exact-head CI for that correction is pending. Production D1 upgrade/concurrency and payment collection remain unverified.  
+**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. CircleCI `ci/circleci: verify` passed for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`. A subsequent audit added explicit coverage for the separately guarded authenticated customer identity link; that newest test commit is awaiting exact-head CI. Production D1 upgrade/concurrency and payment collection remain unverified.  
 **Scope:** Ordinary completed sales only. Auction policy remains separately gated.
 
 ## 1. Governing policy
@@ -118,9 +118,15 @@ A focused review found that the original 0153 guard protected the newly added co
 - The guard does not block order status transitions or ordinary non-financial customer/order workflow fields.
 - Legacy orders with `commission_snapshot_required=0` are deliberately outside this new trigger and remain subject to their separate manual-reconciliation controls.
 - Added `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` covering currency/basis mutation, coordinated gross/quantity/price mutation, product/merchant reassignment, referral attribution mutation, status transition, and foreign-key integrity.
-- Exact-head CI for the new migration/test commits is pending; do not treat the guard as verified until the branch head's configured CI completes.
+- The corrected migration enumeration and direct `canonical_product_id` mutation test passed CircleCI on `400938c4256eceb1c208197dee2b9093513d5b1a`; documentation head `cc355dd03665148c8d4077856e138cb41f833378` also passed.
+- Migration `0070_order_customer_account_link.sql` independently freezes `customer_user_id`. A follow-up regression now explicitly asserts that this authenticated customer attribution cannot be changed after order creation; exact-head CI for that additional assertion is pending.
 
 
 ## Test-harness correction — 2026-11-09
 
 A post-CI source audit found that the new regression test's migration filename regular expression was over-escaped, so it would not enumerate the SQL migration set. The test now uses the correct digit/SQL filename matcher and explicitly attempts to mutate `canonical_product_id`. The earlier CircleCI success is not treated as validation of this corrected test. CircleCI `ci/circleci: verify` reports success for corrected test commit `400938c4256eceb1c208197dee2b9093513d5b1a` and documentation head `cc355dd03665148c8d4077856e138cb41f833378`.
+
+
+## Authenticated customer identity immutability regression — 2026-11-09
+
+The order snapshot review confirmed that `customer_user_id` is guarded separately by migration `0070_order_customer_account_link.sql`, rather than by migration 0182. Added a direct mutation assertion to `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` to ensure that the pre-existing identity trigger rejects changing a buyer's authenticated account link. The test is committed in `ab2a1b2affd327996e7c8470ab164221d64aa918`; exact-head CircleCI is pending.
