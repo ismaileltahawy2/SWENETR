@@ -5058,3 +5058,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Before preparing, a valid compensation may reserve exact component capacity; during preparing, compensation and settlement must serialize on one first-primary session; after committed, corrections target the exact reward/surplus destination, never reopen the reserve.
 - The liability ledger is segregated and not revenue, Budget Surplus, reward, or spendable balance. This refinement does not authorize reserve status changes, payout, refund execution, money movement, or weakening 0029/0122/0123.
 - Requester eligibility, reason/evidence taxonomy, and cancelled versus reversed semantics remain open. Static design review only; no tests executed and no schema/writer/migration changed.
+
+
+### Referral reserve lifecycle vocabulary and actor boundary — 2026-11-09
+
+- Migration 0005 constrains commission_reserves.status to reserved/released/reversed; there is no cancelled reserve status. A cancelled request must be represented in request/decision evidence, not by extending the reserve status enum. Preserve 0029's fail-closed reversed guard.
+- The current settlement writer requires an authenticated merchant actor whose ID matches the fulfilled source order's merchant_id. This authorizes the existing settlement operation only; it does not prove source-specific reversal requester eligibility or permit that actor to approve/execute/audit compensation.
+- Keep source-specific requester mapping unresolved until the exact component relationship is established. Preserve owner/delegate approval, accounting execution, independent audit, and incompatible-role separation.
+- Static review only; no schema, trigger, status, writer, test execution, or financial state changed.
