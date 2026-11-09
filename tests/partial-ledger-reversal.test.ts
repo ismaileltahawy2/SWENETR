@@ -20,6 +20,25 @@ describe("exact partial ledger reversal validation", () => {
     expect(result.remainingCoefficient).toBe(5000n);
   });
 
+  test("allows an exact full reversal and reports a zero remaining balance", () => {
+    const result = validatePartialLedgerReversal({
+      original,
+      priorReversals: [{ amount: "25.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" }],
+      candidate: { amount: "75.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
+    });
+
+    expect(result.cumulativeReversedCoefficient).toBe(result.originalCoefficient);
+    expect(result.remainingCoefficient).toBe(0n);
+  });
+
+  test("rejects any further partial reversal after the source has been fully reversed", () => {
+    expect(() => validatePartialLedgerReversal({
+      original,
+      priorReversals: [{ amount: "100.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" }],
+      candidate: { amount: "0.01", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionReleaseId: "egp-v1" },
+    })).toThrow(/already exceed/);
+  });
+
   test("rejects cumulative partial reversals above the original earning", () => {
     expect(() => validatePartialLedgerReversal({
       original,
