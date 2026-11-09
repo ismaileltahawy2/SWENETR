@@ -115,3 +115,83 @@ The current source model also remains blocked by missing source-time currency mi
 **Disposition strengthened:** referral reserve is the narrowest candidate for a disposable isolated prototype, but it is not yet a safe production source. The next design step is cross-ledger conservation and settlement compatibility, not a production table or writer. Preserve 0029, 0122 and 0123 fail-closed behavior.
 
 **Evidence level:** static comparison of 0005, 0014–0016, 0029, 0040, 0122–0123 and the synthetic SQLite prototype. No Bun tests were executed; no code, migration, source row, status, reserve, reward, payout or balance changed.
+
+
+## Unified reserve-consumption design — 2026-11-09 follow-up
+
+This section refines the cross-ledger blocker into a design contract. It is not an authorization to add schema, triggers, writers, or financial state transitions.
+
+### 1. One reserve, one mutually exclusive accounting lifecycle
+
+The referral reserve is a single immutable gross source amount, not an independently reusable balance in each ledger. Any future accounting must distinguish:
+
+- `G`: immutable gross reserve minor units.
+- `R_c`: committed reserve reclassification amounts whose exact destination rows exist.
+- `R_p`: pending/predeclared reserve reclassification amounts whose destination rows do not yet exist.
+- `V_c`: committed reserve compensation/reversal amounts, with a fully specified destination/accounting effect.
+- `V_p`: pending/authorized-but-not-yet-committed compensation amounts.
+- `U`: uncommitted, unreserved capacity.
+
+The conservation identity for an in-flight operation is:
+
+`G = R_c + R_p + V_c + V_p + U`
+
+Every term is measured in the same verified source denomination and exact integer minor units. Pending is a subset of the total reserved consumption, not an additional charge on top of it. A read model may expose `consumed`, `pending`, and `available`, but it must state whether consumed includes pending and must never subtract pending twice.
+
+For a simplified projection where `consumed` includes both committed and pending reclassifications, the existing 0123 convention is `available_to_destination = G - consumed + pending`; this returns gross minus committed destination rows. That convention is valid only for its present reclassification-only lifecycle. It cannot be copied unchanged once a second pending/committed compensation family exists.
+
+A future unified projection must expose separately and unambiguously:
+- committed reclassification;
+- pending reclassification;
+- committed compensation;
+- pending compensation;
+- remaining capacity.
+
+No query may infer these totals by summing unlike ledgers without exact source identity, currency code, minor digits, currency-definition release ID, and reserve ID matching.
+
+### 2. Operation ordering and settlement boundary
+
+The existing 0122 contract creates a preparing settlement, predeclares every destination reclassification, inserts held destination rows, then commits only when both component totals and total reclassification equal the full immutable reserve amount. This is a deliberate all-or-nothing settlement contract.
+
+Therefore two possible lifecycles must not be conflated:
+
+- **Before settlement:** a reserve-side compensation could only be considered while no settlement has begun, unless a separately reviewed protocol explicitly coordinates both. Its accounting destination and effect on the immutable allocation's referral-tree/transaction-referral component shares must be defined first.
+- **After settlement commit:** the reserve has been fully reclassified. A later correction is no longer a reserve reversal; it must target the authoritative reward/surplus destination family and reconcile the exact reclassification and all dependent evidence. The reserve cannot be reopened or reused.
+
+A preparing settlement and a compensation request must not race. Any future protocol must serialize both against the same first-primary database transaction/session and enforce one operation winner with database constraints, not only application prechecks.
+
+### 3. Existing 0122/0123 compatibility that must be preserved or deliberately migrated
+
+- 0122 reclassification insert caps the sum of all reclassification rows for a reserve at the gross reserve amount, and separately caps each component at the immutable allocation component share.
+- 0122 settlement commit requires exact full reserve reclassification, exact component totals, exact destination rows, and complete aggregate accounting. It must remain unchanged until a replacement settlement model proves all of those invariants with the compensation family included.
+- 0123's `consumed_minor` is the sum of all reclassification rows; `pending_minor` is the subset whose destination row is absent. Pending must not be added to consumed a second time.
+- 0123's reward/surplus insert guards allow only the exact predeclared destination identity and amount. Any revised model must retain this destination binding and must not create a free-standing compensation row that bypasses it.
+- 0123's shared referral-pool caps account for reward and surplus destinations. They must include compensation effects exactly once and preserve integer bounds.
+- 0029 continues to block unsupported reserve reversal status changes; 0014/0040 continue to protect terminal-state immutability.
+
+### 4. Source-family boundary
+
+A reserve compensation record cannot be treated as an independent cash refund or a negative reserve amount. The owner-approved general reversal policy defines role separation, but it does not decide the business destination of a removed referral-share amount.
+
+Before choosing a reserve-side compensation lifecycle, a source-specific financial decision is required on all of the following:
+1. Does an approved reduction of a held referral reserve return the amount to the buyer as a commission refund, remain as a distinct owner-controlled liability/exception, or move to another explicitly approved accounting destination?
+2. If the immutable allocation snapshot still allocates the original referral-tree and transaction-referral component shares, how is a reduced reserve reconciled without silently rewriting the allocation or fabricating reward/surplus entitlements?
+3. Is a reserve-side compensation permitted only before any settlement enters `preparing`, and must all post-commit corrections target the exact reward/surplus destination instead?
+4. What source-specific reason/evidence predicates distinguish `cancelled` from `reversed`, and which associated participant may request the exact reserve correction?
+
+Until these are decided, a technically conserved amount could still be sent to the wrong financial destination. Do not infer buyer refunds, owner surplus, reward clawbacks, or receivables from the generic authorization policy.
+
+### 5. Technical gates after the source-specific financial decision
+
+Only after the destination and lifecycle are approved should the design proceed to:
+- immutable currency minor digits and `currency_definition_release_id` inherited from the allocation;
+- a single append-only compensation request/decision/execution evidence chain;
+- server-derived requester, approver, accounting executor and auditor capabilities, with incompatible-role separation;
+- exact full-payload idempotency and original-outcome replay;
+- one atomic primary-session operation spanning reserve/reclassification/compensation/destination/audit;
+- database-enforced exclusion between preparing settlement and reserve compensation;
+- exact post-commit readback including all committed and pending terms;
+- lost-ack replay and concurrent-operation evidence on hosted Worker/D1;
+- full migration-chain trigger inventory and regression tests for 0029/0122/0123 and terminal immutability.
+
+**Current decision:** design-only. The next blocker is a source-specific financial destination/lifecycle decision, not a missing SQL statement. No production writer/table/migration is approved.
