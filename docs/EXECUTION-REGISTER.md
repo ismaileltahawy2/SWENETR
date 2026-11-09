@@ -5186,3 +5186,11 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Kept the existing claim/reversal book, reserve reclassification path, reserve locks, and hold immutability separate until compatibility is proven.
 - [ ] Reconcile all V3 line totals and existing reserve accounting projection; confirm exact original cash-entitlement and TAHAWY-pool destination identities before schema/API work.
 - **Boundary:** design only; no code, migration, production D1, reserve/hold state, wallet, payout, or issuance changed.
+
+
+### V3 compensation — dual source-mechanism preservation (2026-11-09)
+
+- [x] Reviewed the V3 settlement-plan and persistence-payload contract: minor-unit and TAHAWY source mechanisms are recorded separately from effective mechanism, and source-pool totals are conserved independently.
+- [x] Required cash return routing by original source_mechanism_minor and TAHAWY return routing by original source_mechanism_tahawy; effective_mechanism is not a return destination.
+- [x] Added cross-mechanism transfer to the required acceptance matrix.
+- **Boundary:** read-only code review and documentation only; no runtime or financial behavior changed.
