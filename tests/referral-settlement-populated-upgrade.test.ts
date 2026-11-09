@@ -40,7 +40,7 @@ function seedPre0121Database(db: Database) {
        project_share_minor,referral_share_minor,association_pool_minor,
        referral_tree_share_minor,transaction_referral_share_minor,rule_version)
      VALUES ('upgrade-allocation','upgrade-order','commission:upgrade-order',
-       'EGP',100000,2500,1250,1000,250,500,500,'commission-split-v2-50-20-20-10')`,
+       'EGP',100000,1000,500,400,100,0,0,'commission-split-v1-50-40-10')`,
   ).run();
 
   db.query("UPDATE orders SET status='fulfilled' WHERE id='upgrade-order'").run();
