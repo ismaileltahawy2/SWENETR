@@ -1540,11 +1540,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Limitation: this is response-body acknowledgement loss after headers, not a disconnect before headers. Hosted/production D1 remains untested.
 
 
-### 2026-11-09 — Worker RPC abort-before-response retry
+### 2026-11-09 — Worker RPC full response loss before headers
 
-- Added a client abort immediately after dispatch and before awaiting response headers, then retried the identical request and required exactly one balanced five-component preview.
-- The first request's commit outcome remains unknown by design; the test validates safe convergence after retry, not proof that the aborted request committed.
-- Code commit: `a561f7311e1c94a4837019c6d8c7281be9af708f`; exact-head CircleCI pending.
+- Strengthened the earlier abort-before-response case with a local TCP proxy that forwards the request to the built Worker, waits for the complete upstream response (therefore the handler has completed), and destroys the downstream connection without forwarding response headers or body.
+- Retried the exact same owner request and required exactly one preview header, five components, and balanced reconciliation.
+- Code commit: `29a1ff00c38646872994a66333fac5ff298b6578`; exact-head CircleCI status not yet reported.
 - Disposable local Worker/D1 only. No hosted/production writes.
 
 
