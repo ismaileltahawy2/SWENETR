@@ -83,3 +83,24 @@ WHEN EXISTS (
      OR existing.idempotency_key=NEW.idempotency_key
 )
 BEGIN SELECT RAISE(ABORT, 'referral settlement audit identities cannot be replaced'); END;
+
+
+CREATE TRIGGER IF NOT EXISTS trg_referral_tree_rewards_no_replace
+BEFORE INSERT ON referral_tree_rewards
+WHEN EXISTS (
+  SELECT 1 FROM referral_tree_rewards existing
+  WHERE existing.id=NEW.id
+     OR (existing.allocation_id=NEW.allocation_id
+         AND existing.beneficiary_user_id=NEW.beneficiary_user_id)
+)
+BEGIN SELECT RAISE(ABORT, 'Referral Tree reward identities cannot be replaced'); END;
+
+CREATE TRIGGER IF NOT EXISTS trg_transaction_referral_rewards_no_replace
+BEFORE INSERT ON transaction_referral_rewards
+WHEN EXISTS (
+  SELECT 1 FROM transaction_referral_rewards existing
+  WHERE existing.id=NEW.id
+     OR (existing.allocation_id=NEW.allocation_id
+         AND existing.beneficiary_merchant_id=NEW.beneficiary_merchant_id)
+)
+BEGIN SELECT RAISE(ABORT, 'Transaction Referral reward identities cannot be replaced'); END;
