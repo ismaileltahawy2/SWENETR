@@ -5136,3 +5136,10 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 
 
 - **CI recheck correction (2026-11-09):** the earlier status query had transiently shown failure for docs-only commit `bce8dac26e31fe24591104d715ddcc546c1a3fea` and its descendant. A fresh GitHub combined-status query now reports `ci/circleci: verify = success` for `bce8dac`, `528221d34fdc31d56a3238d191a7dd45495f9885`, and all intervening commits `3541030`, `78bdb5d`, and `b3f9cbe`. The current branch head is `528221d34fdc31d56a3238d191a7dd45495f9885`; no CI failure remains outstanding for this sequence.
+
+
+### Cash-backed V3 competing idempotency-key RPC guard — 2026-11-09
+
+- [x] Extended the authenticated Worker/D1 integration scenario for the cash-backed `referral_v3_settlement_line` source: after a successful claim and same-key replay, a second request with a different idempotency key must be rejected.
+- [x] The existing assertions continue to verify that the claim leaves its referral reserve `reserved`, component accruals held, and Budget Surplus untouched.
+- [ ] CircleCI verification pending for code commit `e7ff9da8401ea08af045f31cae13f63fc6589bf7` and this register update. Test harness uses disposable local D1 only; no production balances, holds, or payouts changed.
