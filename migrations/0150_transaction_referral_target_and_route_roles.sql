@@ -5,6 +5,16 @@
 --
 -- SQLite/D1 cannot relax a NOT NULL column in place. Rebuild the table while
 -- preserving every historical scalar value exactly; no synthetic backfill.
+-- Temporarily remove cross-table triggers that reference the table being rebuilt.
+-- SQLite reparses all trigger SQL on DROP TABLE and otherwise rejects the rebuild.
+DROP TRIGGER IF EXISTS trg_referral_reserve_aggregate_share_cap_insert;
+DROP TRIGGER IF EXISTS trg_referral_reserve_aggregate_share_cap_update;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_aggregate_share_cap_insert;
+DROP TRIGGER IF EXISTS trg_referral_tree_reward_aggregate_share_cap_update;
+DROP TRIGGER IF EXISTS trg_budget_surplus_referral_cap;
+DROP TRIGGER IF EXISTS trg_commission_reserve_reclassification_valid_insert;
+DROP TRIGGER IF EXISTS trg_commission_referral_settlement_commit_guard;
+
 CREATE TABLE transaction_referral_rewards_nullable_target (
   id TEXT PRIMARY KEY,
   allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
@@ -454,3 +464,261 @@ AND (
   )
 )
 BEGIN SELECT RAISE(ABORT, 'transaction referral settlement requires the exact complete route-role evidence set for every aggregate reward'); END;
+
+-- Restore shared-pool and settlement guards after the reward table is rebuilt.
+CREATE TRIGGER trg_referral_reserve_aggregate_share_cap_insert
+BEFORE INSERT ON commission_reserves
+WHEN NEW.bucket_key='referral'
+ AND COALESCE((
+   SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
+   WHERE r.allocation_id=NEW.allocation_id
+ ),0)
+ + COALESCE((
+   SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
+   WHERE r.allocation_id=NEW.allocation_id
+ ),0)
+ + COALESCE((
+   SELECT SUM(cr.amount_minor) FROM commission_reserves cr
+   WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral'
+ ),0)
+ + COALESCE((
+   SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs
+   WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'
+ ),0)
+ + NEW.amount_minor
+ > COALESCE((
+   SELECT a.referral_share_minor FROM commission_allocations a
+   WHERE a.id=NEW.allocation_id
+ ),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_referral_reserve_aggregate_share_cap_update
+BEFORE UPDATE OF allocation_id, bucket_key, amount_minor ON commission_reserves
+WHEN NEW.bucket_key='referral'
+ AND COALESCE((
+   SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
+   WHERE r.allocation_id=NEW.allocation_id
+ ),0)
+ + COALESCE((
+   SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
+   WHERE r.allocation_id=NEW.allocation_id
+ ),0)
+ + COALESCE((
+   SELECT SUM(cr.amount_minor) FROM commission_reserves cr
+   WHERE cr.allocation_id=NEW.allocation_id AND cr.bucket_key='referral' AND cr.id<>OLD.id
+ ),0)
+ + COALESCE((
+   SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs
+   WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'
+ ),0)
+ + NEW.amount_minor
+ > COALESCE((
+   SELECT a.referral_share_minor FROM commission_allocations a
+   WHERE a.id=NEW.allocation_id
+ ),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_aggregate_share_cap_insert
+BEFORE INSERT ON referral_tree_rewards
+WHEN COALESCE((
+  SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+  FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+),0)
+ - COALESCE((
+   SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+   WHERE rc.allocation_id=NEW.allocation_id
+     AND rc.destination_kind='referral_tree_reward'
+     AND rc.destination_id=NEW.id
+     AND NOT EXISTS (SELECT 1 FROM referral_tree_rewards d WHERE d.id=rc.destination_id)
+ ),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_referral_tree_reward_aggregate_share_cap_update
+BEFORE UPDATE OF allocation_id,amount_minor ON referral_tree_rewards
+WHEN COALESCE((
+  SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+  FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id AND r.id<>OLD.id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share');
+END;
+
+CREATE TRIGGER trg_budget_surplus_referral_cap
+BEFORE INSERT ON budget_surplus_entries
+WHEN NEW.bucket_key='referral'
+ AND COALESCE((
+   SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+   FROM commission_referral_reserve_balances b WHERE b.allocation_id=NEW.allocation_id
+ ),0)
+ - COALESCE((
+   SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+   WHERE rc.allocation_id=NEW.allocation_id
+     AND rc.destination_kind='budget_surplus'
+     AND rc.destination_id=NEW.id
+     AND NOT EXISTS (SELECT 1 FROM budget_surplus_entries d WHERE d.id=rc.destination_id)
+ ),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r WHERE r.allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='referral'),0)
+ + NEW.amount_minor
+ > COALESCE((SELECT a.referral_share_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
+BEGIN
+  SELECT RAISE(ABORT, 'Budget Surplus referral amount exceeds unallocated referral share');
+END;
+
+CREATE TRIGGER trg_commission_reserve_reclassification_valid_insert
+BEFORE INSERT ON commission_reserve_reclassifications
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM commission_referral_settlements s
+  JOIN commission_allocations a ON a.id=s.allocation_id
+  JOIN commission_reserves r ON r.id=s.reserve_id
+  WHERE s.id=NEW.settlement_id
+    AND s.status='preparing'
+    AND s.allocation_id=NEW.allocation_id
+    AND s.reserve_id=NEW.reserve_id
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND a.currency=NEW.currency
+    AND r.allocation_id=NEW.allocation_id
+    AND r.bucket_key='referral'
+    AND r.status='reserved'
+    AND r.amount_minor=a.referral_share_minor
+    AND length(trim(NEW.idempotency_key))>0
+    AND typeof(NEW.amount_minor)='integer'
+    AND NEW.amount_minor>0
+    AND NEW.amount_minor<=9007199254740991
+    AND length(trim(NEW.destination_id))>0
+    AND (
+      (NEW.component_key='referral_tree' AND NEW.destination_kind IN ('referral_tree_reward','budget_surplus'))
+      OR (NEW.component_key='transaction_referral' AND NEW.destination_kind IN ('transaction_referral_reward','budget_surplus'))
+    )
+    AND COALESCE((
+      SELECT SUM(x.amount_minor) FROM commission_reserve_reclassifications x
+      WHERE x.reserve_id=NEW.reserve_id
+    ),0)+NEW.amount_minor<=r.amount_minor
+    AND COALESCE((
+      SELECT SUM(x.amount_minor) FROM commission_reserve_reclassifications x
+      WHERE x.allocation_id=NEW.allocation_id AND x.component_key=NEW.component_key
+    ),0)+NEW.amount_minor<=CASE NEW.component_key
+      WHEN 'referral_tree' THEN a.referral_tree_share_minor
+      WHEN 'transaction_referral' THEN a.transaction_referral_share_minor
+    END
+    AND NOT (
+      (NEW.destination_kind='referral_tree_reward' AND EXISTS (SELECT 1 FROM referral_tree_rewards d WHERE d.id=NEW.destination_id))
+      OR (NEW.destination_kind='transaction_referral_reward' AND EXISTS (SELECT 1 FROM transaction_referral_rewards d WHERE d.id=NEW.destination_id))
+      OR (NEW.destination_kind='budget_surplus' AND EXISTS (SELECT 1 FROM budget_surplus_entries d WHERE d.id=NEW.destination_id))
+    )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'referral reserve reclassification source, component cap, or destination identity is invalid');
+END;
+
+CREATE TRIGGER trg_commission_referral_settlement_commit_guard
+BEFORE UPDATE OF status ON commission_referral_settlements
+WHEN OLD.status='preparing' AND NEW.status='committed'
+ AND NOT EXISTS (
+  SELECT 1
+  FROM commission_allocations a
+  JOIN orders o ON o.id=a.order_id
+  JOIN commission_reserves r ON r.id=NEW.reserve_id
+  WHERE a.id=NEW.allocation_id
+    AND a.order_id=NEW.order_id
+    AND o.status='fulfilled'
+    AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND a.currency=NEW.currency
+    AND r.allocation_id=a.id
+    AND r.bucket_key='referral'
+    AND r.reason='held_for_review'
+    AND r.status='reserved'
+    AND r.amount_minor=a.referral_share_minor
+    AND COALESCE((
+      SELECT SUM(x.amount_minor) FROM commission_reserve_reclassifications x
+      WHERE x.settlement_id=NEW.id AND x.component_key='referral_tree'
+    ),0)=a.referral_tree_share_minor
+    AND COALESCE((
+      SELECT SUM(x.amount_minor) FROM commission_reserve_reclassifications x
+      WHERE x.settlement_id=NEW.id AND x.component_key='transaction_referral'
+    ),0)=a.transaction_referral_share_minor
+    AND COALESCE((
+      SELECT SUM(x.amount_minor) FROM commission_reserve_reclassifications x
+      WHERE x.settlement_id=NEW.id
+    ),0)=r.amount_minor
+    AND NOT EXISTS (
+      SELECT 1 FROM commission_reserve_reclassifications x
+      WHERE x.settlement_id=NEW.id AND (
+        (x.destination_kind='referral_tree_reward' AND NOT EXISTS (
+          SELECT 1 FROM referral_tree_rewards d
+          WHERE d.id=x.destination_id AND d.allocation_id=NEW.allocation_id
+            AND d.order_id=NEW.order_id AND d.amount_minor=x.amount_minor
+            AND d.currency=NEW.currency AND d.status='held'
+        ))
+        OR (x.destination_kind='transaction_referral_reward' AND NOT EXISTS (
+          SELECT 1 FROM transaction_referral_rewards d
+          WHERE d.id=x.destination_id AND d.allocation_id=NEW.allocation_id
+            AND d.order_id=NEW.order_id AND d.amount_minor=x.amount_minor
+            AND d.currency=NEW.currency AND d.status='held'
+        ))
+        OR (x.destination_kind='budget_surplus' AND NOT EXISTS (
+          SELECT 1 FROM budget_surplus_entries d
+          WHERE d.id=x.destination_id AND d.allocation_id=NEW.allocation_id
+            AND d.bucket_key='referral' AND d.currency=NEW.currency
+            AND d.reason IN ('no_referral_attribution','referral_minor_unit_remainder')
+            AND d.amount_minor=(
+              SELECT SUM(x2.amount_minor) FROM commission_reserve_reclassifications x2
+              WHERE x2.settlement_id=NEW.id AND x2.destination_kind='budget_surplus'
+                AND x2.destination_id=x.destination_id
+            )
+        ))
+      )
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM referral_tree_rewards d
+      WHERE d.allocation_id=NEW.allocation_id
+        AND NOT EXISTS (
+          SELECT 1 FROM commission_reserve_reclassifications x
+          WHERE x.settlement_id=NEW.id AND x.destination_kind='referral_tree_reward'
+            AND x.destination_id=d.id
+        )
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM transaction_referral_rewards d
+      WHERE d.allocation_id=NEW.allocation_id
+        AND NOT EXISTS (
+          SELECT 1 FROM commission_reserve_reclassifications x
+          WHERE x.settlement_id=NEW.id AND x.destination_kind='transaction_referral_reward'
+            AND x.destination_id=d.id
+        )
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM budget_surplus_entries d
+      WHERE d.allocation_id=NEW.allocation_id AND d.bucket_key='referral'
+        AND NOT EXISTS (
+          SELECT 1 FROM commission_reserve_reclassifications x
+          WHERE x.settlement_id=NEW.id AND x.destination_kind='budget_surplus'
+            AND x.destination_id=d.id
+        )
+    )
+    AND COALESCE((SELECT SUM(d.amount_minor) FROM referral_tree_rewards d WHERE d.allocation_id=NEW.allocation_id),0)
+      + COALESCE((SELECT SUM(d.amount_minor) FROM transaction_referral_rewards d WHERE d.allocation_id=NEW.allocation_id),0)
+      + COALESCE((SELECT SUM(d.amount_minor) FROM budget_surplus_entries d WHERE d.allocation_id=NEW.allocation_id AND d.bucket_key='referral'),0)
+      = a.referral_share_minor
+ )
+BEGIN
+  SELECT RAISE(ABORT, 'referral settlement requires complete conserved held destinations');
+END;
