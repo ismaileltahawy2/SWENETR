@@ -893,3 +893,10 @@ This closes a source-evidence replacement path; it does not create new referral 
 
 
 The 0166 inventory was extended to include `user_notifications` as route-linked audit evidence. Its immutable identity is now protected by notification ID and the recipient/route/kind natural key; the migration-backed test exercises replacement and checks the complete 13-trigger inventory.
+
+
+## Transaction Referral aggregate-row REPLACE regression closure — 2026-11-09
+
+The 0164 aggregate reward guard for `transaction_referral_rewards` was present, but its populated-row `INSERT OR REPLACE` regression had remained an explicit test gap. Added a migration-chain test that disables recursive triggers, isolates the aggregate no-replace trigger from the separately tested source/payout/route guards, then attempts both a new-ID collision on the allocation/beneficiary identity and a same-ID replacement. It asserts the original held reward and amount remain unchanged.
+
+This closes the previously recorded test-coverage gap for the Transaction Referral aggregate reward row. It does not change reward eligibility, route attribution, compensation, payout, or any financial state. The test is authored and awaits exact-head CI; no local Bun execution is claimed.
