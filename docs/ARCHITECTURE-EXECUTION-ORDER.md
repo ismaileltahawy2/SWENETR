@@ -325,7 +325,7 @@ Confirmed blockers at this checkpoint: no product/order release tuple, scalar me
 
 ## 2026-11-05 — Partial reversal contract integration gate
 
-Before persistence implementation, align the pure validator and durable schema: `currencyDefinitionVersion` is mandatory in the validator's original/candidate/prior reversal context, but current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare it. Existing tests already cover the same-currency/same-exponent/different-version mismatch at two prototype levels: `tests/partial-ledger-reversal.test.ts` rejects `EGP/2/egp-v2` against `EGP/2/egp-v1`, and `tests/partial-ledger-reversal-sqlite-prototype.test.ts` rejects the same mismatch in its synthetic SQLite schema. The exact-head full Bun CI suite has passed, so this prototype coverage is CI-verified; it is not a production database guard. The remaining gate is to persist and compare the source-time release ID in the actual claim/source schema and production writer before any partial reversal can be enabled. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
+Before persistence implementation, align the pure validator and durable schema: the pure validator's `currencyDefinitionReleaseId` is caller-supplied equality context only and does not validate registry membership; current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare the approved immutable release ID. Existing tests already cover the same-currency/same-exponent/different-version mismatch at two prototype levels: `tests/partial-ledger-reversal.test.ts` rejects `EGP/2/egp-v2` against `EGP/2/egp-v1`, and `tests/partial-ledger-reversal-sqlite-prototype.test.ts` rejects the same mismatch in its synthetic SQLite schema. The exact-head full Bun CI suite has passed, so this prototype coverage is CI-verified; it is not a production database guard. The remaining gate is to persist and compare the source-time release ID in the actual claim/source schema and production writer before any partial reversal can be enabled. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
 
 ## 2026-11-05 — Owner correction and immutable-ledger gate
 
@@ -694,7 +694,7 @@ The storefront and merchant dashboard currently divide minor amounts by 100 and 
 
 ### P0-A reversal-validator contract alignment — 2026-11-09
 
-The pure partial-reversal validator currently calls its provenance field `currencyDefinitionVersion`; the canonical persisted design vocabulary is `currency_definition_release_id`. Align the future API/persistence contract to the immutable release ID and do not create parallel version/release columns. The pure validator is not production provenance evidence.
+The pure partial-reversal validator now calls its provenance-context field `currencyDefinitionReleaseId`, aligned with the canonical persisted design vocabulary `currency_definition_release_id`. This is a vocabulary-only input field: it remains caller-supplied equality context and is not production provenance evidence or registry validation. Do not create parallel version/release columns.
 
 
 ### P0-A API, test, and implementation-gate reconciliation — 2026-11-09
