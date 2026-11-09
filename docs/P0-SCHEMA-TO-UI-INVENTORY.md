@@ -871,3 +871,10 @@ No immutable currency-definition registry/release table or production release se
 ### Remaining semantic review
 
 The triage narrows the schema work but does not close P0-A. Next review must inspect the exact trigger bodies and all writer/read-model parent-child joins for each amount-bearing descendant, including historical rebuilds and duplicate-prefix migration ordering. Then the approved source artifact/legal gate and owner-approved immutable release design must precede any coordinated source-time tuple propagation. Do not infer that the presence of `minor_digits` on FX/TAHAWY rows solves the missing product→order→allocation→descendant provenance. No runtime code, migration, financial state, payout, reserve release, deployment or merge changed in this pass.
+
+
+## 2026-11-09 — targeted shared-component monetary-consumer check
+
+A bounded exact-branch source read inspected these eight shared/media components: `public-page.tsx`, `asset-library.tsx`, `user-generations.tsx`, `generation-card.tsx`, `history-grid.tsx`, `media-card.tsx`, `generation-detail.tsx`, and `composer.tsx`. No commerce currency, minor-unit amount, commission, ledger, Budget Surplus, TAHAWY, or order-total fields/formatters were found in these files. Their inspected responsibilities are public/media presentation, generation history/details, asset selection, and prompt composition rather than the commerce financial read models.
+
+**Scope limitation:** this is an eight-file targeted component pass, not an exhaustive scan of every component, generated client, external consumer, or export surface. It does not change the existing conclusion that the three commerce routes (storefront, merchant dashboard, owner/developer dashboard) are the confirmed monetary presentation surfaces in the reviewed route set. No formatter, API, schema, migration, fixture, or financial behavior changed; no tests were run in this static review.
