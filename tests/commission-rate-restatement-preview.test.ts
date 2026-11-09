@@ -82,9 +82,9 @@ function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] =
       .run(allocationId, orderId, allocationId + "-key", "EGP", grossMinor, commissionMinor, projectShareMinor, referralShareMinor, associationPoolMinor);
   }
   const rateMigration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
-  db.transaction(() => db.exec(rateMigration))();
+  applyTestMigration(db, "0133_versioned_commission_rate_rebuild.sql", rateMigration);
   const previewMigration = readFileSync(join(migrationDir, "0134_commission_rate_restatement_preview.sql"), "utf8");
-  db.transaction(() => db.exec(previewMigration))();
+  applyTestMigration(db, "0134_commission_rate_restatement_preview.sql", previewMigration);
   applyMigrationFiles(postPreviewMigrations);
   return db;
 }
