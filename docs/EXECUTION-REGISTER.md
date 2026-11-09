@@ -5179,3 +5179,18 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Actual behavior: 0066 blocks payout states; 0079 blocks first transition to cancelled/reversed only for a claimed source without its exact compensation; 0080 blocks reopening after terminal; 0156 blocks terminal INSERT but adds no Referral Tree first-terminal UPDATE guard.
 - Consequently, an unclaimed held Referral Tree row is not protected by these migrations from its first cancelled/reversed transition. The prior test-gap note is corrected: do not write a test expecting rejection until the owner-approved source lifecycle policy and corresponding migration are decided.
 - Next technical step: characterization tests for current behavior, then a separately approved policy/migration gate. Static SQL review only; no Bun execution, no schema change, no financial mutation.
+
+
+### Referral Tree terminal-transition test intent reconciled — 2026-11-09
+
+- Read the complete relevant sections of `tests/tahawy-aggregation-context-integrity.test.ts` and `tests/tahawy-claim-source-context.integration.test.ts`.
+- Existing tests intentionally allow an unclaimed Referral Tree source to transition to `cancelled`; a claimed source can transition to `cancelled` only after an exact TAHAWY book reversal. Terminal reopening is rejected.
+- The suite does not equivalently characterize unclaimed `held → reversed`. The 0156 first-terminal update tests apply to Transaction Referral/component accrual, not Referral Tree.
+- Corrected interpretation: this is a source-policy boundary, not a blanket requirement to reject all unclaimed terminal transitions. Confirm whether unclaimed cancellation is an approved administrative action, and separately decide whether unclaimed reversal is permitted, with requester/actor/reason/evidence rules. Preserve the existing claimed-source compensation and terminal immutability behavior.
+- No code/test behavior changed; static review only. No Bun run, schema change, writer, source transition, payout or money movement.
+
+### Exact-head CI after documentation reconciliation — 2026-11-09
+
+- PR #72 exact head: `34da1cfae0120837bcab7132aa655ed05240a862`.
+- CircleCI `ci/circleci: verify`: **Pending** for this exact SHA at the latest check; do not infer the result from the preceding head.
+- PR remains Draft/open/unmerged. No merge, deploy, payout, reserve release, refund or money movement.
