@@ -20,7 +20,7 @@ function routeAttribution(): VerifiedReferralSettlementAttribution {
     merchantAncestries: ["merchant-a", "merchant-b", "merchant-c"].map((merchantId) => ({
       merchantId, rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
     })),
-    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
     routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
       { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-1", chainId: "chain-1", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", orderId: "order-route", allocationId: "allocation-route", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
@@ -41,7 +41,7 @@ test("materializes A source, B receiver+source, and C terminal receiver roles", 
     transactionReferralShareMinor: 12,
     verifiedCustomerRootToLeafUserIds: [],
     verifiedMerchantAncestries: [],
-    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
   });
   const rows = materializeTransactionReferralRouteRoles({
     settlementId: "settlement-route",
@@ -53,7 +53,6 @@ test("materializes A source, B receiver+source, and C terminal receiver roles", 
     aggregateRewardIds: new Map([
       ["merchant-a", "reward-a"],
       ["merchant-b", "reward-b"],
-      ["merchant-c", "reward-c"],
     ]),
   });
 
