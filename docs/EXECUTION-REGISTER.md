@@ -4642,3 +4642,12 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Confirmed gold price snapshots persist minor digits but omit the currency-definition release; gold conversion guards bind immutable source/target price snapshots and effective time, not release provenance.
 - Added the FX/gold propagation requirements and legacy-row constraints to `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`.
 - Classification: static schema/writer inspection and documentation only. No FX/gold behavior, migration, code, tests, financial state, registry activation, merge or deployment changed.
+
+
+## 2026-11-09 — FX/gold guard-chain refinement
+
+- Reconciled migrations `0020`–`0027`, `0052`, `0073`, and `0074` against the currency-definition provenance proposal.
+- Preserved the existing gold timestamp/identity guards, FX conversion idempotency and rule-version guards, canonical reference identity, settlement fail-closed trigger, and TAHAWY FX snapshot matching.
+- Clarified that these safeguards do not provide currency-definition release provenance; future tuple checks must be additive and included in retry/claim equality.
+- Updated `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md`.
+- Static migration inspection/documentation only; no migration or runtime code changed; no tests run in this subtask.
