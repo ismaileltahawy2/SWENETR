@@ -626,3 +626,23 @@ Current `app.manifest.json` provisions D1 only. The deploy path regenerates Wran
 Use the canonical tuple names `currency_minor_digits` and `currency_definition_release_id` throughout this execution order. Any earlier `currency_definition_version` wording is superseded as a field-name proposal; it must not become a second persisted column.
 
 The product row stores the merchant's current listing tuple and can be changed prospectively by an authorized product edit. The order captures the exact tuple under the stock/price compare-and-swap and is the immutable historical snapshot. Existing orders and descendants never follow later product edits. A legacy product with unknown provenance cannot create a new precision-dependent order until a reviewed prospective edit/revalidation supplies a verified tuple. This preserves the owner-approved prospective-only product edit decision and avoids an incompatible product immutability trigger.
+
+
+## 2026-11-09 — ordered security gate: Referral Tree first-terminal transitions
+
+**Dependency position:** Phase 2 schema/trigger integrity and Phase 4 commission-ledger safety. This is a documented security correction within the existing partial-reversal workstream; it does not reprioritize or bypass the active P0-A currency-provenance inventory.
+
+Static review of migrations 0064, 0066, 0079, 0080 and 0156 found that Referral Tree rewards are blocked from direct terminal insertion, and claimed sources retain the exact 0079 full-claim reversal requirement, but the reviewed migration set does not add a general guard against the first `held → cancelled/reversed` update when no TAHAWY claim exists. Transaction Referral and component accruals do have explicit first-terminal-transition update guards in 0156. Treat the Referral Tree path as a fail-closed security gap until the complete migrated schema proves otherwise.
+
+**Ordered work, after the active P0-A evidence closure and before any production partial-reversal writer:**
+
+1. Enumerate every trigger attached to `referral_tree_rewards` from a database created by applying the complete ordered migration set; do not rely on a partial migration-name inventory.
+2. Add focused SQLite regressions for both unclaimed transitions (`held → cancelled`, `held → reversed`) and assert rejection plus unchanged source row.
+3. Add claimed-source controls proving migration 0079 still requires one exact full reversal, rejects mismatched claim/reversal context, and does not silently accept a partial row as the legacy full reversal.
+4. Retain terminal immutability and historical-row compatibility tests; do not rewrite existing terminal history.
+5. Only after test evidence, specify the owner-approved source-family authorization/compensation policy and propose a forward-only trigger/writer design. Keep requester, approver, executor and auditor distinct; no role is inferred from the ordinary settlement or beneficiary-claim path.
+6. Require exact source/child-evidence conservation, immutable currency precision/release provenance, append-only compensation, idempotent replay, atomic Worker/D1 batch, exact first-primary readback and hosted D1 concurrency before production consideration.
+
+**Acceptance gate:** the focused SQLite tests and full exact-head CI pass; complete trigger inventory is attached; existing 0072/0079/0080/0156/0157 behavior remains intact. This gate does not authorize payout, reserve release, money movement, production deployment or merge.
+
+**Evidence status at entry:** static migration review only. No runtime SQL reproduction or test execution is claimed. The finding and test specification are recorded in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`; no production migration or writer has been added.
