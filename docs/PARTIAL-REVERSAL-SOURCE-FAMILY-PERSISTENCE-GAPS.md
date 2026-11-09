@@ -881,3 +881,12 @@ Review of migration 0164's broad financial-ledger guard inventory found two appe
 Migration `0165_tahawy_component_and_surplus_no_replace.sql` adds pre-insert conflict guards for row ID, idempotency key, and the respective natural identity (allocation/component; allocation/component/reason). A migration-chain regression disables recursive triggers, attempts replacement by both new and existing IDs for each table, and verifies the original exact amount and idempotency identity remain unchanged.
 
 This closes the two uncovered exact-TAHAWY REPLACE paths identified in the current inventory. It does not activate any TAHAWY issuance, surplus disposition, claim, payout, or compensation behavior. Tests await exact-head CI; no local Bun execution is claimed.
+
+
+## Referral ancestry and stockout-route evidence REPLACE hardening — 2026-11-09
+
+A follow-on inventory of the source evidence feeding both referral families found append-only tables whose existing UPDATE/DELETE guards did not independently block SQLite `INSERT OR REPLACE` with recursive triggers disabled. Migration `0166_referral_and_stockout_evidence_no_replace.sql` now protects referral codes, referral ancestry edges, legacy stockout routes/intents/fulfilled evidence, route chains/hops/legacy links, order route snapshots/snapshot hops/fulfillment evidence, and canonical-product identity audit events.
+
+The migration uses each table's actual uniqueness boundary (for example, route product/attempt, order/idempotency, chain/sequence, snapshot/order/hop, and fulfillment allocation/snapshot). A migration-chain regression explicitly disables recursive triggers and exercises replacement of referral code ownership, ancestry child identity, legacy route identity, route-chain identity, and route-hop identity; it also asserts the complete trigger inventory for the remaining route-evidence tables. The test is authored and awaits exact-head CI.
+
+This closes a source-evidence replacement path; it does not create new referral entitlements, alter route selection, or compensate a reward. No deployment, hosted migration, payout, or money movement occurred.
