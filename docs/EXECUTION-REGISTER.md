@@ -5024,5 +5024,5 @@ No currency registry activation, foreign-currency transaction support, migration
 
 - [x] Reviewed migration `0070_order_customer_account_link.sql`: `customer_user_id` has a separate immutable identity trigger, independent of the economic/merchant attribution trigger added in 0182.
 - [x] Added a direct regression assertion that attempts to change `customer_user_id` on a snapshot-required order and expects the migration-0070 immutable-identity rejection. Test commit: `ab2a1b2affd327996e7c8470ab164221d64aa918`.
-- [ ] Exact-head CircleCI for this additional assertion and the following documentation update is pending. Earlier CI success for `400938c` and `cc355dd` does not validate this new assertion.
+- [x] CircleCI `ci/circleci: verify` reports **success** for the assertion commit `ab2a1b2affd327996e7c8470ab164221d64aa918`. This validates the full configured test pipeline for the new assertion, not a production database operation.
 - **Boundary:** this is regression coverage for an existing guard; no schema or production database changes were made.
