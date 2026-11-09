@@ -597,3 +597,8 @@ CLDR may be pinned separately for localized display names/symbols and cash displ
 ### Owner-approved release supersession behavior — 2026-11-09
 
 The approved order-eligibility contract is listing-pinned, not globally active-release-only: an existing verified listing can continue creating orders with its stored release until explicitly suspended by an owner-controlled, evidenced decision. New product creation/prospective edits use the active release. Unknown legacy tuples cannot create new precision-dependent orders. Order and descendant historical tuples remain immutable. The suspension evidence schema and exact guard remain to be designed; approval does not authorize implementation of the product edit endpoint or automatic source refresh.
+
+
+### Listing-pinned release eligibility and first-primary order CAS — 2026-11-09
+
+The order writer contract is now explicit: load product `(currency, currency_minor_digits, currency_definition_release_id)` and release approval/suspension state on the same first-primary session; then include the exact tuple in the stock CAS predicate. A mismatch or effective suspension must fail before stock decrement/order/order-event insertion. Supersession is not suspension. Idempotent replay compares the stored order tuple and returns the original order only on exact request and tuple equality. Product creation uses an approved active release; prospective edit is separately authorized and affects future orders only. Existing listing status active/paused must not be overloaded as a release-suspension flag. Existing order snapshot trigger 0098 must retain its narrow commission-basis initialization exception. Additive nullable migration for legacy rows; no inferred backfill. No implementation/test run yet.
