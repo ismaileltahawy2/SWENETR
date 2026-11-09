@@ -738,3 +738,8 @@ A policy proposal was added to `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing v
 ### Owner-approved P0-A release lifecycle policy — 2026-11-09
 
 The owner approved the superseded-release policy recorded in `CURRENCY-PRECISION-REGISTRY-PLAN.md`: existing verified listings remain eligible against their pinned release after newer release activation; supersession is not a suspension; explicit owner-controlled suspension is required to stop new orders against that release; new products/prospective edits select the active release; unknown legacy provenance remains fail-closed; historical orders/descendants remain pinned. Implementation must carry the explicit suspension actor/reason/effective-time evidence and must not introduce a global active-release check that invalidates old listings.
+
+
+### P0-A execution gate refinement — product and order writer
+
+Exact `createProduct` source currently hardcodes EGP and exponent 2; no product edit handler is present. `placeOrder` CAS compares owner/price/currency/canonical identity/stock but not a precision-release tuple, and idempotent replay likewise lacks it. Next implementation unit is therefore not a currency UI: first design immutable release + release suspension evidence, then product tuple binding, then order tuple snapshot/CAS/replay under first-primary session, then descendants and read models. Keep release suspension separate from listing pause. Legacy unknown rows remain nullable/unknown and fail closed for new orders. No code or migrations authorized/executed.
