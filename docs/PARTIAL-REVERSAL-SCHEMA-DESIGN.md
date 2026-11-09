@@ -1326,3 +1326,32 @@ Migration 0143 records the actor user ID for the single `preparing` → `committ
 Before implementation, define whether a partial amount is denominated in the reward's minor-unit currency, TAHAWY, or both; how cumulative partials are capped against the aggregate reward; how any TAHAWY conversion is linked to the same immutable currency-definition release; and how the corresponding referral reserve reclassification and final terminal marker are represented without treating route-role evidence as money. The policy must also define who may initiate/approve compensation and whether a source/receiver merchant has any standing independent of being the aggregate reward beneficiary.
 
 No route-role rows, reward rows, reserve balances, or financial statuses were modified. This was a static source/migration review only.
+
+
+## Transaction Referral monetary source and reserve bridge — 2026-11-09
+
+A further review of the exact-branch settlement planner/writer and migration 0150 establishes the present amount-domain boundary.
+
+### The beneficiary reward is currently a minor-unit entitlement
+
+The settlement planner receives the aggregate transaction-referral share in integer minor units, distributes it equally across the distinct verified eligible merchants, and stores one `transaction_referral_rewards.amount_minor` row per beneficiary. The writer snapshots the order currency and commission rule version, creates one exact reserve reclassification to that reward, and inserts all rows in the same D1 batch as the held settlement and route-role evidence. The schema requires the reward currency/order/allocation to match, limits the aggregate to the transaction-referral component and overall referral reserve, and requires the matching held-reserve reclassification.
+
+This establishes the source candidate for a minor-unit partial compensation: the immutable aggregate reward row, identified by reward ID, allocation ID, beneficiary merchant ID, currency, and rule version. The source amount is the reward's original `amount_minor`, not the sum of route-role rows and not the entire transaction-referral pool. The current writer has no partial-reversal amount or cumulative compensation counter, so no partial amount can safely be accepted yet.
+
+### The reserve reclassification is a one-time held-destination bridge
+
+The original reclassification moves the exact reward amount from the referral reserve's held balance into an immutable reward destination as part of settlement commit. It is not itself a payment or a beneficiary payout. The writer verifies that the reserve remains in `reserved` state, gross equals the referral share, consumed equals that referral share, and pending is zero after the complete held settlement. This is the initial allocation/reclassification conservation proof; it is not a reverse-flow protocol.
+
+A future partial compensation cannot simply append another negative or positive reclassification against the original destination, mutate the old row, or mark the reward reversed after the first partial. It needs a new immutable compensation ledger and a defined destination for recovered value (for example, restore a specifically identified reserve balance or another approved destination), with exact before/after conservation and terminal handling only when cumulative compensation equals the full source amount. No such destination or reverse reserve operation is currently defined in the reviewed code.
+
+### TAHAWY has no beneficiary-level pair to this minor-unit reward
+
+The transaction-referral reward row stores `amount_minor` and currency only. The four `commission_component_accruals` rows are allocation-level TAHAWY component snapshots; they do not allocate the transaction-referral TAHAWY pool to the same merchant beneficiaries or to the minor-unit reward IDs. The route-role evidence also contains no TAHAWY amount. Therefore, the current schema does not prove a one-to-one or proportional pair between a beneficiary's transaction-referral minor-unit reward and any TAHAWY entitlement.
+
+Do not calculate a beneficiary TAHAWY reversal by applying the reward's minor-unit percentage to the component-level TAHAWY pool: equal merchant distribution, integer remainder, component-level rounding, and beneficiary identity are not captured as a paired immutable fact. If the product policy requires TAHAWY to follow each beneficiary reward, a separate immutable beneficiary-level TAHAWY allocation and deterministic pair identity must be designed first. If TAHAWY is not part of this source family's compensation, the policy must explicitly say so rather than infer it from the aggregate component accrual.
+
+### Source eligibility and terminal status
+
+The current Transaction Referral reward is created as `held`; the payout transition is blocked, and terminal `cancelled`/`reversed` states are immutable. Existing cancellation/reversal guards require exact compensating evidence from the older compensation contract; they do not implement cumulative partial compensation. A partial design must keep the source non-terminal while a positive remainder exists, prohibit over-compensation, and permit a single exact full-compensation terminal transition only when the cumulative amount equals the immutable source amount and all required destination, audit, and paired-domain proofs pass.
+
+No source row, reserve balance, reward status, TAHAWY amount, or financial destination was changed. Static review only; this section defines constraints, not an approved financial destination or production writer.
