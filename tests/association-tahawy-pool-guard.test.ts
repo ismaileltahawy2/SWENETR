@@ -431,6 +431,45 @@ describe("Association TAHAWY mixed-length decimal aggregation regression (migrat
     expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n)).toBe(1000n);
   });
 
+  test("accepts mixed-length rewards when the shorter accumulated sum precedes the longer operand", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    // IDs force the one-digit sum to be accumulated before the three-digit amount.
+    // This exercises bounds on the accumulated sum_text, not only on the incoming amount.
+    insertAssociationReward("1", "a-short-reward");
+    addSecondEligibleMerchant("merchant-short-first", "product-short-first", "short-first");
+    insertAssociationReward("999", "z-large-reward", "held", "merchant-short-first", "product-short-first");
+
+    const rows = db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id='association-allocation' ORDER BY id",
+    ).all() as Array<{ amount_tahawy: string }>;
+    expect(rows.map((row) => row.amount_tahawy)).toEqual(["1", "999"]);
+    expect(rows.reduce((sum, row) => sum + BigInt(row.amount_tahawy), 0n)).toBe(1000n);
+  });
+
+  test("rejects an over-cap mixed-length sum when the shorter accumulated sum precedes the longer operand", () => {
+    db.close();
+    resetDatabase("1000", true);
+
+    insertAssociationReward("1", "a-short-reward");
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'z-large-surplus', 'association-allocation', 'association', '1000',
+        'EGP', 'fractional_settlement_remainder', 'short-first-over-cap'
+      )
+    `).run();
+
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE id='a-short-reward'",
+    ).get()).toEqual({ amount_tahawy: "1" });
+    expect(db.query(
+      "SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='z-large-surplus'",
+    ).get()).toEqual({ amount_tahawy: "1000" });
+  });
+
   test("accepts a very large reward plus a one-digit amount without precision loss", () => {
     db.close();
     resetDatabase("10000000000000000000", true);
