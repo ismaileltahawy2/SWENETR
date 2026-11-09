@@ -15,6 +15,8 @@ DROP TRIGGER IF EXISTS trg_budget_surplus_referral_cap;
 DROP TRIGGER IF EXISTS trg_commission_reserve_reclassification_valid_insert;
 DROP TRIGGER IF EXISTS trg_commission_referral_settlement_commit_guard;
 
+DROP VIEW IF EXISTS commission_referral_reserve_balances;
+
 CREATE TABLE transaction_referral_rewards_nullable_target (
   id TEXT PRIMARY KEY,
   allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
@@ -464,6 +466,34 @@ AND (
   )
 )
 BEGIN SELECT RAISE(ABORT, 'transaction referral settlement requires the exact complete route-role evidence set for every aggregate reward'); END;
+
+-- Restore the reserve balance view before triggers that query it.
+CREATE VIEW commission_referral_reserve_balances AS
+SELECT
+  cr.id AS reserve_id,
+  cr.allocation_id,
+  cr.amount_minor AS gross_minor,
+  COALESCE((
+    SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+    WHERE rc.reserve_id=cr.id
+  ),0) AS consumed_minor,
+  COALESCE((
+    SELECT SUM(rc.amount_minor) FROM commission_reserve_reclassifications rc
+    WHERE rc.reserve_id=cr.id
+      AND NOT (
+        (rc.destination_kind='referral_tree_reward' AND EXISTS (
+          SELECT 1 FROM referral_tree_rewards d WHERE d.id=rc.destination_id
+        ))
+        OR (rc.destination_kind='transaction_referral_reward' AND EXISTS (
+          SELECT 1 FROM transaction_referral_rewards d WHERE d.id=rc.destination_id
+        ))
+        OR (rc.destination_kind='budget_surplus' AND EXISTS (
+          SELECT 1 FROM budget_surplus_entries d WHERE d.id=rc.destination_id
+        ))
+      )
+  ),0) AS pending_minor
+FROM commission_reserves cr
+WHERE cr.bucket_key='referral';
 
 -- Restore shared-pool and settlement guards after the reward table is rebuilt.
 CREATE TRIGGER trg_referral_reserve_aggregate_share_cap_insert
