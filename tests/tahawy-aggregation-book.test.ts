@@ -63,6 +63,7 @@ function seedReferralEntitlement(
   const allocationId = `aggregation-allocation-${sourceId}`;
   const productId = `aggregation-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+  db.query("UPDATE users SET role='merchant' WHERE id=?").run(row.account_user_id);
 
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
@@ -75,8 +76,8 @@ function seedReferralEntitlement(
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?)
-  `).run(orderId, productId, sourceCurrency, orderStatus);
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
+  `).run(orderId, productId, sourceCurrency);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -86,6 +87,7 @@ function seedReferralEntitlement(
     ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 2000, 2000,
       'commission-split-v2-50-20-20-10')
   `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
+  db.query("UPDATE orders SET status=? WHERE id=?").run(orderStatus, orderId);
 
   db.query(`
     INSERT INTO referral_tree_rewards (
