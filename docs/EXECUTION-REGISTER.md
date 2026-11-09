@@ -5265,3 +5265,10 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - It asserts the claim and reversal retain the exact TAHAWY amount, source minor amount, currency and recorded minor digits.
 - This tests the current persisted claim/reversal contract and source lifecycle only. It does not establish source-time currency-definition release provenance (which remains absent), authenticated financial reversal authority, API idempotent replay behavior, or payout/issuance permission.
 - No production financial writer, schema, payout, conversion, or money movement changed. Local Bun was not run. CircleCI exact-head verification passed for commit `891f68b5721c0a93a64dba670001b0f218058d86`; this is CI evidence for the configured workflow, not a separate local run or hosted D1 concurrency proof.
+
+## Association paired-reversal guard regression coverage — 2026-11-09
+
+- [x] Added a focused SQLite migration regression test for migration 0157: a first transition of an Association TAHAWY reward from `held` to `reversed` is rejected while paired minor-unit and TAHAWY reconciliation controls are absent.
+- [x] The test verifies the failed transition leaves both the original `held` status and exact TAHAWY amount unchanged.
+- [ ] This is a negative guard characterization only. It does not implement paired compensation, prove an authorized reversal workflow, or establish Worker/D1 behavior. Do not enable Association reversal or payout on this evidence.
+- [ ] Run the Bun suite in CI on the resulting head and inspect the exact-head status before marking this regression tested.
