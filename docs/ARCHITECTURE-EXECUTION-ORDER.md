@@ -924,4 +924,4 @@ Added a test-only fault injection to `scripts/test-http-rpc-security.mjs`: after
 
 ### 2026-11-09 — Cashless V3 TAHAWY hold/settlement immutable-fact coverage
 
-Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to attack all persisted source facts after the fixture reaches `held`/`committed`: hold header, hold lines, settlement header, and reward lines. Updates and deletes must fail under migrations 0177/0180, with foreign keys remaining valid. Test commit `c825957740ca1830b7fb0d82c037c4672df33a69`; exact-head CI pending. This is coverage only, not a settlement or payout change.
+Extended `tests/referral-v3-tahawy-only-settlement.test.ts` to attack all persisted source facts after the fixture reaches `held`/`committed`: hold header, hold lines, settlement header, and reward lines. Updates and deletes must fail under migrations 0177/0180, with foreign keys remaining valid. Test commit `c825957740ca1830b7fb0d82c037c4672df33a69`; CircleCI passed on exact branch head `ac4c2c310a97e82999af091071a2d76cac477132`. This is coverage only, not a settlement or payout change.
