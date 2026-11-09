@@ -121,7 +121,7 @@ For cash-backed sources, calculate the remaining reserved cash from the original
 For TAHAWY, calculate the remaining held amount separately for vertical and horizontal mechanisms: original hold-line amount less the sum of exact line-level TAHAWY returns for that mechanism. The hold row remains immutable historical evidence; its held status must not be misrepresented as the current net amount. Expose net held/returned totals through a separately defined projection.
 
 Before closing a case, enforce:
-- cash returns for a settlement do not exceed its original cash source pool;
+- cash returns per original source_mechanism_minor do not exceed that mechanism's original cash source pool;
 - TAHAWY returns per mechanism do not exceed that mechanism's original hold-line amount for source_mechanism_tahawy;
 - no source line/instrument has more than one return;
 - active claims and untouched lines remain fully backed;
@@ -144,11 +144,12 @@ If the complete existing V3 source-pool allocation and all other dispositions ca
 
 | Scenario | Required result |
 |---|---|
-| Cash-backed, line with both amounts positive | Return only that line's cash and TAHAWY amounts
+| Cash-backed, line with both amounts positive | Return only that line's cash and TAHAWY amounts |
 | Cash-backed, cash-only or TAHAWY-only source segment | Return only its positive instrument leg; omit the zero leg |
 | Cash-backed, another line still actively claimed | Other line remains fully backed; aggregate reserve is not released |
 | Cash-backed, multiple reversed lines | Each line returned once; totals remain within original source pools |
 | Cashless, one reversed line | Return only TAHAWY using source_mechanism; zero cash rows and no reserve creation/update |
+| Cross-mechanism transfer | Return cash by source_mechanism_minor and TAHAWY by source_mechanism_tahawy/source_mechanism, never by effective_mechanism |
 | Two claims in same mechanism | Return only the reversed line's amount; preserve other claim |
 | Same idempotency key, same payload | Same case and journal IDs |
 | Same key, changed payload | Reject |
