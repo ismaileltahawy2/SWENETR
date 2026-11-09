@@ -5129,3 +5129,7 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Extended the authenticated Worker/D1 RPC regression to attempt a second claim for the same cashless V3 source using a different idempotency key after the first claim succeeds.
 - [x] The endpoint must reject the competing claim; the existing source-level unique claim constraint remains the final database boundary.
 - [ ] Verification pending for code commit `b3f9cbe08f12daaeccdc8a626eec159cf9727f4d` and the following execution-register update. No production D1 or financial balances were touched.
+
+
+- [x] Extended the authenticated RPC test again: after an exact claim reversal, a **new** idempotency key also cannot reclaim the same source. This exercises the database's source-level uniqueness boundary independently of same-key replay behavior.
+- [ ] Verification pending for test commit `78bdb5dbe6edcef510f39cf7c5710b77773ce4e0` and this register update.
