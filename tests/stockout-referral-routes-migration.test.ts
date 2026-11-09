@@ -2471,6 +2471,7 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
       'trg_stockout_route_order_snapshot_hops_no_replace',
       'trg_stockout_route_order_fulfillment_evidence_no_replace',
       'trg_canonical_product_identity_events_no_replace',
+      'trg_stockout_notifications_no_replace',
     ]));
   } finally {
     db.close();
