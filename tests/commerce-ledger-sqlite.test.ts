@@ -65,6 +65,31 @@ function seedThreeFulfilledAssociationSales(
   }
 }
 
+function emptyReferralSettlementSnapshot(
+  allocationId: string,
+  orderId: string,
+  reserveId: string,
+  currency: string,
+) {
+  return JSON.stringify({
+    schemaVersion: 2,
+    allocationId,
+    orderId,
+    reserveId,
+    currency,
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId: null,
+    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    merchantAncestries: [],
+    transactionReferral: {
+      merchantIds: [],
+      beneficiaryMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+    },
+  });
+}
+
 test("SQLite migration guards reject fulfillment without a matching allocation", () => {
   const db = createMigratedDatabase();
   try {
@@ -1645,7 +1670,12 @@ test("v2 referral settlement cannot commit while its reserve is unreclassified",
         "reserve-settlement-gate",
         "settlement:incomplete",
         "EGP",
-        "{\"verified\":false}",
+        emptyReferralSettlementSnapshot(
+          "allocation-settlement-gate",
+          "order-1",
+          "reserve-settlement-gate",
+          "EGP",
+        ),
       );
 
     expect(() => db.query(`UPDATE commission_referral_settlements
@@ -1696,7 +1726,12 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
         "reserve-surplus-settlement",
         "settlement:surplus",
         "EGP",
-        "{\"source\":\"no_referral_attribution\"}",
+        emptyReferralSettlementSnapshot(
+          "allocation-surplus-settlement",
+          "order-1",
+          "reserve-surplus-settlement",
+          "EGP",
+        ),
       );
 
     db.query(`INSERT INTO commission_reserve_reclassifications
@@ -1731,7 +1766,20 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
     expect(() => db.query(`INSERT INTO commission_referral_settlements
       (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
       VALUES (?,?,?,?,?,?,?)`)
-      .run("settlement-surplus-retry", "allocation-surplus-settlement", "order-1", "reserve-surplus-settlement", "settlement:surplus", "EGP", "{\"source\":\"no_referral_attribution\"}"))
+      .run(
+        "settlement-surplus-retry",
+        "allocation-surplus-settlement",
+        "order-1",
+        "reserve-surplus-settlement",
+        "settlement:surplus",
+        "EGP",
+        emptyReferralSettlementSnapshot(
+          "allocation-surplus-settlement",
+          "order-1",
+          "reserve-surplus-settlement",
+          "EGP",
+        ),
+      ))
       .toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-surplus-settlement'").get())
       .toEqual({ count: 1 });
