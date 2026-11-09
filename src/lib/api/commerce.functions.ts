@@ -231,7 +231,7 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
   const db = requireDb().withSession("first-primary");
-  const actor = await currentUser();
+  const actor = await currentUser(db);
   const customerUserId = actor?.role === "customer" ? actor.id : null;
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
