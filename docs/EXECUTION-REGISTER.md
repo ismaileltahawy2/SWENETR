@@ -5639,3 +5639,12 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added migration-backed regression coverage for both terminal targets using the existing full ordered migration fixture; asserts source remains `held` and `PRAGMA foreign_key_check` is clean.
 - [ ] Await exact-head CircleCI verification; no local Bun execution is claimed.
 - Scope: no historical terminal row rewrite, no reserve/TAHAWY claim changes, no writer/payout/release, no hosted D1 migration, no merge or deploy.
+
+
+### Referral Tree immutable path-evidence REPLACE guard — 2026-11-09
+
+- [x] Verified SQLite's default `recursive_triggers=OFF` behavior: `INSERT OR REPLACE` can replace a conflicting row without firing its delete trigger; the existing path-contribution UPDATE/DELETE guards were not sufficient proof against this form.
+- [x] Added migration `0161_referral_tree_path_contributions_no_replace.sql` to reject reused row IDs, path identities, idempotency keys, and allocation/beneficiary/path-kind/subject identities in a `BEFORE INSERT` guard.
+- [x] Added migration-chain regression coverage with recursive triggers explicitly disabled. It attempts replacement through both a new ID reusing an existing path identity and a same-ID amount replacement, then asserts the original row remains unchanged.
+- [ ] Await exact-head CircleCI verification. Tests have not been run locally; no Bun execution is claimed.
+- Scope: no compensation writer, reward status transition, payout, reserve release, hosted D1 migration, deployment, merge, or money movement.
