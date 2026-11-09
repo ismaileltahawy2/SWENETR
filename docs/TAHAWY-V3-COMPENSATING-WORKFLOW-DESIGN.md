@@ -38,30 +38,57 @@ A future reviewed workflow may use the following stages, with exact state names 
 5. **Reconciliation:** verify before/after totals, source-to-reserve/hold linkage, no duplicate claim, no wallet/payout side effect, and balanced accounting entries.
 6. **Closure:** record executor, approver, timestamps, reason, evidence, result, and immutable audit correlation IDs. Failed or interrupted attempts remain visible and retry safely.
 
-## 4. Required design decision before schema or code
+## 4. Owner decision — B approved (2026-11-09)
 
-The owner must decide the business outcome after a claim is reversed. Candidate outcomes are not interchangeable:
+**Decision:** release the backing to its original entitlement destination after a verified compensating reversal, without reopening the original source for another TAHAWY aggregation claim.
 
-- **A. Keep the source permanently consumed/locked:** safest default; reversal corrects the route-choice book only. No reserve/hold release and no second claim.
-- **B. Release backing without reopening the source:** requires a clearly defined destination ledger/account for the released cash reserve and TAHAWY hold, with conservation and beneficiary rules. This must not be silently sent to Budget Surplus or a live wallet.
-- **C. Create a new successor entitlement:** only if the business policy permits a new claim after a fully reviewed disposition. It must have a new immutable source identity and explicit lineage to the old source; never delete or recycle the old claim/source identity.
+This decision supersedes the three-way undecided outcome in the initial draft. It authorizes design and test preparation only. It does not authorize a live balance movement, payout, wallet credit, TAHAWY issuance, or production operation.
 
-No option is selected by this document. Do not implement one by inference.
+### 4.1 Destination contract
+
+- A cash-backed V3 source must return its cash reserve only to the exact original source entitlement ledger/account identified by immutable source and reserve references. It must not be sent to the beneficiary's live-currency wallet, the project share, merchant payable, or Budget Surplus.
+- The independent TAHAWY hold must be released only back to its exact originating TAHAWY source pool, preserving its original source-pool identity and amount. This is not a TAHAWY issuance, conversion, or wallet credit.
+- A cashless V3 source has no cash reserve. Its disposition may release only the exact independent TAHAWY hold back to its originating TAHAWY source pool; the workflow must never create or mutate a cash reserve for it.
+- The original claim and source-line identity remain permanently consumed for aggregation-claim uniqueness. The released backing is not automatically claimable again. Any future entitlement requires a separately approved new source identity and contract; this B decision does not create one.
+- Both destinations are source-specific, non-spendable accounting destinations. If the system cannot prove the exact original destination and reconcile the full amount, the case remains blocked. No fallback destination is inferred.
+
+### 4.2 Required case and authorization model
+
+1. Open a compensation case linked to the original claim, exact reversal, source line, order/settlement, reserve when cash-backed, and independent TAHAWY hold.
+2. Build a canonical immutable evidence snapshot containing source IDs, beneficiary, integer amount, currency/precision, reserve/hold IDs and states, original destination ledger/pool IDs, claim/reversal IDs and timestamps, and all transfer/consumption totals.
+3. Require a requester distinct from the approver. Approval must be performed by an authorized owner/admin role under a separately enforced permission; the executor must be a controlled accounting service, not a client-supplied identity or amount.
+4. Bind approval to the canonical snapshot hash, exact disposition type, exact destination IDs, and exact integer amounts. Any change invalidates the approval and requires a new review.
+5. Execute the reserve and hold disposition atomically in one D1 transaction where they share the same database. If a future cross-system boundary is unavoidable, use an idempotent outbox/reconciliation protocol; never report completion before both legs are confirmed.
+6. Append immutable disposition and audit evidence. Preserve the original claim, reversal, reserve, hold, and source records; do not delete, recycle, or rewrite them.
+7. Reconcile source, reserve, hold, and destination totals before closing the case. Failed or interrupted cases remain visible and retry under the same idempotency contract.
+
+### 4.3 State and ledger constraints
+
+Exact state names are a schema-design task, but the workflow must distinguish at least: opened, review_pending, approved, executing, completed, rejected, and execution_failed/reconciliation_required. State transitions must be guarded server-side and append-only evidence must record every attempt.
+
+A disposition record must identify the source mechanism (cash-backed V3 or cashless V3), original claim and reversal, source line, reserve ID when present, hold ID, source destination ledger/pool IDs, exact amount/currency/precision, approval snapshot/hash, requester, approver, executor, idempotency key, and reconciliation result.
+
+The cash reserve and TAHAWY hold are separate instruments and must never be netted, cross-converted, or substituted for one another. For cash-backed lines, both original backing legs must reconcile independently. For cashless lines, only the TAHAWY leg exists.
 
 ## 5. Acceptance tests required before implementation
 
-- Cash-backed and cashless cases separately.
-- Missing, mismatched, duplicate, revoked, or stale approval.
-- Reversal absent, wrong timestamp, wrong source, wrong amount, or duplicate reversal.
-- Source line already transferred, partially consumed, cancelled, or terminal.
-- Concurrent case creation and competing idempotency keys.
-- Crash/failure between approval, ledger append, and terminal transition.
-- Replay after success and retry after partial failure.
-- Exact conservation for large integer amounts and currency precision.
-- Explicit proof that cashless disposition never creates or changes `commission_reserves`.
-- Explicit proof that no payout, wallet credit, TAHAWY issuance, FX event, or Budget Surplus posting occurs unless separately authorized by an independent contract.
-- Populated migration fixtures and rollback/forward-repair rehearsal on disposable local D1.
+- Cash-backed and cashless cases separately, with exact source-specific destination identity.
+- Only the original entitlement ledger/source pool can receive the corresponding backing; wallet, project share, merchant payable, Budget Surplus, and unrelated pools remain unchanged.
+- Cashless disposition never creates, updates, or deletes a row in commission_reserves.
+- Original source-claim uniqueness remains occupied after disposition; same-key and competing-key retries cannot create another claim.
+- Missing, mismatched, duplicate, revoked, or stale approval; requester/approver identity collision; unauthorized executor.
+- Approval snapshot/hash invalidation after any source, amount, destination, reserve, hold, or evidence change.
+- Reversal absent, wrong timestamp, wrong source, wrong amount, duplicate reversal, or reversal already consumed by another case.
+- Source/reserve/hold already transferred, partially consumed, cancelled, terminal, or inconsistent.
+- Concurrent case creation and competing disposition idempotency keys.
+- Crash/failure between each reserve/hold leg, ledger append, and terminal transition; atomic rollback or recoverable outbox behavior.
+- Replay after success and retry after partial failure without duplicate release.
+- Exact conservation using integer minor units and explicit currency precision; no floating-point arithmetic or silent rounding.
+- Explicit proof that no payout, wallet credit, TAHAWY issuance, FX event, or Budget Surplus posting occurs.
+- Populated local D1 fixtures, migration application, rollback/forward-repair rehearsal, and authenticated Worker/RPC tests on disposable data.
 
 ## 6. Execution boundary
 
-Until the owner selects an outcome and approves the authority model, keep current triggers and unique indexes unchanged. Continue read-only audit and regression testing only. No schema migration, endpoint, UI, reserve release, hold release, reclassification, payout, issuance, or production mutation is authorized by this document.
+The owner has approved the B destination policy for design. The next authorized work is detailed schema/API design, authority/permission mapping, and acceptance-test construction. Existing triggers and unique indexes remain unchanged until that design is reviewed and the test plan is ready.
+
+No migration, endpoint, UI, reserve release, hold release, reclassification, payout, issuance, production D1 mutation, merge, or deployment is authorized by this decision. Implementation remains a later gate; production financial movement requires separate explicit authorization.
