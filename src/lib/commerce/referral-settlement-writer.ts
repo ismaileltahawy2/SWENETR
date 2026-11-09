@@ -457,15 +457,24 @@ async function exactReadback(
       || audit.from_status !== "preparing"
       || audit.to_status !== "committed"
       || audit.idempotency_key !== expected.audit.idempotency_key
-      || audit.created_at !== header.committed_at) return false;
+      || audit.created_at !== header.committed_at) {
+      console.error("SWENETR settlement readback audit mismatch", { audit, header, expected: expected.audit });
+      return false;
+    }
 
     if (!reserve || reserve.status !== "reserved"
       || Number(reserve.gross_minor) !== expected.referralShareMinor
       || Number(reserve.consumed_minor) !== expected.referralShareMinor
-      || Number(reserve.pending_minor) !== 0) return false;
+      || Number(reserve.pending_minor) !== 0) {
+      console.error("SWENETR settlement readback reserve mismatch", { reserve, expectedReferralShareMinor: expected.referralShareMinor });
+      return false;
+    }
     if (!totals
       || Number(totals.accounted_minor) !== expected.referralShareMinor
-      || Number(totals.tree_path_minor) !== Number(totals.tree_reward_minor)) return false;
+      || Number(totals.tree_path_minor) !== Number(totals.tree_reward_minor)) {
+      console.error("SWENETR settlement readback totals mismatch", { totals, expectedReferralShareMinor: expected.referralShareMinor });
+      return false;
+    }
     return true;
   } catch (error) {
     console.error("SWENETR settlement readback query failed", error);
