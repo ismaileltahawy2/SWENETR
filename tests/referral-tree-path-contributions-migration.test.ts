@@ -519,3 +519,45 @@ test("0164 rejects replacement of the aggregate Referral Tree reward source row"
     db.close();
   }
 });
+
+
+test("0164 rejects INSERT OR REPLACE for referral settlement actor audit events", () => {
+  const db = fixture();
+  try {
+    db.exec("PRAGMA recursive_triggers = OFF");
+    db.exec("PRAGMA foreign_keys = OFF");
+    // Isolate the audit identity guard from the separate settlement-source guard.
+    db.exec("DROP TRIGGER trg_commission_referral_settlement_audit_source_guard");
+
+    db.query(`INSERT INTO commission_referral_settlement_audit_events
+      (id,settlement_id,allocation_id,order_id,actor_user_id,action,
+       from_status,to_status,idempotency_key,created_at)
+      VALUES ('settlement-audit-original','settlement-a','allocation-a','order-a',
+        'actor-a','committed','preparing','committed',
+        'settlement-audit-key','2026-11-09 21:00:00')`).run();
+
+    expect(() => db.query(`INSERT OR REPLACE INTO commission_referral_settlement_audit_events
+      SELECT 'settlement-audit-replacement',settlement_id,allocation_id,order_id,
+        actor_user_id,action,from_status,to_status,idempotency_key,created_at
+      FROM commission_referral_settlement_audit_events
+      WHERE id='settlement-audit-original'`).run())
+      .toThrow(/referral settlement audit identities cannot be replaced/);
+
+    expect(() => db.query(`INSERT OR REPLACE INTO commission_referral_settlement_audit_events
+      SELECT id,settlement_id,allocation_id,order_id,actor_user_id,action,
+        from_status,to_status,idempotency_key,created_at
+      FROM commission_referral_settlement_audit_events
+      WHERE id='settlement-audit-original'`).run())
+      .toThrow(/referral settlement audit identities cannot be replaced/);
+
+    expect(db.query(`SELECT id,settlement_id,actor_user_id,idempotency_key
+      FROM commission_referral_settlement_audit_events`).all()).toEqual([{
+      id: "settlement-audit-original",
+      settlement_id: "settlement-a",
+      actor_user_id: "actor-a",
+      idempotency_key: "settlement-audit-key",
+    }]);
+  } finally {
+    db.close();
+  }
+});
