@@ -1487,3 +1487,10 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Commits: initial test `84918348ae7f1adca8031950b77eb5fdcc064f89`; portability correction `fd003c119113d3ed6352ba13cdca0a61f100a793` (current test commit).
 - **Verification:** no local Bun execution was possible through the connected GitHub workflow. Exact-head CircleCI status had no result at the time of this note. Test remains **committed / unverified**, not passed.
 - Next: wait for exact-head CI; if it fails, inspect the specific assertion/runtime issue and correct it before adding more migration scope.
+
+
+### 2026-11-09 — 0133 interrupted-migration atomicity coverage
+
+- Added deterministic post-migration failure injection inside the SQLite transaction wrapper and asserted rollback to the pre-0133 schema plus preservation of the exact seeded legacy allocation/reserve rows and clean foreign-key check.
+- Test commit: `bd75091091a0630410531fdaad017202d753bc43`; exact-head CircleCI `ci/circleci: verify` = **success**: [workflow/job](https://app.circleci.com/workflow/a02ac673-3d46-46f7-9616-a135dab25d12/job/731ab08b-7d91-4b1d-be87-876418f22e39).
+- Combined with the preceding dependent-ledger/schema preservation regression on `fd003c119113d3ed6352ba13cdca0a61f100a793`, this adds test coverage for 0133's child-row preservation, external trigger/view retention, index recreation, and transaction rollback. This remains disposable SQLite evidence, not hosted D1 recovery proof.
