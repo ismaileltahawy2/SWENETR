@@ -1526,6 +1526,13 @@ test("commission reserves and ledger payout states remain blocked without review
     }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(
+      db,
+      "merchant-release-gate",
+      "product-release-gate",
+      "canonical-release-gate",
+      "release-gate-eligibility",
+    );
     // Probe direct payout-state insertion while the allocation still has its full
     // association pool; otherwise pool conservation masks the payout-control guard.
     for (const payoutStatus of ["payable", "paid"] as const) {
