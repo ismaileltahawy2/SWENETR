@@ -4878,3 +4878,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The test also asserts the recreated status/created index and runs `PRAGMA foreign_key_check` after the rebuild.
 - [ ] Exact-head CircleCI result pending; test has been committed but not executed locally in this environment. Do not mark test passed until CircleCI reports success on the exact new commit.
 - **Commit:** `fd003c119113d3ed6352ba13cdca0a61f100a793`.
+
+
+## P0-0133 interrupted-migration atomicity test — 2026-11-09
+
+- [x] Added deterministic failure injection after the full 0133 SQL body inside the same SQLite transaction wrapper used by the migration test harness.
+- [x] Asserted that the failed transaction restores the pre-migration commission_allocations schema, preserves the exact legacy allocation and reserve facts, and leaves `PRAGMA foreign_key_check` clean.
+- [x] Exact-head CircleCI `ci/circleci: verify` reports **success** on test commit `bd75091091a0630410531fdaad017202d753bc43`.
+- **Scope:** disposable in-memory SQLite fixture only. This proves transactional rollback behavior in the test harness; it is not a hosted D1 restore rehearsal and does not prove recovery from process/host interruption outside SQLite transaction semantics.
