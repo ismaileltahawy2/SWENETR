@@ -2657,7 +2657,40 @@ INSERT INTO orders (
     throw new Error("Cashless V3 claim changed cash reserves or failed exact TAHAWY book persistence: " + cashlessClaimState);
   }
 
-  console.log("[http-rpc-security] cashless TAHAWY-only fulfillment and settlement used independent holds, produced no cash reserve, allowed only the exact beneficiary claim, and kept replay/cross-account protections.");
+  const changedCashlessReplay = await postServerFunction(
+    aggregationChoiceId,
+    { ...cashlessAggregationPayload, sourceEntitlementId: cashlessLineId + "-altered" },
+    { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
+  );
+  if (changedCashlessReplay.response.status >= 500 || changedCashlessReplay.okValue?.s !== 3) {
+    throw new Error("Changed cashless claim payload reused an existing idempotency key: " + changedCashlessReplay.body.slice(0, 1200));
+  }
+
+  const reverseCashlessClaim = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "INSERT INTO tahawy_aggregation_book_entries(id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id) SELECT 'rpc-cashless-reversal',account_user_id,'reversal',route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,choice_confirmed_at,choice_policy_version,'rpc:aggregation:v3-cashless-reversal',id FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim' LIMIT 1;",
+  ]);
+  if (!reverseCashlessClaim.includes("success")) {
+    throw new Error("Exact compensating reversal fixture for cashless claim was not persisted: " + reverseCashlessClaim);
+  }
+  const replayAfterCashlessReversal = await postServerFunction(
+    aggregationChoiceId, cashlessAggregationPayload,
+    { cookie: "swenetr_session=rpc-session-referrer-v3-cashless" },
+  );
+  if (replayAfterCashlessReversal.response.status >= 500 || replayAfterCashlessReversal.okValue?.s !== 3) {
+    throw new Error("Reversed cashless claim replay was incorrectly reported as a successful active claim: " + replayAfterCashlessReversal.body.slice(0, 1200));
+  }
+  const cashlessReversalState = runWrangler([
+    "d1", "execute", databaseName, "--local", "--persist-to", persistDir,
+    "--config", v3ConfigPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id=(SELECT id FROM tahawy_aggregation_book_entries WHERE source_entitlement_type='referral_v3_tahawy_only_settlement_line' AND source_entitlement_id='" + cashlessLineId + "' AND entry_kind='claim' LIMIT 1))||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries WHERE idempotency_key='rpc:aggregation:v3-cashless-direct-live-denied');",
+  ]);
+  if (!cashlessReversalState.includes("1|1|0")) {
+    throw new Error("Cashless claim reversal or disabled direct-live choice left an unexpected ledger state: " + cashlessReversalState);
+  }
+
+  console.log("[http-rpc-security] cashless TAHAWY-only fulfillment and settlement used independent holds, denied direct-live settlement without a write, converged concurrent claims, rejected altered/reversed replays, and preserved exact compensation without creating a cash reserve.");
 
   const restockPayload = {
     productId: "rpc-product-restock-owner",
