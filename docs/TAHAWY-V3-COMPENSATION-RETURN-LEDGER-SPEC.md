@@ -74,7 +74,7 @@ Approval must be a separate append-only row bound to:
 - approver identity and timestamp;
 - approval idempotency key.
 
-Requester and approver must be distinct. The approver must be the configured project owner or a separately authorized administrator. The executor must be a server-controlled accounting process. The current ordinary account-role type does not itself establish an owner role; the implementation must use a fail-closed configured owner identity/permission source, not a client-supplied role.
+Requester and approver must be distinct. The approver must be the configured project owner or a separately authorized administrator. The executor must be a server-controlled accounting process. Reuse the existing fail-closed owner check used by prepareOwnerReferralV3Settlement: compare the authenticated actor ID with bindings().SWENETR_OWNER_USER_ID through canReadBudgetSurplus. Do not invent an owner role in the ordinary customer/merchant/supplier role union or trust a client-supplied role.
 
 Any change to source facts, amount, destination, or evidence invalidates the approval.
 
