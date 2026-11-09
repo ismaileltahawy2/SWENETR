@@ -3185,3 +3185,18 @@ Additional static inspection of `src/lib/commerce/tahawy-aggregation.ts` and `te
 Add the following focused cases after the registry schema exists: (a) two entries with EGP/2 but different releases remain separate aggregation contexts; (b) exact retry with same source/target release IDs reuses; (c) same logical identity with changed source or target release conflicts without changing the winner; (d) release metadata is resolved from trusted snapshot/definition rows, not request payload; (e) a release suspended for new transactions does not invalidate already-recorded reporting conversions or historical aggregation claims.
 
 Static source/test review only. No Bun tests were executed.
+
+
+### Exact FX/gold/TAHAWY migration guard reconciliation — 2026-11-09
+
+Read the checked-in migrations 0018–0027, 0052, and 0072–0074 on the working branch. This refines the earlier writer audit:
+
+- FX snapshots and conversions are immutable; conversion rows persist minor digits but no currency-definition release IDs.
+- Gold price snapshots persist currency + minor digits and immutable quote evidence, but no release ID. Gold conversion rows inherit source/target quote ancestry and enforce currency/effective-instant matching.
+- 0020/0026 compare gold timestamps by valid instant; 0021 enforces valid timestamps and capture >= effective; 0027 rejects sub-millisecond gold timestamp precision.
+- 0022 rejects duplicate logical FX conversion identity at the DB boundary. Exact retry reuse must remain application read/reconciliation; do not replace with upsert.
+- 0023/0024 pin separate FX and gold arithmetic rule versions; 0025 enforces same-currency gold identity; 0052 blocks settlement at DB boundary; 0073 canonicalizes FX reference identity.
+- 0074 ties TAHAWY source currency/rate source/exact effective_at text to its FX snapshot but has no release identity. Its exact-text timestamp predicate differs from gold's instant-equivalence rule; preserve it unless a separately reviewed compatibility decision changes it.
+- 0072/0079 require immutable TAHAWY claim facts and exact compensating reversal. A future source release ID must be included in claim/reversal equality; legacy rows remain unknown.
+
+Required additive design must preserve all listed guards, bind FX two-leg and gold one-leg release provenance to immutable definitions, extend exact retry/readback equality, and keep settlement disabled. Static migration review only; no tests run and no code/schema/financial state changed.
