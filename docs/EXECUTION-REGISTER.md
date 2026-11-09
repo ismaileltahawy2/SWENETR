@@ -5281,3 +5281,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - The reserve fixture is isolated from the separate Referral Tree claim/reversal fixture so the full-reserve reclassification guard does not distort that source-lifecycle test.
 - This establishes SQLite migration-tail preservation for one referral reserve row and its balance projection only. Association minor-unit/TAHAWY reward history and a claim row created before the migration tail remain separate coverage gaps; no complete historical multi-source fixture is claimed.
 - No production schema, migration, writer, payout, conversion, refund or money movement changed. Local Bun was not run; exact-head CI is required before marking this test executed.
+
+
+## Populated Association TAHAWY claim migration-tail preservation — 2026-11-09
+
+- Added a separate SQLite historical fixture that applies migrations through 0078, then seeds a verified canonical product, an Association recipient with three completed exact-product sales, a fulfilled buyer order, its v2 allocation, paired minor-unit Association reward, TAHAWY Association entitlement, and an account-holder TAHAWY aggregation claim.
+- The fixture then applies every remaining numbered migration through the current tail and verifies the Association minor-unit reward, TAHAWY entitlement, and pre-existing claim retain their identities, beneficiaries, amounts, currency, policy, and held/claim states.
+- It also characterizes the final guards: a second claim for the same source is rejected, claim update/delete are rejected, and an unpaired first Association TAHAWY reversal remains blocked with the original held amount unchanged.
+- This fixture starts at the 0078 checkpoint, not at database genesis; it does not establish source-time currency-definition release provenance, a paired compensation workflow, authenticated reversal authority, D1 parity/concurrency, or payout permission. The older populated referral fixture separately covers the earlier 0071-to-tail path and reserve balance projection.
+- No production schema, migration, financial writer, payout, conversion, refund, or money movement changed. Local Bun was not run; exact-head CI is required before marking this test executed.
