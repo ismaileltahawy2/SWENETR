@@ -981,3 +981,31 @@ The 0123 view sums all reclassification rows into `consumed_minor`; `pending_min
 
 
 The synthetic SQL source is explicitly constrained to the `referral` reserve bucket. Its net-consumption model follows migration 0123 and must not be generalized to Association or rounding reserve buckets, which have different source/destination contracts and require separate analysis.
+
+
+## 2026-11-09 — refresh of disposable TAHAWY D1 harness coverage
+
+A fresh read of `scripts/test-http-rpc-security.mjs` (the `rpc_test_*` section, approximately lines 2100–2736 at this branch head) found that the earlier harness-capability summary understated the scenarios already encoded in the local Worker/D1 security script. The script defines disposable claim/source/context/partial-row tables and triggers; it does not add production migration objects.
+
+### Harness scenarios present in source
+
+- Exact decimal-string accumulation via a recursive SQL digit/carry CTE, including a 256-digit claim boundary; no SQLite numeric SUM/CAST is used for the TAHAWY coefficient.
+- Direct SQL over-cap insert rejection with post-rejection count/total readback, plus direct UPDATE, DELETE, and INSERT OR REPLACE rejection for partial rows, claim caps, and source-context snapshots.
+- Source-lineage checks for Referral Tree and Association TAHAWY, including missing context, wrong beneficiary/source linkage, amount/currency mismatch, and non-eligible source state.
+- Disposable currency-definition/product/order/allocation precision tuple propagation and immutability checks, including legacy-unknown and mismatch rejection.
+- Two distinct-key concurrent local D1 CLI inserts whose combined amount exceeds one claim cap; the script expects exactly one accepted row and one trigger rejection, then reads back the final total.
+- Same-key concurrent inserts; the script expects one persisted row and one uniqueness conflict, verifies exact durable readback, rejects changed-payload reuse, and rejects INSERT OR REPLACE attempts against both the idempotency key and row ID.
+
+### What this evidence does not establish
+
+1. These are synthetic `rpc_test_*` objects on the local Wrangler D1 emulator. They are not production partial-compensation tables, triggers, or migrations and do not prove the production schema is wired to the same guards.
+2. Same-key SQL duplicates are rejected by uniqueness/immutability. This is not the production API's exact-replay behavior; an API writer must read back the existing row, compare the full canonical payload and authenticated/source identity, and return an idempotent replay only on exact match.
+3. The concurrency cases are local-emulator CLI invocations. They do not establish hosted Cloudflare D1 behavior under deployed Worker requests or production access paths.
+4. The harness does not implement the versioned `0072/0079` partial-compensation-to-terminal-state bridge, nor atomically append compensation plus perform a production source transition.
+5. Currency precision tuple prototype checks do not provision an approved SIX-backed registry release or backfill immutable provenance into production rows.
+
+### Corrected next gate
+
+The harness-only decimal arithmetic, direct-SQL rejection, lineage, local concurrency, and immutable-row scenarios are present in source. Do not duplicate those tests merely to restate them. The remaining implementation gate is to exercise the actual source-specific production writer and migration contract in a disposable integration harness once the precision-release and actor/authorization decisions are approved; separately prove hosted D1 behavior where an authorized deployment/test environment exists. Keep production TAHAWY partial compensation and all source terminal transitions disabled until the versioned legacy bridge, API exact-replay semantics, source-family lineage, and atomic transition tests exist.
+
+This section is a source-level coverage inventory, not a claim that these scenarios were run during this review. The exact-head CI status is tracked separately in `docs/EXECUTION-REGISTER.md`. No code, migration, production table, trigger, writer, claim, reversal, reserve, payout, or financial state was changed by this review.
