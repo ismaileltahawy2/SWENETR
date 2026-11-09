@@ -106,35 +106,6 @@ async function postServerFunctionDropResponseAfterHeaders(id, data, { endpoint =
   return { status: response.status, responseHeadersReceived: true, responseBodyIntentionallyDiscarded: true };
 }
 
-async function postServerFunctionAbortBeforeResponse(id, data, { endpoint = baseUrl, origin = baseUrl, cookie } = {}) {
-  const controller = new AbortController();
-  const headers = {
-    "content-type": "application/json",
-    "x-tsr-serverFn": "true",
-    accept: "application/json",
-    "cf-connecting-ip": "198.51.100.42",
-  };
-  if (origin) headers.origin = origin;
-  headers.referer = baseUrl + "/";
-  if (cookie) headers.cookie = cookie;
-  const request = fetch(endpoint + "/_serverFn/" + id, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(await toJSONAsync({ data })),
-    signal: controller.signal,
-  });
-  // Abort immediately after dispatch, before awaiting response headers.
-  controller.abort();
-  try {
-    const response = await request;
-    await response.body?.cancel();
-    return { outcome: "headers-raced-with-abort", status: response.status };
-  } catch (error) {
-    if (error?.name !== "AbortError") throw error;
-    return { outcome: "aborted-before-response-headers", status: null };
-  }
-}
-
 async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
   const headers = {
     "x-tsr-serverFn": "true",
@@ -631,18 +602,60 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] discarded the completed Worker response, retried the same request, and recovered exactly one balanced immutable preview.");
 
+  // Proxy the real Worker request, wait for its complete upstream response, then
+  // destroy the client connection without forwarding response headers or body.
+  // This deterministically models a post-commit transport loss before client acknowledgement.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  const previewProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const previewProxyAddress = responseDropProxy.address();
+  if (!previewProxyAddress || typeof previewProxyAddress === "string") {
+    throw new Error("Preview response-loss proxy did not bind a TCP port.");
+  }
   const preHeaderAbortPayload = { allocationId: "rpc-legacy-commission-allocation-usd" };
-  const preHeaderAbort = await postServerFunctionAbortBeforeResponse(persistRestatementPreviewId, preHeaderAbortPayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  let previewResponseWasDropped = false;
+  try {
+    await postServerFunction(persistRestatementPreviewId, preHeaderAbortPayload, {
+      endpoint: "http://127.0.0.1:" + previewProxyAddress.port,
+      cookie: "swenetr_session=rpc-session-owner-policy",
+    });
+  } catch {
+    previewResponseWasDropped = true;
+  }
+  if (!previewResponseWasDropped) {
+    throw new Error("Preview response-loss proxy unexpectedly delivered Worker response headers.");
+  }
+  await previewProxyClosed;
+  responseDropProxy = undefined;
   const preHeaderAbortRetry = await postServerFunction(persistRestatementPreviewId, preHeaderAbortPayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (preHeaderAbortRetry.response.status >= 500 || !preHeaderAbortRetry.body.includes("balanced")) {
-    throw new Error("Retry after abort-before-response did not converge to a balanced preview: HTTP " + preHeaderAbortRetry.response.status + " " + preHeaderAbortRetry.body.slice(0, 1200));
+    throw new Error("Retry after post-commit response loss did not converge to a balanced preview: HTTP " + preHeaderAbortRetry.response.status + " " + preHeaderAbortRetry.body.slice(0, 1200));
   }
   const preHeaderAbortState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components c JOIN commission_rate_restatement_previews p ON p.id=c.restatement_id WHERE p.source_allocation_id='rpc-legacy-commission-allocation-usd')||'|'||(SELECT reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE source_allocation_id='rpc-legacy-commission-allocation-usd') AS state;"]);
   if (!preHeaderAbortState.includes("1|5|balanced")) {
-    throw new Error("Abort-before-response retry duplicated or damaged the preview: " + preHeaderAbortState);
+    throw new Error("Retry after post-commit response loss duplicated or damaged the preview: " + preHeaderAbortState);
   }
-  console.log("[http-rpc-security] client aborted before awaiting response headers (" + preHeaderAbort.outcome + "); same-request retry converged to exactly one balanced preview.");
+  console.log("[http-rpc-security] Worker committed the preview but proxy dropped the entire response before headers; same-request retry converged to exactly one balanced preview.");
 
   const concurrentPreviewResponses = await Promise.all([
     postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation-usd" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
