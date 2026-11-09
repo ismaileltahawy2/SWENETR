@@ -978,3 +978,10 @@ The generic reserve reclassification path has not been proven compatible with V3
 ## 2026-11-09 — V3 compensation preserves dual source-mechanism identity
 
 Read-only inspection of the V3 source-aware persistence contract confirmed that each settlement line can retain distinct original source mechanisms for cash and TAHAWY, while also recording an effective mechanism after an approved sole-available-path transfer. The compensation journal must therefore route the cash return by source_mechanism_minor and the TAHAWY return by source_mechanism_tahawy. It must never route either leg by effective_mechanism. Cross-mechanism transfer fixtures are now a required acceptance case.
+
+
+## 2026-11-09 — V3 compensation identity and owner authorization verified
+
+The source-attribution helper independently projects minor-unit and TAHAWY origins, pairs native/transferred segments, and may persist multiple rows for one semantic beneficiary/subpath. Compensation must bind to the exact persisted source-line ID and must not aggregate sibling rows. Each return leg routes by its own source mechanism; effective mechanism is not authoritative for restoration.
+
+The existing owner-only V3 settlement endpoint uses the authenticated actor ID, bindings().SWENETR_OWNER_USER_ID, and canReadBudgetSurplus. The compensation approval gate should reuse that fail-closed owner identity check. The ordinary customer/merchant/supplier role union is not an owner authorization source.
