@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 function createMigratedDatabase(minPrefix = 0, maxPrefix = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
@@ -16,7 +17,7 @@ function createMigratedDatabase(minPrefix = 0, maxPrefix = Number.POSITIVE_INFIN
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) applyTestMigration(db, file, migration);
   }
 
   return db;
@@ -79,7 +80,7 @@ test("migration repairs legacy users skipped by prefix-colliding referral codes"
 
     for (const file of files.filter((name) => Number(name.slice(0, 4)) < 66)) {
       const sql = readFileSync(join(migrationDir, file), "utf8");
-      if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+      if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
     }
 
     const insertUser = db.query(
@@ -93,7 +94,7 @@ test("migration repairs legacy users skipped by prefix-colliding referral codes"
       return prefix >= 66 && prefix < 105;
     })) {
       const sql = readFileSync(join(migrationDir, file), "utf8");
-      if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+      if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
     }
 
     expect(db.query(
