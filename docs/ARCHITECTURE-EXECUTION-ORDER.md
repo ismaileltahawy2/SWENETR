@@ -660,3 +660,21 @@ Do not implement a blanket terminal-transition trigger until the source-family c
 ### Exact-head CI evidence refresh — Referral Tree gate (2026-11-09)
 
 CircleCI `ci/circleci: verify` reports **success** for exact PR #72 head `45bb6e2cb534ad2784578cde3d87927da8d09884` (status timestamp `2026-11-09T02:03:34Z`). This validates the configured CI run for that SHA only. The complete-migration SQLite regression and live `sqlite_master` trigger inventory for Referral Tree are still outstanding; do not mark that gate complete. PR #72 remains Draft/open/unmerged.
+
+
+## Owner-approved reversal authorization policy — 2026-11-09
+
+The owner approved a separated financial-control model. The canonical details are in `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md`.
+
+- Merchant/transaction participant may submit a reasoned request with evidence for a transaction they are legitimately associated with; they cannot approve or execute it.
+- Project owner or explicitly delegated financial approver decides approve/reject against the exact request payload.
+- Accounting agent executes only an approved, validated instruction through the authorized writer.
+- Independent audit agent checks source lineage, authorization, arithmetic, idempotency, conservation, and exact readback; it cannot mutate the ledger.
+- Original financial facts remain immutable. Reversal is append-only compensating evidence; duplicate execution is blocked; partial amount is bounded by verified net reversible capacity.
+- If a beneficiary has already been paid, no silent clawback or fabricated negative wallet balance is allowed. Recovery requires a separately approved and legally reviewed receivable/debt or settlement process.
+- High-risk second approval is possible only after an owner-controlled threshold and policy version are defined; no threshold is inferred here.
+
+**Dependency placement:** Phase 4 (commission facts, reserves, and ledgers), with mandatory Phase 2 schema/trigger integrity and Phase 8 legal/security review dependencies. This decision closes the human role-allocation question, but it does not authorize a production reversal writer or relax any source-family gate.
+
+**Acceptance sequence:** policy/version snapshot; reason/evidence taxonomy; server-derived actor and capability; source-family-specific append-only compensation evidence; exact-key replay and changed-payload conflict; post-commit lost-ack recovery; rollback and direct-SQL bypass protection; full migration-chain/trigger inventory; exact-head CI and independent review; hosted Worker/D1 evidence. No payout, reserve release, money movement, merge, or deployment is authorized.
+
