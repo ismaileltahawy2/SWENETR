@@ -66,3 +66,12 @@ This policy establishes who may request, approve, execute, and audit. It does no
 **Production reversal / payout / money movement: NOT AUTHORIZED.**
 
 This policy supersedes the earlier statement that reversal initiator and approver roles were wholly undecided. It does not supersede unresolved source-family accounting contracts, precision provenance, database enforcement, or release gates.
+
+
+## 2026-11-09 owner-approved referral reserve exception destination
+
+For an approved reduction of a held referral reserve, the financial destination is a separate, segregated, owner-controlled referral settlement/exception liability ledger. The balance is not project revenue/profit, Budget Surplus, a referral reward, or an available/spendable balance. No payout, reallocation, netting, or use is permitted until a distinct disposition is separately authorized and independently audited.
+
+A buyer commission refund is a separate remedy only where transaction evidence and the applicable commission policy establish that the buyer is owed the refund. It is not the default destination of every reduced referral entitlement.
+
+This owner decision closes the destination-choice question only. It does not authorize production persistence/writers, reserve terminal-state transitions, refund or payout execution, or money movement. The exact source reserve/allocation/order, denomination and source-time currency release, reason/evidence, requester, approver, executor, independent auditor, policy version, timestamps and later disposition must be immutably linked. Preserve source-family gates and all existing database guards.
