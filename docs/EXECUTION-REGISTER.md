@@ -5061,3 +5061,8 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Added a direct update attempt to the buyer-paid order integrity test; changing the order from the captured v1 weighting rule to v2 is rejected by the existing migration-0161 guard.
 - [x] CircleCI `ci/circleci: verify` reports **success** for test commit `6e06b0856b3f462fa1f2cf1b8162260e568d9eac` and documentation head `3d1bce676d13d05434e6bb1939ff20f578f89ec9`.
 - **Boundary:** regression coverage only; no referral algorithm, beneficiary calculation, or historical allocation was changed.
+
+
+### Legacy NULL idempotency-key preservation — 2026-11-09
+
+The migration-0183 test now covers both a non-NULL key replacement and an attempt to initialize a legacy NULL key after insertion. The legacy value remains NULL after the rejected update. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
