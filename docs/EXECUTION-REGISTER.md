@@ -4882,3 +4882,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Migration 0074 binds TAHAWY FX evidence to source currency, rate source and exact effective_at text, but not a currency release. Keep its existing text-equality semantics unless separately reviewed. Extend future claim/reversal equality with source release identity; do not infer IDs for legacy rows.
 - Required future work: additive release-bound FX two-leg and gold one-leg snapshots; exact conversion retry/readback equality; gold source/target provenance; TAHAWY source/reversal tuple; regression coverage preserving all existing guards.
 - Static source/migration review only. No Bun tests, migration, writer, snapshot, conversion, TAHAWY claim, registry activation, or financial-state mutation occurred.
+
+### TAHAWY source-claim / terminal-state cross-check — 2026-11-09
+
+- Read exact migrations 0075–0079, 0080, 0116/0117/0119, 0152, 0156/0157/0159 and focused TAHAWY/Association tests.
+- Confirmed exact source ownership/amount/currency and fulfilled-order claim guards; 0152 tightens held-source eligibility to exact beneficiary and `status='held'`; 0079 requires exact compensating book reversal for claimed sources; 0080 makes terminal source states immutable.
+- Association's minor-unit and TAHAWY projections remain intentionally paired: 0157 blocks new first TAHAWY reversal transitions; 0038 preserves terminal minor-unit history. 0159 enforces the combined Association reward + Budget Surplus TAHAWY pool with exact decimal arithmetic.
+- **Open Referral Tree gap:** 0156 blocks terminal inserts but not first held→cancelled/reversed updates for an unclaimed Referral Tree source. 0079 is claim-scoped and 0080 only blocks reopening. Focused 0156 integration test does not assert Referral Tree first-update rejection, while other context tests cover unclaimed cancellation. Need owner-approved source-family transition policy (actor, reason/evidence, cancellation vs reversal) before adding any trigger; no blanket trigger.
+- Test files inspected only. No Bun tests run, no migration or writer changes, and no financial state mutation.
