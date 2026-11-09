@@ -1538,3 +1538,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Added a real Worker/D1 integration case: allow the handler to finish and response headers to arrive, discard the response body, then retry the identical request. The durable state must remain exactly one header + five balanced components.
 - Code commit: `9225f95ed9db2491e61dd34f6caa60dad3631eae`; exact-head CircleCI `ci/circleci: verify` = **success**: [workflow/job](https://app.circleci.com/workflow/f9eab0ea-2b16-4ec9-88cc-4d7f41f45b81/job/7dee012a-4530-474f-8dd7-a61175dfc198).
 - Limitation: this is response-body acknowledgement loss after headers, not a disconnect before headers. Hosted/production D1 remains untested.
+
+
+### 2026-11-09 — Worker RPC abort-before-response retry
+
+- Added a client abort immediately after dispatch and before awaiting response headers, then retried the identical request and required exactly one balanced five-component preview.
+- The first request's commit outcome remains unknown by design; the test validates safe convergence after retry, not proof that the aborted request committed.
+- Code commit: `a561f7311e1c94a4837019c6d8c7281be9af708f`; exact-head CircleCI pending.
+- Disposable local Worker/D1 only. No hosted/production writes.
