@@ -5256,3 +5256,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - After the full tail, it asserts preservation of the referral entitlement identity, beneficiary/child, amount, currency, rule version, held status and compatibility TAHAWY value; it also checks the original order amount/currency/status and allocation amount/currency/rule version, plus presence of the final TAHAWY aggregation table and immutable-facts trigger.
 - This is one populated historical fixture family, not exhaustive coverage of every legacy source family, every field, every trigger semantic, or production D1 behavior. Existing selected 0005/0064 fixtures remain as separate checkpoints. The clean-install trigger inventory test separately enumerates every final SQLite trigger's name/table/timing/event/SQL metadata.
 - No production migration or financial row changed. Local Bun was not run; exact-head CI must validate the migration-tail fixture.
+
+
+### Populated-tail TAHAWY claim compensation regression — 2026-11-09
+
+- Extended the populated migration-tail fixture with a new held Referral Tree entitlement on the migrated schema and an exact TAHAWY aggregation claim.
+- The fixture verifies that source cancellation is blocked while the claim is uncompensated; a mismatched reversal amount is rejected; an exact append-only reversal permits the source's first cancellation; and terminal reopening, claim update and claim deletion are rejected.
+- It asserts the claim and reversal retain the exact TAHAWY amount, source minor amount, currency and recorded minor digits.
+- This tests the current persisted claim/reversal contract and source lifecycle only. It does not establish source-time currency-definition release provenance (which remains absent), authenticated financial reversal authority, API idempotent replay behavior, or payout/issuance permission.
+- No production financial writer, schema, payout, conversion, or money movement changed. Local Bun was not run; exact-head CI verification is pending.
