@@ -23,7 +23,7 @@ describe("migration inventory", () => {
   });
 });
 
-function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "customer") {
+function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "merchant") {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
