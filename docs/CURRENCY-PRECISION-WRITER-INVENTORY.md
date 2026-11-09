@@ -2802,3 +2802,17 @@ Reviewed `tests/migration-historical-backfill.test.ts`, `tests/tahawy-currency-c
 5. Existing exact reversal, beneficiary ownership, order fulfillment, held-source, source-family and FX snapshot guards remain conjunctive predicates; adding release checks must not replace or weaken them.
 
 **Disposition:** migration/test source inspection and documentation only. No tests executed or changed; no schema or production code changed.
+
+
+### Source-code and migration-trigger review: TAHAWY release-key gap
+
+A focused source review of `src/lib/commerce/tahawy-aggregation.ts` and migrations `0072_tahawy_aggregation_book.sql`, `0074_tahawy_aggregation_fx_snapshot_consistency.sql`, and `0079_tahawy_source_reversal_requires_compensation.sql` confirms the following implementation-level gap:
+
+- `summarizeTahawyAggregationByCurrencyContext` validates currency and exponent, then groups on exactly `${source_currency}:${source_minor_digits}`. Two distinct registry releases with the same currency code and exponent are therefore currently merged into one aggregation context.
+- Migration 0072 makes `source_currency` and `source_minor_digits` NOT NULL and its reversal trigger compares currency, digits, amount, source identity, FX metadata and policy version exactly. There is no release identity in the book row or exact reversal predicate.
+- Migration 0074 validates FX snapshot ID, source currency, rate source and effective timestamp, but it does not bind a currency-definition release or precision tuple to the FX snapshot.
+- Migration 0079 correctly requires a compensating reversal before a claimed Referral Tree or Association TAHAWY source can enter reversed state. This guard must remain intact when release equality is added.
+
+**Migration design constraint:** adding a nullable release-identity column to preserve historical rows as explicitly unknown is a plausible additive compatibility strategy, but it is not sufficient by itself. New production claims must be required to carry a verified release identity from the authoritative source allocation; a new claim must not be allowed to masquerade as a legacy unknown. Reversal equality must compare release identity with null-safe exact semantics, and known/unknown contexts must never net together. The aggregation helper's input/output contract and grouping/sorting key must include release identity (including an explicit unknown bucket only for legacy reporting). FX snapshot/retry equality must independently bind source and target release IDs. All existing 0072/0074/0079 predicates remain required.
+
+**Not yet resolved:** whether the release ID should be a canonical immutable registry-release primary key or a composite `(registry_id, release_version, artifact_hash)` foreign key; whether a currency definition's effective interval must be stored directly in each snapshot or resolved via immutable release membership; and the exact policy for old TAHAWY claims whose release is unknown. These require registry/legal and financial-policy gates before schema implementation.
