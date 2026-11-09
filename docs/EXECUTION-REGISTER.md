@@ -5104,5 +5104,5 @@ The migration-0183 test now covers both a non-NULL key replacement and an attemp
 - [x] Added altered-payload reuse of the original idempotency key and requires rejection.
 - [x] Added an exact compensating reversal in disposable local D1, then retries the original claim and requires rejection rather than reporting the reversed claim as active.
 - [x] Added a final ledger assertion for exactly one claim, exactly one compensating reversal, and zero rows for the denied direct-live idempotency key.
-- [ ] **Verification pending:** code commits `50abd58df55b83d292b75546270a9b4f6a64c284` and `f719708156a23f36e44f76d65c5cf9bcc827e345` have not yet reported a CircleCI result. Do not treat this test expansion as passed until the exact head completes the configured pipeline.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact branch head `9f8c1d4f01938107aef9328e5b99a235a413b61d`, which includes both code/test commits (`50abd58df55b83d292b75546270a9b4f6a64c284`, `f719708156a23f36e44f76d65c5cf9bcc827e345`) and this execution-register update. This is configured CI evidence for the complete branch head; no production database was involved.
 - **Boundary:** the test uses the existing disposable local Worker/D1 harness. No production D1, live wallet, TAHAWY issuance, cash reserve release, or payout was touched.
