@@ -699,3 +699,16 @@ Reviewed `tests/association-tahawy-pool-guard.test.ts` at PR head `be947c1207e67
 - No pairing/cohort evidence exists in the current schema, so the tests cannot establish one-to-one cross-projection pairing, exact cohort membership, or zero-minor/positive-TAHAWY evidence.
 
 **Test classification:** existing migration-backed SQLite unit coverage is present for the cap/guard behavior; the writer-level acceptance matrix remains unimplemented and unexecuted in this review. Do not describe the existing tests as proving the complete Association fulfillment protocol. The future suite must invoke the real writer or a faithful transaction-level harness and cover normal success, eligibility drift, zero-row conditional insert, all-zero floor, empty cohort, remainder insertion failure, exact expected IDs, independent denomination conservation, pair completeness, rollback, and ambiguous acknowledgement. No test/source/schema change was made.
+
+
+### Fulfillment replay and ambiguous-acknowledgement Association proof gap — 2026-11-09
+
+Static review of `src/lib/api/commerce.functions.ts` at PR head `a8117fa39f06adc860f4de7a14421a0eb183bb4b` found three distinct verification boundaries:
+
+1. **Already-fulfilled replay path:** the `committed.complete` predicate verifies four component-accrual rows and their individual TAHAWY amounts, plus referral and minor-unit Association conservation. It does not verify Association TAHAWY beneficiary reward totals, a held/remainder destination, exact beneficiary cohort membership, or pairing evidence. Thus a replay may be accepted as complete even though the Association TAHAWY distribution remains unproven. The component accrual proves the source amount was recorded, not where the pool went.
+2. **Batch-rejection readback path:** its `readBack` predicate repeats referral and minor-unit Association conservation and component-accrual existence, but does not prove Association TAHAWY pool conservation, exact reward IDs/cohort, or pair completeness. A recovered acknowledgement therefore does not establish those missing projections.
+3. **Resolved-batch path:** the caller checks allocation and order-transition affected-row counts, but does not inspect Association reward inserts, TAHAWY reward inserts, remainder/surplus inserts, or the `fulfillment_guard` result. The guard is a conditional sentinel insert; if its predicate fails it can insert a marker without raising a SQL error, while the caller does not inspect that statement's `meta.changes`.
+
+These are separate from the previously documented absence of a complete Association writer-level test suite. Required acceptance contract: one shared exact final-state predicate used for normal success, replay, and ambiguous acknowledgement; it must prove the exact frozen beneficiary cohort, positive-only reward identities, one-to-one TAHAWY pairing, independent minor/TAHAWY conservation including explicit held remainder, exact audit event and route evidence, and every conditional statement's expected affected-row count. Any missing, duplicate, extra, or mismatched row must fail closed. Do not infer that a component accrual is a held destination or that a SQL batch promise resolving proves every conditional insert affected a row.
+
+No code, schema, tests, ledger rows, or financial state were changed in this review; static inspection only.
