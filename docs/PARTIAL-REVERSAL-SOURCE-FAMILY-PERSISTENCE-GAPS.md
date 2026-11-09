@@ -447,3 +447,14 @@ A future writer needs one first-primary session and one atomic operation for req
 The current settlement writer's SQLite tests cover successful full settlement, same-key retry, same-allocation concurrency, injected rollback, post-commit lost acknowledgement recovery, actor/ownership rejection and complete route-role evidence. They do not establish any reversal protocol, reversal authorization, compensation destination, partial netting, hosted D1 concurrency or post-commit reversal replay.
 
 **Disposition:** Transaction Referral remains excluded from generic partial reversal. No role-row status mutation, route-role deletion, aggregate terminal transition, reserve reuse or standalone writer is authorized. Source-specific requester/evidence and financial destination semantics must be approved before implementation. Static review only; no Bun tests executed.
+
+
+## Referral reserve — owner-approved exception-liability destination — 2026-11-09
+
+**Owner decision (2026-11-09):** a valid reduction of a held referral reserve is assigned to a separate owner-controlled referral settlement/exception liability ledger. It is segregated and unavailable for payout, reallocation, netting, or use until a separately authorized and audited disposition exists. It is not project revenue/profit, Budget Surplus, a referral reward, or a spendable balance.
+
+A buyer refund is a separate path only when evidence and the applicable transaction/commission policy establish that the buyer is owed that refund; it is not the default destination of a reduced referral entitlement. No amount may be silently moved to project share, Budget Surplus or another beneficiary.
+
+The record must bind exact reserve/allocation/order, amount and denomination, source-time currency precision/release provenance, reason/evidence, requester, owner/delegated approver, accounting executor, independent auditor, policy version, timestamps and immutable later-disposition linkage.
+
+This closes the destination-choice decision only. It does not authorize schema/writer, reserve status change, payout, refund execution, money movement, or weakening 0029/0122/0123. Preparing settlement must serialize against compensation; after commit, correct the exact reward/surplus destination rather than reopening the reserve. Source-specific requester eligibility, reason/evidence predicates, and cancelled-vs-reversed semantics remain unresolved. Implementation remains blocked by the unified conservation and technical gates in the boundary audit.
