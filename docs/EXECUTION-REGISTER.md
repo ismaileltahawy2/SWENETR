@@ -4820,3 +4820,11 @@ Exact-head recursive tree inspection and direct source reads confirm both 0153 a
 - Existing stale snapshot matrix checks price/currency/owner/canonical identity, but not exponent or release ID. Fulfillment idempotency fixtures only use currency. Safe-integer tests are numeric-boundary coverage, not provenance coverage. Schema suite applies migrations but its seeded commerce rows omit release tuples.
 - No reviewed direct test matrix proves the effective order commercial snapshot trigger's complete immutability, nor the approved prospective product-edit behavior while preserving old order/allocation snapshots.
 - Added precise acceptance requirements to the writer inventory: stale release CAS rejection with unchanged stock; tuple immutability and legacy commission-basis exception; allocation/descendant exact inheritance; prospective product edits with old snapshots unchanged; legacy release remains unknown; separate SQLite and Worker/local-D1 evidence. No tests changed or run.
+
+
+### Commerce API direct-writer enumeration
+
+- Enumerated direct SQL writes across all `src/lib/api/*.ts` files. The reviewed commerce-table writes are concentrated in `src/lib/api/commerce.functions.ts`: product create/soft-delete/stock decrement/stock restore; order create and state transitions; allocation create; component accrual, reserve, Association and Budget Surplus inserts.
+- Confirmed no product price/currency edit writer exists in the reviewed API directory. Product create hard-codes EGP and exponent 2; stock/cancellation paths do not intentionally rewrite commercial tuple fields. Monetary descendants currently copy currency but have no precision/release fields.
+- Recorded scan scope explicitly: this does not prove absence of non-API writers; separate settlement, TAHAWY, FX/gold and prototype writer families remain inventoried independently. Future tuple rollout must update the concentrated create/order/fulfillment batch and readback together.
+- Static SQL enumeration only; no code/schema/test/financial state changed.
