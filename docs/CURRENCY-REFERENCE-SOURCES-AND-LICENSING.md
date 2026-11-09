@@ -99,3 +99,46 @@ The earlier inventory records 15 differences between SIX List One and CLDR 49: A
 - EGP-only financial guards: unchanged.
 
 Do not fabricate a source digest, label the 15-code discrepancy list as freshly reproduced, or enable a registry release until the exact SIX artifact is available and the comparison is reproducible.
+
+
+## 2026-11-09 uploaded SIX artifact: verified discrepancy sample
+
+The user supplied the official-format SIX List One XML artifact for this review. The file declares publication date `2026-09-17`. The exact uploaded bytes were hashed before parsing:
+
+- File: `list-one(1).xml`
+- Size: `47,491` bytes
+- SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`
+- SIX XML publication attribute: `Pblshd="2026-09-17"`
+- Parsed records: 277 country/fund/territory entries; 178 distinct alphabetic currency codes. Repeated codes across countries are expected and are not distinct currencies.
+
+The pinned CLDR 49 `release-49` source was retrieved from the exact raw GitHub URL above. A direct field-by-field check of the 15 previously flagged codes is now reproduced from the uploaded SIX bytes and CLDR's ordinary `digits` field:
+
+| Code | SIX List One `CcyMnrUnts` | CLDR 49 `digits` | Result |
+| --- | ---: | ---: | --- |
+| AFN | 2 | 0 | Disputed |
+| ALL | 2 | 0 | Disputed |
+| COP | 2 | 0 | Disputed |
+| HUF | 2 | 0 | Disputed |
+| IDR | 2 | 0 | Disputed |
+| IRR | 2 | 0 | Disputed |
+| IQD | 3 | 0 | Disputed |
+| KPW | 2 | 0 | Disputed |
+| LAK | 2 | 0 | Disputed |
+| LBP | 2 | 0 | Disputed |
+| MGA | 2 | 0 | Disputed |
+| MMK | 2 | 0 | Disputed |
+| SOS | 2 | 0 | Disputed |
+| SYP | 2 | 0 | Disputed |
+| YER | 2 | 0 | Disputed |
+
+This verifies the existence of all 15 listed differences for these exact source inputs. It does **not** yet constitute an exhaustive all-currency comparison or a complete machine-generated release report. CLDR's `cashRounding="5"` for HUF is cash-specific and does not change the ordinary `digits="0"` comparison above.
+
+EGP control sample: SIX List One reports `EGP` / numeric code `818` / `CcyMnrUnts=2`. CLDR 49 has no explicit EGP `info` row in `currencyData/fractions`; its `DEFAULT` record supplies `digits=2`. This is consistent as a comparison sample, but does not authorize changing the existing EGP-only application guards.
+
+### Evidence boundary
+
+- The SIX SHA-256 above is calculated from the exact uploaded file bytes; it is not a SIX-published checksum.
+- The CLDR source is pinned to the stable `release-49` tag. A separate local byte-for-byte CLDR artifact digest has not been recorded in this review.
+- The 15-code comparison is verified; the full 178-code comparison, status/history classification, absent-code handling, and reproducible report generator remain pending.
+- All 15 conflicts remain fail-closed for future currency-registry use pending a documented accounting-source decision. Do not substitute CLDR values automatically.
+- No application code, schema, migrations, historical transaction, wallet, balance, or EGP write guard was changed.
