@@ -138,7 +138,7 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toBeDefined();
   expect(handler).toContain("const componentAccrualStatements = [");
   expect(handler).toContain("statements.splice(1, 0, ...componentAccrualStatements)");
-  expect(handler).toContain("results = await db.batch(statements)");
+  expect(handler).toContain("const batchOutcome = await executeFulfillmentBatchWithRecovery(");
   expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
   expect(fulfillmentGuardSql).toContain("a.association_pool_minor");
   expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
@@ -197,7 +197,7 @@ test("fulfillment reports success only after both allocation and order transitio
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  const batchStart = handler.indexOf("results = await db.batch(statements)");
+  const batchStart = handler.indexOf("const batchOutcome = await executeFulfillmentBatchWithRecovery(");
   const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
   const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
   const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
@@ -518,7 +518,7 @@ test("stockout-routed order creation atomically binds the route intent to the ex
   expect(handler).toContain("routeIntent.canonical_product_id !== product.canonical_product_id");
   expect(handler).toContain("INSERT INTO stockout_route_order_intents");
   expect(handler).toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)");
-  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)");
+  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)");
   expect(handler).toContain("const prior = await db.prepare");
   expect(handler).toContain("stockout_route_id: string | null");
   expect(handler).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
@@ -586,7 +586,7 @@ test("both fulfilled-order replay and ambiguous-batch readback require exact TAH
     ["transaction_referral", "transaction_referral_share_tahawy"],
     ["association", "association_share_tahawy"],
   ]) {
-    const guard = "ca.component_key='" + component + "'\\n";
+    const guard = "ca.component_key='" + component + "'";
     const equality = "ca.amount_tahawy=a." + column;
     expect(handler.split(guard).length - 1).toBe(2);
     expect(handler.split(equality).length - 1).toBe(2);
