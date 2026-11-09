@@ -2971,3 +2971,8 @@ The targeted UI trace found two additional presentation contracts that must be i
 **Read-model acceptance:** every monetary query must return the exact persisted precision/release tuple for its source row (or an explicit unknown legacy state); every formatter must consume that tuple rather than a hard-coded exponent or current runtime metadata. Unknown legacy precision must be displayed as an explicitly unverified/raw amount or otherwise safely labeled, never silently interpreted as EGP/2.
 
 No UI change or test was made; this is a read-only finding.
+
+
+### Reversal validator naming reconciliation — 2026-11-09
+
+`src/lib/commerce/partial-ledger-reversal.ts` validates a supplied `currencyDefinitionVersion` alongside `sourceMinorDigits`. This is a pure validation contract and is not evidence of persisted production source provenance. The migration contract's canonical persisted field is now `currency_definition_release_id`; therefore, before any production persistence/API writer is designed, this validator and its payload vocabulary must be reconciled to the canonical immutable release identity. Do not introduce both `currency_definition_version` and `currency_definition_release_id` as parallel database columns. Any existing test fixture identifiers remain synthetic unless tied to a reviewed registry release artifact.
