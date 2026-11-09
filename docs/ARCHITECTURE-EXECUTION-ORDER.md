@@ -902,3 +902,8 @@ Regression coverage now includes the pure enrichment helper (original-price immu
 ## 2026-11-09 — Idempotent retry snapshot revalidation
 
 Added a fail-closed check to the order-placement replay path. The prior-order lookup now retrieves all persisted buyer-paid snapshot fields; a retry for a row marked `commission_snapshot_required=1` must pass the same runtime validator used by fulfillment, including currency, gross, commission basis, rate/payer/split versions, fee, buyer payable total, and seller net. Invalid stored snapshots are rejected without recalculation or new order creation. Legacy rows with the flag off remain unchanged. Code commit `d6ff69cc0d98c68f049af69a5a464b6483ee1595`; CircleCI passed for this code commit and plan/documentation head `4330844abeb9c0c786ff1b43f8233e81d03a2f1b`. A dedicated RPC regression that injects a corrupted prior snapshot remains a follow-up. This is a read-only validation guard and does not change settlement or payment behavior.
+
+
+## 2026-11-09 — Order idempotency identity immutability
+
+Phase 3 follow-up: migration 0060's unique partial index prevents duplicate live keys but does not make a committed order's key immutable. Added migration 0183 to reject all changes to `orders.idempotency_key`; this prevents clearing/replacing the key from invalidating the original retry identity. The migration does not backfill legacy NULL values. The buyer-paid order integrity regression now inserts a non-NULL key and verifies replacement rejection. Commits `62d37936ac424dc7bca420063ef224440d5d0b44`, `3f00b81d8710e59b3df3c3ae49965850282633e6`, `385fdc157c091b03d0ee85700d4b01d41a0af552`; exact-head CI pending.
