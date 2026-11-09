@@ -145,3 +145,11 @@ A minimal isolated SQLite reproduction using the reviewed 0079, 0080, and 0156 t
 **Evidence boundary:** this is a runtime reproduction of the relevant trigger logic, not a database created by applying the full 161-file migration chain. The full-chain SQLite regression and complete live `sqlite_master` trigger enumeration remain outstanding. The static tail scan plus isolated reproduction confirms the gap's mechanism; it does not replace the full-schema test.
 
 **Immediate safe disposition:** keep unclaimed Referral Tree first-terminal transitions blocked in any future production writer until a reviewed compensation/authorization contract exists. Do not infer who may cancel/reverse, and do not add a blanket production trigger without specifying how legitimate reviewed cancellation/reversal can later be authorized. A forward-only guard must preserve 0079's exact claim-compensation semantics and 0080 terminal immutability.
+
+
+### Exact-head CI status refresh — 2026-11-09
+
+- Audited branch head: `45bb6e2cb534ad2784578cde3d87927da8d09884`.
+- GitHub commit status API reports `ci/circleci: verify` = **success** for this exact SHA at `2026-11-09T02:03:34Z`.
+- This is the configured CircleCI status only. It does not mean the full-migration Referral Tree regression has been added or run, and it does not convert the isolated trigger reproduction into full-schema evidence.
+- PR #72 remains open and Draft; no merge or deployment occurred.
