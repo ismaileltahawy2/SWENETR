@@ -869,3 +869,15 @@ The current `association-tahawy-pool-guard` suite applies migrations in in-memor
 ### Mandatory unified fulfillment postcondition before Association writer changes — 2026-11-09
 
 Before modifying/enabling the Association fulfillment writer, define and test one exact final-state verifier shared by: (a) normal resolved-batch success, (b) retry of an already-fulfilled order, and (c) readback after ambiguous batch acknowledgement. The verifier must include exact frozen cohort identity, positive Association reward identities, TAHAWY reward-to-beneficiary pairing, separate minor-unit and TAHAWY conservation including an explicit held remainder, component accrual snapshots, route evidence and the required commission event. Check all conditional statement affected-row counts, including the final guard sentinel; a resolved batch alone is insufficient. Missing/extra/duplicate rows or an unmet condition must fail closed. This is an architecture/test gate only; no writer, schema, migration, payout, or ledger change is authorized by this note.
+
+
+### Existing TAHAWY ledgers are not interchangeable with a held-liability destination — 2026-11-09
+
+Schema review of migrations `0068`, `0072`, `0118`, and `0159` narrows the safe design boundary:
+
+- `commission_component_accruals` is the immutable source snapshot keyed by allocation/component; `held` is a lifecycle status on that accrual, not a separate destination entry. Migration `0091` blocks settlement/payout transitions, so it is not a payout-ready reserve.
+- `budget_surplus_tahawy_entries` is explicitly the owner Budget Surplus ledger. Its allowed reasons are `confirmed_unearned`, `fractional_settlement_remainder`, and `reviewed_correction`; inserting a still-unallocated liability there would misclassify it as surplus and violate the owner's separate-ledger policy.
+- `tahawy_aggregation_book_entries` is an account-holder claim/reversal book, limited to Association and Referral Tree source entitlements. It is not an allocation-level held balance and cannot stand in for one.
+- `commission_reserves` is denominated in live-currency minor units and cannot hold arbitrary-precision TAHAWY amounts.
+
+Therefore the future all-zero-floor/empty-cohort solution requires a separately approved TAHAWY held/remainder liability projection, not repurposing any of these existing tables. The design must define owner-control and disposition authority, append-only correction semantics, source allocation/component identity, currency-definition release provenance, arbitrary-precision positive amount, idempotency, exact cohort association, and independent conservation. This is a design requirement only; no table name, schema, migration, or money movement is approved here.
