@@ -5220,3 +5220,12 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Reordered the handler to open the first-primary handle first and call `currentUser(db)` before merchant-role validation or route access. Added a source-contract test for this ordering.
 - Source/test edits are present on the branch; runtime/Bun execution is not claimed. This corrects session consistency but does not create database-native principal proof or reversal authority.
 - No schema/migration, commission, reserve, payout, refund, money movement, deployment or merge.
+
+
+### Partial-reversal helper release-ID vocabulary alignment — 2026-11-09
+
+- Enumerated the exact PR #72 changed-file patch for the pure helper and all consumers. The only executable TypeScript consumer was `tests/partial-ledger-reversal.test.ts`; no production route/API/writer calls the helper.
+- Renamed the helper/test context field from `currencyDefinitionVersion` to `currencyDefinitionReleaseId`, matching the approved persisted vocabulary `currency_definition_release_id`.
+- Added an explicit helper contract warning: the release ID is caller-provided equality context only; the pure helper does not resolve, authenticate or validate registry membership.
+- Synthetic SQLite prototype and RPC harness fields named `currency_definition_version` remain isolated test schemas, not production migration instructions.
+- Source/test/doc readback is required. This is vocabulary-only; no production schema/writer/financial behavior changed, and no Bun execution is claimed.
