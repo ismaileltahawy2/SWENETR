@@ -1290,3 +1290,12 @@ The same migration makes Budget Surplus TAHAWY entries unique by `(allocation_id
 This distinction matters for retries and future corrections: the current unique key prevents a second entry with the same allocation/component/reason, but it does not define how a reviewed correction is paired to a prior surplus entry, how an actor is authorized, or how the corrected destination is conserved. A correction design must define its own append-only correction identity and exact before/after balance proof; it must not update or delete the original surplus row.
 
 The component accrual schema also has no beneficiary identifier, actor identifier, authorization snapshot, case/reason evidence, immutable currency-definition release identifier, or paired minor-unit entitlement reference. Those omissions are expected for an allocation-level component snapshot, but they make it unsuitable as a standalone partial-reversal source. The source of any beneficiary reversal must be a more specific immutable reward record with its own complete provenance.
+
+
+### Transaction Referral has no reviewed beneficiary-level TAHAWY reward projection
+
+The exact-branch fulfillment writer references `transactionReferralTahawy` only when it snapshots the allocation and inserts the single `commission_component_accruals` row for component `transaction_referral`. The reviewed API path does not create a per-beneficiary Transaction Referral TAHAWY reward row. The existing `transaction_referral_rewards` and `transaction_referral_reward_route_participants` are minor-unit financial/evidence structures; the route participant rows are not TAHAWY reward destinations.
+
+Therefore, the current evidence supports an allocation-level TAHAWY component pool snapshot, but not an individually claimable Transaction Referral TAHAWY entitlement. No user-level TAHAWY partial reversal can be designed for this family until an approved beneficiary allocation rule and immutable per-beneficiary TAHAWY source ledger exist, and those rows reconcile to the component pool and exact route-role evidence. Do not infer that the minor-unit reward amounts can simply be converted at reversal time: currency definition, rounding/remainder policy, and immutable source-time conversion context must be established at accrual.
+
+This is a source-model gap, not an invitation to create a new entitlement or change the existing 20% distribution policy.
