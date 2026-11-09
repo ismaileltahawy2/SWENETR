@@ -261,7 +261,7 @@ if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_
 }
 
 const legacySnapshotGapStart = commerceApi.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
-const legacySnapshotGapEnd = commerceApi.indexOf("/**\\n * Owner-only view of Budget Surplus", legacySnapshotGapStart + 1);
+const legacySnapshotGapEnd = commerceApi.indexOf("/**\n * Owner-only view of Budget Surplus", legacySnapshotGapStart + 1);
 const legacySnapshotGapHandler = legacySnapshotGapStart >= 0
   ? commerceApi.slice(legacySnapshotGapStart, legacySnapshotGapEnd > legacySnapshotGapStart ? legacySnapshotGapEnd : undefined)
   : "";
@@ -323,7 +323,7 @@ if (!singleRestatementHandler.includes('createServerFn({ method: "GET" })') ||
 }
 
 const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
-const batchRestatementEnd = commerceApi.indexOf("/**\\n * Owner-only view of Budget Surplus", batchRestatementStart + 1);
+const batchRestatementEnd = commerceApi.indexOf("/**\n * Owner-only view of Budget Surplus", batchRestatementStart + 1);
 const batchRestatementHandler = batchRestatementStart >= 0
   ? commerceApi.slice(batchRestatementStart, batchRestatementEnd > batchRestatementStart ? batchRestatementEnd : undefined)
   : "";
