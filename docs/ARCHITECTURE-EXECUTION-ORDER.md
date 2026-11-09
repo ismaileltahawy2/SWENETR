@@ -748,3 +748,8 @@ Exact `createProduct` source currently hardcodes EGP and exponent 2; no product 
 ### P0-A release governance schema design dependency — 2026-11-09
 
 Before product/order tuple migration, specify immutable release and currency rows, purpose-scoped append-only governance events, active release pointer semantics, owner-only activation/suspension, and listing-pinned order eligibility. Keep `superseded` distinct from `suspended`; only effective suspension blocks new orders against a pinned release. All checks must be first-primary and part of the stock CAS/order batch. See `CURRENCY-PRECISION-REGISTRY-PLAN.md`. No implementation or activation yet.
+
+
+### P0-A descendant lineage refinement — FX, gold and TAHAWY
+
+After the product/order tuple, extend release lineage to exchange-rate snapshots and currency conversions (both legs), gold price snapshots/conversions (both quote legs), and TAHAWY aggregation FX evidence. The current FX writer uses runtime `Intl` digits; current conversion and gold rows persist no registry release IDs. Include both release IDs in idempotency, readback and grouping. Preserve settlement fail-closed migration 0052. No production conversion writer or settlement change until full tests.
