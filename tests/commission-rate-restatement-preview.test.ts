@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { calculateCommissionRateRestatementPreview } from "../src/lib/commerce/commission-restatement-preview";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { applyTestMigration } from "./helpers/apply-test-migration";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationFiles = readdirSync(migrationDir)
@@ -21,7 +22,7 @@ function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] =
   const applyMigrationFiles = (files: string[]) => {
     for (const file of files) {
       const sql = readFileSync(join(migrationDir, file), "utf8");
-      if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+      if (sql.replace(/--.*$/gm, "").trim()) applyTestMigration(db, file, sql);
     }
   };
   applyMigrationFiles(preRateMigrations);
