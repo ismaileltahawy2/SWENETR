@@ -30,7 +30,7 @@ CREATE TABLE tahawy_aggregation_compensation_cases (
   reason_code TEXT NOT NULL CHECK(reason_code IN (
     'user_requested','incorrect_route_choice','source_data_correction','other'
   )),
-  evidence_snapshot_json TEXT NOT NULL CHECK(length(evidence_snapshot_json)>1),
+  evidence_snapshot_json TEXT NOT NULL CHECK(length(evidence_snapshot_json)>1 AND json_valid(evidence_snapshot_json)),
   evidence_snapshot_sha256 TEXT NOT NULL CHECK(
     length(evidence_snapshot_sha256)=64 AND evidence_snapshot_sha256 NOT GLOB '*[^0-9a-f]*'
   ),
@@ -159,7 +159,7 @@ CREATE TABLE tahawy_aggregation_compensation_case_events (
   sequence INTEGER NOT NULL CHECK(sequence>=1),
   event_type TEXT NOT NULL CHECK(event_type IN ('opened','approved','completed','rejected')),
   actor_user_id TEXT NOT NULL REFERENCES users(id),
-  details_json TEXT NOT NULL,
+  details_json TEXT NOT NULL CHECK(json_valid(details_json)),
   idempotency_key TEXT NOT NULL UNIQUE CHECK(length(trim(idempotency_key))>0),
   created_at TEXT NOT NULL DEFAULT(datetime('now')),
   UNIQUE(case_id,sequence)
@@ -184,6 +184,10 @@ WHEN NOT EXISTS (
   WHERE c.id=NEW.case_id
     AND c.requester_user_id<>NEW.approver_user_id
     AND c.evidence_snapshot_sha256=NEW.evidence_snapshot_sha256
+    AND EXISTS (
+      SELECT 1 FROM tahawy_aggregation_compensation_case_events opened
+      WHERE opened.case_id=c.id AND opened.sequence=1 AND opened.event_type='opened'
+    )
     AND NOT EXISTS (
       SELECT 1 FROM tahawy_aggregation_compensation_case_events e
       WHERE e.case_id=c.id AND e.event_type IN ('approved','completed','rejected')
@@ -309,6 +313,10 @@ WHEN NOT EXISTS (
     ON reversal.id=NEW.reversal_entry_id
    AND reversal.entry_kind='reversal'
    AND reversal.compensates_entry_id=claim.id
+  JOIN tahawy_aggregation_compensation_case_events approved_event
+    ON approved_event.case_id=c.id
+   AND approved_event.event_type='approved'
+   AND approved_event.actor_user_id=a.approver_user_id
   WHERE c.id=NEW.case_id
     AND a.id=NEW.approval_id
     AND claim.entry_kind='claim'
@@ -395,6 +403,20 @@ BEGIN SELECT RAISE(ABORT,'TAHAWY compensation return entries are append-only'); 
 CREATE TRIGGER trg_tahawy_compensation_return_no_delete
 BEFORE DELETE ON tahawy_aggregation_compensation_return_entries
 BEGIN SELECT RAISE(ABORT,'TAHAWY compensation return entries are append-only'); END;
+
+CREATE VIEW commission_referral_v3_compensation_cash_entitlements AS
+SELECT id,case_id,claim_entry_id,reversal_entry_id,source_entitlement_id,
+  beneficiary_user_id,source_mechanism,amount_minor,source_currency,source_minor_digits,
+  destination_key,created_at
+FROM tahawy_aggregation_compensation_return_entries
+WHERE instrument_kind='cash_entitlement';
+
+CREATE VIEW commission_referral_v3_compensation_tahawy_pool_return_entries AS
+SELECT id,case_id,claim_entry_id,reversal_entry_id,source_entitlement_type,
+  source_entitlement_id,enrollment_id,hold_id,hold_line_id,source_mechanism,
+  amount_tahawy,destination_key,created_at
+FROM tahawy_aggregation_compensation_return_entries
+WHERE instrument_kind='tahawy_source_pool';
 
 CREATE INDEX idx_tahawy_compensation_cases_requester
   ON tahawy_aggregation_compensation_cases(requester_user_id,created_at,id);
