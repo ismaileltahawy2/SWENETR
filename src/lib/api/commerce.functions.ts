@@ -1945,7 +1945,7 @@ async function loadReferralSettlementPreviewEvidence(
 
   if (journeys.length === 1) {
     const j = journeys[0];
-    if (!j.journey_id || !j.session_id || !j.path_snapshot_json || !j.path_snapshot_sha256
+    if (!j.journey_id || !j.session_id || !j.resolution_policy_version || !j.path_snapshot_json || !j.path_snapshot_sha256
       || !j.session_order_id || j.session_order_id !== orderId
       || j.session_status !== "fulfilled" || j.fulfilled_event_count !== 1 || !j.session_terminal_hop_id
       || j.intent_terminal_hop_id !== j.session_terminal_hop_id
