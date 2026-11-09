@@ -2402,6 +2402,16 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
       FROM stockout_route_hops WHERE id='replace-hop'`).run())
       .toThrow(/stockout route hop identities cannot be replaced/);
 
+    db.query(`INSERT INTO user_notifications
+      (id,user_id,kind,route_id,title,message)
+      VALUES ('replace-notification','merchant-a','stockout_referral','route-1',
+        'Stockout route','A route notification fixture')`).run();
+    expect(() => db.query(`INSERT OR REPLACE INTO user_notifications
+      (id,user_id,kind,route_id,title,message)
+      SELECT 'notification-replacement',user_id,kind,route_id,title,message
+      FROM user_notifications WHERE id='replace-notification'`).run())
+      .toThrow(/stockout notification audit identities cannot be replaced/);
+
     const referralCode = db.query(
       "SELECT referral_code FROM user_referral_codes WHERE user_id='merchant-a'",
     ).get() as { referral_code: string };
@@ -2445,7 +2455,7 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
         'trg_stockout_route_order_snapshots_no_replace',
         'trg_stockout_route_order_snapshot_hops_no_replace',
         'trg_stockout_route_order_fulfillment_evidence_no_replace',
-        'trg_canonical_product_identity_events_no_replace'
+        'trg_canonical_product_identity_events_no_replace',\n        'trg_stockout_notifications_no_replace'
       )
     `).all() as Array<{ name: string }>;
     expect(new Set(replaceGuards.map((row) => row.name))).toEqual(new Set([
