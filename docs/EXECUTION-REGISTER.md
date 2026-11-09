@@ -5014,5 +5014,7 @@ No currency registry activation, foreign-currency transaction support, migration
 - [x] Added `migrations/0182_buyer_paid_order_economic_snapshot_immutable.sql`: new buyer-paid orders now reject mutation of product, merchant, quantity, merchant unit price, merchant gross total, commission basis, currency, referral code, and canonical product identity.
 - [x] Added `tests/buyer-paid-order-economic-snapshot-immutable.test.ts` for rejected mutation attempts, allowed lifecycle status transition, and foreign-key integrity.
 - [x] Updated `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` with the newly explicit boundary.
-- [ ] Exact-head CircleCI verification is pending. The migration/test are committed to the working branch but are not yet marked tested.
+- [x] The initial migration/test commit reported CircleCI success, but a subsequent source audit found an over-escaped migration filename matcher in the new test. That CI result is not accepted as verification of the corrected test.
+- [x] Corrected the migration filename matcher and added a direct `canonical_product_id` mutation assertion in commit `400938c4256eceb1c208197dee2b9093513d5b1a`.
+- [ ] Exact-head CircleCI verification for the corrected test and subsequent documentation commits is pending; do not mark the guard tested until it completes.
 - **Safety boundary:** the trigger applies only to `commission_snapshot_required=1`; it does not backfill or rewrite legacy orders. No production D1 migration, payment collection, historical restatement, reserve release, payout, merge, or deployment was performed.
