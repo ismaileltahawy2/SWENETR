@@ -109,7 +109,7 @@ if (home.includes("calculateIncludedPrice") ||
     dashboard.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
     !dashboard.includes("return priceMinor;") ||
-    !home.includes('if (currency !== "EGP")') ||
+    !home.includes('selectedProduct.currency !== "EGP"') ||
     !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
     !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
     !dashboard.includes("وحدة صغرى؛ دقة غير موثقة") ||
@@ -176,7 +176,7 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: {id:string;buyer_commission_minor:number;buyer_payable_total_minor:number;commission_policy_version:string} | null;") ||
+    !orderHandler.includes("let created: { id: string } | null;") ||
     !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
@@ -250,7 +250,7 @@ const buyerCommissionAllocationGuard = read("migrations/0154_commission_allocati
 if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_buyer_paid_order_snapshot") ||
     !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
     !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_buyer_paid_snapshot") ||
-    !buyerCommissionPricingTests.includes("legacy accepted orders without a payer snapshot cannot be fulfilled directly") ||
+    !buyerCommissionMigrationTests.includes("legacy accepted orders without a payer snapshot cannot be fulfilled directly") ||
     !buyerCommissionAllocationGuard.includes("o.commission_payer='buyer'") ||
     !buyerCommissionAllocationGuard.includes("o.commission_rate_basis_points=250") ||
     !buyerCommissionAllocationGuard.includes("o.commission_split_rule_version=NEW.rule_version") ||
@@ -487,7 +487,8 @@ if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocation
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
 if (!statusHandler.includes("const fulfillmentTransitionResultIndex = 1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length;") ||
-    !statusHandler.includes("results[fulfillmentTransitionResultIndex]?.meta?.changes")) {
+    !statusHandler.includes("actualFulfillmentTransitionResultIndex = fulfillmentTransitionResultIndex + 1;") ||
+    !statusHandler.includes("results[actualFulfillmentTransitionResultIndex]?.meta?.changes")) {
   failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
 }
 
