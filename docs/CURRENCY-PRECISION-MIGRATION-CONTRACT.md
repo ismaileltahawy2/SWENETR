@@ -489,3 +489,15 @@ Static inspection of migrations `0018_currency_conversion_snapshots.sql` and `00
 5. Keep FX purpose restrictions unchanged: this provenance work does not enable settlement conversion, payment, wallet movement or payout.
 
 **Disposition:** schema and writer inspection only. No FX/gold writer, migration, rate snapshot, conversion, registry release, test, or financial state was changed. This cross-check adds FX/gold snapshot provenance to the coordinated Stage 0 inventory; it does not clear the registry/legal/activation gates.
+
+
+### FX/gold guard-chain refinement — exact migration review
+
+The follow-up migration review confirms the existing protections that must be retained when release provenance is added:
+
+- `0020`/`0026` require valid source/target gold effective instants to represent the same instant; `0021` validates snapshot timestamp chronology; `0027` constrains gold timestamp precision to milliseconds.
+- `0022` prevents duplicate logical FX conversion identity; `0023` pins `fx-minor-units-v1`; `0024` pins `fx-gold-reference-v1`; `0025` enforces same-currency gold identity; `0073` canonicalizes conversion reference identity.
+- `0052` blocks `purpose='settlement'` directly at the database boundary, consistent with the current writer's reporting/comparison-only contract.
+- `0074` requires a TAHAWY claim's FX snapshot to match source currency, rate source and effective timestamp. It does not compare a currency-definition release because neither the FX snapshot nor claim currently stores one.
+
+These controls establish rate identity, arithmetic-rule identity, timestamp integrity, replay protection and settlement prohibition. They must not be mistaken for currency-definition provenance. The future additive tuple check must coexist with all of them and must extend the exact retry/claim equality rather than replace existing predicates.
