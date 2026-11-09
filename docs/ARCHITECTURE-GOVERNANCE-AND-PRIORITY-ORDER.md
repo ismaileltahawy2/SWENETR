@@ -346,3 +346,18 @@ The home product cards now show the merchant-listed price as the primary amount 
 Regression coverage now includes the pure enrichment helper (original-price immutability, non-EGP preservation, EGP identity/unsupported currency fallback, unsafe amount fallback, stale observation fallback) and a source-level API guard (single CBE fetch and enrichment call, customer-role gate, allowlist check, private no-store header, no database writes or Cache API). The exact-head CircleCI run for the current integration checkpoint must be recorded separately after the latest test change. No browser visual/E2E test or production deployment is claimed.
 
 **Operational constraint:** direct CBE retrieval occurs once per opted-in customer product-list request, with no cross-request cache. Do not add shared cache, persistence, scheduled ingestion, rate tables, or aggregator provider without a separate owner decision. The display amount is informational only and must never flow into order placement or financial calculations.
+
+
+## 2026-11-09 — Market-review backlog intake (proposals only)
+
+The global commerce review is recorded in `docs/MARKET-RADAR-2026-11-09.md` and summarized in the Master Plan. Its additions are **PROPOSED**, not owner-approved implementation work. They must not interrupt the active P0 repository/migration/Worker-D1 sequence or the ordered P1 financial, referral and Association gates.
+
+After those active gates are accepted, the market backlog is dependency-ordered as follows:
+
+1. **P1 safety prerequisite for future agentic checkout:** Agent Purchase Quality & Abstention Gate — requirement extraction, clarification, authoritative offer revalidation, explicit no-buy, approval and repeatability tests. No agent-created order may be enabled without this gate.
+2. **P2 contract design:** Product Identity & Trade-Compliance Passport; Agent Identity/Consent data contract; B2B Buyer Organization and purchase-order contract; C2C media/condition provenance; agent-channel attribution events.
+3. **P4 external expansion:** UCP/ACP/MCP adapters, B2B procurement/payment-provider integrations, country-specific customs/landed-cost corridors, and optional retail-media monetization.
+
+Existing architecture must be extended, not duplicated: Smart Commerce Orchestrator and Multi-Agent Business OS; Integration Strategy; Unified Product/Inventory/Order core; B2B Purchase-to-Pay; supplier and alternative-route modules; C2C trust/reputation; Marketing Brain; and the previously recorded Live Commerce/Shoppable Events concept.
+
+Before any proposal is promoted to implementation, complete the normal change-control checklist: owner approval, source-of-truth and contract mapping, security/privacy/financial impact, legal/provider permissions, cost assessment, acceptance tests, rollback/compensation design, and exact-head evidence. Public protocol specifications do not grant partner eligibility or permission to automate a third-party platform. No production payment, FX transaction pricing, payout, paid plan, deployment or public release is authorized by this intake.
