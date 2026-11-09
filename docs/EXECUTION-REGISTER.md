@@ -5065,7 +5065,7 @@ No currency registry activation, foreign-currency transaction support, migration
 
 ### Legacy NULL idempotency-key preservation — 2026-11-09
 
-The migration-0183 test now covers both a non-NULL key replacement and an attempt to initialize a legacy NULL key after insertion. The legacy value remains NULL after the rejected update. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
+The migration-0183 test now covers both a non-NULL key replacement and an attempt to initialize a legacy NULL key after insertion. The legacy value remains NULL after the rejected update. Test commit `ea902366a4ef45895630e0389f597582df1b00e1` passed CircleCI; the later integrated Worker/D1 regression and documentation head `aca3b6c3020c34f2534ced93bc6e1eb1eb2f2402` also passed.
 
 
 ## Corrupted buyer snapshot retry — local Worker/D1 regression — 2026-11-09
