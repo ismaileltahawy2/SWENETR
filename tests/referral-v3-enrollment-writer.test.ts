@@ -260,7 +260,7 @@ test("V3 enrollment blocks a legacy referral reserve being moved into an enrolle
     ).run()).toThrow();
     // Isolate the V3 ownership trigger: the global immutable-identity trigger above
     // already blocks this update in production, but V3 must independently fail closed.
-    sqlite.exec("DROP TRIGGER trg_commission_reserves_identity_immutable");
+    sqlite.exec("DROP TRIGGER IF EXISTS trg_commission_reserves_identity_immutable");
     expect(() => sqlite.query(
       "UPDATE commission_reserves SET allocation_id='allocation-a' WHERE id='referral-reserve-a'",
     ).run()).toThrow(/V3 enrollment keeps the legacy referral reserve locked/);
