@@ -2717,3 +2717,30 @@ Static inspection of `currency-conversion-writer.ts`, `currency-conversion-idemp
 5. `tahawy-fx-conversion.ts` is a pure arithmetic helper. Its inputs accept source/target digits without definition-release identities; `convertTahawyExact` returns a fractional numerator/denominator that must be carried without loss if ever persisted. The bounded scan of the inspected API module did not identify a production persistence caller for this helper. Do not infer that it is an activated FX workflow or connect it to balances/settlement; any future caller needs immutable source/target release evidence, frozen FX quote evidence, exact remainder persistence, and separate authorization/legal gates.
 
 **Disposition:** exact code-path inspection only. Reporting conversion remains reporting-only; settlement remains blocked by migration 0052. No FX conversion, TAHAWY conversion, persistence, migration, API change, claim, payout, or financial movement was performed. The absence of a caller is limited to the inspected API module and is not a repository-wide negative proof.
+
+
+## 2026-11-09 — SQLite/D1 test and fixture provenance audit
+
+**Inspected test files at the PR head:** `tests/schema.test.ts`, `tests/migration-historical-backfill.test.ts`, `tests/currency-minor-units.test.ts`, `tests/major-to-minor-units.test.ts`, `tests/currency-conversion-writer.test.ts`, `tests/currency-conversion-idempotency-sqlite.test.ts`, `tests/fx-conversion-evidence.test.ts`, `tests/gold-reference-conversion.test.ts`, `tests/tahawy-aggregation-context-integrity.test.ts`, and `tests/commission-reserve-partial-reversal-sqlite-prototype.test.ts`.
+
+### Confirmed test coverage and its boundary
+
+1. `schema.test.ts` applies every numbered migration to a fresh in-memory SQLite database before exercising direct inserts/updates. Its product/order/allocation fixtures still create currency-bearing records without any currency-definition release or precision snapshot fields; this is expected against the current schema, but it does not validate the proposed provenance contract.
+2. `migration-historical-backfill.test.ts` explicitly proves legacy rows survive later migrations, including preserving a legacy aggregate referral allocation rather than inventing v2 subcomponents, and adding legacy `amount_tahawy='0'` where specified. It does not prove a currency precision/registry release for those historical rows. Future precision migration tests must assert old rows remain explicitly unknown/null and are never backfilled from current runtime metadata.
+3. `currency-minor-units.test.ts` deliberately delegates precision to runtime `Intl` (`USD=2`, `JPY=0`, `KWD=3`). `major-to-minor-units.test.ts` verifies arithmetic for caller-supplied exponents. Neither test establishes immutable source-time provenance.
+4. `currency-conversion-writer.test.ts` and `currency-conversion-idempotency-sqlite.test.ts` exercise real migrations plus SQLite writer/retry guards, but their fixtures insert FX and gold snapshots without definition-release IDs. They cover rate pair, amount, digits, rule version, immutable evidence and replay; they do not yet cover release identity in payload equality, readback, triggers or gold snapshot pairing.
+5. `tahawy-aggregation-context-integrity.test.ts` seeds products/orders/allocations and claim rows using currency + `source_minor_digits`; it verifies claim/source context and terminal/reversal behavior but does not assert a source currency-definition release. Its grouping tests therefore need an additional same-code/same-digit/different-release case when the schema contract is implemented.
+6. `commission-reserve-partial-reversal-sqlite-prototype.test.ts` has a disposable, hand-written schema with `currency_definition_version` and tests source/reversal tuple matching. This is useful proof of a possible invariant only; it is not a production migration, has no authoritative registry table/FK, and its fixture default `egp-v1` is not evidence of an approved EGP release. Do not cite it as production coverage or copy its placeholder release into live records.
+7. `fx-conversion-evidence.test.ts` and `gold-reference-conversion.test.ts` cover quote freshness, source validity, arithmetic, timestamps and malformed input in pure helpers. They do not prove database-level currency-definition provenance.
+
+### Required future test additions, in dependency order
+
+- Registry release ingestion/validation: immutable release identity, source artifact hash, effective date, exact currency code and exponent; reject unknown, duplicate-conflicting, malformed, unreviewed or inactive definitions. Tests must use a reviewed fixture artifact and must not pretend a fabricated fixture is official SIX data.
+- Product → order → allocation snapshot propagation: create under release A, activate release B later, prove the existing product/order/allocation retain A and new eligible snapshots use B under the explicitly approved product-price policy.
+- Every monetary descendant: DB triggers reject mismatched currency, exponent or release against exact allocation parent; amount-free audit/route evidence remains amount-free.
+- FX/gold: release IDs are immutable on snapshots; conversion source/target release IDs must match their exact FX/gold snapshots; idempotent retry with a different release must conflict even when currency code and exponent are identical.
+- TAHAWY: claim/reversal context copies the source entitlement's release, not current runtime Intl; aggregation groups include release ID; legacy rows with unknown release fail closed for precision-dependent compensation.
+- Migration compatibility: run the complete migration chain on pre-provenance fixtures and assert all legacy source/descendant rows remain readable and unknown, with no guessed default release.
+- D1 parity: repeat the SQLite guard scenarios against the supported D1 batch/readback path, including rollback on any parent tuple mismatch and retry races.
+
+**Disposition:** test-source inspection only; none of these new tests was authored or executed in this subtask. No schema, application code, financial data or test file changed.
