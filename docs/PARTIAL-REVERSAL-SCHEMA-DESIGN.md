@@ -1235,3 +1235,36 @@ No user-specific owner/beneficiary authorization policy is inferred or selected 
 ### Cross-family boundary
 
 Referral Tree, Transaction Referral, Association, and TAHAWY component accruals remain distinct source families. Their evidence structures and amount domains are not interchangeable. A shared low-level idempotency/readback helper may be reusable, but source eligibility, actor authorization, partial amount representation, terminal marker, paired-ledger requirements, and reconciliation contract must be source-family-specific. Until each contract is independently approved and tested, the safest supported behavior remains fail-closed with no reversal writer.
+
+
+## TAHAWY component accrual and surplus boundary review — 2026-11-09
+
+Reviewed migrations 0064, 0068, 0091, 0156 and the exact-branch fulfillment writer in `src/lib/api/commerce.functions.ts`, plus `commission-tahawy.ts`, `referral-settlement-tahawy.ts`, and `partial-ledger-reversal.ts`.
+
+### Component accruals are allocation-level snapshots, not beneficiary entitlements
+
+At fulfillment, the writer creates exactly four `commission_component_accruals` rows in the same D1 batch as the commission allocation and fulfillment transition: project, referral_tree, transaction_referral, and association. Each row is keyed by allocation/component, references the order, snapshots an exact decimal-string TAHAWY amount, currency, and commission rule version, and is checked against the corresponding immutable amount on `commission_allocations`. The fulfillment guard and readback require all four component rows and exact amount equality.
+
+These rows represent the component pools for one allocation. They do not identify the individual beneficiary, the beneficiary's exact reward row, the minor-unit paired amount, the Association matched merchant, or a specific child path/route role. A component accrual therefore cannot be treated as the direct source entitlement for a user-level partial reversal. At most it is a parent allocation/component conservation ceiling and reconciliation anchor. The actual reversal source must be a specific beneficiary reward (or a separately defined source-family entitlement), then reconcile back through its aggregate component and reserve/destination totals.
+
+The schema permits canonical decimal text including zero, which is required because the writer inserts all four component rows even when a component pool is zero. Do not impose a positive-only constraint on these allocation-level snapshots without changing the writer's all-components invariant.
+
+### Settlement and terminal controls are deliberately disabled
+
+Migration 0091 blocks component accrual transitions to `eligible`, `payable`, or `paid`. Migration 0156 blocks insertion of a component accrual already marked `reversed` and blocks a first transition to `reversed`. These are fail-closed controls, not an implemented compensation protocol. No reviewed production writer provides a partial component-accrual reversal, beneficiary settlement, payout, or reserve release.
+
+### Budget Surplus TAHAWY is a separate owner destination
+
+`budget_surplus_tahawy_entries` is a separate immutable ledger with allocation/component/currency/reason/idempotency identity. It is not part of the beneficiary reward ledger and has no reviewed paired reversal protocol or actor/capability snapshot. The current fulfillment writer sends only the mathematically confirmed Association floor-division remainder to this ledger; no eligible Association recipients and other ambiguous cases remain governed by their own held/review paths.
+
+A surplus row must not be reclassified as a beneficiary entitlement, used to increase a beneficiary's partial-reversal cap, or silently netted against a reward reversal. Any future correction to a surplus destination needs its own owner-authorized, append-only correction contract and conservation proof. It must not reuse a beneficiary compensation endpoint.
+
+### Gap between the pure helper and production persistence
+
+`partial-ledger-reversal.ts` is explicitly a pure validator: its own module contract says it does not persist, authorize, or settle. It requires a `currencyDefinitionVersion` in its input context, while the reviewed component accrual schema stores only currency and rule version and has no immutable currency-definition release identifier. No production caller or writer was found in the exact branch review. Consequently, the helper cannot be promoted as a production financial control merely because it performs exact BigInt arithmetic.
+
+### Required production contract before implementation
+
+For any beneficiary-level TAHAWY reversal, the design must bind the original immutable beneficiary entitlement, its exact source-family identity and amount, its associated minor-unit amount where applicable, source currency precision and immutable registry release, allocation/component parent, all child evidence, and the relevant reserve/destination entries. The transaction must append an actor-authorized compensation fact, enforce the cumulative cap under serialization, and reconcile the post-write state across both TAHAWY and minor-unit domains where they are paired. A component-pool snapshot is a ceiling, not a substitute for that beneficiary-level source contract.
+
+No production code, migration, payout, terminal transition, or financial row was changed by this review.
