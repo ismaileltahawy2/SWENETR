@@ -1564,3 +1564,11 @@ PR #72 latest observed head is now `6cda297d5b3cb1c14472ef5d27ff97825c7f69ee`; C
 - Replaced fixture split calculations that used potentially unsafe Number intermediates with exact BigInt largest-remainder apportionment, preserving deterministic 50/40/10 tie priority.
 - Exact-head CircleCI passed for `0b866b1f629d6123ff744f33f15f2f75d51a988a`: https://app.circleci.com/workflow/f9a56062-763c-43fe-a05a-6f8bc51d7c7f/job/89661795-1400-44c2-8131-cd3fa7c9455d.
 - Disposable SQLite test only; no hosted/production database access.
+
+
+### 2026-11-09 — Preview financial-ledger isolation across retries
+
+- Added before/after snapshots of commission allocations, reserves, both Budget Surplus ledgers, component accruals, referral-tree rewards, transaction-referral rewards, and Association rewards around all USD preview failure, retry, full response loss, pre-header response loss, and concurrent replay cases.
+- The integration test now fails if any of those financial ledgers changes during the preview scenarios.
+- Exact-head CircleCI passed for `730eb678fa306da83e56400cdd30465e41705ac2`: https://app.circleci.com/workflow/c39dfe5a-bb0c-42ff-96ca-fd1136cb07c9/job/d330d57d-8f3f-4b2a-a385-98be0cf63eaf.
+- Disposable local Worker/D1 only; no hosted/production writes or settlements.
