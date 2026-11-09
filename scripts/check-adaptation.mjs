@@ -110,8 +110,8 @@ if (home.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
     !dashboard.includes("return priceMinor;") ||
     !home.includes('if (currency !== "EGP")') ||
-    !dashboard.includes('if (currency !== "EGP")') ||
-    !home.includes("وحدة صغرى؛ دقة غير موثقة") ||
+    !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
+    !home.includes("Order commission is not enabled for this currency until its precision is approved.") ||
     !dashboard.includes("وحدة صغرى؛ دقة غير موثقة") ||
     !home.includes("SWENETR commission 2.5% — paid by buyer") ||
     !home.includes("Buyer payable total") ||
@@ -137,14 +137,17 @@ if (!merchantDashboardHandler.includes("fulfilledOrders") ||
   failures.push("Merchant dashboard must not sum unlike currency minor units or format legacy orders without verified source-time precision");
 }
 
-if (!orderHandler.includes("await db.batch([") ||
+if (!orderHandler.includes("const statements = [") ||
+    !orderHandler.includes("await db.batch(statements)") ||
     !orderHandler.includes("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=?") ||
     !orderHandler.includes("WHERE changes()=1") ||
     !orderHandler.includes("order_creation_guard")) {
   failures.push("Order creation must atomically reserve available non-deleted merchant stock and guard the order/event batch against partial success");
 }
 
-if (!orderHandler.includes("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)") ||
+if (!orderHandler.includes("routeIntent?.id ?? null") ||
+    !orderHandler.includes("stockout_route_order_intents i JOIN stockout_referral_routes r") ||
+    !orderHandler.includes("stockout_route_chain_sessions s") ||
     !stockClaimTests.includes("missing stockout route intent forces the production-style order batch to roll back")) {
   failures.push("A routed order must roll back stock and order creation if its required stockout route intent is not persisted");
 }
@@ -226,7 +229,7 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
     !workerRpcSecurity.includes("legacyOrderSnapshotGapPreviewId") ||
     !workerRpcSecurity.includes("Non-owner was not denied the legacy order snapshot-gap inventory") ||
     !workerRpcSecurity.includes("legacyGapStateAfter !== legacyGapStateBefore") ||
-    !workerRpcSecurity.includes("Snapshotless legacy accepted order was quarantined") ||
+    !workerRpcSecurity.includes("snapshotless legacy accepted order was quarantined") ||
     !workerRpcSecurity.includes("accepted|0|0|4") ||
     !workerRpcSecurity.includes("batchRestatementPreviewId") ||
     !workerRpcSecurity.includes("Non-owner was not denied historical commission batch preview") ||
@@ -253,12 +256,12 @@ if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_
     !buyerCommissionAllocationGuard.includes("o.commission_split_rule_version=NEW.rule_version") ||
     !buyerCommissionAllocationGuard.includes("o.buyer_payable_total_minor=o.total_minor+o.commission_total_minor") ||
     !buyerCommissionAllocationGuard.includes("NEW.status='fulfilled'") ||
-    !buyerCommissionPricingTests.includes("commission allocation must match the immutable buyer-paid order snapshot")) {
+    !buyerCommissionMigrationTests.includes("commission allocation must match the immutable buyer-paid order snapshot")) {
   failures.push("Database allocation and fulfillment writes must match the immutable buyer-paid order snapshot for all snapshot-required orders");
 }
 
 const legacySnapshotGapStart = commerceApi.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
-const legacySnapshotGapEnd = commerceApi.indexOf("/** Owner-only view of Budget Surplus", legacySnapshotGapStart + 1);
+const legacySnapshotGapEnd = commerceApi.indexOf("/**\\n * Owner-only view of Budget Surplus", legacySnapshotGapStart + 1);
 const legacySnapshotGapHandler = legacySnapshotGapStart >= 0
   ? commerceApi.slice(legacySnapshotGapStart, legacySnapshotGapEnd > legacySnapshotGapStart ? legacySnapshotGapEnd : undefined)
   : "";
@@ -320,7 +323,7 @@ if (!singleRestatementHandler.includes('createServerFn({ method: "GET" })') ||
 }
 
 const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
-const batchRestatementEnd = commerceApi.indexOf("/** Owner-only view of Budget Surplus", batchRestatementStart + 1);
+const batchRestatementEnd = commerceApi.indexOf("/**\\n * Owner-only view of Budget Surplus", batchRestatementStart + 1);
 const batchRestatementHandler = batchRestatementStart >= 0
   ? commerceApi.slice(batchRestatementStart, batchRestatementEnd > batchRestatementStart ? batchRestatementEnd : undefined)
   : "";
@@ -381,7 +384,8 @@ const identityComparisons = [
   "stored.customer_user_id === request.customerUserId",
   "stored.stockout_route_id === request.stockoutRouteId",
 ];
-if ((orderHandler.match(/مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد/g) ?? []).length !== 2) {
+if (!orderHandler.includes("مفتاح المحاولة مرتبط بطلب أو رحلة ببيانات مختلفة؛ لم يتم إنشاء طلب جديد") ||
+    !orderHandler.includes("if (!sameRequest) return { ok: false as const, message: \\"مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد")) {
   failures.push("Both prior-order and concurrent-retry payload conflicts must tell users not to start a new attempt until the prior order is reviewed");
 }
 
@@ -403,7 +407,7 @@ const orderSubmitHandler = orderSubmitStart >= 0
   ? home.slice(orderSubmitStart, orderSubmitEnd > orderSubmitStart ? orderSubmitEnd : undefined)
   : "";
 const orderSuccessBranch = orderSubmitHandler.indexOf("if (result.ok) {");
-const orderKeyClear = orderSubmitHandler.indexOf("orderIdempotencyKey.current = null;");
+const orderKeyClear = orderSubmitHandler.indexOf("orderIdempotencyKey.current = null;", orderSuccessBranch);
 const orderFailureBranch = orderSubmitHandler.indexOf("else setMessage(result.message)");
 const orderCatchBranch = orderSubmitHandler.indexOf("catch (error)");
 if (orderSuccessBranch < 0 ||
@@ -481,7 +485,7 @@ const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations
 if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!statusHandler.includes("const fulfillmentTransitionResultIndex = 1 + componentAccrualStatements.length;") ||
+if (!statusHandler.includes("const fulfillmentTransitionResultIndex = 1 + horizontalEligibilityDecisionStatements.length + componentAccrualStatements.length;") ||
     !statusHandler.includes("results[fulfillmentTransitionResultIndex]?.meta?.changes")) {
   failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
 }
@@ -560,10 +564,10 @@ if (!appRoute.includes('<Navigate to="/dashboard" />')) {
 }
 
 const loginRoute = read("src/routes/login.tsx");
-if (!loginRoute.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
+if (!loginRoute.includes('result.user.role === "merchant" ? "/dashboard" : result.user.role === "customer" ? "/account" : "/"')) {
   failures.push("Successful login must route merchants to the dashboard and customer/supplier accounts to the public home");
 }
-if (!loginRoute.includes('r.user.role === "merchant" ? "/dashboard" : "/"')) {
+if (!loginRoute.includes('r.user.role === "merchant" ? "/dashboard" : r.user.role === "customer" ? "/account" : "/"')) {
   failures.push("An already-authenticated account must be redirected according to its role too");
 }
 const dashboardRoute = read("src/routes/dashboard.tsx");
