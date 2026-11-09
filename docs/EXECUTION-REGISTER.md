@@ -5395,3 +5395,11 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - Migrations 0118/0159 cap aggregate rewards + surplus from exceeding the pool, but do not enforce exact pool equality or represent the unallocated balance.
 - Required design gate: explicit held/remainder destination with owner/liability semantics; independent exact TAHAWY conservation across beneficiary rows + held remainder + separately authorized surplus; exact cohort proof. Do not treat the component audit snapshot as the held destination.
 - Static review only; no runtime test or source/schema change.
+
+
+### Association writer-level test coverage remains incomplete — 2026-11-09
+
+- Reviewed `tests/association-tahawy-pool-guard.test.ts`: full numbered migrations are applied to in-memory Bun SQLite; tests cover positive reward/eligibility/immutability/payout guards, decimal upper bound, and a manually seeded `333+333+333+1` floor/remainder example.
+- The suite does not call the production fulfillment writer and therefore does not verify conditional insert affected-row counts, exact cohort identity, ordinary success-path readback, or persisted TAHAWY pool equality.
+- Missing cases include positive pool smaller than cohort count (all floor shares zero), empty eligible cohort with positive pool, failed/missing remainder insert, and paired cross-projection exact identity. The existing manually seeded remainder test does not exercise writer behavior.
+- Existing coverage is database-guard unit coverage, not end-to-end fulfillment protocol evidence. No tests were run or changed in this review.
