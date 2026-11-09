@@ -883,3 +883,15 @@ A bounded exact-branch source read inspected these eight shared/media components
 ### Credit-cost UI primitive distinction — 2026-11-09
 
 A follow-up component read found `PromptBox.Generate` in `src/components/prompt-box/prompt-box.tsx` exposes optional `cost` and `oldCost` ReactNode slots explicitly documented as generation-credit cost/promo display. The primitive does not calculate, fetch, or format a currency/minor-unit amount; it only renders caller-supplied nodes. No commerce currency, order, commission, or ledger contract is present in this component. The route wrapper and nearby Composer/custom-UI files inspected in this pass did not show an active SWENETR commerce-money call site for this slot. Treat generation credits as a separate product-usage/billing domain if a future caller supplies values; do not fold them into the EGP commerce ledger inventory without an explicit accounting relationship. Static inspection only; no code or financial behavior changed.
+
+
+### Separate generation-provider credit wallet boundary — 2026-11-09
+
+A targeted read of the `@higgsfield/fnf` profile/cost modules establishes a distinct usage-credit domain:
+
+- `ProfileWorkspaceWallet` carries `subscriptionBalance`, `subscriptionTotal`, `creditsBalance`, and `onDemandCredits`; the mapper reads provider wallet fields such as `subscription_balance`, `total_credits`, `credits_balance`, and `on_demand_credits`.
+- `calculateProfileCredits` retains raw integer balances and normalizes the displayed credit quantities by dividing by 100. The type documentation describes these as backend credit-cents, not a live-currency minor unit.
+- `estimateCost` returns a `credits` estimate from a per-model credit calculator or provider adapter. It does not return EGP, a currency code, or a commerce commission amount.
+- The generic `PromptBox.Generate` cost slot can render such credit values, but it does not define their monetary conversion.
+
+**Accounting boundary:** provider usage credits, subscription balances, and top-up balances are not SWENETR EGP, TAHAWY, SWENETR units, commission entitlements, or Budget Surplus. Keep them outside the commerce currency precision/ledger model unless a separately designed and approved purchase/recharge integration establishes a precise accounting relationship. This is a bounded package-source review, not an audit of the external provider's wallet backend or every UI caller. No runtime/schema/financial behavior changed; no tests were run.
