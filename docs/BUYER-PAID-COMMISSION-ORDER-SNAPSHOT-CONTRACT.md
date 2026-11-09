@@ -149,4 +149,4 @@ A focused retry-identity review found that migration 0060 created a unique index
 
 ## Registration referral algorithm snapshot regression — 2026-11-09
 
-The broader order-attribution audit confirmed that `referral_tree_rule_version` is separately frozen by migration `0161_registration_tree_weighting_version_snapshots.sql`. Added a direct mutation assertion to the same order-integrity regression, ensuring a committed order cannot be reinterpreted under a different vertical referral weighting algorithm. Test commit: `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; exact-head CI pending.
+The broader order-attribution audit confirmed that `referral_tree_rule_version` is separately frozen by migration `0161_registration_tree_weighting_version_snapshots.sql`. Added a direct mutation assertion to the same order-integrity regression, ensuring a committed order cannot be reinterpreted under a different vertical referral weighting algorithm. Test commit: `6e06b0856b3f462fa1f2cf1b8162260e568d9eac`; CircleCI `ci/circleci: verify` passed for that test commit and documentation head `3d1bce676d13d05434e6bb1939ff20f578f89ec9`.
