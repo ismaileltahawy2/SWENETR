@@ -3034,3 +3034,13 @@ Read-only source review identifies a viable no-subscription primary candidate:
 **Ingestion/legal boundary:** the source lists are free to access/download, but this research has not established a blanket right to mirror the complete SIX datasets, automate redistribution, or present a commercial feed as a SIX service. Prefer a pinned, reviewed source artifact with URL, retrieval timestamp, effective date, release identifier, content checksum, and change diff; do not add live scraping, cron ingestion, or public republication before a focused terms review. The CLDR license is more explicit for its data files, subject to preserving notices, but CLDR is not the accounting authority.
 
 **P0-A1 remains open:** no source artifact has been imported, no release ID has been minted, and no product currency enablement is approved. This is a source recommendation, not an adopted implementation or an owner-approved business policy.
+
+
+### Final source-boundary and stale-CAS precision checks — 2026-11-09
+
+- `src/lib/commerce/fx-source-registry.ts` is an allowlist for quote-provider identifiers. Its own contract says it does not authenticate a provider; it is not a currency-code/minor-unit registry and must not be reused as one.
+- Existing order-placement stale-stock tests cover price, currency, owner and canonical product identity, but not a currency minor-digit/release tuple. The production stock CAS likewise compares price/currency/owner/canonical identity only. Future P0-A2/A3 must extend both the CAS predicate and stale-snapshot tests to the exact `(currency_minor_digits, currency_definition_release_id)` pair, asserting no stock decrement and no order/event on mismatch.
+- Existing order idempotency tests compare current request identity fields; the stored order identity/schema has no precision/release fields yet. The new tuple must participate in replay equality and readback, not only initial insert.
+- The two `numerator / 100n` operations in `commission-allocation.ts` and `commission-tahawy.ts` are percentage apportionment over 100 share-weight points, not conversion from major to minor currency units. They are not currency precision bugs and must remain distinct from `/100` money-formatting defects in storefront/dashboard.
+
+This closes the targeted source-boundary review. Static inspection only; no tests were run and no code/schema/financial state changed.
