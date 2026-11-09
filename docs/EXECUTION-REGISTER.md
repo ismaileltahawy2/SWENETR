@@ -5194,3 +5194,13 @@ Static review confirms TAHAWY grouping currently keys only currency code + minor
 - PR #72 exact head: `34da1cfae0120837bcab7132aa655ed05240a862`.
 - CircleCI `ci/circleci: verify`: **Pending** for this exact SHA at the latest check; do not infer the result from the preceding head.
 - PR remains Draft/open/unmerged. No merge, deploy, payout, reserve release, refund or money movement.
+
+
+### Currency evidence-authority and operational-release gates reconciled — 2026-11-09
+
+- Reconciled the dated 2026-10-27 candidate-source wording in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with the later owner-approved decisions recorded in `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md`.
+- SIX Group / ISO 4217 Maintenance Agency Secretariat is the owner-approved external evidence authority (2026-11-04); the owner-supplied List One XML is byte-identical to an independently mirrored snapshot whose fetch script identifies SIX's official download URL (2026-11-09).
+- This does not establish a SIX signature, prove the snapshot is latest on the current date, grant commercial redistribution rights, or authorize importing/activating the full dataset or an EGP release. The file remains a pinned internal parser/schema-test reference pending source-use/legal review and separate owner activation.
+- Unicode CLDR remains a possible display/localization metadata source, not a replacement for the approved ISO minor-unit evidence authority because CLDR documents deviations.
+- The same reconciliation points to the owner-approved superseded-release policy: verified listings stay pinned to their immutable release unless explicitly suspended; supersession alone does not invalidate them; unknown legacy listings remain blocked pending prospective revalidation.
+- Documentation-only update. No registry seed/migration, production precision writer, currency expansion, historical backfill, financial state change, payout, deployment or merge.
