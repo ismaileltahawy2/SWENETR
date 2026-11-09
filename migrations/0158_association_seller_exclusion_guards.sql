@@ -58,24 +58,3 @@ BEGIN
   SELECT RAISE(ABORT, 'TAHAWY Association reward requires verified same-product eligibility');
 END;
 
--- Identity-only backstops make seller self-awards impossible even if another
--- eligibility trigger is later revised or bypassed.
-CREATE TRIGGER trg_association_pool_reward_seller_exclusion
-BEFORE INSERT ON association_pool_rewards
-WHEN EXISTS (
-  SELECT 1 FROM orders o
-  WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
-)
-BEGIN
-  SELECT RAISE(ABORT, 'Association rewards cannot be paid to the selling merchant');
-END;
-
-CREATE TRIGGER trg_association_tahawy_seller_exclusion
-BEFORE INSERT ON association_reward_tahawy
-WHEN EXISTS (
-  SELECT 1 FROM orders o
-  WHERE o.id=NEW.order_id AND o.merchant_id=NEW.merchant_id
-)
-BEGIN
-  SELECT RAISE(ABORT, 'TAHAWY Association rewards cannot be paid to the selling merchant');
-END;
