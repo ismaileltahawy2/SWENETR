@@ -278,7 +278,7 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects zero-value Association rewards", () => {
     expect(() => insertAssociationReward("0")).toThrow(
-      /TAHAWY Association rewards and surplus exceed the allocation pool/,
+      /TAHAWY Association reward must fit the fulfilled order allocation pool/,
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
