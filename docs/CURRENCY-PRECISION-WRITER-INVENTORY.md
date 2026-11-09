@@ -3208,3 +3208,10 @@ Static review of migrations 0075–0079, 0080, 0116/0117/0119, 0152, 0156/0157/0
 **Open gap:** 0156 rejects direct terminal Referral Tree inserts but does not reject an unclaimed held Referral Tree row's first update to cancelled/reversed. 0079 only requires compensation when a claim exists; 0080 only prevents reopening an already-terminal row. The focused 0156 integration test covers first terminal updates for Transaction Referral and component accrual, but not Referral Tree. Existing context tests exercise cancellation of unclaimed Referral Tree sources. This needs a source-family policy decision (actor, reason/evidence, cancellation vs reversal) before any trigger change; do not add a blanket trigger.
 
 Tests inspected are not executed tests. No Bun tests, migrations, code, or financial state changed.
+
+### P0-A decision/evidence reconciliation — 2026-11-09
+
+- The previously unresolved rule for superseded releases and existing product listings is now owner-approved. Existing verified listings continue under their pinned release until explicit owner-controlled suspension; unknown legacy provenance remains readable but cannot create new precision-dependent orders; historical orders and descendants retain their original tuple. Older unresolved labels in the registry plan are historical and superseded.
+- The candidate ISO List One XML is byte-identical to the cited `unitsml/iso4217` mirror snapshot and can serve as an internal parser/schema fixture. This does not prove a SIX signature, direct official byte acquisition/latestness, or commercial reuse rights for the full dataset.
+- P0-A1 remains open pending legal/use review and a narrowly scoped owner-approved operational release proposal. No full-table vendoring, production seed, release minting/activation, currency enablement, migration or writer change is authorized.
+- The owner-approved listing lifecycle policy closes only that policy question; it does not close the source/legal gate, exhaustive repository inventory, schema compatibility, or P0-A2 through P0-A8 acceptance evidence.
