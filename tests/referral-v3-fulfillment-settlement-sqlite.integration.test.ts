@@ -15,7 +15,6 @@ import { buildReferralV3RoleAncestryBatchGuard } from "../src/lib/commerce/refer
 import { buildReferralV3HorizontalRouteBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-route-batch-guard";
 import { buildReferralV3HorizontalEligibilityBatchGuard } from "../src/lib/commerce/referral-v3-horizontal-eligibility-batch-guard";
 import { buildReferralV3TerminalInvariantBatchGuard } from "../src/lib/commerce/referral-v3-terminal-invariant-batch-guard";
-import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
 
 const POLICY = "referral-channel-v3-sole-available-mechanism-transfer";
 const TREE_RULE = "registration-tree-v2-parent-double-child";
