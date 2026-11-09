@@ -973,3 +973,8 @@ The detailed design is recorded in docs/TAHAWY-V3-COMPENSATION-RETURN-LEDGER-SPE
 The proposed return journal records a cash-entitlement leg only for cash-backed lines (exact line amount_minor) and a TAHAWY source-pool leg for the exact vertical/horizontal mechanism (exact line amount_tahawy). Cashless lines create only the TAHAWY leg and must never create/touch commission_reserves. The original claim/source identity remains consumed. Existing reserve and hold rows remain immutable historical evidence; a V3-specific balance projection must show returned versus still-backed amounts without unlocking other lines.
 
 The generic reserve reclassification path has not been proven compatible with V3 settlement identifiers and destination rules. Do not reuse it or modify reserve/hold triggers by inference. The next design task is to inspect and reconcile all V3 settlement-line totals and define the original cash-entitlement and TAHAWY pool destination identities. No schema/API implementation or financial movement is authorized yet.
+
+
+## 2026-11-09 — V3 compensation preserves dual source-mechanism identity
+
+Read-only inspection of the V3 source-aware persistence contract confirmed that each settlement line can retain distinct original source mechanisms for cash and TAHAWY, while also recording an effective mechanism after an approved sole-available-path transfer. The compensation journal must therefore route the cash return by source_mechanism_minor and the TAHAWY return by source_mechanism_tahawy. It must never route either leg by effective_mechanism. Cross-mechanism transfer fixtures are now a required acceptance case.
