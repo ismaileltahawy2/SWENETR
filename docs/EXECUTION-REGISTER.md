@@ -5591,3 +5591,11 @@ A fresh GitHub combined-status read for the then-current PR #72 head `c367dc5941
 Added two focused assertions to `tests/currency-minor-units.test.ts`: (1) EGP resolves to 2 minor digits through the existing runtime-backed resolver, matching the inspected SIX List One EGP row; (2) the literal `N.A.` is rejected as a malformed currency code rather than being interpreted as a zero-digit currency. Existing USD/JPY/KWD and malformed/unsupported cases remain intact.
 
 Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no registry, source resolver, product/order writer, migration, or financial behavior changed. Tests were not run locally. At the immediate post-commit PR check, the PR head matched this SHA and the combined-status response contained no status entries yet; exact-head CI is therefore unverified/pending, not passed.
+
+
+### Referral Reserve partial-reversal ledger boundary and exact exhaustion tests — 2026-11-09
+
+- Static inspection of migrations 0029, 0122, 0123, 0130, 0140, and 0156 confirms `commission_reserve_reclassifications` is an append-only positive-consumption ledger with only reward/surplus destinations; it has no compensation destination or prior-reclassification linkage. The settlement header/commit guard is allocation-scoped and requires full reserve conservation. Migration 0123 does not restore consumed reserve when a destination is later compensated.
+- Recorded that the existing reclassification ledger and original reserve/reward terminal statuses must not be repurposed for partial reversal. A future Referral Reserve compensation ledger must remain source-linked and preserve the separately approved segregated exception-liability classification; settled Referral Tree and Transaction Referral remain distinct designs.
+- Added two pure-validator regression tests: exact full reversal returns zero remaining balance, and any subsequent positive reversal is rejected against the exhausted source.
+- Test code and documentation only. No production writer/schema/API, source transition, payout, reserve release, deployment, merge, or money movement changed. Tests have not yet been run locally.
