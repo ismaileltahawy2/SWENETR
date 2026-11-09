@@ -3146,3 +3146,8 @@ Inspected the existing relevant test sources (`order-placement-stock-claim`, `or
 8. Descendant lineage, FX source/target and gold legs, TAHAWY polymorphic sources, aggregation grouping and owner/public/merchant formatters all use pinned release identity.
 
 No tests were run in this pass. The list is a source-based coverage gap audit, not a test result.
+
+
+### User-supplied List One XML byte inspection — 2026-11-09
+
+Inspected Library `list-one(1).xml` v1, 47,491 bytes, XML publication date 2026-09-17, SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. Parsed 280 entries: 277 with currency code, 264 numeric minor-unit entries, 16 N.A./missing minor-unit entries, 10 fund-marked entries, 178 distinct codes; repeated rows showed no conflicting `(numeric code, minor units, fund flag)` for the same currency code. EGP is 818/2; USD 840/2; JPY 392/0; KWD and OMR 3 digits; EUR 2 digits. The exact bytes are hash-pinned, but source URL, acquisition time, authenticity and dataset reuse rights are not proven. Treat as a candidate artifact only, not a release or activation approval. No data import or source code change.
