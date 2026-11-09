@@ -4918,3 +4918,11 @@ The reserve remains held; this is a claim-integrity check, not reserve release o
 - [x] The integration assertion requires both responses to reconcile as balanced and the persisted state to converge to exactly one preview header and five components.
 - [x] Exact-head CircleCI `ci/circleci: verify` reports **success** for `9cd99b0cd478faa40f0c00e78b2e32839e6fb017`: [workflow/job](https://app.circleci.com/workflow/7c851657-2a57-45ad-a311-d0e3405624e0/job/46c6233b-ce1d-4ca8-9303-e59dfbde2f23).
 - **Scope:** built Worker + local Wrangler D1 only. No hosted/production D1 concurrency or payout behavior is inferred.
+
+
+## P0 Worker RPC partial-preview failure injection — 2026-11-09
+
+- [x] Added an actual built-Worker RPC test that injects a database trigger failure during the second preview component insert, after the preview header and first component would have been written.
+- [x] Requires a safe non-success response and exact zero preview headers/components for the target allocation, then removes the fault trigger so the existing concurrent success/reconciliation test can proceed.
+- [ ] Exact-head CircleCI result pending for `6179ce693d94627de08e3637b8000043195ebab4`; do not count this as passed until CI is green.
+- **Scope:** disposable local Worker/D1. No hosted or production D1 operation.
