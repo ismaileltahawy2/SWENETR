@@ -184,3 +184,11 @@ This approval does **not** define the Referral Tree-specific authorization predi
 - server-derived requester/approver/executor identities and capability-policy version, with independent audit readback.
 
 Do not infer these source-family rules from the generic role table, existing settlement actor checks, or the legacy TAHAWY claim path. Until they are defined, keep the transition fail-closed in any new writer and do not add a generic status-update escape hatch. This is a design clarification only; no status semantics or permissions are changed here.
+
+## Partial-reversal helper currency identity vocabulary — 2026-11-09
+
+Static re-read of `src/lib/commerce/partial-ledger-reversal.ts` confirms that the pure validation input/output still names its source identity `currencyDefinitionVersion`, while the approved persisted production contract is `currency_definition_release_id` (and TAHAWY source context is `source_currency_definition_release_id`). The helper currently validates equality of a caller-supplied non-empty string; it does not prove that the value is a server-resolved immutable registry release or that it is bound to an authoritative ledger row.
+
+Disposition: do not rename the public helper shape until every in-branch import/callsite, test fixture, and consumer contract is enumerated on this exact PR head. When performed, the rename must be vocabulary-only and must not imply production registry validation. The SQLite prototype's `currency_definition_version` remains synthetic test schema unless a specific test-contract reason justifies changing it. Production reversal remains blocked on source-row ancestry, server-derived authorization, immutable release provenance, atomic persistence/readback, and source-family transition policy.
+
+Verification: static source inspection only. No helper, test, schema, migration, financial state, or reversal writer changed; no Bun tests were run.
