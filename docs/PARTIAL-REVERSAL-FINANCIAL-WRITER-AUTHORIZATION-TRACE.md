@@ -172,3 +172,13 @@ Therefore, based on the complete inspected trigger definitions, a held Referral 
 The next test work should first add a characterization test that records current behavior (unclaimed held → cancelled/reversed is currently accepted; claimed without compensation is rejected; claimed with exact compensation is conditionally allowed; terminal reopening is rejected). A separate policy decision and migration should then change the first-transition behavior if required. Tests must not encode the desired future rejection as though it already exists.
 
 **Evidence level:** static inspection of complete trigger SQL only; no runtime test was executed in this pass. No schema or financial behavior was changed.
+
+
+### Order-placement session authentication boundary correction — 2026-11-09
+
+A targeted read of `placeOrder` found that it opened a `first-primary` database session for order reads/writes but called `currentUser()` without passing that handle. Because `currentUser` defaults to a fresh `requireDb()` handle, the customer identity used to populate `customer_user_id` was not resolved through the same first-primary session as the order transaction.
+
+- Corrected the handler to call `currentUser(db)` after opening the first-primary session and before reading the product or writing the order batch.
+- Added a source-contract regression in `tests/commerce-security.test.ts` asserting the ordering: first-primary session → authenticated session lookup on that same handle → product read.
+- This binds the session identity lookup to the same DB session boundary as the order operation. It does not turn SQLite/D1 into a DB-authenticated principal system and does not create financial reversal authority.
+- Readback verified both source and test edits. This is a source/test change only; Bun was not executed in this pass, so runtime/test success is not claimed.
