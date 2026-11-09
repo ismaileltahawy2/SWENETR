@@ -12,13 +12,19 @@ const migrationFiles = readdirSync(migrationDir)
 function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] = []) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of migrationFiles.filter((name) =>
-    name !== "0133_versioned_commission_rate_rebuild.sql" &&
-    name !== "0134_commission_rate_restatement_preview.sql"
-  )) {
-    const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
-  }
+  const preRateMigrations = migrationFiles.filter((name) =>
+    name < "0133_versioned_commission_rate_rebuild.sql"
+  );
+  const postPreviewMigrations = migrationFiles.filter((name) =>
+    name > "0134_commission_rate_restatement_preview.sql"
+  );
+  const applyMigrationFiles = (files: string[]) => {
+    for (const file of files) {
+      const sql = readFileSync(join(migrationDir, file), "utf8");
+      if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+    }
+  };
+  applyMigrationFiles(preRateMigrations);
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("restatement-merchant", "Restatement Merchant", "restatement@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
@@ -78,6 +84,7 @@ function createDatabaseWithHistoricalAllocation(additionalGrossMinor: number[] =
   db.transaction(() => db.exec(rateMigration))();
   const previewMigration = readFileSync(join(migrationDir, "0134_commission_rate_restatement_preview.sql"), "utf8");
   db.transaction(() => db.exec(previewMigration))();
+  applyMigrationFiles(postPreviewMigrations);
   return db;
 }
 
