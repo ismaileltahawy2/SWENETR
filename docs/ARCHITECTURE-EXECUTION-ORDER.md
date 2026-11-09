@@ -915,3 +915,8 @@ The order's `referral_tree_rule_version` is independently frozen by migration 01
 
 
 The 0183 regression also verifies that a legacy NULL `idempotency_key` stays NULL and cannot be initialized after insertion. Test commit `ea902366a4ef45895630e0389f597582df1b00e1`; exact-head CI pending.
+
+
+### Corrupted buyer snapshot retry through local Worker RPC — 2026-11-09
+
+Added a test-only fault injection to `scripts/test-http-rpc-security.mjs`: after a same-key order is persisted, the disposable local D1 fixture drops the commission snapshot immutability trigger, tampers with the stored buyer fee, and retries the original `placeOrder` request. Acceptance requires a controlled failure and unchanged stock/order/event counts. This exercises the API replay validator through the built Worker, beyond pure arithmetic tests. Commit `ede708072de3a30f5b60040c665630b02f379cf3`; exact-head CI pending. The trigger drop/corruption is confined to the disposable local test database.
