@@ -171,3 +171,26 @@ The current focused test files were inspected against the actual API read-model 
 **Disposition:** current tests provide meaningful row-level and attribution evidence, but not the read-model guarantees specified in this audit. Add direct SQL/API projection tests only alongside the coordinated release-provenance contract; do not create a second temporary aggregation identity that omits release ID. Include same-code/same-exponent/different-release cases, multi-currency dashboard totals, Budget Surplus exact totals, and deterministic overflow behavior.
 
 **Scope:** test-source inspection only. No tests executed, no test files changed, and no production code/schema/financial state changed.
+
+
+## 2026-11-10 — API DTO and dashboard currency-context audit
+
+A direct read of the current API handlers and their consuming routes found additional read-model gaps beyond the formatter and aggregate-range issues already recorded:
+
+| Read model | Current projection | Missing precision context / consequence |
+|---|---|---|
+| Public product list (`listProducts`) | `price_minor`, `currency` | No persisted `currency_minor_digits` or `currency_definition_release_id`; the storefront formatter independently assumes `/100` and two fraction digits. |
+| Merchant dashboard products/orders | Product price/currency and `orders.*` | No precision/release tuple in the DTO. The order list formats each total using the same fixed-two-digit helper. |
+| Merchant sales KPI (`getMerchantDashboard`) | `SUM(orders.total_minor)` as one `salesMinor` scalar across all fulfilled orders for that merchant | No `GROUP BY currency` and no currency returned with the scalar; dashboard renders it with the formatter's default EGP. If more than one transaction currency becomes possible, this KPI would add unlike units and label the result as EGP. It also inherits the previously recorded aggregate integer-range risk. |
+| Owner Budget Surplus rows/totals | Rows return amount/currency; totals group by currency and bucket | Neither projection returns precision digits or definition release ID. Grouping by currency/bucket alone would merge distinct approved releases of the same code; `formatMinor` has no source-record precision argument in this view. |
+| TAHAWY aggregation status | Selects `source_currency` and `source_minor_digits`, then groups by currency + digits | The DTO omits `currency_definition_release_id`; same-code/same-digit distinct releases cannot remain separate contexts. |
+| TAHAWY claim creation/replay | Loads source entitlement currency and derives digits through runtime `getCurrencyMinorDigits`; retry comparison checks account, route, source family and source ID | The new claim is not inherited from an authoritative source allocation release, and the replay response does not expose/compare a release identity. This is the previously documented source-time provenance gap at the API boundary. |
+| Reporting conversion | Order total/currency and FX snapshot source/target codes; digits resolved from runtime `Intl` | No order or FX snapshot currency-definition release IDs are loaded or compared before persisting the reporting conversion. |
+
+**Critical distinction:** the current production product-creation endpoint still hardcodes EGP and two minor digits, so the mixed-currency KPI defect is a latent activation blocker, not evidence that today's EGP-only sales KPI is already summing unlike currencies. Nevertheless, the read model is not safe to reuse unchanged when multi-currency listings are introduced.
+
+**Required coordinated DTO contract:** every monetary read model must return the exact persisted tuple `(currency, currency_minor_digits, currency_definition_release_id)` from its authoritative source. Aggregate endpoints must partition by the full tuple and return a collection of currency-context totals rather than a scalar. The UI must format using the returned record context; it must not infer EGP, use a default currency, or re-resolve historical digits through runtime Intl. Owner Budget Surplus and TAHAWY aggregation views must include release identity in their grouping and row identity. Legacy rows with unknown precision/release must be represented as unknown and excluded from precision-dependent totals rather than silently grouped into a known context.
+
+**Required tests:** (1) merchant with fulfilled EGP and JPY orders receives two separate KPI totals; (2) same code and exponent under distinct release IDs remain separate; (3) owner Budget Surplus groups by full tuple; (4) TAHAWY status returns separate same-code/same-digit releases; (5) unknown legacy tuple is visibly unknown and cannot be rendered as EGP; (6) conversion readback/replay rejects source or target release mismatch; (7) all totals retain exact-integer overflow handling.
+
+**Scope:** static API/route source inspection only. No DTO, query, formatter, runtime code, schema, test, financial row, product/order, currency policy, settlement, payout, or deployment changed. No local Bun or hosted D1 execution claimed.
