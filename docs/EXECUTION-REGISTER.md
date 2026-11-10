@@ -6045,3 +6045,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the required aggregate-only reversal boundary, net-capacity distinction, route evidence preservation, source-scoped authorization, exact replay, and atomic readback in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
 - [ ] Do not enable Transaction Referral or reserve reversal until owner-approved source-family policy, paired destination accounting, authenticated request/approval/execution, concurrency-safe conservation, and lost-ack recovery are implemented and independently verified.
 - Scope: source audit and documentation only; no financial writer, migration, test, status, reserve, reward, payout, settlement, deployment, or merge changed. No local Bun execution claimed.
+
+
+### Fixed TAHAWY component accrual source-family boundary — 2026-11-10
+
+- [x] Confirmed 0068 accruals are immutable exact-TAHAWY snapshots keyed once per allocation/component; the parallel TAHAWY Budget Surplus table is a separate ledger and not a reserve or minor-unit surplus projection.
+- [x] Confirmed 0091 blocks component payout states, 0156 blocks new reversed accruals/transitions, and 0164/0165 protect immutable accrual/surplus identities against REPLACE.
+- [x] Confirmed the generic TAHAWY aggregation claim/reversal book does not accept component accruals as a source family; no paired component-accrual compensation writer was found in this source review.
+- [x] Recorded the separate source/destination conservation boundary and the project-share owner-authority restriction in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
+- [ ] Keep all component accrual settlement/reversal disabled until a separately approved component-scoped correction contract and atomic paired destination workflow exist.
+- Scope: static migration/source audit and documentation only. No financial row, accrual, surplus, project share, payout, conversion, migration, deployment, or merge changed. No local Bun execution claimed.
