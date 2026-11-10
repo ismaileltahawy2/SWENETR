@@ -6935,3 +6935,7 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Specified the corrected test-only expectations: customer-derived vertical path produces no beneficiary; A/B remain the two-hop horizontal beneficiary cohort; C remains terminal route evidence only; exact remainder goes to the existing approved surplus disposition.
 - [x] Kept the CircleCI failure cause explicitly unproven pending failed-step logs.
 - **Evidence boundary:** static inspection only; no financial branch or production code/test behavior changed and no tests executed.
+
+
+- [x] Cross-checked the Worker fixture mismatch against focused attribution, planner, SQLite attribution and route-role tests; those tests explicitly exclude customer-derived rewards and terminal-receiver beneficiary rows.
+- [x] Recorded that the focused test suite and integration harness currently encode contradictory expectations on the same financial branch head; the CircleCI failure cause remains unproven without failed-step output.
