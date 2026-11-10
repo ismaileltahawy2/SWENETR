@@ -5851,3 +5851,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Recorded that snapshot schema constraints accept any non-empty `rate_source` and establish immutability/integrity, not provider-origin authentication. The repository review does not establish external Cloudflare account/operator permissions.
 - [ ] Keep any quote ingestion blocked until the ingestion trigger/authorization model, approved source/legal-use basis, provider response authentication, source evidence binding, exact quote normalization, atomic persistence, first-primary full readback, and currency-definition release identity are approved and implemented.
 - Scope: documentation-only cross-check. No Worker handler, cron, provider integration, API, schema, financial writer, settlement, payout, TAHAWY conversion, production migration, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### FX snapshot trust-boundary and settlement-guard symmetry — 2026-11-10
+
+- [x] Compared snapshot schemas and guards in migrations 0018/0019/0052/0168/0169 with the reporting/comparison conversion writer.
+- [x] Confirmed direct-FX settlement inserts are blocked by migration 0052 and gold-reference settlement inserts by migration 0169; both are SQL BEFORE INSERT guards, while the historical CHECK constraints retain the settlement enum value.
+- [x] Confirmed snapshot source labels/references are ordinary caller-supplied text and are not cryptographic/provider-authenticated evidence; snapshot tables have no provider-evidence foreign-key binding or persisted source-registry release identity.
+- [x] Documented that SQLite schema integrity/immutability cannot establish external provider identity or Cloudflare account IAM. External deployment permissions were not inspected.
+- [ ] Keep production snapshot creation unavailable outside a future reviewed server-authenticated ingestion path; require authenticated provider response, source/evidence binding, atomic persistence, first-primary readback, and source/legal approval.
+- Scope: documentation-only audit. No schema, triggers, provider integration, snapshot writer, conversion writer, settlement, payout, TAHAWY operation, production migration, deployment, or merge changed. No local Bun execution is claimed.
