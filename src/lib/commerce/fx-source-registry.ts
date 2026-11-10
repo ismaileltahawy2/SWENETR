@@ -31,9 +31,10 @@ export function isApprovedFxSource(
 }
 
 /**
- * Validates the source identifier and timestamp/freshness in one explicit
- * predicate. Provider authenticity and quote semantics still require upstream
- * ingestion controls; this function intentionally does not claim to establish them.
+ * Compatibility alias for the source allowlist membership check.
+ * This function does not validate timestamp syntax or quote freshness; callers
+ * must invoke the freshness/evidence validator separately. Provider authenticity
+ * and quote semantics still require upstream ingestion controls.
  */
 export function isEligibleFxSource(
   source: unknown,
