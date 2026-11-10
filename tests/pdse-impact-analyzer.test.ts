@@ -57,6 +57,16 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
   });
 
+  test("does not generate work packages for rejected or superseded changes", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      approval: { status: "rejected", approved_by: null },
+    });
+    expect(plan.workstream_count).toBe(0);
+    expect(plan.parallel_batches).toEqual([]);
+    expect(plan.human_gates.join(" ")).toContain("no work packages are generated");
+  });
+
   test("rejects dependency cycles rather than scheduling blocked tasks", () => {
     const cyclic = new Map([
       ["A", { id: "A", dependencies: ["B"] }],
