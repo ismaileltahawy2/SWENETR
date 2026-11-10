@@ -6579,3 +6579,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded future executor prerequisites: package class, separate scoped authorization, fail-closed item-level eligibility, exact-head binding, revocation, idempotency and deny-by-default sensitive-action policy.
 - [ ] Before any executor is proposed, freeze the execution contract and add tests proving proposed/owner-approved/R3/sensitive/ready/accepted states never imply dispatch authority.
 - **Boundary:** static audit/documentation only. No analyzer, schema, tests, manifest, automation, branch creation, agent dispatch, runtime, financial state, UI, payout, reserve release, merge or deployment changed.
+
+
+## 2026-11-10 — strict PDSE manifest calendar validation
+
+- [x] Replaced permissive parse-only date acceptance with explicit calendar-day, clock-field and timezone-offset range checks before `Date.parse`.
+- [x] Added regression cases for impossible February/April dates, invalid clock fields, and valid leap-day/fractional-second/offset timestamps.
+- [x] Ran an isolated Node.js helper check: invalid examples rejected and valid examples accepted.
+- [ ] Run the full Bun PDSE test suite and exact-head CircleCI after the commit; isolated helper execution is not a substitute.
+- [ ] JSON Schema Draft 2020-12 validator parity and broader fixture corpus remain open.
+- **Boundary:** only PDSE analyzer input validation and its regression tests changed. No finance/runtime commerce, schema migration, financial state, branch automation, executor, payout, reserve release, merge or deployment changed.
