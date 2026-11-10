@@ -284,3 +284,26 @@ Required future correction: resolve the owner session and perform owner verifica
 - Budget Surplus: **owner-only read controls and append-only source ledgers confirmed; withdrawal/transfer writer not established by this bounded inventory.**
 - Existing migration/test evidence protects metadata and ledger integrity but does not supply financial disposition authority.
 - No code or migration changed in this pass; PDSE execution and write authority remain hard false.
+
+
+## 14. FX reporting-conversion writer and immutable evidence boundary
+
+The API/source trace narrows the current FX path:
+
+- `createOrderReportingConversion` uses a `first-primary` session, resolves the current user on that session, requires merchant role, and loads only a fulfilled order owned by that merchant.
+- Source amount and currency are derived from the persisted order; client input supplies only the order ID and rate-snapshot ID. The handler rejects unsafe source amounts, requires the selected snapshot's source currency to equal the order currency, and derives the target amount using integer arithmetic.
+- The imported `persistCurrencyConversion` writer accepts only `reporting | comparison` at the type boundary and repeats a runtime purpose check. It loads the immutable rate snapshot, validates the conversion payload, writes one immutable conversion row, checks affected-row metadata when available, then verifies the generated row by readback. On insert conflict it re-reads the unique identity and reuses only an exact immutable match.
+- Settlement purpose is excluded in both the writer and the API response path. This is reporting/comparison valuation, not a money transfer or settlement conversion.
+- Migration `0168` now also prevents `INSERT OR REPLACE` collisions for exchange-rate snapshots, currency conversions, gold price snapshots and gold conversions.
+
+### P0-A precision provenance remains a blocker
+
+The current conversion handler and writer still derive source and target minor digits through `getCurrencyMinorDigits`, which uses the executing runtime's `Intl.supportedValuesOf` and `Intl.NumberFormat`. That is a fail-closed runtime metadata lookup, but it is not an immutable, approved SWENETR currency-definition release. The conversion row stores source/target digits but not source/target currency-definition release IDs. The source order currently supplies currency and amount, not a complete source-time precision tuple.
+
+Therefore:
+1. Do not describe the conversion record as carrying complete historical currency provenance.
+2. Do not reuse the reporting writer for settlement.
+3. After the approved registry release and schema contract are frozen, propagate the order's source release and the target's independently approved purpose-scoped release into conversion payload, idempotency identity, immutable row and readback.
+4. Keep the current reporting-only behavior and fail-closed boundary until that contract is implemented and tested.
+
+**Disposition:** API authentication/ownership and immutable reporting-conversion persistence are present; full currency-definition provenance is not. No FX runtime behavior or schema changed in this pass.
