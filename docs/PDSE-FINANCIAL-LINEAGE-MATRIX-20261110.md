@@ -189,3 +189,15 @@ The Association remainder writer is conditional on the expected number of Associ
 3. **Agency:** confirm whether agency is in scope as a distinct commission component at all. Do not add a fifth component or reallocate existing weights by inference.
 
 **Disposition:** this is a source/schema/writer inventory only. No allocation, reward, reserve, surplus, entitlement, payout, reversal, policy, migration or runtime code was changed.
+
+
+## 5. Owner ledger read-surface cross-check
+
+A focused inspection of `getOwnerBudgetSurplusLedger` and `src/routes/developer.tsx` narrows the project-share UI finding:
+
+- The owner page reads and displays `budget_surplus_entries` and `budget_surplus_tahawy_entries`; it does not read `commission_component_accruals` or present the held project-share TAHAWY source accrual as a project balance in the inspected implementation.
+- The page also reads `owner_policy_settings.project_share_exception` and its audit events. That control is an audited policy toggle, not a project-share ledger, destination account, withdrawal, or payment.
+- The owner read API uses `currentUser()` and then obtains the database separately; it does not explicitly pin the owner identity check and ledger reads to the same `first-primary` session. This repeats the session-consistency gap already recorded in the API-to-writer inventory; no claim is made that the endpoint is exploitable, only that the required same-session proof is absent.
+- The API returns the most recent 500 rows and aggregate counts; its current bounded projection is not an exhaustive accounting reconciliation interface.
+
+**Next control:** before treating the developer page as an authoritative project financial cockpit, pin authentication, owner binding, policy/audit reads and ledger reads to one first-primary session; add an explicit read model for source accruals and their downstream destinations with exact decimal-string reconciliation. Keep this read-only until the shared UI contract and P0-A are frozen.
