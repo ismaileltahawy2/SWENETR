@@ -5938,3 +5938,14 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [ ] Owner approval is still required for reporting valuation-time semantics, permitted target currencies/pairs, approved sources/evidence basis, and numeric freshness/future-skew windows. No values or policy were invented.
 - [ ] Implement the policy/evidence loader and isolated D1/Worker endpoint tests only after the policy decisions; coordinate any evidence-tuple schema changes with currency-definition release propagation.
 - Scope: documentation-only. No runtime behavior, schema, migration, historical conversion, provider ingestion, settlement, payout, reserve release, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### Reporting FX real-Worker coverage inventory and exact-head CI — 2026-11-10
+
+- [x] Inspected `scripts/test-http-rpc-security.mjs` at the PR branch head: its RPC invocation inventory does not include `createOrderReportingConversion`, and the harness has no `exchange_rate_snapshots` fixture.
+- [x] Inspected `tests/commerce-security.test.ts`: reporting conversion assertions are static source checks; they do not execute the endpoint against D1 or verify persisted conversion outcomes.
+- [x] Inspected `tests/currency-conversion-writer.test.ts`: it exercises the shared persistence writer independently, not endpoint snapshot selection or source/freshness eligibility.
+- [x] Recorded the exact Worker/RPC coverage boundary and the post-policy integration test matrix in Section 21 of `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
+- [x] CircleCI combined status reports `ci/circleci: verify = success` for exact PR head `be2f52a79bc3b813f1aa5d8492b8faad6c4080f4` (run: https://app.circleci.com/workflow/699eb827-0fd6-4d46-a981-48234f456d57/job/f177f127-7c36-4d28-8f85-e8271253a818).
+- [ ] Add real Worker/D1 reporting RPC coverage only after owner-approved server-side source/evidence policy, freshness windows, target/pair policy, and valuation-time semantics are defined.
+- Scope: source/test inventory and documentation only. No runtime code, harness, schema, migration, historical conversion, settlement, payout, TAHAWY operation, deployment, or merge changed. CI success is for the exact commit above; it does not close the reporting policy or integration-test gap. No local Bun execution is claimed.
