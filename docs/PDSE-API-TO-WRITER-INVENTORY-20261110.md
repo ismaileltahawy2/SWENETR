@@ -68,3 +68,19 @@ This establishes a path-specific referral settlement control, not a universal au
 **Write operations: false.**
 
 The next safe step is exhaustive route/background-writer discovery and source-family mapping. No protected-write implementation, migration, payout, reserve release, UI implementation, merge or deployment is authorized by this inventory.
+
+
+## 7. Fulfillment source-event trace — deeper pass
+
+A focused read of `updateOrderStatus` (lines 421–740 of the inspected API source) confirms the fulfillment path is a composite multi-ledger writer, not a simple order-status update:
+
+1. The handler opens `requireDb().withSession("first-primary")`, resolves the current session actor, and rejects non-merchants (lines 423–427).
+2. It loads the order scoped by both order ID and authenticated merchant ID (line 450), and rechecks the eligible accepted state before inserting the allocation and changing the order to fulfilled (lines 547–549).
+3. The same batch builds the immutable commission allocation snapshot, four held TAHAWY component accruals, referral reserve, Association minor-unit rewards, Association TAHAWY rewards, fractional TAHAWY remainder and minor-unit Budget Surplus destinations when their predicates apply (lines 547–625).
+4. The fulfillment batch adds an order event and a guard row whose predicate checks the referral and Association minor-unit conservation equations, four component accruals, route evidence, and exact TAHAWY component accrual snapshots (lines 625–632).
+5. `executeFulfillmentBatchWithRecovery` wraps the D1 batch; the handler then reads committed source/destination rows and may invoke the separate referral reserve settlement writer (lines 633–710).
+6. The handler also checks Association minor-unit conservation in its readback predicate. Existing source-family audit evidence separately records that the Association TAHAWY beneficiary awards plus fractional remainder do not yet have a complete exact-equality readback equation; the aggregate database upper cap is not a substitute for exact projection reconciliation.
+
+**Security and accounting implication:** this is a high-impact forward writer that creates source allocations and multiple downstream destination/held rows. Its merchant fulfillment authorization does not authorize reversals or later disposition. Any future change must preserve first-primary source reads, conditional state transitions, batch atomicity, recovery/readback, exact family-specific conservation, immutable currency provenance and independent approval boundaries. The Association TAHAWY readback gap remains open; do not mark the full Association projection reconciled.
+
+This deeper trace is still static source inspection. It does not prove hosted D1 multi-isolate serialization, lost-ack recovery under production load, or full repository writer completeness.
