@@ -7036,3 +7036,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Specified primary-key collision and alternate logical-identity collision cases, each followed by exact original-row preservation assertions.
 - [ ] Implement these as test-only additions on the financial branch only when CI-trigger/cost implications are accepted; no branch test edit has been made.
 - **Evidence boundary:** schema and existing fixture inspection plus docs-only design; no tests executed and no financial-branch file changed.
+
+
+## 2026-11-11 — Allocation reconciliation acceptance crosswalk
+
+- [x] Converted the allocation-scoped reconciliation design contract into a component-by-component source-evidence acceptance matrix.
+- [x] Explicitly separated implemented minor-unit referral readback from incomplete TAHAWY destination reconciliation across Project, Referral Tree, Transaction Referral and Association.
+- [x] Classified currency provenance, pagination/completeness, owner first-primary session consistency, populated lost-ack fixture and general compensation as separate acceptance gates.
+- [x] Defined fail-closed reconciler outcomes: reconciled, unresolved, mismatch and unverifiable; only reconciled can represent positive financial proof.
+- [x] Preserved the separation between the financial source branch and PDSE documentation branch; no financial source/test/schema/migration/policy/ledger/UI behavior changed.
+- **Artifact:** `docs/PDSE-ALLOCATION-RECONCILIATION-ACCEPTANCE-CROSSWALK-20261111.md`.
+- **Evidence boundary:** static crosswalk only; no tests executed, no exact-head CI result claimed, no hosted D1 evidence, no merge or deployment.
