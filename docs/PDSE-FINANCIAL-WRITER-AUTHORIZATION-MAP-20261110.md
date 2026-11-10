@@ -121,3 +121,10 @@ Static inspection of the fulfillment handler and migrations 0005, 0031–0032, 0
 ## Regression evidence extension — 2026-11-10
 
 A five-scenario test matrix now exercises proposed, owner-approved with elevated R3 risk, owner-approved with a sensitive ledger/reversal action, superseded, and rejected manifests. Every scenario asserts that execution, write operations, and UI implementation authorization remain false. This strengthens test coverage of the existing deny-by-default model; it does not grant authority or change the writer map. Exact-head CI for `34d54d0de53eb6ec2bfb8bc219a5b9add0aafea7` was pending when this note was prepared.
+
+
+## Critical distinction: manifest claim is not authenticated authority
+
+The manifest's `approval.status=owner_approved` and `approved_by` values are declarative input. The analyzer validates their shape and consistency but does not authenticate the person, verify a signed approval event, or bind approval to an immutable digest of the reviewed change. Consequently, even an owner-approved low-risk manifest may only produce `planning_only`; the invariant `execution_authorized=false` and `write_operations=false` remains unconditional. These manifest fields are not credentials and must not be accepted by any future executor as standalone authorization.
+
+A future execution-capable design would require a separately approved, authenticated approval contract: verified principal identity, explicit action/resource scope, immutable change/manifest digest, timestamp, expiry/revocation semantics, independent review where required, and auditable evidence. This is a governance gap to resolve before any execution mode is considered; no such mechanism is implemented or authorized by this audit.

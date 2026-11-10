@@ -6635,3 +6635,11 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Each scenario verifies that no generated work package is labelled `planning_only`; terminal states generate no packages.
 - [ ] Exact-head CircleCI is pending; these are authored assertions, not yet a verified test pass.
 - **Boundary:** test-only. No runtime authority was added; no execution, finance, UI, schema, migration, merge or deployment was authorized.
+
+
+## 2026-11-10 — planning eligibility versus execution authority
+
+- [x] Extended the authority matrix with an owner-approved, low-risk scenario that may be labelled `planning_only` while still asserting `execution_authorized=false` and `write_operations=false`.
+- [x] Retained blocked outcomes for proposed, elevated-risk, sensitive-action, superseded and rejected scenarios.
+- [ ] Exact-head CI remains pending at the time of this entry.
+- **Governance limitation:** `approval.status=owner_approved` and `approved_by` are manifest claims, not cryptographically authenticated identity or an authorization event. They must never be treated as sufficient execution credentials. A future authenticated approval service and evidence record require a separate approved contract and security review.
