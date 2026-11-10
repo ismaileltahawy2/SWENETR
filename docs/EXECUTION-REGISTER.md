@@ -6482,3 +6482,11 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded the distinction and conservative disposition in `CURRENCY-PRECISION-MIGRATION-CONTRACT.md` and `CURRENCY-PRECISION-REGISTRY-PLAN.md`; third-party mirror licensing is explicitly not treated as licensing the underlying SIX source.
 - [ ] Keep the candidate XML private as an internal parser/schema fixture; obtain written legal review for the exact fields/storage/transformation/display/redistribution scope and seek SIX clarification if full-dataset distribution is required.
 - **Boundary:** public-source research and documentation only. No source dataset was copied into application code; no seed, registry release, migration, currency activation, financial behavior, merge or deployment changed.
+
+
+## P0-A documentation CI failure observation — 2026-11-10
+
+- [x] Exact-head GitHub status reports `ci/circleci: verify = failure` for documentation commit `374ede7616f50f290c8b4000b7363d04ec43b7b9`: https://app.circleci.com/workflow/03d69939-708f-4047-974e-2f47c55523b3/job/69b2ddf4-707f-47b0-a42d-4090757119d1
+- [ ] Inspect the failed CircleCI job's step/log output and classify the failure before making any corrective code or test change. The job page could not be inspected in this pass; no root cause is inferred.
+- [ ] Recheck CircleCI on the next exact branch head; do not transfer an earlier success to a newer commit or rerun blindly.
+- **Boundary:** this is a CI failure observation, not proof that the documentation caused it. No source/runtime/schema/test/financial change was made to address the failure.
