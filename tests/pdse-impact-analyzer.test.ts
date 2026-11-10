@@ -498,6 +498,39 @@ describe("PDSE read-only impact analyzer", () => {
     expect(sensitive.write_operations).toBe(false);
   });
 
+  test("keeps R4 and combined elevated-risk plus sensitive-action plans blocked", () => {
+    const r4 = buildImpactPlan({
+      ...baseManifest,
+      risk_tier: "R4",
+      sensitive_actions: [],
+      work_packages: [
+        { package_id: "DOC-R4", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Independent review"] },
+      ],
+    });
+    expect(r4.scheduling_status)
+      .toBe("blocked_until_explicit_risk_authorization_and_independent_review");
+    expect(r4.work_package_batches[0].work_packages[0].execution_status)
+      .toBe("blocked_until_explicit_risk_authorization_and_independent_review");
+    expect(r4.human_gates.join(" ")).toContain("Risk tier R4");
+
+    const combined = buildImpactPlan({
+      ...baseManifest,
+      risk_tier: "R3",
+      sensitive_actions: ["ledger_or_reversal"],
+      work_packages: [
+        { package_id: "DOC-COMBINED", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Separate approvals"] },
+      ],
+    });
+    expect(combined.scheduling_status)
+      .toBe("blocked_until_explicit_risk_authorization_and_independent_review");
+    expect(combined.work_package_batches[0].work_packages[0].execution_status)
+      .toBe("blocked_until_explicit_risk_authorization_and_independent_review");
+    expect(combined.human_gates.join(" ")).toContain("Risk tier R3");
+    expect(combined.human_gates.join(" ")).toContain("ledger_or_reversal");
+    expect(combined.execution_authorized).toBe(false);
+    expect(combined.write_operations).toBe(false);
+  });
+
   test("blocks scheduling until declared change dependencies are resolved", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
