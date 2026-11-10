@@ -7047,3 +7047,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Preserved the separation between the financial source branch and PDSE documentation branch; no financial source/test/schema/migration/policy/ledger/UI behavior changed.
 - **Artifact:** `docs/PDSE-ALLOCATION-RECONCILIATION-ACCEPTANCE-CROSSWALK-20261111.md`.
 - **Evidence boundary:** static crosswalk only; no tests executed, no exact-head CI result claimed, no hosted D1 evidence, no merge or deployment.
+
+
+## 2026-11-11 — Financial PR #72 execution gate checkpoint
+
+- [x] Re-read current PR #72 metadata: open, Draft, unmerged; head `ecf899708af53f78ceb8d01b1d982aa6977102fe`; base `feat/automatic-referral-settlement-after-fulfillment-20261103` at `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4`.
+- [x] Recorded the large review surface reported by GitHub (1,495 commits, 117 changed files) and empty submitted-review/inline-comment collections at inspection time.
+- [x] Read exact-head GitHub status: CircleCI `ci/circleci: verify = failure`; GitHub Actions check-runs = 0.
+- [x] Kept the CircleCI failed step/root cause and the Worker second-batch lost-ack marker explicitly unverified because the linked job log was inaccessible through the available read interface.
+- [x] Kept the populated lost-ack fixture and 0162/0164 no-REPLACE regression additions gated as test-only proposals; no financial-branch edits or CI rerun.
+- **Artifact:** `docs/PDSE-FINANCIAL-PR72-EXECUTION-GATE-CHECKPOINT-20261111.md`.
+- **Evidence boundary:** GitHub PR/review/status metadata only; no tests executed, no production or financial branch changes, no merge/rebase/retarget/deployment.
