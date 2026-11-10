@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,9 +62,10 @@ const DOMAIN_TO_WORKSTREAMS = {
 };
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
-const SURFACE_CONTRACT = JSON.parse(
-  readFileSync(resolve(SCRIPT_DIR, "../schemas/pdse-ui-surface-contract.json"), "utf8"),
-);
+const REPOSITORY_ROOT = resolve(SCRIPT_DIR, "..");
+const SURFACE_CONTRACT_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-ui-surface-contract.json");
+const SURFACE_CONTRACT_BYTES = readFileSync(SURFACE_CONTRACT_PATH);
+const SURFACE_CONTRACT = JSON.parse(SURFACE_CONTRACT_BYTES.toString("utf8"));
 const UI_SURFACES = SURFACE_CONTRACT.screens;
 const DOMAIN_TO_SURFACES = SURFACE_CONTRACT.domain_to_surfaces;
 const DOMAIN_TO_JOURNEYS = SURFACE_CONTRACT.domain_to_journeys;
@@ -82,6 +84,47 @@ const JOURNEY_MAPPING_REQUIRED_DOMAINS = new Set([
 
 function unique(values) {
   return [...new Set(values)];
+}
+
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]),
+    );
+  }
+  return value;
+}
+
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function computeEvidenceHashes(manifest, surfaceImpacts) {
+  const manifestHash = sha256(JSON.stringify(canonicalize(manifest)));
+  const contractHash = sha256(SURFACE_CONTRACT_BYTES);
+  const sourceFiles = [...new Set(surfaceImpacts.screens.map((screen) => screen.path))]
+    .sort()
+    .map((relativePath) => {
+      const absolutePath = resolve(REPOSITORY_ROOT, relativePath);
+      if (!absolutePath.startsWith(`${REPOSITORY_ROOT}/`)) {
+        throw new Error(`Surface source path escapes repository root: ${relativePath}`);
+      }
+      return {
+        path: relativePath,
+        sha256: sha256(readFileSync(absolutePath)),
+      };
+    });
+  const fingerprintPayload = {
+    algorithm: "sha256",
+    manifest_sha256: manifestHash,
+    surface_contract_sha256: contractHash,
+    source_files: sourceFiles,
+  };
+  return {
+    ...fingerprintPayload,
+    impact_fingerprint: sha256(JSON.stringify(canonicalize(fingerprintPayload))),
+  };
 }
 
 function isRecord(value) {
@@ -676,6 +719,10 @@ export function buildImpactPlan(manifest) {
     })),
     contract_gate: contractGate,
     surface_impacts: deriveSurfaceImpacts(manifest, terminalApproval),
+    evidence_hashes: computeEvidenceHashes(
+      manifest,
+      deriveSurfaceImpacts(manifest, terminalApproval),
+    ),
     human_gates: humanGates,
     execution_authorized: false,
     write_operations: false,
