@@ -6394,3 +6394,6 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Added security regression coverage for the standalone referral-reserve retry API (first-primary session, authenticated merchant role, writer invocation), owner-only Budget Surplus read, and owner project-share policy metadata (explicit confirmation, idempotency, rate limit, audit and readback).
 - [ ] Await exact-head CI for the added tests; no local Bun execution is claimed.
+
+- [x] Identified owner session-consistency gap: owner Budget Surplus read and project-share policy metadata handlers use `currentUser()` without explicitly pinning the same `first-primary` session used for the protected operation. Documented as a follow-up control-plane hardening item; not an authorization bypass finding and not changed in this pass.
+- [ ] Before relying on owner policy metadata as a high-assurance control plane, bind actor/session verification, owner gate, idempotency, audit, update and readback to one first-primary session and add an ordering regression.
