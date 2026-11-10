@@ -133,3 +133,31 @@ A future execution-capable design would require a separately approved, authentic
 ## Authenticated approval evidence proposal — 2026-11-10
 
 The new proposal `docs/PDSE-AUTHENTICATED-APPROVAL-EVIDENCE-CONTRACT-20261110.md` defines the minimum governance evidence needed before any future execution-capable extension could even be considered: authenticated principal and authority scope, exact manifest digest and source revision, signed evidence, expiry/revocation, anti-replay nonce, independent review, separation of duties, and append-only audit. This is design only. The existing `owner_approved` manifest fields remain non-authoritative claims; no execution credential is implemented or accepted.
+
+
+## 10. Owner control-plane session consistency — exact endpoint boundary (2026-11-10)
+
+A current-head source trace of `getOwnerBudgetSurplusLedger` and `updateOwnerProjectShareException` confirms the following narrow facts:
+
+- Both handlers resolve the actor through `currentUser()` without passing an explicitly pinned `first-primary` D1 session, then compare the server-derived actor ID to the protected `SWENETR_OWNER_USER_ID` binding using the fail-closed `canReadBudgetSurplus` helper.
+- The Budget Surplus reader obtains its query handle separately with `requireDb()` and reads multiple ledger, totals, TAHAWY, policy and audit projections. Its minor-unit rows and TAHAWY rows are independently capped at 500; the separate grouped totals do not make the row list a complete reconciliation.
+- The project-share metadata writer likewise obtains `requireDb()` after actor resolution. It reads idempotency/policy state, applies rate limiting, inserts an immutable audit event and conditionally updates the setting in a batch, then performs a readback using that handle. This endpoint changes policy metadata only, not money.
+- Migrations 0106/0107 add append-only audit protections and require a newly inserted audit event to match the current prior setting/version before a state update. The endpoint's final readback checks the resulting setting/version, but its D1 batch result metadata is not explicitly checked for the conditional UPDATE's affected-row count.
+- The inspected owner-policy tests validate schema initialization, matching audit/update, stale event rejection, immutable audit, unique idempotency and no-REPLACE protections. They do not invoke the server handler or prove that owner authentication, state read, batch, and readback share a first-primary session.
+
+### Classification and required closure
+
+This is a **session-consistency and handler-level evidence gap**, not evidence of an owner-authentication bypass or a successful unauthorized policy mutation. The actor identity is server-derived and compared against a protected owner binding; database triggers add state-lineage constraints. However, the code does not make the session identity explicit across authentication and the protected owner operation, unlike the inspected fulfillment/referral/TAHAWY paths that pass a first-primary handle to `currentUser`.
+
+Before relying on these endpoints as high-assurance owner control-plane operations, a separately authorized change should:
+
+1. Acquire one `requireDb().withSession('first-primary')` handle at handler entry.
+2. Resolve `currentUser(db)` on that same handle and evaluate the configured owner binding.
+3. Perform idempotency, rate-limit/state reads, audit insert, conditional update and final readback on that same handle.
+4. Explicitly require exactly one affected row for the conditional setting UPDATE; zero rows must be a conflict, not success inferred from a potentially matching readback.
+5. Add handler-level tests for non-owner, unset owner binding, session consistency, same-key replay/conflict, stale version, concurrent updates, lost acknowledgement and exact audit/update pairing.
+6. Preserve the distinction that this is a metadata control, not a financial transfer or commission-share reallocation.
+
+Do not claim the current endpoint is universally authorized or cryptographically owner-approved. The authenticated approval evidence contract remains proposed and is not implemented.
+
+**Evidence boundary:** static source, migration and test inspection only; no handler tests or runtime tests were executed; no source code, schema, migration, policy setting or financial state changed.
