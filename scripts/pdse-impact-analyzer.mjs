@@ -251,7 +251,14 @@ export function validateChangeManifest(manifest) {
           }
         }
       }
-      if (validPackages.length === manifest.work_packages.length && packageIds.length === packageIdSet.size) {
+      const packageGraphShapeValid = validPackages.length === manifest.work_packages.length &&
+        packageIds.length === packageIdSet.size &&
+        validPackages.every((item) =>
+          typeof item.package_id === "string" &&
+          Array.isArray(item.depends_on) &&
+          item.depends_on.every((dependency) => typeof dependency === "string")
+        );
+      if (packageGraphShapeValid) {
         try {
           buildWorkPackageLayers(validPackages);
         } catch (error) {
