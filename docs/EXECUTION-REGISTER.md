@@ -6926,3 +6926,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Explicitly left the PR #72 CircleCI failure cause unproven because the available status result contains no failed-step log.
 - [ ] Recheck the financial feature branch head/review state before making the narrow test-only correction; then run the focused disposable local-D1 Worker/RPC test and obtain exact-head CI evidence.
 - **Evidence boundary:** static source/harness inspection only; no tests executed and no financial-branch source, test, schema, migration, policy, ledger, reserve, entitlement, payout, UI, production data, merge or deployment changed.
+
+
+### Addendum — expanded Worker fixture/policy parity finding
+
+- [x] Expanded the harness review beyond the two stale `path_kind='customer'` predicates: the combined fixture also expects a merchant reward sourced from customer registration ancestry and expects the terminal receiver C to receive a horizontal reward.
+- [x] Compared those expectations with the current resolver/planner: customer ancestry is not loaded; horizontal eligibility is limited to source/original merchants; receiver-only terminal merchants are excluded; path evidence is merchant-kind only.
+- [x] Specified the corrected test-only expectations: customer-derived vertical path produces no beneficiary; A/B remain the two-hop horizontal beneficiary cohort; C remains terminal route evidence only; exact remainder goes to the existing approved surplus disposition.
+- [x] Kept the CircleCI failure cause explicitly unproven pending failed-step logs.
+- **Evidence boundary:** static inspection only; no financial branch or production code/test behavior changed and no tests executed.
