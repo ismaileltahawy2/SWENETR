@@ -6166,3 +6166,14 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added prioritized gates and regression matrix in CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md.
 - [ ] Keep all production partial reversals and currency-release-dependent writes blocked until source-time release provenance, source-family rules, authorization evidence, and exact replay/lost-ack persistence are designed and separately approved.
 - Scope: static source/migration/design inspection and documentation only. No runtime/schema/test/financial state/policy/settlement/payout/deployment/merge change; no local Bun or hosted D1 execution claimed.
+
+
+### Populated historical migration / future currency-registry upgrade fixture audit — 2026-11-10
+
+- [x] Reviewed the historical 0005, 0064, 0071 and 0078 checkpoint fixtures and their seeded pre-migration financial records.
+- [x] Confirmed current fixtures already provide useful preservation coverage for legacy merchant membership, aggregate commission allocations, Referral Tree rewards/reserves, TAHAWY claim/reversal facts and Association paired reward history.
+- [x] Confirmed clean-install migration-chain coverage exists in schema and FX writer tests, but it is not a substitute for a populated pre-registry upgrade fixture.
+- [x] Identified missing future assertions: explicit unknown legacy precision provenance, source-time release continuity, product-edit/order snapshot continuity, paired Association release context, old FX conversion preservation, and different-release same-code grouping/replay isolation.
+- [x] Added a concrete pre-registry populated-checkpoint test design in CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md.
+- [ ] Keep registry migration implementation blocked until registry schema/lifecycle, source tuple propagation and legacy unknown-state semantics are approved and specified. Do not backfill today's release onto historical rows.
+- Scope: static test/migration review and documentation only. No Bun execution, schema/runtime/test/financial state change, payout, deployment or merge.
