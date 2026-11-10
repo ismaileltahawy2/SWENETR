@@ -164,3 +164,45 @@ A future reversal must target the beneficiary aggregate reward, not each route p
 ### Cross-family non-netting
 
 Referral Tree minor-unit aggregates, Transaction Referral minor-unit aggregates, TAHAWY claims, Association minor-unit rewards, Association TAHAWY rewards, and commission-component TAHAWY accruals remain separate source families. Do not combine balances merely because they share an allocation or beneficiary. Every compensation must retain the source currency/precision provenance and source family, and preserve the gross source facts and prior reserve classifications.
+
+
+## 11. Association TAHAWY exact-projection acceptance contract — 2026-11-10
+
+This section converts the identified readback gap into a reviewable acceptance contract. It is a test/design specification, not a decision to create a new ledger table or change the fulfillment writer.
+
+### Conservation equation and non-double-counting rule
+
+For one immutable allocation component, define:
+
+- `P`: the exact `association_share_tahawy` source amount from the allocation snapshot.
+- `A`: the sum of all persisted beneficiary `association_reward_tahawy.amount_tahawy` rows belonging to that allocation.
+- `F`: the exact, confirmed fractional/floor remainder already persisted to its approved Association-scoped destination, if any.
+- `H`: the explicitly represented held/unassigned residual that remains attributable to this Association component and is not already represented by `A` or `F`.
+
+The required invariant is `A + F + H = P`, using exact decimal/integer arithmetic and the source's immutable scale. All terms must be non-negative and source/allocation scoped. The parent component accrual is the source control total, not another additive destination; never count `P` again inside `A + F + H`. The existing TAHAWY surplus ledger is not automatically the correct destination for every residual: its row must have a supported reason, component identity, currency context and idempotency evidence. If the current schema cannot represent `H) without inventing a new financial meaning, keep fulfillment recovery unverified and leave the source held; do not silently manufacture a surplus row.
+
+The minor-unit Association equation remains separate. Link the two projections by immutable allocation/order/beneficiary identity, not by assuming numeric equivalence or an implicit FX conversion.
+
+### Required recovery/readback evidence
+
+A successful first attempt and a recovered lost-acknowledgement attempt must read back the same canonical beneficiary set and exact amounts, the same approved remainder destination, and the same explicit held residual. A count-only check or aggregate upper-cap check is insufficient. The recovery predicate must reject missing, extra, duplicated, or mismatched beneficiary rows even when their total remains below the cap.
+
+### Regression scenario matrix
+
+| Scenario | Required assertion |
+|---|---|
+| No eligible merchants | `A = 0`; no invented beneficiary; `F) is only what an explicit approved rule permits; the remaining amount is represented as `H) or fulfillment remains unverified. |
+| Eligible merchants but zero floor share | No zero-value reward rows are treated as paid/earned; exact remainder handling is explicit; conservation still equals `P`. |
+| Eligibility changes during fulfillment | The persisted recipient set is derived from one authoritative snapshot; any eligibility race leaves a traceable residual/hold or causes rollback/unverified recovery. |
+| Partial beneficiary insert / mid-batch failure | Atomic rollback leaves no partial projection; if acknowledgement is ambiguous, readback must prove the complete equation before success. |
+| Duplicate retry, same idempotency key and same payload | Return/reconcile the original exact result; no duplicate reward or remainder rows. |
+| Same idempotency key, changed payload | Reject as conflict; do not mutate prior beneficiary rows or the source snapshot. |
+| Commit followed by lost acknowledgement | Recovery reconstructs the exact same `A`, `F), `H) and beneficiary set; a second execution does not add value. |
+| Aggregate above source component | Reject before terminal success; the database upper cap remains defense-in-depth, not the sole readback invariant. |
+| Aggregate below source component with no explicit residual | Treat as incomplete/unverified, not as successful conservation. |
+
+### Test boundary and activation gate
+
+The existing SQL guard tests cover selected eligibility, upper-cap, floor-remainder and fail-closed reversal cases. The generic fulfillment recovery tests use synthetic evidence and do not prove this Association-specific equation. A future test must exercise the production fulfillment recovery/readback predicate against real migrated SQLite fixtures and assert the entire source-to-projection equation. After that, separately test first-primary hosted D1 concurrency and ambiguous acknowledgement; local SQLite is not a substitute.
+
+Do not remove or weaken migrations 0039/0157, do not implement a one-sided Association reversal, and do not change the four component accruals, TAHAWY surplus, or minor-unit Association ledger as part of this specification. The paired Association compensation gate remains blocked.
