@@ -7114,3 +7114,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CircleCI and execution of the expanded analyzer tests.
 - **Latest source/test commits:** analyzer `bf0fb4522a6191ca1e34d6520aeaaea86189cee8`; surface contract `c7e30d3f58c021629321fa7d673ff6155a59968b`; test additions `07e3a5b8dbc96714f7696a29c48e7dff8641e152`, `56c890f556b974c831ea308713b97f667a89a283`.
 - **Evidence boundary:** route/source inspection and impact-contract/test changes only; no runtime UI changes, no tests executed, no financial or migration changes, no merge/deployment.
+
+
+### Addendum — source evidence fingerprints and journey traceability
+
+- [x] Added exact source-file references for each mapped UX journey in surface-contract v1.1.0, including the shared public-information component and its four routes.
+- [x] Added canonical SHA-256 fingerprints for the change manifest, raw surface contract, affected screen/journey source files and combined impact input.
+- [x] Added repository-root path containment checks; missing or escaping source paths fail closed.
+- [x] Added tests for object-key-order invariance, manifest-change sensitivity, journey source-path existence and exact public-feedback source hash coverage.
+- [x] Corrected the synchronization contract to distinguish fingerprint generation from caller-side stale-plan rejection. No timestamp, Git commit identity, persisted plan registry or automatic invalidation is claimed.
+- [ ] Await exact-head CircleCI and execution of the expanded PDSE test suite.
+- **Implementation commits:** fingerprint implementation `6db67342521d48548f73abf750af7a7230d5328c`, compute-once refactor `e64e82f97c1c7ac5c49ff1b6f8178fa6952b9b2b`, journey source hashing `983ccac1ec8c54aee60227d4c628df880167f8b1`, evidence tests `ed1861aa6f81e7da2b04adbc97be32d1571f36c1`, journey source assertions `3d540598d54d927624a73e33516090b7337899a4`, surface contract v1.1.0 `33055ad7c9b2f85b238c2753912b2e24434562a0`.
+- **Evidence boundary:** code and tests committed, not executed locally; CI pending; no executor, UI generation, financial changes, migrations, merge or deployment.
