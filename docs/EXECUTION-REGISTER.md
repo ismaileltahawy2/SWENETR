@@ -7126,3 +7126,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CircleCI and execution of the expanded PDSE test suite.
 - **Implementation commits:** fingerprint implementation `6db67342521d48548f73abf750af7a7230d5328c`, compute-once refactor `e64e82f97c1c7ac5c49ff1b6f8178fa6952b9b2b`, journey source hashing `983ccac1ec8c54aee60227d4c628df880167f8b1`, evidence tests `ed1861aa6f81e7da2b04adbc97be32d1571f36c1`, journey source assertions `3d540598d54d927624a73e33516090b7337899a4`, surface contract v1.1.0 `33055ad7c9b2f85b238c2753912b2e24434562a0`.
 - **Evidence boundary:** code and tests committed, not executed locally; CI pending; no executor, UI generation, financial changes, migrations, merge or deployment.
+
+
+### Addendum — v1.1.0 journey-source fingerprint completion
+
+- [x] Added `journey_sources` to the v1.1.0 surface contract, covering the concrete route/component files behind each mapped journey.
+- [x] Expanded the analyzer's affected-source hash set to the de-duplicated union of impacted screen files and impacted journey files.
+- [x] Added contract tests that every journey source path exists, plus an exact five-file source-hash assertion for the public information/feedback journey.
+- [x] Versioned the expanded surface contract as v1.1.0 and aligned the architecture contract's domain/journey table.
+- [x] Documented the true stale-plan boundary: fingerprint generation is implemented; persistence, previous-plan comparison and automatic downstream invalidation are not.
+- [ ] Await exact-head CircleCI and test execution.
+- **Latest implementation commits:** journey source hashing `983ccac1ec8c54aee60227d4c628df880167f8b1`; contract v1.1.0 `33055ad7c9b2f85b238c2753912b2e24434562a0`; journey path tests `19cdd0d985648abc188e8d5c26718f5869aedcf3`, `3d540598d54d927624a73e33516090b7337899a4`; docs fingerprint boundary `617cd02c6d722a27f125fc0d4a7d75a5476045dd`.
+- **Evidence boundary:** committed code/contract/tests only; tests not executed; no executor, runtime UI, financial changes, migration, merge or deployment.
