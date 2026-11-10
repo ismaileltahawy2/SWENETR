@@ -73,7 +73,7 @@ const JOURNEY_REVIEW_CHECKS = SURFACE_CONTRACT.journey_review_checks;
 // Domains outside these sets are intentionally not treated as UI/UX gaps.
 const SURFACE_MAPPING_REQUIRED_DOMAINS = new Set([
   "finance", "commerce_backend", "data_schema", "api_contracts",
-  "design_system", "ui", "security", "ux_journeys",
+  "design_system", "ui", "security",
 ]);
 const JOURNEY_MAPPING_REQUIRED_DOMAINS = new Set([
   "finance", "commerce_backend", "data_schema", "api_contracts",
