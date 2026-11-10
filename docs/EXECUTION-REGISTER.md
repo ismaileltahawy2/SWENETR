@@ -6206,3 +6206,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Preserved assertions for exact claim/reversal equality and immutable claim facts. No production guard was weakened or bypassed.
 - [ ] Await exact-head CircleCI full-suite result; local Bun was not executed.
 - Scope: test-only fixture correction plus audit documentation. No production schema/runtime/API/ledger or financial state changed.
+
+
+### Legacy TAHAWY test isolation from full-chain Referral Tree guard — 2026-11-10
+
+- [x] Found `tests/tahawy-aggregation-context-integrity.test.ts` applied migration 0160 while its cases intentionally exercised the older 0079/0080 terminal transition semantics.
+- [x] Updated that suite to skip only migration 0160 with an explicit isolation comment; the suite continues to test legacy claim ownership, source state, exact claim compensation and context behavior.
+- [x] Kept full-chain 0160 enforcement tests in `tests/commission-reserve-terminal-states.test.ts` and updated the populated full-tail fixture to assert 0160 remains fail-closed even after exact TAHAWY claim compensation.
+- [ ] Await exact-head CircleCI full-suite result. No local Bun run is claimed.
+- Scope: test harness only; no production schema/runtime/trigger/financial behavior changed.
