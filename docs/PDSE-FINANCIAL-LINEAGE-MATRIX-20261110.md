@@ -92,3 +92,37 @@ Inspected source evidence:
 ## 6. Next audit action
 
 Continue with a repository-wide call-site and migration inventory for each source family, beginning with P0-A currency precision provenance, then referral partial/full reversal parity, then the independent Association and project-share paths. Update this matrix only with exact file/commit evidence and keep tested versus static-only findings separate.
+
+## 7. P0-A currency precision provenance — focused source-chain confirmation
+
+A follow-up comparison against the existing P0-A evidence documents on the inspected PR #72 branch narrows the upstream blocker:
+
+- Product creation currently writes EGP and derives `price_minor` with a literal two-digit exponent. This is an application constant, not a persisted versioned currency definition.
+- Order creation snapshots integer price, quantity-derived totals, commission basis and currency under stock/price compare-and-swap, but does not snapshot `currency_minor_digits` or a currency-definition release ID.
+- The order immutability guard therefore protects the commercial values that exist, but cannot protect missing precision provenance.
+- Fulfillment copies currency and commission basis into `commission_allocations`, but no source-time precision/release tuple is present there.
+- Minor-unit descendants (referral reserve, referral/transaction rewards, Association rewards, reclassification and Budget Surplus) consequently cannot inherit a source-time precision release from the allocation.
+- FX conversion records preserve source/target minor digits and immutable rate-snapshot identity, but not the source/target currency-definition release IDs. Existing FX settlement rejection must remain in both application and database layers.
+- TAHAWY aggregation currently groups by currency code + minor digits; it cannot distinguish two immutable definition releases with the same code/exponent.
+- Partial-reversal validation can compare a supplied release ID to the original earning's release ID, but the helper does not authenticate registry membership and the production reversal writer/persistence path is not established by that helper.
+
+This confirms P0-A is a cross-layer provenance gap, not merely a missing field on a TAHAWY aggregation claim.
+
+### Required rollout order (no implementation authorized by this audit)
+
+1. Approve and document the authoritative currency-definition source, immutable release identity, lifecycle/suspension semantics and permitted currency scope.
+2. Add nullable source-time precision/release snapshots to products and orders; require them for new records while leaving historical unknown rows nullable and fail-closed.
+3. Extend product/order immutability and order compare-and-swap to cover the exact currency/digits/release tuple.
+4. Copy the tuple into commission allocations and include it in immutable allocation facts.
+5. Propagate/validate the tuple through all minor-unit descendants, FX legs and TAHAWY aggregation context; do not resolve it independently in child writers.
+6. Extend exact retry, ambiguous-write readback and reversal equality to compare the full tuple.
+7. Only then consider precision-dependent reversal implementation; preserve FX settlement rejection and all existing reserve/terminal-state guards.
+
+Existing focused evidence documents:
+- `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` (in-progress writer inventory).
+- `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` (design contract, not implemented).
+- `docs/CURRENCY-PRECISION-PRODUCT-ORDER-ALLOCATION-TRACE.md` (bounded product → order → allocation trace).
+- `docs/CURRENCY-RELEASE-PROVENANCE-IMPLEMENTATION-GAP.md` (FX and TAHAWY release-identity gap).
+- `docs/CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md` (retry/readback/reversal boundary).
+
+**Status:** source/doc comparison only. No currency registry, schema, writer, migration, conversion, reversal, settlement, payout or UI behavior was changed. Existing historical rows must not be backfilled with assumed EGP/2 or invented release IDs.
