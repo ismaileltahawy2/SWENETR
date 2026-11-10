@@ -88,3 +88,8 @@ This audit supports fixture construction only. It does not authorize adding the 
 An additive case has been added to `tests/migration-historical-backfill.test.ts` in commit `a6ca5a410b2e6817c710d015676a235a97193b89`. It seeds separate pre-tail allocations for a minor-only Association reward and a TAHAWY-only Association reward, applies the remaining migration chain, then asserts both original rows and the absence of fabricated counterparts remain unchanged. It also asserts that a new TAHAWY aggregation claim against the TAHAWY-only row is rejected by the current source guard.
 
 This is deliberately separate from the existing divergent dual-projection + pre-existing claim baseline. It creates no synthetic pair/cohort, no claim for the TAHAWY-only record, and no production behavior. Exact-head CircleCI verification is pending; do not mark this fixture tested until that result is confirmed.
+
+
+### Exact-head verification — 2026-11-10
+
+CircleCI `ci/circleci: verify` passed for the fixture commit `a6ca5a410b2e6817c710d015676a235a97193b89` and documentation follow-up `a045c1b315d377be07687d4d539e8d78277a012d`. The latest PR head documentation commit `116aba03d2920ad8a76223da4ffc32fc1fa66f93` also reports success. This is configured CI evidence for the migration-backed test suite, not local Bun execution or hosted D1 proof.
