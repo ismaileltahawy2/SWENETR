@@ -172,3 +172,12 @@ Until all gates pass, this document is design only. No production FX provider is
 The current `app.manifest.json` opts into D1 only (`db: true`; R2/KV disabled; no Durable Object). The root `wrangler.jsonc` is explicitly a local build/dev placeholder; deployment generates a fresh authoritative config from trusted platform metadata and ignores this file. The isolated `wrangler.cloudflare.jsonc` test config contains no scheduled trigger. No Cron Trigger or other scheduled Worker binding is present in the reviewed repository configuration.
 
 Therefore the scheduled-job option in section 5 is **not currently provisioned by this repository's deployment contract**. Do not add a local `triggers.crons` entry and assume it will reach deployment. A production schedule would require a separately reviewed platform provisioning capability and explicit infrastructure approval. Until then, only a manually invoked, owner-authorized server operation could be considered for a future design, and that too remains unimplemented and unapproved.
+
+
+## 11. Gold-reference settlement SQL guard — 2026-11-10
+
+A migration review found a mismatch in the original database contract: gold_reference_conversions.purpose permits the literal settlement, but unlike currency_conversions (blocked by migration 0052), the gold-reference table had no equivalent SQL fail-closed trigger. The application helper is arithmetic-only and is not a settlement writer, but direct or future privileged SQL insertion could still create a gold-reference row marked as settlement.
+
+Migration 0169_gold_reference_settlement_fail_closed.sql now rejects every new gold_reference_conversions row with purpose='settlement' at the database boundary. The reporting/comparison paths remain unchanged. A focused SQLite test attempts a valid-pair settlement insert and asserts rejection and zero persisted settlement rows.
+
+This is a defensive schema guard only. It does not create a gold quote ingestion path, authorize FX settlement, move funds, convert TAHAWY, or close the legal/source, precision-release, provisioning, and owner-approval gates. The migration/test are awaiting exact-head CI verification.
