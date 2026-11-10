@@ -407,12 +407,30 @@ export function buildImpactPlan(manifest) {
   }));
   const sensitiveActions = unique(manifest.sensitive_actions ?? []).sort();
   const unresolvedChangeDependencies = [...manifest.dependencies].sort();
+  const contracts = manifest.contracts ?? [];
+  const unresolvedContracts = contracts.filter((contract) => contract.state !== "frozen");
+  const contractsMissing = contracts.length === 0;
+  const contractGate = {
+    status: contractsMissing ? "missing" : unresolvedContracts.length > 0 ? "not_frozen" : "frozen",
+    contract_count: contracts.length,
+    unresolved_contracts: unresolvedContracts.map(({ contract_id, version, state }) => ({ contract_id, version, state })),
+    implementation_authorized: false,
+    blocked_implementation_workstreams: contractsMissing || unresolvedContracts.length > 0
+      ? ["DB", "BE", "UI", "EXT"].filter((id) => nodes.has(id))
+      : [],
+    note: "The analyzer is advisory and never authorizes execution; implementation still requires separate review and approval.",
+  };
   const approvalRequired = manifest.approval.status !== "owner_approved";
   const humanGates = [];
   if (approvalRequired) humanGates.push("Owner approval is not recorded for this change.");
   if (terminalApproval) humanGates.push(`Manifest status is ${manifest.approval.status}; no work packages are generated.`);
   if (unresolvedChangeDependencies.length > 0) {
     humanGates.push(`Change dependencies must be resolved and accepted before scheduling: ${unresolvedChangeDependencies.join(", ")}.`);
+  }
+  if (contractsMissing) {
+    humanGates.push("No versioned contracts are declared; implementation workstreams remain blocked until their required contracts are recorded and frozen.");
+  } else if (unresolvedContracts.length > 0) {
+    humanGates.push(`Contracts must be frozen before dependent implementation workstreams proceed: ${unresolvedContracts.map((contract) => `${contract.contract_id}@${contract.version} (${contract.state})`).join(", ")}.`);
   }
   if (manifest.risk_tier === "R3" || manifest.risk_tier === "R4") {
     humanGates.push(`Risk tier ${manifest.risk_tier} requires explicit human authorization and independent review.`);
@@ -433,6 +451,7 @@ export function buildImpactPlan(manifest) {
     unresolved_change_dependencies: unresolvedChangeDependencies,
     workstream_count: nodes.size,
     parallel_batches: batches,
+    contract_gate: contractGate,
     surface_impacts: deriveSurfaceImpacts(manifest, terminalApproval),
     human_gates: humanGates,
     execution_authorized: false,
