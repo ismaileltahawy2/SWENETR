@@ -152,3 +152,11 @@ Authoritative records:
 - changes/SWN-20261110-PDSE-001.json
 
 **Priority:** first complete the evidence-based branch/PR/governance inventory and domain/dependency graph. Then freeze contracts and implement a deterministic read-only impact analyzer. Only then consider dry-run task orchestration. UI/design/UX/test planning can run concurrently after stable contracts; shared financial schema/writers, currency provenance, ledger/reversal and authorization work remain gated and sequential. No merge, deployment, migration, payout, reserve release or money movement is authorized by this architecture decision.
+
+## PDSE baseline and dependency map — 2026-11-10
+
+The initial branch/PR metadata inventory and evidence-linked domain dependency map are recorded in:
+- docs/PDSE-REPOSITORY-BASELINE-20261110.md
+- docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md
+
+This coordination work is additive. It does not reorder Phase 0/P0-A currency provenance, alter the financial backlog, or authorize any financial writer, migration, payout, reserve release, merge, or deployment. All 53 open PRs were found to be Draft/unmerged at the snapshot. Major stacks are documented; full SHA/patch reconciliation remains open.
