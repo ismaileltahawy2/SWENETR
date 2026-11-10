@@ -6035,3 +6035,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Confirmed migrations 0162/0163 protect route-role participant and settlement/reclassification identity from INSERT OR REPLACE collision paths. These append-only guards preserve evidence but do not create a reversal destination or authorize a source transition.
 - [ ] Keep referral reserve reversal blocked until a distinct owner-authorized request/decision/execution/audit path and source-family-specific net-consumption + destination-conservation writer are implemented. Do not repurpose the forward settlement batch by reversing statement order or changing signs.
 - Scope: source inventory only; no writer, schema, test, migration, financial state, settlement, payout, deployment, or merge changed. No local Bun execution claimed.
+
+
+### Transaction Referral aggregate reversal boundary — 2026-11-10
+
+- [x] Traced Transaction Referral reward identity and amount guards (0130–0140), nullable next-hop/route-role model (0150/0155), fail-closed terminal transitions (0156), route participant no-replace protection (0162), and settlement/reclassification no-replace protection (0163).
+- [x] Confirmed one aggregate reward amount per allocation/beneficiary; route-role rows are immutable evidence without independent monetary amounts. The final executing merchant is excluded from horizontal beneficiary rows while the full route evidence remains retained.
+- [x] Confirmed Transaction Referral terminal insert/update gates are unconditional in 0156, while shared reserve reversal is independently blocked by 0029 and reversed reserve reopening by 0040. The disposable reserve partial-reversal SQL prototype is not the production schema or a connected writer.
+- [x] Recorded the required aggregate-only reversal boundary, net-capacity distinction, route evidence preservation, source-scoped authorization, exact replay, and atomic readback in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
+- [ ] Do not enable Transaction Referral or reserve reversal until owner-approved source-family policy, paired destination accounting, authenticated request/approval/execution, concurrency-safe conservation, and lost-ack recovery are implemented and independently verified.
+- Scope: source audit and documentation only; no financial writer, migration, test, status, reserve, reward, payout, settlement, deployment, or merge changed. No local Bun execution claimed.
