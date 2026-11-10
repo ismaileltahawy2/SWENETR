@@ -6807,3 +6807,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Kept undefined project-share and transaction-referral TAHAWY destinations unresolved; no synthetic entitlement or schema vocabulary introduced.
 - [ ] Implement tests only after the canonical query/DTO and P0-A currency provenance contracts are frozen.
 - **Evidence boundary:** documentation/test-plan update only; no production code, migrations, UI, financial rows or tests changed/executed.
+
+
+## 2026-11-10 — Fulfillment readback predicate parity
+
+- [x] Compared the accepted-order fulfillment sentinel, commit-then-throw recovery readback and already-fulfilled replay validation in the production API source.
+- [x] Confirmed all three validate the four immutable TAHAWY source accruals and minor-unit referral/Association conservation.
+- [x] Confirmed all three omit TAHAWY downstream destination equations, including Association reward + TAHAWY surplus equality against the Association allocation.
+- [x] Recorded the exact parity matrix and the requirement for one allocation-scoped destination-aware readback contract after destination and P0-A contracts are frozen.
+- [ ] Do not modify production predicates or add schema-specific assertions before the destination/held-residual contracts are approved.
+- **Evidence boundary:** static SQL/source comparison and documentation only; no tests run, no production query/writer/migration/UI/financial state changed.
