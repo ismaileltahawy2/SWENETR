@@ -191,3 +191,18 @@ A fresh read of the fulfillment writer in `src/lib/api/commerce.functions.ts` co
 This is a source-level contract gap confirmed by the inspected SQL predicates. It is not evidence that a particular production allocation is currently short or that funds were moved. The existing readback must not be described as Association TAHAWY conservation proof.
 
 **Implementation boundary:** do not patch only the final sentinel or simply compare reward count with the current in-memory cohort. The required fix remains coordinated: immutable allocation-scoped cohort/member evidence; source-time currency-definition provenance; dedicated positive held-liability evidence; paired projection evidence; atomic conditional-write outcomes; and the same arbitrary-precision conservation verifier on normal success, exact replay, and commit-then-lost-ack recovery. No runtime, schema, test, or financial behavior changed in this audit.
+
+
+## 10. Database guard and regression coverage cross-check — 2026-11-10
+
+The current migration/test boundary was inspected independently from the fulfillment handler:
+
+- `migrations/0158_association_seller_exclusion_guards.sql` checks each inserted projection against a fulfilled order, allocation/order/currency identity, active membership, beneficiary-owned active product, verified canonical identity, seller exclusion, and (for the TAHAWY projection) allocation rule version. The predicate is evaluated against current rows at INSERT time; it does not persist or prove an allocation-scoped frozen cohort.
+- `migrations/0159_exact_association_tahawy_decimal_pool_sum.sql` uses decimal-string arithmetic to reject a cumulative sum of beneficiary TAHAWY rewards plus Association TAHAWY surplus that **exceeds** the immutable allocation pool. It is an upper-bound guard, not a destination-equality/conservation guard. It has no held-liability term because no Association TAHAWY held-liability table exists.
+- The pool guard regression test covers exact cap, over-cap, duplicate beneficiary allocation, zero-value reward rejection, canonical amount syntax, immutability, and values beyond JavaScript safe integers. It does not exercise the production fulfillment writer, a q=0 pool distribution, a conditionally suppressed INSERT inside the D1 batch, missing remainder after suppression, or the final fulfillment/readback conservation equation.
+- The context guard and three-sale eligibility trigger therefore protect the validity of a row that is inserted; they do not guarantee that every frozen expected beneficiary receives a row or that the missing amount is persisted elsewhere.
+- Migration 0157 is a reversal transition guard. It prevents unpaired Association TAHAWY reversal; it does not repair the forward fulfillment destination gap.
+
+This distinction is important: the current DB controls prevent invalid context and over-allocation, but they do not prove complete allocation-to-destination conservation. The existing pool-cap test suite must be retained; new tests belong with a future coordinated schema/writer design and should be distinct from these guard tests.
+
+No runtime, schema, migration, test, or financial behavior changed in this cross-check.
