@@ -6905,3 +6905,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Kept minor-unit recovery distinct from TAHAWY source-to-destination reconciliation; successful referral settlement readback does not prove TAHAWY destination equality or claimability.
 - [ ] Add populated Tree-path and Transaction Referral route-role lost-ack tests, incomplete/corrupt readback cases and hosted first-primary D1 acceptance only after the relevant contracts are frozen and separately approved.
 - **Evidence boundary:** static source/test inspection only; no tests executed and no runtime/schema/migration/financial state changed. The pre-audit PR head `9dceb3f04cbfa69db3b1a44e12e949b202800b6d` had exact-head CircleCI success; the new documentation commit requires a fresh exact-head status check.
+
+
+## 2026-11-11 — Worker/local-D1 referral settlement lost-ack evidence refinement
+
+- [x] Re-inspected `scripts/test-http-rpc-security.mjs` and found the dedicated second-batch commit-then-throw injection for the referral-settlement writer itself, distinct from fulfillment-batch acknowledgement loss and caller-response dropping.
+- [x] Confirmed the Worker/RPC test runs against disposable Wrangler local D1, checks one settlement/audit, reserve gross/consumed/pending and minor-unit destination conservation, then retries and compares durable state.
+- [x] Refined the earlier gap: the Worker lost-ack fixture is unattributed/no-beneficiary; populated merchant Tree/path evidence is covered separately without that fault injection. No populated route-role lost-ack case or hosted Cloudflare D1 proof was found.
+- [x] Confirmed the current documentation branch is not in the CircleCI branch filter for the Worker/RPC integration job; a green check on this docs branch does not establish that job ran on this commit.
+- [ ] Add a populated beneficiary/path and route-role Worker/local-D1 lost-ack fixture, and separately obtain hosted D1 evidence if/when an authorized non-production environment is available.
+- **Evidence boundary:** static source, harness and CI-config inspection only; no tests executed and no runtime/schema/migration/financial state changed.
