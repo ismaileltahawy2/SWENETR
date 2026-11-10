@@ -637,3 +637,18 @@ The later evidence and approval checkpoints supersede the earlier Stage 0 text-e
 - ISO's free-of-charge factual currency-code-use statement does not by itself settle rights to reproduce/repackage the full SIX XML or derived full table. Until legal review confirms the exact intended scope, do not vendor the full dataset, seed a registry, or activate a production release. A narrowly scoped factual EGP record may be prepared for review but must not be operationalized without legal/use review and owner release approval.
 - The owner-approved 2026-11-09 listing lifecycle decision closes the prior supersession ambiguity: verified existing listings remain orderable on their pinned release unless an explicit owner-controlled suspension applies; unknown legacy listings remain readable but cannot create precision-dependent orders; history is immutable. See `CURRENCY-PRECISION-REGISTRY-PLAN.md` for the canonical policy.
 - Therefore Stage 0 is **partially evidenced, not closed**: candidate artifact fingerprint/parser checks and listing-lifecycle policy are documented; source-use/legal approval and final operational release approval remain open. No schema, writer, migration, currency activation, backfill, financial operation, merge or deployment is authorized.
+
+
+### Registry-plan naming and legacy-state terminology reconciliation — 2026-11-10
+
+The registry plan's later canonical relational recommendation (2026-11-09) uses:
+- `currency_definition_releases` for the immutable internal release identity;
+- `currency_definitions` for release-scoped currency rows;
+- `currency_definition_release_events` for append-only review/activation/suspension/supersession evidence;
+- `currency_definition_release_id` as the persisted financial FK, with `currency_minor_digits` as the exponent snapshot.
+
+The earlier illustrative names in Section 2 (`currency_registry_releases` and `currency_registry_activation_events`) are not an alternate schema proposal and must not be implemented in parallel. `currency_source_artifacts` remains an optional separately normalized evidence table; whether artifact metadata is a separate table or embedded immutable release evidence remains part of final schema review.
+
+The documents also use both `legacy_unverified` (this contract) and `legacy_unknown` (registry plan). They currently describe the same fail-closed condition: historical currency code/amount may be readable, but source-time precision/release is not proven. Select one persisted/API enum label before authoring the migration; do not create two statuses for the same condition. No choice is made by this terminology audit.
+
+This reconciliation is documentation-only. It does not select a final schema, authorize a migration, establish a registry release, change legacy rows, or approve activation.
