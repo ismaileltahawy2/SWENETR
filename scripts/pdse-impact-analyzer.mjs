@@ -9,6 +9,16 @@ const DOMAINS = new Set([
 ]);
 const RISK_TIERS = new Set(["R0", "R1", "R2", "R3", "R4"]);
 const APPROVAL_STATES = new Set(["proposed", "owner_approved", "superseded", "rejected"]);
+const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
+const WORK_PACKAGE_STATES = new Set([
+  "proposed", "ready", "in_progress", "coded", "tested", "reviewed",
+  "accepted", "blocked", "superseded", "rejected",
+]);
+const MANIFEST_KEYS = new Set([
+  "change_id", "title", "source", "approval", "created_at", "scope",
+  "domains", "risk_tier", "dependencies", "contracts", "work_packages",
+  "acceptance", "sensitive_actions",
+]);
 const SENSITIVE_ACTIONS = new Set([
   "financial_policy", "eligibility_or_attribution", "ledger_or_reversal",
   "currency_activation", "reserve_release", "settlement_or_payout", "legal_terms",
@@ -109,11 +119,40 @@ function unique(values) {
   return [...new Set(values)];
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasOnlyKeys(value, allowed, path, errors) {
+  for (const key of Object.keys(value)) {
+    if (!allowed.has(key)) errors.push(`${path} contains unsupported field: ${key}`);
+  }
+}
+
+function validateStringArray(value, path, errors, { nonEmpty = false, uniqueItems = false } = {}) {
+  if (!Array.isArray(value) || (nonEmpty && value.length === 0)) {
+    errors.push(`${path} must be ${nonEmpty ? "a non-empty" : "an"} array of strings`);
+    return;
+  }
+  if (value.some((item) => typeof item !== "string")) {
+    errors.push(`${path} must contain only strings`);
+  }
+  if (uniqueItems && unique(value).length !== value.length) {
+    errors.push(`${path} must not contain duplicates`);
+  }
+}
+
+function isDateTime(value) {
+  return typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    Number.isFinite(Date.parse(value));
+}
+
 export function validateChangeManifest(manifest) {
   const errors = [];
-  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
-    return ["Manifest must be a JSON object"];
-  }
+  if (!isRecord(manifest)) return ["Manifest must be a JSON object"];
+  hasOnlyKeys(manifest, MANIFEST_KEYS, "manifest", errors);
+
   const required = [
     "change_id", "title", "source", "approval", "created_at", "scope",
     "domains", "risk_tier", "dependencies", "acceptance",
@@ -121,23 +160,63 @@ export function validateChangeManifest(manifest) {
   for (const key of required) {
     if (!(key in manifest)) errors.push(`Missing required field: ${key}`);
   }
+
   if (typeof manifest.change_id !== "string" || !/^SWN-[0-9]{8}-[A-Z0-9-]{3,32}$/.test(manifest.change_id)) {
     errors.push("change_id must match SWN-YYYYMMDD-IDENTIFIER");
   }
   if (typeof manifest.title !== "string" || manifest.title.trim().length < 5) {
     errors.push("title must contain at least five non-whitespace characters");
   }
-  if (!manifest.source || typeof manifest.source !== "object" ||
-      !["owner_request", "approved_decision", "defect", "external_requirement"].includes(manifest.source.kind) ||
-      typeof manifest.source.reference !== "string" || !manifest.source.reference.trim()) {
-    errors.push("source must include a supported kind and non-empty reference");
+
+  if (!isRecord(manifest.source)) {
+    errors.push("source must be an object");
+  } else {
+    hasOnlyKeys(manifest.source, new Set(["kind", "reference", "summary"]), "source", errors);
+    if (!["owner_request", "approved_decision", "defect", "external_requirement"].includes(manifest.source.kind)) {
+      errors.push("source.kind must be a supported source type");
+    }
+    if (typeof manifest.source.reference !== "string" || !manifest.source.reference.trim()) {
+      errors.push("source.reference must be a non-empty string");
+    }
+    if (manifest.source.summary !== undefined && typeof manifest.source.summary !== "string") {
+      errors.push("source.summary must be a string when supplied");
+    }
   }
-  if (!manifest.approval || !APPROVAL_STATES.has(manifest.approval.status)) {
-    errors.push("approval.status must be a supported approval state");
-  } else if (manifest.approval.status === "owner_approved" &&
-      (typeof manifest.approval.approved_by !== "string" || !manifest.approval.approved_by.trim())) {
-    errors.push("owner_approved manifests must identify approved_by");
+
+  if (!isRecord(manifest.approval)) {
+    errors.push("approval must be an object");
+  } else {
+    hasOnlyKeys(manifest.approval, new Set(["status", "approved_by", "approved_at", "supersedes"]), "approval", errors);
+    if (!APPROVAL_STATES.has(manifest.approval.status)) {
+      errors.push("approval.status must be a supported approval state");
+    }
+    if (manifest.approval.approved_by !== null && typeof manifest.approval.approved_by !== "string") {
+      errors.push("approval.approved_by must be a string or null");
+    }
+    if (manifest.approval.status === "owner_approved" &&
+        (typeof manifest.approval.approved_by !== "string" || !manifest.approval.approved_by.trim())) {
+      errors.push("owner_approved manifests must identify approved_by");
+    }
+    if (manifest.approval.approved_at !== undefined &&
+        manifest.approval.approved_at !== null && !isDateTime(manifest.approval.approved_at)) {
+      errors.push("approval.approved_at must be a date-time string or null");
+    }
+    if (manifest.approval.supersedes !== undefined &&
+        manifest.approval.supersedes !== null && typeof manifest.approval.supersedes !== "string") {
+      errors.push("approval.supersedes must be a string or null");
+    }
   }
+
+  if (!isDateTime(manifest.created_at)) errors.push("created_at must be an ISO date-time string");
+
+  if (!isRecord(manifest.scope)) {
+    errors.push("scope must be an object");
+  } else {
+    hasOnlyKeys(manifest.scope, new Set(["in_scope", "out_of_scope"]), "scope", errors);
+    validateStringArray(manifest.scope.in_scope, "scope.in_scope", errors);
+    validateStringArray(manifest.scope.out_of_scope, "scope.out_of_scope", errors);
+  }
+
   if (!Array.isArray(manifest.domains) || manifest.domains.length === 0) {
     errors.push("domains must be a non-empty array");
   } else {
@@ -148,19 +227,64 @@ export function validateChangeManifest(manifest) {
       errors.push("domains must not contain duplicates");
     }
   }
+
   if (!RISK_TIERS.has(manifest.risk_tier)) errors.push("risk_tier must be R0, R1, R2, R3 or R4");
-  if (!Array.isArray(manifest.dependencies) ||
-      manifest.dependencies.some((dependency) => typeof dependency !== "string" || !dependency.trim())) {
-    errors.push("dependencies must be an array of non-empty strings");
+  validateStringArray(manifest.dependencies, "dependencies", errors, { uniqueItems: true });
+  validateStringArray(manifest.acceptance, "acceptance", errors, { nonEmpty: true });
+
+  if (manifest.contracts !== undefined) {
+    if (!Array.isArray(manifest.contracts)) {
+      errors.push("contracts must be an array");
+    } else {
+      manifest.contracts.forEach((contract, index) => {
+        const path = `contracts[${index}]`;
+        if (!isRecord(contract)) {
+          errors.push(`${path} must be an object`);
+          return;
+        }
+        hasOnlyKeys(contract, new Set(["contract_id", "version", "state"]), path, errors);
+        for (const key of ["contract_id", "version"]) {
+          if (typeof contract[key] !== "string" || !contract[key].trim()) {
+            errors.push(`${path}.${key} must be a non-empty string`);
+          }
+        }
+        if (!CONTRACT_STATES.has(contract.state)) errors.push(`${path}.state is unsupported`);
+      });
+    }
   }
-  if (!Array.isArray(manifest.acceptance) || manifest.acceptance.length === 0 ||
-      manifest.acceptance.some((criterion) => typeof criterion !== "string" || !criterion.trim())) {
-    errors.push("acceptance must contain at least one non-empty criterion");
+
+  if (manifest.work_packages !== undefined) {
+    if (!Array.isArray(manifest.work_packages)) {
+      errors.push("work_packages must be an array");
+    } else {
+      manifest.work_packages.forEach((workPackage, index) => {
+        const path = `work_packages[${index}]`;
+        if (!isRecord(workPackage)) {
+          errors.push(`${path} must be an object`);
+          return;
+        }
+        hasOnlyKeys(workPackage, new Set(["package_id", "domain", "depends_on", "state", "branch", "acceptance"]), path, errors);
+        for (const key of ["package_id", "domain"]) {
+          if (typeof workPackage[key] !== "string" || !workPackage[key].trim()) {
+            errors.push(`${path}.${key} must be a non-empty string`);
+          }
+        }
+        validateStringArray(workPackage.depends_on, `${path}.depends_on`, errors);
+        if (!WORK_PACKAGE_STATES.has(workPackage.state)) errors.push(`${path}.state is unsupported`);
+        if (workPackage.branch !== undefined &&
+            workPackage.branch !== null && typeof workPackage.branch !== "string") {
+          errors.push(`${path}.branch must be a string or null`);
+        }
+        validateStringArray(workPackage.acceptance, `${path}.acceptance`, errors);
+      });
+    }
   }
-  if (manifest.sensitive_actions !== undefined &&
-      (!Array.isArray(manifest.sensitive_actions) ||
-       manifest.sensitive_actions.some((action) => !SENSITIVE_ACTIONS.has(action)))) {
-    errors.push("sensitive_actions contains an unsupported action");
+
+  if (manifest.sensitive_actions !== undefined) {
+    if (!Array.isArray(manifest.sensitive_actions) ||
+        manifest.sensitive_actions.some((action) => !SENSITIVE_ACTIONS.has(action))) {
+      errors.push("sensitive_actions contains an unsupported action");
+    }
   }
   return errors;
 }
