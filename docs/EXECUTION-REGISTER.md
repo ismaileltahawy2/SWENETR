@@ -6025,3 +6025,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] This preserves the distinction between satisfying the legacy claim bridge and satisfying the later source-family authorization/reconciliation gate. Neither a claim reversal nor the generic partial-reversal arithmetic helper authorizes a production source transition.
 - [ ] Keep Referral Tree source status transitions blocked until a reviewed, source-family-specific writer proves actor authorization, aggregate/path-child reconciliation, reserve/destination conservation, precision provenance, exact replay and atomic readback.
 - Scope: focused migration-backed SQLite test source correction only; not locally executed in this environment. No runtime writer, schema/migration, financial state, payout, settlement, deployment, or merge changed.
+
+
+### Referral settlement writer versus reversal capability inventory — 2026-11-10
+
+- [x] Expanded the source trace beyond `commerce.functions.ts` to `src/lib/commerce/referral-settlement-writer.ts`, `referral-settlement-sql.ts`, `referral-settlement-atomic-batch.ts`, and `referral-settlement-plan.ts`.
+- [x] Confirmed the exported `settleHeldReferralReserve` writer is a forward settlement workflow: it authenticates a merchant actor, builds the expected settlement from the source allocation, inserts settlement/reclassification/reward/surplus/audit rows in an ordered D1 batch, and requires exact readback.
+- [x] The inspected writer exports no reversal, cancellation, refund, or compensation operation. The atomic-batch helper likewise describes the forward settlement statement order; it is not a reusable reversal writer.
+- [x] Confirmed migrations 0162/0163 protect route-role participant and settlement/reclassification identity from INSERT OR REPLACE collision paths. These append-only guards preserve evidence but do not create a reversal destination or authorize a source transition.
+- [ ] Keep referral reserve reversal blocked until a distinct owner-authorized request/decision/execution/audit path and source-family-specific net-consumption + destination-conservation writer are implemented. Do not repurpose the forward settlement batch by reversing statement order or changing signs.
+- Scope: source inventory only; no writer, schema, test, migration, financial state, settlement, payout, deployment, or merge changed. No local Bun execution claimed.
