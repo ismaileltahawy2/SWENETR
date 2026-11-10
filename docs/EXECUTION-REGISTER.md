@@ -6154,3 +6154,15 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added a focused acceptance matrix and design rule: persist provenance at authoritative valuation roots; inherit through immutable FKs where possible; denormalize only with exact parent-match guards.
 - [ ] Keep implementation blocked pending completion of the full writer/read-model inventory, source/legal evidence gate, populated migration compatibility evidence, and separately reviewed additive schema proposal.
 - Scope: static migration/schema/source inspection and documentation only. No runtime/schema/test/financial-row/policy/settlement/payout/deployment/merge change; no local Bun or hosted D1 execution claimed.
+
+
+### Currency retry/replay/lost-ack and reversal boundary audit — 2026-11-10
+
+- [x] Revalidated referral settlement's allocation-scoped idempotency and exact post-batch readback contract, including reserve conservation and full attribution descendants.
+- [x] Revalidated TAHAWY aggregation claim replay and conflict readback: identity is server-derived, but source digits are still resolved at claim time through runtime Intl rather than inherited from the original allocation's source-time precision tuple.
+- [x] Revalidated FX conversion exact retry/readback: current payload comparison includes both exponents and arithmetic, but not currency-definition release IDs; both exponents are checked against runtime Intl and the FX snapshot pins only the rate pair.
+- [x] Confirmed TAHAWY context aggregation currently groups by currency code + minor digits, not release identity.
+- [x] Confirmed the partial-ledger-reversal module is a pure BigInt validator; its release ID is an equality token, not proof of registry membership. No production reversal writer/API or lost-ack persistence path is established by this helper.
+- [x] Added prioritized gates and regression matrix in CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md.
+- [ ] Keep all production partial reversals and currency-release-dependent writes blocked until source-time release provenance, source-family rules, authorization evidence, and exact replay/lost-ack persistence are designed and separately approved.
+- Scope: static source/migration/design inspection and documentation only. No runtime/schema/test/financial state/policy/settlement/payout/deployment/merge change; no local Bun or hosted D1 execution claimed.
