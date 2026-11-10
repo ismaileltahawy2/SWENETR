@@ -6503,3 +6503,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Obtain legal/source-use review and exact initial release approval; no release may be created or activated from this audit.
 - **Boundary:** documentation-only. No runtime source, migration, schema, test, registry seed/release, product/order, financial row, balance, reserve, payout, UI, merge or deployment changed.
 
+
+
+## 2026-11-10 — P0-A product-to-order precision snapshot contract
+
+- [x] Re-read the current product creation and order placement source on the PDSE source branch.
+- [x] Recorded the observed EGP/2 product writer, first-primary order path, current price/currency/canonical-identity CAS, order snapshot fields, and current idempotency/readback boundary.
+- [x] Specified prospective product tuple pinning, full order snapshot, tuple-aware CAS, release eligibility at the serialized order boundary, and no-side-effect behavior on failed CAS.
+- [x] Specified idempotency conflict/readback and immutable-history requirements for the complete currency precision/release tuple.
+- [x] Added positive/negative acceptance cases for supersession, product edits, legacy unknowns, concurrent changes, lost acknowledgement and downstream tuple propagation.
+- [ ] Close source/legal and release-governance gates before any product/order writer or schema implementation.
+- [ ] Verify production D1 concurrency and lost-ack semantics independently; static source review and CircleCI are not hosted multi-Worker evidence.
+- **Boundary:** documentation-only. No product/order runtime source, schema, migration, tests, historical data, financial state, registry activation, UI, payout, reserve, merge or deployment changed.
