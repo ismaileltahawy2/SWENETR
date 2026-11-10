@@ -613,6 +613,87 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     ).toEqual({ status: "held" });
   });
 
+
+  test("0072 accepts only an exact one-time reversal for a claim", () => {
+    insertClaim({ id: "claim-exact-reversal" });
+    const insertReversal = (id: string, key: string, overrides: {
+      account?: string; amountTahawy?: string; sourceAmountMinor?: string;
+      sourceCurrency?: string; sourceMinorDigits?: number; routeChoice?: string;
+      sourceType?: string; sourceId?: string; policyVersion?: string;
+    } = {}) => db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+        source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+        source_minor_digits, choice_confirmed_at, choice_policy_version,
+        idempotency_key, compensates_entry_id
+      ) VALUES (?, ?, 'reversal', ?, ?, ?, ?, ?, ?, ?, '2026-11-06T00:00:00Z', ?, ?, 'claim-exact-reversal')
+    `).run(
+      id, overrides.account ?? "beneficiary-1",
+      overrides.routeChoice ?? "swenetr_threshold",
+      overrides.sourceType ?? "referral_tree_reward",
+      overrides.sourceId ?? "referral-held",
+      overrides.amountTahawy ?? "100000",
+      overrides.sourceAmountMinor ?? "100",
+      overrides.sourceCurrency ?? "EGP",
+      overrides.sourceMinorDigits ?? 2,
+      overrides.policyVersion ?? "tahawy-aggregation-choice-v1",
+      key,
+    );
+
+    for (const [suffix, changes] of [
+      ["account", { account: "beneficiary-other" }],
+      ["amount", { amountTahawy: "99999" }],
+      ["minor-amount", { sourceAmountMinor: "99" }],
+      ["currency", { sourceCurrency: "USD" }],
+      ["precision", { sourceMinorDigits: 3 }],
+      ["route", { routeChoice: "direct_live_currency" }],
+      ["source-family", { sourceType: "association_reward_tahawy" }],
+      ["source-id", { sourceId: "other-source" }],
+      ["policy", { policyVersion: "different-policy" }],
+    ] as const) {
+      expect(() => insertReversal(`reversal-mismatch-${suffix}`, `reversal-key-${suffix}`, changes))
+        .toThrow(/must exactly compensate its original claim/);
+    }
+
+    insertReversal("reversal-exact", "reversal-key-exact");
+    expect(() => insertReversal("reversal-duplicate", "reversal-key-duplicate"))
+      .toThrow();
+    expect(db.query(
+      "SELECT entry_kind,compensates_entry_id,amount_tahawy,source_amount_minor,source_currency FROM tahawy_aggregation_book_entries WHERE id='reversal-exact'",
+    ).get()).toEqual({
+      entry_kind: "reversal",
+      compensates_entry_id: "claim-exact-reversal",
+      amount_tahawy: "100000",
+      source_amount_minor: "100",
+      source_currency: "EGP",
+    });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='reversal' AND compensates_entry_id='claim-exact-reversal'",
+    ).get()).toEqual({ count: 1 });
+  });
+
+  test("an exact compensating reversal permits the matching Referral source terminal transition", () => {
+    insertClaim({ id: "claim-referral-terminal" });
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+        source_minor_digits,choice_confirmed_at,choice_policy_version,
+        idempotency_key,compensates_entry_id
+      ) VALUES (
+        'reversal-referral-terminal','beneficiary-1','reversal','swenetr_threshold',
+        'referral_tree_reward','referral-held','100000','100','EGP',2,
+        '2026-11-06T00:00:00Z','tahawy-aggregation-choice-v1',
+        'reversal-referral-terminal-key','claim-referral-terminal'
+      )
+    `).run();
+
+    db.query("UPDATE referral_tree_rewards SET status='reversed' WHERE id='referral-held'").run();
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id='referral-held'",
+    ).get()).toEqual({ status: "reversed" });
+  });
+
   test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
     insertClaim();
 
