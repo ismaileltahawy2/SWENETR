@@ -6558,3 +6558,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Implement and test coordinated source tuple propagation, read-model grouping, exact aggregation and shared formatter only after the relevant contract and activation gates are approved.
 - [ ] Keep hosted first-primary D1 concurrency/lost-ack/release-race verification separate from SQLite and CircleCI.
 - **Boundary:** static source audit and documentation only. No runtime/API/query/formatter/schema/migration/test source, financial state, historical backfill, registry activation, UI, payout, reserve release, merge or deployment changed. No local Bun or hosted D1 test is claimed.
+
+
+## 2026-11-10 — PDSE manifest schema/validator conformance audit
+
+- [x] Compared the Draft 2020-12 manifest schema with `validateChangeManifest()`, its checked-in manifest and the current PDSE analyzer tests.
+- [x] Added `docs/PDSE-MANIFEST-SCHEMA-CONFORMANCE-AUDIT-20261110.md` with the confirmed schema/runtime differences, current test boundaries and a conformance fixture plan.
+- [x] Confirmed existing tests parse the schema and check required fields, but do not execute a standards-compliant JSON Schema validator; package dependencies do not currently declare Ajv/another schema validator.
+- [x] Recorded runtime-only semantic rules: trimmed non-empty strings, owner-approved identity, package-ID uniqueness, dependency resolution, self-reference rejection and DAG cycle detection.
+- [ ] Select and document one structural validation authority; if both schema and custom validator remain, add fixture-based parity tests instead of assuming conformance.
+- [ ] Add valid/invalid fixture corpus, date-time edge cases and deterministic planner safety assertions; do not add a new dependency until the validation authority and cost are reviewed.
+- **Boundary:** static audit/documentation only. No schema, analyzer, tests, package dependencies, manifests, branch automation, financial state or release behavior changed. No local Bun execution is claimed.
