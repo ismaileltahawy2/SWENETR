@@ -206,3 +206,32 @@ The current migration/test boundary was inspected independently from the fulfill
 This distinction is important: the current DB controls prevent invalid context and over-allocation, but they do not prove complete allocation-to-destination conservation. The existing pool-cap test suite must be retained; new tests belong with a future coordinated schema/writer design and should be distinct from these guard tests.
 
 No runtime, schema, migration, test, or financial behavior changed in this cross-check.
+
+
+## 11. Aggregation claim API replay-path audit — 2026-11-10
+
+The active `recordMyTahawyAggregationChoice` handler was inspected together with migrations 0072, 0116, 0117, 0119, and 0152 and the two aggregation-book test suites.
+
+### Controls confirmed
+
+- The API derives beneficiary, TAHAWY amount, source minor amount, currency, and order status from persisted source rows; the client cannot submit those financial values.
+- New claims require the authenticated beneficiary, positive canonical TAHAWY integer text, canonical non-negative source minor amount, uppercase currency, fulfilled order, and source status exactly `held`.
+- The Association source query joins the TAHAWY reward to the minor-unit reward on allocation, order, merchant, and currency. Migration 0119 independently requires the source minor amount/currency to match that exact minor reward; migration 0152 independently requires the exact beneficiary and held TAHAWY source.
+- Migration 0072 enforces one claim per source entitlement across route choices, unique idempotency keys, immutable append-only entries, and exact compensating reversal identity. Migration 0116 prevents a claimed source from later being released through the legacy eligible/payable/paid path.
+- `direct_live_currency` is explicitly rejected by the handler. Aggregation records do not issue SWENETR or settle live currency.
+
+### Newly identified API replay ambiguity
+
+Both the handler's initial idempotency lookup and its post-insert-failure readback query `tahawy_aggregation_book_entries` by `idempotency_key` but do not constrain `entry_kind='claim'`. The replay comparison checks account, route, source family, and source ID, but not the entry kind.
+
+Because the same append-only table stores both `claim` and `reversal` rows and the idempotency key is unique across the table, a caller who supplies an existing reversal row's key with matching account/route/source identity can receive a `repeated: true` claim-shaped response for that reversal row. This does not move money or issue units, but it misstates the recorded event and weakens API replay semantics. The post-failure recovery lookup has the same ambiguity.
+
+**Narrow remediation for a future approved code change:** constrain both lookups to `entry_kind='claim'`; include and assert the entry kind in readback; add handler-level tests for replay against an exact claim, replay against a reversal key, conflicting key, and commit-then-lost-ack. A reversal-key collision must fail closed, not return claim success. Preserve the unique key and append-only ledger constraints.
+
+### Verification boundary
+
+`tests/tahawy-aggregation-book.test.ts` exercises real migration guards in Bun SQLite. `tests/tahawy-claim-source-context.integration.test.ts` applies a focused set of real claim/reversal migrations against a deliberately minimal fixture schema. Neither invokes the production server-function handler; therefore neither proves the API's idempotency readback behavior or Cloudflare D1 concurrency semantics.
+
+A separate known provenance gap remains: the handler obtains `source_minor_digits` through current runtime currency metadata at claim time. This is not proof of source-time currency-definition release/digits; do not treat this audit as closing the previously documented currency-precision snapshot gap.
+
+No runtime code, test, schema, migration, claim, payout, settlement, or financial state changed in this audit.
