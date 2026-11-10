@@ -6747,3 +6747,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that agency is not a component in the current four-component schema; no fifth component or weight change is inferred.
 - [ ] Await owner/product decisions only for the genuinely undefined project-share disposition, transaction-referral TAHAWY destination contract, and agency scope.
 - **Boundary:** documentation and static source inspection only; no financial/runtime code, migrations, UI, policy, entitlement or ledger writes changed.
+
+
+## 2026-11-10 — Owner financial read-surface cross-check
+
+- [x] Verified the owner Budget Surplus API returns surplus entries/totals, TAHAWY surplus entries/counts and the project-share exception policy/audit; it does not read or display the held project-share component accrual as a project balance.
+- [x] Confirmed the project-share exception toggle is a policy/audit control, not a project-share ledger or payment writer.
+- [x] Recorded the same-first-primary session consistency gap for owner identity, policy and ledger reads.
+- [x] Recorded the 500-row bounded read projection as unsuitable for exhaustive reconciliation.
+- [ ] Before expanding the owner cockpit, require one first-primary session and a source-to-destination read model with exact TAHAWY arithmetic.
+- **Boundary:** read-only source inspection and documentation only; no runtime/API/UI/database changes.
