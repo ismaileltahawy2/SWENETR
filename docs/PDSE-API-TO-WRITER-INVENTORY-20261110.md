@@ -473,3 +473,23 @@ Before describing referral-tree TAHAWY as settled or claimable, a separately aut
 ### Path-level TAHAWY evidence shape
 
 The pure `ReferralTreeTahawyPlan` currently returns only aggregate `{ userId, amountTahawy }` beneficiary rows plus pool/remainder totals. Internally, `buildReferralTreeTahawyPlan` computes `amountsByPath` keyed by merchant path, beneficiary and depth, and verifies that those keys match the minor-unit path evidence; however, it does not expose those per-path amounts in its returned plan. The existing `referral_tree_reward_path_contributions` writer persists path-level `amount_minor` only. A future persisted TAHAWY integration must decide whether to extend that path contribution record with immutable `amount_tahawy` or introduce a separately versioned TAHAWY path-evidence record. Do not rely solely on the aggregate beneficiary row where one beneficiary can receive amounts across multiple merchant paths. Acceptance must prove `SUM(path amount_tahawy by beneficiary) = beneficiary amount_tahawy`, and `SUM(all path amount_tahawy) + approved remainder/held destinations = allocation source pool`, including duplicate beneficiary across paths and deterministic ordering.
+
+
+## 22. Transaction Referral TAHAWY destination and claimability boundary (2026-11-10)
+
+A focused trace of `commission-tahawy.ts`, migration 0068, the referral settlement writer/plan, migration 0072 and `recordMyTahawyAggregationChoice` distinguishes component accrual from a beneficiary entitlement:
+
+1. The immutable commission allocation and `commission_component_accruals` schema explicitly carry a `transaction_referral` TAHAWY source amount. The accrual defaults to `held` and is tied to the allocation snapshot.
+2. The minor-unit transaction-referral writer creates `transaction_referral_rewards` for eligible merchant participants, writes route-role evidence and reserve reclassifications, and exact-readbacks those minor-unit records. It does not derive or persist a corresponding per-merchant `amount_tahawy` value.
+3. `distributeTransactionReferralPool` is a minor-unit equal-split helper. The TAHAWY tree planner is explicitly registration-tree/merchant-ancestry logic and does not define transaction-referral beneficiaries, route terminal-executor semantics, or a TAHAWY allocation rule for transaction-referral participants.
+4. `budget_surplus_tahawy_entries` permits `component_key='transaction_referral'`, but the inspected referral settlement writer's surplus builder and insertion path write only the minor-unit `budget_surplus_entries`; no transaction-referral TAHAWY surplus write was found in this path.
+5. Migration 0072 restricts `tahawy_aggregation_book_entries.source_entitlement_type` to `association_reward_tahawy` and `referral_tree_reward`. The claim endpoint accepts only those same two types. There is no transaction-referral TAHAWY claim source in this contract.
+6. Therefore, the transaction-referral component accrual remains a held source fact in the inspected path; minor-unit transaction-referral rewards do not establish TAHAWY beneficiary entitlements, and the component must not be described as claimable or paid.
+
+### Required decision and implementation gate
+
+Do not infer that each horizontal route participant is entitled to the transaction-referral TAHAWY pool, nor invent a terminal-executor or absent-route rule. The owner-approved contract must specify: eligible recipient cohort and role exclusions; whether the pool follows equal horizontal participant allocation or another rule; no-route and no-beneficiary treatment; integer remainder destination; whether and when a positive beneficiary entitlement can be claimed; exact reversal/compensation behavior; and source currency/precision release provenance. Only then may a writer, immutable destination schema, exact readback, claim-source enum and tests be implemented together.
+
+Required eventual conservation equation: `SUM(transaction-referral beneficiary amount_tahawy) + SUM(transaction_referral TAHAWY surplus) + explicit held residual = commission_allocations.transaction_referral_share_tahawy`. The equation must be allocation-scoped, exact decimal-string/BigInt, and tied to the same primary-backed settlement session and immutable rule version.
+
+**Evidence boundary:** static source/schema/test inspection at current PR head. No production writer, schema, claim API, financial state or UI changed; no tests were executed.
