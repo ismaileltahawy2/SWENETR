@@ -6687,3 +6687,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that existing pool-cap controls prevent over-allocation but do not prove complete downstream destination equality.
 - [ ] Association TAHAWY production fulfillment/recovery equality test remains open; no local Bun run or independent suite execution is claimed.
 - **Boundary:** documentation and static source crosswalk only. No runtime, schema, migration, financial state, payout, reversal, reserve release, UI, merge or deployment changed. PDSE execution/write authorization remains false.
+
+
+## 2026-11-10 — owner project-share policy and Budget Surplus boundary
+
+- [x] Verified project-share exception is a versioned, owner-only policy metadata setting with append-only audit, stale-state rejection and explicit anti-REPLACE/delete guards; it is not a funds-transfer or percentage-reallocation writer.
+- [x] Cross-checked 6 owner-policy tests, 3 owner-access tests and 7 Budget Surplus ledger tests.
+- [x] Confirmed the checked-in Budget Surplus owner API is a protected read projection; no withdrawal/transfer writer was identified in the bounded source inventory.
+- [x] Preserved the separate owner-session consistency/revocation-freshness follow-up: owner session resolution and protected policy operations should share one first-primary session.
+- [ ] Whole-repository/external disposition closure and first-primary owner API regression remain open; no local Bun run or independent test execution is claimed.
+- **Boundary:** documentation and static source/migration/test inspection only. No policy percentage, financial ledger, transfer, withdrawal, payout, reserve, migration, UI, merge or deployment changed. PDSE execution/write authorization remains false.
