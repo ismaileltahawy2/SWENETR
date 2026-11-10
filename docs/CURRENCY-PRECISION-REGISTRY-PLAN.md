@@ -356,3 +356,14 @@ These functions are presentation helpers, not financial writers. The currently r
 **Required before any non-EGP commerce activation:** replace fixed division by 100 with a formatter driven by the exact currency-definition precision context of the displayed record; preserve locale-specific grouping/symbol presentation without changing the stored integer amount. Add UI/formatter tests for EGP (2), JPY-like (0), KWD-like (3), and any approved four-digit currency, including product, order, and dashboard display. Do not enable additional transaction currencies based on this inventory alone.
 
 **Scope:** static UI/source inventory and documentation only. No formatter, UI, currency policy, product/order data, schema, runtime writer, test, registry release, settlement, payout, or deployment changed.
+
+
+## Official SIX / ISO source-use checkpoint — 2026-11-10
+
+The official-source review is recorded in detail in `CURRENCY-PRECISION-MIGRATION-CONTRACT.md`. The distinction is important:
+
+- SIX confirms its ISO 4217 Maintenance Agency role and free online availability of List One, but its general Terms of Use restrict reproduction/reuse/commercial use of website content without expressly resolving the downloadable XML's scope.
+- ISO expressly permits free-of-charge use of ISO currency-code facts; that statement does not clearly grant a blanket right to mirror or redistribute the complete SIX XML or derived full dataset.
+- A third-party mirror's own PDDL licence applies to that maintainer's transformation, not automatically to the SIX/ISO source dataset.
+
+**Current disposition:** retain the user-supplied XML privately as an internal parser/schema fixture. Do not vendor the full file, seed the registry, or publish a derived full table. A narrowly scoped factual supported-currency proposal may be prepared for legal review, but no production release or activation follows from this checkpoint. P0-A1 remains open until the exact intended use is reviewed and the initial release is separately approved.
