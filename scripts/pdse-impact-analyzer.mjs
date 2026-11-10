@@ -50,6 +50,61 @@ const DOMAIN_TO_WORKSTREAMS = {
   release: ["REL"],
 };
 
+const UI_SURFACES = {
+  storefront: {
+    path: "src/routes/index.tsx",
+    label: "Storefront and customer checkout",
+    evidence: "confirmed monetary consumer",
+  },
+  merchant_dashboard: {
+    path: "src/routes/dashboard.tsx",
+    label: "Merchant product and order dashboard",
+    evidence: "confirmed monetary consumer",
+  },
+  owner_developer_dashboard: {
+    path: "src/routes/developer.tsx",
+    label: "Owner/developer accounting controls",
+    evidence: "confirmed owner-only monetary consumer",
+  },
+  login: {
+    path: "src/routes/login.tsx",
+    label: "Authentication entry",
+    evidence: "confirmed authentication surface",
+  },
+  shared_design_system: {
+    path: "src/styles.css",
+    label: "Shared visual tokens and responsive styling",
+    evidence: "shared styling surface",
+  },
+};
+
+const DOMAIN_TO_SURFACES = {
+  finance: ["storefront", "merchant_dashboard", "owner_developer_dashboard"],
+  commerce_backend: ["storefront", "merchant_dashboard"],
+  data_schema: ["storefront", "merchant_dashboard", "owner_developer_dashboard"],
+  api_contracts: ["storefront", "merchant_dashboard", "owner_developer_dashboard"],
+  design_system: ["shared_design_system"],
+  security: ["login", "merchant_dashboard", "owner_developer_dashboard"],
+};
+
+const DOMAIN_TO_JOURNEYS = {
+  finance: ["customer_checkout", "merchant_order_management", "owner_accounting_review"],
+  commerce_backend: ["customer_browse_and_order", "merchant_inventory_and_fulfillment"],
+  ux_journeys: ["customer_browse_and_order", "customer_checkout", "merchant_order_management", "owner_accounting_review"],
+  security: ["authentication_and_session", "role_gated_merchant_controls", "owner_only_accounting_access"],
+};
+
+const JOURNEY_REVIEW_CHECKS = {
+  customer_browse_and_order: ["product identity and listed price remain authoritative", "stock and stale-product states are explicit", "order retry and confirmation states are recoverable"],
+  customer_checkout: ["merchant-listed price and commission remain separate", "currency precision comes from the immutable order contract", "loading, rejection, pending and confirmed states are distinguishable"],
+  merchant_order_management: ["merchant ownership is enforced server-side", "stock, fulfillment, cancellation and reroute states are explicit", "sales totals do not combine incompatible currencies"],
+  merchant_inventory_and_fulfillment: ["stock reservation and restoration are visible and consistent", "stockout reroute limits and notification states are explicit"],
+  owner_accounting_review: ["ledger family and currency context remain visible", "held, eligible, reversed and blocked states are not conflated", "owner-only access and audit evidence are explicit"],
+  authentication_and_session: ["session expiry and recovery are explicit", "role changes are reflected in protected routes"],
+  role_gated_merchant_controls: ["merchant permissions are checked server-side", "unauthorized and unavailable states are explicit"],
+  owner_only_accounting_access: ["owner authorization is verified server-side", "private ledger and surplus data never enter public DTOs"],
+};
+
 function unique(values) {
   return [...new Set(values)];
 }
@@ -184,6 +239,31 @@ export function topologicalLayers(nodes) {
   return layers;
 }
 
+function deriveSurfaceImpacts(manifest) {
+  const surfaceIds = new Set();
+  const journeyIds = new Set();
+  const unmappedDomains = [];
+  for (const domain of manifest.domains) {
+    const mappedSurfaces = DOMAIN_TO_SURFACES[domain] ?? [];
+    const mappedJourneys = DOMAIN_TO_JOURNEYS[domain] ?? [];
+    for (const id of mappedSurfaces) surfaceIds.add(id);
+    for (const id of mappedJourneys) journeyIds.add(id);
+    if (mappedSurfaces.length === 0 && mappedJourneys.length === 0) {
+      unmappedDomains.push(domain);
+    }
+  }
+  return {
+    mode: "review-only",
+    screens: [...surfaceIds].sort().map((id) => ({ id, ...UI_SURFACES[id] })),
+    journeys: [...journeyIds].sort().map((id) => ({
+      id,
+      required_review_checks: JOURNEY_REVIEW_CHECKS[id] ?? [],
+    })),
+    unmapped_domains: unmappedDomains.sort(),
+    implementation_authorized: false,
+  };
+}
+
 export function buildImpactPlan(manifest) {
   const errors = validateChangeManifest(manifest);
   if (errors.length > 0) throw new Error(`Invalid change manifest:\n- ${errors.join("\n- ")}`);
@@ -218,6 +298,7 @@ export function buildImpactPlan(manifest) {
     impacted_domains: [...manifest.domains].sort(),
     workstream_count: nodes.size,
     parallel_batches: batches,
+    surface_impacts: deriveSurfaceImpacts(manifest),
     human_gates: humanGates,
     execution_authorized: false,
     write_operations: false,
