@@ -6668,3 +6668,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Explicitly separated owner project-share exception metadata from financial transfer writers, and forward referral settlement from reversal authorization.
 - [ ] Repository-wide route, background/queue/webhook/script writer discovery and complete source-family mapping remain outstanding; this is a partial inventory, not an exhaustive absence claim.
 - **Boundary:** documentation-only. No runtime source, schema, migration, financial state, executor, payout, reserve release, UI, merge or deployment changed. PDSE execution/write invariants remain hard false.
+
+
+## 2026-11-10 — financial source-family cross-check
+
+- [x] Reconciled the partial API-to-writer inventory with existing source-family reversal readiness and writer-authorization audits.
+- [x] Separated allocation/accrual, held reserve, beneficiary settlement, compensation and payout states across Project Share, Referral Tree, Transaction Referral, Association minor units, Association TAHAWY, component accruals and both Budget Surplus ledgers.
+- [x] Preserved the open Association TAHAWY exact-projection/readback equation and explicitly avoided treating the upper-cap trigger as exact conservation.
+- [ ] Exhaustive repository-wide writer discovery, project-share/surplus disposition verification, Association production recovery tests and payout-path authorization evidence remain outstanding.
+- **Boundary:** documentation-only. No runtime, schema, migration, ledger, reserve, payout, reversal, UI, merge or deployment changed. Execution and write authorization remain false.
