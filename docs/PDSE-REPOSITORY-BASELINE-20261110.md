@@ -396,3 +396,63 @@ Additional comparisons between sibling PR heads refine the duplicate/supersessio
 | fix/referral-surplus-reason-guard-v2 (#57) | feat/referral-settlement-audit-ledger (#60) | diverged | 19 | 74 | #57 is not a clean descendant of its declared base at current tips |
 
 **Important correction:** the word "superseded" in PR #71's title is a review label, not proof of commit ancestry or complete code replacement. Retain #71 until its unique patch content is reconciled against #72. Conversely, #39 is proven to be contained in #40's current head ancestry; this is a stronger basis for a supersession recommendation, but still not authorization to close it automatically.
+
+
+## Current PR and no-open-PR branch reconciliation — 2026-11-10
+
+A fresh repository-scoped search after the PDSE PR became indexed returns **54 open PRs**, not 53. The 54th result is this PDSE draft:
+
+| PR | Head branch | Base branch | State |
+|---|---|---|---|
+| #74 | docs/parallel-development-engine-20261110 | feat/partial-reversal-on-referral-settlement-stack-20261104 | Open, Draft, unmerged |
+
+The earlier 53-PR table remains the initial search snapshot; PR #74 is additive. The latest branch search returns 74 unique branches. Matching the 54 current PR head branches against those 74 branch names leaves **20 branches without a current open PR head**:
+
+```text
+chore/clean-baseline-audit
+chore/cleanup-baseline-audit
+chore/enable-smarter-testing
+chore/four-copy-merge-inventory
+ci/circleci-free-validation
+diagnostic/cbe-worker-access-20261107
+feat/commission-party-fees-20261030
+feat/scoped-permission-evaluator-20261030
+feat/stockout-route-chain-snapshots-20261101-v2
+feat/stockout-route-chain-snapshots-20261101
+fix/align-ledger-tests-with-current-guards
+fix/arabic-product-validation-feedback
+fix/commission-reserve-terminal-states
+fix/order-idempotency
+fix/referral-settlement-canonical-timestamp-20261030
+fix/referral-surplus-reason-guard-20261030
+fix/smarter-testing-junit-upload
+hosting/cloudflare-staging-prep
+main
+test/chatgpt-write-access-20261026
+```
+
+These are "no current open PR head" branches, not automatically abandoned branches. Some are base branches used by existing PR stacks; others may contain unique work and require ownership/commit inspection. No branch was deleted or modified.
+
+### Selected no-open-PR branch comparisons
+
+| Base | No-PR branch | Status | Ahead | Behind | Initial interpretation |
+|---|---|---:|---:|---:|---|
+| main | fix/commission-reserve-terminal-states | diverged | 5469 | 40 | Historical base with very large divergence; many PR stacks depend on it |
+| main | fix/order-idempotency | diverged | 24 | 25 | Small but diverged order retry branch |
+| fix/order-placement-snapshot-guard-minimal | fix/order-idempotency | diverged | 24 | 3 | Distinct work; not a clean descendant |
+| main | fix/referral-settlement-canonical-timestamp-20261030 | diverged | 2370 | 40 | Historical timestamp branch; not a clean descendant of current main |
+| fix/referral-settlement-calendar-timestamp-20261029 | fix/referral-settlement-canonical-timestamp-20261030 | diverged | 1 | 197 | Very stale relative to calendar-timestamp head |
+| main | fix/referral-surplus-reason-guard-20261030 | diverged | 2578 | 40 | Historical guard branch |
+| fix/referral-surplus-reason-guard-v2-20261030 | fix/referral-surplus-reason-guard-20261030 | behind | 0 | 26 | No unique ahead commits relative to v2 at this snapshot |
+| main | feat/commission-party-fees-20261030 | diverged | 2567 | 40 | Historical party-fee branch |
+| feat/commission-policy-2p5-auction-20261030 | feat/commission-party-fees-20261030 | diverged | 145 | 12 | Diverged from current 2.5% policy base |
+| main | feat/scoped-permission-evaluator-20261030 | diverged | 2426 | 40 | Historical authorization branch |
+| main | feat/stockout-route-chain-snapshots-20261101-v2 | diverged | 2566 | 40 | Old alternate stockout history |
+| feat/stockout-route-chain-snapshots-prstack-20261101 | feat/stockout-route-chain-snapshots-20261101-v2 | behind | 0 | 150 | No unique ahead commits relative to current PR-stack branch at this snapshot |
+| main | feat/stockout-route-chain-snapshots-20261101 | behind | 0 | 13 | Stale branch with no ahead commits relative to main |
+| main | fix/align-ledger-tests-with-current-guards | diverged | 824 | 40 | Historical test-harness branch |
+| main | chore/enable-smarter-testing | diverged | 818 | 40 | Historical CI/test tooling branch |
+
+Other no-open-PR branches remain unclassified by commit graph: chore/clean-baseline-audit, chore/cleanup-baseline-audit, chore/four-copy-merge-inventory, ci/circleci-free-validation, diagnostic/cbe-worker-access-20261107, fix/arabic-product-validation-feedback, fix/smarter-testing-junit-upload, hosting/cloudflare-staging-prep, and test/chatgpt-write-access-20261026. `main` is the default integration base, not an orphan.
+
+**Disposition:** no-PR branches are now enumerated and a high-risk subset compared. Do not delete or retarget any of them until unique-content, commit-tip, branch-owner and dependency evidence is complete.
