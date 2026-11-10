@@ -6315,3 +6315,7 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Added an end-to-end CLI test invoking `node scripts/pdse-impact-analyzer.mjs changes/SWN-20261110-PDSE-001.json`; it asserts a valid dry-run plan and hard-false execution/write flags.
 - [x] Exact latest analyzer/CLI test commit `11c56ecf6c4283715fb6a8b3af7042296ac6173e` passed CircleCI verify.
+
+- [x] Added explicit contract-freeze gate to PDSE impact analyzer: missing/draft/deprecated contracts block dependent DB/backend/UI/external implementation lanes; workstream output labels blocked vs planning-only.
+- [x] Added regression fixtures for missing, draft and frozen contracts, including explicit assertions that a frozen contract still does not authorize automatic execution.
+- [ ] Await exact-head CircleCI for `75b8ef9ea473ebe3c32bb1fcf39c3cc9b95782c6`; current status PENDING.
