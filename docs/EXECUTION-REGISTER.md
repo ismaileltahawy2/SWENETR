@@ -6379,3 +6379,6 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Reconciled reversal readiness with the already owner-approved 2026-11-09 authorization policy: requester/approver/executor/auditor policy gate is closed; technical implementation gate remains open.
 - [x] Recorded the approved destination for a reduced held referral reserve: segregated owner-controlled referral settlement/exception liability ledger, not Budget Surplus, project revenue, reward or spendable balance.
 - [x] Removed the need for a repeat owner decision on roles or reserve-reduction destination; technical source-family contracts and independent verification remain required.
+
+- [x] Linked the existing currency registry, migration-contract and read-model/UI audit findings into the PDSE financial lineage matrix: release lifecycle, runtime Intl call sites, full monetary DTO tuple, multi-currency aggregation and formatter blockers.
+- [ ] Keep the canonical currency-definition schema/legacy-unknown label frozen as one contract only after source/legal release governance; no parallel schema or temporary DTO proposal.
