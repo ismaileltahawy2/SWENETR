@@ -6538,3 +6538,10 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Do not add fragile field-name source tests before contract freeze; then prioritize migrated SQLite production-writer tests and separate hosted D1 evidence.
 - **Verification boundary:** static test-source inspection only. Latest pre-audit head `0d354b4822f1faf2dbd00db45e40bf4b7381c1cf` had CircleCI success; no local Bun or hosted D1 execution is claimed for this audit.
 - **Boundary:** no runtime, schema, migration, test, backfill, registry release, financial state, UI, payout, reserve release, merge or deployment changed.
+
+
+### Test inventory correction — runtime minor-unit helper
+
+- [x] Confirmed `tests/currency-minor-units.test.ts` exists and checks runtime Intl metadata for USD/EGP/JPY/KWD plus malformed/unsupported codes.
+- [x] Corrected the P0-A test audit to distinguish this helper coverage from the missing authoritative registry/release, source-time product/order pinning and downstream provenance tests.
+- **Boundary:** test-source inspection only; no test execution or code change.
