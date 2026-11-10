@@ -6864,3 +6864,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Classified this as a control-plane evidence/session consistency gap, not a demonstrated authorization bypass or money movement defect.
 - [ ] Before relying on these endpoints for high-assurance owner control, unify authentication, owner check, idempotency, rate limit, audit, conditional update and readback on one first-primary session; assert exactly one changed row and add handler-level concurrency/replay tests.
 - **Evidence boundary:** static source/migration/test inspection; no tests executed, no code/schema/policy/financial state changed.
+
+
+## 2026-11-10 — Owner Budget Surplus projection precision/completeness
+
+- [x] Traced the owner ledger endpoint against migrations 0063/0081/0104/0121 and the Budget Surplus ledger tests.
+- [x] Confirmed individual minor-unit rows are capped at `Number.MAX_SAFE_INTEGER`, but grouped `SUM(amount_minor)` is exposed as `number` without an aggregate exactness/overflow guard.
+- [x] Confirmed row samples are limited to 500, TAHAWY amount rows are decimal strings but only counts are aggregated, and owner policy audit history is limited to 20.
+- [x] Classified as a read-model precision/completeness gap; no evidence of persisted ledger corruption.
+- [ ] Define exact aggregate serialization, explicit completeness/pagination, TAHAWY decimal-string totals, consistent snapshot semantics and overflow tests before using this view for reconciliation.
+- **Evidence boundary:** static inspection only; no tests or runtime changes.
