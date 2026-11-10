@@ -7017,3 +7017,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Preserved the independent settlement restriction: migration 0169 still blocks gold-reference conversion purpose `settlement`; timestamp precision does not authorize FX settlement.
 - [ ] Add the focused SQLite regression cases to the financial branch only after current PR/base review and fixture verification; do not change migrations or FX policy.
 - **Evidence boundary:** static migration/test inspection and docs-branch documentation only; no tests executed, no production code/migration or historical data changed, and no CI rerun.
+
+
+### Correction — FX timestamp precision test inventory
+
+- [x] Corrected the initial coverage finding after a wider targeted search: `tests/currency-conversion-idempotency-sqlite.test.ts` already tests four-digit fractional precision rejection for `effective_at` and `captured_at` on both exchange-rate and gold-reference snapshots, and verifies rejected rows do not persist.
+- [x] Confirmed separate gold effective-instant mismatch and timezone-offset equivalence coverage, plus application-level timestamp validation in `tests/gold-reference-conversion.test.ts`.
+- [x] Reclassified the remaining work as incremental boundary coverage only: explicit acceptance of 1/2/3 fractional digits, explicit 5+ digit rejection, and an over-precision timezone-offset variant. The primary 0170/0027 guard path is already tested.
+- [x] Rewrote `docs/PDSE-FX-TIMESTAMP-PRECISION-REGRESSION-COVERAGE-AUDIT-20261111.md` to remove the false claim that these trigger tests were absent.
+- **Evidence boundary:** static test/source inspection only; no tests executed and no production source, migrations, or historical rows changed.
