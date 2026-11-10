@@ -7138,3 +7138,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CircleCI and test execution.
 - **Latest implementation commits:** journey source hashing `983ccac1ec8c54aee60227d4c628df880167f8b1`; contract v1.1.0 `33055ad7c9b2f85b238c2753912b2e24434562a0`; journey path tests `19cdd0d985648abc188e8d5c26718f5869aedcf3`, `3d540598d54d927624a73e33516090b7337899a4`; docs fingerprint boundary `617cd02c6d722a27f125fc0d4a7d75a5476045dd`.
 - **Evidence boundary:** committed code/contract/tests only; tests not executed; no executor, runtime UI, financial changes, migration, merge or deployment.
+
+
+### Addendum — caller-supplied stale fingerprint guard
+
+- [x] Added CLI option `--expect-fingerprint <sha256>` to compare the current impact fingerprint with a caller-supplied previously accepted value.
+- [x] A mismatch emits a stale-plan diagnostic and exits with code 3; malformed/missing values exit with code 2.
+- [x] Added CLI regression coverage for matching and stale fingerprints.
+- [x] Kept persistence outside the analyzer: CI/callers must store and supply the accepted fingerprint; no hidden state or external artifact revocation is claimed.
+- [ ] Await exact-head CircleCI and execution of the PDSE tests.
+- **Implementation commits:** CLI guard `8a080546ea41a509f513ac80b684b37ef85c29a9`; CLI regression `b8a0da3faf87902fea48db186354ce437a8242bb`.
+- **Evidence boundary:** source and tests committed, not executed; no task executor, runtime UI, financial changes, migrations, merge or deployment.
