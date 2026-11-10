@@ -238,3 +238,18 @@ A focused read of `fx-source-registry.ts`, `fx-quote-freshness.ts`, `fx-trusted-
 - The pure priority selector only chooses among boolean availability flags. It is not a source of truth for conversion rates, provider trust, or financial authorization.
 
 **Disposition:** treat these modules as reusable validation primitives, not an active production trust boundary. No production configuration loader or authenticated provider-ingestion caller was established by this focused review. A complete repository-wide caller enumeration remains open; do not claim these helpers are wired into production until every caller and its configuration origin are traced. The allowlist must be loaded inside trusted server code and must never be accepted from a request or caller-controlled object.
+
+
+## 14. Reporting-conversion endpoint snapshot acceptance — 2026-11-10
+
+A targeted trace of `createOrderReportingConversion` in `src/lib/api/commerce.functions.ts` establishes the actual endpoint boundary:
+
+- The caller must be an authenticated merchant, and the order must be fulfilled and owned by that merchant. The source amount and source currency are derived from that stored order, not accepted from the request.
+- The request supplies a `rateSnapshotId`. The endpoint loads that row and checks only that its source currency matches the order currency before calculating and persisting a `purpose='reporting'` conversion.
+- The endpoint does not check the snapshot's `rate_source`, `source_reference`, `effective_at`, or `captured_at`; it does not invoke the FX allowlist or freshness helpers. It also does not verify that the snapshot is associated with a server-approved provider or an approved reporting window.
+- The shared writer re-reads the same immutable snapshot, validates pair identity and integer arithmetic, checks runtime currency precision, enforces logical idempotency, and confirms readback. These are integrity/replay controls, not quote-origin or freshness checks.
+- The endpoint's purpose is reporting only; the writer and SQL trigger controls prevent this route from creating a settlement conversion. No money movement or wallet settlement is performed.
+
+**Finding:** a merchant who can identify an existing snapshot with a matching source currency can select it for a reporting conversion even if its source label is unapproved or its effective/capture time is stale. This can affect the accuracy of reporting valuations, but this inspected route does not authorize or execute settlement.
+
+**Required bounded follow-up:** before using reporting conversions as trusted financial reporting, define a server-side policy for eligible target currencies, provider source, quote freshness/effective time, and any order-time versus report-time valuation semantics; enforce that policy against the stored snapshot in the endpoint/writer and add endpoint-level tests for stale and unapproved snapshots. Do not silently retrofit a settlement rule or change historical conversion records. No runtime change was made in this audit.
