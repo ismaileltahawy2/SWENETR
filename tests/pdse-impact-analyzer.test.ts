@@ -383,6 +383,70 @@ describe("PDSE read-only impact analyzer", () => {
     expect(errors.some((error) => error.includes("manifest contains unsupported field"))).toBe(true);
   });
 
+  test("enforces nested required fields declared by the change-manifest schema", () => {
+    const cases = [
+      {
+        name: "source.kind",
+        manifest: { ...baseManifest, source: { reference: "owner request" } },
+        expected: "source.kind",
+      },
+      {
+        name: "source.reference",
+        manifest: { ...baseManifest, source: { kind: "owner_request" } },
+        expected: "source.reference",
+      },
+      {
+        name: "approval.status",
+        manifest: { ...baseManifest, approval: { approved_by: "project-owner" } },
+        expected: "approval.status",
+      },
+      {
+        name: "approval.approved_by",
+        manifest: { ...baseManifest, approval: { status: "proposed" } },
+        expected: "approval.approved_by",
+      },
+      {
+        name: "scope.in_scope",
+        manifest: { ...baseManifest, scope: { out_of_scope: [] } },
+        expected: "scope.in_scope",
+      },
+      {
+        name: "scope.out_of_scope",
+        manifest: { ...baseManifest, scope: { in_scope: [] } },
+        expected: "scope.out_of_scope",
+      },
+      {
+        name: "work_packages.depends_on",
+        manifest: {
+          ...baseManifest,
+          work_packages: [{ package_id: "PKG", domain: "ui", state: "ready", acceptance: [] }],
+        },
+        expected: "work_packages[0].depends_on",
+      },
+      {
+        name: "work_packages.acceptance",
+        manifest: {
+          ...baseManifest,
+          work_packages: [{ package_id: "PKG", domain: "ui", depends_on: [], state: "ready" }],
+        },
+        expected: "work_packages[0].acceptance",
+      },
+      {
+        name: "contracts.state",
+        manifest: {
+          ...baseManifest,
+          contracts: [{ contract_id: "UI", version: "1.0.0" }],
+        },
+        expected: "contracts[0].state",
+      },
+    ];
+
+    for (const scenario of cases) {
+      const errors = validateChangeManifest(scenario.manifest);
+      expect(errors.some((error) => error.includes(scenario.expected)), scenario.name).toBe(true);
+    }
+  });
+
   test("rejects missing required fields and unsupported domains", () => {
     const invalid = { ...baseManifest, change_id: "bad", domains: ["ui", "unknown"] };
     const errors = validateChangeManifest(invalid);
