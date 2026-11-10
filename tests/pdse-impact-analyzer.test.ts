@@ -384,14 +384,13 @@ describe("PDSE read-only impact analyzer", () => {
       "merchant_order_management",
       "owner_accounting_review",
     ]);
-    expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["ux_journeys"]);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual([]);
     expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["api_contracts", "data_schema"]);
-    expect(plan.surface_impacts.unmapped_domains).toEqual(["api_contracts", "data_schema", "ux_journeys"]);
+    expect(plan.surface_impacts.unmapped_domains).toEqual(["api_contracts", "data_schema"]);
     const gaps = plan.surface_impacts.review_tasks.filter((task) => task.task_type === "mapping_gap_review");
     expect(gaps.map((task) => task.task_id)).toEqual([
       "MAP-JOURNEY-API_CONTRACTS",
       "MAP-JOURNEY-DATA_SCHEMA",
-      "MAP-SURFACE-UX_JOURNEYS",
     ]);
     expect(gaps.every((task) => task.state === "proposed")).toBe(true);
     expect(plan.execution_authorized).toBe(false);
