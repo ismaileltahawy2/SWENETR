@@ -5820,3 +5820,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 
 - Follow-up inspection confirmed that each of the eight focused test files containing the 36 table-level `INSERT OR REPLACE` attempts explicitly sets `PRAGMA recursive_triggers = OFF` in the corresponding guard fixtures. This exercises the bypass condition the new BEFORE INSERT guards are intended to close, rather than relying on recursive DELETE-trigger behavior.
 - This is test-source/configuration evidence only; the suite was not independently executed in this session. Exact-head CircleCI remains the required execution evidence.
+
+
+## Gold-reference settlement boundary hardening — 2026-11-10
+
+- Finding: migration 0019_gold_reference_fx_fallback.sql allows gold_reference_conversions.purpose='settlement', while migration 0052 blocks settlement only for currency_conversions. No equivalent gold-reference SQL trigger existed. This left a database-level gap relative to the documented reporting/comparison-only posture.
+- Change: added migration 0169_gold_reference_settlement_fail_closed.sql, a BEFORE INSERT trigger rejecting purpose='settlement' on gold_reference_conversions.
+- Regression test: added a focused case to tests/currency-conversion-idempotency-sqlite.test.ts that seeds valid same-instant USD/EGP gold snapshots, attempts a settlement conversion, asserts the SQL error, and verifies zero settlement rows persist. Existing reporting conversion fixtures remain intact.
+- Scope: defensive SQL guard and regression test only. No production quote ingestion, API writer, settlement, payout, wallet transfer, TAHAWY conversion, registry activation, or deployment was added.
+- Verification: CircleCI was successful on the preceding head 3845f340...; the new migration/test commit chain still requires a fresh CircleCI result. Local Bun execution was not available in this source-edit session.
+- PR #72 remains Draft/open/unmerged. No merge authorized.
