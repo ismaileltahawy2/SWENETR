@@ -130,6 +130,20 @@ describe("PDSE read-only impact analyzer", () => {
     expect(blockedUi.execution_status).toBe("blocked_until_contract_freeze");
   });
 
+  test("requires five non-whitespace title characters to match the JSON Schema pattern", () => {
+    const tooFewNonWhitespace = validateChangeManifest({
+      ...baseManifest,
+      title: "a b c",
+    });
+    expect(tooFewNonWhitespace.some((error) => error.includes("title"))).toBe(true);
+
+    const enoughNonWhitespace = validateChangeManifest({
+      ...baseManifest,
+      title: "ab cde",
+    });
+    expect(enoughNonWhitespace.some((error) => error.includes("title"))).toBe(false);
+  });
+
   test("accepts a well-formed owner-approved manifest", () => {
     expect(validateChangeManifest(baseManifest)).toEqual([]);
   });

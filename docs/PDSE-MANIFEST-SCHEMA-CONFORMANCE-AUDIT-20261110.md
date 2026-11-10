@@ -69,3 +69,8 @@ The updated helper was exercised in an isolated Node.js check for those five exa
 The JSON Schema now mirrors additional handwritten structural rules: at least five non-whitespace characters for titles, non-whitespace content for source references and approval identity, non-empty contract IDs/versions and package IDs, and a conditional requiring a non-empty `approved_by` when approval status is `owner_approved`.
 
 This narrows known schema/runtime drift but does not solve semantic package-ID uniqueness, dependency resolution/cycle validation, or prove Draft 2020-12 execution. No standards-compliant validator has yet been added or run.
+
+
+## Follow-up: title minimum-length parity — 2026-11-10
+
+A focused comparison found that the handwritten validator counted embedded whitespace toward the five-character title minimum, while the JSON Schema pattern requires five non-whitespace characters. The runtime check now removes whitespace before counting, and a regression test covers both a failing three-character title ("a b c") and a passing five-character title ("ab cde"). This narrows one known schema/runtime mismatch; it is not a substitute for a standards-compliant Draft 2020-12 validator.

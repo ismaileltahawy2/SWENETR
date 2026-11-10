@@ -142,7 +142,7 @@ export function validateChangeManifest(manifest) {
   if (typeof manifest.change_id !== "string" || !/^SWN-[0-9]{8}-[A-Z0-9-]{3,32}$/.test(manifest.change_id)) {
     errors.push("change_id must match SWN-YYYYMMDD-IDENTIFIER");
   }
-  if (typeof manifest.title !== "string" || manifest.title.trim().length < 5) {
+  if (typeof manifest.title !== "string" || manifest.title.replace(/\\s/g, "").length < 5) {
     errors.push("title must contain at least five non-whitespace characters");
   }
 
