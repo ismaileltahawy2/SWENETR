@@ -47,3 +47,14 @@ Rechecked the recursive Git tree at PR #72 head `62c4fe1d0b2f161f3de7537e55ca852
 - No new migration file was introduced by the current documentation pass. The lexically sorted migration inventory and the schema harness ordering remain unchanged.
 
 This is a recursive-tree refresh only; no migration was applied and no test command was run. Local/hosted D1 migration behavior is not inferred from the tree count.
+
+
+## Exact PR-head refresh — 2026-11-10
+
+Rechecked the recursive Git tree at PR #72 head `e7168abd3dbaf31fc835d72bf26492814c2fa8f6`:
+
+- Numbered SQL migration count is now **174**; highest file is `0170_fx_timestamp_precision.sql`.
+- The six duplicate prefixes remain unchanged: 0116, 0117, 0118 (three files), 0119, 0122 and 0123.
+- Migration 0170 has a unique filename/prefix and is included by the existing lexically sorted migration discovery in `tests/schema.test.ts` and the SQLite conversion test harness, both of which enumerate matching migration files rather than pinning a hard-coded migration list.
+
+This is a repository-tree and harness-source inspection only. The migration has not yet been executed in this session; hosted D1 application is not inferred from the in-memory test harness.
