@@ -307,3 +307,45 @@ This is a narrow timestamp-integrity guard, not quote-source authentication, fre
 
 
 The application freshness-helper regression suite also now explicitly rejects a four-fractional-digit timestamp. This verifies the parser's existing millisecond grammar; it does not wire that helper into snapshot persistence or the reporting endpoint.
+
+
+## 20. Reporting snapshot eligibility contract — 2026-11-10
+
+The endpoint/writer trace establishes two distinct validation layers:
+
+- The endpoint authorizes the merchant and fulfilled-order reference, derives the source amount/currency from that order, and checks that the selected snapshot exists and has the same source currency.
+- The shared writer re-reads the immutable snapshot, checks the currency pair and arithmetic/precision contract, and provides exact-payload idempotent persistence/readback.
+- Neither layer currently proves that the snapshot source is approved/authenticated, that the quote is fresh for the intended valuation time, or that the target currency is permitted for this reporting use. The writer reads only snapshot identity, pair, and rate; it does not load `rate_source`, `source_reference`, `effective_at`, or `captured_at`.
+
+This is a reporting valuation integrity gap, not a settlement authorization gap. The existing settlement prohibition remains unchanged.
+
+### Required acceptance contract before trusted reporting use
+
+1. **Source provenance:** a snapshot must be linked to a server-authenticated provider response or another explicitly approved evidence record. A non-empty `rate_source` or `source_reference` string is descriptive metadata, not proof of origin. Until evidence binding exists, an allowlist match alone must not be represented as provider authentication.
+2. **Server-owned source policy:** eligible source identifiers must come from protected server configuration or a versioned owner-approved policy, never from request input or a caller-created `ReadonlySet`. Persist the policy/release identity used for each accepted valuation.
+3. **Freshness:** evaluate the snapshot's provider `effective_at` and server `captured_at` independently. Require strict timezone-qualified timestamp parsing, capture-at-or-after-effective ordering, a configured maximum quote age, and a configured future-skew bound. Numeric windows must be explicitly approved and versioned; this audit does not invent their values.
+4. **Valuation-time semantics:** define whether a report represents the order-time value (using an immutable order-time valuation instant) or the report-time value (using a report-time instant). Do not silently mix the two. The current handler does not select or persist a valuation basis/version.
+5. **Target/pair policy:** define the permitted target currencies and source/target pairs for reporting. Validate the exact stored snapshot pair against the policy; a matching source currency alone is insufficient.
+6. **Precision provenance:** the source and target minor-unit exponents must ultimately be bound to immutable currency-definition release identities. Current runtime `getCurrencyMinorDigits` checks do not provide historical definition provenance.
+7. **Atomic readback:** persist the conversion together with enough immutable evidence to identify the snapshot, provider-evidence record, source-policy release, valuation basis/instant, and currency-definition releases. Exact retries must compare the complete evidence tuple, not merely the existing amount/pair fields.
+
+### Required endpoint regression matrix
+
+- Approved, authenticated source; permitted pair; fresh effective/captured timestamps; valid valuation basis: accept and persist once.
+- Unapproved source: reject without inserting a conversion.
+- Approved label but missing/mismatched provider evidence: reject.
+- Stale effective timestamp: reject under the selected valuation-time policy.
+- Excessively old capture timestamp or capture earlier than effective time: reject.
+- Future effective timestamp outside the approved skew: reject.
+- Disallowed target currency or pair: reject.
+- Same currency and exponent but different currency-definition release: do not reuse or aggregate as the same precision context.
+- Exact retry: return the same immutable conversion/evidence identity.
+- Same logical conversion identity with changed snapshot, source evidence, policy release, valuation basis, or amount: conflict; preserve the original row.
+
+### Staging and non-goals
+
+- First approve the reporting valuation semantics, target/pair scope, source policy, and freshness windows.
+- Then implement a server-owned policy/evidence loader and endpoint-level isolated D1/Worker tests.
+- Only after those pass, extend the immutable conversion evidence tuple and readback contract in a coordinated migration.
+- Keep the current runtime behavior unchanged until that coordinated design is approved and implemented. Do not rewrite historical conversions or infer their missing evidence.
+- This contract does not create a provider ingestion writer, authorize settlement, release reserves, pay wallets, enable TAHAWY conversion, or authorize production deployment.
