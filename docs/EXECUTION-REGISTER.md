@@ -6490,3 +6490,16 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Inspect the failed CircleCI job's step/log output and classify the failure before making any corrective code or test change. The job page could not be inspected in this pass; no root cause is inferred.
 - [ ] Recheck CircleCI on the next exact branch head; do not transfer an earlier success to a newer commit or rerun blindly.
 - **Boundary:** this is a CI failure observation, not proof that the documentation caused it. No source/runtime/schema/test/financial change was made to address the failure.
+
+
+## 2026-11-10 — currency release governance lifecycle audit
+
+- [x] Re-read the canonical registry plan and migration contract against the owner-approved listing-pinned/supersession policy.
+- [x] Separated source publication time, source currency-valid interval, artifact acquisition time, release approval, operational activation, suspension effective time and event-recorded time.
+- [x] Added technical invariants for append-only lifecycle evidence, explicit purpose/scope, server-derived owner/session authority, idempotent governance commands, first-primary serialization, historical non-interference and fail-closed ambiguity.
+- [x] Identified unresolved policy/schema gates without reopening the already approved listing-pinned behavior: suspension scope/timing, reinstatement, revocation, purpose taxonomy, active-release cardinality, event sequence and correction/backdating semantics.
+- [x] Added a transition/concurrency acceptance matrix; exact tests requiring unresolved policy semantics remain non-executable until those semantics are frozen.
+- [ ] Freeze the open governance semantics and event payload/schema before authorizing any registry migration or writer.
+- [ ] Obtain legal/source-use review and exact initial release approval; no release may be created or activated from this audit.
+- **Boundary:** documentation-only. No runtime source, migration, schema, test, registry seed/release, product/order, financial row, balance, reserve, payout, UI, merge or deployment changed.
+
