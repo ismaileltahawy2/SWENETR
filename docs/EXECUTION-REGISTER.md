@@ -6457,3 +6457,6 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Implement and test the Association-specific production readback predicate only after canonical residual representation and source contracts are approved; no schema or writer change is authorized by this design note.
 - [ ] Exercise production recovery logic against migrated SQLite fixtures, then separately obtain hosted first-primary D1 concurrency/lost-ack evidence.
 - **Boundary:** documentation/test specification only. Migrations 0039/0157 remain fail-closed; no financial runtime, schema, payout, reserve, ledger state, UI, merge or deployment changed.
+
+
+- [x] Corrected escaped inline-code notation in the Association TAHAWY contract so the formal equation and scenario matrix render the symbols `F` and `H` consistently; no policy or implementation semantics changed.
