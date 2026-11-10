@@ -72,13 +72,20 @@ The test should query and assert the source evidence before fault injection, the
 At the time of this addendum, PR #72 remained open on head `ecf899708af53f78ceb8d01b1d982aa6977102fe`, had no submitted reviews or inline review threads, and its base was `feat/automatic-referral-settlement-after-fulfillment-20261103`. The changed base is recorded as a branch-context fact; no assumption is made that earlier base-branch notes remain current. No financial-branch edit is made by this documentation addendum.
 
 
-## Addendum — fault-injection CI execution is environment-gated
+## Addendum — fault-injection CI execution gate (corrected)
 
-The Worker harness sets `d1BatchFaultTestEnabled` only when `process.env.SWENETR_TEST_D1_BATCH_FAULT === "1"`. Both real D1 commit-then-throw scenarios, including the referral-settlement writer's second-batch fault, are inside that conditional block. When the variable is absent, those fault-injection scenarios are skipped while the rest of `test-http-rpc-security` can still run.
+The Worker harness sets `d1BatchFaultTestEnabled` only when `process.env.SWENETR_TEST_D1_BATCH_FAULT === "1"`. Both real D1 commit-then-throw scenarios, including the referral-settlement writer's second-batch fault, are inside that conditional block.
 
-The checked-in `.circleci/config.yml` invokes `bun run test:http-rpc-security` on the financial branch, but it does not declare `SWENETR_TEST_D1_BATCH_FAULT=1` in the job environment. CircleCI project-level environment variables may still supply it; those external settings are not visible in repository source evidence. Consequently:
-- the repository configuration proves the Worker/RPC test command is scheduled for the financial branch;
-- it does not prove the commit-then-throw branches execute in that CI job;
-- a green CI status alone cannot be treated as evidence that either fault-injection scenario ran unless the job log confirms the environment gate and the corresponding `SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND` marker.
+The checked-in `package.json` defines `test:http-rpc-security` as:
 
-The safe verification action is to inspect the exact CircleCI job log for the current financial-branch SHA and confirm both the environment gate and marker. Do not change the workflow to force-enable fault injection without first checking the intended CI cost/isolation boundary and owner approval. The current failed job page was not accessible through the available read path, so its failed step and environment remain unverified.
+```sh
+bun run build:cloudflare:fault-test && SWENETR_TEST_D1_BATCH_FAULT=1 node scripts/test-http-rpc-security.mjs
+```
+
+The checked-in `.circleci/config.yml` invokes `bun run test:http-rpc-security` on the financial branch, and `wrangler.http-rpc-test.jsonc` supplies the required local-only `SWENETR_TEST_FAULT_INJECTION=commit-then-throw-local-only` binding. Therefore the repository configuration does enable the fault-injection branch when the CircleCI Worker/RPC step reaches this script; the earlier interpretation that the variable was not set was incorrect.
+
+Evidence still has two levels:
+- **Configured:** confirmed by package script + CircleCI branch command + local-only Wrangler test config.
+- **Executed on a particular SHA:** requires the exact CircleCI job log to show the script reached the fault case and emitted `SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND`.
+
+Do not rerun CI solely to establish this while the failure remains unexplained and the free-first constraint applies. The current failed job page was not accessible through the available read path, so its failed step and actual marker remain unverified.
