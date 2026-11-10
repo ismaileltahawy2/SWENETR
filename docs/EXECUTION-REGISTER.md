@@ -5959,3 +5959,15 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Re-read the reporting endpoint and shared writer at this branch head. The endpoint still accepts a client-selected snapshot ID and checks source-currency equality; it does not enforce provider evidence, source policy, freshness, target/pair policy, or valuation-time semantics. The writer still validates arithmetic, runtime precision, idempotency, and readback but does not establish quote provenance.
 - [ ] Do not implement a guessed eligibility policy or arbitrary freshness thresholds. The owner-approved reporting policy and immutable currency-definition/evidence tuple remain prerequisites for runtime changes and real Worker/D1 endpoint tests.
 - Scope: status reconciliation and source re-verification only. No runtime/schema/migration/test changes, no financial state changes, no settlement, payout, reserve release, deployment, or merge. CircleCI success verifies configured CI on this Draft head only.
+
+
+### Association TAHAWY fulfillment destination/readback exact-source audit — 2026-11-10
+
+- [x] Re-read the current fulfillment writer's Association TAHAWY distribution SQL and final fulfillment sentinel in `src/lib/api/commerce.functions.ts`.
+- [x] Confirmed beneficiary TAHAWY INSERTs are conditional on live eligibility and their individual affected-row counts are not captured/checked by the application.
+- [x] Confirmed expected reward count derives from the in-memory distribution cohort; no immutable allocation-scoped cohort/member record is loaded by this writer segment.
+- [x] Confirmed the fractional-remainder TAHAWY surplus INSERT is gated by persisted reward count, so a suppressed reward also suppresses the remainder write without a dedicated TAHAWY held-liability destination.
+- [x] Confirmed the final fulfillment guard/readback reconciles the Association minor-unit projection and verifies the four component-accrual snapshots, but does not reconcile `association_reward_tahawy` + Association TAHAWY surplus + Association TAHAWY held liabilities to `commission_allocations.association_share_tahawy`.
+- [x] Clarified that `commission_component_accruals` is the source allocation snapshot, not a second destination liability; its `held` status cannot close the destination conservation equation.
+- [ ] Keep Association TAHAWY claims/payout/reclassification disabled for affected/unverified paths until the coordinated cohort, source precision, held-liability, pairing, atomic writer, and replay/lost-ack conservation contract is implemented and independently verified.
+- Scope: exact-source static audit and documentation only. No runtime/test/schema/migration changes, no financial state changes, no claim, payout, release, surplus reclassification, deployment, or merge. No local Bun execution claimed.
