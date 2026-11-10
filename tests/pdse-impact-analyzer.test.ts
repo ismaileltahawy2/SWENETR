@@ -91,10 +91,11 @@ describe("PDSE read-only impact analyzer", () => {
       contracts: [{ contract_id: "ORDER-API", version: "1.0.0", state: "draft" }],
     });
     expect(draft.contract_gate.status).toBe("not_frozen");
-    expect(draft.contract_gate.unresolved_contracts).toEqual([
+    expect(draft.contract_gate.unresolved_contracts).toEqual(expect.arrayContaining([
       { contract_id: "ORDER-API", version: "1.0.0", state: "draft" },
-    ]);
-    expect(draft.contract_gate.blocked_implementation_workstreams).toEqual(["DB", "BE", "UI"]);
+      { contract_id: "PDSE-UI-SURFACE-CONTRACT", version: "1.0.0", state: "draft" },
+    ]));
+    expect(draft.contract_gate.blocked_implementation_workstreams).toEqual(["BE", "DB", "UI"]);
     const draftUi = draft.parallel_batches.flatMap((batch) => batch.workstreams)
       .find((workstream) => workstream.id === "UI");
     expect(draftUi.execution_status).toBe("blocked_until_contract_freeze");
@@ -109,16 +110,24 @@ describe("PDSE read-only impact analyzer", () => {
 
     const frozen = buildImpactPlan({
       ...baseManifest,
-      domains: ["data_schema", "commerce_backend", "ui"],
+      domains: ["data_schema", "commerce_backend"],
       contracts: [{ contract_id: "ORDER-API", version: "1.0.0", state: "frozen" }],
     });
     expect(frozen.contract_gate.status).toBe("frozen");
     expect(frozen.contract_gate.blocked_implementation_workstreams).toEqual([]);
     expect(frozen.contract_gate.implementation_authorized).toBe(false);
-    const frozenUi = frozen.parallel_batches.flatMap((batch) => batch.workstreams)
-      .find((workstream) => workstream.id === "UI");
-    expect(frozenUi.execution_status).toBe("planning_only");
     expect(frozen.execution_authorized).toBe(false);
+
+    const frozenApiButDraftUiSurface = buildImpactPlan({
+      ...baseManifest,
+      domains: ["ui"],
+      contracts: [{ contract_id: "UI-API", version: "1.0.0", state: "frozen" }],
+    });
+    expect(frozenApiButDraftUiSurface.contract_gate.status).toBe("not_frozen");
+    expect(frozenApiButDraftUiSurface.contract_gate.blocked_implementation_workstreams).toEqual(["UI"]);
+    const blockedUi = frozenApiButDraftUiSurface.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "UI");
+    expect(blockedUi.execution_status).toBe("blocked_until_contract_freeze");
   });
 
   test("accepts a well-formed owner-approved manifest", () => {
