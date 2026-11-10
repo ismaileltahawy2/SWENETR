@@ -99,6 +99,14 @@ describe("PDSE read-only impact analyzer", () => {
       .find((workstream) => workstream.id === "UI");
     expect(draftUi.execution_status).toBe("blocked_until_contract_freeze");
 
+    const deprecated = buildImpactPlan({
+      ...baseManifest,
+      domains: ["ui"],
+      contracts: [{ contract_id: "UI-API", version: "0.9.0", state: "deprecated" }],
+    });
+    expect(deprecated.contract_gate.status).toBe("not_frozen");
+    expect(deprecated.contract_gate.blocked_implementation_workstreams).toEqual(["UI"]);
+
     const frozen = buildImpactPlan({
       ...baseManifest,
       domains: ["data_schema", "commerce_backend", "ui"],
