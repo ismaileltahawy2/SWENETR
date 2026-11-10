@@ -5814,3 +5814,9 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - The guards address SQLite `REPLACE` conflict resolution when recursive delete triggers are disabled. They complement, rather than replace, each ledger's update/delete immutability, uniqueness, state-transition, and conservation rules.
 - Exact current PR head before this documentation-only checkpoint: `be04b6003e6304a18ef425cf8237db4078515dfa`; CircleCI status was **pending** when last queried. Recheck the resulting exact head before calling it CI-verified.
 - Scope: migration/test-source audit and documentation only. No migration, schema, runtime, financial state, payout, reserve release, deployment, or merge changed.
+
+
+### REPLACE guard test configuration cross-check — 2026-11-10
+
+- Follow-up inspection confirmed that each of the eight focused test files containing the 36 table-level `INSERT OR REPLACE` attempts explicitly sets `PRAGMA recursive_triggers = OFF` in the corresponding guard fixtures. This exercises the bypass condition the new BEFORE INSERT guards are intended to close, rather than relying on recursive DELETE-trigger behavior.
+- This is test-source/configuration evidence only; the suite was not independently executed in this session. Exact-head CircleCI remains the required execution evidence.
