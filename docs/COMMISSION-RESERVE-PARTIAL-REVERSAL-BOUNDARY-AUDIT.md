@@ -354,3 +354,29 @@ This was a consistency-boundary mismatch, not evidence of a demonstrated account
 A source-contract regression was added to `tests/commerce-security.test.ts` asserting the order of first-primary session creation, `currentUser(db)`, and merchant authorization. This is a static source-level regression test; Bun was not executed in this review. The change does not alter reversal requester/approver/executor authority, and settlement merchant authorization must not be reused as reversal authorization.
 
 **Disposition:** source and regression-test edits committed to the working branch; exact-head CI and Bun execution remain pending. No reserve, reward, payout, refund, or other financial state was changed.
+
+
+## 2026-11-10 — referral reserve net-balance and settlement serialization audit
+
+A fresh cross-check of migrations 0122/0123 against the production forward writer and its SQLite migration-chain tests confirms the current accounting equation:
+
+- `gross_minor` is the immutable referral reserve amount.
+- `consumed_minor` is the sum of every append-only reclassification row, whether its destination has materialized or not.
+- `pending_minor` is the subset of those reclassifications whose exact destination row does not yet exist.
+- Therefore `gross - consumed + pending` is the remaining net balance after committed destinations; a pending reclassification is still held liability and does not prematurely reduce availability.
+- On destination insertion, pending falls by the same amount while consumed stays constant; the destination reward/surplus becomes the accounted projection. The commit guard then requires exact tree component, transaction component, full reserve, held destination identities, no unlinked destination rows, and aggregate pool equality.
+
+The forward writer uses a single ordered D1 batch: settlement header → reserve reclassifications → surplus/reward destinations → route/path evidence → actor audit → commit. SQLite triggers enforce source and component caps during inserts; unique allocation/order/reserve settlement identities serialize duplicate settlement attempts at the schema boundary. A failed statement rolls back the batch; exact first-primary readback verifies all destinations, evidence, audit actor, reserve balance, and aggregate totals. Lost acknowledgement is resolved by that complete readback, not by trusting the batch response.
+
+### What the current tests prove — and do not prove
+
+- Migration-chain tests cover the conservation view, append-only protections, full held reserve equality, exact destination pairing, pending-vs-committed balance, rollback after injected audit/reward failures, exact retry, and a same-allocation concurrent-call scenario through a SQLite-backed D1 adapter.
+- The SQLite adapter executes each batch inside a synchronous SQLite transaction. The `Promise.all` test proves deterministic same-process duplicate protection under that adapter; it does **not** establish Cloudflare D1's production concurrent-request scheduling, transaction isolation, or first-primary visibility under distributed Worker instances.
+- The separate atomic-batch unit tests use a fake D1 session. They prove phase ordering, idempotency-key shape, and readback decision behavior, not database locking or SQL trigger semantics.
+- The reserve remains in status `reserved` after full reclassification; the net balance view reaches zero. This is deliberate and avoids rewriting the immutable reserve source into a released/reversed terminal state.
+
+### Reversal implications
+
+A future partial reversal cannot simply subtract from `consumed_minor`, delete/rewrite a reclassification, mark the reserve `reversed`, or insert a negative reclassification. All such approaches conflict with append-only facts and the existing source conservation equation. A valid reversal must add a separately authorized compensation/destination family and an explicit net-balance projection that distinguishes (a) original committed destination, (b) compensating liability, and (c) capacity genuinely restored for future use. It must serialize with settlement/reversal admission and prove that a single minor unit cannot be consumed by both paths.
+
+**Disposition:** source, migration, and test-inventory audit only. No production writer, migration, test, reserve, reclassification, reward, surplus, settlement, payout, or financial status changed. No local Bun execution or hosted D1 concurrency test is claimed.
