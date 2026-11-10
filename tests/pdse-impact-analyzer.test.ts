@@ -49,6 +49,7 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    expect(plan.surface_impacts.review_tasks.length).toBeGreaterThan(0);
     expect(plan.surface_impacts.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
     expect(plan.surface_impacts.contract_version).toBe("1.0.0");
     expect(plan.human_gates.length).toBeGreaterThan(0);
@@ -139,6 +140,9 @@ describe("PDSE read-only impact analyzer", () => {
       "owner_accounting_review",
     ]);
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    expect(plan.surface_impacts.review_tasks.filter((task) => task.task_type === "screen_review")).toHaveLength(3);
+    expect(plan.surface_impacts.review_tasks.filter((task) => task.task_type === "journey_review")).toHaveLength(3);
+    expect(plan.surface_impacts.review_tasks.every((task) => task.state === "proposed")).toBe(true);
   });
 
   test("maps security changes to login and role-gated screens without inventing other routes", () => {
@@ -156,6 +160,7 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.journeys).toContainEqual(
       expect.objectContaining({ id: "authentication_and_session" }),
     );
+    expect(plan.surface_impacts.review_tasks).toHaveLength(6);
   });
 
   test("forces finance, data and backend tasks behind the finance contract", () => {
