@@ -5777,3 +5777,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Added a negative assertion that a new aggregation claim against the TAHAWY-only row remains rejected by the current exact minor-source guard.
 - [ ] Await exact-head CircleCI verification for commit `a6ca5a410b2e6817c710d015676a235a97193b89`. No local Bun execution is claimed.
 - Scope: migration compatibility test only. No runtime writer, migration, schema, existing claim, payout, reserve, entitlement, hosted D1, deployment, merge, or money movement changed.
+
+
+### Association one-sided legacy fixture — CI closure — 2026-11-10
+
+- [x] Exact-head CircleCI `ci/circleci: verify` passed on test commit `a6ca5a410b2e6817c710d015676a235a97193b89`.
+- [x] Fixture-plan documentation commit `a045c1b315d377be07687d4d539e8d78277a012d` passed CircleCI.
+- [x] Latest PR head documentation commit `116aba03d2920ad8a76223da4ffc32fc1fa66f93` passed CircleCI.
+- Evidence scope: configured CI migration-backed tests. No local Bun run, hosted D1/Worker concurrency proof, production writer, payout, or financial movement is claimed.
