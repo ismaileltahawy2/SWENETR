@@ -1,0 +1,52 @@
+# PDSE — Referral settlement populated lost-ack fixture design audit
+
+Date: 2026-11-11  
+Scope: static inspection of the financial branch head `ecf899708af53f78ceb8d01b1d982aa6977102fe`; documentation-only update on the PDSE documentation branch.
+
+## Finding
+
+The Worker harness has a genuine second-D1-batch commit-then-throw case for the referral-settlement writer. It is distinct from (a) the fulfillment allocation batch fault and (b) a proxy that discards the caller-facing HTTP response after the Worker returns.
+
+The existing settlement-writer lost-ack case verifies one fulfilled allocation, one committed settlement, one audit event, reserve gross/consumed/pending conservation, aggregate minor-unit destination conservation, and same-order replay stability. However, it does not assert a populated beneficiary/path/route-role row set. The earlier exact-readback audit and harness review classify this as the unattributed/no-beneficiary lost-ack fixture; the populated registration and horizontal route cases are exercised elsewhere, but not under this second-batch commit-then-throw injection.
+
+The combined A→B→C Worker fixture is not a substitute: it currently tests an injected final-commit rollback followed by a successful retry, and its assertions encode stale customer-ancestry and terminal-receiver expectations already documented in the Worker path-kind audit. It is not a committed settlement whose acknowledgement is lost after the batch.
+
+## Existing no-REPLACE test-coverage gaps reconfirmed
+
+- Migration 0162 installs `trg_transaction_referral_route_participants_no_replace` over ID, path identity, idempotency key, and reward/snapshot/hop/role identity. The bounded focused test inventory did not find an explicit `INSERT OR REPLACE` regression for this table with `PRAGMA recursive_triggers = OFF`.
+- Migration 0164 installs `trg_transaction_referral_rewards_no_replace` over ID and allocation/beneficiary identity. The bounded focused test inventory did not find an explicit `INSERT OR REPLACE` regression for this table with `PRAGMA recursive_triggers = OFF`.
+- These are test-coverage gaps, not missing production guards. Do not modify or weaken the existing triggers.
+
+## Proposed isolated test-only fixture
+
+Add a dedicated second-batch Worker/local-D1 lost-ack scenario using an allocation whose verified source data produces both:
+1. At least one eligible merchant Tree beneficiary with a non-empty merchant ancestry path and corresponding aggregate Tree reward plus path-contribution row(s).
+2. A populated horizontal A→B→C route where A and B are eligible source merchants, C is receiver-only terminal evidence, and route-role rows represent A/source, B/receiver, B/source. Do not create a reward for C.
+
+The fixture must be seeded before fulfillment using the same authoritative order, verified ancestry, stockout chain/hops, fulfilled-route evidence, allocation, and reserve relationships consumed by the production resolver. It must not inject customer ancestry as a merchant entitlement and must not rewrite the current beneficiary policy.
+
+Inject `commit-then-throw-at:2` for that request so the fulfillment batch commits first and the referral-settlement batch commits but loses its acknowledgement. Verify from a fresh local-D1 read:
+- exactly one settlement header and one settlement audit event;
+- exact expected reclassification rows and complete beneficiary, Tree-path, Transaction Referral, route-role, and Budget Surplus row sets;
+- A/B rewards and route roles as above, with no C beneficiary reward and no customer-kind Tree path;
+- reserve gross = consumed, pending = 0;
+- Tree path sum = Tree reward sum;
+- Tree rewards + Transaction Referral rewards + referral Budget Surplus = allocation referral share;
+- a same-order replay returns idempotent success and leaves every selected row identity and value unchanged.
+
+Keep this as a test-harness change on the financial feature branch, after rechecking PR #72 head and review state. Do not add it to the documentation branch, and do not alter production settlement code, migrations, attribution rules, financial policy, or ledgers.
+
+## Separate migration regression tests
+
+For 0162, seed one valid route-role row and attempt `INSERT OR REPLACE` twice with recursive triggers disabled: once colliding on the primary ID while changing payload, and once using a different ID but colliding on `path_identity` or `idempotency_key`. Assert the guard aborts and the original row remains byte-for-byte unchanged.
+
+For 0164, seed one valid Transaction Referral reward and attempt `INSERT OR REPLACE` twice with recursive triggers disabled: once colliding on ID while changing amount/status, and once using a different ID but colliding on allocation/beneficiary identity. Assert the guard aborts and the original row remains unchanged.
+
+These focused tests should be added only to the financial branch after branch/review checks. They should not require a new production migration.
+
+## Evidence and non-claims
+
+- Inspected `scripts/test-http-rpc-security.mjs`, `src/lib/commerce/referral-settlement-writer.ts`, `migrations/0162_transaction_referral_route_participants_no_replace.sql`, `migrations/0164_financial_ledgers_no_replace.sql`, and focused migration/route-role tests.
+- Confirmed the writer's exact readback already includes both Transaction Referral reward rows and route-role rows; the identified gap is populated fixture coverage under commit-then-throw, not absence of readback fields.
+- The two no-REPLACE triggers exist in production migrations; this audit found no explicit focused regression tests for those two exact table guards in the bounded test inventory.
+- Static inspection only. No tests were executed. No financial-branch file, test, migration, runtime writer, policy, reserve, ledger, entitlement, payout, production data, merge, or deployment changed. No hosted Cloudflare D1 result is claimed.
