@@ -6311,3 +6311,7 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Declared cross-change dependencies are surfaced as unresolved blocking gates until separately verified and accepted.
 - [x] Exact latest analyzer commit `0c35e38eb18818112a82416739f30aa3d81e3513` passed CircleCI verify.
 - **Implementation boundary remains:** no generated task is executed, no design or React file is modified, and no financial/security-sensitive operation is authorized.
+
+
+- [x] Added an end-to-end CLI test invoking `node scripts/pdse-impact-analyzer.mjs changes/SWN-20261110-PDSE-001.json`; it asserts a valid dry-run plan and hard-false execution/write flags.
+- [x] Exact latest analyzer/CLI test commit `11c56ecf6c4283715fb6a8b3af7042296ac6173e` passed CircleCI verify.
