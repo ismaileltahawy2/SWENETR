@@ -185,3 +185,14 @@ Regression tests now cover missing, draft, and frozen contract states and assert
 Added `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md` from the current global stylesheet. It records the Quanta/HF semantic token layer alongside the separate SWENETR black/gold brand layer, the later CSS overrides, competing global font declarations, responsive breakpoints, RTL/LTR rules, and reduced-motion behavior.
 
 This identifies a concrete design-synchronization prerequisite: the PDSE must not blindly generate CSS or choose typography from import statements. A canonical token/font ownership contract and serialized global stylesheet ownership are required before automated UI implementation. No visual or UI source files were modified.
+
+
+## 2026-11-10 — explicit work-package DAG added
+
+The read-only analyzer now handles both:
+1. Domain/workstream dependency batches (architecture, finance, schema, backend/API, design, UX/UI, security, QA, documentation, integration).
+2. Explicit `work_packages[]` from the change manifest, including deterministic topological batches.
+
+New checks reject duplicate package IDs, unsupported package domains, duplicate dependency IDs, unknown dependency references, self-dependencies, and cyclic work-package graphs. The manifest JSON Schema now constrains work-package domains and unique dependency lists. The analyzer still emits advisory output only and keeps execution/write authorization false.
+
+Focused tests cover deterministic parallel package batches, unknown/duplicate/cyclic dependency rejection, and inclusion in dry-run output. These tests were authored but are **not yet verified on the latest head**: the exact-head CircleCI check for `91b91b9162fa6068b61fd9ad5b83663348c50029` is currently PENDING. The preceding head `dc07927d302e5d5e3f73af319cdf5664d3c5ac34` had `ci/circleci: verify = success`, but that result does not validate the later changes.
