@@ -760,3 +760,14 @@ Owner-approved requirements, in implementation priority order:
 - **Required tests:** mixed currencies and precision; ordinary-wallet vs SWENETR-wallet routing; idempotent claims; concurrency and reversal compensation; backing ledger no-double-counting; valid/stale FX; developer-only per-currency report; accurate USD aggregate; operational routes disabled until gates pass.
 
 This sequence is subordinate only to an active P0 security/migration/Worker-D1 regression, which must be fixed first. After the foundation is green, execute P0-A, P0-B, P0-C, P0-D in order, then resume the existing P1 commission/referral/Association invariants. Do not begin unrelated P2/P3 UI or integration work until these dependencies are accepted. The TAHAWY-per-live-currency-minor-unit scale does not establish a TAHAWY-to-SWENETR ratio. Preserve historical decisions and the 2026-10-01 project origin milestone.
+
+
+## 2026-11-10 — Owner-approved Parallel Development & Synchronization Engine
+
+- **Decision:** The owner approved adoption of the SWENETR Parallel Development & Synchronization Engine (PDSE) to coordinate architecture, finance, backend, design, UI, UX, tests, security and documentation from one change-intake and impact-analysis flow.
+- **Architecture record:** See [ADR-001](ADR-PARALLEL-DEVELOPMENT-SYNCHRONIZATION-ENGINE.md), [staged execution plan](PARALLEL-DEVELOPMENT-EXECUTION-PLAN.md), [change manifest schema](../schemas/change-manifest.schema.json), and [approved change manifest](../changes/SWN-20261110-PDSE-001.json).
+- **Execution status:** Architecture decision and initial documentation are recorded on an isolated Draft-work branch. The orchestration runtime, automatic impact analyzer, dependency scheduler, UI/UX synchronizer and test impact engine are **NOT IMPLEMENTED**.
+- **Mandatory ordering:** Reconcile source/branch/governance baseline → build evidence-linked domain and dependency inventory → freeze shared contracts → generate work packages → permit only dependency-ready parallel work → integrate through independent evidence gates.
+- **Parallel boundary:** Design/UX mapping, documentation, test planning and isolated mock work may proceed in parallel when their contracts are stable. Financial writers, currency provenance, ledger/reversal semantics, shared migrations and authorization boundaries remain sequential and owner-gated.
+- **No implicit authority:** This decision does not authorize commission changes, financial state changes, payout, reserve release, production migration/data changes, merge, deployment or public exposure. Each remains subject to its existing separate approval.
+- **Next deliverable:** Complete the repository/branch/PR inventory and evidence-linked schema → writer → ledger → read-model → API/UI → test dependency matrix before implementing any autonomous executor.
