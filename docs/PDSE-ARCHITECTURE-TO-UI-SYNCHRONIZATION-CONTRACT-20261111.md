@@ -2,7 +2,7 @@
 
 **Status:** DESIGN CONTRACT / PROPOSED FOR OWNER REVIEW; no UI implementation authorization
 **Branch:** `docs/parallel-development-engine-20261110`
-**Inputs:** `schemas/pdse-ui-surface-contract.json` v1.0.0 (draft), `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`, `docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md`, and the current change-manifest contract.
+**Inputs:** `schemas/pdse-ui-surface-contract.json` v1.1.0 (draft), `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`, `docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md`, and the current change-manifest contract.
 
 ## 1. Objective
 
@@ -47,7 +47,7 @@ Output order and IDs must be stable for identical inputs. The impact result must
 
 ## 5. Surface and journey resolution baseline
 
-| Changed domain | Surfaces resolved by current v1.0.0 contract | Journeys resolved |
+| Changed domain | Surfaces resolved by current v1.1.0 contract | Journeys resolved |
 |---|---|---|
 | `finance` | storefront, merchant_dashboard, owner_developer_dashboard | customer_checkout, merchant_order_management, owner_accounting_review |
 | `commerce_backend` | storefront, merchant_dashboard | customer_browse_and_order, merchant_inventory_and_fulfillment |
@@ -168,3 +168,8 @@ The route inventory confirms that `/about`, `/contact`, `/suggestions` and `/pol
 ### Mapping contract precision follow-up
 
 The required-mapping domain sets now distinguish domains that require a surface, a journey, or both. In particular, `ux_journeys` is intentionally journey-only; treating its lack of a direct screen mapping as a defect would create false positives. The source-backed public information/feedback journey is included in the UX journey contract, while its shared component surface is selected only when a UI change scope names `src/components/public-page.tsx`. Regression tests cover both decisions. The analyzer remains advisory and non-writing; CI/test execution is still pending.
+
+
+### Version 1.1.0 — journey source evidence and deterministic fingerprints
+
+The UI surface contract now records exact source paths for each mapped journey. The analyzer emits SHA-256 fingerprints for the canonical manifest, the raw surface-contract file, all affected screen and journey source files, and the combined impact input. Object keys are canonicalized so semantically identical manifests produce the same fingerprint. Missing or repository-escaping source paths fail closed. The fingerprint is a snapshot: consumers must compare it with the previously accepted fingerprint; the analyzer does not persist prior plans or automatically invalidate external artifacts.
