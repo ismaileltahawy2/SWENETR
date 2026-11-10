@@ -6472,3 +6472,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Freeze the canonical persisted legacy-unknown enum and final registry key/artifact representation before migration authoring.
 - [ ] Keep all runtime/schema/UI implementation packages blocked until their corresponding upstream contract gates are frozen and separately authorized.
 - **Boundary:** documentation-only readiness contract. No application source, migration, schema, tests, financial data, registry release, UI, payout, reserve, merge or deployment changed. Exact-head CI must be checked for the resulting commit.
+
+
+## P0-A official source-use evidence — 2026-11-10
+
+- [x] Rechecked SIX's official ISO 4217 standards page: SIX identifies its Maintenance Agency role and says List One is available online free of charge.
+- [x] Rechecked SIX's current Terms of Use: the general website-content clause restricts reproduction/reuse/commercial use, but does not expressly clarify whether or how it applies to downloadable List One XML.
+- [x] Rechecked ISO's official ISO 4217 page: ISO permits free-of-charge use of currency-code facts; this is not an unambiguous blanket licence for the complete SIX XML, its full row set, or a derived full-table redistribution.
+- [x] Recorded the distinction and conservative disposition in `CURRENCY-PRECISION-MIGRATION-CONTRACT.md` and `CURRENCY-PRECISION-REGISTRY-PLAN.md`; third-party mirror licensing is explicitly not treated as licensing the underlying SIX source.
+- [ ] Keep the candidate XML private as an internal parser/schema fixture; obtain written legal review for the exact fields/storage/transformation/display/redistribution scope and seek SIX clarification if full-dataset distribution is required.
+- **Boundary:** public-source research and documentation only. No source dataset was copied into application code; no seed, registry release, migration, currency activation, financial behavior, merge or deployment changed.
