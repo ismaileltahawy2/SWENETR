@@ -6114,3 +6114,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the required currency-release-aware display formatter and zero/two/three/four-digit UI regression matrix in CURRENCY-PRECISION-REGISTRY-PLAN.md.
 - [ ] Do not enable additional transaction currencies until both financial writers and all commerce display/read-model formatters consume the same approved immutable currency-definition precision context.
 - Scope: static UI/source inspection and documentation only. No UI/runtime code, test, currency policy, product/order row, schema, registry release, settlement, payout, or deployment changed.
+
+
+### Currency aggregate exact-integer boundary audit — 2026-11-10
+
+- [x] Compared per-row safe-integer guards with Budget Surplus and merchant-dashboard SQL SUM projections.
+- [x] Identified that individually safe rows do not guarantee a safe aggregate; SQLite signed-64-bit SUM can overflow, and a valid SQLite integer total may still exceed JavaScript Number's exact range.
+- [x] Recorded exact aggregation, post-aggregate bounds, full currency-release grouping, and overflow regression requirements in CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md.
+- [ ] Keep cumulative monetary projections unverified for arbitrary ledger scale until exact aggregation and deterministic overflow handling are implemented and tested.
+- Scope: static source/migration inspection and documentation only. No query, writer, migration, test, financial row, balance, UI, settlement, payout, or deployment changed. No local Bun or hosted D1 execution claimed.
