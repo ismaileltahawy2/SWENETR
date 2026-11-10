@@ -6132,3 +6132,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded required direct projection/overflow regression cases in CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md.
 - [ ] Keep these read-model acceptance conditions open until release-aware schema/API/UI changes and exact aggregation tests are implemented as one coordinated migration.
 - Scope: test-source inspection and documentation only; tests not executed. No test files, production code, schema, financial state, settlement, payout, or deployment changed.
+
+
+### Currency API DTO and dashboard context audit — 2026-11-10
+
+- [x] Traced public product, merchant dashboard, owner Budget Surplus, TAHAWY aggregation, and reporting-conversion API projections to their route consumers.
+- [x] Identified the merchant sales KPI as one ungrouped `SUM(total_minor)` scalar with no currency in its response; the dashboard formats it using the default EGP context. This is a latent multi-currency blocker while product creation remains EGP-only.
+- [x] Confirmed owner Budget Surplus totals group by currency/bucket but omit precision/release identity, and TAHAWY status groups by currency/digits without release identity.
+- [x] Recorded the required full-tuple DTO, aggregate grouping, unknown-legacy treatment, and regression matrix in CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md.
+- [ ] Do not enable multi-currency commerce or treat current monetary read models as release-aware until each projection returns and partitions by its authoritative persisted tuple.
+- Scope: static API/route inspection and documentation only. No DTO/query/formatter/runtime/schema/test/financial row/policy/settlement/payout/deployment changed. No local Bun or hosted D1 execution claimed.
