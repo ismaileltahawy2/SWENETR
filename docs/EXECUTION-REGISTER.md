@@ -5914,3 +5914,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Corrected the misleading JSDoc on `isEligibleFxSource`: it checks allowlist membership only and does not check timestamp syntax/freshness.
 - [x] Recorded the scope correction in the FX design document.
 - Runtime behavior unchanged; no provider integration, settlement, schema, or payout changes. Tests were not run locally.
+
+
+### FX sub-millisecond persistence guard — 2026-11-10
+
+- [x] Compared FX timestamp precision enforcement with the existing gold snapshot millisecond guard.
+- [x] Added migration 0170 to reject FX effective/captured timestamps with more than millisecond precision, matching the SQLite date-comparison precision used by migration 0021.
+- [x] Added SQLite regression cases for excessive fractional precision in both FX timestamp fields.
+- [x] Documented that this protects timestamp ordering only; it does not authenticate providers or establish freshness policy.
+- [ ] Await CI execution of the new migration and regression cases. No local Bun execution is claimed.
+- Scope: additive fail-closed snapshot timestamp validation. No existing snapshot rewrite, quote ingestion, source approval, settlement, payout, TAHAWY movement, deployment, or merge.
