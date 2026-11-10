@@ -6983,3 +6983,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Added a test-only fixture design with merchant Tree ancestry, A/B horizontal beneficiaries, C as terminal receiver evidence only, exact row-set readback, reserve conservation, and replay identity checks.
 - [ ] Recheck PR #72 head/reviews before any financial-branch test-only edits; add the populated lost-ack fixture and the two isolated no-REPLACE tests only on that branch. Do not change production policy or writer behavior.
 - **Evidence boundary:** static source/migration/test-harness inspection and documentation only; no tests executed, no financial-branch code/test/schema/migration/ledger/reserve/entitlement/payout changes, and no hosted D1 evidence claimed.
+
+
+### Addendum — exact lost-ack fixture seed and current PR review boundary
+
+- [x] Verified the current second-batch lost-ack order is pre-seeded against the ordinary merchant-A product with no customer referral identity or route snapshot; the test's aggregate conservation can therefore pass without populated beneficiary/path/role rows.
+- [x] Distinguished the separate Worker A→B order fixture and the SQLite A→B→C attribution fixture; neither is currently the same order/allocation as the second-batch lost-ack injection.
+- [x] Specified a dedicated populated fixture requiring verified merchant ancestry, a two-hop A→B→C order snapshot, fulfillment evidence, non-zero Tree and Transaction Referral shares, A/B beneficiaries and C terminal-only route evidence.
+- [x] Rechecked PR #72 before considering financial-branch test changes: open, no submitted reviews or inline threads, head unchanged at `ecf899708af53f78ceb8d01b1d982aa6977102fe`; current base is `feat/automatic-referral-settlement-after-fulfillment-20261103`.
+- [ ] Before any financial-branch test edit, reconcile the changed PR base context and design the dedicated seed against the exact current Worker resolver/schema; do not reuse the unrelated existing fixtures or alter production behavior.
+- **Evidence boundary:** static source/harness/PR metadata inspection and docs-branch documentation only; no tests executed, no financial branch edits, and no CI rerun.
