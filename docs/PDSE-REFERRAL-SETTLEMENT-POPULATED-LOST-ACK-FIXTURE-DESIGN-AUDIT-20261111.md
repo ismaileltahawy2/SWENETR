@@ -89,3 +89,22 @@ Evidence still has two levels:
 - **Executed on a particular SHA:** requires the exact CircleCI job log to show the script reached the fault case and emitted `SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND`.
 
 Do not rerun CI solely to establish this while the failure remains unexplained and the free-first constraint applies. The current failed job page was not accessible through the available read path, so its failed step and actual marker remain unverified.
+
+
+## Addendum — isolated SQL fixture strategy for the two no-REPLACE tests
+
+The focused tests can reuse the existing `fixture()` in `tests/referral-tree-path-contributions-migration.test.ts`, which already creates the merchant users, order, allocation, reserve, settlement header, and baseline evidence needed for valid foreign-key references.
+
+For each test:
+1. Set `PRAGMA recursive_triggers = OFF` before the conflicting insert.
+2. Preserve the target table's exact `*_no_replace` trigger.
+3. Isolate that trigger from unrelated business/source validation by dropping only the other `BEFORE INSERT` triggers attached to the target table (discover names from `sqlite_master`; never drop the no-REPLACE trigger). Keep table CHECK and UNIQUE constraints active.
+4. Insert one valid baseline row using existing fixture IDs and valid JSON snapshots.
+5. Attempt `INSERT OR REPLACE` with (a) the same primary ID and changed payload, and (b) a new ID colliding with the alternate logical identity.
+6. Assert each attempt aborts with the no-REPLACE trigger's message and the original row projection remains unchanged.
+
+Transaction Referral reward baseline can reference `path-allocation`, `path-order`, and the existing merchant users `subject-merchant` and `beneficiary`; use `status='held'`, currency EGP, and a valid JSON eligibility snapshot. The alternate collision is the same `(allocation_id, beneficiary_merchant_id)` with a new ID.
+
+Route-role baseline can reference that reward plus `path-settlement`, `path-allocation`, and `path-order`. Use distinct source/receiver merchants, sequence 1, role `source`, and an evidence JSON object whose snapshot, chain, fulfillment, hop, sequence, role, and beneficiary fields exactly match the row. Its `path_identity` and `idempotency_key` must both equal the canonical JSON array `[reward_id, order_snapshot_id, hop_id, participant_role, beneficiary_merchant_id]`. The alternate collision can use a new ID but retain that canonical path identity.
+
+This strategy tests the anti-REPLACE guards themselves without pretending to exercise full settlement attribution; the populated Worker lost-ack scenario remains a separate end-to-end fixture. No test source was changed as part of this documentation addendum.
