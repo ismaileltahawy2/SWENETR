@@ -7158,3 +7158,11 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CircleCI and test execution.
 - **Test commit:** `71332762241aee0528e7486a82552394502c296b`.
 - **Evidence boundary:** test source committed only; not executed; no schema policy change, runtime feature, financial change, migration, merge or deployment.
+
+
+### Verification checkpoint — latest PDSE head
+
+- **Exact head:** `1aa755f0d3c17c09d3c6a0c18c0989151bec96d0` at inspection.
+- **GitHub status:** `ci/circleci: verify = failure`; GitHub Actions check-runs = 0.
+- **CircleCI job:** `7ecbacca-19e6-47dc-a617-d659b70cc1eb`; the job page fetch returned `login_required`, so the failing step, log output and root cause remain inaccessible/unverified.
+- **Action:** do not infer that the new tests or analyzer caused the failure; do not rerun or modify CI configuration without a verified failure log. Keep the PDSE PR Draft/open/unmerged.
