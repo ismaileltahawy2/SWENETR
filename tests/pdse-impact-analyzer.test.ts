@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+
+const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
+const approvedManifest = JSON.parse(readFileSync(new URL("../changes/SWN-20261110-PDSE-001.json", import.meta.url), "utf8"));
 
 const baseManifest = {
   change_id: "SWN-20261110-UI-LABEL",
@@ -16,6 +20,12 @@ const baseManifest = {
 };
 
 describe("PDSE read-only impact analyzer", () => {
+  test("parses the checked-in manifest schema and validates the owner-approved change record", () => {
+    expect(changeSchema.type).toBe("object");
+    for (const field of changeSchema.required) expect(approvedManifest).toHaveProperty(field);
+    expect(validateChangeManifest(approvedManifest)).toEqual([]);
+  });
+
   test("accepts a well-formed owner-approved manifest", () => {
     expect(validateChangeManifest(baseManifest)).toEqual([]);
   });
