@@ -7081,3 +7081,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CircleCI and test execution before claiming the regression verified.
 - **Implementation commits:** analyzer mapping correction `f3f58b693ff37bde6b39385ae2672ce07c52fb67`; test `219028b7f13a6c15035b4f9314e93890525c6f82`; terminal output-shape correction `988faade7ce6657248d2c451dd152631eb04a27d`.
 - **Evidence boundary:** source and test committed; no local test run, no financial/UI runtime behavior, no migration, no merge or deployment.
+
+
+### Addendum — fully unmapped UI scope detection
+
+- [x] Added explicit required-mapping domain sets so a UI change with no route evidence is surfaced as a missing-surface review task.
+- [x] Kept documentation-only and intentionally non-UI domains out of UI/UX gap reporting.
+- [x] Added a regression test distinguishing a fully unmapped UI scope from a documentation-only domain.
+- [ ] Await exact-head CI and test execution.
+- **Implementation commits:** analyzer `355af46fb859a88c57988c171f730a2cf2ade24d`; regression test `154ce3149650a974e8066190a4d03712e913eb1f`.
+- **Evidence boundary:** code and test committed; not executed locally; no UI implementation, financial behavior, schema, migration, merge or deployment.
