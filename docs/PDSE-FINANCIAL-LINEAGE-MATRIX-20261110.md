@@ -269,3 +269,10 @@ The current-head trace sharpens the referral-tree TAHAWY gap: migration 0071 add
 This does not invalidate the existing minor-unit referral settlement: that writer persists and readback-verifies its minor-unit rewards, route evidence, reserve reclassifications and minor-unit surplus. It does mean that minor-unit settlement success must not be presented as Referral Tree TAHAWY entitlement settlement or claimability. Required equation: `SUM(referral_tree_rewards.amount_tahawy) + SUM(referral TAHAWY surplus) + explicit held residual = commission_allocations.referral_tree_share_tahawy`.
 
 Implementation remains blocked on the owner-approved TAHAWY destination/held-residual contract and P0-A currency provenance. No schema, writer, API, claim, payout or financial state was changed; no tests were executed.
+
+
+## 2026-11-10 — Transaction Referral TAHAWY remains a held source component
+
+The immutable allocation/component-accrual layer includes `transaction_referral_share_tahawy`, but the inspected settlement writer and destination schema do not produce per-merchant transaction-referral TAHAWY entitlements. Existing transaction-referral reward and route-participant rows represent minor-unit allocations only. The generic TAHAWY surplus table's component-key allowance is not a writer or a disposition policy. The aggregation claim book/API currently accepts only Association and Referral Tree source types, so transaction-referral TAHAWY is not claimable through the approved route. Keep its source accrual held; do not infer horizontal recipient eligibility or a terminal executor. The owner must decide cohort, route-role exclusions, no-route/no-beneficiary treatment, apportionment/remainder, claim and reversal semantics before implementation.
+
+Required eventual source/destination equation: `transaction-referral beneficiary TAHAWY + transaction-referral TAHAWY surplus + explicit held residual = allocation.transaction_referral_share_tahawy`. Until then, minor-unit settlement success is not evidence of TAHAWY destination settlement.
