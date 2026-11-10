@@ -6355,3 +6355,14 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Confirmed the missing precision-release tuple spans product → order → allocation → minor-unit descendants; FX source/target legs and TAHAWY aggregation also lack release identity.
 - [x] Clarified that partial-reversal helper equality is not registry-membership authentication and is not a production reversal persistence workflow.
 - [ ] Keep P0-A blocked pending authoritative source/release governance and owner-approved rollout contract; no assumed historical EGP/2 backfill.
+
+## 2026-11-10 — source-family reversal readiness audit
+
+- [x] Compared the pure BigInt validator, generic TAHAWY SQLite prototype, commission-reserve SQLite prototype, source-family persistence-gap audit, reserve net-balance audit, legacy TAHAWY bridge and Association TAHAWY conservation contract.
+- [x] Added `docs/PDSE-SOURCE-FAMILY-REVERSAL-READINESS-20261110.md` with per-family readiness for commission reserve, Referral Tree, Transaction Referral, Association minor-unit/TAHAWY, component accruals, TAHAWY/minor-unit Budget Surplus and project share.
+- [x] Classified the two reversal SQLite prototypes as disposable experiments, not production writers or Worker/D1 evidence.
+- [x] Preserved 0072/0079 legacy full-TAHAWY reversal semantics, 0156 terminal-state guards, 0157 Association paired controls, and referral reserve gross/consumed/pending accounting.
+- [x] Recorded that route-role evidence is not a separate monetary entitlement and that project-share automation/reallocation is not authorized.
+- [ ] Close P0-A source-time currency precision/release provenance before precision-dependent reversal.
+- [ ] Complete exact source-family writer/call-site and authorization inventory; prove hosted D1 concurrency/lost-ack behavior separately.
+- **Boundary:** static audit/documentation only; no production schema, writer, endpoint, financial state, payout, reserve release, UI, merge or deployment changed.
