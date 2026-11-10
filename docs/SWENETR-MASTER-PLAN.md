@@ -774,3 +774,5 @@ This sequence is subordinate only to an active P0 security/migration/Worker-D1 r
 
 - **Repository baseline checkpoint (2026-11-10):** [PDSE branch/PR inventory](PDSE-REPOSITORY-BASELINE-20261110.md) records 53 open Draft PRs and 70 branches; all 53 PR head/base relationships have been fetched. Major referral/settlement, commission/role, timestamp, and older commerce/Association stacks are identified. This is metadata/dependency evidence, not merge authorization.
 - **Domain dependency map:** [PDSE domain map](PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md) links product/order, currency precision, commission, referral, Association, ledgers, FX, API/read models, UI, tests, and release gates. The map is initial and evidence-bounded; full branch SHA/patch overlap remains open.
+
+- **PDSE first tooling slice:** a deterministic read-only impact analyzer and focused tests have been authored on the PDSE draft branch. It produces proposed dependency batches only; it cannot execute tasks or write to GitHub/production. Tests and exact-head CI remain unverified.
