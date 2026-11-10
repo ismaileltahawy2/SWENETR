@@ -223,7 +223,10 @@ export function validateChangeManifest(manifest) {
             errors.push(`${path}.${key} must be a non-empty string`);
           }
         }
-        validateStringArray(workPackage.depends_on, `${path}.depends_on`, errors);
+        if (typeof workPackage.domain === "string" && !DOMAINS.has(workPackage.domain)) {
+          errors.push(`${path}.domain is unsupported: ${workPackage.domain}`);
+        }
+        validateStringArray(workPackage.depends_on, `${path}.depends_on`, errors, { uniqueItems: true });
         if (!WORK_PACKAGE_STATES.has(workPackage.state)) errors.push(`${path}.state is unsupported`);
         if (workPackage.branch !== undefined &&
             workPackage.branch !== null && typeof workPackage.branch !== "string") {
@@ -231,6 +234,30 @@ export function validateChangeManifest(manifest) {
         }
         validateStringArray(workPackage.acceptance, `${path}.acceptance`, errors);
       });
+      const validPackages = manifest.work_packages.filter((item) => isRecord(item) && typeof item.package_id === "string");
+      const packageIds = validPackages.map((item) => item.package_id);
+      if (unique(packageIds).length !== packageIds.length) {
+        errors.push("work_packages.package_id values must be unique");
+      }
+      const packageIdSet = new Set(packageIds);
+      for (const workPackage of validPackages) {
+        if (!Array.isArray(workPackage.depends_on)) continue;
+        for (const dependency of workPackage.depends_on) {
+          if (typeof dependency === "string" && !packageIdSet.has(dependency)) {
+            errors.push(`work_packages[${workPackage.package_id}] has unknown dependency: ${dependency}`);
+          }
+          if (dependency === workPackage.package_id) {
+            errors.push(`work_packages[${workPackage.package_id}] cannot depend on itself`);
+          }
+        }
+      }
+      if (validPackages.length === manifest.work_packages.length && packageIds.length === packageIdSet.size) {
+        try {
+          buildWorkPackageLayers(validPackages);
+        } catch (error) {
+          errors.push(error.message);
+        }
+      }
     }
   }
 
@@ -394,6 +421,26 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
   };
 }
 
+export function buildWorkPackageLayers(workPackages) {
+  const nodes = new Map(workPackages.map((workPackage) => [
+    workPackage.package_id,
+    {
+      id: workPackage.package_id,
+      domain: workPackage.domain,
+      state: workPackage.state,
+      branch: workPackage.branch ?? null,
+      acceptance: workPackage.acceptance ?? [],
+      dependencies: [...(workPackage.depends_on ?? [])].sort(),
+    },
+  ]));
+  const layers = topologicalLayers(nodes);
+  return layers.map((ids, index) => ({
+    batch: index + 1,
+    parallel: ids.length > 1,
+    work_packages: ids.map((id) => nodes.get(id)),
+  }));
+}
+
 export function buildImpactPlan(manifest) {
   const errors = validateChangeManifest(manifest);
   if (errors.length > 0) throw new Error(`Invalid change manifest:\n- ${errors.join("\n- ")}`);
@@ -466,6 +513,9 @@ export function buildImpactPlan(manifest) {
     impacted_domains: [...manifest.domains].sort(),
     unresolved_change_dependencies: unresolvedChangeDependencies,
     workstream_count: nodes.size,
+    work_package_batches: terminalApproval
+      ? []
+      : buildWorkPackageLayers(manifest.work_packages ?? []),
     parallel_batches: batches.map((batch) => ({
       ...batch,
       workstreams: batch.workstreams.map((workstream) => ({
