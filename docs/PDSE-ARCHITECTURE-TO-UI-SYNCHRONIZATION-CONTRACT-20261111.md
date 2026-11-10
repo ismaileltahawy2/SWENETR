@@ -163,3 +163,8 @@ A second edge case was found while reviewing the one-sided mapping correction: a
 ### Source-backed public information and feedback mapping
 
 The route inventory confirms that `/about`, `/contact`, `/suggestions` and `/policies` share `src/components/public-page.tsx`; contact and suggestions submit public messages for review, while the copy explicitly distinguishes preview-stage capabilities and disabled services. The versioned surface contract now records this shared public-information surface and a `public_information_and_feedback` journey with checks for claim accuracy, form pending/success/error states, non-automatic suggestion approval and navigation. The UI impact resolver can select this surface when the change scope names its exact source path. The journey-only `ux_journeys` domain is intentionally not treated as a missing-surface defect. Regression coverage is authored; execution is pending.
+
+
+### Mapping contract precision follow-up
+
+The required-mapping domain sets now distinguish domains that require a surface, a journey, or both. In particular, `ux_journeys` is intentionally journey-only; treating its lack of a direct screen mapping as a defect would create false positives. The source-backed public information/feedback journey is included in the UX journey contract, while its shared component surface is selected only when a UI change scope names `src/components/public-page.tsx`. Regression tests cover both decisions. The analyzer remains advisory and non-writing; CI/test execution is still pending.
