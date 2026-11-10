@@ -5785,3 +5785,15 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [x] Fixture-plan documentation commit `a045c1b315d377be07687d4d539e8d78277a012d` passed CircleCI.
 - [x] Latest PR head documentation commit `116aba03d2920ad8a76223da4ffc32fc1fa66f93` passed CircleCI.
 - Evidence scope: configured CI migration-backed tests. No local Bun run, hosted D1/Worker concurrency proof, production writer, payout, or financial movement is claimed.
+
+
+## 9. Exact writer branch trace and deterministic uncovered outcomes — 2026-11-10
+
+The current src/lib/api/commerce.functions.ts writer was re-read against the destination equation above. The trace narrows the defect to two deterministic cases:
+
+1. **Zero floor share (q = 0)**: the writer skips every association_reward_tahawy insert when associationBaseTahawy <= 0n. It also sets expectedTahawyRewardCount to zero and does not insert the fractional remainder because the remainder insert is gated by expectedTahawyRewardCount > 0. Example: A=2, n=3, q=0, r=2. The Association component accrual snapshot records 2, but there is no beneficiary reward, TAHAWY surplus, or Association held/review liability row representing those two units.
+2. **Suppressed positive floor insert**: example A=10, n=3, q=3, r=1. If one of the three conditional beneficiary inserts is suppressed at its write-time eligibility predicate, only two 3 rewards persist. The fractional remainder insert requires the actual reward count to equal three, so it is suppressed too. No held row is written for the suppressed 3 or the 1 remainder. The component accrual snapshot remains 10, but it is not a destination liability.
+
+The primary fulfillment sentinel and fulfilled-order replay readback currently reconcile the Association minor-unit projection and the four component-accrual snapshots. They do not test SUM(association_reward_tahawy) + SUM(association Budget Surplus TAHAWY) + SUM(Association held/review TAHAWY) against commission_allocations.association_share_tahawy, nor do they persist/read back a frozen eligible cohort. The existing Association pool guard test validates per-reward and aggregate upper bounds, not the fulfillment writer outcome matrix.
+
+This confirms a source-level incomplete TAHAWY destination path, not evidence that production balances have already been lost or paid. It is not safe to patch with a generic reserve or by counting the component accrual as a destination. The repair remains gated on: (a) immutable source-time currency precision/release provenance through order and allocation; (b) reviewed immutable cohort/member evidence; (c) a dedicated positive append-only Association held/review liability and disposition evidence; and (d) one coordinated atomic writer, replay, and lost-ack readback equation. Until then, do not enable Association TAHAWY aggregation claims, payout, or reclassification for affected outcomes. No runtime code or schema changed in this trace.
