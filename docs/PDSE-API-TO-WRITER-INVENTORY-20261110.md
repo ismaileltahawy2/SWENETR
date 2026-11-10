@@ -345,3 +345,26 @@ Required sequence:
 5. Test exact equality, one-unit shortfall/overage, no eligible ancestry, fractional remainder, multiple paths for one beneficiary, values beyond JS safe integers, duplicate/missing/wrong-allocation rows, rollback and lost-ack recovery.
 
 **Disposition:** minor-unit referral settlement is a committed, read-back-verified path; TAHAWY referral beneficiary projection is not established by this writer/test set. This is a confirmed scope gap, not evidence of a corrupted ledger. No financial state changed.
+
+
+## 16. Transaction-referral TAHAWY has an accrual source but no identified entitlement destination
+
+The same TAHAWY source-family scan exposes a second, distinct gap:
+
+- Commission allocation arithmetic persists `transaction_referral_share_tahawy`, and fulfillment creates a `transaction_referral` component-accrual fact for that exact source amount.
+- The only migration found that adds a beneficiary TAHAWY amount to a referral reward destination is `0071_referral_tree_reward_tahawy.sql`, which adds `amount_tahawy` to `referral_tree_rewards`.
+- The current horizontal transaction-referral reward table/writer stores the minor-unit reward and route-role evidence; no corresponding `amount_tahawy` field, transaction-referral TAHAWY destination ledger, or dedicated transaction-referral TAHAWY writer was identified in the checked-in migration/source inventory.
+- The TAHAWY aggregation-choice API accepts `association_reward_tahawy` and `referral_tree_reward` only. It does not accept a transaction-referral TAHAWY source family.
+- Existing transaction-referral tests cover beneficiary/target/route-role semantics in minor units; they do not establish a transaction-referral TAHAWY beneficiary ledger or source-to-destination conservation.
+
+### Required owner/product decision before implementation
+
+Do not infer that the transaction-referral 20% TAHAWY component should be paid to the same merchants, in the same proportions, or at the same time as the minor-unit horizontal rewards. The exact beneficiary rule, treatment of terminal executor, absent route, held amount, integer remainder, reversal pairing and aggregation-choice eligibility must be frozen as a separate TAHAWY contract.
+
+Until then:
+- retain the immutable allocation and component-accrual source facts;
+- do not create a synthetic transaction-referral TAHAWY destination or aggregation claim;
+- keep issuance, live-currency settlement and market trading disabled;
+- add the missing source-family contract to P0-A/TAHAWY readiness before any writer is authorized.
+
+**Disposition:** transaction-referral TAHAWY source accrual is present; beneficiary projection and aggregation-claim destination are not established by the inspected schema/API. This is a confirmed model gap, not an assertion that any existing balance was lost. No financial state changed.
