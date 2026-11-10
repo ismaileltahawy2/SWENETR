@@ -6415,3 +6415,5 @@ A complete read of migrations 0148, 0150 and 0161–0163 corrected the prelimina
 - `commission_referral_reserve_balances` is a derived VIEW, not a writable base table.
 
 The five preliminary objects therefore do not represent five unprotected tables. Four underlying append-only tables have explicit no-REPLACE coverage; the fifth is a view. This closes the specific table-identity gap, subject to test execution and hosted D1 verification. No schema or runtime change was made.
+
+- [x] Corrected a reversal-validator test expectation: a fully consumed prior amount plus a new positive candidate reaches the cumulative-cap rejection, not the prior-history-already-over-cap branch. Test assertion now matches the validator's actual error contract; validator and financial writers unchanged.
