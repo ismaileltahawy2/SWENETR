@@ -6417,3 +6417,9 @@ A complete read of migrations 0148, 0150 and 0161–0163 corrected the prelimina
 The five preliminary objects therefore do not represent five unprotected tables. Four underlying append-only tables have explicit no-REPLACE coverage; the fifth is a view. This closes the specific table-identity gap, subject to test execution and hosted D1 verification. No schema or runtime change was made.
 
 - [x] Corrected a reversal-validator test expectation: a fully consumed prior amount plus a new positive candidate reaches the cumulative-cap rejection, not the prior-history-already-over-cap branch. Test assertion now matches the validator's actual error contract; validator and financial writers unchanged.
+
+- [x] Static audit of Association minor-unit and TAHAWY projections across fulfillment writer and migrations 0005, 0031–0032, 0039, 0068–0069, 0076, 0078, 0091, 0093, 0118, 0157, 0165 and 0167.
+- [x] Recorded that Association minor-unit conservation is checked by fulfillment readback, while Association TAHAWY has aggregate upper-cap guards but no matching exact-equality readback in the inspected fulfillment recovery predicate.
+- [ ] Define and verify the Association TAHAWY equation: beneficiary awards + confirmed fractional remainder + explicitly represented held/unassigned residual = immutable allocation component; keep separate from minor-unit conservation.
+- [ ] Add regression coverage for Association TAHAWY zero eligible merchants, zero floor share, eligibility race, partial beneficiary insert, replay and lost acknowledgement before any runtime implementation.
+- [x] Recorded migration 0167's no-REPLACE protection for Association membership and canonical product identity evidence; this is not a financial reversal control.
