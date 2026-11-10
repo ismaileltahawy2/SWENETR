@@ -46,6 +46,16 @@
       "roles": [
         "all"
       ]
+    },
+    "public_information_pages": {
+      "path": "src/components/public-page.tsx",
+      "label": "Public information and feedback pages",
+      "evidence": "confirmed shared implementation for about, contact, suggestions and usage policies; contact/suggestion forms submit public messages for review",
+      "roles": [
+        "visitor",
+        "customer",
+        "merchant"
+      ]
     }
   },
   "domain_to_surfaces": {
@@ -91,7 +101,8 @@
       "customer_browse_and_order",
       "customer_checkout",
       "merchant_order_management",
-      "owner_accounting_review"
+      "owner_accounting_review",
+      "public_information_and_feedback"
     ],
     "security": [
       "authentication_and_session",
@@ -135,6 +146,12 @@
     "owner_only_accounting_access": [
       "owner authorization is verified server-side",
       "private ledger and surplus data never enter public DTOs"
+    ],
+    "public_information_and_feedback": [
+      "About and usage-policy claims distinguish currently available behavior from planned or disabled capabilities",
+      "Contact and suggestion forms expose validation, pending, success and recoverable error states",
+      "Submitting a suggestion does not imply automatic approval or execution",
+      "Public navigation provides clear return paths to the storefront and the four information pages"
     ]
   },
   "default_review_checks": [
