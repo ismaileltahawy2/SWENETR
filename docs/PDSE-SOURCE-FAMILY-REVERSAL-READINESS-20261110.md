@@ -135,3 +135,32 @@ Migration 0068 records one immutable exact TAHAWY accrual per allocation/compone
 - 0039: Association minor-unit cancellation/reversal remains fail-closed.
 
 No migration, production writer, payout, reserve release, or ledger state was changed during this audit. The conclusion is a source/migration/test review only; no local Bun execution or hosted D1 multi-isolate proof is claimed.
+
+## 10. Referral Tree and Transaction Referral reversal shape — 2026-11-10
+
+### Referral Tree: one financial aggregate, multiple immutable path explanations
+
+The settlement planner distributes the vertical merchant tree pool across active merchant ancestries, preserves each path independently, and then aggregates amounts by beneficiary. A beneficiary can appear in more than one merchant ancestry; the planner retains every contribution and produces one beneficiary aggregate. The materializer binds every contribution to the immutable schema-v2 attribution snapshot, exact ancestry edges/rule versions, beneficiary depth, and one aggregate reward ID.
+
+The path contribution table is explanatory attribution evidence, not a second entitlement or payout ledger. Migration 0148 enforces aggregate/path consistency at settlement commit, including exact sum equality; migrations 0148/0161 protect path identity and immutability/no-REPLACE. Therefore a future partial reversal must:
+- target the beneficiary's aggregate reward as the sole monetary source;
+- preserve all path-contribution rows and their original amounts/edge/rule snapshots unchanged;
+- append a source-scoped compensation fact against the aggregate, with amount bounded by the aggregate's remaining unreversed amount;
+- never infer independent money from a path row or reverse the same aggregate once per path;
+- retain the original aggregate-to-path equality as historical earning evidence, rather than rewriting path rows to make the remaining balance appear smaller.
+
+The remaining-balance view must distinguish original aggregate, cumulative compensation, and net outstanding amount. If a later full terminal transition is required, it must be governed by a separate reviewed rule and exact readback. Existing Referral Tree TAHAWY claim handling under 0079/legacy 0072 is a separate ledger path; the test-only partial claim bridge is not a production minor-unit aggregate compensation writer.
+
+**Referral Tree minor-unit partial reversal readiness: blocked.** Planner/materializer and immutable path evidence are present; no production aggregate compensation writer or persisted partial-reversal relation was established in this review.
+
+### Transaction Referral: one financial reward, route roles remain evidence
+
+Migration 0150 defines one aggregate Transaction Referral reward per `(allocation_id, beneficiary_merchant_id)`, with nullable direct target semantics for terminal beneficiaries. Route participant rows preserve hop/participant-role evidence; migrations 0150/0162 protect their identity and append-only behavior. The settlement writer creates beneficiary-level reward projections and route-role evidence in the same settlement batch.
+
+A future reversal must target the beneficiary aggregate reward, not each route participant. Route participant rows, path identity, role, hop, source snapshot and target semantics remain immutable evidence and must not be deleted, edited, or converted into separate payable amounts. The compensation record must reference the exact source reward/allocation/order/currency and the reserve reclassification's source/destination, use one idempotency key scoped to the source entitlement, and pass exact aggregate reserve readback. Migration 0156 blocks terminal Transaction Referral status transitions pending reviewed compensation controls; it does not implement those controls.
+
+**Transaction Referral partial reversal readiness: blocked.** Existing reward/route evidence and settlement writer do not amount to a production partial compensation writer.
+
+### Cross-family non-netting
+
+Referral Tree minor-unit aggregates, Transaction Referral minor-unit aggregates, TAHAWY claims, Association minor-unit rewards, Association TAHAWY rewards, and commission-component TAHAWY accruals remain separate source families. Do not combine balances merely because they share an allocation or beneficiary. Every compensation must retain the source currency/precision provenance and source family, and preserve the gross source facts and prior reserve classifications.
