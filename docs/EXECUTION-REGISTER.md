@@ -6915,3 +6915,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Confirmed the current documentation branch is not in the CircleCI branch filter for the Worker/RPC integration job; a green check on this docs branch does not establish that job ran on this commit.
 - [ ] Add a populated beneficiary/path and route-role Worker/local-D1 lost-ack fixture, and separately obtain hosted D1 evidence if/when an authorized non-production environment is available.
 - **Evidence boundary:** static source, harness and CI-config inspection only; no tests executed and no runtime/schema/migration/financial state changed.
+
+
+## 2026-11-11 — Referral settlement Worker path-kind fixture mismatch
+
+- [x] Compared the Worker/local-D1 registration-only settlement assertion with the production referral-tree path materializer and the direct SQLite writer test.
+- [x] Found that the integration assertion requires `path_kind='customer'` for a populated merchant registration ancestry path, while the materializer emits only `merchant` path contributions and customer ancestry is explicitly excluded.
+- [x] Classified this as a stale/incompatible test-fixture predicate, not evidence of a customer entitlement or production customer-path write.
+- [x] Recorded the narrow proposed correction: change only the financial-branch Worker fixture predicate to `merchant`; preserve all customer-exclusion checks and production behavior.
+- [x] Explicitly left the PR #72 CircleCI failure cause unproven because the available status result contains no failed-step log.
+- [ ] Recheck the financial feature branch head/review state before making the narrow test-only correction; then run the focused disposable local-D1 Worker/RPC test and obtain exact-head CI evidence.
+- **Evidence boundary:** static source/harness inspection only; no tests executed and no financial-branch source, test, schema, migration, policy, ledger, reserve, entitlement, payout, UI, production data, merge or deployment changed.
