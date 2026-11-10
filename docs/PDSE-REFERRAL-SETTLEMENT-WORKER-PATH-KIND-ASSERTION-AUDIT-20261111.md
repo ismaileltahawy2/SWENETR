@@ -89,3 +89,11 @@ This cross-check makes the integration-harness expectations internally inconsist
 The PR #72 `.circleci/config.yml` branch case includes `feat/partial-reversal-on-referral-settlement-stack-20261104` and invokes, in order, `bun run build:cloudflare`, `bun run check:server-transport` and `bun run test:http-rpc-security`. Thus the stale assertions are in a harness selected by the branch's configured verification job. This establishes that the harness is in the configured CI path; it does **not** identify the failed CircleCI step.
 
 The PDSE documentation branch is not in that Worker/RPC branch case. Its own green/pending `ci/circleci: verify` status cannot be used as evidence that the financial branch's Worker/RPC harness passed.
+
+### Migration-level guard corroboration
+
+The migration chain independently encodes the same boundary:
+- `migrations/0153_customer_referral_entitlement_exclusion.sql` rejects customer beneficiaries and rejects any new Tree path contribution whose kind is not `merchant`.
+- `migrations/0155_transaction_referral_excludes_terminal_executor.sql` requires the snapshot's horizontal beneficiary cohort to equal distinct route source/original merchants and excludes receiver-only terminal merchants.
+
+These guards reinforce that changing production semantics to satisfy the stale Worker assertions would conflict with the current migration contract as well as the resolver, planner and focused tests.
