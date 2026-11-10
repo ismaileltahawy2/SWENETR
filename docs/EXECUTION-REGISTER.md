@@ -6400,7 +6400,7 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Scoped database guard claims to exact migration coverage: 0157 paired Association reversal fail-closed trigger; 0158 insert-time Association context guards; 0164 no-REPLACE guards for nine named financial tables; 0165 adds two named TAHAWY tables (11 total across those two migrations).
 - [x] Explicitly distinguished no-REPLACE identity protection from full append-only guarantees and hosted D1 behavior; unmapped settlement tables remain unverified pending table-by-table constraints/triggers audit.
-- [ ] Complete per-table UNIQUE/FK/UPDATE/DELETE/no-REPLACE mapping for every referral settlement writer and proposed reversal source/destination table.
+- [x] Complete per-table UNIQUE/FK/UPDATE/DELETE/no-REPLACE mapping for the referral settlement writer footprint (see authorization map §9).\n- [ ] Complete the same mapping for each proposed source-family reversal destination; do not infer coverage from the referral settlement tables.
 
 - [x] Completed exact classification of the referral settlement writer footprint: 0161–0163 protect the four underlying path/route/settlement/reclassification tables against REPLACE; `commission_referral_reserve_balances` is a derived view, not a writable table. Corrected the preliminary five-object gap rather than leaving a false unresolved finding.
 - [x] Verified path-contribution and route-participant FK/UNIQUE identities plus UPDATE/DELETE immutability triggers in migrations 0148/0150; verified no-REPLACE triggers in 0161/0162; verified settlement/reclassification no-REPLACE in 0163.
