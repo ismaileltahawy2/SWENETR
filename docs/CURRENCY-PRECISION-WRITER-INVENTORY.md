@@ -3296,3 +3296,29 @@ Deterministic parse results:
 SIX's public data-standards page identifies List One XML as its current currency-and-funds list and describes SIX as the ISO 4217 Maintenance Agency; the official XML endpoint is `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`. The direct endpoint could not be retrieved in this environment for byte-for-byte comparison (the web reader rejected XML content type and the direct download attempt failed). Therefore the hash is an integrity fingerprint of the uploaded artifact, **not** an independently verified SIX-origin checksum or signature. The published date and structure match the SIX List One snapshot independently indexed as 2026-09-17 / 280 entries, but provenance still requires retaining the download capture context and independently verifying the official response bytes when accessible.
 
 This closes the file-format, parseability, metadata, EGP row, and content-inventory inspection only. It does **not** approve commercial reuse, registry seeding, an EGP release, currency expansion, activation, FX provisioning, or any product/order/claim writer. SIX commercial-use terms and the internal release approval gates remain open. No source artifact was edited and no production data/schema/runtime behavior changed.
+
+
+## Targeted FX writer and valuation-helper boundary review — 2026-11-10
+
+**Scope:** read-only inspection of the current branch's `commerce.functions.ts`, `currency-conversion-writer.ts`, `currency-conversion-idempotency.ts`, `gold-reference-conversion.ts`, and `tahawy-fx-conversion.ts`. This is a bounded caller/writer trace, not a complete repository call-graph proof.
+
+### Confirmed operational reporting path
+
+- The inspected server module imports `getCurrencyMinorDigits`, `calculateTargetMinorUnits`, and `persistCurrencyConversion`. Its reporting-conversion handler derives the source amount and currency from an authenticated merchant order, reads a stored exchange-rate snapshot, resolves source and target digits from runtime `Intl`, calculates the target minor amount, and requests a conversion with purpose `reporting`.
+- The persisted writer explicitly rejects `settlement` and accepts only `reporting` or `comparison`. It reloads the immutable rate snapshot, checks currency-pair identity and exact integer arithmetic, compares requested digits with current runtime metadata, then applies logical-identity/idempotency checks and verifies the inserted row by readback. A unique-identity race is reconciled only by re-reading and matching the complete stored payload.
+- This is a useful reporting/conversion audit trail, not a payment, wallet transfer, FX settlement, or evidence of historical precision authority. The payload and database row still lack immutable currency-definition release identity; retry equality therefore cannot bind the precision digits to the source registry release that authorized them. Keep settlement blocked.
+
+### Pure valuation helpers are not writer authority
+
+- `convertCurrencyViaGoldReference` accepts caller-supplied currency codes, precision digits, scaled gold prices, effective timestamps, and source labels. It validates syntax, numeric bounds, timestamp equality, and non-empty source labels, then returns an integer. It does not authenticate the quote source, load a persisted gold-price snapshot, persist a conversion, or preserve a separate exact fractional remainder. A non-empty source label is not proof of quote provenance.
+- `convertTahawyExact` accepts caller-supplied precision and rate values and returns whole TAHAWY plus an exact fractional numerator/denominator. Its contract requires the remainder to be persisted and carried. The inspected server module does not import either gold-reference or TAHAWY FX conversion helper; no operational caller is established by this bounded inspection.
+- Do not route either helper into a financial writer until a trusted quote-evidence loader, source-time precision release tuple, exact remainder persistence/replay, authorization, and end-to-end conservation tests exist. Do not treat helper-level arithmetic tests as evidence of persisted value conservation.
+
+### Next bounded inventory work
+
+1. Complete a repository-wide caller map for gold-reference, TAHAWY FX, and currency-conversion helpers across all source modules, routes, scripts, and tests; distinguish dead/test-only helpers from reachable server writers.
+2. Trace creation and update authority for `exchange_rate_snapshots` and `gold_reference_price_snapshots`, including who can insert them, evidence authentication, uniqueness, and readback.
+3. Add source/target `currency_definition_release_id` to the coordinated future precision contract and conversion retry identity only after the registry source/licensing/effective-date gates close.
+4. Keep all settlement, wallet movement, TAHAWY issuance/redemption, and production registry activation disabled.
+
+**Verification boundary:** static source inspection only. No tests were run in this checkpoint; no code, schema, migration, financial state, FX quote, settlement, payout, reserve release, or deployment changed.
