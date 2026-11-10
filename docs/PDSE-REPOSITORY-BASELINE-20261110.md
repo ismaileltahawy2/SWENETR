@@ -321,3 +321,57 @@ The patch-semantic review remains targeted rather than exhaustive. Exact patch c
 - Branch tip SHA, ahead/behind and no-PR branch ownership: not complete for all 70 branches.
 
 No PR or branch state was mutated.
+
+
+## Git commit-graph comparison — targeted high-risk branches
+
+The GitHub compare endpoint was used on selected PR head/base pairs. This tests actual ancestry rather than trusting PR metadata alone.
+
+| Declared base | Head | Compare status | Ahead | Behind | Finding |
+|---|---|---:|---:|---:|---|
+| feat/automatic-referral-settlement-after-fulfillment-20261103 | feat/partial-reversal-on-referral-settlement-stack-20261104 (#72) | ahead | 1495 | 0 | Head contains base ancestry; compare reports a very large accumulated history |
+| feat/commission-250bp-referral-writer-integration-20261103 | feat/automatic-referral-settlement-after-fulfillment-20261103 (#70) | ahead | 60 | 0 | Ancestry aligns |
+| feat/referral-settlement-atomic-writer-20261103 | feat/commission-250bp-referral-writer-integration-20261103 (#69) | diverged | 11 | 40 | PR base declaration does not match a clean ancestry chain |
+| feat/transaction-referral-target-next-hop-20261103 | feat/referral-settlement-atomic-writer-20261103 (#68) | ahead | 68 | 0 | Ancestry aligns |
+| feat/referral-tree-path-contributions-prstack-20261102 | feat/transaction-referral-target-next-hop-20261103 (#66) | diverged | 33 | 43 | Diverged despite declared stack |
+| feat/automatic-referral-settlement-after-fulfillment-20261103 | feat/immutable-partial-ledger-reversals-20261103 (#71) | diverged | 72 | 41 | Superseded draft is not a clean sibling at current branch tips |
+| feat/transaction-referral-target-next-hop-20261103 | feat/referral-settlement-writer-20261103 (#67) | diverged | 22 | 5 | Sibling writer branch diverged |
+| feat/referral-settlement-audit-ledger-20261031 | fix/referral-surplus-reason-guard-v2-20261030 (#57) | diverged | 19 | 74 | Side branch is substantially behind its declared base |
+| fix/referral-settlement-calendar-timestamp-20261029 | test/referral-canonical-timestamp-error-20261030 (#44) | diverged | 1 | 144 | Test branch is stale/diverged from its declared base |
+| test/referral-settlement-timestamp-transition-20261029 | fix/referral-settlement-calendar-timestamp-20261029 (#42) | ahead | 197 | 0 | Ancestry aligns |
+| fix/commission-reserve-terminal-states | fix/referral-settlement-calendar-timestamp-20261029 (#42) | diverged | 200 | 3103 | Base branch is far ahead of this historical head |
+| fix/commission-reserve-terminal-states | fix/referral-settlement-commit-timestamp-20261029 (#39) | diverged | 2 | 3103 | Base branch is far ahead of this historical head |
+| test/referral-canonical-timestamp-error-20261030 (#44) | feat/scoped-permission-evaluator-core-20261030 (#47) | ahead | 1 | 0 | Ancestry aligns |
+| feat/scoped-permission-evaluator-core-20261030 (#47) | feat/multi-role-account-foundation-20261030 (#48) | ahead | 3 | 0 | Ancestry aligns |
+| feat/multi-role-account-foundation-20261030 (#48) | feat/account-active-role-runtime-sync-20261030 (#49) | ahead | 1 | 0 | Ancestry aligns |
+| feat/commission-policy-2p5-auction-20261030 (#50) | feat/commission-order-snapshots-20261030 (#51) | ahead | 6 | 0 | Ancestry aligns |
+| feat/commission-order-snapshots-20261030 (#51) | feat/commission-order-runtime-20261030 (#52) | ahead | 26 | 0 | Ancestry aligns |
+| fix/order-placement-snapshot-guard-minimal (#25) | feat/integrate-project-price-uplift (#30) | ahead | 114 | 0 | Ancestry aligns |
+| main | feat/project-price-uplift-calculation (#29) | diverged | 2 | 25 | Historical branch is behind current main |
+| feat/merchant-association-pool (#13) | fix/adaptation-check-regex (#17) | ahead | 21 | 0 | Ancestry aligns |
+| fix/adaptation-check-regex (#17) | fix/fulfillment-ledger-invariant (#18) | ahead | 45 | 0 | Ancestry aligns |
+| feat/merchant-association-pool (#13) | fix/fulfillment-allocation-atomicity (#15) | ahead | 461 | 0 | Very large accumulated branch delta |
+| fix/minimum-product-price (#12) | feat/merchant-association-pool (#13) | ahead | 80 | 0 | Ancestry aligns |
+| hosting/cloudflare-adapter-test (#2) | fix/minimum-product-price (#12) | diverged | 18 | 4 | Diverged despite declared stack |
+| hosting/cloudflare-staging-prep | hosting/cloudflare-adapter-test (#2) | diverged | 64 | 21 | Hosting base and adapter branch diverged |
+| main | feat/separate-commission-ledger-integration (#35) | diverged | 486 | 40 | Large historical divergence |
+| main | fix/commission-order-ledger-consistency (#21) | diverged | 508 | 40 | Large historical divergence; same merge base as #35 |
+| main | fix/p0-security-and-commerce (#9) | diverged | 120 | 25 | Stale/diverged security branch |
+| main | fix/auth-role-redirect-2026-10-19 (#7) | diverged | 35 | 25 | Stale/diverged auth branch |
+| fix/auth-role-redirect-2026-10-19 (#7) | feat/primary-secondary-accounts (#8) | ahead | 45 | 0 | Ancestry aligns |
+| main | docs/ai-agent-foundation (#4) | diverged | 4 | 40 | Stale/diverged documentation base |
+| docs/ai-agent-foundation (#4) | feat/agent-governance-core (#5) | ahead | 145 | 0 | Ancestry aligns |
+| main | ci/free-validation-workflow (#31) | diverged | 2 | 25 | CI branch behind main |
+| main | chore/unify-ci-from-main (#19) | diverged | 3 | 25 | CI branch behind main |
+| main | fix/product-owner-history-guard-minimal (#24) | diverged | 6 | 25 | Stale/diverged product-history branch |
+
+**Interpretation and limitations:**
+- Several declared PR stacks are cleanly ahead, but important referral/settlement branches (#69, #66, #71, #67, #57, #44) are diverged from their declared bases.
+- Historical branches #42/#39/#9/#7/#4/#29/#31/#19/#24 are behind the current mainline or their declared base. Their patches may still contain unique work, but must be rebased/reconciled only after preserving and comparing that content.
+- #21 and #35 share the same merge base against main and both carry hundreds of commits plus large file sets. Their integration requires a deliberate canonical baseline, not simple PR ordering.
+- Ahead/behind counts are commit-graph facts at this snapshot; they do not measure code quality, test success, or semantic compatibility.
+- This was a targeted comparison set, not all 70 branch tips. Remaining branches need the same exact-base comparison before the repository graph is complete.
+
+## PDSE safety rule added from commit-graph evidence
+
+A PR base field is an intended review target, not proof that the head is a descendant of the base's current tip. Before scheduling, retargeting or integrating any work package, PDSE must verify the exact base/head SHAs, merge base, ahead/behind counts, changed-file overlap and policy/contract version. A diverged pair is blocked from automatic scheduling until manually reconciled.
