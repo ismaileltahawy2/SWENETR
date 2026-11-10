@@ -6545,3 +6545,16 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Confirmed `tests/currency-minor-units.test.ts` exists and checks runtime Intl metadata for USD/EGP/JPY/KWD plus malformed/unsupported codes.
 - [x] Corrected the P0-A test audit to distinguish this helper coverage from the missing authoritative registry/release, source-time product/order pinning and downstream provenance tests.
 - **Boundary:** test-source inspection only; no test execution or code change.
+
+
+## 2026-11-10 — P0-A read-model/UI acceptance matrix
+
+- [x] Re-read the exact storefront, merchant dashboard, owner/developer and financial API source paths on the PDSE branch.
+- [x] Added `docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md`, mapping each confirmed monetary surface to source DTO/query, current formatting/aggregation, required full currency provenance tuple, test gaps and release gates.
+- [x] Included customer storefront/checkout, merchant product/order rows, merchant sales KPI, owner Budget Surplus entries/totals, TAHAWY surplus/status, FX reporting and owner policy metadata boundaries.
+- [x] Added exact-aggregation and overflow acceptance: group by the complete tuple, reject unsafe JS integers and SQLite signed-64-bit SUM overflow, preserve TAHAWY decimal text, and keep legacy unknown provenance explicit.
+- [x] Cross-checked existing test scope: one-currency merchant KPI fixture, row-level Budget Surplus tests, currency/digit-only TAHAWY context tests, and runtime Intl helper tests do not yet prove release-aware production read-model behavior.
+- [ ] Freeze one canonical registry/release/legacy-unknown contract before API, schema, writer or formatter implementation.
+- [ ] Implement and test coordinated source tuple propagation, read-model grouping, exact aggregation and shared formatter only after the relevant contract and activation gates are approved.
+- [ ] Keep hosted first-primary D1 concurrency/lost-ack/release-race verification separate from SQLite and CircleCI.
+- **Boundary:** static source audit and documentation only. No runtime/API/query/formatter/schema/migration/test source, financial state, historical backfill, registry activation, UI, payout, reserve release, merge or deployment changed. No local Bun or hosted D1 test is claimed.
