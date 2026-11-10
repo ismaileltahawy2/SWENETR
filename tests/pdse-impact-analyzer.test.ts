@@ -66,8 +66,42 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.review_tasks.length).toBeGreaterThan(0);
     expect(plan.surface_impacts.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
     expect(plan.surface_impacts.contract_version).toBe("1.0.0");
-    expect(plan.human_gates.length).toBeGreaterThan(0);
+    expect(plan.contract_gate.status).toBe("not_frozen");
+    expect(plan.contract_gate.blocked_implementation_workstreams).toContain("UI");
+    expect(plan.contract_gate.implementation_authorized).toBe(false);
+    expect(plan.human_gates.some((gate) => gate.includes("Contracts must be frozen"))).toBe(true);
     expect(plan.parallel_batches.at(-1).workstreams.map((workstream) => workstream.id)).toEqual(["INT"]);
+  });
+
+  test("blocks implementation when contracts are missing or still draft, and only reports contract readiness when frozen", () => {
+    const missing = buildImpactPlan({
+      ...baseManifest,
+      domains: ["data_schema", "commerce_backend", "ui"],
+    });
+    expect(missing.contract_gate.status).toBe("missing");
+    expect(missing.contract_gate.blocked_implementation_workstreams).toEqual(["DB", "BE", "UI"]);
+    expect(missing.execution_authorized).toBe(false);
+
+    const draft = buildImpactPlan({
+      ...baseManifest,
+      domains: ["data_schema", "commerce_backend", "ui"],
+      contracts: [{ contract_id: "ORDER-API", version: "1.0.0", state: "draft" }],
+    });
+    expect(draft.contract_gate.status).toBe("not_frozen");
+    expect(draft.contract_gate.unresolved_contracts).toEqual([
+      { contract_id: "ORDER-API", version: "1.0.0", state: "draft" },
+    ]);
+    expect(draft.contract_gate.blocked_implementation_workstreams).toEqual(["DB", "BE", "UI"]);
+
+    const frozen = buildImpactPlan({
+      ...baseManifest,
+      domains: ["data_schema", "commerce_backend", "ui"],
+      contracts: [{ contract_id: "ORDER-API", version: "1.0.0", state: "frozen" }],
+    });
+    expect(frozen.contract_gate.status).toBe("frozen");
+    expect(frozen.contract_gate.blocked_implementation_workstreams).toEqual([]);
+    expect(frozen.contract_gate.implementation_authorized).toBe(false);
+    expect(frozen.execution_authorized).toBe(false);
   });
 
   test("accepts a well-formed owner-approved manifest", () => {
