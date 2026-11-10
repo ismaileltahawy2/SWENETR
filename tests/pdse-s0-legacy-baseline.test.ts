@@ -87,6 +87,23 @@ describe("PDSE S0 legacy contract-gate characterization", () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
+  test("includes UX journey source files in sorted evidence hashes", () => {
+    const manifest = readFixture("legacy-ui-surface-unresolved");
+    manifest.domains = ["ux_journeys"];
+    const plan = buildImpactPlan(manifest);
+    expect(plan.surface_impacts.journeys.map((journey: { id: string }) => journey.id))
+      .toContain("public_information_and_feedback");
+    const sources = plan.evidence_hashes.source_files;
+    const paths = sources.map((source: { path: string }) => source.path);
+    expect(paths).toContain("src/components/public-page.tsx");
+    expect(paths).toContain("src/routes/contact.tsx");
+    expect(paths).toContain("src/routes/index.tsx");
+    expect(paths).toEqual([...paths].sort());
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(sources.every((source: { sha256: string }) => /^[a-f0-9]{64}$/.test(source.sha256)))
+      .toBe(true);
+  });
+
   test("changes the impact fingerprint when an in-scope statement changes", () => {
     const manifest = readFixture("legacy-unrelated-draft-contract");
     const changedManifest = structuredClone(manifest);
