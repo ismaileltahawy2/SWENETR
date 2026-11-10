@@ -6706,3 +6706,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded the exact P0-A gap: minor digits still come from runtime Intl, and conversion rows lack source/target currency-definition release IDs.
 - [ ] Do not extend this writer to settlement; complete registry release governance and full tuple propagation/idempotency/readback before revisiting FX implementation.
 - **Boundary:** documentation/static source audit only. No FX behavior, schema, registry release, financial transfer, settlement, migration, UI, merge or deployment changed.
+
+
+## 2026-11-10 — Referral TAHAWY destination reconciliation boundary
+
+- [x] Traced the minor-unit referral reserve writer through verified attribution, one D1 batch, full row readback, reserve balance and minor-unit conservation.
+- [x] Cross-checked 7 SQLite writer tests, 8 atomic-batch tests, 5 TAHAWY planner tests, 16 attribution tests and 10 reclassification migration tests.
+- [x] Confirmed the TAHAWY tree planner is pure arithmetic and is not invoked by the production referral settlement writer; no TAHAWY beneficiary/surplus exact readback is present in that writer.
+- [ ] Freeze referral TAHAWY destination and explicit remainder/held contract; then integrate persistence and both fulfillment/recovery exact-equality checks.
+- **Boundary:** documentation and static source/test inspection only. No TAHAWY beneficiary rows, surplus entries, ledger balances, settlement status, financial policy, migration, payout, reversal, UI, merge or deployment changed.
