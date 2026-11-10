@@ -123,3 +123,16 @@ The first repository baseline is recorded in [PDSE-REPOSITORY-BASELINE-20261110.
 - **PDSE-001:** metadata inventory complete for the snapshot; full branch-tip SHA, ahead/behind and patch-semantic audit remains open.
 - **PDSE-003:** initial domain/source/consumer map documented; detailed source-family mapping and confidence labels remain open.
 - **CI:** CircleCI status for the latest checked PDSE branch commit was PENDING; no green status is claimed.
+
+## 2026-11-10 — first read-only analyzer slice authored
+
+Added `scripts/pdse-impact-analyzer.mjs`, exposed as `pdse:impact`, plus `tests/pdse-impact-analyzer.test.ts`.
+
+The analyzer:
+- Reads a change manifest and performs a deterministic subset of structural checks.
+- Maps impacted domains into governance, architecture, finance, data, backend/API, design, UX/UI, security, QA, documentation and integration workstreams.
+- Builds dependency-aware parallel batches using a topological sort; it rejects cycles and unknown dependencies.
+- Emits a JSON dry-run plan with explicit human gates and hard-coded `execution_authorized: false` / `write_operations: false`.
+- Does not create branches, edit files, dispatch agents, run migrations, or perform any external action.
+
+**Validation boundary:** the JSON Schema and owner manifest were previously parsed as JSON and required manifest keys were checked. The new analyzer unit tests are authored but have not been executed in this environment. Full JSON Schema conformance, test execution, lint/typecheck and exact-head CI are still required. This is a prototype, not an autonomous orchestrator.
