@@ -138,3 +138,15 @@ The analyzer:
 **Validation boundary:** the JSON Schema and owner manifest were previously parsed as JSON and required manifest keys were checked. The new analyzer unit tests are authored but have not been executed in this environment. Full JSON Schema conformance, test execution, lint/typecheck and exact-head CI are still required. This is a prototype, not an autonomous orchestrator.
 
 - The analyzer was tightened to generate no work packages for rejected or superseded change manifests and to require an approver identity when status is owner_approved. A regression test was added. These tests remain authored/unexecuted pending exact-head CI.
+
+
+## 2026-11-10 — patch-level conflict audit update
+
+Targeted patch inspection has now confirmed concrete conflict classes:
+- #39's migration/test patch is a strict subset of #40's corresponding change; #40 adds an additional failed-transition assertion. #38 adds distinct immutability assertions to the same test file.
+- #29/#30 share pricing helper and test files but encode legacy 1% uplift/separate-fee semantics, which do not match the current approved 2.5% separate commission policy.
+- #21/#35 are broad main-based foundational drafts with overlapping commerce/API/migration/UI/CI surfaces.
+- #49/#52 share the commerce API file within a stacked role/commission sequence.
+- Referral settlement PRs repeatedly modify attribution, snapshot, API, CI and test paths.
+
+This is sufficient to classify these areas as serial/conflict-sensitive, but it is not a full patch review of all 53 PRs. No PR was closed, merged, retargeted or deleted.
