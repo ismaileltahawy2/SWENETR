@@ -374,6 +374,23 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.write_operations).toBe(false);
   });
 
+  test("flags fully unmapped required UI domains but excludes documentation-only domains", () => {
+    const uiWithoutRouteEvidence = buildImpactPlan({
+      ...baseManifest,
+      domains: ["ui", "documentation"],
+      scope: { in_scope: ["Improve the interface"], out_of_scope: ["pricing"] },
+    });
+    expect(uiWithoutRouteEvidence.surface_impacts.screens).toEqual([]);
+    expect(uiWithoutRouteEvidence.surface_impacts.journeys).toEqual([]);
+    expect(uiWithoutRouteEvidence.surface_impacts.unmapped_surface_domains).toEqual(["ui"]);
+    expect(uiWithoutRouteEvidence.surface_impacts.unmapped_journey_domains).toEqual([]);
+    expect(uiWithoutRouteEvidence.surface_impacts.unmapped_domains).toEqual(["ui"]);
+    expect(uiWithoutRouteEvidence.surface_impacts.review_tasks.map((task) => task.task_id))
+      .toContain("MAP-SURFACE-UI");
+    expect(uiWithoutRouteEvidence.execution_authorized).toBe(false);
+    expect(uiWithoutRouteEvidence.write_operations).toBe(false);
+  });
+
   test("maps security changes to login and role-gated screens without inventing other routes", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
