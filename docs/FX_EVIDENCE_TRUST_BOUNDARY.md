@@ -51,3 +51,12 @@ Migration `0023_currency_conversion_rule_version.sql` rejects inserts whose `con
 `src/lib/commerce/fx-source-registry.ts` provides an exact-match allowlist primitive, with boundary tests in `tests/fx-source-registry.test.ts`. `src/lib/commerce/fx-trusted-conversion-evidence.ts` applies that allowlist before the existing freshness and route-priority checks, with tests in `tests/fx-trusted-conversion-evidence.test.ts`. The allowlist must be constructed from trusted server configuration and must never come from request data. These checks do not authenticate provider responses or prove quote provenance.
 
 The evidence-selection helper still does not authenticate providers, calculate amounts, or authorize settlement. Do not represent the controls above as enforced end-to-end until provider authentication is wired into trusted ingestion and authorization paths and tested there.
+
+
+## 2026-11-10 — FX snapshot timestamp precision boundary
+
+Migration `0170_fx_timestamp_precision.sql` adds a database insert guard on both `exchange_rate_snapshots.effective_at` and `captured_at`, rejecting timestamp text with more than three fractional-second digits. This complements migration 0021: SQLite's `julianday()` comparison is millisecond-granular, so accepting finer textual precision could collapse distinct instants during the capture-at-or-after-effective comparison.
+
+A schema regression test now exercises all three cases against the complete ordered migration chain: a valid three-digit fractional timestamp is accepted; a four-digit effective timestamp is rejected; and a four-digit capture timestamp is rejected. This is a database-boundary regression only. It does not authenticate a quote provider, validate source publication semantics, establish currency precision provenance, or authorize conversion/settlement.
+
+The application freshness helper independently accepts at most three fractional-second digits in timezone-qualified provider timestamps. The SQL trigger is defense in depth for direct database insertion. No existing snapshot is rewritten; the guard applies to new inserts only.
