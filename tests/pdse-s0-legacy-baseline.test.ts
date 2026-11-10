@@ -141,6 +141,30 @@ describe("PDSE S0 legacy contract-gate characterization", () => {
     expect(plan.write_operations).toBe(false);
   });
 
+  test("maps security changes to authentication and privileged-control surfaces and journeys", () => {
+    const manifest = readFixture("legacy-unrelated-frozen-contract");
+    manifest.domains = ["security"];
+    const plan = buildImpactPlan(manifest);
+    expect(plan.surface_impacts.screens.map((screen: { id: string }) => screen.id))
+      .toEqual(["login", "merchant_dashboard", "owner_developer_dashboard"]);
+    expect(plan.surface_impacts.journeys.map((journey: { id: string }) => journey.id))
+      .toEqual([
+        "authentication_and_session",
+        "owner_only_accounting_access",
+        "role_gated_merchant_controls",
+      ]);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual([]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual([]);
+    const paths = plan.evidence_hashes.source_files.map((source: { path: string }) => source.path);
+    expect(paths).toEqual([
+      "src/routes/dashboard.tsx",
+      "src/routes/developer.tsx",
+      "src/routes/login.tsx",
+    ]);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("changes the impact fingerprint when an in-scope statement changes", () => {
     const manifest = readFixture("legacy-unrelated-draft-contract");
     const changedManifest = structuredClone(manifest);
