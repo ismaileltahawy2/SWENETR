@@ -6397,3 +6397,7 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Identified owner session-consistency gap: owner Budget Surplus read and project-share policy metadata handlers use `currentUser()` without explicitly pinning the same `first-primary` session used for the protected operation. Documented as a follow-up control-plane hardening item; not an authorization bypass finding and not changed in this pass.
 - [ ] Before relying on owner policy metadata as a high-assurance control plane, bind actor/session verification, owner gate, idempotency, audit, update and readback to one first-primary session and add an ordering regression.
+
+- [x] Scoped database guard claims to exact migration coverage: 0157 paired Association reversal fail-closed trigger; 0158 insert-time Association context guards; 0164 no-REPLACE guards for nine named financial tables; 0165 adds two named TAHAWY tables (11 total across those two migrations).
+- [x] Explicitly distinguished no-REPLACE identity protection from full append-only guarantees and hosted D1 behavior; unmapped settlement tables remain unverified pending table-by-table constraints/triggers audit.
+- [ ] Complete per-table UNIQUE/FK/UPDATE/DELETE/no-REPLACE mapping for every referral settlement writer and proposed reversal source/destination table.
