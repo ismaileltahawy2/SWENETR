@@ -6995,12 +6995,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - **Evidence boundary:** static source/harness/PR metadata inspection and docs-branch documentation only; no tests executed, no financial branch edits, and no CI rerun.
 
 
-### Addendum — CI fault-injection gate verification
+### Addendum — CI fault-injection gate verification (corrected)
 
-- [x] Confirmed the Worker harness runs real fulfillment and referral-settlement commit-then-throw scenarios only when `SWENETR_TEST_D1_BATCH_FAULT=1`.
-- [x] Confirmed the checked-in CircleCI job invokes `bun run test:http-rpc-security` on the financial branch but does not declare that environment variable in `.circleci/config.yml`.
-- [x] Classified execution as unproven rather than skipped: CircleCI project-level environment settings may supply the variable, but those settings are not visible in repository source.
-- [x] Specified exact log evidence required: the variable-gated branch must run and emit `SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND` for the settlement writer scenario.
-- [x] Attempted to access the current PR #72 CircleCI job page; the available read path returned inaccessible content, so no failed step or environment value is claimed.
-- [ ] Obtain the exact financial-branch CircleCI job log and confirm the gate/marker before treating lost-ack fault injection as CI-verified. Do not force-enable the gate or rerun CI without checking cost/isolation approval.
+- [x] Confirmed the Worker harness gates the D1 commit-then-throw cases on `SWENETR_TEST_D1_BATCH_FAULT=1`.
+- [x] Confirmed `package.json`'s `test:http-rpc-security` script explicitly builds `build:cloudflare:fault-test` and sets `SWENETR_TEST_D1_BATCH_FAULT=1` for the harness process.
+- [x] Confirmed `.circleci/config.yml` invokes that package script on the financial branch and `wrangler.http-rpc-test.jsonc` carries the local-only fault-injection binding. The repository configuration therefore enables the fault-injection scenarios when the Worker/RPC step reaches the harness.
+- [x] Corrected the earlier mistaken interpretation that the variable was not set by the package script.
+- [x] Kept configured execution distinct from proof of execution on a particular SHA; the latter requires the exact CircleCI job log and `SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND` marker.
+- [x] Attempted to access the current PR #72 CircleCI job page; the available read path returned inaccessible content, so the failed step and actual marker remain unverified.
+- [ ] Obtain the exact financial-branch CircleCI job log before claiming the second-batch fault case executed successfully on the current SHA. Do not rerun CI solely for this while the failure remains unexplained and free-first constraints apply.
 - **Evidence boundary:** static repository/CI configuration inspection; no tests executed, no workflow/environment configuration changed, and no CI rerun.
