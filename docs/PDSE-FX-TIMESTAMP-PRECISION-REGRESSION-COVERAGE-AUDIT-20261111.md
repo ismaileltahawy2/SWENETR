@@ -2,34 +2,33 @@
 
 Date: 2026-11-11  
 Financial source inspected: `feat/partial-reversal-on-referral-settlement-stack-20261104` at `ecf899708af53f78ceb8d01b1d982aa6977102fe`.  
-Scope: migration 0170, the analogous gold timestamp guard, and the focused SQLite test inventory.
+Scope: migration 0170, the analogous gold timestamp guard, and focused SQLite tests.
 
 ## Finding
 
-Migration 0170 adds a database insert trigger on `exchange_rate_snapshots` that rejects `effective_at` or `captured_at` values with four or more fractional-second digits. Its stated purpose is to prevent SQLite date-time comparisons from collapsing distinct sub-millisecond instants.
+Migration 0170 adds a database insert trigger on `exchange_rate_snapshots` that rejects `effective_at` or `captured_at` values with four or more fractional-second digits. Migration 0027 applies the same boundary to `gold_reference_price_snapshots`.
 
-The earlier gold-reference migration 0027 uses the same precision boundary on `gold_reference_price_snapshots`. The two guards are structurally parallel.
+Correction to the initial audit: explicit persistence-trigger regression coverage already exists in `tests/currency-conversion-idempotency-sqlite.test.ts`, test `rejects invalid snapshot chronology and non-identity same-currency FX rates`. It attempts four-digit fractions (`.1234Z`) independently in both timestamp columns for both FX and gold snapshots, expects the millisecond-precision guard error, and checks that no invalid rows persist. This covers the principal migration 0170 and 0027 rejection paths.
 
-The inspected focused test file `tests/commission-reserve-terminal-states.test.ts` has FX snapshot immutability, conversion currency-pair, reporting identity, and settlement-purpose fail-closed tests. The bounded full-file search found no explicit regression for the new 0170 millisecond-precision trigger and no explicit fractional-precision regression for the analogous gold trigger. `tests/fx-quote-freshness.test.ts` tests application-level quote freshness, not the SQLite persistence trigger.
+The same file also has separate coverage for gold snapshots whose effective instants differ and for equivalent timestamp instants with different UTC offsets. Application-level gold conversion validation is separately covered in `tests/gold-reference-conversion.test.ts`.
 
-## Test gap
+## Remaining bounded coverage opportunities
 
-Add focused SQLite migration tests (test-only; no production migration change) for both tables:
-- Accept canonical timestamps with no fractional part and exactly 1, 2, or 3 fractional digits.
-- Reject 4 and more fractional digits independently in `effective_at` and `captured_at`.
-- Confirm rejected inserts leave no row.
-- Confirm the trigger rejects both UTC `Z` and explicit-offset timestamp spellings with over-precision.
-- Keep valid offset-equivalent timestamp tests separate from precision rejection, so instant equality and representational precision are not conflated.
+The current SQL regression covers the four-digit rejection boundary, not the entire accepted/rejected fractional-length matrix. The following additions would strengthen it but are not blockers established by this audit:
+- Explicitly accept timestamps with 1, 2, and 3 fractional digits in both `effective_at` and `captured_at`.
+- Explicitly reject a longer fraction such as `.12345` in both columns (the trigger's GLOB condition is written for four or more digits; the existing `.1234` cases exercise that branch).
+- Repeat at least one over-precision rejection with an explicit timezone offset, because the current direct SQL cases use UTC `Z`.
+- Assert the persisted-row counts after each individual rejected insert, rather than only at the end of the paired cases, if finer fault localization is desired.
 
-A concise boundary matrix should include `.1`, `.12`, `.123` as accepted and `.1234`, `.12345` as rejected, with the same cases applied to each timestamp column. Use fresh IDs per insert and verify row counts after every rejection.
+These are incremental coverage improvements. Do not report the trigger as untested or the existing tests as absent.
 
 ## Risk boundary
 
-This is a coverage gap, not evidence that the trigger is missing: migration 0170 exists, and migration 0027 already protects the gold snapshot table. Existing persisted rows are not rewritten by either insert trigger; any legacy-row assessment must remain separate from this future-write guard and must not mutate immutable snapshots.
+The insert guards do not rewrite or validate previously persisted rows; any historical-row assessment is separate from this future-write boundary and must not mutate immutable snapshots.
 
-Do not broaden this into settlement FX activation. Migration 0169 independently blocks gold-reference conversion purpose `settlement`; the new precision rule does not authorize FX settlement or alter source approval, rate provenance, currency minor digits, or conversion policy.
+Do not broaden this into settlement FX activation. Migration 0169 independently blocks gold-reference conversion purpose `settlement`; timestamp precision does not authorize FX settlement or alter source approval, rate provenance, currency minor digits, or conversion policy.
 
 ## Evidence and non-claims
 
-- Inspected migrations 0027, 0168, 0169, 0170 and the relevant FX/gold tests in `tests/commission-reserve-terminal-states.test.ts`, plus `tests/fx-quote-freshness.test.ts`.
+- Inspected migrations 0027, 0168, 0169, 0170; `tests/currency-conversion-idempotency-sqlite.test.ts`; `tests/gold-reference-conversion.test.ts`; `tests/fx-quote-freshness.test.ts`.
 - Static source/test inspection only. No tests executed, no migration or production code changed, no historical data scanned, and no hosted D1 evidence claimed.
