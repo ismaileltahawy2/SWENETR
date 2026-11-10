@@ -387,6 +387,8 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
       journeys: [],
       review_tasks: [],
       unmapped_domains: [],
+      unmapped_surface_domains: [],
+      unmapped_journey_domains: [],
       blocked_domains: [...manifest.domains].sort(),
       default_review_checks: SURFACE_CONTRACT.default_review_checks,
       implementation_authorized: false,
