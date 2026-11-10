@@ -344,6 +344,36 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.review_tasks.every((task) => task.state === "proposed")).toBe(true);
   });
 
+  test("reports one-sided UI surface/journey mappings without inventing missing targets", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["data_schema", "api_contracts", "ux_journeys", "documentation"],
+    });
+    expect(plan.surface_impacts.screens.map((screen) => screen.id)).toEqual([
+      "merchant_dashboard",
+      "owner_developer_dashboard",
+      "storefront",
+    ]);
+    expect(plan.surface_impacts.journeys.map((journey) => journey.id)).toEqual([
+      "customer_browse_and_order",
+      "customer_checkout",
+      "merchant_order_management",
+      "owner_accounting_review",
+    ]);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["ux_journeys"]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["api_contracts", "data_schema"]);
+    expect(plan.surface_impacts.unmapped_domains).toEqual(["api_contracts", "data_schema", "ux_journeys"]);
+    const gaps = plan.surface_impacts.review_tasks.filter((task) => task.task_type === "mapping_gap_review");
+    expect(gaps.map((task) => task.task_id)).toEqual([
+      "MAP-JOURNEY-API_CONTRACTS",
+      "MAP-JOURNEY-DATA_SCHEMA",
+      "MAP-SURFACE-UX_JOURNEYS",
+    ]);
+    expect(gaps.every((task) => task.state === "proposed")).toBe(true);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("maps security changes to login and role-gated screens without inventing other routes", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
