@@ -915,3 +915,12 @@ The precision tuple vocabulary is standardized by the registry plan: use `curren
 The product is the current merchant listing, not an immutable transaction record. Its current price/currency/definition tuple may be changed prospectively through an authorized edit. The immutable boundary is the order commercial snapshot and all financial descendants. Order placement must atomically copy the product's current verified tuple under the stock/price compare-and-swap; later product edits must not rewrite existing orders. A legacy product with unknown precision must fail closed for new precision-dependent orders until a reviewed prospective product edit/revalidation establishes the tuple. No blanket product precision immutability after first order is permitted.
 
 The active order guard is the commercial-snapshot trigger recreated by migration `0098`, which replaces the definition from `0062`. A future additive migration must extend that effective guard (or add a conjunctive one) with the canonical release field and exponent, while preserving the exact legacy commission-basis exception and requiring the tuple to remain unchanged during that exception. Allocation immutability must likewise cover both canonical tuple fields.
+
+
+## Gold-reference FX settlement fail-closed correction — 2026-11-10
+
+- Migration 0019 originally allowed gold_reference_conversions.purpose='settlement'; unlike direct FX conversion rows, no later SQL trigger blocked that purpose.
+- Added migration 0169_gold_reference_settlement_fail_closed.sql to reject new gold-reference settlement rows at the database boundary, aligned with the existing reporting/comparison-only writer posture and migration 0052.
+- Added a SQLite regression test using valid same-instant gold snapshots to prove a settlement-purpose insert is rejected and leaves no row.
+- This closes only the SQL-purpose bypass. It does not establish trusted gold quote ingestion, provider authentication, currency-definition release provenance, a production conversion writer, or settlement authorization. Those remain separate open gates.
+- Awaiting exact-head CI; no local test execution or production financial operation is claimed.
