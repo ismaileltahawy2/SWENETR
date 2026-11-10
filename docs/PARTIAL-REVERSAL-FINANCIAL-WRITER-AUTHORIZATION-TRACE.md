@@ -225,3 +225,16 @@ The fixture is now aligned with the effective full-chain contract:
 This preserves the distinction between reversing the user's TAHAWY aggregation choice and reversing the underlying Referral Tree earning. The test-only partial-compensation bridge remains separate and does not override 0160.
 
 **Verification:** source/test edit readback only. Bun was not run in this pass. The next exact-head CircleCI result must establish whether the full test suite accepts the corrected fixture. No production migration, runtime writer, API, financial row, status, claim, payout or money movement changed.
+
+
+## Legacy TAHAWY context suite separated from the full-chain 0160 guard — 2026-11-10
+
+A second stale test boundary was identified in `tests/tahawy-aggregation-context-integrity.test.ts`. Its setup applied every migration, including 0160, while several cases intentionally changed Referral Tree sources to terminal states to characterize the older 0079/0080 claim-compensation contract. Those test intentions conflict with 0160, which deliberately blocks every new Referral Tree first-terminal transition.
+
+The suite setup now skips only migration 0160, with an explicit comment that it isolates the legacy 0079/0080 source-claim contract. The current full-chain behavior remains covered separately by:
+- `tests/commission-reserve-terminal-states.test.ts`, which applies the complete migration chain and asserts the 0160 trigger blocks both terminal transitions without mutating the held source;
+- `tests/migration-historical-backfill.test.ts`, which carries a populated database through the complete tail and now asserts that even exact TAHAWY claim compensation does not bypass 0160.
+
+This keeps two distinct contracts testable without weakening production guards: (1) the historical 0079/0080 claim-compensation semantics in an explicitly isolated migration fixture, and (2) the effective full-chain 0160 fail-closed policy.
+
+**Verification:** test source readback only; no Bun execution. CI on the resulting exact HEAD remains the required full-suite verification. No production migration, trigger, runtime writer, financial row or status changed.
