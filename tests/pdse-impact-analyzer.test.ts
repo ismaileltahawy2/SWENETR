@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 
@@ -23,6 +23,11 @@ const baseManifest = {
 describe("PDSE read-only impact analyzer", () => {
   test("validates all UI surface and journey references in the versioned contract", () => {
     expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
+    for (const screen of Object.values(surfaceContract.screens)) {
+      expect(existsSync(new URL(`../${screen.path}`, import.meta.url))).toBe(true);
+      expect(screen.evidence.length).toBeGreaterThan(0);
+      expect(screen.roles.length).toBeGreaterThan(0);
+    }
     for (const surfaceIds of Object.values(surfaceContract.domain_to_surfaces)) {
       for (const id of surfaceIds) expect(surfaceContract.screens).toHaveProperty(id);
     }
