@@ -5927,3 +5927,14 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 
 
 - [x] Added a focused freshness-helper regression case rejecting four fractional timestamp digits, matching its existing 0–3 digit grammar.
+
+
+### Reporting FX eligibility contract refinement — 2026-11-10
+
+- [x] Re-opened the exact PR #72 endpoint, shared conversion writer, snapshot schema, and writer regression tests at the current branch checkpoint.
+- [x] Confirmed the endpoint only checks snapshot existence and source-currency equality; the writer re-reads snapshot identity/pair/rate and validates arithmetic, runtime precision, immutable idempotency and readback, but does not load source label/reference or effective/capture timestamps.
+- [x] Confirmed the current schema stores `rate_source` and optional `source_reference` as descriptive text; no provider-evidence relation or authenticated provenance binding is present in the inspected snapshot schema.
+- [x] Added Section 20 to `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md` with a staged reporting-eligibility contract and endpoint regression matrix: authenticated source evidence, server-owned versioned policy, separate effective/capture freshness, explicit order-time versus report-time valuation, target/pair allowlisting, currency-definition release provenance, and complete immutable readback.
+- [ ] Owner approval is still required for reporting valuation-time semantics, permitted target currencies/pairs, approved sources/evidence basis, and numeric freshness/future-skew windows. No values or policy were invented.
+- [ ] Implement the policy/evidence loader and isolated D1/Worker endpoint tests only after the policy decisions; coordinate any evidence-tuple schema changes with currency-definition release propagation.
+- Scope: documentation-only. No runtime behavior, schema, migration, historical conversion, provider ingestion, settlement, payout, reserve release, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
