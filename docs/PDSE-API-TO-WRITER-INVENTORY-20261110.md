@@ -84,3 +84,31 @@ A focused read of `updateOrderStatus` (lines 421–740 of the inspected API sour
 **Security and accounting implication:** this is a high-impact forward writer that creates source allocations and multiple downstream destination/held rows. Its merchant fulfillment authorization does not authorize reversals or later disposition. Any future change must preserve first-primary source reads, conditional state transitions, batch atomicity, recovery/readback, exact family-specific conservation, immutable currency provenance and independent approval boundaries. The Association TAHAWY readback gap remains open; do not mark the full Association projection reconciled.
 
 This deeper trace is still static source inspection. It does not prove hosted D1 multi-isolate serialization, lost-ack recovery under production load, or full repository writer completeness.
+
+
+## 8. Financial source-family cross-check — 2026-11-10
+
+This section reconciles the API trace with the existing source-family and writer-authorization audits. It intentionally distinguishes an earning/allocation projection, a held reserve, a beneficiary settlement, a compensation writer and a payout destination; these are not interchangeable states.
+
+| Source family | Confirmed source/forward path | Current boundary / unresolved point |
+|---|---|---|
+| Project share | Fulfillment creates the immutable `commission_allocations.project_share_minor` snapshot and the `project` TAHAWY component accrual. | This pass did not establish a project-share beneficiary payout/withdrawal writer or a project-share reversal writer. Do not infer payout capability from allocation/accrual existence. The owner-only project-share exception handler is policy metadata only. |
+| Referral Tree (minor units) | Dedicated `referral-settlement-writer.ts` materializes beneficiary aggregate rewards and immutable path contributions, with reserve reclassification and readback. | Forward beneficiary settlement exists; production partial-reversal/compensation writer and payout authorization remain separate and blocked. Path contributions are explanation evidence, not independent entitlements. |
+| Transaction Referral (minor units) | Dedicated referral settlement writer materializes beneficiary aggregate rewards and route participant/role evidence. | Forward settlement exists; production partial-reversal/compensation writer and payout authorization remain separate and blocked. Route participant rows are evidence, not payable rows. |
+| Association (minor units) | Fulfillment materializes `association_pool_rewards`; conservation checks rewards + Association reserve + minor-unit Budget Surplus against `association_pool_minor`. | Association compensation remains blocked by paired reversal controls; beneficiary reward materialization is not evidence of payout. Preserve exact product identity and eligibility snapshots. |
+| Association (TAHAWY) | Fulfillment writes `association_reward_tahawy` and may write a fractional remainder to `budget_surplus_tahawy_entries`; triggers enforce row context and an aggregate upper cap. | Exact projection equality/readback is not established. Required equation is beneficiary awards + confirmed remainder destination + explicit held residual = immutable `association_share_tahawy`. Do not invent a held or surplus destination to force equality. |
+| Component accruals (TAHAWY) | Fulfillment writes the four source component accruals: project, referral tree, transaction referral, Association. | These are source component facts, not proof that every beneficiary projection or payout is complete. Preserve separation of each source family. |
+| Budget Surplus (minor units) | Fulfillment writes Association residuals under explicit no-eligible/fractional-minor-unit reasons; referral settlement writes referral residuals under its source-scoped reasons. | No general-purpose owner withdrawal/transfer writer was established by this focused inspection. Read-only owner ledger access and entry creation do not prove disposition capability. |
+| Budget Surplus (TAHAWY) | Association floor remainder can be written to the TAHAWY surplus ledger under an allocation/component/idempotency key. | Exact Association source-to-projection readback is open; do not combine with minor-unit surplus or TAHAWY aggregation conversion. |
+| Referral reserve | Fulfillment holds the referral pool; dedicated writer reclassifies/settles held balances into beneficiary projections and source-scoped surplus with immutable path/route evidence. | Reserve settlement is not cash payout. Any reversal must be source aggregate-scoped and separately authorized. |
+
+### Cross-family invariants
+
+- A commission allocation is the immutable source snapshot, not a wallet transfer.
+- A held reserve is a liability/hold state, not an earned-and-paid beneficiary balance.
+- Referral settlement creates beneficiary reward projections; it does not establish that funds have been withdrawn or paid externally.
+- Association minor-unit and Association TAHAWY projections require separate conservation equations and cannot be netted against one another.
+- Project-share, referral, Association, component accrual and Budget Surplus records remain distinct by source family, currency/precision provenance, allocation and idempotency scope.
+- No path may reuse forward settlement authorization as reversal, compensation, withdrawal or payout authorization.
+
+**Disposition:** documentation cross-check only. The Association TAHAWY exact-projection gap remains open; project-share and Budget Surplus disposition writers were not established by this bounded inspection. These are scoped findings, not repository-wide proof that no such implementation exists. Full source search, migration/table footprint, and test evidence remain required before classifying any family as complete.
