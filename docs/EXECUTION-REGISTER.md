@@ -6323,3 +6323,8 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Audited the current global stylesheet and documented the dual Quanta/HF + SWENETR token layers, font cascade conflict, breakpoints, RTL/LTR behavior, and reduced-motion requirements in `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`.
 - [ ] Define and owner-review canonical token/font ownership before any automatic design-token or global CSS edits.
 - [ ] Add route-level state inventory and visual regression/accessibility evidence; current UI surface contract remains draft.
+
+- [x] Extended the read-only PDSE analyzer to create deterministic batches from explicit manifest work packages, not only broad domain workstreams.
+- [x] Added duplicate-ID, unsupported-domain, duplicate dependency, unknown-reference, self-reference and cycle validation for work-package DAGs; aligned the JSON Schema package-domain and dependency constraints.
+- [x] Added focused tests for parallel package batches and dependency validation.
+- [ ] Recheck CircleCI on the latest branch head; latest known check for commit 91b91b9162fa6068b61fd9ad5b83663348c50029 was PENDING. The earlier successful check applies only to its exact older SHA.
