@@ -5994,3 +5994,12 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [ ] Existing source-time currency precision/release provenance gap remains open; current handler uses runtime currency digits at claim time.
 
 Scope: source and test audit/documentation only. No runtime code, tests, schema, migrations, claims, payout, settlement, financial state, deployment, or merge changed. No local Bun execution claimed.
+
+
+### Association paired-ledger reservation gap — 2026-11-10
+
+- [x] Identified that migration 0031 leaves Association minor-unit status transitions available to the controlled payout workflow; 0039 blocks only cancellation/reversal, not eligible/payable/paid.
+- [x] Confirmed migration 0116 reserves only the TAHAWY Association source after claim; no equivalent reservation trigger exists on the matching `association_pool_rewards` row. Migration 0093 disables TAHAWY payout only.
+- [x] Confirmed both the API Association source query and migration 0119 pair check omit a requirement that the minor-unit projection remain `held`.
+- [ ] Design a coordinated forward-only migration: require paired minor row held at claim time and block minor-unit eligible/payable/paid transitions while a TAHAWY claim exists; add migration-backed tests for claim-time state, post-claim release, and unrelated rows.
+- Scope: source/schema audit and documentation only. No payout, reward status, claim, financial state, code, test, migration, deployment, or merge changed. This is a potential control path, not evidence of an actual paid duplicate or an active payout endpoint.
