@@ -1,0 +1,88 @@
+# PDSE P0-A — Test Coverage Audit for Currency Provenance
+
+**Checkpoint:** 2026-11-10  
+**Status:** static test inventory; no test execution claimed in this document  
+**Scope:** coverage of the source-time currency tuple `(currency, currency_minor_digits, currency_definition_release_id)` from product/order through financial descendants.
+
+## 1. Verification boundary
+
+The latest branch head before this audit, `0d354b4822f1faf2dbd00db45e40bf4b7381c1cf`, has a successful CircleCI `ci/circleci: verify` status. This is evidence that the configured workflow passed for that exact head. It is not a substitute for the source-level coverage analysis below, and it does not prove hosted multi-isolate D1 behavior, production release governance or live financial activation.
+
+No local Bun command was run as part of this static audit. Test names and assertions below were read from the checked-in branch files.
+
+## 2. Existing test coverage
+
+| Test area | Existing evidence | What it protects | P0-A coverage status |
+|---|---|---|---|
+| Order placement | `tests/commerce-security.test.ts`: first-primary session, safe price arithmetic, stock CAS/batch, retry payload, idempotency | Order integrity and replay safety | **Partial.** Does not assert source-time minor digits or currency-definition release ID are read, pinned, snapshotted or compared |
+| Fulfillment/commission allocation | Same file: one-time allocation, component/reserve conservation, exact TAHAWY component snapshots, ambiguous batch recovery | Current commission arithmetic and guarded fulfillment | **Partial.** No full tuple equality from order into allocation, accruals or reserve |
+| Association minor-unit | Same file and migration-source assertions | Eligibility, pool conservation, fail-closed gates | **Partial.** No release tuple propagation or same-code/different-release separation |
+| Association TAHAWY | Fulfillment source guards and exact component amount snapshots are covered by source-contract tests | Four component values and held-state replay checks | **Partial.** No exact source tuple inheritance or beneficiary-plus-remainder conservation proof for production handler |
+| Referral settlement writer | `tests/referral-settlement-writer-sqlite.test.ts`: atomic settlement, same-key replay, concurrent same-allocation attempt, rollback, lost acknowledgement, actor/ownership, vertical attribution | SQLite-adapted writer behavior and exact readback under simulated scenarios | **Partial.** Fixture and settlement assertions use currency/amount and route evidence, not source-time minor digits/release ID |
+| Referral schema/evidence | `tests/commerce-security.test.ts`: FK/UNIQUE, immutable/no-delete and no-REPLACE migration source assertions | Selected evidence-table identity/immutability | **No P0-A tuple coverage.** These are schema guard checks, not provenance propagation tests |
+| FX reporting conversion | `tests/commerce-security.test.ts`: order-derived source amount, fulfilled-order ownership, first-primary session, reporting purpose | Source amount and actor/rate access boundary | **Partial.** No independent source/target release ID assertion or release-aware idempotency/readback |
+| TAHAWY claim | Same file: first-primary session, source entitlement lookup, claim-only idempotency replay, disabled issuance/cash settlement | Ownership, held source and replay category | **Partial.** Current test does not require source release identity; implementation derives digits through runtime Intl |
+| Partial ledger reversal | `tests/partial-ledger-reversal.test.ts`: exact BigInt arithmetic, currency/digit/release equality, decimal bounds and cumulative cap | Pure validator arithmetic and equality checks | **Partial.** Release ID is caller-supplied equality context; tests do not prove registry membership, actor/source authorization, production persistence or tuple propagation from the earning row |
+| PDSE impact analyzer | `tests/pdse-impact-analyzer.test.ts`: deterministic work batches, contract/dependency gates, manifest validation | Read-only orchestration and scheduling gates | **Not applicable** to monetary tuple persistence |
+
+## 3. Confirmed coverage gaps
+
+The inspected tests do not currently establish these P0-A properties:
+
+1. Product creation binds an approved release tuple rather than a hard-coded precision.
+2. Product edits preserve or deliberately replace the pinned tuple under the approved listing lifecycle.
+3. Order placement snapshots the exact tuple at the same serialized point as price/currency and includes it in CAS and idempotency replay.
+4. Fulfillment allocation and all four component accruals inherit the exact order tuple.
+5. Association minor-unit, Association TAHAWY, referral reserve, Referral Tree, Transaction Referral, reserve reclassification and both Budget Surplus families inherit and read back the exact tuple.
+6. Same currency code and same exponent under two release IDs remain separate in every monetary aggregation.
+7. FX conversions independently preserve and validate source and target release identities.
+8. TAHAWY claims inherit source entitlement provenance even if runtime Intl metadata changes.
+9. Read-model DTOs expose the complete tuple or explicit unknown provenance; formatters use pinned digits and aggregations partition by full tuple.
+10. Legacy rows with unknown provenance remain unknown and are excluded from precision-dependent totals without assumed EGP/2.
+11. Same-key retry with changed tuple conflicts; lost acknowledgement succeeds only after exact tuple readback.
+12. Hosted first-primary D1 concurrent writes, release suspension races and lost acknowledgements are exercised independently of the SQLite adapter.
+
+## 4. Required test additions, ordered by dependency
+
+### T0 — Registry and product release
+- Registry fixture tests: approved, pending, suspended, superseded-but-pinned, revoked, wrong-purpose and unknown release.
+- Product creation rejects client-supplied digits/release state and derives the tuple from the authoritative approved registry.
+- Product update preserves the current pin unless an explicitly authorized transition applies.
+- Release lifecycle race test: suspension and product/order write serialize deterministically.
+
+### T1 — Order snapshot
+- Assert the complete tuple is included in product read, price/currency CAS, persisted order, prior-order replay and exact readback.
+- Mutate product price or release after order creation; the existing order's complete tuple remains unchanged.
+- Same idempotency key with a changed tuple is a conflict; lost acknowledgement requires exact full-tuple readback.
+
+### T2 — Fulfillment and all descendants
+- One canonical fixture creates an order under R1 and verifies R1 on allocation, four component accruals, reserve and every eligible descendant.
+- Add a negative fixture that attempts a mismatched digit or release ID in each writer family and requires fail-closed rollback.
+- Verify exact destination sets and tuple equality, not merely row counts or upper caps.
+- Keep minor-unit and TAHAWY amount domains separately conserved.
+
+### T3 — Referral settlement
+- Extend the SQLite D1 adapter fixture with source-time tuple fields after the migration contract is frozen.
+- Assert tuple equality in expected settlement snapshot, all bulk inserts, reserve reclassification, surplus, audit context, replay and exact readback.
+- Preserve existing rollback, concurrent same-allocation and lost-ack scenarios.
+
+### T4 — FX and TAHAWY
+- FX: independently validate source and target releases; same currency code does not imply same release; conversion-purpose scope is mandatory.
+- TAHAWY: claim reads release from the source entitlement/allocation, not runtime Intl; changed runtime metadata does not change source provenance.
+- Do not activate cash settlement or issuance as part of these tests.
+
+### T5 — Read models and legacy
+- Full-tuple grouping tests across dashboards, owner ledgers, Association, referral and TAHAWY.
+- Formatting tests with 0/2/3/4 minor digits and unknown provenance.
+- Legacy unknown rows are visible as unknown but excluded from precision-dependent aggregate values.
+- No implicit backfill or currency-code-based release inference.
+
+### T6 — Hosted D1
+- Run separately against an isolated test D1 environment: concurrent order placement, fulfillment, release suspension race, same-key replay, changed payload, lost acknowledgement and read-after-write consistency.
+- Record environment, migration set, exact branch SHA and test evidence. SQLite adapter success must not be described as hosted D1 proof.
+
+## 5. Test authoring gate
+
+Do not add source-contract tests that merely assert a proposed field name before the canonical schema and migration contract are frozen. Once the contract is frozen, prefer tests against production predicates/writers and migrated SQLite over fragile string-only assertions. Keep static source-contract tests only for boundaries that cannot be exercised without the Worker runtime.
+
+No local test run, hosted D1 test, migration, runtime code, schema, financial state, registry release, backfill, UI, payout, reserve release, merge or deployment is performed or authorized by this audit.
