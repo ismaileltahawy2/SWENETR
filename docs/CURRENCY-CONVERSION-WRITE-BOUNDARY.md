@@ -58,3 +58,10 @@ The reusable persistence writer and SQLite-backed tests exist, and the authentic
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
 - Keep completed live-currency amounts in the ordinary live-currency wallet and fractional/sub-minor-unit TAHAWY accumulation in its dedicated SWENETR-path aggregation book; never merge the books or route aggregation entries through Budget Surplus. A source entitlement must not be consumed twice.
+
+
+## 2026-11-10 — selected snapshot provenance is not authenticated
+
+The authenticated reporting handler accepts a client-selected `rateSnapshotId`, loads that immutable row, and verifies only that the row's source currency equals the authenticated merchant's fulfilled order currency. It derives the amount and currency from the owned order, but it does not join the selected snapshot to authenticated provider evidence or a versioned currency-definition release. Therefore, its current guarantees are ownership, fulfilled-order scope, pair compatibility, arithmetic, and immutable reporting persistence—not quote authenticity or provenance.
+
+No production application writer for `exchange_rate_snapshots` or `gold_reference_price_snapshots` was found in the reviewed source tree. The CBE ingestion workflow is design-only. Keep snapshot rows provenance-unverified unless an independently authorized operational process establishes their origin. Do not extend this reporting action to settlement or treat a selected snapshot ID/free-text source label as a trusted rate. A future integration needs an atomic snapshot-plus-authenticated-evidence write and a handler-side evidence/release join before trusted valuation.
