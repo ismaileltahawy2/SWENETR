@@ -6569,3 +6569,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Select and document one structural validation authority; if both schema and custom validator remain, add fixture-based parity tests instead of assuming conformance.
 - [ ] Add valid/invalid fixture corpus, date-time edge cases and deterministic planner safety assertions; do not add a new dependency until the validation authority and cost are reviewed.
 - **Boundary:** static audit/documentation only. No schema, analyzer, tests, package dependencies, manifests, branch automation, financial state or release behavior changed. No local Bun execution is claimed.
+
+
+## 2026-11-10 — PDSE scheduler execution-semantics audit
+
+- [x] Audited how owner approval, R3/R4 risk, sensitive-action gates, work-package states and item-level `execution_status` interact.
+- [x] Added `docs/PDSE-SCHEDULER-EXECUTION-SEMANTICS-AUDIT-20261110.md` documenting that `planning_only` is a dry-run planning label, not authorization, and that human gates must be treated as blocking.
+- [x] Confirmed current analyzer remains advisory: no executor/dispatch exists and `execution_authorized=false`, `write_operations=false` are hard-coded.
+- [x] Recorded future executor prerequisites: package class, separate scoped authorization, fail-closed item-level eligibility, exact-head binding, revocation, idempotency and deny-by-default sensitive-action policy.
+- [ ] Before any executor is proposed, freeze the execution contract and add tests proving proposed/owner-approved/R3/sensitive/ready/accepted states never imply dispatch authority.
+- **Boundary:** static audit/documentation only. No analyzer, schema, tests, manifest, automation, branch creation, agent dispatch, runtime, financial state, UI, payout, reserve release, merge or deployment changed.
