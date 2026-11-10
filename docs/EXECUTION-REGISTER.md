@@ -6885,3 +6885,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Preserved unresolved Project, Referral Tree, Transaction Referral and Association policy/writer gates; no recipient entitlement or payout behavior inferred.
 - [ ] Keep implementation blocked until P0-A provenance, shared destination/residual identity, owner policy decisions and UI/API contracts are separately frozen and approved.
 - **Evidence boundary:** design/documentation only, synthesized from existing static audits; no runtime, schema, migration, test, UI, ledger, financial state, reserve, payout, registry activation, merge or deployment changed. No tests executed.
+
+
+## 2026-11-11 — General reversal vs TAHAWY aggregation-choice compensation audit
+
+- [x] Cross-checked commission allocation, reserve, component-accrual, Association, Referral Tree and Transaction Referral terminal-state guards against the current migration-level test evidence.
+- [x] Confirmed the general order/commission reversal path remains fail-closed: unreviewed terminal transitions are blocked, terminal facts are immutable, and append-only reward ledgers cannot be deleted.
+- [x] Distinguished the narrower TAHAWY aggregation-book claim reversal (one exact compensation per claim with matching source/claim context) from a general order refund, commission reversal, reserve unwind or fiat payout.
+- [x] Recorded that guard coverage is not a compensating writer: no general end-to-end component/beneficiary/surplus/residual reversal executor is established by this evidence.
+- [ ] Keep general reversal disabled until owner policy defines triggers, full/partial treatment, component and beneficiary recovery, claimed-TAHAWY interaction, idempotency, concurrency and exact post-reversal conservation.
+- **Evidence boundary:** static source/migration/test/design-document inspection on the PR base; no tests executed and no runtime/schema/migration/test/financial state changed.
