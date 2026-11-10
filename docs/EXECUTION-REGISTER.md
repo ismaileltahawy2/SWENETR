@@ -6350,3 +6350,8 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [ ] Complete repository-wide writer/call-site inventory and reversal parity for each financial source family.
 - [ ] Complete live D1 distributed concurrency/fault-injection evidence; SQLite adapter tests are not equivalent.
 - **Boundary:** this was a static audit and documentation change only. No financial runtime source, migration, ledger, reserve, payout, UI, merge or deployment behavior was changed.
+
+- [x] Cross-checked P0-A against the focused currency writer inventory, snapshot contract, product→order→allocation trace, FX/TAHAWY release gap, and retry/replay/reversal audit on PR #72's inspected base branch.
+- [x] Confirmed the missing precision-release tuple spans product → order → allocation → minor-unit descendants; FX source/target legs and TAHAWY aggregation also lack release identity.
+- [x] Clarified that partial-reversal helper equality is not registry-membership authentication and is not a production reversal persistence workflow.
+- [ ] Keep P0-A blocked pending authoritative source/release governance and owner-approved rollout contract; no assumed historical EGP/2 backfill.
