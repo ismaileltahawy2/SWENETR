@@ -42,6 +42,14 @@ describe("PDSE read-only impact analyzer", () => {
     });
     expect(plan.surface_impacts.journeys.map((journey) => journey.id))
       .toContain("public_information_and_feedback");
+    const publicPageUiPlan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["ui"],
+      scope: { in_scope: ["src/components/public-page.tsx"], out_of_scope: [] },
+    });
+    expect(publicPageUiPlan.surface_impacts.screens).toContainEqual(
+      expect.objectContaining({ id: "public_information_pages", path: "src/components/public-page.tsx" }),
+    );
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
   });
