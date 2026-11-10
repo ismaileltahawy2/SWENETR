@@ -114,3 +114,49 @@ The fulfillment writer currently inserts the commission allocation, four TAHAWY 
 - The future additive schema must carry the same immutable `(currency, minor digits, definition release)` tuple from product to order to allocation and then to each descendant where monetary interpretation requires it. Child insert guards must match the exact parent tuple.
 - Keep TAHAWY-native records separate: exact TAHAWY quantity does not remove the need to preserve the source sale's currency context, and TAHAWY is not to be summed with minor-unit ledgers.
 - No migration, writer, test, financial row, or runtime behavior was changed in this follow-up. Static source/migration inspection only; no local Bun or hosted D1 test is claimed.
+
+
+## 2026-11-10 follow-up — foreign-key and trigger dependency analysis
+
+**Reviewed baseline:** `84176a7c681d5d8fe80b4e90d3ebb26f951fba8b`. Static inspection of migrations 0002, 0005, 0008–0009, 0018, 0028, 0034, 0042, 0050, 0063–0069, 0072–0076, 0079, 0081–0085, 0116–0119, 0152, 0159, 0164–0168 and the final schema test.
+
+### Actual relational chain and guarantees
+
+| Link | Existing relational/trigger guarantee | What is still absent |
+|---|---|---|
+| Product → Order | Order has a product FK; order writer reads price/currency from the product, compare-and-swaps stock using the same price/currency, and stores a commercial snapshot. Order snapshot immutability protects product, quantity, unit price, total and currency. | Product has no persisted definition release/digits to copy; order has no precision tuple. There is no FK to a product-price revision (and a mutable product row must not be used to reconstruct historical order precision). |
+| Order → Commission allocation | Allocation has a unique order FK. Insert trigger requires accepted order and exact gross/currency match; later commission-basis migration switches gross validation to `commission_basis_minor`. Allocation financial facts are immutable. | Match is by currency code and minor amount only; no source-time digits/release identity is stored or compared. |
+| Allocation → Association minor reward / Budget Surplus / referral rewards | Descendants carry allocation FKs. Trigger families validate allocation/order/currency and component/pool caps. Referral rewards match allocation currency. Their financial facts are immutable. | The parent allocation itself lacks the canonical precision tuple, so a strong FK and currency-code match still lead only to an unverified historical precision context. |
+| Allocation → commission reserves | Reserve rows carry allocation FK and bucket/amount; caps are checked against allocation shares. Currency is intentionally not duplicated on reserve rows. | This is not a missing currency column by itself: currency and future precision context can be inherited by joining the immutable allocation. No release should be guessed from the reserve row alone. |
+| Allocation → TAHAWY component accrual / Association TAHAWY / TAHAWY surplus | These records carry allocation FKs and guards match allocation/order/currency/rule/component amount or Association pool limits. TAHAWY values are decimal text and have dedicated exact conservation controls. | Their TAHAWY quantity is exact, but the originating sale's currency release is not represented on the allocation ancestor. Their source currency fields, where present, are only code matches. |
+| Reward source → TAHAWY aggregation claim | Polymorphic source-family triggers verify exact held beneficiary, entitlement amount/currency, and source amount for supported source families; claim/reversal rows are immutable and compensation-linked. | The aggregation book has no source-release field. Source validation checks currency code but does not join through the reward's allocation to compare a source-time definition release. Claim writer currently derives digits at claim time from runtime `Intl`. |
+| FX / Gold → Conversion | FX snapshot and conversion are immutable; conversion trigger matches source/target codes to FX pair. Gold conversions preserve exact source/target quote snapshot ancestry and pair/effective-instant checks. | FX snapshot has no source/target definition release IDs; conversion digits are stored but not release-bound. Gold price snapshots store currency/digits but no release ID. |
+
+### Schema design implication: inheritance first, denormalization only with a guard
+
+The dependency graph does **not** justify mechanically adding `currency_definition_release_id` to every descendant table. Several descendant records already have a strong immutable `allocation_id` or `rate_snapshot_id` relationship. For those rows, the canonical context can be inherited by joining the authoritative parent, provided that:
+
+1. the parent itself stores the complete immutable `(currency, minor_digits, currency_definition_release_id)` tuple;
+2. child insert/update guards already bind the child to that exact parent identity and currency context (or are extended to do so where the child duplicates currency); and
+3. all read models and aggregate keys use the parent tuple rather than grouping only on the child currency code.
+
+Reserve rows are the clearest case: they have no currency column, but their allocation FK provides a direct parent. Adding duplicate currency/release columns there would increase consistency burden without adding provenance. Conversely, roots that establish a new valuation context need explicit persisted provenance: product price context, order commercial snapshot, allocation snapshot if retained as the sale's immutable financial root, FX source/target legs, and gold quote snapshot. The polymorphic TAHAWY claim book needs an explicit source release snapshot or an equally strong immutable source reference plus trigger proof, because its generic source columns do not provide a conventional single FK.
+
+### Migration ordering and compatibility constraints
+
+- `tests/schema.test.ts` applies numbered migration filenames in deterministic lexical order and explicitly records duplicate numeric prefixes (0116, 0117, 0118, 0119, 0122, 0123). New migrations must use a unique filename and must not rename historical migrations; migration dependencies must be verified against lexical application order, not numeric prefix alone.
+- Existing `INSERT OR REPLACE` hardening (0164–0168) covers core financial, TAHAWY and FX ledgers. Any new immutable registry/release table and any newly protected source identity need equivalent no-replace/no-delete/no-update review, not just a primary key and FK.
+- Existing currency checks are mostly code-shape or code-equality checks. A release-aware design must preserve all current amount, attribution, pool-conservation, append-only, idempotency and fail-closed payout/settlement triggers while strengthening source-context comparison.
+- Legacy rows must remain explicitly unknown. A migration cannot populate a release ID merely because an order's current product, code shape, or today's runtime says EGP/2.
+
+### Focused acceptance matrix before any migration is proposed
+
+1. A product price change or release suspension after order creation cannot change the order's pinned tuple; a newly created order copies the current approved product tuple atomically with its price/stock check.
+2. Commission allocation insertion must match the order's full tuple, and updates to either side cannot rewrite the historical tuple.
+3. Association, referral, component-accrual and surplus rows must inherit through allocation and reject a mismatched duplicated tuple; reserve rows must resolve context only through allocation.
+4. TAHAWY claim creation must derive source digits and release from the actual source entitlement's allocation, not `Intl`; reversal and idempotent replay must preserve and compare the same release.
+5. FX conversion must bind both source and target release IDs to the immutable FX snapshot; gold conversion must preserve each quote's own release.
+6. Historical pre-registry rows remain unknown and readable, but cannot enter new precision-dependent conversions/claims by silently acquiring the current release.
+7. Clean-install and populated historical migration-tail tests must preserve all existing ledger rows and prove every new FK/trigger under the repository's actual lexical migration order.
+
+**Scope:** schema/migration/test-source inspection and documentation only. No migration, runtime code, writer, test, product/order/financial row, policy, FX evidence, settlement, payout, deployment or merge changed. No local Bun or hosted D1 execution is claimed.
