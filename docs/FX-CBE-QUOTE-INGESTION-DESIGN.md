@@ -279,3 +279,14 @@ The remaining bounded limitations are narrower:
 - The reporting endpoint still does not invoke the source allowlist/freshness helpers, so database timestamp validity is not equivalent to reporting-policy eligibility.
 
 The next step is to test the exact accepted/rejected timestamp forms against SQLite and compare them with the application parser before proposing any schema change. No runtime or migration change was made by this correction.
+
+
+## 17. SQLite timestamp-guard regression coverage — 2026-11-10
+
+The existing `tests/currency-conversion-idempotency-sqlite.test.ts` includes direct database regression cases for:
+- FX snapshots with malformed effective timestamps and capture earlier than effective time;
+- gold snapshots with capture earlier than effective time and malformed timestamps;
+- gold timestamps with four fractional digits, rejected by the millisecond-precision trigger;
+- gold source/target effective timestamps that do not represent the same instant.
+
+The reviewed test file does not show a corresponding four-fractional-digit rejection case for FX snapshots. This is a test-coverage observation, not proof that a production writer currently accepts or emits such values. Since no production FX snapshot ingestion writer was established in the bounded source review, defer any FX precision migration until the canonical timestamp grammar and ingestion contract are approved. Existing tests were inspected, not executed locally in this session.
