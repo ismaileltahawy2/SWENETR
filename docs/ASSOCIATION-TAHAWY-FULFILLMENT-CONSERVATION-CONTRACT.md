@@ -226,7 +226,7 @@ Both the handler's initial idempotency lookup and its post-insert-failure readba
 
 Because the same append-only table stores both `claim` and `reversal` rows and the idempotency key is unique across the table, a caller who supplies an existing reversal row's key with matching account/route/source identity can receive a `repeated: true` claim-shaped response for that reversal row. This does not move money or issue units, but it misstates the recorded event and weakens API replay semantics. The post-failure recovery lookup has the same ambiguity.
 
-**Narrow remediation for a future approved code change:** constrain both lookups to `entry_kind='claim'`; include and assert the entry kind in readback; add handler-level tests for replay against an exact claim, replay against a reversal key, conflicting key, and commit-then-lost-ack. A reversal-key collision must fail closed, not return claim success. Preserve the unique key and append-only ledger constraints.
+**Narrow remediation applied:** commit `8dddcbd6f27b88d4c3c5c787a2b4db0f1ba80e6e` constrains both idempotency lookups (initial lookup and post-insert-failure readback) to `entry_kind='claim'`. Commit `c566253e97aaee1ba9959861120b06429c734e3f` adds a source-level regression assertion that both lookups are claim-scoped and that an unfiltered lookup is absent. A reversal-key collision therefore cannot be returned as claim replay success; it falls through to the insert conflict path and fails closed. The added assertion is static source coverage, not a server-handler integration test. Claim replay, reversal-key collision, conflicting key, and commit-then-lost-ack still require executable handler-level tests. Preserve the unique key and append-only ledger constraints.
 
 ### Verification boundary
 
