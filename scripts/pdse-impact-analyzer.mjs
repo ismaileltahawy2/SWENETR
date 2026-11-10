@@ -461,6 +461,7 @@ export function buildImpactPlan(manifest) {
   }));
   const sensitiveActions = unique(manifest.sensitive_actions ?? []).sort();
   const unresolvedChangeDependencies = [...manifest.dependencies].sort();
+  const changeDependenciesBlocked = unresolvedChangeDependencies.length > 0;
   const contracts = manifest.contracts ?? [];
   const unresolvedContracts = contracts.filter((contract) => contract.state !== "frozen");
   const contractsMissing = contracts.length === 0;
@@ -520,16 +521,31 @@ export function buildImpactPlan(manifest) {
     impacted_domains: [...manifest.domains].sort(),
     unresolved_change_dependencies: unresolvedChangeDependencies,
     workstream_count: nodes.size,
+    scheduling_status: terminalApproval
+      ? "blocked_terminal_approval"
+      : changeDependenciesBlocked
+        ? "blocked_unresolved_change_dependencies"
+        : "planning_only",
     work_package_batches: terminalApproval
       ? []
-      : buildWorkPackageLayers(manifest.work_packages ?? []),
+      : buildWorkPackageLayers(manifest.work_packages ?? []).map((batch) => ({
+        ...batch,
+        work_packages: batch.work_packages.map((workPackage) => ({
+          ...workPackage,
+          execution_status: changeDependenciesBlocked
+            ? "blocked_until_change_dependencies_resolved"
+            : "planning_only",
+        })),
+      })),
     parallel_batches: batches.map((batch) => ({
       ...batch,
       workstreams: batch.workstreams.map((workstream) => ({
         ...workstream,
-        execution_status: contractGate.blocked_implementation_workstreams.includes(workstream.id)
-          ? "blocked_until_contract_freeze"
-          : "planning_only",
+        execution_status: changeDependenciesBlocked
+          ? "blocked_until_change_dependencies_resolved"
+          : contractGate.blocked_implementation_workstreams.includes(workstream.id)
+            ? "blocked_until_contract_freeze"
+            : "planning_only",
       })),
     })),
     contract_gate: contractGate,
