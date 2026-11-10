@@ -225,3 +225,16 @@ A final database-boundary pass compared migrations 0018, 0019, 0052, 0168, and 0
 - The D1 binding is exposed to server-side Worker code. This repository's SQLite schema cannot itself express a provider-specific database principal or prove that every future privileged writer uses an authenticated ingestion path. This audit did not inspect external Cloudflare account IAM or deployed database access grants.
 
 **Security disposition:** the two settlement-purpose SQL bypasses are guarded at insert time (direct FX by 0052, gold-reference by 0169), but quote-origin trust remains an upstream gap. Do not treat schema immutability, allowlist membership, timestamps, a populated source label, or CI success as provider authentication. Any future ingestion writer must be the only reviewed production write path, bind source identity to authenticated response evidence, and be protected by server-side authorization; all other quote creation paths must remain unavailable or explicitly test-only.
+
+
+## 13. Source allowlist and freshness helpers: enforcement versus wiring — 2026-11-10
+
+A focused read of `fx-source-registry.ts`, `fx-quote-freshness.ts`, `fx-trusted-conversion-evidence.ts`, `fx-conversion-evidence.ts`, and their focused tests establishes:
+
+- `isApprovedFxSource` receives a `ReadonlySet<string>` from its caller. It validates exact membership and fails closed for malformed registries; it does not load configuration, identify a provider, or authenticate a response.
+- `selectFxConversionMethodFromTrustedEvidence` also receives that set as an argument. The wrapper filters direct/gold/cross-rate quote labels, then delegates to freshness/effective-time/priority selection. It does not own or retrieve a server-side registry.
+- The tests instantiate synthetic in-memory sets (for example, `provider-a`, `gold-a`, and `cross-a`) and caller-created quote objects. They prove predicate behavior and malformed-input rejection, not that a production endpoint loads a protected allowlist or receives authentic provider evidence.
+- Freshness checks validate timestamp syntax, age, and permitted future skew. A caller-provided `source` string and `asOf` timestamp remain claims until bound to an authenticated provider response by an ingestion boundary.
+- The pure priority selector only chooses among boolean availability flags. It is not a source of truth for conversion rates, provider trust, or financial authorization.
+
+**Disposition:** treat these modules as reusable validation primitives, not an active production trust boundary. No production configuration loader or authenticated provider-ingestion caller was established by this focused review. A complete repository-wide caller enumeration remains open; do not claim these helpers are wired into production until every caller and its configuration origin are traced. The allowlist must be loaded inside trusted server code and must never be accepted from a request or caller-controlled object.
