@@ -228,6 +228,13 @@ describe("PDSE read-only impact analyzer", () => {
           acceptance: ["Wait for the blocked package"],
         },
         {
+          package_id: "DOC-TRANSITIVE-DEPENDENT",
+          domain: "documentation",
+          depends_on: ["DOC-DEPENDENT"],
+          state: "ready",
+          acceptance: ["Wait for the full prerequisite chain"],
+        },
+        {
           package_id: "DOC-SUPERSEDED",
           domain: "documentation",
           depends_on: [],
@@ -254,10 +261,11 @@ describe("PDSE read-only impact analyzer", () => {
     const statuses = Object.fromEntries(packages.map((item) => [item.id, item.execution_status]));
     expect(statuses["DOC-BLOCKED"]).toBe("blocked_declared_package_state");
     expect(statuses["DOC-DEPENDENT"]).toBe("blocked_by_package_dependency");
+    expect(statuses["DOC-TRANSITIVE-DEPENDENT"]).toBe("blocked_by_package_dependency");
     expect(statuses["DOC-SUPERSEDED"]).toBe("blocked_terminal_package_state");
     expect(statuses["DOC-REJECTED"]).toBe("blocked_terminal_package_state");
     expect(statuses["DOC-INDEPENDENT"]).toBe("planning_only");
-    expect(plan.human_gates.some((gate) => gate.includes("DOC-BLOCKED") && gate.includes("DOC-DEPENDENT"))).toBe(true);
+    expect(plan.human_gates.some((gate) => gate.includes("DOC-BLOCKED") && gate.includes("DOC-DEPENDENT") && gate.includes("DOC-TRANSITIVE-DEPENDENT"))).toBe(true);
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
   });
