@@ -410,14 +410,29 @@ export function buildImpactPlan(manifest) {
   const contracts = manifest.contracts ?? [];
   const unresolvedContracts = contracts.filter((contract) => contract.state !== "frozen");
   const contractsMissing = contracts.length === 0;
+  const surfaceContractApplies = nodes.has("UI");
+  const surfaceContractUnresolved = surfaceContractApplies && SURFACE_CONTRACT.status !== "frozen";
+  const unresolvedContractRecords = [
+    ...unresolvedContracts.map(({ contract_id, version, state }) => ({ contract_id, version, state })),
+    ...(surfaceContractUnresolved ? [{
+      contract_id: SURFACE_CONTRACT.contract_id,
+      version: SURFACE_CONTRACT.version,
+      state: SURFACE_CONTRACT.status,
+    }] : []),
+  ];
+  const blockedImplementationWorkstreams = new Set();
+  if (contractsMissing || unresolvedContracts.length > 0) {
+    for (const id of ["DB", "BE", "UI", "EXT"]) {
+      if (nodes.has(id)) blockedImplementationWorkstreams.add(id);
+    }
+  }
+  if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
   const contractGate = {
-    status: contractsMissing ? "missing" : unresolvedContracts.length > 0 ? "not_frozen" : "frozen",
-    contract_count: contracts.length,
-    unresolved_contracts: unresolvedContracts.map(({ contract_id, version, state }) => ({ contract_id, version, state })),
+    status: contractsMissing ? "missing" : unresolvedContractRecords.length > 0 ? "not_frozen" : "frozen",
+    contract_count: contracts.length + (surfaceContractApplies ? 1 : 0),
+    unresolved_contracts: unresolvedContractRecords,
     implementation_authorized: false,
-    blocked_implementation_workstreams: contractsMissing || unresolvedContracts.length > 0
-      ? ["DB", "BE", "UI", "EXT"].filter((id) => nodes.has(id))
-      : [],
+    blocked_implementation_workstreams: [...blockedImplementationWorkstreams].sort(),
     note: "The analyzer is advisory and never authorizes execution; implementation still requires separate review and approval.",
   };
   const approvalRequired = manifest.approval.status !== "owner_approved";
@@ -428,9 +443,10 @@ export function buildImpactPlan(manifest) {
     humanGates.push(`Change dependencies must be resolved and accepted before scheduling: ${unresolvedChangeDependencies.join(", ")}.`);
   }
   if (contractsMissing) {
-    humanGates.push("No versioned contracts are declared; implementation workstreams remain blocked until their required contracts are recorded and frozen.");
-  } else if (unresolvedContracts.length > 0) {
-    humanGates.push(`Contracts must be frozen before dependent implementation workstreams proceed: ${unresolvedContracts.map((contract) => `${contract.contract_id}@${contract.version} (${contract.state})`).join(", ")}.`);
+    humanGates.push("No change-specific versioned contracts are declared; dependent implementation workstreams remain blocked.");
+  }
+  if (unresolvedContracts.length > 0 || surfaceContractUnresolved) {
+    humanGates.push(`Contracts must be frozen before dependent implementation workstreams proceed: ${unresolvedContractRecords.map((contract) => `${contract.contract_id}@${contract.version} (${contract.state})`).join(", ")}.`);
   }
   if (manifest.risk_tier === "R3" || manifest.risk_tier === "R4") {
     humanGates.push(`Risk tier ${manifest.risk_tier} requires explicit human authorization and independent review.`);
