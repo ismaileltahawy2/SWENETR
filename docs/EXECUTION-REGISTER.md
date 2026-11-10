@@ -6946,3 +6946,7 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 
 
 - [x] Cross-checked migrations 0153 and 0155: the database guards reject customer Tree entitlements/non-merchant path kinds and require horizontal beneficiaries to equal route source merchants, excluding terminal receivers.
+
+
+- [x] Recomputed the two-hop fixture from `distributeTransactionReferralPool`: a 5-unit horizontal pool over A/B yields 2 each plus a 1-unit remainder; C is not a beneficiary and the role-evidence set has three rows.
+- [x] Reconciled the customer-only vertical edge: no merchant ancestry reward is produced; the 5-unit vertical pool remains in `no_referral_attribution` Budget Surplus. These are source-derived expected values, not executed test results.
