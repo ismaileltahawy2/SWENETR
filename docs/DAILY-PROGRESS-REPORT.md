@@ -900,3 +900,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Reconfirmed migration 0157 blocks new Association TAHAWY reversal transitions until paired minor-unit and TAHAWY reconciliation controls exist. Migration 0158 restores complete seller/eligibility context guards for both Association projections. Migration 0159 uses text-digit arithmetic to enforce the exact TAHAWY Association pool cap without SQLite 64-bit/REAL arithmetic.
 - The referral-reserve prototype correctly scopes itself to the referral bucket and uses the migration 0123 interpretation: consumed amount includes all reclassification rows, pending is a subset, and remaining capacity is gross minus total reclassified amount. It is not a production reserve writer.
 - P0-A remains open: full structured migration, caller, read-model, component/export, fixture, and populated-database reconciliation is not complete. No production financial schema/writer, ledger/source state, payout, reserve release, registry activation, deployment, merge, or money movement changed in this checkpoint.
+
+
+## 2026-11-10 — PDSE architecture adoption checkpoint
+
+- **Decision:** Owner approved the Parallel Development & Synchronization Engine.
+- **Branch:** docs/parallel-development-engine-20261110 (isolated from the active PR stack).
+- **Recorded artifacts:** ADR-001, staged execution plan, JSON Schema change manifest, and owner-approved change manifest.
+- **Repository baseline observed:** PR #72 is open/Draft/unmerged; PR #71 is open/Draft/unmerged and explicitly marked superseded by PR #72. No PR was merged or retargeted.
+- **CI:** Not yet verified for the new documentation branch/HEAD. Do not infer a passing result from earlier PR checks.
+- **Completion:** PDSE architecture documentation is recorded; runtime and automation are not implemented. Project-wide completion remains **Baseline pending audit**; this work does not justify changing the whole-project percentage.
+- **Next:** Finish branch/PR inventory and build the evidence-linked domain/source/consumer dependency map. No financial/runtime write, migration, payout, merge, or deployment occurred in this checkpoint.
