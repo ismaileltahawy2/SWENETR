@@ -34,6 +34,10 @@ const migration0156 = readFileSync(
   join(migrationDirectory, "0156_fail_closed_terminal_source_transitions.sql"),
   "utf8",
 );
+const migration0160 = readFileSync(
+  join(migrationDirectory, "0160_fail_closed_referral_tree_terminal_transitions.sql"),
+  "utf8",
+);
 const migration0053 = readFileSync(
   join(migrationDirectory, "0053_payout_status_fail_closed.sql"),
   "utf8",
@@ -263,6 +267,7 @@ beforeEach(() => {
   db.exec(migration0119);
   db.exec(migration0152);
   db.exec(migration0156);
+  db.exec(migration0160);
   db.exec(migration0053);
   db.exec(migration0058);
 });
@@ -672,7 +677,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     ).get()).toEqual({ count: 1 });
   });
 
-  test("an exact compensating reversal permits the matching Referral source terminal transition", () => {
+  test("0160 keeps Referral Tree terminal transition fail-closed even after exact 0079 claim compensation", () => {
     insertClaim({ id: "claim-referral-terminal" });
     db.query(`
       INSERT INTO tahawy_aggregation_book_entries (
@@ -688,10 +693,15 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
       )
     `).run();
 
-    db.query("UPDATE referral_tree_rewards SET status='reversed' WHERE id='referral-held'").run();
+    // The 0079 claim-compensation prerequisite is satisfied, but later 0160
+    // independently blocks terminal transitions until reviewed source-family
+    // compensation controls exist. A claim reversal is not sufficient authority.
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status='reversed' WHERE id='referral-held'",
+    ).run()).toThrow(/before reviewed compensation controls exist/);
     expect(db.query(
       "SELECT status FROM referral_tree_rewards WHERE id='referral-held'",
-    ).get()).toEqual({ status: "reversed" });
+    ).get()).toEqual({ status: "held" });
   });
 
   test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
