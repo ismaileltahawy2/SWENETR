@@ -6402,5 +6402,6 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Explicitly distinguished no-REPLACE identity protection from full append-only guarantees and hosted D1 behavior; unmapped settlement tables remain unverified pending table-by-table constraints/triggers audit.
 - [ ] Complete per-table UNIQUE/FK/UPDATE/DELETE/no-REPLACE mapping for every referral settlement writer and proposed reversal source/destination table.
 
-- [x] Inventoried the referral settlement writer's 12-table source/evidence/destination/readback footprint; distinguished the six tables covered by 0164/0165 no-REPLACE guards from five tables whose replacement/immutability protection is not yet verified (the remaining source tables are separately guarded).
-- [ ] Inspect primary/unique/FK constraints, UPDATE/DELETE immutability triggers and replay/readback for the five unverified settlement tables before making any append-only guarantee.
+- [x] Completed exact classification of the referral settlement writer footprint: 0161–0163 protect the four underlying path/route/settlement/reclassification tables against REPLACE; `commission_referral_reserve_balances` is a derived view, not a writable table. Corrected the preliminary five-object gap rather than leaving a false unresolved finding.
+- [x] Verified path-contribution and route-participant FK/UNIQUE identities plus UPDATE/DELETE immutability triggers in migrations 0148/0150; verified no-REPLACE triggers in 0161/0162; verified settlement/reclassification no-REPLACE in 0163.
+- [ ] Run the targeted SQLite/Bun writer tests and inspect exact-head CI; hosted D1 multi-isolate concurrency remains a separate proof requirement.
