@@ -91,3 +91,15 @@ This closes the destination-choice policy question only. The technical schema, s
 A test/source expectation mismatch was found in `tests/partial-ledger-reversal.test.ts`: when prior reversals equal the original amount and a new positive candidate is supplied, the validator correctly rejects the candidate at the cumulative-cap check with `Cumulative reversals cannot exceed the original earning`. The test incorrectly expected the earlier-history error `already exceed`, which applies only when the prior history itself is already over the original amount.
 
 The assertion was corrected to expect the cumulative-cap error. No validator behavior or financial writer changed. This is a test correction; exact-head CI remains the verification gate. The validator still does not authenticate currency release membership, resolve authoritative source rows, authorize an actor, or persist compensation.
+
+## 9. Association TAHAWY forward-projection evidence gap — 2026-11-10
+
+The fulfillment writer inserts Association minor-unit rewards, Association TAHAWY rewards, and any confirmed TAHAWY floor remainder in the same D1 batch. However, the inspected fulfillment recovery/readback predicate verifies minor-unit Association conservation and the four component-accrual snapshots; it does not verify exact conservation of `association_reward_tahawy` plus `budget_surplus_tahawy_entries` against `association_share_tahawy`.
+
+The database enforces an aggregate **upper cap** for Association TAHAWY rewards plus Association TAHAWY surplus (migrations 0078/0118), not an exact-equality invariant. Eligibility races can intentionally leave value held in the parent component accrual, but the precise residual needs an explicit representation and readback equation before it can be treated as a fully materialized beneficiary distribution. This is an evidence gap, not proof of loss or a claim that the batch is non-atomic.
+
+Migration 0167 adds no-REPLACE identity guards for Association memberships and canonical product identities; it protects eligibility evidence against replacement, not monetary reversals.
+
+Required contract: `sum(beneficiary TAHAWY awards) + confirmed fractional remainder + explicitly retained held/unassigned TAHAWY = immutable association_share_tahawy`. Keep this equation distinct from the minor-unit pool equation. Define a typed residual/hold representation, exact beneficiary-set expectations, and recovery/readback checks for no eligible merchants, zero floor share, eligibility races, duplicate replay and lost acknowledgement.
+
+**Disposition:** read-only finding, no runtime or migration change. This gap must be closed before declaring the Association TAHAWY projection fully reconciled or designing a paired partial reversal against it.
