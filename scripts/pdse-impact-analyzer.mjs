@@ -103,12 +103,16 @@ function sha256(value) {
 function computeEvidenceHashes(manifest, surfaceImpacts) {
   const manifestHash = sha256(JSON.stringify(canonicalize(manifest)));
   const contractHash = sha256(SURFACE_CONTRACT_BYTES);
-  const sourceFiles = [...new Set(surfaceImpacts.screens.map((screen) => screen.path))]
+  const referencedPaths = [
+    ...surfaceImpacts.screens.map((screen) => screen.path),
+    ...surfaceImpacts.journeys.flatMap((journey) => SURFACE_CONTRACT.journey_sources?.[journey.id] ?? []),
+  ];
+  const sourceFiles = [...new Set(referencedPaths)]
     .sort()
     .map((relativePath) => {
       const absolutePath = resolve(REPOSITORY_ROOT, relativePath);
       if (!absolutePath.startsWith(`${REPOSITORY_ROOT}/`)) {
-        throw new Error(`Surface source path escapes repository root: ${relativePath}`);
+        throw new Error(`Impact source path escapes repository root: ${relativePath}`);
       }
       return {
         path: relativePath,
