@@ -6085,3 +6085,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the distinction between timestamp parseability/precision, provider authenticity, currency-definition provenance, and settlement authorization in `docs/FX_EVIDENCE_TRUST_BOUNDARY.md`.
 - [ ] Exact-head CircleCI must pass. Local Bun execution was not available/claimed; hosted D1 behavior remains unproven by this SQLite schema test.
 - Scope: test and documentation only. No production migration, runtime FX writer, provider ingestion, quote, conversion, currency registry, financial record, settlement, payout, deployment, or merge changed.
+
+
+### FX reporting snapshot provenance admission audit — 2026-11-10
+
+- [x] Traced `createOrderReportingConversion`: authenticated merchant ownership + fulfilled-order scope, source amount/currency derived from order, requested immutable snapshot loaded by ID, source-currency match checked, arithmetic uses runtime currency minor-digit metadata, and persistence is reporting-only.
+- [x] Confirmed the handler does not require authenticated provider evidence or a versioned currency-definition release for the selected snapshot; the snapshot ID and free-text `rate_source` are not proof of provenance.
+- [x] Reviewed application source/migration inventory for production FX/gold snapshot ingestion writers; no provider fetch/parser/production insert writer was found. CBE ingestion remains a proposal, not an active ingestion path.
+- [x] Recorded the distinction between reporting row integrity, provider authenticity, currency-definition provenance, and settlement authorization in `docs/FX_EVIDENCE_TRUST_BOUNDARY.md` and `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md`.
+- [ ] Keep valuation provenance-unverified and settlement disabled until an approved authenticated ingestion/evidence writer, currency-definition release binding, handler-side evidence admission, and isolated D1/Worker tests are in place.
+- Scope: static application/migration/doc audit and documentation only. No FX row, conversion, rate, provider config, secret, runtime handler, migration, currency registry, financial state, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
