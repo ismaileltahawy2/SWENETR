@@ -5830,3 +5830,14 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - Scope: defensive SQL guard and regression test only. No production quote ingestion, API writer, settlement, payout, wallet transfer, TAHAWY conversion, registry activation, or deployment was added.
 - Verification: CircleCI was successful on the preceding head 3845f340...; the new migration/test commit chain still requires a fresh CircleCI result. Local Bun execution was not available in this source-edit session.
 - PR #72 remains Draft/open/unmerged. No merge authorized.
+
+
+### Direct FX / gold quote snapshot writer audit — 2026-11-10
+
+- [x] Re-read the complete `src/lib/api/commerce.functions.ts` entrypoint and the direct-FX writer, source allowlist, freshness/trusted-evidence helpers, gold-reference arithmetic helper, TAHAWY FX arithmetic helper, and migrations 0018/0019/0052/0168/0169 on the current PR branch.
+- [x] Confirmed the existing API path consumes an already-persisted `exchange_rate_snapshots` row for an authenticated order's reporting conversion, then writes only a `currency_conversions` row with purpose `reporting`. The writer reloads and validates the immutable rate snapshot, exact arithmetic, idempotency identity, and persisted readback. It does not ingest provider quotes.
+- [x] Confirmed the inspected FX allowlist/freshness/evidence modules are validation and selection helpers, not provider transport/authentication or snapshot writers. Gold-reference and TAHAWY FX modules are arithmetic helpers; no quote-snapshot creation writer was found in the inspected production API/module path.
+- [x] Confirmed migration 0018/0019 snapshot immutability and pair/timestamp checks, 0052/0169 settlement fail-closed guards, and 0168 no-REPLACE identity guards protect database integrity but do not authenticate the origin of a quote.
+- [x] Recorded the bounded audit, including its scope limitation, in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
+- [ ] Keep production quote ingestion blocked until the approved source/legal-use model, server-authenticated provider transport, source/evidence relation, exact parser/normalization, atomic snapshot+evidence writer, idempotent first-primary readback, currency-definition release tuple, and explicit owner activation are separately reviewed and implemented.
+- Scope: documentation-only audit. No quote snapshot, ingestion endpoint/job, API writer, migration, currency release, FX/gold settlement, TAHAWY conversion, payout, reserve release, production migration, deployment, or merge changed. No local Bun execution is claimed.
