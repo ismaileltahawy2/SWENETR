@@ -97,3 +97,9 @@ The migration chain independently encodes the same boundary:
 - `migrations/0155_transaction_referral_excludes_terminal_executor.sql` requires the snapshot's horizontal beneficiary cohort to equal distinct route source/original merchants and excludes receiver-only terminal merchants.
 
 These guards reinforce that changing production semantics to satisfy the stale Worker assertions would conflict with the current migration contract as well as the resolver, planner and focused tests.
+
+### Exact two-hop fixture arithmetic
+
+The current helper `distributeTransactionReferralPool` floors the equal share and retains indivisible units as undistributed surplus; it does not distribute the remainder to the first beneficiary. For the combined fixture's 5-minor-unit horizontal pool and the only two eligible sources A and B, the current expected result is therefore A=2, B=2, and transaction-referral remainder=1. C receives zero. The route-role evidence has three rows: A/source on hop 1, B/receiver on hop 1, and B/source on hop 2.
+
+Because the combined fixture's only vertical attribution edge points to the order's customer account, the merchant-only vertical cohort is empty: merchant D receives zero Tree reward/path rows, and the 5-unit vertical pool is classified as `no_referral_attribution` Budget Surplus. The two distinct surplus reasons are therefore the 5-unit vertical no-attribution amount and the 1-unit horizontal remainder. This is derived from the current source helper/planner and fixture route shape; it has not been runtime-tested in this audit.
