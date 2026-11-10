@@ -7070,3 +7070,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Kept analyzer output hard-false for execution and writes; no event bus, agent dispatch, UI code generation or runtime synchronization was implemented.
 - **Artifact:** `docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md`.
 - **Evidence boundary:** design contract only; no UI/source/schema/analyzer/test/financial changes, no test execution, no merge or deployment.
+
+
+### Addendum — one-sided UI impact mapping detection
+
+- [x] Found and corrected the analyzer's one-sided mapping blind spot: a domain with screens but no journeys, or journeys but no screens, is no longer silently treated as fully mapped.
+- [x] Added separate sorted outputs for missing surface and missing journey mappings, plus proposed mapping-gap review tasks; no missing screen/journey is inferred.
+- [x] Preserved stable terminal-manifest output fields and hard-false execution/write flags.
+- [x] Added a regression test for `data_schema`, `api_contracts` and `ux_journeys` mapping gaps.
+- [ ] Await exact-head CircleCI and test execution before claiming the regression verified.
+- **Implementation commits:** analyzer mapping correction `f3f58b693ff37bde6b39385ae2672ce07c52fb67`; test `219028b7f13a6c15035b4f9314e93890525c6f82`; terminal output-shape correction `988faade7ce6657248d2c451dd152631eb04a27d`.
+- **Evidence boundary:** source and test committed; no local test run, no financial/UI runtime behavior, no migration, no merge or deployment.
