@@ -6076,3 +6076,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded that the fulfillment path holds the combined referral-tree + transaction-referral minor-unit share in reserve pending attribution, while the later settlement writer creates reward destinations; neither currently adds precision provenance.
 - [ ] Keep legacy records precision-release-unverified. Do not backfill EGP/2, use current `Intl` metadata as historical evidence, or introduce a registry migration until the complete writer inventory, authoritative data source/release policy, legacy compatibility, and owner activation gates are satisfied.
 - Scope: static source/migration audit and documentation only. No schema, runtime writer, test, financial row, reserve, reward, surplus, payout, conversion, deployment, or merge changed. No local Bun or hosted D1 test claimed.
+
+
+### FX snapshot millisecond timestamp guard regression — 2026-11-10
+
+- [x] Rechecked migration 0021 timestamp chronology validation and migration 0170's millisecond-precision guard for both FX snapshot effective and captured timestamps.
+- [x] Added a complete-migration-chain SQLite schema regression: accepts valid three-digit fractional timestamps and rejects four-digit precision independently for effective_at and captured_at.
+- [x] Recorded the distinction between timestamp parseability/precision, provider authenticity, currency-definition provenance, and settlement authorization in `docs/FX_EVIDENCE_TRUST_BOUNDARY.md`.
+- [ ] Exact-head CircleCI must pass. Local Bun execution was not available/claimed; hosted D1 behavior remains unproven by this SQLite schema test.
+- Scope: test and documentation only. No production migration, runtime FX writer, provider ingestion, quote, conversion, currency registry, financial record, settlement, payout, deployment, or merge changed.
