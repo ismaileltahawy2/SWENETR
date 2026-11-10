@@ -7206,3 +7206,9 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - **Artifact:** `docs/PDSE-MANIFEST-CONSUMER-INVENTORY-20261111.md`.
 - **Commit:** `652d626a2022a20f38afce61a92e6f46dcdf1293`.
 - **Verification boundary:** repository-tree and source inspection/documentation only; no tests executed; no manifest/schema/analyzer/runtime/financial/migration/UI/CI source changed.
+
+
+- [x] Added a concrete current-manifest proof: `PDSE-CHANGE-MANIFEST@1.0.0` is the sole draft contract, while the analyzer applies its global state to DB/BE/UI/EXT; freezing it would not prove those consumer contracts exist.
+- [x] Explicitly recorded that the existing manifest contract must not be frozen merely to clear the gate.
+- **Follow-up proposal commit:** `f7449c59f6c3003866a6910ec476a2a241bb8b63`.
+- **Verification boundary:** source-derived design clarification only; no contract state, manifest, schema, analyzer, test, runtime, financial, migration, or release behavior changed.
