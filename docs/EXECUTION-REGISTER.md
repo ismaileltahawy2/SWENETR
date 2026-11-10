@@ -5971,3 +5971,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Clarified that `commission_component_accruals` is the source allocation snapshot, not a second destination liability; its `held` status cannot close the destination conservation equation.
 - [ ] Keep Association TAHAWY claims/payout/reclassification disabled for affected/unverified paths until the coordinated cohort, source precision, held-liability, pairing, atomic writer, and replay/lost-ack conservation contract is implemented and independently verified.
 - Scope: exact-source static audit and documentation only. No runtime/test/schema/migration changes, no financial state changes, no claim, payout, release, surplus reclassification, deployment, or merge. No local Bun execution claimed.
+
+
+### Association TAHAWY migration guard and test-coverage cross-check — 2026-11-10
+
+- [x] Re-read migration 0158: it validates each inserted Association projection against current fulfilled-order/allocation/currency/membership/product/canonical-identity/rule context; it does not freeze an allocation-scoped eligible cohort or guarantee a row for every expected member.
+- [x] Re-read migration 0159: its arbitrary-precision decimal guard rejects reward-plus-surplus totals above the immutable Association TAHAWY source pool. It is an upper-bound constraint, not exact destination equality, and has no held-liability term.
+- [x] Re-read `tests/association-tahawy-pool-guard.test.ts`: coverage includes eligibility threshold, exact/over cap, duplicate beneficiary, zero reward rejection, canonical amount, immutability, and values beyond JS safe integers. It does not execute the production fulfillment writer or cover q=0, a suppressed conditional reward INSERT, the suppressed-remainder outcome, or the final TAHAWY destination conservation/readback equation.
+- [x] Confirmed migration 0157 blocks a new TAHAWY Association reversal transition pending paired controls; it does not close the forward fulfillment distribution gap.
+- [ ] Preserve these independent database guards. Add writer-level q=0/race/replay/lost-ack tests only as part of the coordinated frozen-cohort + dedicated held-liability + exact-conservation implementation, not as isolated tests against a nonexistent destination schema.
+- Scope: migration and test source audit/documentation only. No code, tests, schema, migrations, or financial state changed; no claims, payout, release, reclassification, deployment, or merge. No local Bun execution claimed.
