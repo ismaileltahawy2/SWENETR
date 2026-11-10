@@ -1,0 +1,100 @@
+# SWENETR Parallel Development & Synchronization Engine — Execution Plan
+
+**ADR:** ADR-PARALLEL-DEVELOPMENT-SYNCHRONIZATION-ENGINE.md  
+**Approval:** Owner-approved, 2026-11-10  
+**Current state:** Stage 0 — repository baseline and dependency inventory, IN PROGRESS  
+**Execution mode:** documentation and read-only analysis first; no autonomous production writes.
+
+## Objectives
+
+Convert a single approved change into synchronized, traceable work across architecture, finance, backend, design, UX, tests, security, and documentation while preserving dependency order and human approval boundaries.
+
+## Workstream topology
+
+| ID | Workstream | Inputs | Outputs | Parallel rule |
+|---|---|---|---|---|
+| GOV | Governance & decision registry | Owner request, prior decisions | Decision record, effective date, supersession | First; gates all |
+| ARC | Architecture & domain contracts | GOV, current source/schema | ADRs, domain model, API/schema/event contracts | Sequential until contract freeze |
+| FIN | Finance & accounting | ARC, approved financial policies | Ledger/source contracts, invariants, reconciliation requirements | Restricted; owner approval for policy/write changes |
+| BE | Backend & persistence | Frozen ARC/FIN contracts | Services, migrations, writers, read models | Parallel only after contracts and ownership boundaries freeze |
+| DSN | Design system & visual design | Frozen domain/UI contract | Tokens, components, responsive states | Parallel after UI contract |
+| UX | User journeys & interaction | Frozen role/state contract | Journey maps, screen states, copy requirements | Parallel after role/state contract |
+| QA | Test engineering | Contracts + impact graph | Unit/contract/migration/integration/security/E2E matrix | Can draft in parallel; execution depends on code/environment |
+| SEC | Security & assurance | Threat model, permissions, data flows | Threat model, abuse cases, independent review | Early analysis; approval gates before release |
+| DOC | Documentation & reporting | All work packages/evidence | Updated master plan, execution register, changelog | Parallel, reconciled at integration gate |
+| INT | Integration & release gate | All package evidence | Drift report, acceptance decision, release recommendation | Final sequential gate |
+
+## Initial domain dependency inventory (bounded, not exhaustive)
+
+| Domain | Depends on | Can proceed in parallel now? | Known constraints / evidence |
+|---|---|---|---|
+| Owner decisions & historical policy | None | Yes, as registry work | Existing architecture governance requires record-first, implementation-second |
+| Currency precision / definition provenance | Owner-approved evidence authority + canonical source contract | No runtime parallelization | Existing financial audits identify missing immutable source-time definition propagation |
+| Product → order → allocation financial snapshot | Currency contract + commerce source model | Contract review only | Do not implement a product-only or descendant-only partial migration |
+| Referral settlement / reversal | Source-family, actor, role, provenance, idempotency contracts | No production writer parallelization | PR #72 remains Draft; current reversal evidence is not production writer proof |
+| Association paired projections | Paired source/projection invariants | No | Keep paired controls and historical compatibility |
+| Transaction referral multi-row ledger | Reserve/reward/route/role evidence | No | Cannot use generic single-row reversal assumptions |
+| UI design and screen inventory | Stable role/state/API mock contracts | Yes, as read-only inventory/design | UI must reflect actual finance/eligibility states, not invent them |
+| UX journeys | Role/state contracts | Yes, as mapping | Error/hold/review/empty/loading states must be included |
+| Contract/test inventory | Existing schema/API and risk domains | Yes, as inventory | Test presence is not proof of complete end-to-end acceptance |
+| CI/integration gate | Repository workflow definitions and branch policy | Read-only audit now | Never equate CI success with production readiness |
+
+## Change lifecycle
+
+1. **Intake:** assign a unique change ID; preserve source wording, owner approval, date, and scope.
+2. **Normalize:** split the change into atomic requirements and explicit non-goals.
+3. **Impact analysis:** map affected domains, code paths, schema, APIs/events, read models, screens, journeys, tests, docs, security and release gates.
+4. **Dependency planning:** create a directed acyclic graph; identify cycles, shared-file conflicts, contract owners, and sequential gates.
+5. **Contract freeze:** version API/schema/event/UI mocks and record compatibility policy.
+6. **Work package generation:** produce bounded tasks with inputs, outputs, dependencies, acceptance criteria, risk tier, and target branch.
+7. **Parallel execution:** schedule only tasks whose dependencies are complete and contracts frozen. Isolate branches and prevent concurrent edits to the same authoritative file.
+8. **Synchronization:** compare outputs to contract versions; detect drift, missing consumers, duplicate work, and unresolved conflicts.
+9. **Verification:** run only environment-supported checks and attach exact commit/test/run evidence.
+10. **Integration gate:** independent review, acceptance decision, execution-register update, and owner authorization where required.
+
+## Work package state model
+
+PROPOSED → OWNER-APPROVED → READY → IN PROGRESS → CODED → TESTED → REVIEWED → ACCEPTED
+
+Additional states: BLOCKED, SUPERSEDED, REJECTED. A blocked task retains the highest independently evidenced state; a green CI check does not make it production-verified.
+
+## Risk tiers and permissions
+
+- **R0 — Documentation/planning:** may draft after owner approval; no runtime side effect.
+- **R1 — Isolated UI/tests/mocks:** may be prepared inside frozen contracts; no financial/auth behavior changes.
+- **R2 — API/schema/backend implementation:** requires architecture review; database migrations and auth/authorization changes require explicit owner approval before implementation.
+- **R3 — Financial/legal/security-sensitive:** commission policy, attribution/eligibility, ledgers, reversals, reserves, currency activation, settlement, payout, legal terms, production data/secrets/access. Always fail closed and require direct owner approval plus independent review.
+- **R4 — Release actions:** merge protected PR, deploy, publish, change DNS/access, production migration. Require separate explicit owner authorization at the time of action.
+
+## Initial implementation backlog
+
+| ID | Priority | Deliverable | State | Exit evidence |
+|---|---|---|---|---|
+| PDSE-001 | P0 | Reconcile active branch/PR/CI baseline and branch relationships | IN PROGRESS | Exact refs, heads, statuses, overlap and supersession map |
+| PDSE-002 | P0 | Reconcile governance docs and authoritative ordering | IN PROGRESS | Master plan + execution register + architecture governance pointers aligned |
+| PDSE-003 | P0 | Build domain/source/consumer inventory | NOT STARTED | Evidence-linked schema → writer → ledger → read model → UI/API/test matrix |
+| PDSE-004 | P0 | Build dependency DAG and conflict/ownership map | NOT STARTED | Acyclic graph, owners, serial gates, parallel-ready set |
+| PDSE-005 | P0 | Define and validate change manifest schema | IN PROGRESS | JSON Schema + valid/invalid fixtures |
+| PDSE-006 | P1 | Deterministic read-only impact analyzer | NOT STARTED | Repeatable dry-run report against sample changes |
+| PDSE-007 | P1 | Work-package planner and contract version checks | NOT STARTED | Tasks include dependencies and pinned contract versions |
+| PDSE-008 | P1 | Dry-run branch/task orchestration | NOT STARTED | No branch mutation without explicit run authorization; conflict-safe plan |
+| PDSE-009 | P1 | UI/UX synchronization adapter | NOT STARTED | Domain changes map to affected screens and journeys |
+| PDSE-010 | P1 | Test impact engine and evidence aggregator | NOT STARTED | Required checks derived from risk and changed domains |
+| PDSE-011 | P1 | Integration gate and owner approval enforcement | NOT STARTED | Sensitive actions blocked; audit trail retained |
+| PDSE-012 | P2 | Limited automation rollout | NOT STARTED | Security review, emergency stop, budget guard, audit and opt-in |
+
+## First vertical slice
+
+Implement no autonomous runtime yet. First prove the workflow on one non-financial, documentation/UI-only sample change:
+
+- Input: an approved copy/label change to one non-sensitive screen.
+- Analyzer: identify owning route, translation keys, UI states, accessibility/RTL checks, docs and tests.
+- Planner: generate independent documentation, design/UX and test tasks.
+- Executor: dry-run only; no production branch or deployment writes.
+- Gate: report missing contract/evidence and deterministic task graph.
+
+Only after this slice works should the team consider a second slice that includes backend contracts.
+
+## Stop conditions
+
+Stop or block progression if the active branch/head is unknown; a dependency cycle exists; contracts are mutable or ambiguous; a task overlaps an unresolved migration; owner approval is absent; tests cannot run in the supported environment; budget/provider access is unclear; or an independent reviewer is unavailable for a sensitive change.
