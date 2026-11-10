@@ -71,3 +71,16 @@ The previously listed child-table no-REPLACE inventory gap has now been narrowed
 Together with 0122, 0143 and 0163, the inspected migration chain includes explicit no-REPLACE guards for all six row families compared by the writer's exact readback: reclassifications, Tree rewards, Tree path contributions, Transaction Referral rewards, route-role rows and referral Budget Surplus, as well as settlement header and audit identities.
 
 The earlier bounded-gap bullet claiming that this audit had not established child-table no-REPLACE coverage is superseded by this addendum. The remaining evidence gaps are TAHAWY destination reconciliation, hosted D1 verification and a populated beneficiary/path/route-role lost-ack integration fixture. This is migration-source inspection, not proof that every trigger has been executed in a test.
+
+### Addendum — migration guard existence versus explicit test coverage
+
+A focused scan of the referral/route migration tests shows that guard existence and guard execution coverage are not identical:
+
+- Migration 0161 Tree path no-REPLACE is explicitly exercised in `tests/referral-tree-path-contributions-migration.test.ts` with `PRAGMA recursive_triggers=OFF`.
+- Migration 0163 settlement-header and reserve-reclassification no-REPLACE is explicitly exercised in that same test file.
+- Migration 0164 Tree reward and settlement-audit no-REPLACE are explicitly exercised in that test file; allocation/reserve/Budget Surplus no-REPLACE are exercised in `tests/budget-surplus-ledger.test.ts`.
+- Migration 0166 referral ancestry and stockout source evidence no-REPLACE is explicitly exercised in `tests/stockout-referral-routes-migration.test.ts`.
+- I found no explicit `INSERT OR REPLACE` / `recursive_triggers=OFF` test for migration 0162's `transaction_referral_reward_route_participants` guard in the inspected route-role, attribution-SQLite, or writer-SQLite test files.
+- I found no explicit such test for migration 0164's `transaction_referral_rewards` no-REPLACE guard in the inspected referral-settlement migration, writer-SQLite, or route-role tests.
+
+Thus, the production migration guards exist for both missing cases, and exact readback would detect a replaced/missing row on subsequent reconciliation, but the guard-specific regression tests for these two child ledgers were not found in the bounded test inventory. Add focused migration tests that disable recursive triggers and attempt replacement by primary key and by each protected alternate identity; assert the original rows remain byte-for-byte unchanged and foreign-key checks remain clean. No production changes are indicated by this finding.
