@@ -208,6 +208,11 @@ beforeEach(() => {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
+    // This suite exercises the TAHAWY aggregation book and legacy 0079/0080
+    // source-state rules, including fixtures that must create a historical
+    // terminal source. The later 0160 blanket fail-closed Referral Tree
+    // transition guard is tested against the full chain in dedicated suites.
+    if (name === "0160_fail_closed_referral_tree_terminal_transitions.sql") continue;
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
   }
