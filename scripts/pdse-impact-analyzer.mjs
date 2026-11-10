@@ -400,10 +400,14 @@ export function buildImpactPlan(manifest) {
     workstreams: ids.map((id) => nodes.get(id)),
   }));
   const sensitiveActions = unique(manifest.sensitive_actions ?? []).sort();
+  const unresolvedChangeDependencies = [...manifest.dependencies].sort();
   const approvalRequired = manifest.approval.status !== "owner_approved";
   const humanGates = [];
   if (approvalRequired) humanGates.push("Owner approval is not recorded for this change.");
   if (terminalApproval) humanGates.push(`Manifest status is ${manifest.approval.status}; no work packages are generated.`);
+  if (unresolvedChangeDependencies.length > 0) {
+    humanGates.push(`Change dependencies must be resolved and accepted before scheduling: ${unresolvedChangeDependencies.join(", ")}.`);
+  }
   if (manifest.risk_tier === "R3" || manifest.risk_tier === "R4") {
     humanGates.push(`Risk tier ${manifest.risk_tier} requires explicit human authorization and independent review.`);
   }
@@ -420,6 +424,7 @@ export function buildImpactPlan(manifest) {
     risk_tier: manifest.risk_tier,
     approval_status: manifest.approval.status,
     impacted_domains: [...manifest.domains].sort(),
+    unresolved_change_dependencies: unresolvedChangeDependencies,
     workstream_count: nodes.size,
     parallel_batches: batches,
     surface_impacts: deriveSurfaceImpacts(manifest, terminalApproval),
