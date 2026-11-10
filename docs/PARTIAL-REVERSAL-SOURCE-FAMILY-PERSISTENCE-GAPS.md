@@ -925,3 +925,26 @@ Migration `0168_fx_and_owner_policy_ledgers_no_replace.sql` adds source-specific
 Migration-chain tests now attempt FX and gold snapshot/conversion replacement, owner setting replacement/deletion, and owner audit ID/idempotency replacement while `recursive_triggers=OFF`. The currency-conversion test isolates the 0168 guard from migration 0022's separate duplicate-request guard. The owner-policy test isolates the audit identity guard from the independent stale-state validator. Tests are authored and await exact-head CI; no local Bun execution is claimed.
 
 The canonical-product creation writer's `INSERT OR IGNORE` compatibility adjustment is separate and remains covered by the 0167 regression. No FX conversion, policy setting change, settlement conversion, payout, hosted migration, deployment, merge, or money movement occurred.
+
+
+## Transaction Referral and shared referral-reserve reversal boundary — 2026-11-10
+
+A focused pass across migrations 0130–0163, the route-role materializers, the forward settlement writer, and the disposable reserve prototype establishes the following source-family boundaries:
+
+1. **Transaction Referral amount granularity is aggregate, not per hop.** `transaction_referral_rewards` stores one amount per allocation/beneficiary. The route participant ledger stores source/receiver role evidence, exact hop identity, order snapshot, chain, and fulfillment evidence, but no monetary amount. The final executing merchant is excluded from horizontal beneficiary rows by 0155; role evidence still preserves the complete route. No amount may be inferred or divided across hops.
+2. **The reward is immutable evidence, not a reversible balance.** Migrations 0130–0132 require reserve reclassification for relevant amount changes and make allocation/order/currency attribution immutable. Migration 0140 protects reward identity. Migration 0150 reinstalls immutable-facts, no-delete, payout-disabled, component-cap, and allocation-consistency controls after the nullable-target table rebuild. Migration 0164/0162 no-replace guards protect aggregate reward and route participant identities against SQLite replacement paths.
+3. **First terminal transitions are deliberately blocked.** Migration 0156 rejects direct terminal inserts and every new Transaction Referral transition to `cancelled` or `reversed`. This is unconditional for Transaction Referral; it is not the claim-scoped 0079 Referral Tree rule. Existing historical terminal rows remain readable. No reviewed source-family reversal writer was found in the inspected commerce API/settlement modules.
+4. **The shared reserve itself is also fail-closed.** Migration 0029 blocks a first `commission_reserves.status='reversed'` transition, and 0040 prevents reopening an already reversed reserve. Reclassification rows and settlement headers are append-only/no-replace (0163); they are not compensating destinations and cannot be edited to simulate reversal.
+5. **The partial-reversal SQL test is explicitly a disposable prototype.** Its separate `reserve_sources` / `reserve_partial_reversals` schema demonstrates a possible cumulative cap against unconsumed minor units and immutable source context. It is not the production commission-reserve schema, is not wired to D1, does not record actor approval or destination disposition, and does not authorize changing production reserve status.
+
+### Required contract before Transaction Referral reversal
+
+- Keep the operation aggregate-only unless the owner separately approves a monetary per-hop attribution policy. Route-role evidence must remain non-financial.
+- Define whether the reversal target is the aggregate reward, an unconsumed reserve remainder, or both; do not conflate them. The reserve has already been reclassified in the forward settlement path, so a reward reversal cannot silently recreate reserve capacity.
+- Require a source-scoped decision record binding allocation, order, aggregate reward, beneficiary, original amount/currency/precision release, rule version, route snapshot, and exact cumulative amount.
+- Reconcile all previous compensation against the immutable aggregate amount; cap the new amount by the remaining unreversed amount and reject cross-source/currency/precision reuse.
+- Preserve the full route evidence and horizontal beneficiary cohort unchanged. Any vertical referral or alternate beneficiary consequence requires its own source-family rule.
+- Execute request/approval/compensation/destination/source disposition atomically with exact readback and lost-ack replay. Do not use the merchant settlement writer's forward batch as a reversal implementation.
+- Keep 0156 and 0029 fail-closed until the complete authorization, conservation, and audit contract is implemented and separately approved.
+
+**Disposition:** source-family audit and documentation only. No production schema, writer, financial state, payout, reserve status, settlement, or compensation was changed. The prototype is not production implementation evidence.
