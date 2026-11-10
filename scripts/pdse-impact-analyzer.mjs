@@ -395,7 +395,8 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
   }
   const surfaceIds = new Set();
   const journeyIds = new Set();
-  const unmappedDomains = [];
+  const unmappedSurfaceDomains = [];
+  const unmappedJourneyDomains = [];
   const scopeText = (manifest.scope?.in_scope ?? []).join("\n");
   for (const domain of manifest.domains) {
     const mappedSurfaces = [...(DOMAIN_TO_SURFACES[domain] ?? [])];
@@ -407,15 +408,41 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
     const mappedJourneys = DOMAIN_TO_JOURNEYS[domain] ?? [];
     for (const id of mappedSurfaces) surfaceIds.add(id);
     for (const id of mappedJourneys) journeyIds.add(id);
-    if (mappedSurfaces.length === 0 && mappedJourneys.length === 0) {
-      unmappedDomains.push(domain);
+
+    // A one-sided mapping is an explicit contract gap. Do not invent the missing
+    // screen or journey, and do not flag domains unrelated to user-facing surfaces.
+    if (mappedSurfaces.length > 0 && mappedJourneys.length === 0) {
+      unmappedJourneyDomains.push(domain);
+    } else if (mappedSurfaces.length === 0 && mappedJourneys.length > 0) {
+      unmappedSurfaceDomains.push(domain);
     }
   }
+  const unmappedDomains = unique([...unmappedSurfaceDomains, ...unmappedJourneyDomains]).sort();
   const screens = [...surfaceIds].sort().map((id) => ({ id, ...UI_SURFACES[id] }));
   const journeys = [...journeyIds].sort().map((id) => ({
     id,
     required_review_checks: JOURNEY_REVIEW_CHECKS[id] ?? [],
   }));
+  const mappingGapTasks = [
+    ...unmappedSurfaceDomains.map((domain) => ({
+      task_id: `MAP-SURFACE-${domain.toUpperCase()}`,
+      workstream: "UI",
+      task_type: "mapping_gap_review",
+      target: domain,
+      roles: [],
+      acceptance: ["Review source evidence and either add an explicit affected-surface mapping or document why no surface applies."],
+      state: "proposed",
+    })),
+    ...unmappedJourneyDomains.map((domain) => ({
+      task_id: `MAP-JOURNEY-${domain.toUpperCase()}`,
+      workstream: "UX",
+      task_type: "mapping_gap_review",
+      target: domain,
+      roles: [],
+      acceptance: ["Review source evidence and either add an explicit affected-journey mapping or document why no journey applies."],
+      state: "proposed",
+    })),
+  ];
   const reviewTasks = [
     ...screens.map((screen) => ({
       task_id: `UI-REVIEW-${screen.id.toUpperCase()}`,
@@ -435,6 +462,7 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
       acceptance: journey.required_review_checks,
       state: "proposed",
     })),
+    ...mappingGapTasks,
   ].sort((a, b) => (a.task_id < b.task_id ? -1 : a.task_id > b.task_id ? 1 : 0));
 
   return {
@@ -445,7 +473,9 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
     screens,
     journeys,
     review_tasks: reviewTasks,
-    unmapped_domains: unmappedDomains.sort(),
+    unmapped_domains: unmappedDomains,
+    unmapped_surface_domains: unmappedSurfaceDomains.sort(),
+    unmapped_journey_domains: unmappedJourneyDomains.sort(),
     blocked_domains: [],
     default_review_checks: SURFACE_CONTRACT.default_review_checks,
     implementation_authorized: false,
