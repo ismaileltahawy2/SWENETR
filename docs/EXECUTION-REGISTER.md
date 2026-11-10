@@ -6724,3 +6724,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Confirmed the aggregation-choice API accepts Association and referral-tree TAHAWY sources, but not a transaction-referral TAHAWY source.
 - [ ] Owner/product contract required for transaction-referral TAHAWY beneficiary cohort, terminal-executor rule, unearned/held remainder, reversal pairing and aggregation claim. Do not infer parity with minor-unit horizontal rewards.
 - **Boundary:** inventory and documentation only. No synthetic entitlement, ledger, balance, claim, payout, conversion, migration, UI, merge or deployment created.
+
+
+## 2026-11-10 — TAHAWY aggregation API/UI boundary
+
+- [x] Verified account-scoped read-only status endpoint, first-primary session use, currency-context separation and exact integer summaries.
+- [x] Verified the endpoint hard-disables the provisional threshold, SWENETR issuance, live-currency settlement and market trading.
+- [x] Verified source claims are held/fulfilled/account-owned and the direct-live-currency choice is rejected without recording a cash choice or transfer.
+- [x] Recorded that transaction-referral TAHAWY is outside the aggregation source enum and the inspected home/merchant dashboard surfaces do not establish the user-facing aggregation journey.
+- [ ] P0-A immutable currency-definition provenance, approved denomination, transaction-referral TAHAWY contract and shared UI contract remain prerequisites.
+- **Boundary:** source inspection and documentation only; no UI, API, schema, migration, entitlement, claim, payout, issuance, conversion, merge or deployment changed.
