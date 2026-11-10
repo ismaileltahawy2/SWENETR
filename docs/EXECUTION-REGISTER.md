@@ -6375,3 +6375,7 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Updated the PDSE financial lineage matrix with exact blob SHAs and this correction; referral writer presence does not prove payout, Association, project-share or full reversal completeness.
 - [ ] Continue per-family reconciliation/reversal and currency-release governance; no historical precision backfill.
 - **Boundary:** documentation correction only; no production financial behavior changed.
+
+- [x] Reconciled reversal readiness with the already owner-approved 2026-11-09 authorization policy: requester/approver/executor/auditor policy gate is closed; technical implementation gate remains open.
+- [x] Recorded the approved destination for a reduced held referral reserve: segregated owner-controlled referral settlement/exception liability ledger, not Budget Surplus, project revenue, reward or spendable balance.
+- [x] Removed the need for a repeat owner decision on roles or reserve-reduction destination; technical source-family contracts and independent verification remain required.
