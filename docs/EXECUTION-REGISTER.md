@@ -6298,3 +6298,9 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added `schemas/pdse-ui-surface-contract.json` v1.0.0 and wired it into the analyzer as the versioned source for screen/role/route and UX-journey impact rules.
 - [x] Tests now verify every mapped route/style path exists in the repository, every domain mapping resolves to a declared screen/journey, and the analyzer remains review-only.
 - [x] Exact latest UI-surface contract test commit `5e9d2a7596fb4ab72045975e4f1656d6b3f09d82` passed CircleCI verify.
+
+
+- [x] Analyzer now emits explicit proposed `UI-REVIEW-*` and `UX-REVIEW-*` work packages for mapped screens and journeys, with route targets, roles, and acceptance checks from the versioned surface contract.
+- [x] Rejected/superseded manifests now suppress both architecture workstream batches and all UI/UX review tasks; regression tests assert the blocked state.
+- [x] Exact latest analyzer commit `80ff18f96265f522e791005ee332a180eceb7caa` passed CircleCI verify.
+- **Scope boundary:** generated review tasks are advisory only. The analyzer does not create design files, modify React routes, change CSS/tokens, or execute work packages.
