@@ -210,3 +210,18 @@ A direct search of `tests/commission-reserve-terminal-states.test.ts` found no a
 `tests/commission-reserve-terminal-states.test.ts` now includes a migration-chain regression for the 0160 Referral Tree terminal-transition guard. It asserts that the named trigger exists, seeds a held reward, attempts `cancelled` and `reversed` separately, and verifies all selected source columns remain unchanged after each rejected update. The fixture bypasses only the legacy allocation's tree-component cap during row seeding and restores those cap triggers before testing terminal transitions.
 
 **Evidence level:** test source committed; runtime execution and exact-head CI result pending. Do not describe this regression as passing until CI confirms it.
+
+## Full migration-tail claim fixture reconciled with migration 0160 — 2026-11-10
+
+A source-level inconsistency was found in `tests/migration-historical-backfill.test.ts`: its populated Referral Tree fixture applied the complete migration tail (including 0160) but still expected an exact TAHAWY claim reversal to permit the underlying Referral Tree source to transition to `cancelled`. That expectation predates the later fail-closed 0160 guard.
+
+The fixture is now aligned with the effective full-chain contract:
+- It asserts the 0160 trigger is installed.
+- An unreviewed terminal transition is rejected while the claim remains uncompensated.
+- The exact claim-scoped TAHAWY reversal is still inserted and its immutable source amount/currency/digits facts are still asserted.
+- Even after that exact TAHAWY claim compensation, the underlying Referral Tree reward remains `held`; 0160 continues to block its first terminal transition until a separate reviewed production compensation writer and authorization/readback controls exist.
+- The test no longer treats TAHAWY claim compensation as reversal of the underlying commission source.
+
+This preserves the distinction between reversing the user's TAHAWY aggregation choice and reversing the underlying Referral Tree earning. The test-only partial-compensation bridge remains separate and does not override 0160.
+
+**Verification:** source/test edit readback only. Bun was not run in this pass. The next exact-head CircleCI result must establish whether the full test suite accepts the corrected fixture. No production migration, runtime writer, API, financial row, status, claim, payout or money movement changed.
