@@ -5807,15 +5807,6 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [ ] Complete the Association cohort schema and held-liability accounting classification review, then build migration-backed writer/replay/lost-ack tests before enabling any Association TAHAWY claim path.
 - Scope: documentation/static trace only. No runtime code, schema, migration, financial state, entitlement, payout, hosted D1 migration, deployment, or merge changed.
 
-## FX writer trust-boundary review — 2026-11-10
-
-- Rechecked PR #72 exact head `024ec92fc60419231dbf2d82b4d1e49b3e8f9569`: CircleCI `ci/circleci: verify` reports **success** for this exact SHA. PR #72 remains Draft/open/unmerged.
-- Bounded source inspection traced the active server reporting-conversion path through runtime `Intl` precision lookup into `persistCurrencyConversion`. The writer is reporting/comparison-only, rejects settlement, validates rate-pair arithmetic and exact retries, and performs conflict readback. It still has no immutable currency-definition release identity, so its precision evidence is not historically version-pinned.
-- Gold-reference and TAHAWY FX modules inspected here are pure arithmetic helpers with caller-supplied precision/rate inputs. The gold helper's non-empty source strings do not authenticate quote origin; the exact TAHAWY helper returns a fractional remainder that must be durably carried. No active server caller was established in the inspected `commerce.functions.ts` import/path; repository-wide caller enumeration remains open.
-- Added the bounded evidence and next-step gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
-- Scope: static source inspection and documentation only. No tests run, no runtime/schema/migration/financial behavior changed, no registry activation, settlement, payout, reserve release, deployment, or merge.
-
-
 ## Append-only financial ledger REPLACE-test matrix audit — 2026-11-10
 
 - Cross-checked migrations 0161–0168 against their focused SQLite test files. The migration tail defines 36 `BEFORE INSERT` no-replace guards across referral path/route evidence, referral settlement/reclassification, commission allocation/reserve/reward ledgers, TAHAWY accrual/surplus/aggregation books, stockout evidence, Association eligibility evidence, FX/gold conversion records, and owner-policy audit records.
