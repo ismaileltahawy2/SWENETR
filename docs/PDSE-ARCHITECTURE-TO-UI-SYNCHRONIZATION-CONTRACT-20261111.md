@@ -153,3 +153,8 @@ The analyzer now:
 A regression test was added for the one-sided cases across `data_schema`, `api_contracts` and `ux_journeys`, while confirming unrelated documentation-only domains do not become false UI gaps.
 
 **Implementation status:** analyzer and test source changes are committed on the PDSE documentation branch. The new test is authored but not yet executed; exact-head CircleCI must provide verification. This is impact-planning logic only, not UI generation or execution authorization.
+
+
+### Follow-up — fully unmapped required domains
+
+A second edge case was found while reviewing the one-sided mapping correction: a required UI/UX domain could have neither a declared surface nor a declared journey and still produce no gap because the previous logic only classified one-sided results. The analyzer now uses explicit required-mapping domain sets. A UI change whose scope names no known route produces a surface-mapping review task; documentation-only and other intentionally non-UI domains do not become false positives. A regression test covers this distinction. Test execution remains pending.
