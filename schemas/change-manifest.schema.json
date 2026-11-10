@@ -196,13 +196,30 @@
             "type": "string"
           },
           "domain": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "governance",
+              "architecture",
+              "finance",
+              "commerce_backend",
+              "data_schema",
+              "api_contracts",
+              "design_system",
+              "ui",
+              "ux_journeys",
+              "security",
+              "testing",
+              "integrations",
+              "documentation",
+              "release"
+            ]
           },
           "depends_on": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "uniqueItems": true
           },
           "state": {
             "enum": [
