@@ -65,3 +65,18 @@ The owner Budget Surplus read and project-share policy metadata handlers current
 This is not evidence of an authorization bypass: both owner handlers still compare the authenticated actor ID against the configured owner ID through `canReadBudgetSurplus`, and the project-share writer has explicit confirmation, idempotency, rate limiting, audit and readback. It is a session-consistency/revocation-freshness gap that should be resolved before relying on the owner policy endpoint as a high-assurance control plane.
 
 **Required follow-up:** use one first-primary database session for owner session resolution, owner identity verification, idempotency/audit/policy reads and the policy metadata batch/readback; add a regression test asserting that ordering. This is a future gated implementation item, not changed in this documentation/test-only pass.
+
+## 8. Migration guard coverage — exact table scope
+
+A direct read of migrations 0157, 0158, 0164 and 0165 narrows what can safely be claimed about the database controls:
+
+- **0157** installs one fail-closed `BEFORE UPDATE OF status` trigger on `association_reward_tahawy`. It rejects the first transition to `reversed` unless paired minor-unit and TAHAWY reconciliation controls exist. It does not implement those controls.
+- **0158** installs insert-time Association context guards for `association_pool_rewards` and `association_reward_tahawy`, checking fulfilled order/allocation/currency, active membership, seller exclusion, matching owned active product and verified canonical identity. These are eligibility/context checks, not reversal controls.
+- **0164** installs no-REPLACE identity guards for exactly these nine tables: `commission_allocations`, `association_pool_rewards`, `commission_reserves`, `budget_surplus_entries`, `association_reward_tahawy`, `tahawy_aggregation_book_entries`, `commission_referral_settlement_audit_events`, `referral_tree_rewards`, and `transaction_referral_rewards`.
+- **0165** adds no-REPLACE identity guards for exactly `commission_component_accruals` and `budget_surplus_tahawy_entries`.
+
+The correct statement is therefore **11 specifically guarded no-REPLACE tables**, not blanket protection for every financial or settlement table. This count is only the scope of migrations 0164/0165; other tables may have separate constraints/triggers, and their protection must be audited independently before claiming append-only or replacement resistance.
+
+The repository's migration-history reconciliation records 174 numbered migration files at PR #72 head `e7168abd3dbaf31fc835d72bf26492814c2fa8f6`, with lexical application in the schema harness. It explicitly does not claim a hosted D1 migration run. Do not infer D1 parity or live trigger behavior from this source inspection.
+
+**Next audit item:** enumerate every table written by the referral settlement writer and every source/destination table in reversal proposals; map each to its actual UNIQUE/FK/UPDATE/DELETE/no-REPLACE protections and migration/test evidence. Unmapped tables remain unverified, not automatically unsafe.
