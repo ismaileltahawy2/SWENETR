@@ -5905,7 +5905,7 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 
 - [x] Inspected the existing SQLite regression tests for FX/gold snapshot timestamp guards.
 - [x] Confirmed malformed FX timestamps and capture-before-effective cases are covered; gold malformed/order/four-fractional-digit and same-effective-instant cases are covered.
-- [ ] Decide whether FX snapshots need the same explicit millisecond ceiling as gold only after the canonical ingestion timestamp contract is approved; current test file has no equivalent FX four-fractional-digit rejection case.
+- [x] Resolved the identified FX/gold precision asymmetry with migration 0170 and matching FX SQLite regression cases; this closes the database precision parity gap without claiming provider authentication or quote-ingestion approval.
 - Existing test source was inspected, not executed locally. Documentation-only change; no runtime/schema modification.
 
 
@@ -5922,7 +5922,7 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Added migration 0170 to reject FX effective/captured timestamps with more than millisecond precision, matching the SQLite date-comparison precision used by migration 0021.
 - [x] Added SQLite regression cases for excessive fractional precision in both FX timestamp fields.
 - [x] Documented that this protects timestamp ordering only; it does not authenticate providers or establish freshness policy.
-- [ ] Diagnose the CircleCI failure reported for commit `d95683b2c4638863c00d2873840910b122c8a341`; the job page/logs were not accessible through the available inspection route, so the failing step is not yet identified. No local Bun execution is claimed.
+- [ ] Diagnose the CircleCI failure last confirmed on commit `ff28cfc4f48498c83c9ba5ae5467bc643697cfdb`; CircleCI reports `ci/circleci: verify = failure`, but the job logs are not accessible through the available inspection route, so the failing step remains unidentified. No local Bun execution is claimed.
 - Scope: additive fail-closed snapshot timestamp validation. No existing snapshot rewrite, quote ingestion, source approval, settlement, payout, TAHAWY movement, deployment, or merge.
 
 
