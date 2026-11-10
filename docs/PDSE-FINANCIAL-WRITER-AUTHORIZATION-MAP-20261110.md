@@ -80,3 +80,18 @@ The correct statement is therefore **11 specifically guarded no-REPLACE tables**
 The repository's migration-history reconciliation records 174 numbered migration files at PR #72 head `e7168abd3dbaf31fc835d72bf26492814c2fa8f6`, with lexical application in the schema harness. It explicitly does not claim a hosted D1 migration run. Do not infer D1 parity or live trigger behavior from this source inspection.
 
 **Next audit item:** enumerate every table written by the referral settlement writer and every source/destination table in reversal proposals; map each to its actual UNIQUE/FK/UPDATE/DELETE/no-REPLACE protections and migration/test evidence. Unmapped tables remain unverified, not automatically unsafe.
+
+## 9. Referral settlement writer table footprint
+
+Static SQL-token inventory of `src/lib/commerce/referral-settlement-writer.ts` identifies the following tables in its source reads, destination writes, idempotency checks and readback paths:
+
+- Source/evidence reads: `commission_allocations`, `orders`, `commission_reserves`.
+- Settlement and reserve accounting: `commission_referral_settlements`, `commission_reserve_reclassifications`, `commission_referral_reserve_balances`.
+- Beneficiary projections: `referral_tree_rewards`, `referral_tree_reward_path_contributions`, `transaction_referral_rewards`, `transaction_referral_reward_route_participants`.
+- Surplus and audit: `budget_surplus_entries`, `commission_referral_settlement_audit_events`.
+
+Of these, migrations 0164/0165 explicitly include no-REPLACE guards for `commission_allocations`, `commission_reserves`, `referral_tree_rewards`, `transaction_referral_rewards`, `budget_surplus_entries` and `commission_referral_settlement_audit_events`. They do **not** include no-REPLACE guards for `commission_referral_settlements`, `commission_reserve_reclassifications`, `commission_referral_reserve_balances`, `referral_tree_reward_path_contributions` or `transaction_referral_reward_route_participants`.
+
+This is a bounded statement about 0164/0165 only. It is not a finding that the five remaining tables are unprotected: their primary/unique keys, foreign keys, other immutability triggers and writer-level replay/readback must be inspected individually. Until then mark their replacement/immutability coverage **not yet verified**.
+
+The settlement writer does use stable allocation-derived identity, atomic D1 batch construction and exact readback across its destination set. That writer-level behavior is distinct from database-level REPLACE resistance and does not alone establish live multi-isolate serialization.
