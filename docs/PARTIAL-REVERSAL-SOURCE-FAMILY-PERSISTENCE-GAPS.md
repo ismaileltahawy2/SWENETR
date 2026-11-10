@@ -948,3 +948,17 @@ A focused pass across migrations 0130–0163, the route-role materializers, the 
 - Keep 0156 and 0029 fail-closed until the complete authorization, conservation, and audit contract is implemented and separately approved.
 
 **Disposition:** source-family audit and documentation only. No production schema, writer, financial state, payout, reserve status, settlement, or compensation was changed. The prototype is not production implementation evidence.
+
+
+## Fixed TAHAWY component accrual and TAHAWY Budget Surplus — 2026-11-10
+
+The exact-TAHAWY component book is a distinct source family from both minor-unit commission reserves and the TAHAWY aggregation claim book:
+
+- Migration 0068 creates one immutable accrual per allocation/component, bound to the allocation's exact order, currency, split-rule version, and snapshotted TAHAWY amount. Its four component keys are project, referral_tree, transaction_referral, and association.
+- The same migration creates a separate immutable `budget_surplus_tahawy_entries` ledger with its own allocation/component/reason identity. It is not the minor-unit `budget_surplus_entries` ledger and must not be netted against it or treated as a reserve.
+- Migration 0091 blocks component accruals from entering eligible/payable/paid states. Migration 0156 blocks direct reversed insertion and first transition to reversed. Migrations 0164/0165 protect financial identity from SQLite REPLACE; UPDATE/DELETE immutability is already present in 0068.
+- No source-family compensation relation currently links a component accrual to a TAHAWY surplus entry, and no paired writer was identified that can reverse a component accrual while conserving the corresponding allocation snapshot and destination ledger. A generic `tahawy_aggregation_book_entries` reversal is not an accrual reversal: its allowed source families are Association TAHAWY rewards and Referral Tree rewards only.
+
+**Required boundary:** keep accruals held and settlement-disabled; do not create a synthetic claim or reuse the aggregation reversal table. Any future correction must be a separately approved component-scoped compensating fact with exact source accrual identity, original TAHAWY integer amount, currency/rule snapshot, beneficiary/ownership semantics where applicable, destination ledger identity, actor authority, and idempotent atomic readback. Project-share treatment remains under the owner's reserved authority and must not be reallocated by an automated compensation rule.
+
+**Disposition:** migration/source audit only. No accrual, TAHAWY surplus, project share, or other financial record was inserted, reversed, paid, converted, or transferred.
