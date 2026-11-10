@@ -778,3 +778,5 @@ This sequence is subordinate only to an active P0 security/migration/Worker-D1 r
 - **PDSE first tooling slice:** a deterministic read-only impact analyzer and focused tests have been authored on the PDSE draft branch. It produces proposed dependency batches only; it cannot execute tasks or write to GitHub/production. Tests and exact-head CI remain unverified.
 
 - **PDSE contract readiness control:** implementation-consuming workstreams are blocked when required contracts are missing or not frozen. Frozen contracts only make a lane contract-ready; all execution remains review/approval gated and the analyzer is read-only.
+
+- **Design synchronization prerequisite:** the current stylesheet combines Quanta/HF semantic tokens with a separate SWENETR brand-token layer and contains competing font/cascade declarations. See `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`. Do not automate global CSS or typography changes until token/font ownership is explicitly frozen.
