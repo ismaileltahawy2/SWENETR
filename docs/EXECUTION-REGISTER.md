@@ -6262,3 +6262,9 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - The branch's CircleCI configuration runs frozen Bun install, UI contract check, adaptation check, lint, typecheck, selective CircleCI test command, the complete `bun run test` suite, local D1 migration smoke test, and production bundle build. Cloudflare Worker-specific build/transport tests are skipped for this documentation-only branch by the configured branch filter.
 - Therefore the analyzer tests are included in the full test suite and passed as part of this exact-head CircleCI success. This is CI evidence for this commit, not a production deployment or production-readiness claim.
 - Earlier failure observations on prior commits remain historical; no failure cause is inferred. No speculative fix was applied specifically to those failures.
+
+- [x] Added review-only UI/UX impact mapping to the PDSE analyzer: finance → confirmed storefront, merchant and owner monetary screens; security → login and role-gated surfaces; mapped UX journeys emit explicit review checks; unknown route mappings remain unmapped.
+- [x] Added tests for finance/security surface mapping, journey checks, and the no-implementation-authorization boundary.
+- [x] Exact analyzer + surface-mapping commit bf8e304d751a549ac6af506845a33fa8c81e544e passed CircleCI verify. Configured CI includes lint, typecheck, full Bun tests, local D1 migration smoke test and production bundle build.
+- [ ] Full JSON Schema conformance remains open; current runtime validator intentionally checks a bounded subset.
+- [ ] UI implementation, design-token generation and UX flow mutation remain NOT IMPLEMENTED; the synchronizer currently emits review targets only.
