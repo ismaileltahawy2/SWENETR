@@ -126,3 +126,27 @@ Existing focused evidence documents:
 - `docs/CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md` (retry/readback/reversal boundary).
 
 **Status:** source/doc comparison only. No currency registry, schema, writer, migration, conversion, reversal, settlement, payout or UI behavior was changed. Existing historical rows must not be backfilled with assumed EGP/2 or invented release IDs.
+
+## 8. Follow-up correction and exact source evidence — 2026-11-10
+
+A targeted source re-read adds two important precision points and corrects an older progress-note conclusion.
+
+### 8.1 Product and order currency snapshot
+
+- `createProduct` in `src/lib/api/commerce.functions.ts` currently writes literal currency `EGP` and converts the entered major amount using `majorToMinorUnits(data.price, 2)`. Its validator also checks with literal precision `2`. This is an EGP-specific hard-coded product writer, not a general currency-definition registry.
+- `placeOrder` reads the product's `price_minor` and `currency`, then atomically snapshots unit price, total, commission basis and currency into `orders` under the product price/currency compare-and-swap. It does not persist a source-time minor-digit value or immutable currency-definition release ID.
+- `getCurrencyMinorDigits` resolves precision from the current runtime's `Intl.supportedValuesOf('currency')` and `Intl.NumberFormat(...).resolvedOptions()`. It fails closed if runtime metadata is unavailable, but runtime metadata is not an immutable, versioned source-time release and cannot reconstruct a historical product/order definition.
+- Thus the issue is not simply that every path assumes two digits: the product writer is explicitly EGP/2, while conversion paths can resolve precision from current runtime metadata. Neither mechanism supplies a common immutable currency-definition release snapshot across the order and all descendant ledgers.
+
+### 8.2 Referral beneficiary writer — correction to historical note
+
+The older 2026-10-27 daily progress note said no beneficiary-level referral reward writes had been found in the fulfillment API file. That statement was limited to the fulfillment handler and should not be read as a repository-wide absence. The later source branch contains a dedicated `src/lib/commerce/referral-settlement-writer.ts` that constructs and persists `referral_tree_rewards`, path contributions, `transaction_referral_rewards`, route-role evidence, referral Budget Surplus entries and reserve reclassifications in a readback-verified settlement batch. This establishes a dedicated referral settlement writer on the inspected branch. It does not establish that Association, project share or other families use that writer, nor that rewards have been paid out.
+
+### 8.3 Exact evidence references
+
+- `src/lib/api/commerce.functions.ts` — blob `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c`: createProduct literal EGP/2; placeOrder product price/currency snapshot; fulfillment and Association allocation/reconciliation.
+- `src/lib/commerce/currency-minor-units.ts` — blob `42ec5715cf92456f025e692be7e586b21b328f0e`: runtime Intl precision resolution, fail-closed on unavailable metadata.
+- `src/lib/commerce/referral-settlement-writer.ts` — blob `c0f0619fb769d4cd849be2f91f6f51af2be5a3d7`: dedicated referral beneficiary settlement writer and destination construction.
+- `docs/DAILY-PROGRESS-REPORT.md` — blob `acb214d7c08806599f9161ae5958b55bf38f4154`: historical limited-scope note requiring the correction above.
+
+**Updated finding:** P0-A requires one approved immutable currency-definition release contract, applied to both the EGP-specific product entry path and runtime-derived conversion paths. The referral beneficiary writer exists; remaining questions are full family coverage, reconciliation/reversal parity and payout authorization.
