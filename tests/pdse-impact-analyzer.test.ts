@@ -144,6 +144,20 @@ describe("PDSE read-only impact analyzer", () => {
     expect(enoughNonWhitespace.some((error) => error.includes("title"))).toBe(false);
   });
 
+  test("rejects whitespace-only approved_by for every approval status, matching the schema pattern", () => {
+    const proposedBlankIdentity = validateChangeManifest({
+      ...baseManifest,
+      approval: { ...baseManifest.approval, status: "proposed", approved_by: "   " },
+    });
+    expect(proposedBlankIdentity.some((error) => error.includes("approval.approved_by"))).toBe(true);
+
+    const proposedNullIdentity = validateChangeManifest({
+      ...baseManifest,
+      approval: { ...baseManifest.approval, status: "proposed", approved_by: null },
+    });
+    expect(proposedNullIdentity.some((error) => error.includes("approval.approved_by"))).toBe(false);
+  });
+
   test("accepts a well-formed owner-approved manifest", () => {
     expect(validateChangeManifest(baseManifest)).toEqual([]);
   });

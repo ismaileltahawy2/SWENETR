@@ -170,9 +170,10 @@ export function validateChangeManifest(manifest) {
     }
     if (manifest.approval.approved_by !== null && typeof manifest.approval.approved_by !== "string") {
       errors.push("approval.approved_by must be a string or null");
+    } else if (typeof manifest.approval.approved_by === "string" && !manifest.approval.approved_by.trim()) {
+      errors.push("approval.approved_by must not be blank when supplied as a string");
     }
-    if (manifest.approval.status === "owner_approved" &&
-        (typeof manifest.approval.approved_by !== "string" || !manifest.approval.approved_by.trim())) {
+    if (manifest.approval.status === "owner_approved" && typeof manifest.approval.approved_by !== "string") {
       errors.push("owner_approved manifests must identify approved_by");
     }
     if (manifest.approval.approved_at !== undefined &&
