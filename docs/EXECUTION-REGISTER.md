@@ -6281,3 +6281,9 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Exercised the complete owner-approved PDSE change manifest through `buildImpactPlan`, asserting deterministic dependency batches, human gates, and both execution/write authorization flags remain false.
 - [x] Exact latest test commit `9472654b0a4cf8aa02957423ae78e54b2f638dc5` passed CircleCI `ci/circleci: verify`.
+
+
+- [x] Expanded the PDSE manifest validator to cover the current schema's required fields, nested object allowlists, ISO date-time values, enums, unique domain/dependency constraints, scope arrays, contract records, work-package records, and sensitive-action values.
+- [x] Added valid and invalid nested-record fixtures plus a test that builds the actual approved manifest's complete dry-run dependency plan.
+- [x] Exact latest analyzer commit `85e5217854db9de1d1e47157fd0587568df383f4` passed CircleCI `ci/circleci: verify`.
+- [ ] Formal generic JSON Schema meta-validation remains a separate assurance improvement; the runtime validator currently mirrors the authored schema's constraints directly.
