@@ -739,9 +739,17 @@ export function buildImpactPlan(manifest) {
 }
 
 function main() {
-  const manifestArg = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+  const args = process.argv.slice(2);
+  const manifestArg = args.find((arg) => !arg.startsWith("--"));
+  const fingerprintFlagIndex = args.indexOf("--expect-fingerprint");
+  const expectedFingerprint = fingerprintFlagIndex >= 0 ? args[fingerprintFlagIndex + 1] : null;
   if (!manifestArg) {
-    process.stderr.write("Usage: node scripts/pdse-impact-analyzer.mjs <change-manifest.json>\n");
+    process.stderr.write("Usage: node scripts/pdse-impact-analyzer.mjs <change-manifest.json> [--expect-fingerprint <sha256>]\n");
+    process.exitCode = 2;
+    return;
+  }
+  if (fingerprintFlagIndex >= 0 && !/^[a-f0-9]{64}$/.test(expectedFingerprint ?? "")) {
+    process.stderr.write("--expect-fingerprint requires a 64-character lowercase SHA-256 value\n");
     process.exitCode = 2;
     return;
   }
@@ -755,7 +763,15 @@ function main() {
     return;
   }
   try {
-    process.stdout.write(`${JSON.stringify(buildImpactPlan(manifest), null, 2)}\n`);
+    const plan = buildImpactPlan(manifest);
+    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    if (expectedFingerprint !== null &&
+        expectedFingerprint !== plan.evidence_hashes.impact_fingerprint) {
+      process.stderr.write(
+        `Stale impact plan: expected ${expectedFingerprint}, current ${plan.evidence_hashes.impact_fingerprint}\n`,
+      );
+      process.exitCode = 3;
+    }
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
