@@ -6319,3 +6319,7 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added explicit contract-freeze gate to PDSE impact analyzer: missing/draft/deprecated contracts block dependent DB/backend/UI/external implementation lanes; workstream output labels blocked vs planning-only.
 - [x] Added regression fixtures for missing, draft and frozen contracts, including explicit assertions that a frozen contract still does not authorize automatic execution.
 - [ ] Await exact-head CircleCI for `75b8ef9ea473ebe3c32bb1fcf39c3cc9b95782c6`; current status PENDING.
+
+- [x] Audited the current global stylesheet and documented the dual Quanta/HF + SWENETR token layers, font cascade conflict, breakpoints, RTL/LTR behavior, and reduced-motion requirements in `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`.
+- [ ] Define and owner-review canonical token/font ownership before any automatic design-token or global CSS edits.
+- [ ] Add route-level state inventory and visual regression/accessibility evidence; current UI surface contract remains draft.
