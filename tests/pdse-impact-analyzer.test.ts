@@ -390,6 +390,14 @@ describe("PDSE read-only impact analyzer", () => {
         expectedStatus: "blocked_until_owner_approval",
       },
       {
+        name: "owner-approved low-risk planning",
+        approval: baseManifest.approval,
+        risk_tier: "R1",
+        sensitive_actions: [],
+        expectedStatus: "planning_only",
+        expectedPackageStatus: "planning_only",
+      },
+      {
         name: "owner-approved but elevated risk",
         approval: baseManifest.approval,
         risk_tier: "R3",
@@ -434,8 +442,13 @@ describe("PDSE read-only impact analyzer", () => {
       expect(plan.execution_authorized, scenario.name).toBe(false);
       expect(plan.write_operations, scenario.name).toBe(false);
       expect(plan.surface_impacts.implementation_authorized, scenario.name).toBe(false);
-      expect(plan.work_package_batches.flatMap((batch) => batch.work_packages)
-        .every((item) => item.execution_status !== "planning_only"), scenario.name).toBe(true);
+      const packageStatuses = plan.work_package_batches.flatMap((batch) => batch.work_packages)
+        .map((item) => item.execution_status);
+      if (scenario.expectedPackageStatus) {
+        expect(packageStatuses).toEqual([scenario.expectedPackageStatus]);
+      } else {
+        expect(packageStatuses.every((status) => status !== "planning_only"), scenario.name).toBe(true);
+      }
     }
   });
 
