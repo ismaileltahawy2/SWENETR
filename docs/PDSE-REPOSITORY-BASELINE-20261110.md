@@ -145,3 +145,94 @@ Branch names alone do not prove active ownership or current divergence. Each bra
 ## Safety boundary
 
 This inventory does not authorize PR merge/closure/retargeting, branch deletion, production migration, financial writer changes, settlement, payout, reserve release, or deployment.
+
+
+## Complete open-PR metadata reconciliation
+
+All 53 open-PR search results were fetched individually for head/base branch metadata. The verified relationships are:
+
+| PR | Head branch | Base branch |
+|---|---|---|
+| #72 | feat/partial-reversal-on-referral-settlement-stack-20261104 | feat/automatic-referral-settlement-after-fulfillment-20261103 |
+| #71 | feat/immutable-partial-ledger-reversals-20261103 | feat/automatic-referral-settlement-after-fulfillment-20261103 |
+| #70 | feat/automatic-referral-settlement-after-fulfillment-20261103 | feat/commission-250bp-referral-writer-integration-20261103 |
+| #69 | feat/commission-250bp-referral-writer-integration-20261103 | feat/referral-settlement-atomic-writer-20261103 |
+| #68 | feat/referral-settlement-atomic-writer-20261103 | feat/transaction-referral-target-next-hop-20261103 |
+| #67 | feat/referral-settlement-writer-20261103 | feat/transaction-referral-target-next-hop-20261103 |
+| #66 | feat/transaction-referral-target-next-hop-20261103 | feat/referral-tree-path-contributions-prstack-20261102 |
+| #65 | feat/referral-tree-path-contributions-prstack-20261102 | feat/stockout-route-chain-snapshots-prstack-20261101 |
+| #64 | feat/stockout-route-chain-snapshots-prstack-20261101 | feat/referral-settlement-audit-ledger-20261031 |
+| #60 | feat/referral-settlement-audit-ledger-20261031 | fix/referral-beneficiary-both-roles-20261030 |
+| #57 | fix/referral-surplus-reason-guard-v2-20261030 | feat/referral-settlement-audit-ledger-20261031 |
+| #56 | fix/referral-beneficiary-both-roles-20261030 | fix/referral-settlement-calendar-timestamp-20261029 |
+| #52 | feat/commission-order-runtime-20261030 | feat/commission-order-snapshots-20261030 |
+| #51 | feat/commission-order-snapshots-20261030 | feat/commission-policy-2p5-auction-20261030 |
+| #50 | feat/commission-policy-2p5-auction-20261030 | feat/account-active-role-runtime-sync-20261030 |
+| #49 | feat/account-active-role-runtime-sync-20261030 | feat/multi-role-account-foundation-20261030 |
+| #48 | feat/multi-role-account-foundation-20261030 | feat/scoped-permission-evaluator-core-20261030 |
+| #47 | feat/scoped-permission-evaluator-core-20261030 | test/referral-canonical-timestamp-error-20261030 |
+| #45 | docs/architecture-decisions-20261030 | test/referral-canonical-timestamp-error-20261030 |
+| #44 | test/referral-canonical-timestamp-error-20261030 | fix/referral-settlement-calendar-timestamp-20261029 |
+| #42 | fix/referral-settlement-calendar-timestamp-20261029 | test/referral-settlement-timestamp-transition-20261029 |
+| #41 | test/referral-settlement-safe-integer-boundary-20261029 | fix/commission-reserve-terminal-states |
+| #40 | test/referral-settlement-timestamp-transition-20261029 | fix/commission-reserve-terminal-states |
+| #39 | fix/referral-settlement-commit-timestamp-20261029 | fix/commission-reserve-terminal-states |
+| #38 | test/referral-settlement-preparing-immutability-20261029 | fix/commission-reserve-terminal-states |
+| #37 | docs/reconcile-referral-route-evidence-20261029 | fix/commission-reserve-terminal-states |
+| #36 | fix/association-tahawy-amount-validation-20261029 | fix/commission-reserve-terminal-states |
+| #35 | feat/separate-commission-ledger-integration | main |
+| #31 | ci/free-validation-workflow | main |
+| #30 | feat/integrate-project-price-uplift | fix/order-placement-snapshot-guard-minimal |
+| #29 | feat/project-price-uplift-calculation | main |
+| #28 | docs/commission-ledger-design | main |
+| #27 | fix/order-commission-lifecycle | main |
+| #26 | test/order-cancellation-stock-restore | main |
+| #25 | fix/order-placement-snapshot-guard-minimal | main |
+| #24 | fix/product-owner-history-guard-minimal | main |
+| #23 | fix/order-reject-soft-deleted-products | main |
+| #21 | fix/commission-order-ledger-consistency | main |
+| #20 | docs/commerce-ledger-unification-review | main |
+| #19 | chore/unify-ci-from-main | main |
+| #18 | fix/fulfillment-ledger-invariant | fix/adaptation-check-regex |
+| #17 | fix/adaptation-check-regex | feat/merchant-association-pool |
+| #15 | fix/fulfillment-allocation-atomicity | feat/merchant-association-pool |
+| #13 | feat/merchant-association-pool | fix/minimum-product-price |
+| #12 | fix/minimum-product-price | hosting/cloudflare-adapter-test |
+| #11 | security/login-ip-limit-base-sync | hosting/cloudflare-adapter-test |
+| #10 | security/login-ip-limit-followup | hosting/cloudflare-adapter-test |
+| #9 | fix/p0-security-and-commerce | main |
+| #8 | feat/primary-secondary-accounts | fix/auth-role-redirect-2026-10-19 |
+| #7 | fix/auth-role-redirect-2026-10-19 | main |
+| #5 | feat/agent-governance-core | docs/ai-agent-foundation |
+| #4 | docs/ai-agent-foundation | main |
+| #2 | hosting/cloudflare-adapter-test | hosting/cloudflare-staging-prep |
+
+All fetched PRs were open, Draft, and unmerged at the snapshot. No PR state or base was changed.
+
+## Additional dependency groups
+
+- **Partial reversal drafts:** #71 and #72 are sibling drafts on the same #70 base. #71 is explicitly superseded by #72, but its unique code/tests must be compared before it can be considered safely disposable.
+- **Referral timestamp chain:** #44 → #42 → #40; #39, #41, #38, #37 and #36 are additional branches based on `fix/commission-reserve-terminal-states`. #45 and #47 both build from #44's head; #48 → #49 → #50 → #51 → #52 then form a dependent role/commission stack.
+- **Referral settlement chain:** #56 → #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72. #57 is based on #60; #67 is a sibling of #68, based on #66. #71 is another sibling of #72, based on #70.
+- **Commerce / Association / fulfillment chain:** #2 → #12 → #13 → #17 → #18. #15 is a sibling based on #13. #10 and #11 also use the #2 head as their base. #8 builds on #7; #5 builds on #4.
+- **Order/commission cluster:** #25 → #30; #21, #23, #24, #26, #27, #28, #29, #20, #19, #31 and #35 target main directly and therefore need separate compatibility/duplicate-content review rather than automatic stacking.
+
+## Changed-file overlap observations
+
+Changed-file lists were retrieved for #72, #71, #70, #69, #68, #66, #65, #64, #60 and #56.
+
+- #72's changed-file set spans documentation, CircleCI/GitHub workflow configuration, migrations 0150–0170, commerce services, route/dashboard UI, scripts and a broad test set. It is not a narrow reversal-only patch.
+- #71 overlaps #72 in `src/lib/commerce/partial-ledger-reversal.ts`, `src/lib/commerce/referral-settlement-sql.ts`, `src/lib/commerce/referral-settlement-writer.ts`, and corresponding reversal/settlement tests and docs. This confirms that #71 cannot be treated as an independent parallel implementation.
+- The stacked referral PRs repeatedly touch shared files including `src/lib/commerce/referral-settlement-attribution.ts`, `src/lib/commerce/referral-settlement-snapshot.ts`, and `tests/referral-settlement-attribution.test.ts`, plus the shared `docs/EXECUTION-REGISTER.md`. These paths require a single serial owner/integration lane or explicit contract-level partitioning.
+- #70 and #69 both touch the API commerce functions, transaction referral target, RPC security test and CI config. Their shared surfaces require sequential integration.
+- #65 and #66 both touch referral attribution/snapshot paths and their tests; their dependency stack is meaningful, not cosmetic.
+
+This is an overlap-risk finding, not a full patch-semantic review. Exact per-file patch comparison and base/head SHA reconciliation remain necessary before any consolidation recommendation.
+
+## Revised PDSE-001 state
+
+**Metadata inventory:** COMPLETE for the 53 open PRs and 70 discovered branches at this snapshot.  
+**Dependency classification:** PARTIALLY COMPLETE; major stacks and siblings identified.  
+**Changed-file overlap:** PARTIALLY COMPLETE for the referral/settlement core; other clusters remain to inspect.  
+**Full commit divergence / unique-content audit:** NOT STARTED.  
+**Mutation policy:** no merge, retarget, close, or delete operation performed.
