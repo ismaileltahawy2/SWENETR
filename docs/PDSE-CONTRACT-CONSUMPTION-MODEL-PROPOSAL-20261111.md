@@ -143,3 +143,32 @@ The current analyzer does not inspect what `PDSE-CHANGE-MANIFEST` governs. It tr
 - If that same record were changed to frozen, the current global check would stop blocking DB/BE/EXT (and UI only remains separately blocked if the UI surface contract is unresolved), even though no DB, backend, or integration contract has been shown to exist or to be satisfied.
 
 This is stronger than a hypothetical missing-binding concern: the current manifest's actual contract identity and the analyzer's fixed global blocked set have different scopes. The record must not be frozen merely to clear the gate. The safe resolution is explicit consumer binding and a separately versioned contract for each real prerequisite, or an evidence-backed `none_required` policy for a bounded package. No such policy has been adopted here.
+
+
+## Additional semantic precision required before implementation
+
+### Version pinning
+
+A consumer binding must pin an exact `contract_id + version` pair. A newer frozen version must not silently satisfy a package that still pins an older version, and a deprecated pinned version remains blocked until the package binding is deliberately updated and reviewed. This avoids "latest version" resolution changing a previously reviewed plan without a manifest edit.
+
+A manifest must not contain two records with the same `contract_id + version`. If two versions of one contract are intentionally relevant to one package, both must be explicitly bound and both must be frozen. A deprecated record that is no longer bound to any consumer is historical metadata and must not globally block unrelated packages.
+
+### Recommended defaults for the open decisions
+
+These are design recommendations, not adopted policy:
+
+1. **Versioning:** add a required top-level `manifest_version` to the next schema revision. Keep legacy parsing isolated and label its consumer-contract result `legacy_unresolved`; never infer an exemption.
+2. **Binding location:** keep bindings inline in the manifest's contract records for the first version. This makes the applicability snapshot travel with the change and avoids a mutable global registry. A future external registry would need immutable version pins and ownership/audit history.
+3. **Owner field:** use a stable accountable role key (for example, `architecture_owner` or `security_owner`) rather than a personal name; resolve the role to a person through the project's separately controlled ownership registry.
+4. **Evidence:** require a non-empty stable repository path or decision identifier syntactically; add a separate evidence-verification diagnostic when the reference cannot be resolved. Do not silently discard a missing evidence target.
+5. **Package classification:** prefer explicit `package_kind` values such as `implementation`, `planning`, `review`, and `documentation`. Only `implementation` requires contract policy evaluation for implementation eligibility. Planning/review/documentation may be schedulable as planning work, but they remain non-executable and cannot authorize dependent implementation.
+6. **Canonical targets:** define a single explicit registry for domain and workstream identifiers; package IDs remain manifest-local and must resolve exactly in the same manifest.
+
+### Important distinction: planning eligibility versus contract readiness
+
+A planning-only package may proceed to produce inventories, specifications, test designs, or review findings while an implementation package remains contract-blocked. This is not a contract exemption and must not be represented as `contract_gate_status: clear` for implementation. Report at least two independent dimensions:
+
+- `planning_status`: whether the package may be scheduled for non-writing planning/review work;
+- `contract_gate_status`: whether implementation prerequisites are satisfied.
+
+The analyzer must continue to expose the global hard boundary `execution_authorized: false` and `write_operations: false` regardless of either dimension.
