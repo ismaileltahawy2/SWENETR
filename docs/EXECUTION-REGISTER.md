@@ -7091,3 +7091,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CI and test execution.
 - **Implementation commits:** analyzer `355af46fb859a88c57988c171f730a2cf2ade24d`; regression test `154ce3149650a974e8066190a4d03712e913eb1f`.
 - **Evidence boundary:** code and test committed; not executed locally; no UI implementation, financial behavior, schema, migration, merge or deployment.
+
+
+### Addendum — source-backed public information surface
+
+- [x] Inspected the actual route files and shared `PublicInfoPage` implementation for About, Contact, Suggestions and Policies.
+- [x] Added a shared public-information surface with source path and visitor/customer/merchant role evidence.
+- [x] Added a feedback/navigation journey with claim-accuracy, form-state, non-automatic-approval and navigation acceptance checks.
+- [x] Added regression coverage for journey mapping and exact source-path-to-surface resolution.
+- [x] Kept `ux_journeys` intentionally journey-only; no false missing-surface task is generated for that domain.
+- [ ] Await exact-head CI and test execution.
+- **Implementation commits:** surface contract `c7e30d3f58c021629321fa7d673ff6155a59968b`; analyzer domain-boundary correction `bf0fb4522a6191ca1e34d6520aeaaea86189cee8`; mapping test `07e3a5b8dbc96714f7696a29c48e7dff8641e152`; source-path resolution test `56c890f556b974c831ea308713b97f667a89a283`.
+- **Evidence boundary:** source inventory and planning/test changes only; no UI code changed, no test execution, no financial/schema/migration changes, no merge or deployment.
