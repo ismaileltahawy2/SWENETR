@@ -6251,3 +6251,5 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Added fail-closed handling for rejected/superseded manifests and required approver identity for owner_approved manifests; focused regression test authored.
 - [ ] Confirm analyzer tests pass in CircleCI on the exact latest commit; latest observed status for c64a7814fb8cd9c085534336f66374473e09eddb was PENDING.
+
+- [ ] **CI failure investigation:** latest observed CircleCI status for PDSE HEAD c68952ed241e207a3216978e47db5a27d5751a28 is FAILURE. Job detail is inaccessible without CircleCI authentication; exact failed step/assertion remains UNKNOWN. No speculative fix applied.
