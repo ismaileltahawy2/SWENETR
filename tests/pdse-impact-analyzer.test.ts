@@ -22,6 +22,30 @@ const baseManifest = {
 };
 
 describe("PDSE read-only impact analyzer", () => {
+  test("maps the shared public information surface and feedback journey to existing source", () => {
+    const screen = surfaceContract.screens.public_information_pages;
+    expect(screen.path).toBe("src/components/public-page.tsx");
+    expect(existsSync(new URL(`../${screen.path}`, import.meta.url))).toBe(true);
+    expect(screen.roles).toEqual(["visitor", "customer", "merchant"]);
+    expect(surfaceContract.domain_to_journeys.ux_journeys)
+      .toContain("public_information_and_feedback");
+    expect(surfaceContract.journey_review_checks.public_information_and_feedback).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("does not imply automatic approval"),
+        expect.stringContaining("recoverable error states"),
+      ]),
+    );
+
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["ux_journeys"],
+    });
+    expect(plan.surface_impacts.journeys.map((journey) => journey.id))
+      .toContain("public_information_and_feedback");
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("validates all UI surface and journey references in the versioned contract", () => {
     expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
     for (const screen of Object.values(surfaceContract.screens)) {
