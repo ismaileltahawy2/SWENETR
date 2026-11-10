@@ -260,3 +260,22 @@ A targeted trace of `createOrderReportingConversion` in `src/lib/api/commerce.fu
 A direct schema review of migrations 0018 and 0019 found that both snapshot tables declare `effective_at` and `captured_at` as `TEXT NOT NULL`, but do not constrain either value to a parseable UTC/offset-aware instant, do not enforce an ordering relationship between capture and effective time, and do not bound future or stale timestamps. The FX helper validates timestamp syntax/freshness when explicitly called, but the reporting endpoint reviewed above does not call it.
 
 This is not a currently exploitable settlement path: the reviewed production reporting endpoint writes reporting-only conversions, and no production snapshot-ingestion writer was established. It is a required ingestion/schema contract gap: a future writer must parse and normalize timestamps server-side, record provider-effective and server-captured instants separately, reject invalid/future/stale values under an approved policy, and bind both values to the authenticated provider response. Database constraints should enforce the normalized representation where practical; application validation alone must not be misrepresented as provider authenticity.
+
+
+## 16. Correction: existing database timestamp guards — 2026-11-10
+
+This section corrects and supersedes the overbroad schema statement in Section 15. The earlier focused fetch omitted migrations 0021 and 0027; the full migration-tree review found existing timestamp guards:
+
+- Migration 0021 rejects FX and gold snapshot inserts when SQLite `julianday()` cannot parse either timestamp, or when `captured_at` is earlier than `effective_at`. It also enforces the same-currency identity rate for FX snapshots.
+- Migration 0020 requires both gold effective timestamps to parse and represent the same instant, including equivalent timezone-offset representations.
+- Migration 0027 rejects gold snapshot timestamps with more than millisecond fractional precision because SQLite date functions compare instants at millisecond precision.
+
+Therefore, the database does enforce parseability under SQLite's date parser and capture-at-or-after-effective ordering; it is incorrect to say it has no timestamp validation or ordering guard.
+
+The remaining bounded limitations are narrower:
+- The SQL guard uses SQLite `julianday()`, not a strict application-level ISO-8601 timezone-qualified grammar; accepted textual forms may be broader than a canonical UTC/offset-qualified representation.
+- Migration 0027 applies its explicit fractional-precision guard to gold snapshots; the reviewed FX snapshot guard does not impose the same explicit millisecond ceiling.
+- Neither schema guard proves that `rate_source`/`source_reference` correspond to an authenticated provider response, nor do they impose a configurable maximum quote age or future-skew policy.
+- The reporting endpoint still does not invoke the source allowlist/freshness helpers, so database timestamp validity is not equivalent to reporting-policy eligibility.
+
+The next step is to test the exact accepted/rejected timestamp forms against SQLite and compare them with the application parser before proposing any schema change. No runtime or migration change was made by this correction.
