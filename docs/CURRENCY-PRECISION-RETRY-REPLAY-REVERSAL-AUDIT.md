@@ -142,3 +142,21 @@ After applying the registry migration and all later migrations, assert:
 The fixture must be built from an actual historical migration checkpoint, not by inserting rows into the latest schema and calling them legacy. Preserve a second clean-install migration test. Include failure assertions that the upgrade is atomic and leaves the database unchanged if a required backfill/guard step fails.
 
 **Disposition:** historical migration coverage is substantial and should be extended, not replaced. The missing registry upgrade fixture is a known future implementation gate, not evidence that current historical migrations corrupt data. No test, migration or runtime change was made in this audit.
+
+
+## Product price edit and order snapshot path — 2026-11-10
+
+A bounded source trace of `src/lib/api/commerce.functions.ts`, `src/routes/dashboard.tsx`, `migrations/0002_commerce_core.sql` and `migrations/0062_order_snapshot_immutable.sql` found:
+
+- The current merchant UI exposes product creation and deletion/pausing; no product price-edit action was found in the reviewed dashboard component.
+- The reviewed commerce API exposes `createProduct`, which currently converts a major-unit price using two digits and persists currency `EGP`. Its other product update in the reviewed module is the stock decrement/restoration path; deletion changes status and `deleted_at`. No product price/currency edit handler was found in that module.
+- Order creation reads the current product `price_minor` and `currency`, calculates payable totals from that captured row, then atomically compare-and-swaps stock using the same product ID, owner, price, currency and canonical identity before inserting the order with unit price, total, commission basis and currency. A concurrent price/currency change causes the stock update not to match, so the order insert's `WHERE changes()=1` does not proceed.
+- Migration 0062 makes the order's commercial snapshot immutable, including product, merchant, quantity, unit price, total, currency, commission basis, canonical product and referral code (subject to its narrow legacy commission-basis initialization exception).
+
+**What this proves:** once an order is created through the reviewed handler, later product changes cannot rewrite that order's commercial snapshot. The order path also prevents a price/currency race between product read and stock reservation.
+
+**What it does not prove:** a prospective product-price edit workflow is currently implemented, or that product rows are protected from arbitrary direct SQL updates. The inspected product schema has a mutable price/currency row and no price-revision table in the reviewed base migration. This review did not exhaustively prove the absence of every possible trigger or writer elsewhere in the repository.
+
+**Registry consequence:** a future approved product edit must atomically update the current listing tuple for new orders only, while existing orders remain bound to their captured tuple. The product row must carry the verified precision release used by new orders; the order insert must copy that exact tuple in the same stock compare-and-swap transaction. No historical order may be reconstructed from the product's current price or currency metadata.
+
+**Disposition:** current EGP-only creation behavior and order snapshot guards are preserved. No product editing endpoint, migration, trigger, product/order row or runtime behavior was added or changed. Static inspection only.
