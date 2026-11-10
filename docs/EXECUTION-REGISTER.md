@@ -7212,3 +7212,10 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Explicitly recorded that the existing manifest contract must not be frozen merely to clear the gate.
 - **Follow-up proposal commit:** `f7449c59f6c3003866a6910ec476a2a241bb8b63`.
 - **Verification boundary:** source-derived design clarification only; no contract state, manifest, schema, analyzer, test, runtime, financial, migration, or release behavior changed.
+
+
+- [x] Clarified exact contract-version pinning: newer versions cannot silently replace a pinned version; unbound deprecated history must not globally block unrelated consumers.
+- [x] Added recommended (not adopted) defaults for schema versioning, inline binding storage, role-based ownership, evidence resolution, package classification, and canonical target registries.
+- [x] Separated planning eligibility from implementation contract readiness; planning-only work must never be reported as implementation-clear or execution-authorized.
+- **Follow-up proposal commit:** `6d20bb09b9819455b322a9317eba894a85a73706`.
+- **Verification boundary:** design documentation only; no implementation or tests changed.
