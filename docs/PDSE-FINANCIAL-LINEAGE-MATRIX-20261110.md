@@ -150,3 +150,15 @@ The older 2026-10-27 daily progress note said no beneficiary-level referral rewa
 - `docs/DAILY-PROGRESS-REPORT.md` — blob `acb214d7c08806599f9161ae5958b55bf38f4154`: historical limited-scope note requiring the correction above.
 
 **Updated finding:** P0-A requires one approved immutable currency-definition release contract, applied to both the EGP-specific product entry path and runtime-derived conversion paths. The referral beneficiary writer exists; remaining questions are full family coverage, reconciliation/reversal parity and payout authorization.
+
+## 9. Read-model and currency-registry cross-reference — 2026-11-10
+
+The deeper existing P0-A documents contain additional source evidence that should be treated as part of this matrix rather than repeated as an implementation task:
+
+- `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` records the owner-approved listing lifecycle: verified existing listings remain on their pinned release unless explicitly suspended; unknown legacy listings remain readable but cannot create precision-dependent orders. The SIX candidate artifact is suitable as an internal parser/schema fixture only; source-use/legal and final release approval remain open.
+- The same registry plan records runtime precision call sites for reporting conversions, shared conversion persistence, and TAHAWY claim creation. They currently use runtime Intl precision; no immutable currency-definition release identity is inherited from the original order/earning.
+- `docs/CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md` records that storefront/dashboard formatters divide by 100 and fix two fraction digits; merchant sales KPI aggregates `total_minor` into one scalar without grouping by currency; Budget Surplus and TAHAWY aggregation DTOs omit full release identity. These are latent multi-currency activation blockers while current product creation remains EGP-only, not proof that current EGP-only totals already mix currencies.
+- Required monetary DTO identity remains the complete tuple `(currency, currency_minor_digits, currency_definition_release_id)`; aggregate totals must partition by the full tuple. Unknown legacy tuples must remain explicitly unknown and excluded from precision-dependent totals, not silently rendered as EGP.
+- `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md` records the canonical proposed names `currency_definition_releases`, `currency_definitions`, `currency_definition_release_events`, and `currency_definition_release_id`. Older illustrative names are historical examples, not a second schema proposal. The persisted legacy-unknown enum name must be selected once before migration; no duplicate statuses.
+
+**Disposition:** this audit confirms architecture and UI/read-model contracts are already documented in the source branch; they remain design evidence, not implementation. Do not duplicate schema proposals or create a second temporary DTO contract. Freeze one canonical contract after source/legal release governance and owner review.
