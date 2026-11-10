@@ -112,3 +112,14 @@ The first repository baseline is recorded in [PDSE-REPOSITORY-BASELINE-20261110.
 - The PDSE branch CI check was PENDING at the latest recorded check; no passing result is claimed.
 
 **State correction:** PDSE-001 is partially evidenced, not complete. PDSE-002 has the initial records in place but the full governance cross-link audit remains open. The manifest and JSON Schema were parsed as valid JSON and required manifest keys were checked; full JSON Schema conformance testing and negative fixtures remain outstanding.
+
+
+## 2026-11-10 checkpoint — initial dependency map recorded
+
+- Repository baseline: 53 open Draft PRs and 70 branches; all 53 PR head/base relationships are recorded in `docs/PDSE-REPOSITORY-BASELINE-20261110.md`.
+- Major stacked PR families and siblings are identified. The referral/settlement core includes repeated changes to shared attribution, snapshot, API, CI and test files; this is a sequential integration lane, not unrestricted parallel work.
+- Evidence-linked domain layers and data lineages are recorded in `docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md`.
+- Existing P0-A precision and FX source-provenance work remains upstream of generalized multi-currency financial writers and monetary UI behavior.
+- **PDSE-001:** metadata inventory complete for the snapshot; full branch-tip SHA, ahead/behind and patch-semantic audit remains open.
+- **PDSE-003:** initial domain/source/consumer map documented; detailed source-family mapping and confidence labels remain open.
+- **CI:** CircleCI status for the latest checked PDSE branch commit was PENDING; no green status is claimed.
