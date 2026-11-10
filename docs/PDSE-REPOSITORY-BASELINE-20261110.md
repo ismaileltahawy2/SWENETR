@@ -304,3 +304,20 @@ Changed-file lists were also inspected for PRs #2, #4, #5, #7–#13, #15, #17–
 ## Revised overlap conclusion
 
 The repository has at least four broad historical architecture/schema families: (1) current 2026-11 referral/settlement stack, (2) 2026-10 commission/account-role stack, (3) early commerce/Association/beneficiary-ledger stacks, and (4) early AI-agent/CI/security branches. They cannot be collapsed into a single "parallel PR" queue by branch name. The PDSE graph must represent parent/base relationships, shared file ownership, migration history, and policy supersession as separate edge types.
+
+
+## Changed-file inventory coverage update — 2026-11-10
+
+Changed-file filename lists have now been retrieved for **all 53 open PRs** in the repository-scoped search snapshot. This closes the filename-list inventory gap for that 53-PR set.
+
+The patch-semantic review remains targeted rather than exhaustive. Exact patch content was inspected for the highest-risk duplicate/conflicting groups (#39/#40/#38 and #29/#30), and filename overlap was classified for the major referral/settlement, commission/account-role, commerce/Association/fulfillment, auth/security and agent/CI families.
+
+**Current evidence state:**
+- PR head/base metadata: complete for all 53 PRs.
+- Changed-file names: complete for all 53 PRs.
+- Major parent/base stacks: classified.
+- High-risk duplicate/subset patches: targeted patch comparison completed.
+- Full per-file patch semantic and migration-order reconciliation: not complete.
+- Branch tip SHA, ahead/behind and no-PR branch ownership: not complete for all 70 branches.
+
+No PR or branch state was mutated.
