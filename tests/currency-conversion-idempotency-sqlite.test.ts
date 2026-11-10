@@ -487,3 +487,32 @@ test("0168 rejects INSERT OR REPLACE for FX snapshots and conversion records", (
     db.close();
   }
 });
+
+
+test("0169 rejects gold-reference settlement conversions at the SQL boundary", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(`INSERT INTO gold_reference_price_snapshots
+      (id,currency,minor_digits,price_minor_per_gram_scaled,rate_source,effective_at,captured_at)
+      VALUES ('gold-settlement-usd','USD',2,10000000000,'approved-test-source',
+        '2026-10-24T00:00:00Z','2026-10-24T00:01:00Z')`).run();
+    db.query(`INSERT INTO gold_reference_price_snapshots
+      (id,currency,minor_digits,price_minor_per_gram_scaled,rate_source,effective_at,captured_at)
+      VALUES ('gold-settlement-egp','EGP',2,500000000000,'approved-test-source',
+        '2026-10-24T00:00:00Z','2026-10-24T00:01:00Z')`).run();
+
+    expect(() => db.query(`INSERT INTO gold_reference_conversions
+      (id,source_price_snapshot_id,target_price_snapshot_id,purpose,reference_type,
+       reference_id,source_amount_minor,source_currency,target_amount_minor,
+       target_currency,rounding_rule,conversion_rule_version)
+      VALUES ('gold-settlement-blocked','gold-settlement-usd','gold-settlement-egp',
+        'settlement','order','order-settlement-blocked',1000,'USD',5000,'EGP',
+        'half_up','fx-gold-reference-v1')`).run())
+      .toThrow(/gold-reference settlement conversions are blocked/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions WHERE purpose='settlement'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
