@@ -81,3 +81,10 @@ The actual migration guards were re-read on the active branch, including 0039, 0
 - Migration 0079 protects reversal of a claimed Association TAHAWY source with a compensating aggregation-book reversal; 0157 independently blocks the new Association TAHAWY reversal transition pending paired controls. Neither authorizes generic partial reversal.
 
 This audit supports fixture construction only. It does not authorize adding the tests now, changing claim lookup, relaxing 0119, inferring pair identity, or changing any production source, migration, or financial behavior. No code or test was changed in this checkpoint.
+
+
+## 8. Additive one-sided legacy fixture — 2026-11-10
+
+An additive case has been added to `tests/migration-historical-backfill.test.ts` in commit `a6ca5a410b2e6817c710d015676a235a97193b89`. It seeds separate pre-tail allocations for a minor-only Association reward and a TAHAWY-only Association reward, applies the remaining migration chain, then asserts both original rows and the absence of fabricated counterparts remain unchanged. It also asserts that a new TAHAWY aggregation claim against the TAHAWY-only row is rejected by the current source guard.
+
+This is deliberately separate from the existing divergent dual-projection + pre-existing claim baseline. It creates no synthetic pair/cohort, no claim for the TAHAWY-only record, and no production behavior. Exact-head CircleCI verification is pending; do not mark this fixture tested until that result is confirmed.
