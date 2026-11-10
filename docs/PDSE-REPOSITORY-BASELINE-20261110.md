@@ -236,3 +236,55 @@ This is an overlap-risk finding, not a full patch-semantic review. Exact per-fil
 **Changed-file overlap:** PARTIALLY COMPLETE for the referral/settlement core; other clusters remain to inspect.  
 **Full commit divergence / unique-content audit:** NOT STARTED.  
 **Mutation policy:** no merge, retarget, close, or delete operation performed.
+
+
+## Patch-level conflict findings — targeted comparisons
+
+The following patches were inspected after the filename inventory:
+
+### Confirmed duplicate/subset patch family: PR #39 vs PR #40
+
+- Both are based on `fix/commission-reserve-terminal-states`.
+- Both change exactly `migrations/0122_referral_reserve_reclassification_ledger.sql` and `tests/referral-reserve-reclassification-migration.test.ts`.
+- The migration patch is identical: both add `datetime(NEW.committed_at) IS NULL` to the immutable settlement-header guard.
+- PR #39 adds the invalid timestamp test to the existing immutability section.
+- PR #40 includes that same invalid timestamp assertion and additionally proves a malformed timestamp cannot transition a preparing settlement to committed.
+- **Classification:** PR #39's patch is a strict subset of PR #40's tested change. Treat #39 as duplicate/superseded candidate pending full head/commit comparison; do not merge both.
+- PR #38 also changes the same test file, but its patch adds distinct preparing-state identity/idempotency immutability assertions. It is complementary, though still shares the same test-file ownership and must be serialized during integration.
+
+### Stale commission-pricing implementation family: PR #29 / PR #30
+
+- Both modify `src/lib/project-pricing.ts` and `tests/project-pricing.test.ts`.
+- PR #29's helper calculates a 1% project price uplift and exposes `displayedPriceMinor`.
+- PR #30's helper calculates a 1% separate commission and customer total, and integrates the legacy 1% policy through API, migration and UI paths.
+- These semantics do not match the later owner-approved 2.5% commission policy with merchant-listed price unchanged and commission separate. Later PRs #50–#52 form the newer 2.5% policy/order-snapshot/runtime stack.
+- **Classification:** #29/#30 are historical policy implementations and must not be integrated into the current path without explicit policy-version reconciliation. The shared helper/test paths are a direct conflict, not parallel-safe tasks.
+
+### Broad foundational branches: PR #21 / PR #35
+
+- Both are main-based broad commerce/ledger integration drafts with overlapping core API, migration, UI, CI, package and test surfaces.
+- PR #21 contains a large early commerce/ledger migration sequence; PR #35 adds an alternative separate-commission/price-uplift integration and also rewrites several of the same core files.
+- Existing `docs/commerce-release-gates.md` identifies migration-prefix collisions between independent early drafts, including #21 and #24/#30. These branches require a canonical migration-history reconciliation before either is considered for integration.
+- **Classification:** broad competing foundational drafts; compare unique content and historical policy before any integration. Do not merge both as if independent.
+
+### Referral timestamp and reserve stack
+
+- PR #42 is a broad attribution/timestamp implementation touching migrations 0134–0140, API, ancestry resolver, attribution and snapshot code.
+- PR #39/#40 both touch migration 0122 and the same migration test; #38 also touches that test. PR #44 adds a test-only change to the same test file and is based on #42's head.
+- PR #36 adds Association TAHAWY amount validation and is based on the common commission-reserve base.
+- PR #45 is documentation-only on top of #44; PR #47 is a separate authorization evaluator change on top of #44.
+- **Classification:** the timestamp/settlement sequence and its sibling tests must be reconciled in order; authorization review is a separate security lane but cannot be treated as merged or approved merely because it is in the same ancestry.
+
+### UI/API shared-file conflict evidence
+
+- PR #52 touches `commerce.functions.ts`, storefront `index.tsx`, merchant `dashboard.tsx`, commission helpers and shared CI/docs.
+- PR #49 also changes `commerce.functions.ts` for role/session integration. This creates a shared API-file conflict within the #47 → #48 → #49 → #50 → #51 → #52 stack; the PR stack order must be preserved.
+- PR #30 and #25 both touch `commerce.functions.ts` and snapshot-guard tests; #30 is based on #25, so this is an intended dependency, not independent parallelism.
+- PR #70/#69/#68 similarly share API, CI and transaction-referral source files, confirming the settlement stack's sequential integration boundary.
+
+## Updated conflict disposition
+
+- **Do not merge together:** #39 + #40; #29 + #30; any two branches that both independently rewrite the same migration or API/test contract without a reviewed combined patch.
+- **Do not discard automatically:** #71, #39, #29, or any older branch. Their unique content must be confirmed against the proposed successor before closure/deletion is considered.
+- **Parallel-safe now:** isolated documentation sections, UX mapping, design exploration and test-plan authoring against already-frozen contracts.
+- **Sequential now:** migration sequence, shared finance API, referral attribution/snapshot, commission-policy/order runtime and auth/role contract changes.
