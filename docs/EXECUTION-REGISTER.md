@@ -6757,3 +6757,11 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded the 500-row bounded read projection as unsuitable for exhaustive reconciliation.
 - [ ] Before expanding the owner cockpit, require one first-primary session and a source-to-destination read model with exact TAHAWY arithmetic.
 - **Boundary:** read-only source inspection and documentation only; no runtime/API/UI/database changes.
+
+
+## 2026-11-10 — Owner Budget Surplus API inventory
+
+- [x] Added the owner API's bounded read projection, 500-row limits, aggregate counts and policy/audit fields to the API-to-writer inventory.
+- [x] Recorded that the owner API is not an allocation-level source-to-destination reconciliation interface and does not expose the project component accrual.
+- [x] Recorded the need for one first-primary session across owner authentication and all owner-scoped reads.
+- [ ] Keep the current owner surface read-only; redesign only after P0-A and shared UI contract freeze.
