@@ -158,3 +158,16 @@ A further exact-source check compared per-row database guards with the live read
 **Required read-model contract:** aggregate monetary totals using exact integer text/BigInt or a rigorously bounded strategy; validate the aggregate before serialization; never silently coerce an out-of-safe-range integer to Number. Keep totals grouped by the complete approved currency-definition tuple and bucket. Add tests for (a) many individually valid rows whose sum exceeds Number.MAX_SAFE_INTEGER, (b) SQLite signed-64-bit SUM overflow, (c) multiple currency/release contexts, and (d) deterministic failure/read-model behavior without partial financial mutation.
 
 **Scope:** static SQL/migration/API inspection only. No query, writer, migration, test, financial row, balance, UI, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
+
+
+## 2026-11-10 — read-model regression coverage cross-check
+
+The current focused test files were inspected against the actual API read-model SQL:
+
+- tests/merchant-dashboard-attribution.test.ts reproduces the merchant stats SQL shape and proves cross-merchant attribution filtering, but its fixture has one currency and it asserts one scalar salesMinor. It does not test currency grouping, definition-release grouping, mixed-currency non-addition, or aggregate safe-integer/SQLite overflow behavior.
+- tests/budget-surplus-ledger.test.ts applies the full migration set and covers row-level currency match, allocation conservation, idempotency, immutability, fractional values and per-row unsafe amounts. It does not execute getOwnerBudgetSurplusLedger's aggregate SQL or assert its grouping/overflow behavior.
+- tests/tahawy-currency-context-reversals.test.ts proves isolation across currency codes and different digit counts. Its grouping input and expected identity do not include currency_definition_release_id, so same-code/same-digit distinct-release isolation is not covered.
+
+**Disposition:** current tests provide meaningful row-level and attribution evidence, but not the read-model guarantees specified in this audit. Add direct SQL/API projection tests only alongside the coordinated release-provenance contract; do not create a second temporary aggregation identity that omits release ID. Include same-code/same-exponent/different-release cases, multi-currency dashboard totals, Budget Surplus exact totals, and deterministic overflow behavior.
+
+**Scope:** test-source inspection only. No tests executed, no test files changed, and no production code/schema/financial state changed.
