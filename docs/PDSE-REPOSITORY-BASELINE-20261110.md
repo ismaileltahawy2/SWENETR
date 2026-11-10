@@ -381,3 +381,18 @@ A PR base field is an intended review target, not proof that the head is a desce
 ## Branch-count reconciliation — 2026-11-10
 
 A fresh branch search returned 74 unique branch names (74 on the first response page; the returned continuation cursor produced no additional names). The inventory's code block was reconciled against the live list and the previously omitted branch `fix/smarter-testing-junit-upload` was added. The earlier count of 70 in this document was an undercount and is superseded. The pre-existing `PDSE-REPOSITORY-BRANCH-PR-INVENTORY-20261110.md` also recorded 74 branches at its earlier snapshot.
+
+
+## Pairwise head-to-head comparisons — sibling containment checks
+
+Additional comparisons between sibling PR heads refine the duplicate/supersession findings:
+
+| Head A | Head B | Status | A ahead of B | B ahead of A | Result |
+|---|---|---:|---:|---:|---|
+| feat/separate-commission-ledger-integration (#35) | fix/commission-order-ledger-consistency (#21) | diverged | 152 | 130 | Independent competing histories; neither contains the other |
+| fix/referral-settlement-commit-timestamp (#39) | test/referral-settlement-timestamp-transition (#40) | ahead (B relative to A) | 0 | 1 | #40 is one commit ahead of #39 and contains its head ancestry; patch inspection also showed #40 includes #39's guard/test plus an additional transition assertion |
+| feat/immutable-partial-ledger-reversals (#71) | feat/partial-reversal-on-referral-settlement-stack (#72) | diverged | 72 | 1536 | Despite #71's superseded title, #72 does not descend from #71; unique-content review is mandatory before treating #71 as disposable |
+| feat/referral-settlement-writer (#67) | feat/referral-settlement-atomic-writer (#68) | diverged | 22 | 73 | Competing sibling writer histories; neither can be merged as an assumed superset |
+| fix/referral-surplus-reason-guard-v2 (#57) | feat/referral-settlement-audit-ledger (#60) | diverged | 19 | 74 | #57 is not a clean descendant of its declared base at current tips |
+
+**Important correction:** the word "superseded" in PR #71's title is a review label, not proof of commit ancestry or complete code replacement. Retain #71 until its unique patch content is reconciled against #72. Conversely, #39 is proven to be contained in #40's current head ancestry; this is a stronger basis for a supersession recommendation, but still not authorization to close it automatically.
