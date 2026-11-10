@@ -238,3 +238,6 @@ The suite setup now skips only migration 0160, with an explicit comment that it 
 This keeps two distinct contracts testable without weakening production guards: (1) the historical 0079/0080 claim-compensation semantics in an explicitly isolated migration fixture, and (2) the effective full-chain 0160 fail-closed policy.
 
 **Verification:** test source readback only; no Bun execution. CI on the resulting exact HEAD remains the required full-suite verification. No production migration, trigger, runtime writer, financial row or status changed.
+
+
+The same migration-scope mismatch also existed in `tests/tahawy-aggregation-book.test.ts`: its full-chain setup included 0160 while one case needed to create a terminal Referral Tree source to test rejection of claims against terminal sources. The setup now skips only 0160, explicitly isolating the legacy aggregation-book/0079/0080 behavior. Full-chain enforcement remains asserted in the dedicated 0160 tests and populated migration-tail fixture. This is a test harness separation, not a production guard change.
