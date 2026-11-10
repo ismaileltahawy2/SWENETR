@@ -6616,3 +6616,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Extended the human-gate assertion to require the complete blocked chain to be reported while an independent package remains `planning_only`.
 - [ ] Await exact-head CircleCI for commit `65b7d2eb646cae03a9267bc5a0bd6dbc9caea55d`; test is authored, not yet verified at this entry.
 - **Boundary:** test-only change. No analyzer behavior, execution authority, branch automation, finance, UI, migrations, payout, reserve release, merge or deployment changed.
+
+
+## 2026-11-10 — explicit authorization gating in planner statuses
+
+- [x] Found a fail-closed semantics gap: owner approval, elevated risk (R3/R4), and sensitive actions were recorded as human gates, but workstreams and work packages could still display `planning_only`.
+- [x] Added explicit non-eligible statuses in priority order after unresolved change dependencies: `blocked_until_owner_approval`, `blocked_until_explicit_risk_authorization_and_independent_review`, and `blocked_until_sensitive_action_authorization`.
+- [x] Applied the authorization block to both workstream and work-package status, and to overall scheduling status.
+- [x] Added regression tests for proposed approval, R3 risk, and sensitive actions; assertions verify no execution authority or writes.
+- [ ] Await exact-head CircleCI and run the full Bun test suite in a suitable environment; neither is claimed complete here.
+- **Boundary:** PDSE advisory planner and tests only. This adds no executor, no automatic authorization inference, no financial or production writes, no branch automation, no payout, no reserve release, no merge and no deployment.

@@ -64,3 +64,22 @@ Documentation only. No analyzer, schema, test source, manifest, automation, bran
 ## Regression coverage extension — 2026-11-10
 
 The analyzer's blocked-package closure already propagates from explicitly blocked/superseded/rejected packages through dependent packages until the chain reaches a fixed point. The prior regression covered only one dependent level. The test now includes a second-level dependent and verifies that the human gate lists the complete chain, while an independent package remains planning-only. This is test coverage expansion, not a runtime behavior change. Exact-head CI for `65b7d2eb646cae03a9267bc5a0bd6dbc9caea55d` was pending when this note was prepared.
+
+
+## Authorization status fail-closed correction — 2026-11-10
+
+### Finding
+The analyzer already emitted human gates for unapproved changes, R3/R4 risk, and sensitive actions. However, those gates did not affect `scheduling_status`, workstream `execution_status`, or work-package `execution_status`. A consumer that relied on item status rather than reading every human gate could misinterpret `planning_only` as eligible for downstream scheduling.
+
+### Correction
+The planner now applies an explicit authorization block to all workstreams and work packages, with this priority after unresolved change dependencies:
+
+1. `blocked_until_owner_approval`
+2. `blocked_until_explicit_risk_authorization_and_independent_review` for R3/R4
+3. `blocked_until_sensitive_action_authorization` when sensitive actions are declared
+4. Contract and package-state blockers
+
+The same block is reflected in overall `scheduling_status`. The existing hard-coded `execution_authorized=false` and `write_operations=false` remain unchanged. Owner approval alone never clears R3/R4 or sensitive-action gates. This remains an advisory dry-run; no mechanism to grant these authorizations or execute tasks has been added.
+
+### Evidence status
+Regression tests were added for proposed approval, R3 risk, and sensitive actions. The tests are authored but require exact-head CI and a full Bun suite run before being called verified.
