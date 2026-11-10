@@ -49,6 +49,43 @@ describe("PDSE read-only impact analyzer", () => {
     expect(first.parallel_batches.at(-1).workstreams.map((item) => item.id)).toEqual(["INT"]);
   });
 
+  test("maps finance changes to confirmed monetary screens and customer/merchant/owner journeys", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R3",
+      sensitive_actions: ["ledger_or_reversal"],
+    });
+    expect(plan.surface_impacts.screens.map((screen) => screen.id)).toEqual([
+      "merchant_dashboard",
+      "owner_developer_dashboard",
+      "storefront",
+    ]);
+    expect(plan.surface_impacts.journeys.map((journey) => journey.id)).toEqual([
+      "customer_checkout",
+      "merchant_order_management",
+      "owner_accounting_review",
+    ]);
+    expect(plan.surface_impacts.implementation_authorized).toBe(false);
+  });
+
+  test("maps security changes to login and role-gated screens without inventing other routes", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["security"],
+      risk_tier: "R3",
+      sensitive_actions: ["secrets_or_access"],
+    });
+    expect(plan.surface_impacts.screens.map((screen) => screen.id)).toEqual([
+      "login",
+      "merchant_dashboard",
+      "owner_developer_dashboard",
+    ]);
+    expect(plan.surface_impacts.journeys).toContainEqual(
+      expect.objectContaining({ id: "authentication_and_session" }),
+    );
+  });
+
   test("forces finance, data and backend tasks behind the finance contract", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
