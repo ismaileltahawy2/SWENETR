@@ -13,20 +13,22 @@ The repository has two related but non-identical contracts:
 
 The current test named “parses the checked-in manifest schema and validates the owner-approved change record” parses the schema JSON, checks that its required top-level fields exist in the sample manifest, and then calls the handwritten validator. It does **not** execute a JSON Schema implementation against valid/invalid fixtures. The repository package manifest does not declare an Ajv/JSON Schema validation dependency. Therefore, current CI coverage proves selected handwritten-validator behavior and schema JSON parseability, not full Draft 2020-12 conformance or parity between the two contracts.
 
-## Confirmed schema/validator differences
+## Current schema/validator comparison
 
-| Area | JSON Schema behavior | Handwritten validator behavior | Consequence |
+The earlier table below has been superseded by the title and schema-alignment follow-ups later in this document. The current comparison is:
+
+| Area | JSON Schema Draft 2020-12 | Handwritten validator | Remaining gap |
 |---|---|---|---|
-| `title` | `minLength: 5` counts all characters | Requires at least five non-whitespace characters after trim | Runtime is stricter; schema can accept a value runtime rejects. |
-| `source.reference` | `minLength: 1` | Requires non-empty after trim | Whitespace-only reference passes schema but fails runtime. |
-| `contracts[].contract_id/version` | Type string only | Requires non-empty trimmed strings | Runtime is stricter; schema fixtures do not communicate the full rule. |
-| `work_packages[].package_id` | Type string only | Requires non-empty trimmed string and unique IDs | Semantic uniqueness is runtime-only; schema `uniqueItems` would compare whole objects, not package IDs. |
-| `approval.approved_by` | Required string or null | Same type rule; additionally non-empty when status is `owner_approved` | Conditional owner-approval invariant is runtime-only. |
-| `approval.approved_at` / `created_at` | `format: date-time`; format assertion depends on validator configuration | Custom ISO-like regex plus `Date.parse` | No actual JSON Schema format-assertion test exists; malformed calendar-date edge cases need explicit tests. |
-| Work-package dependencies | Schema checks string array and uniqueness | Also checks known IDs, self-dependency and DAG cycles | Graph integrity is semantic runtime validation and needs dedicated fixtures. |
-| `sensitive_actions` | Enum items; duplicate array items are not prohibited | Accepts duplicates, then impact plan deduplicates them | Behavior is deterministic, but duplicate policy is not explicitly documented as part of the schema contract. |
+| `title` | `minLength: 5` plus a pattern requiring five non-whitespace characters | Counts non-whitespace characters and requires at least five | Unicode/code-point counting semantics are not proven equivalent by a standards validator. |
+| `source.reference` | String, `minLength: 1`, and non-whitespace pattern | Requires non-empty after trim | Whitespace definition and Unicode edge cases have not been cross-validated. |
+| `contracts[].contract_id/version` | String, non-empty and non-whitespace | Requires non-empty after trim | Unicode whitespace edge cases remain unverified. |
+| `work_packages[].package_id` | String, non-empty and non-whitespace | Requires non-empty after trim and unique package IDs | Package-ID uniqueness remains a semantic runtime-only rule. |
+| `approval.approved_by` | Required as string or null; conditional non-empty string for `owner_approved` | Enforces type and non-empty owner identity | Full conditional parity has not been exercised through a Draft 2020-12 implementation. |
+| `approval.approved_at` / `created_at` | `format: date-time`; assertion depends on validator configuration | Custom ISO-like parser plus calendar/clock checks and `Date.parse` | RFC 3339 edge cases (including leap-second handling) and format-assertion behavior remain unverified. |
+| Work-package dependencies | String array with unique items | Also checks known IDs, self-dependency and DAG cycles | Graph integrity is intentionally semantic runtime validation, not a JSON Schema responsibility. |
+| `sensitive_actions` | Enum items; duplicate array items are allowed | Accepts duplicates, then impact plan deduplicates them | Duplicate-sensitive-action policy remains undocumented as a schema-level constraint. |
 
-Other custom checks include rejection of unknown object properties, supported enum values, duplicate domains/dependencies, and terminal approval handling. These checks are valuable, but should not be mistaken for complete JSON Schema validation.
+Structural parity has improved, but the schema and runtime validator are still not proven equivalent. In particular, schema format assertion, Unicode string semantics, and semantic graph validation remain separate evidence requirements.
 
 ## Current tests that exist
 
@@ -74,3 +76,8 @@ This narrows known schema/runtime drift but does not solve semantic package-ID u
 ## Follow-up: title minimum-length parity — 2026-11-10
 
 A focused comparison found that the handwritten validator counted embedded whitespace toward the five-character title minimum, while the JSON Schema pattern requires five non-whitespace characters. The runtime check now removes whitespace before counting, and a regression test covers both a failing three-character title ("a b c") and a passing five-character title ("ab cde"). This narrows one known schema/runtime mismatch; it is not a substitute for a standards-compliant Draft 2020-12 validator.
+
+
+## Reconciliation note — current evidence
+
+The original "Confirmed schema/validator differences" table was stale after the later title and schema-alignment commits. It has been replaced with the current comparison above so the audit does not continue reporting already-addressed mismatches as open. The unresolved conformance gate remains unchanged: no Draft 2020-12 validator has been run against a shared valid/invalid fixture corpus, and graph semantics still require the handwritten semantic layer.
