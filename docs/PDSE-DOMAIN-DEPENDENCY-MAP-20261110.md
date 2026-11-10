@@ -188,3 +188,15 @@ The graph is deliberately conservative: some UI design and test planning can hap
 - Machine-readable DAG and tested impact analyzer: **NOT IMPLEMENTED**.
 - Autonomous orchestrator / UI-UX synchronizer / test impact engine: **NOT IMPLEMENTED**.
 - Production or financial side effects: **NONE**.
+
+
+## 10. Newly confirmed PR conflict examples
+
+The expanded patch audit confirms:
+- PRs #39 and #40 independently modify the same migration 0122 and test file; their migration guard patch is identical, and #40 includes the #39 test plus an additional failed-transition assertion. #38 adds complementary identity immutability assertions to the same test file.
+- PRs #29 and #30 both modify the same pricing helper/test path, but implement legacy 1% uplift/separate-commission behavior. They must not be treated as current policy implementation; the current approved commission is 2.5% separate from merchant-listed price, represented by the later #50–#52 stack.
+- PRs #21 and #35 are broad main-based foundational drafts with overlapping commerce/API/migration/UI/CI surfaces and require a single migration-history reconciliation.
+- PRs #49 and #52 both touch the commerce API; the role/session and commission/order stack is intentionally dependent and must not be split into concurrent edits to the same file.
+- The referral timestamp sequence #42/#44 and siblings #39/#40/#38 share the same migration/test ownership boundaries.
+
+See the patch-level findings in `docs/PDSE-REPOSITORY-BASELINE-20261110.md`. This confirms that parallel execution must be based on file/schema ownership and frozen contracts, not merely on different PR numbers.
