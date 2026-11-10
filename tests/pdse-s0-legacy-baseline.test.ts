@@ -104,6 +104,24 @@ describe("PDSE S0 legacy contract-gate characterization", () => {
       .toBe(true);
   });
 
+  test("reports missing API-to-journey mapping without inventing a journey", () => {
+    const manifest = readFixture("legacy-unrelated-frozen-contract");
+    manifest.domains = ["api_contracts"];
+    const plan = buildImpactPlan(manifest);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual([]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["api_contracts"]);
+    expect(plan.surface_impacts.journeys).toEqual([]);
+    expect(plan.surface_impacts.review_tasks).toContainEqual(expect.objectContaining({
+      task_id: "MAP-JOURNEY-API_CONTRACTS",
+      workstream: "UX",
+      task_type: "mapping_gap_review",
+      target: "api_contracts",
+      state: "proposed",
+    }));
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("changes the impact fingerprint when an in-scope statement changes", () => {
     const manifest = readFixture("legacy-unrelated-draft-contract");
     const changedManifest = structuredClone(manifest);
