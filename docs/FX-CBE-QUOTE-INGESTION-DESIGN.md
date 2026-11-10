@@ -290,3 +290,8 @@ The existing `tests/currency-conversion-idempotency-sqlite.test.ts` includes dir
 - gold source/target effective timestamps that do not represent the same instant.
 
 The reviewed test file does not show a corresponding four-fractional-digit rejection case for FX snapshots. This is a test-coverage observation, not proof that a production writer currently accepts or emits such values. Since no production FX snapshot ingestion writer was established in the bounded source review, defer any FX precision migration until the canonical timestamp grammar and ingestion contract are approved. Existing tests were inspected, not executed locally in this session.
+
+
+## 18. Eligibility helper contract correction — 2026-11-10
+
+A source review found that `isEligibleFxSource` in `fx-source-registry.ts` was documented as checking source identity and timestamp/freshness, while its implementation only delegates to `isApprovedFxSource` (exact allowlist membership). The comment has now been corrected to describe it as a compatibility alias and explicitly require callers to invoke freshness/evidence validation separately. Runtime behavior is unchanged.
