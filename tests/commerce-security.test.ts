@@ -679,3 +679,23 @@ test("TAHAWY aggregation choice authenticates, reads source lineage, and writes 
   expect(claimWrite).toBeGreaterThan(sourceRead);
   expect(handler).not.toContain("requireDb().prepare");
 });
+
+
+test("TAHAWY aggregation claim idempotency replay only accepts claim entries", () => {
+  const start = api.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  const idempotencyLookups = handler.match(
+    /FROM tahawy_aggregation_book_entries WHERE idempotency_key=\? AND entry_kind='claim' LIMIT 1/g,
+  ) ?? [];
+  expect(idempotencyLookups).toHaveLength(2);
+  expect(handler).not.toMatch(
+    /FROM tahawy_aggregation_book_entries WHERE idempotency_key=\? LIMIT 1/,
+  );
+  // A reversal shares the append-only table and unique idempotency-key namespace,
+  // but must never be acknowledged as a repeated claim by either readback path.
+  expect(handler).toContain("entry_kind='claim'");
+  expect(handler).toContain("repeated: true as const");
+});
