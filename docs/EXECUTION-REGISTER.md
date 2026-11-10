@@ -6651,3 +6651,11 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Defined fail-closed verification, independent review, separation of duties, append-only audit and negative acceptance tests.
 - [ ] Owner approval, security review, legal review and design decisions remain outstanding. No implementation is authorized.
 - **Boundary:** documentation only. No identity provider, cryptographic algorithm, key, verifier, approval service, database, executor, financial writer, migration, merge or deployment created.
+
+
+## 2026-11-10 — authorization boundary reconciliation
+
+- [x] Cross-referenced the owner-approved reversal role policy, current path-specific actor checks, PDSE declarative approval claims, and database integrity guards.
+- [x] Recorded that authentication, business authorization, approval, and DB integrity are separate control planes and cannot substitute for one another.
+- [ ] Repository-wide route/background-writer inventory and source-family test coverage remain outstanding before any protected-write implementation.
+- **Boundary:** documentation only. No code, schema, credentials, keys, executor, financial write, migration, merge or deployment changed.

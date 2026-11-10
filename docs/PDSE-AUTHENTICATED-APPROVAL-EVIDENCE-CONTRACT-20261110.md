@@ -85,3 +85,8 @@ This proposal intentionally does not choose an identity provider, authentication
 ## 9. Current disposition
 
 **Documentation-only proposal.** No approval service, signing key, verifier, database table, API, credential, executor, or production integration exists as a result of this document. Current PDSE remains read-only and deny-by-default.
+
+
+## Boundary reconciliation — 2026-11-10
+
+See `docs/PDSE-AUTHENTICATION-AND-APPROVAL-BOUNDARY-RECONCILIATION-20261110.md` for the cross-plane distinction between request authentication, business authorization, approval evidence, and database integrity. The authenticated approval proposal does not replace the owner-approved reversal policy or existing server-side actor checks. It remains a proposed mechanism only; no universal authorization layer or repository-wide writer coverage is claimed.

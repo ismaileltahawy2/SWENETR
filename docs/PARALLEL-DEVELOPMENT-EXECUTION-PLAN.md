@@ -234,3 +234,8 @@ Commits:
 ## 2026-11-10 — authenticated approval evidence design gate
 
 A proposed governance contract is documented in `docs/PDSE-AUTHENTICATED-APPROVAL-EVIDENCE-CONTRACT-20261110.md`. It treats manifest approval fields as untrusted claims and specifies digest-bound, scoped, expiring, revocable, anti-replay evidence; separation of duties; fail-closed verification; and acceptance tests. The contract is explicitly **proposed / not approved / not implemented**. No identity provider, cryptographic algorithm, signing key, approval API, verifier, executor, or database schema is selected or created. The read-only and hard-false execution/write invariants remain unchanged.
+
+
+## 2026-11-10 — authentication, business authorization, approval and DB integrity reconciled
+
+Added `docs/PDSE-AUTHENTICATION-AND-APPROVAL-BOUNDARY-RECONCILIATION-20261110.md`. The crosswalk separates four non-substitutable control planes: current-request authentication, business/resource authorization, exact-payload approval, and database integrity. It reconciles the already owner-approved reversal policy with the still-proposed technical approval-evidence contract and records path-specific actor checks without implying a repository-wide authorization layer. The route-to-writer inventory remains an explicit prerequisite before any future protected-write implementation. Documentation only; PDSE hard-false execution/write invariants remain unchanged.
