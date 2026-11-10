@@ -6437,3 +6437,12 @@ The five preliminary objects therefore do not represent five unprotected tables.
 - [ ] Execute targeted Bun tests and obtain hosted D1 concurrency evidence before considering any runtime activation.
 
 No runtime source, migration, payout, reserve, or ledger state changed in this audit.
+
+## Referral family reversal boundaries — 2026-11-10
+
+- [x] Confirmed Referral Tree monetary source is one aggregate reward per beneficiary; multiple merchant-path contributions remain immutable explanation/evidence beneath it. Future compensation must target the aggregate, never each path.
+- [x] Confirmed path materialization binds each contribution to the schema-v2 attribution snapshot and migration 0148 checks exact aggregate/path sum equality at settlement commit; 0161 adds no-REPLACE.
+- [x] Confirmed Transaction Referral has one aggregate reward per allocation/beneficiary while route participants are immutable hop/role evidence (0150/0162); future compensation targets the aggregate only.
+- [x] Recorded that 0156 blocks Transaction Referral terminal transitions pending reviewed compensation controls; no production aggregate compensation writer was established.
+- [ ] Design and review aggregate-scoped Referral Tree and Transaction Referral compensation relations, exact remaining-balance semantics, idempotency, source/destination reserve references and readback before runtime implementation.
+- [ ] Keep route/path evidence immutable and do not infer per-path monetary entitlements or net across referral/Association/TAHAWY families.
