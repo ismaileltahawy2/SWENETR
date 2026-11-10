@@ -26,6 +26,17 @@ describe("PDSE read-only impact analyzer", () => {
     expect(validateChangeManifest(approvedManifest)).toEqual([]);
   });
 
+  test("builds a dry-run plan from the actual owner-approved PDSE change record", () => {
+    const plan = buildImpactPlan(approvedManifest);
+    expect(plan.change_id).toBe(approvedManifest.change_id);
+    expect(plan.workstream_count).toBeGreaterThan(0);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+    expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    expect(plan.human_gates.length).toBeGreaterThan(0);
+    expect(plan.parallel_batches.at(-1).workstreams.map((workstream) => workstream.id)).toEqual(["INT"]);
+  });
+
   test("accepts a well-formed owner-approved manifest", () => {
     expect(validateChangeManifest(baseManifest)).toEqual([]);
   });
