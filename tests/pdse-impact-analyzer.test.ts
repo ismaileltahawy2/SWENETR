@@ -41,6 +41,49 @@ describe("PDSE read-only impact analyzer", () => {
     expect(validateChangeManifest(baseManifest)).toEqual([]);
   });
 
+  test("validates nested contract and work-package records", () => {
+    const enriched = {
+      ...baseManifest,
+      contracts: [{ contract_id: "UI-ROUTE", version: "1.0.0", state: "frozen" }],
+      work_packages: [{
+        package_id: "PDSE-UI-01",
+        domain: "ui",
+        depends_on: [],
+        state: "ready",
+        branch: null,
+        acceptance: ["Uses the frozen UI contract"],
+      }],
+    };
+    expect(validateChangeManifest(enriched)).toEqual([]);
+  });
+
+  test("rejects malformed dates, duplicate dependencies and unsupported nested fields", () => {
+    const invalid = {
+      ...baseManifest,
+      created_at: "tomorrow",
+      dependencies: ["SWN-DEP-001", "SWN-DEP-001"],
+      scope: { in_scope: [], out_of_scope: [], unexpected: true },
+      contracts: [{ contract_id: "UI", version: "1.0.0", state: "live" }],
+      work_packages: [{
+        package_id: "PDSE-UI-01",
+        domain: "ui",
+        depends_on: [],
+        state: "waiting",
+        branch: 42,
+        acceptance: [],
+      }],
+      unexpected: true,
+    };
+    const errors = validateChangeManifest(invalid);
+    expect(errors.some((error) => error.includes("created_at"))).toBe(true);
+    expect(errors.some((error) => error.includes("dependencies must not contain duplicates"))).toBe(true);
+    expect(errors.some((error) => error.includes("scope contains unsupported field"))).toBe(true);
+    expect(errors.some((error) => error.includes("contracts[0].state"))).toBe(true);
+    expect(errors.some((error) => error.includes("work_packages[0].state"))).toBe(true);
+    expect(errors.some((error) => error.includes("work_packages[0].branch"))).toBe(true);
+    expect(errors.some((error) => error.includes("manifest contains unsupported field"))).toBe(true);
+  });
+
   test("rejects missing required fields and unsupported domains", () => {
     const invalid = { ...baseManifest, change_id: "bad", domains: ["ui", "unknown"] };
     const errors = validateChangeManifest(invalid);
