@@ -103,3 +103,35 @@ Migration 0167 adds no-REPLACE identity guards for Association memberships and c
 Required contract: `sum(beneficiary TAHAWY awards) + confirmed fractional remainder + explicitly retained held/unassigned TAHAWY = immutable association_share_tahawy`. Keep this equation distinct from the minor-unit pool equation. Define a typed residual/hold representation, exact beneficiary-set expectations, and recovery/readback checks for no eligible merchants, zero floor share, eligibility races, duplicate replay and lost acknowledgement.
 
 **Disposition:** read-only finding, no runtime or migration change. This gap must be closed before declaring the Association TAHAWY projection fully reconciled or designing a paired partial reversal against it.
+
+## 9. Association and TAHAWY paired-source-family audit — 2026-11-10
+
+### Association minor-unit and TAHAWY projections
+
+The Association entitlement is represented by two distinct persisted projections:
+- `association_pool_rewards`: the legacy minor-unit reward, with immutable financial facts and no-delete protection (foundation migration 0005 / reinforcement 0031); cancellation/reversal transitions fail closed under 0039.
+- `association_reward_tahawy`: exact decimal-string TAHAWY reward, tied to the v2 allocation/order/currency and eligibility evidence (0069, 0076); aggregate pool conservation includes TAHAWY Association surplus (0078, strengthened by 0118). Payout remains disabled by 0093.
+
+The two projections are not interchangeable and must not be reversed independently. Migration 0157 explicitly blocks a first TAHAWY Association transition to `reversed` until paired minor-unit and TAHAWY reconciliation controls exist. This is a fail-closed guard, not a paired compensation implementation. The existing test `association-tahawy-pool-guard.test.ts` proves the guard rejects the transition and leaves the TAHAWY source held; it does not prove that a paired writer exists.
+
+The test-only `tahawy-partial-compensation-legacy-bridge.test.ts` contains a disposable bridge prototype for TAHAWY claim partial compensation and checks Association claim lineage against the matching `association_pool_rewards` projection. It does not write a minor-unit Association compensation fact, does not implement the paired Association ledger transaction, and does not override the production 0157 gate. It must not be treated as deployable or as permission to remove 0157.
+
+**Association reversal readiness: blocked.** Required future contract: one source-scoped operation must resolve both exact original projections, validate their common allocation/order/merchant/currency and source-time precision tuple, calculate the approved paired amounts (no implicit cross-ledger conversion), append immutable compensation facts to both ledgers, preserve original eligibility/path evidence, reconcile both pool totals including TAHAWY floor remainder/surplus, enforce one idempotency namespace and exact readback, and only then permit the paired terminal transition atomically. No production paired writer or paired compensation schema is established by the inspected sources.
+
+### Commission component TAHAWY accruals and TAHAWY Budget Surplus
+
+Migration 0068 records one immutable exact TAHAWY accrual per allocation/component, matched to the allocation snapshot. Its facts cannot be rewritten or deleted. Migration 0091 blocks `eligible`, `payable`, and `paid` transitions; migration 0156 blocks first `reversed` transitions and terminal insertion. Migration 0165 adds no-REPLACE protection. These are held audit projections, not a settlement or compensation workflow.
+
+`budget_surplus_tahawy_entries` is a separate immutable destination ledger. Its component-scoped reason and idempotency constraints, currency match, immutability and 0165 no-REPLACE guard do not make it an automatic reversal sink. Association's exact aggregate pool guard (0118) counts Association TAHAWY rewards plus Association TAHAWY surplus against the fixed allocation pool. This is conservation evidence, not authority to move an accrual into surplus.
+
+**Component accrual reversal readiness: blocked.** No production source-specific compensating relation/writer was found linking an accrual reversal to a corresponding surplus destination or other approved liability destination. Do not mark the source accrual reversed, create a surplus row, or net TAHAWY against minor-unit balances absent a separately approved source-family contract and atomic writer.
+
+### Guard coverage versus operational capability
+
+- 0156: blocks unreviewed terminal transitions for Transaction Referral and commission component accruals; it does not create compensating entries.
+- 0157: blocks Association TAHAWY reversal until paired minor-unit and TAHAWY controls exist; it does not provide those controls.
+- 0164/0165: prevent REPLACE identity attacks on the named ledgers; they do not authorize or implement compensation.
+- 0079: legacy exact-full TAHAWY claim compensation guard remains distinct from the test-only partial bridge. The bridge is not production persistence.
+- 0039: Association minor-unit cancellation/reversal remains fail-closed.
+
+No migration, production writer, payout, reserve release, or ledger state was changed during this audit. The conclusion is a source/migration/test review only; no local Bun execution or hosted D1 multi-isolate proof is claimed.
