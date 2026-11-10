@@ -230,3 +230,29 @@ The transaction-referral TAHAWY component is present in the immutable commission
 5. Verify reversal compensation and claimability against the same allocation, beneficiary, currency precision release and rule version.
 
 **Evidence boundary:** source/test inventory only; no tests executed and no implementation changed. Do not expand the claim enum or add a writer before the policy gate is resolved.
+
+
+## 11. Owner Budget Surplus projection — aggregate precision and completeness (2026-11-10)
+
+### Source facts
+
+- `getOwnerBudgetSurplusLedger` returns the newest 500 `budget_surplus_entries` rows and separately queries grouped `SUM(amount_minor)` plus `COUNT(*)` by currency/bucket. The row sample is therefore not a complete ledger export; the grouped totals cover all rows represented by the query.
+- Migration 0081 and the rebuilt trigger in 0121 constrain each new minor-unit entry to a positive SQLite integer no greater than `9007199254740991` (JavaScript `Number.MAX_SAFE_INTEGER`). This is an individual-row constraint, not a bound on the sum of many valid rows.
+- The grouped query uses SQLite `SUM(amount_minor)` without an exact-decimal string representation, and the handler declares `amount_minor:number`. No aggregate safe-integer guard, overflow handling, or exact integer serialization is present in the inspected endpoint.
+- TAHAWY rows are also limited to the newest 500. The endpoint deliberately returns their amounts as decimal strings and only grouped counts by currency/component; it does not return a complete TAHAWY amount total. This avoids an unsafe SQLite numeric cast but leaves the owner projection without an aggregate amount reconciliation.
+- The endpoint reads the minor-unit entries, grouped totals, TAHAWY entries/counts, project-share policy and audit history as separate queries. The policy audit is capped at 20 rows. No explicit shared read snapshot or pagination cursor is exposed by this projection.
+
+### Risk classification
+
+This is a **read-model precision/completeness gap**, not evidence that persisted ledger rows are corrupted. Every individual minor-unit row may satisfy the safe-integer constraint while the sum of multiple valid rows exceeds JavaScript's exact integer range. SQLite's integer `SUM` can also fail on a signed 64-bit aggregate overflow. The current API contract does not explicitly represent either condition as a typed fail-closed result. For TAHAWY, exact per-row strings are preserved, but the endpoint supplies counts rather than exact component totals, so the visible projection cannot independently reconcile the full TAHAWY surplus amount.
+
+### Required closure before treating the owner view as a financial reconciliation surface
+
+1. Keep exact integer aggregation in a representation that cannot silently round: use a bounded/verified aggregation strategy or exact decimal-string arithmetic outside SQLite numeric coercion; fail closed on SQLite aggregate overflow.
+2. Return explicit completeness metadata and stable cursor pagination for minor-unit and TAHAWY rows; do not label a 500-row sample as the full ledger.
+3. Add exact TAHAWY totals by `(currency, component_key)` using decimal-string arithmetic, not `CAST(... AS INTEGER)` or SQLite `SUM` over decimal text.
+4. Bind all component totals to immutable allocation IDs and source currency/precision provenance; do not merge unlike currency contexts.
+5. If the endpoint is intended to be a reconciliation surface, read all projection components from a consistent database snapshot/session and include the source allocation totals plus held/unresolved classifications.
+6. Add tests with multiple individually safe entries whose aggregate crosses `Number.MAX_SAFE_INTEGER`, SQLite signed-64-bit aggregate overflow, mixed currencies, more than 500 rows, more than 20 audit events, and TAHAWY values beyond 64-bit range. Assert exact totals, pagination completeness, and explicit fail-closed behavior.
+
+**Evidence boundary:** static inspection of migrations 0063/0081/0104/0121, `getOwnerBudgetSurplusLedger`, and `tests/budget-surplus-ledger.test.ts`; no tests were run. No runtime code, schema, migration, ledger, or policy state changed.
