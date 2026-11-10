@@ -7166,3 +7166,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - **GitHub status:** `ci/circleci: verify = failure`; GitHub Actions check-runs = 0.
 - **CircleCI job:** `7ecbacca-19e6-47dc-a617-d659b70cc1eb`; the job page fetch returned `login_required`, so the failing step, log output and root cause remain inaccessible/unverified.
 - **Action:** do not infer that the new tests or analyzer caused the failure; do not rerun or modify CI configuration without a verified failure log. Keep the PDSE PR Draft/open/unmerged.
+
+
+## 2026-11-11 — Workstream-to-contract binding gap audit
+
+- [x] Inspected the manifest contract schema, analyzer contract gate, package-level gating, and current owner-approved PDSE manifest.
+- [x] Identified that contract records are not bound to consuming workstreams/packages; a global frozen/unfrozen list currently gates a fixed subset of workstreams.
+- [x] Recorded both false-broad-blocking and false-broad-unblocking risks, plus the API/finance/security coverage asymmetry and plan-level/per-stream status ambiguity.
+- [x] Specified the minimum explicit applicability/requiredness model and acceptance tests before any schema/analyzer change.
+- [ ] Revise the manifest schema and analyzer only after the workstream binding model is reviewed and accepted; retain fail-closed behavior for unmapped consumers.
+- **Artifact:** `docs/PDSE-WORKSTREAM-CONTRACT-BINDING-GAP-AUDIT-20261111.md`.
+- **Evidence boundary:** source/schema/manifest inspection and documentation only; no tests executed, no schema/analyzer/runtime/financial/UI/migration changes, no merge or deployment.
