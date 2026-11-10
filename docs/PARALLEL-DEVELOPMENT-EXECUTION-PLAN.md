@@ -196,3 +196,19 @@ The read-only analyzer now handles both:
 New checks reject duplicate package IDs, unsupported package domains, duplicate dependency IDs, unknown dependency references, self-dependencies, and cyclic work-package graphs. The manifest JSON Schema now constrains work-package domains and unique dependency lists. The analyzer still emits advisory output only and keeps execution/write authorization false.
 
 Focused tests cover deterministic parallel package batches, unknown/duplicate/cyclic dependency rejection, and inclusion in dry-run output. These tests were authored but are **not yet verified on the latest head**: the exact-head CircleCI check for `91b91b9162fa6068b61fd9ad5b83663348c50029` is currently PENDING. The preceding head `dc07927d302e5d5e3f73af319cdf5664d3c5ac34` had `ci/circleci: verify = success`, but that result does not validate the later changes.
+
+## 2026-11-10 — dependency scheduling fail-closed correction
+
+A review of the first PDSE analyzer slice found that unresolved change-level dependencies were reported in human_gates but did not change the status attached to generated workstream and explicit work-package batches. That presentation could be misread as permission to schedule dependent work before its prerequisite change had been accepted.
+
+Correction recorded on the isolated PDSE branch:
+- The plan now emits scheduling_status: blocked_unresolved_change_dependencies whenever the manifest declares unresolved change dependencies.
+- Every generated workstream and explicit work package receives execution_status: blocked_until_change_dependencies_resolved in that case.
+- Terminal approval states remain separately blocked and continue to generate no workstream or explicit work-package batches.
+- Regression coverage asserts both workstream-level and explicit-package-level blocking.
+
+Commits:
+- Analyzer correction: 6536f6a6a2e551e9c7bc6bd1ed8bb90074887ccf.
+- Regression tests: f683125b243dc409284826fa54ac1e6027fb4f52.
+
+**Verification:** changes are committed to the PDSE branch. Test execution and exact-head CI are pending; no passing result is claimed. The change affects only the read-only planning analyzer and tests. It does not authorize branch automation, financial writes, migrations, settlement, payout, merge, or deployment.
