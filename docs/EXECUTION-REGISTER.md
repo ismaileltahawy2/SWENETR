@@ -5981,3 +5981,15 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Confirmed migration 0157 blocks a new TAHAWY Association reversal transition pending paired controls; it does not close the forward fulfillment distribution gap.
 - [ ] Preserve these independent database guards. Add writer-level q=0/race/replay/lost-ack tests only as part of the coordinated frozen-cohort + dedicated held-liability + exact-conservation implementation, not as isolated tests against a nonexistent destination schema.
 - Scope: migration and test source audit/documentation only. No code, tests, schema, migrations, or financial state changed; no claims, payout, release, reclassification, deployment, or merge. No local Bun execution claimed.
+
+
+### TAHAWY aggregation claim API replay-path audit — 2026-11-10
+
+- [x] Confirmed server-side source derivation and guards: exact authenticated beneficiary, held source, fulfilled order, positive canonical TAHAWY, source minor amount/currency, and Association pairing to the exact minor-unit reward identity.
+- [x] Confirmed migrations 0072/0116/0117/0119/0152 provide single-claim, immutable ledger, held-source reservation, fulfilled-order, source-amount/currency, and exact held-beneficiary controls. Live-currency route remains rejected; no issuance or settlement is enabled.
+- [x] Identified a replay semantic defect in `recordMyTahawyAggregationChoice`: initial idempotency lookup and post-insert-failure readback are keyed only by `idempotency_key`; neither filters `entry_kind='claim'`. Since reversals share the same table and globally unique key, a matching reversal row can be returned as `repeated: true` claim-shaped success.
+- [ ] Future narrow fix: constrain both readbacks to claim rows and assert `entry_kind`; add server-handler tests for claim replay, reversal-key collision, conflicting idempotency key, and commit-then-lost-ack.
+- [x] Clarified test boundary: current SQLite migration tests do not invoke the production server function or prove D1 concurrency/readback semantics.
+- [ ] Existing source-time currency precision/release provenance gap remains open; current handler uses runtime currency digits at claim time.
+
+Scope: source and test audit/documentation only. No runtime code, tests, schema, migrations, claims, payout, settlement, financial state, deployment, or merge changed. No local Bun execution claimed.
