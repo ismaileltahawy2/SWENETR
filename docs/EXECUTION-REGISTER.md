@@ -7177,3 +7177,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Revise the manifest schema and analyzer only after the workstream binding model is reviewed and accepted; retain fail-closed behavior for unmapped consumers.
 - **Artifact:** `docs/PDSE-WORKSTREAM-CONTRACT-BINDING-GAP-AUDIT-20261111.md`.
 - **Evidence boundary:** source/schema/manifest inspection and documentation only; no tests executed, no schema/analyzer/runtime/financial/UI/migration changes, no merge or deployment.
+
+
+## 2026-11-11 — Explicit contract-consumption model proposal
+
+- [x] Authored a design proposal defining exact contract consumers (workstream/domain/work package), required versus reference-only bindings, and package-side `required` / `none_required` / `unresolved` policy.
+- [x] Defined deterministic exact-ID resolution, union semantics, fail-closed diagnostics, package/workstream/plan summary semantics, UI surface-contract independence, compatibility rollout, and acceptance scenarios.
+- [ ] Review and explicitly adopt the proposed data model before changing the JSON Schema or analyzer.
+- [ ] Inventory all manifests/packages and decide versioning plus legacy-unresolved transition behavior.
+- **Artifact:** `docs/PDSE-CONTRACT-CONSUMPTION-MODEL-PROPOSAL-20261111.md`.
+- **Commit:** `3369b735955cb7f19cef521db43806f0d9ca38a2`.
+- **Verification boundary:** documentation/design only; no schema, analyzer, test, runtime, financial, migration, UI, or CI source changed; no test suite executed; no execution authorization, merge, or deployment.
