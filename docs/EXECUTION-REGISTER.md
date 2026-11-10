@@ -6734,3 +6734,16 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that transaction-referral TAHAWY is outside the aggregation source enum and the inspected home/merchant dashboard surfaces do not establish the user-facing aggregation journey.
 - [ ] P0-A immutable currency-definition provenance, approved denomination, transaction-referral TAHAWY contract and shared UI contract remain prerequisites.
 - **Boundary:** source inspection and documentation only; no UI, API, schema, migration, entitlement, claim, payout, issuance, conversion, merge or deployment changed.
+
+
+## 2026-11-10 — TAHAWY four-component destination coverage
+
+- [x] Traced the fulfillment writer and migrations 0063–0069, 0071–0072 for project, referral-tree, transaction-referral and Association TAHAWY components.
+- [x] Confirmed the four immutable component accruals are checked against the allocation snapshot at fulfillment; this is source-accrual completeness, not proof of downstream destination equality.
+- [x] Recorded that the referral-tree TAHAWY planner is not evidenced as integrated into the production settlement writer.
+- [x] Recorded that transaction-referral TAHAWY has a source accrual but no identified TAHAWY beneficiary destination/writer in the bounded inventory.
+- [x] Recorded that project-share TAHAWY has a source accrual but no identified final project destination/disposition writer in the bounded trace.
+- [x] Confirmed the Association TAHAWY reward + surplus destinations exist, while exact all-state fulfillment/recovery equality remains unproven.
+- [x] Recorded that agency is not a component in the current four-component schema; no fifth component or weight change is inferred.
+- [ ] Await owner/product decisions only for the genuinely undefined project-share disposition, transaction-referral TAHAWY destination contract, and agency scope.
+- **Boundary:** documentation and static source inspection only; no financial/runtime code, migrations, UI, policy, entitlement or ledger writes changed.
