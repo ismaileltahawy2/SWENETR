@@ -104,7 +104,7 @@ Stop or block progression if the active branch/head is unknown; a dependency cyc
 
 The first repository baseline is recorded in [PDSE-REPOSITORY-BASELINE-20261110.md](PDSE-REPOSITORY-BASELINE-20261110.md).
 
-- GitHub search returned 53 open PRs and 70 branches.
+- GitHub search returned 53 open PRs and 74 branches.
 - Verified the stacked referral/stockout/settlement chain #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60 → #56, with #57 as a side branch based on the #60 head.
 - Verified the commission/account-role chain #52 → #51 → #50 → #49 → #48 → #47.
 - #71 remains open/Draft and is explicitly marked superseded by #72; no action taken.
@@ -116,7 +116,7 @@ The first repository baseline is recorded in [PDSE-REPOSITORY-BASELINE-20261110.
 
 ## 2026-11-10 checkpoint — initial dependency map recorded
 
-- Repository baseline: 53 open Draft PRs and 70 branches; all 53 PR head/base relationships are recorded in `docs/PDSE-REPOSITORY-BASELINE-20261110.md`.
+- Repository baseline: 53 open Draft PRs and 74 branches; all 53 PR head/base relationships are recorded in `docs/PDSE-REPOSITORY-BASELINE-20261110.md`.
 - Major stacked PR families and siblings are identified. The referral/settlement core includes repeated changes to shared attribution, snapshot, API, CI and test files; this is a sequential integration lane, not unrestricted parallel work.
 - Evidence-linked domain layers and data lineages are recorded in `docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md`.
 - Existing P0-A precision and FX source-provenance work remains upstream of generalized multi-currency financial writers and monetary UI behavior.
