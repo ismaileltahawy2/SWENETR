@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.local/schemas/change-manifest.schema.json",
+  "title": "SWENETR Change Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "change_id",
+    "title",
+    "source",
+    "approval",
+    "created_at",
+    "scope",
+    "domains",
+    "risk_tier",
+    "dependencies",
+    "acceptance"
+  ],
+  "properties": {
+    "change_id": {
+      "type": "string",
+      "pattern": "^SWN-[0-9]{8}-[A-Z0-9-]{3,32}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 5
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "reference"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "owner_request",
+            "approved_decision",
+            "defect",
+            "external_requirement"
+          ]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string"
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "approved_by"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "proposed",
+            "owner_approved",
+            "superseded",
+            "rejected"
+          ]
+        },
+        "approved_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approved_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "supersedes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "in_scope",
+        "out_of_scope"
+      ],
+      "properties": {
+        "in_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "out_of_scope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "domains": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "governance",
+          "architecture",
+          "finance",
+          "commerce_backend",
+          "data_schema",
+          "api_contracts",
+          "design_system",
+          "ui",
+          "ux_journeys",
+          "security",
+          "testing",
+          "integrations",
+          "documentation",
+          "release"
+        ]
+      }
+    },
+    "risk_tier": {
+      "enum": [
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ]
+    },
+    "dependencies": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contract_id",
+          "version",
+          "state"
+        ],
+        "properties": {
+          "contract_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "frozen",
+              "deprecated"
+            ]
+          }
+        }
+      }
+    },
+    "work_packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "package_id",
+          "domain",
+          "depends_on",
+          "state",
+          "acceptance"
+        ],
+        "properties": {
+          "package_id": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "ready",
+              "in_progress",
+              "coded",
+              "tested",
+              "reviewed",
+              "accepted",
+              "blocked",
+              "superseded",
+              "rejected"
+            ]
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptance": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "acceptance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "sensitive_actions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "financial_policy",
+          "eligibility_or_attribution",
+          "ledger_or_reversal",
+          "currency_activation",
+          "reserve_release",
+          "settlement_or_payout",
+          "legal_terms",
+          "production_data",
+          "secrets_or_access",
+          "merge",
+          "deployment",
+          "public_exposure"
+        ]
+      }
+    }
+  }
+}
