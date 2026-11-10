@@ -1,0 +1,125 @@
+{
+  "change_id": "SWN-20261110-PDSE-001",
+  "title": "Adopt the Parallel Development and Synchronization Engine",
+  "source": {
+    "kind": "owner_request",
+    "reference": "Owner approval in conversation on 2026-11-10",
+    "summary": "Owner approved immediate adoption of the dependency-aware parallel development and synchronization direction."
+  },
+  "approval": {
+    "status": "owner_approved",
+    "approved_by": "Project owner",
+    "approved_at": "2026-11-10T19:01:00+02:00",
+    "supersedes": null
+  },
+  "created_at": "2026-11-10T19:01:00+02:00",
+  "scope": {
+    "in_scope": [
+      "Record architecture decision",
+      "Define staged execution plan",
+      "Define change manifest contract",
+      "Build evidence-based domain and dependency inventory"
+    ],
+    "out_of_scope": [
+      "Autonomous production writes",
+      "Financial policy or entitlement changes",
+      "Database migrations",
+      "Payout or reserve release",
+      "Merge or deployment"
+    ]
+  },
+  "domains": [
+    "governance",
+    "architecture",
+    "finance",
+    "commerce_backend",
+    "data_schema",
+    "api_contracts",
+    "design_system",
+    "ui",
+    "ux_journeys",
+    "security",
+    "testing",
+    "documentation",
+    "release"
+  ],
+  "risk_tier": "R2",
+  "dependencies": [],
+  "contracts": [
+    {
+      "contract_id": "PDSE-CHANGE-MANIFEST",
+      "version": "1.0.0",
+      "state": "draft"
+    }
+  ],
+  "work_packages": [
+    {
+      "package_id": "PDSE-001",
+      "domain": "governance",
+      "depends_on": [],
+      "state": "in_progress",
+      "branch": "docs/parallel-development-engine-20261110",
+      "acceptance": [
+        "Current branch and PR baseline documented",
+        "Owner decision linked to ADR"
+      ]
+    },
+    {
+      "package_id": "PDSE-002",
+      "domain": "documentation",
+      "depends_on": [
+        "PDSE-001"
+      ],
+      "state": "in_progress",
+      "branch": "docs/parallel-development-engine-20261110",
+      "acceptance": [
+        "Master plan and execution register updated",
+        "Status labels remain evidence-based"
+      ]
+    },
+    {
+      "package_id": "PDSE-003",
+      "domain": "architecture",
+      "depends_on": [
+        "PDSE-001"
+      ],
+      "state": "proposed",
+      "branch": null,
+      "acceptance": [
+        "Domain inventory linked to source/schema evidence",
+        "Dependency DAG validated as acyclic"
+      ]
+    },
+    {
+      "package_id": "PDSE-004",
+      "domain": "testing",
+      "depends_on": [
+        "PDSE-003"
+      ],
+      "state": "proposed",
+      "branch": null,
+      "acceptance": [
+        "Manifest schema has valid and invalid fixtures",
+        "Impact analyzer dry-run is deterministic"
+      ]
+    }
+  ],
+  "acceptance": [
+    "ADR and staged plan are recorded on an isolated branch",
+    "No production or financial side effect occurs",
+    "All claims distinguish documented design from implemented runtime"
+  ],
+  "sensitive_actions": [
+    "financial_policy",
+    "eligibility_or_attribution",
+    "ledger_or_reversal",
+    "currency_activation",
+    "reserve_release",
+    "settlement_or_payout",
+    "production_data",
+    "secrets_or_access",
+    "merge",
+    "deployment",
+    "public_exposure"
+  ]
+}
