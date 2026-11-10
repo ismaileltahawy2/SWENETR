@@ -123,6 +123,11 @@ beforeEach(() => {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
+    // This suite characterizes the legacy 0079/0080 claim-compensation
+    // contract in isolation. The later 0160 global fail-closed Referral Tree
+    // transition guard is exercised against the complete migration chain in
+    // commission-reserve-terminal-states.test.ts and the historical-tail test.
+    if (name === "0160_fail_closed_referral_tree_terminal_transitions.sql") continue;
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
   }
