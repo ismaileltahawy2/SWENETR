@@ -6626,3 +6626,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Added regression tests for proposed approval, R3 risk, and sensitive actions; assertions verify no execution authority or writes.
 - [ ] Await exact-head CircleCI and run the full Bun test suite in a suitable environment; neither is claimed complete here.
 - **Boundary:** PDSE advisory planner and tests only. This adds no executor, no automatic authorization inference, no financial or production writes, no branch automation, no payout, no reserve release, no merge and no deployment.
+
+
+## 2026-11-10 — approval-state authority regression matrix
+
+- [x] Added a five-scenario regression matrix covering proposed, owner-approved with R3 risk, owner-approved with a sensitive ledger/reversal action, superseded, and rejected manifests.
+- [x] Each scenario asserts `execution_authorized=false`, `write_operations=false`, and `surface_impacts.implementation_authorized=false`.
+- [x] Each scenario verifies that no generated work package is labelled `planning_only`; terminal states generate no packages.
+- [ ] Exact-head CircleCI is pending; these are authored assertions, not yet a verified test pass.
+- **Boundary:** test-only. No runtime authority was added; no execution, finance, UI, schema, migration, merge or deployment was authorized.

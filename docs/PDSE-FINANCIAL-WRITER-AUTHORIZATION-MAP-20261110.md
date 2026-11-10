@@ -116,3 +116,8 @@ Static inspection of the fulfillment handler and migrations 0005, 0031–0032, 0
 **Disposition:** documentation-only finding. No source, migration, schema, ledger, entitlement, reserve, payout or UI behavior changed. No reversal implementation authorized by this audit.
 
 **Test coverage boundary:** `tests/association-tahawy-pool-guard.test.ts` exercises SQL eligibility guards, TAHAWY aggregate upper-cap behavior, floor remainder insertion, and the 0157 paired-reversal fail-closed trigger using direct SQLite fixtures. It does not invoke the production fulfillment handler or prove its readback/recovery predicate verifies the exact TAHAWY award-plus-remainder equation. `tests/fulfillment-batch-recovery.test.ts` tests the generic recovery helper with synthetic evidence; it does not supply Association TAHAWY-specific database evidence. This audit did not execute Bun locally.
+
+
+## Regression evidence extension — 2026-11-10
+
+A five-scenario test matrix now exercises proposed, owner-approved with elevated R3 risk, owner-approved with a sensitive ledger/reversal action, superseded, and rejected manifests. Every scenario asserts that execution, write operations, and UI implementation authorization remain false. This strengthens test coverage of the existing deny-by-default model; it does not grant authority or change the writer map. Exact-head CI for `34d54d0de53eb6ec2bfb8bc219a5b9add0aafea7` was pending when this note was prepared.
