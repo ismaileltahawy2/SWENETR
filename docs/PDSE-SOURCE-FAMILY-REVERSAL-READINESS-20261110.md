@@ -1,0 +1,72 @@
+# PDSE Source-Family Reversal Readiness Matrix — 2026-11-10
+
+## Scope and evidence boundary
+
+This is a static cross-document and source-contract audit of PR #72's inspected financial branch, feat/partial-reversal-on-referral-settlement-stack-20261104. It compares the partial-reversal validator, disposable SQLite prototypes, source-family persistence-gap audit, reserve boundary audit, schema design, and Association TAHAWY conservation contract.
+
+It is not a production reversal implementation, full repository call-site proof, legal/accounting approval, or hosted Cloudflare D1 verification. No production source code, migration, ledger, reserve, reward, payout or status was changed.
+
+## Readiness by source family
+
+| Source family | Existing source facts / controls | Reversal evidence found | Readiness |
+|---|---|---|---|
+| Commission reserve (minor units) | Immutable commission_reserves source linked to allocation; currency/precision inherited from allocation; append-only referral reclassification and net-balance controls | A separate SQLite prototype demonstrates source cap against unconsumed amount, exact idempotency conflict, source context checks and rollback. It uses synthetic reserve_sources tables, has no production endpoint, actor approval or destination disposition | **Prototype only — not production-ready** |
+| Referral Tree minor-unit reward | Immutable reward and append-only path contribution evidence; verified ancestry and settlement linkage; terminal transitions remain guarded | No production partial-reversal writer found. Existing reward is immutable evidence; currency precision release is missing. TAHAWY claim book's one-full-reversal path is separate | **Blocked** |
+| Referral Tree TAHAWY claim | Legacy aggregation book claim stores source identity, amount, currency, digits and FX context; exact full reversal is guarded by 0072/0079 | Disposable generic TAHAWY partial prototype shows one possible append-only table and mutual exclusion with legacy full reversal, but it is not bound to production source tables or endpoint | **Legacy full reversal only; partial path blocked** |
+| Transaction Referral | Aggregate reward plus route participant/role evidence, component accrual and referral-reserve reclassification; terminal transition blocked by 0156 | No production reversal writer found. Any reversal must distinguish aggregate reward from already reclassified reserve and preserve route evidence; no per-hop money may be inferred | **Blocked — multi-row contract required** |
+| Association minor-unit reward | Paired with Association pool/allocation and reserve; migration 0157 requires paired controls for reversal | No production paired reversal writer found. Generic single-row reversal would break the paired minor-unit/TAHAWY invariants | **Blocked — paired writer required** |
+| Association TAHAWY reward | Separate TAHAWY reward ledger with eligibility evidence; exact source link to order/allocation; 0157 paired transition guard | Legacy TAHAWY full claim reversal exists under 0072/0079, but Association requires its minor-unit paired projection. No generic partial route may bypass it | **Legacy full path with paired guard; partial blocked** |
+| Commission component accruals (TAHAWY) | Four immutable accruals per allocation/component, held; 0091/0156 keep them non-payable and reversal transitions fail closed | No component-scoped compensating relation to TAHAWY surplus or destination was identified. Aggregation claim reversal is not an accrual reversal | **Blocked — separate owner-reviewed compensation contract** |
+| TAHAWY Budget Surplus | Separate immutable TAHAWY surplus ledger, keyed by allocation/component/reason | No compensation relation to component accruals; must not be netted with minor-unit Budget Surplus or used as generic reserve | **Blocked — preserve distinct denomination and source** |
+| Project share | Component accrual and allocation snapshot; owner's protected 50% share | No automated reallocation or reversal policy authorized. Any compensation/disposition requires direct owner authority | **Owner-reserved; no automation** |
+| Minor-unit Budget Surplus | Immutable destination entries linked to source allocation/bucket/reason; written by relevant settlement paths | Not an independent source earning to reverse. Must be reconciled as a destination in the source-family compensation contract | **Destination-only in this context** |
+
+## Cross-cutting findings
+
+1. validatePartialLedgerReversal is a pure exact-decimal/BigInt validator. It checks currency, minor digits, release-ID equality, amount scale and cumulative cap. It does not authenticate registry membership, authorize an actor, read authoritative rows, persist a reversal or settle money.
+2. The generic SQLite prototype and commission-reserve prototype are disposable schema experiments. They do not establish production foreign-key lineage, Worker endpoint authorization, first-primary D1 behavior, or live multi-instance serialization.
+3. Existing source families have deliberately different terminal-state contracts. Migrations 0072/0079 (legacy TAHAWY full compensation), 0156 (terminal-state fail-closed), and 0157 (Association paired controls) must not be weakened to make a generic partial-reversal prototype fit.
+4. The referral reserve's gross source amount, consumed reclassifications and pending destinations are distinct facts. A reversal cannot subtract from consumed, delete/rewrite reclassification, mark the gross source reversed, or insert a negative reclassification.
+5. Transaction Referral route-role rows preserve route evidence but are not independent monetary entitlements. No amount should be divided by hop count or assigned to a terminal executor without a separately approved rule.
+6. TAHAWY component accruals, TAHAWY Budget Surplus, minor-unit Budget Surplus and TAHAWY aggregation claims are separate ledgers. Similar naming does not make them interchangeable.
+7. Source-time currency definition release is missing upstream from product → order → allocation and many descendants. Precision-dependent reversal remains blocked until that tuple is authoritative and immutable.
+8. Existing SQLite-backed tests do not prove hosted Cloudflare D1 concurrency, transaction isolation, or cross-Worker lost-ack recovery.
+
+## Required implementation sequence
+
+### Gate R0 — source provenance
+Close P0-A currency source governance and source-time (currency, minor digits, immutable definition release) propagation. Legacy rows without trustworthy provenance remain readable but ineligible for automated precision-dependent reversal. No historical EGP/2 or release-ID backfill by assumption.
+
+### Gate R1 — source-specific authority
+For each source family, define requester, approver and executor roles; authenticated account; source ownership; permitted action; decision reference; and database enforcement. Settlement merchant authorization is not reversal authorization.
+
+### Gate R2 — exact compensation model
+Define original amount, all prior consumed/compensated destinations, remaining reversible amount, currency/precision release, source rule version, paired rows, and terminal-state bridge. Same key + exact payload must reconcile to the original persisted result; changed payload conflicts; distinct keys remain cumulatively capped.
+
+### Gate R3 — atomic persistence
+Use a typed source-specific append-only compensation table with enforceable foreign keys. Append compensation, paired projections, audit, source disposition and net read model in one primary D1 atomic operation. No generic polymorphic table without enforceable source references.
+
+### Gate R4 — evidence and verification
+Prove exact first-primary readback after ambiguous acknowledgement, rollback at every write boundary, within-cap and over-cap concurrent requests, duplicate-key replay, changed-payload conflict, and no double consumption against forward settlement. Run isolated local Worker/D1 tests first; hosted D1 concurrency remains a separate approval-gated verification step.
+
+### Gate R5 — activation
+Independent finance/legal review and explicit owner authorization are required before any reversal state transition, reserve restoration, payout, refund, conversion or real-money movement.
+
+## Safe parallel work packages
+
+| Package | Work | Permission |
+|---|---|---|
+| REV-MAP-01 | Finish exact writer/call-site inventory per source family | Read-only |
+| REV-MAP-02 | Map authorization actors and ownership checks | Read-only |
+| REV-MAP-03 | Map net-consumption and paired destination equations | Read-only |
+| REV-MAP-04 | Design per-family DTO/API/UI states without implementation | Planning only |
+| REV-QA-05 | Build a test matrix for retry, concurrency, rollback and lost acknowledgement | Test design only |
+| REV-UI-06 | Map held / pending / compensated / reversed / not-payable UI states | Review only; UI contract remains gated |
+
+## Explicit non-actions
+
+No production reversal table, migration, endpoint, writer, source-state transition, reserve release, payout, refund, FX settlement, TAHAWY issuance, project-share reallocation, UI change, merge or deployment was performed. This matrix changes no owner policy or commission entitlement.
+
+## Next checkpoint
+
+Finish the repository-wide monetary writer and call-site map, with emphasis on Association paired projections and component-accrual destinations. Then reconcile the proposed source-specific authorization contract against actual authenticated API boundaries. Do not implement partial reversal until R0–R4 are evidenced and separately approved.
