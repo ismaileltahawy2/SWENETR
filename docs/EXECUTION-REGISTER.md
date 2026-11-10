@@ -6515,3 +6515,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Close source/legal and release-governance gates before any product/order writer or schema implementation.
 - [ ] Verify production D1 concurrency and lost-ack semantics independently; static source review and CircleCI are not hosted multi-Worker evidence.
 - **Boundary:** documentation-only. No product/order runtime source, schema, migration, tests, historical data, financial state, registry activation, UI, payout, reserve, merge or deployment changed.
+
+
+## 2026-11-10 — P0-A financial descendant provenance audit
+
+- [x] Traced the source-time currency precision/release tuple beyond the order through fulfillment allocation, four held component accruals, referral reserve, Association minor-unit and TAHAWY rewards/surplus, Referral Tree, Transaction Referral, reserve reclassification, Budget Surplus, FX reporting conversion and TAHAWY claim.
+- [x] Confirmed the inspected downstream payloads preserve currency and integer amounts, with some paths preserving minor digits, but do not carry a complete immutable source-time release tuple.
+- [x] Recorded the distinction between FX source and target release identities; both must be independently preserved and validated.
+- [x] Defined a single canonical propagation rule and writer-specific insert, idempotency, exact-readback, aggregation and UI requirements.
+- [x] Added cross-family negative/positive tests, including same-currency/different-release separation and runtime Intl drift.
+- [ ] Freeze source/legal, release/purpose schema, lifecycle semantics and initial release approval before any writer or migration implementation.
+- [ ] Obtain separate implementation authorization and prove hosted first-primary D1 concurrency/lost-ack behavior.
+- **Boundary:** static source audit and documentation only. No runtime, schema, migration, tests, historical backfill, registry release, financial rows, balances, reserves, payouts, UI, merge or deployment changed.
