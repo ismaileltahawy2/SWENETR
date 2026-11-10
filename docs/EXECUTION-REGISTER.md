@@ -6939,3 +6939,7 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 
 - [x] Cross-checked the Worker fixture mismatch against focused attribution, planner, SQLite attribution and route-role tests; those tests explicitly exclude customer-derived rewards and terminal-receiver beneficiary rows.
 - [x] Recorded that the focused test suite and integration harness currently encode contradictory expectations on the same financial branch head; the CircleCI failure cause remains unproven without failed-step output.
+
+
+- [x] Confirmed the PR #72 CircleCI branch case includes the financial feature branch and invokes `bun run test:http-rpc-security`; the harness mismatch is therefore in a configured CI path, while the actual failing step remains unknown.
+- [x] Confirmed the PDSE docs branch is excluded from that Worker/RPC branch case; its CI result cannot validate the financial branch's Worker integration suite.
