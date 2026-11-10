@@ -249,3 +249,38 @@ The test files create migrated in-memory SQLite databases and inspect trigger be
 5. Only after those controls and P0-A currency provenance are closed should the team reconsider any later settlement/reversal/payout contract. No such authority is implied by this crosswalk.
 
 No code, migration, database state, financial policy or payout control changed in this crosswalk.
+
+
+## 13. Owner project-share policy and Budget Surplus control-plane cross-check
+
+A targeted read of migrations `0106`, `0107`, `0168`, the owner policy API handlers, `budget-surplus-access.ts`, and `tests/owner-policy-settings.test.ts` confirms the following boundaries.
+
+### Project-share exception is a policy flag, not a funds writer
+
+- Migration `0106` creates one `project_share_exception` setting, initialized disabled at version zero, plus append-only audit events.
+- Migration `0107` requires a new audit event to describe the setting's current state/version before that event can be inserted.
+- The API mutation requires the configured owner identity, an explicit Arabic confirmation phrase, a reason, UUID idempotency key and rate limit; it writes an audit event and versioned policy setting in one D1 batch, then reads the setting back.
+- Migration `0168` blocks `INSERT OR REPLACE` and deletion of the policy setting and blocks replacement of audit identities. This complements the existing append-only update/delete guards.
+- `tests/owner-policy-settings.test.ts` contains 6 named tests covering disabled initial state, unaudited update rejection, matching audited update, immutable audit rows, duplicate idempotency, stale/fabricated audit rejection, and `0168` anti-REPLACE/deletion behavior.
+- None of these mechanisms transfers the project share, changes its percentage, releases a reserve, creates a beneficiary payment, or records external payment proof. The owner endpoint is strictly policy metadata.
+
+### Budget Surplus is a protected read surface, not a disposition workflow
+
+- `canReadBudgetSurplus` fails closed unless both the actor ID and configured owner ID are non-empty strings and exactly match after trimming.
+- The owner ledger handler returns the existing minor-unit and TAHAWY entries/totals and project-share policy audit; it is a read projection, not a withdrawal/transfer operation.
+- `tests/budget-surplus-access.test.ts` has 3 named cases for exact configured-owner access, missing-identity fail-closed behavior and whitespace handling.
+- `tests/budget-surplus-ledger.test.ts` has 7 named cases for source allocation, currency, caps, reserve interaction, immutability and minor-unit constraints.
+- In the checked-in source path inventory, no Budget Surplus owner withdrawal/transfer writer was identified. This is a bounded finding, not proof that no external operator, provider or future deployment process can move funds.
+
+### Owner session consistency remains a separate security follow-up
+
+The existing financial writer authorization map already records that owner Budget Surplus read and project-share metadata handlers resolve `currentUser()` without explicitly pinning a `first-primary` session; the project-share handler then obtains its database separately. This does not negate the configured-owner check or the audited metadata protocol, but it leaves a session-consistency/revocation-freshness improvement before treating the owner control plane as high assurance.
+
+Required future correction: resolve the owner session and perform owner verification, idempotency/audit/policy reads, batch and readback on the same first-primary session, with an API-level regression test. Do not infer that the setting itself authorizes a financial movement.
+
+### Disposition
+
+- Project-share exception: **policy metadata writer confirmed; financial reallocation/payout writer not established by this bounded inventory.**
+- Budget Surplus: **owner-only read controls and append-only source ledgers confirmed; withdrawal/transfer writer not established by this bounded inventory.**
+- Existing migration/test evidence protects metadata and ledger integrity but does not supply financial disposition authority.
+- No code or migration changed in this pass; PDSE execution and write authority remain hard false.
