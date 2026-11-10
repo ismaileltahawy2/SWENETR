@@ -60,3 +60,12 @@ Migration `0170_fx_timestamp_precision.sql` adds a database insert guard on both
 A schema regression test now exercises all three cases against the complete ordered migration chain: a valid three-digit fractional timestamp is accepted; a four-digit effective timestamp is rejected; and a four-digit capture timestamp is rejected. This is a database-boundary regression only. It does not authenticate a quote provider, validate source publication semantics, establish currency precision provenance, or authorize conversion/settlement.
 
 The application freshness helper independently accepts at most three fractional-second digits in timezone-qualified provider timestamps. The SQL trigger is defense in depth for direct database insertion. No existing snapshot is rewritten; the guard applies to new inserts only.
+
+
+## 2026-11-10 — reporting handler snapshot trust boundary
+
+The authenticated `createOrderReportingConversion` action loads the requested `exchange_rate_snapshots` row by ID and checks that its `source_currency` matches the owned fulfilled order. It then derives source amount/currency from the order and computes a reporting conversion. The action does not load or require provider-authentication evidence, a source-registry release, or a quote-publication evidence relation for the selected snapshot.
+
+The reviewed application source contains no production quote-ingestion writer or provider fetch/parser that creates `exchange_rate_snapshots` or `gold_reference_price_snapshots`. The CBE ingestion document remains proposal-only. Accordingly, the reporting action's snapshot lookup proves row existence and pair compatibility, not provider authenticity or quote provenance. This is a reporting/valuation trust gap; the action remains explicitly non-settlement and does not move money.
+
+Until an approved ingestion/evidence writer exists, any snapshot eligible for reporting must be treated as provenance-unverified unless independently established by an authorized operational process. Do not activate financial reliance, settlement, or currency enablement on the strength of row immutability, the free-text `rate_source`, or caller selection of a snapshot ID. A future handler should require the snapshot to join to immutable, server-authenticated source evidence and a reviewed currency-definition release before valuation is treated as trusted.
