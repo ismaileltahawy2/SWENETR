@@ -307,3 +307,41 @@ Therefore:
 4. Keep the current reporting-only behavior and fail-closed boundary until that contract is implemented and tested.
 
 **Disposition:** API authentication/ownership and immutable reporting-conversion persistence are present; full currency-definition provenance is not. No FX runtime behavior or schema changed in this pass.
+
+
+## 15. Referral settlement: minor-unit writer versus TAHAWY entitlement projection
+
+A focused cross-check of `referral-settlement-writer.ts`, `referral-settlement-attribution.ts`, `referral-settlement-tahawy.ts`, the fulfillment API path, and the settlement tests establishes an important boundary.
+
+### What the production referral writer currently commits
+
+- `settleHeldReferralReserve` builds verified attribution from the fulfilled order, immutable merchant ancestry and route evidence, then writes the settlement header, reserve reclassification rows, minor-unit tree rewards, transaction-referral rewards, route-role evidence, minor-unit referral Budget Surplus entries and audit event in one D1 batch.
+- The writer's `exactReadback` compares the complete expected rows for those destinations, verifies the audit/header and reserve state, and checks the aggregate minor-unit equation:
+  `tree rewards + transaction rewards + referral Budget Surplus = allocation referral_share_minor`.
+- It separately checks that the sum of tree path contributions equals the aggregate tree reward amount.
+- The settlement tests cover atomic rollback, concurrent same-allocation attempts, commit-then-lost-ack recovery, idempotent retry, actor ownership, merchant-only ancestry, customer exclusion, route evidence and reclassification guards.
+
+### TAHAWY referral distribution is a separate, currently non-persisting planner
+
+- The source allocation stores `referral_tree_share_tahawy` and `transaction_referral_share_tahawy`; fulfillment records their component-accrual source facts.
+- `buildReferralTreeTahawyPlan` is a pure arithmetic planner. It distributes the exact merchant-only tree pool across verified merchant paths, applies the geometric depth weights, aggregates beneficiary amounts and exposes fractional remainder or unearned TAHAWY.
+- The production `referral-settlement-writer.ts` does not import or invoke that planner, does not create referral-tree TAHAWY beneficiary rows or referral TAHAWY surplus rows, and its exact readback does not reconcile either TAHAWY component.
+- `tests/referral-settlement-tahawy.test.ts` contains five planner tests. They establish arithmetic and eligibility behavior, not a D1 persistence writer, atomicity, idempotency or commit-then-throw readback.
+- The current aggregation-choice API can read an existing `referral_tree_rewards.amount_tahawy` claim, but that downstream read path does not prove that this referral settlement writer materializes the correct amount or a conserved TAHAWY pool.
+
+### Confirmed gap and safe implementation sequence
+
+The current minor-unit referral reserve settlement must not be described as completing TAHAWY referral entitlement settlement. The missing destination equation is:
+
+`SUM(referral_tree_rewards.amount_tahawy) + SUM(referral_TAHAWY_surplus.amount_tahawy) + explicit_held_residual = commission_allocations.referral_tree_share_tahawy`
+
+The final surplus table/key and explicit held-residual representation must be resolved against the approved TAHAWY ledger contract before implementation; do not invent a destination table or treat a missing row as zero.
+
+Required sequence:
+1. Freeze the referral TAHAWY destination/held-remainder contract, with source allocation identity and immutable rule version.
+2. Connect the pure planner to the verified immutable attribution snapshot and prove each planned beneficiary/path matches the minor-unit evidence cohort.
+3. Add one atomic persistence path for beneficiary TAHAWY facts and the explicitly classified remainder/held amount, with idempotency and anti-REPLACE protection.
+4. Extend the production fulfillment guard and referral settlement exact readback to verify both TAHAWY component pools, not merely component-accrual source rows.
+5. Test exact equality, one-unit shortfall/overage, no eligible ancestry, fractional remainder, multiple paths for one beneficiary, values beyond JS safe integers, duplicate/missing/wrong-allocation rows, rollback and lost-ack recovery.
+
+**Disposition:** minor-unit referral settlement is a committed, read-back-verified path; TAHAWY referral beneficiary projection is not established by this writer/test set. This is a confirmed scope gap, not evidence of a corrupted ledger. No financial state changed.
