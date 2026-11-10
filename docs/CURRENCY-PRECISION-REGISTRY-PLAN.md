@@ -325,3 +325,20 @@ Current aggregation summary key is `(source_currency, source_minor_digits)`. Ext
 The supersession/existing-listing policy in this document is approved, not unresolved: an existing verified listing continues under its pinned release after a newer release activates; only an explicit owner-controlled suspension can block future orders; unknown legacy provenance remains readable but cannot create precision-dependent orders; historical orders and descendants retain their original tuple. The older 'unresolved policy gate' and 'not approved yet' labels above are retained only as historical proposal context and are superseded by the owner-approved section.
 
 This does **not** close the separate P0-A1 source/legal gate. The supplied List One XML is byte-identical to the cited public mirror snapshot and suitable as an internal parser/schema fixture, but direct SIX byte acquisition/latestness and commercial reuse rights remain unproven. No registry release, seed, production allowlist, migration or writer is authorized by the listing-lifecycle decision.
+
+
+## Runtime precision call-site checkpoint — 2026-11-10
+
+A bounded review of the current application call sites confirms three distinct uses of runtime ICU/Intl precision:
+
+1. `createOrderReportingConversion` resolves source digits from the fulfilled order currency and target digits from the selected FX snapshot currency before calculating the reporting amount.
+2. `persistCurrencyConversion` reloads the immutable FX snapshot, resolves both digits again from runtime metadata, and rejects a request whose supplied digit values differ. This protects arithmetic consistency within the current runtime but does not identify the historical currency-definition release used.
+3. The TAHAWY aggregation-choice handler resolves the source entitlement currency's digits at claim time and stores that numeric value with the claim. The row does not carry an immutable registry-release identity proving which reviewed definition produced it.
+
+The shared `getCurrencyMinorDigits` helper is intentionally fail-closed when runtime currency metadata is unavailable or the code is unsupported. That is preferable to guessing, but it remains dependent on the deployed runtime's ICU/Intl data and does not satisfy the approved architecture direction for versioned, historically reproducible currency definitions.
+
+The FX evidence/freshness/allowlist helpers are not called by the reviewed reporting handler or shared conversion writer. Their unit tests therefore do not close either the provider-evidence admission gap or the currency-release provenance gap.
+
+**Disposition:** retain the current runtime behavior without implying that it is release-backed. Do not retrofit a release ID, infer one from the currency code, or backfill historical financial rows. The next registry design pass must specify a trusted immutable lookup API and exact release linkage for order/reporting roots and TAHAWY claims, then cover downstream inheritance and legacy-unknown behavior before any migration or writer change.
+
+**Scope:** static call-site audit and documentation only. No schema, runtime precision helper, financial writer, test, currency row, FX conversion, TAHAWY claim, registry seed/release, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
