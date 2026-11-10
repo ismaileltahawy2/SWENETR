@@ -6339,3 +6339,14 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - **Boundary:** no React/UI implementation, financial writer, migration, reserve release, payout, merge, or deployment was performed or authorized.
 - [ ] Continue full SHA/ahead-behind and semantic patch-overlap reconciliation across all open PR stacks.
 - [ ] Continue source → writer → ledger → read-model → API/UI → test lineage matrices, preserving P0-A currency provenance as the upstream financial blocker.
+
+## 2026-11-10 — financial source-to-consumer lineage matrix
+
+- [x] Inspected the PR #72 financial source branch's fulfillment allocation path, four TAHAWY component accruals, referral reserve creation, verified referral attribution loader, immutable route/ancestry snapshot builder, idempotent settlement writer/readback, and owner Budget Surplus read surface.
+- [x] Added `docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md` with source → writer → reserve/ledger → reclassification/destination → read-model/API/UI → test lineage, confirmed invariants, open gaps and safe work packages.
+- [x] Recorded the distinction between immutable gross referral reserve source status and net pending/consumed balance; no generic source-status rewrite is proposed.
+- [x] Kept Association, referral, project share and Budget Surplus as separate source families; referral writer evidence is not treated as proof of Association/project-share completion.
+- [ ] Complete P0-A currency definition writer and immutable order snapshot precision/provenance inventory.
+- [ ] Complete repository-wide writer/call-site inventory and reversal parity for each financial source family.
+- [ ] Complete live D1 distributed concurrency/fault-injection evidence; SQLite adapter tests are not equivalent.
+- **Boundary:** this was a static audit and documentation change only. No financial runtime source, migration, ledger, reserve, payout, UI, merge or deployment behavior was changed.
