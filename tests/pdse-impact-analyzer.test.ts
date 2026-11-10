@@ -327,6 +327,14 @@ describe("PDSE read-only impact analyzer", () => {
       ],
     });
     expect(cyclic.join(" ")).toContain("Dependency cycle");
+
+    const malformed = validateChangeManifest({
+      ...baseManifest,
+      work_packages: [
+        { package_id: "A", domain: "ui", depends_on: 42, state: "ready", acceptance: [] },
+      ],
+    });
+    expect(malformed.join(" ")).toContain("work_packages[0].depends_on must be an array");
   });
 
   test("includes work-package batches in the dry-run impact plan without authorizing execution", () => {
