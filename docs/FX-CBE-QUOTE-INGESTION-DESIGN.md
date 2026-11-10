@@ -349,3 +349,20 @@ This is a reporting valuation integrity gap, not a settlement authorization gap.
 - Only after those pass, extend the immutable conversion evidence tuple and readback contract in a coordinated migration.
 - Keep the current runtime behavior unchanged until that coordinated design is approved and implemented. Do not rewrite historical conversions or infer their missing evidence.
 - This contract does not create a provider ingestion writer, authorize settlement, release reserves, pay wallets, enable TAHAWY conversion, or authorize production deployment.
+
+
+## 21. Worker/RPC coverage boundary for reporting conversion — 2026-11-10
+
+The real Worker/D1 HTTP harness was inspected at the same PR head. Its dynamically exercised server-function list includes order, stockout, referral-reserve, TAHAWY-choice, owner-policy, and account flows, but does not include `createOrderReportingConversion`. The harness also contains no `exchange_rate_snapshots` seed fixture. Therefore the reporting endpoint has no current real-Worker/D1 integration coverage in that harness.
+
+The existing `tests/commerce-security.test.ts` check for reporting conversion is source-text/static coverage: it asserts merchant role, owned fulfilled-order query, source amount derivation, source-currency equality, reporting purpose, and rule-version string. It does not execute the handler against D1, verify the conversion row, or exercise stale/unapproved/wrong-target snapshot cases. The currency-conversion writer tests exercise the writer independently, not the endpoint's snapshot-selection policy.
+
+### Required Worker/D1 test additions after policy approval
+
+- Seed a disposable merchant session, fulfilled order, and several immutable FX snapshots with distinct source evidence, target pairs, and effective/captured times.
+- Dynamically derive and invoke the `createOrderReportingConversion` RPC ID through the existing local-only harness.
+- Verify unauthenticated, customer-role, cross-merchant, non-fulfilled-order, wrong-source, disallowed-target, unapproved-source, stale, future-skew, and missing-evidence requests fail without a `currency_conversions` row.
+- Verify one policy-eligible snapshot creates exactly one reporting conversion; an exact retry reuses it; changed snapshot/evidence/policy/valuation basis conflicts and preserves the original.
+- Query D1 after each negative and positive case to prove persisted state, not merely the handler response.
+
+These tests must be added only after server-owned source policy, evidence binding, target/pair scope, freshness windows, and valuation-time semantics are explicitly approved. Do not add tests that encode arbitrary source names or freshness durations as though they were policy. No runtime code, harness, schema, migration, historical conversion, settlement, payout, TAHAWY operation, deployment, or merge changed by this audit.
