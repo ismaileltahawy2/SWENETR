@@ -5769,3 +5769,11 @@ Commit: `3427ec936e50a00f01c2c9d0da41c12cd667e3b0`. This is test-only; no regist
 - [ ] Design and review an immutable allocation-scoped eligible cohort plus positive append-only TAHAWY held/review liability; define owner/actor authorization and release/reclassification controls before implementation.
 - [ ] Add migration-backed fulfillment/replay/lost-ack tests proving exact BigInt conservation across mutually exclusive TAHAWY reward, fractional surplus, and held/review destinations, including a suppressed conditional beneficiary insert.
 - Scope: static source and test inventory plus documentation only. No production writer, migration, schema, payout state, reserve, entitlement, hosted D1, deployment, merge, or money movement changed.
+
+### Association one-sided legacy projection compatibility fixture — 2026-11-10
+
+- [x] Added separate minor-only and TAHAWY-only Association legacy source rows on distinct allocations before the migration tail in `tests/migration-historical-backfill.test.ts`.
+- [x] Added post-tail assertions preserving each source row exactly and confirming the missing opposite projection remains absent; no pairing or cohort evidence is fabricated.
+- [x] Added a negative assertion that a new aggregation claim against the TAHAWY-only row remains rejected by the current exact minor-source guard.
+- [ ] Await exact-head CircleCI verification for commit `a6ca5a410b2e6817c710d015676a235a97193b89`. No local Bun execution is claimed.
+- Scope: migration compatibility test only. No runtime writer, migration, schema, existing claim, payout, reserve, entitlement, hosted D1, deployment, merge, or money movement changed.
