@@ -6366,3 +6366,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [ ] Close P0-A source-time currency precision/release provenance before precision-dependent reversal.
 - [ ] Complete exact source-family writer/call-site and authorization inventory; prove hosted D1 concurrency/lost-ack behavior separately.
 - **Boundary:** static audit/documentation only; no production schema, writer, endpoint, financial state, payout, reserve release, UI, merge or deployment changed.
+
+## 2026-11-10 — targeted currency and referral-writer evidence correction
+
+- [x] Confirmed product creation currently hard-codes EGP and minor precision 2; order creation snapshots price/total/commission basis/currency but not minor digits or immutable currency-definition release identity.
+- [x] Confirmed `getCurrencyMinorDigits` resolves current runtime Intl metadata and fails closed if unavailable; this is not a versioned historical currency-definition source.
+- [x] Corrected scope of the older 2026-10-27 referral note: fulfillment itself holds the referral pool, while the dedicated `referral-settlement-writer.ts` on the inspected branch does write beneficiary rewards, path/route evidence, surplus and reserve reclassifications with readback verification.
+- [x] Updated the PDSE financial lineage matrix with exact blob SHAs and this correction; referral writer presence does not prove payout, Association, project-share or full reversal completeness.
+- [ ] Continue per-family reconciliation/reversal and currency-release governance; no historical precision backfill.
+- **Boundary:** documentation correction only; no production financial behavior changed.
