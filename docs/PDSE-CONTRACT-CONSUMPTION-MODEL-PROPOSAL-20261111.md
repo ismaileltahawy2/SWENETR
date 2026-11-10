@@ -120,3 +120,14 @@ This proposal does not create an executor, agent dispatch, event bus, automatic 
 ## Verification
 
 Documentation/design work only. No schema, analyzer, test, runtime, or CI source was modified by this proposal. No test suite was executed as part of authoring this document.
+
+
+## Current test-suite coverage cross-check — 2026-11-11
+
+A static inspection of `tests/pdse-impact-analyzer.test.ts` found existing coverage for the current global contract gate, draft/deprecated/frozen states, the independent UI surface gate, domain-to-workstream ordering, and implementation-package blocking inherited from the package domain. The source contains 35 named `test(...)` declarations; this is a source inspection count, not an executed test count.
+
+The current suite does **not** exercise contract consumer bindings, exact target resolution, required versus reference-only roles, package-side `contract_policy`, exemption evidence, unknown/duplicate consumer targets, or cross-consumer isolation. In particular, the existing test titled "blocks explicit implementation packages until their required contracts are frozen" supplies no contract-to-package binding; it verifies the existing domain-derived/global gate. Therefore it must not be treated as evidence that consumer-specific binding is implemented.
+
+The current workstream registry maps domains to `GOV`, `ARC`, `FIN`, `BE`, `DB`, `API`, `DSN`, `UI`, `UX`, `SEC`, `QA`, `EXT`, `DOC`, and `REL`. A future binding schema should validate target identifiers against these canonical mappings (and package IDs against the current manifest), rather than accepting arbitrary strings.
+
+This cross-check is source inspection only. The 35 declarations were not executed by this review; no tests or runtime code were changed.
