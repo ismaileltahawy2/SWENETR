@@ -128,3 +128,8 @@ A five-scenario test matrix now exercises proposed, owner-approved with elevated
 The manifest's `approval.status=owner_approved` and `approved_by` values are declarative input. The analyzer validates their shape and consistency but does not authenticate the person, verify a signed approval event, or bind approval to an immutable digest of the reviewed change. Consequently, even an owner-approved low-risk manifest may only produce `planning_only`; the invariant `execution_authorized=false` and `write_operations=false` remains unconditional. These manifest fields are not credentials and must not be accepted by any future executor as standalone authorization.
 
 A future execution-capable design would require a separately approved, authenticated approval contract: verified principal identity, explicit action/resource scope, immutable change/manifest digest, timestamp, expiry/revocation semantics, independent review where required, and auditable evidence. This is a governance gap to resolve before any execution mode is considered; no such mechanism is implemented or authorized by this audit.
+
+
+## Authenticated approval evidence proposal — 2026-11-10
+
+The new proposal `docs/PDSE-AUTHENTICATED-APPROVAL-EVIDENCE-CONTRACT-20261110.md` defines the minimum governance evidence needed before any future execution-capable extension could even be considered: authenticated principal and authority scope, exact manifest digest and source revision, signed evidence, expiry/revocation, anti-replay nonce, independent review, separation of duties, and append-only audit. This is design only. The existing `owner_approved` manifest fields remain non-authoritative claims; no execution credential is implemented or accepted.

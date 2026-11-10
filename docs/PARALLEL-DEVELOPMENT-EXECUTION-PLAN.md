@@ -229,3 +229,8 @@ Commits:
 - Regression test: cd453d6b8d5e616c2fa31fc5c019d1ca04bd720b.
 
 **Verification:** the preceding PDSE documentation head had a successful CircleCI check. The latest analyzer/test commits have been pushed, but their exact-head CI status has not yet appeared; this new behavior is not yet claimed as tested.
+
+
+## 2026-11-10 — authenticated approval evidence design gate
+
+A proposed governance contract is documented in `docs/PDSE-AUTHENTICATED-APPROVAL-EVIDENCE-CONTRACT-20261110.md`. It treats manifest approval fields as untrusted claims and specifies digest-bound, scoped, expiring, revocable, anti-replay evidence; separation of duties; fail-closed verification; and acceptance tests. The contract is explicitly **proposed / not approved / not implemented**. No identity provider, cryptographic algorithm, signing key, approval API, verifier, executor, or database schema is selected or created. The read-only and hard-false execution/write invariants remain unchanged.

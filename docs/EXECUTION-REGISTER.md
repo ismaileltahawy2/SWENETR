@@ -6643,3 +6643,11 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Retained blocked outcomes for proposed, elevated-risk, sensitive-action, superseded and rejected scenarios.
 - [ ] Exact-head CI remains pending at the time of this entry.
 - **Governance limitation:** `approval.status=owner_approved` and `approved_by` are manifest claims, not cryptographically authenticated identity or an authorization event. They must never be treated as sufficient execution credentials. A future authenticated approval service and evidence record require a separate approved contract and security review.
+
+
+## 2026-11-10 — authenticated approval evidence proposal recorded
+
+- [x] Documented a proposed approval-evidence envelope bound to the exact manifest digest, source revision, action/resource scope, authenticated principal, expiry, revocation and anti-replay nonce.
+- [x] Defined fail-closed verification, independent review, separation of duties, append-only audit and negative acceptance tests.
+- [ ] Owner approval, security review, legal review and design decisions remain outstanding. No implementation is authorized.
+- **Boundary:** documentation only. No identity provider, cryptographic algorithm, key, verifier, approval service, database, executor, financial writer, migration, merge or deployment created.
