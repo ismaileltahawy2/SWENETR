@@ -6,14 +6,15 @@ const readFixture = (name: string) => JSON.parse(
   readFileSync(new URL(`./fixtures/pdse-s0/${name}.json`, import.meta.url), "utf8"),
 );
 
-const signature = (plan: ReturnType<typeof buildImpactPlan>) => ({
-  status: plan.contract_gate.status,
-  unresolved: plan.contract_gate.unresolved_contracts,
-  blocked: plan.contract_gate.blocked_implementation_workstreams,
-  implementationAuthorized: plan.contract_gate.implementation_authorized,
-  executionAuthorized: plan.execution_authorized,
-  writeOperations: plan.write_operations,
-});
+const reverseObjectKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(reverseObjectKeys);
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).reverse().map(([key, item]) => [key, reverseObjectKeys(item)]),
+    );
+  }
+  return value;
+};
 
 describe("PDSE S0 legacy contract-gate characterization", () => {
   test("records the current missing-contract gate for DB and BE", () => {
@@ -67,8 +68,18 @@ describe("PDSE S0 legacy contract-gate characterization", () => {
     expect(plan.write_operations).toBe(false);
   });
 
-  test("produces the same selected legacy signature on repeated invocations", () => {
+  test("keeps the impact fingerprint stable when only object key order changes", () => {
     const manifest = readFixture("legacy-unrelated-draft-contract");
-    expect(signature(buildImpactPlan(manifest))).toEqual(signature(buildImpactPlan(manifest)));
+    const reorderedManifest = reverseObjectKeys(manifest);
+    expect(buildImpactPlan(reorderedManifest).evidence_hashes.impact_fingerprint)
+      .toBe(buildImpactPlan(manifest).evidence_hashes.impact_fingerprint);
+  });
+
+  test("changes the impact fingerprint when an in-scope statement changes", () => {
+    const manifest = readFixture("legacy-unrelated-draft-contract");
+    const changedManifest = structuredClone(manifest);
+    changedManifest.scope.in_scope.push("additional synthetic requirement");
+    expect(buildImpactPlan(changedManifest).evidence_hashes.impact_fingerprint)
+      .not.toBe(buildImpactPlan(manifest).evidence_hashes.impact_fingerprint);
   });
 });
