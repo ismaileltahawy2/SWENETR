@@ -190,6 +190,8 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.parallel_batches).toEqual([]);
     expect(plan.surface_impacts.review_tasks).toEqual([]);
     expect(plan.surface_impacts.blocked).toBe(true);
+    expect(plan.surface_impacts.unmapped_domains).toEqual([]);
+    expect(plan.surface_impacts.blocked_domains).toEqual(["ui", "ux_journeys", "documentation"]);
     expect(plan.human_gates.join(" ")).toContain("no work packages are generated");
   });
 
