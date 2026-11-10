@@ -6787,3 +6787,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Keep direct-sale fifth-component and agency allocation work out of scope unless the owner explicitly approves a distinct source-family contract.
 - [ ] Resolve the existing TAHAWY destination/held-residual contracts and P0-A provenance before implementation.
 - **Evidence boundary:** static source, migration and test inventory only; no runtime code, schema, policy, financial state or test execution changed.
+
+
+## 2026-11-10 — Owner allocation reconciliation read-model contract
+
+- [x] Defined the single-first-primary query boundary for owner identity, policy, source allocations, component accruals and destination evidence.
+- [x] Defined explicit coverage states so missing or unresolved destinations cannot be represented as zero, complete or paid.
+- [x] Required deterministic allocation-level pagination beyond the existing 500-row dashboard projection.
+- [x] Defined exact TAHAWY decimal-string reconciliation and separate minor-unit arithmetic requirements.
+- [x] Added acceptance cases for non-owner isolation, duplicate/missing/wrong destination rows, held residual lineage, large values and stable pagination.
+- [ ] Keep implementation blocked until P0-A currency provenance and shared UI/API contracts are frozen; no project-share or transaction-referral TAHAWY destination is inferred.
+- **Evidence boundary:** contract/documentation update only; no runtime/API/UI/schema/test/financial state changed and no tests executed.
