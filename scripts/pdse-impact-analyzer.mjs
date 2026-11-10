@@ -330,16 +330,40 @@ function deriveSurfaceImpacts(manifest) {
       unmappedDomains.push(domain);
     }
   }
+  const screens = [...surfaceIds].sort().map((id) => ({ id, ...UI_SURFACES[id] }));
+  const journeys = [...journeyIds].sort().map((id) => ({
+    id,
+    required_review_checks: JOURNEY_REVIEW_CHECKS[id] ?? [],
+  }));
+  const reviewTasks = [
+    ...screens.map((screen) => ({
+      task_id: `UI-REVIEW-${screen.id.toUpperCase()}`,
+      workstream: screen.id === "shared_design_system" ? "DSN" : "UI",
+      task_type: "screen_review",
+      target: screen.path,
+      roles: screen.roles,
+      acceptance: SURFACE_CONTRACT.default_review_checks,
+      state: "proposed",
+    })),
+    ...journeys.map((journey) => ({
+      task_id: `UX-REVIEW-${journey.id.toUpperCase()}`,
+      workstream: "UX",
+      task_type: "journey_review",
+      target: journey.id,
+      roles: [],
+      acceptance: journey.required_review_checks,
+      state: "proposed",
+    })),
+  ].sort((a, b) => a.task_id.localeCompare(b.task_id));
+
   return {
     mode: "review-only",
     contract_id: SURFACE_CONTRACT.contract_id,
     contract_version: SURFACE_CONTRACT.version,
     contract_status: SURFACE_CONTRACT.status,
-    screens: [...surfaceIds].sort().map((id) => ({ id, ...UI_SURFACES[id] })),
-    journeys: [...journeyIds].sort().map((id) => ({
-      id,
-      required_review_checks: JOURNEY_REVIEW_CHECKS[id] ?? [],
-    })),
+    screens,
+    journeys,
+    review_tasks: reviewTasks,
     unmapped_domains: unmappedDomains.sort(),
     default_review_checks: SURFACE_CONTRACT.default_review_checks,
     implementation_authorized: false,
