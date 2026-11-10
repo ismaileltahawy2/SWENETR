@@ -456,3 +456,24 @@ These are "no current open PR head" branches, not automatically abandoned branch
 Other no-open-PR branches remain unclassified by commit graph: chore/clean-baseline-audit, chore/cleanup-baseline-audit, chore/four-copy-merge-inventory, ci/circleci-free-validation, diagnostic/cbe-worker-access-20261107, fix/arabic-product-validation-feedback, fix/smarter-testing-junit-upload, hosting/cloudflare-staging-prep, and test/chatgpt-write-access-20261026. `main` is the default integration base, not an orphan.
 
 **Disposition:** no-PR branches are now enumerated and a high-risk subset compared. Do not delete or retarget any of them until unique-content, commit-tip, branch-owner and dependency evidence is complete.
+
+
+### Remaining no-open-PR branch comparison results
+
+Additional no-PR branch tips compared against current `main`:
+
+| Branch | Status vs main | Ahead | Behind | Files in comparison |
+|---|---:|---:|---:|---:|
+| chore/clean-baseline-audit | diverged | 13 | 25 | 3 |
+| chore/cleanup-baseline-audit | diverged | 11 | 25 | 3 |
+| chore/four-copy-merge-inventory | diverged | 81 | 25 | 15 |
+| ci/circleci-free-validation | behind | 0 | 25 | 0 |
+| diagnostic/cbe-worker-access-20261107 | diverged | 3730 | 40 | 300 |
+| fix/arabic-product-validation-feedback | diverged | 352 | 40 | 46 |
+| fix/smarter-testing-junit-upload | diverged | 819 | 40 | 130 |
+| hosting/cloudflare-staging-prep | diverged | 28 | 40 | 9 |
+| test/chatgpt-write-access-20261026 | diverged | 1014 | 40 | 142 |
+
+The `ci/circleci-free-validation` branch is behind main with no unique ahead commits at this snapshot. `chore/clean-baseline-audit` and `chore/cleanup-baseline-audit` are near-duplicate candidates by small diff size but have not had their exact patches compared. Several no-PR branches show very large historical divergence; commit counts and file counts alone are not evidence of useful unique work.
+
+**No-PR branch inventory status:** all 20 branches without an open PR head are now enumerated. A targeted subset has been compared against main or related active branches; complete commit/file/ownership reconciliation remains open. Do not delete branches based on this snapshot.
