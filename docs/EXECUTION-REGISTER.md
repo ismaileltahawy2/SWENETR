@@ -5899,3 +5899,11 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [ ] Validate exact SQLite-accepted timestamp grammar against the application ISO parser, including FX sub-millisecond behavior, before proposing any migration.
 - Remaining gap is provider authenticity and configured freshness/future-skew policy, not absence of all timestamp validation.
 - Scope: documentation correction only. No runtime or schema change; no local Bun execution claimed.
+
+
+### FX timestamp regression-test coverage map — 2026-11-10
+
+- [x] Inspected the existing SQLite regression tests for FX/gold snapshot timestamp guards.
+- [x] Confirmed malformed FX timestamps and capture-before-effective cases are covered; gold malformed/order/four-fractional-digit and same-effective-instant cases are covered.
+- [ ] Decide whether FX snapshots need the same explicit millisecond ceiling as gold only after the canonical ingestion timestamp contract is approved; current test file has no equivalent FX four-fractional-digit rejection case.
+- Existing test source was inspected, not executed locally. Documentation-only change; no runtime/schema modification.
