@@ -6405,3 +6405,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Completed exact classification of the referral settlement writer footprint: 0161–0163 protect the four underlying path/route/settlement/reclassification tables against REPLACE; `commission_referral_reserve_balances` is a derived view, not a writable table. Corrected the preliminary five-object gap rather than leaving a false unresolved finding.
 - [x] Verified path-contribution and route-participant FK/UNIQUE identities plus UPDATE/DELETE immutability triggers in migrations 0148/0150; verified no-REPLACE triggers in 0161/0162; verified settlement/reclassification no-REPLACE in 0163.
 - [ ] Run the targeted SQLite/Bun writer tests and inspect exact-head CI; hosted D1 multi-isolate concurrency remains a separate proof requirement.
+
+## Referral settlement guard mapping correction — 2026-11-10
+
+A complete read of migrations 0148, 0150 and 0161–0163 corrected the preliminary gap classification:
+- Path-contribution table: FK/UNIQUE identity, immutable UPDATE, no-DELETE in 0148; no-REPLACE in 0161.
+- Transaction-referral route-participant table: FK/UNIQUE identity, immutable UPDATE, no-DELETE in 0150; no-REPLACE in 0162.
+- Settlement header and reserve-reclassification tables: no-REPLACE guards in 0163.
+- `commission_referral_reserve_balances` is a derived VIEW, not a writable base table.
+
+The five preliminary objects therefore do not represent five unprotected tables. Four underlying append-only tables have explicit no-REPLACE coverage; the fifth is a view. This closes the specific table-identity gap, subject to test execution and hosted D1 verification. No schema or runtime change was made.
