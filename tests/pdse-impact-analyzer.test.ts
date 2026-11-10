@@ -380,6 +380,65 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
   });
 
+  test("keeps execution and writes disabled across every approval state and elevated authorization combination", () => {
+    const cases = [
+      {
+        name: "proposed",
+        approval: { status: "proposed", approved_by: null },
+        risk_tier: "R1",
+        sensitive_actions: [],
+        expectedStatus: "blocked_until_owner_approval",
+      },
+      {
+        name: "owner-approved but elevated risk",
+        approval: baseManifest.approval,
+        risk_tier: "R3",
+        sensitive_actions: [],
+        expectedStatus: "blocked_until_explicit_risk_authorization_and_independent_review",
+      },
+      {
+        name: "owner-approved but sensitive action",
+        approval: baseManifest.approval,
+        risk_tier: "R2",
+        sensitive_actions: ["ledger_or_reversal"],
+        expectedStatus: "blocked_until_sensitive_action_authorization",
+      },
+      {
+        name: "superseded",
+        approval: { status: "superseded", approved_by: null },
+        risk_tier: "R1",
+        sensitive_actions: [],
+        expectedStatus: "blocked_terminal_approval",
+      },
+      {
+        name: "rejected",
+        approval: { status: "rejected", approved_by: null },
+        risk_tier: "R1",
+        sensitive_actions: [],
+        expectedStatus: "blocked_terminal_approval",
+      },
+    ];
+
+    for (const scenario of cases) {
+      const plan = buildImpactPlan({
+        ...baseManifest,
+        approval: scenario.approval,
+        risk_tier: scenario.risk_tier,
+        sensitive_actions: scenario.sensitive_actions,
+        work_packages: [
+          { package_id: "DOC-AUTHORITY", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Review only"] },
+        ],
+      });
+
+      expect(plan.scheduling_status, scenario.name).toBe(scenario.expectedStatus);
+      expect(plan.execution_authorized, scenario.name).toBe(false);
+      expect(plan.write_operations, scenario.name).toBe(false);
+      expect(plan.surface_impacts.implementation_authorized, scenario.name).toBe(false);
+      expect(plan.work_package_batches.flatMap((batch) => batch.work_packages)
+        .every((item) => item.execution_status !== "planning_only"), scenario.name).toBe(true);
+    }
+  });
+
   test("blocks every workstream and package until owner approval is recorded", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
