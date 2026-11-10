@@ -5890,3 +5890,12 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Recorded the required normalized timestamp and authenticated-response contract in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
 - [ ] Include normalized provider-effective/server-captured timestamps and approved freshness/future-skew policy in any future ingestion writer and schema contract.
 - Scope: documentation-only. No runtime/schema migration, snapshot writer, settlement, payout, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### FX timestamp audit correction — 2026-11-10
+
+- [x] Expanded migration review found existing guards omitted from the earlier focused fetch: migration 0021 validates SQLite-parseable FX/gold timestamps and capture-at-or-after-effective ordering; migration 0020 compares gold effective instants; migration 0027 caps gold timestamp fractional precision at milliseconds.
+- [x] Corrected the overbroad statement that the schema had no timestamp validation/order guard in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
+- [ ] Validate exact SQLite-accepted timestamp grammar against the application ISO parser, including FX sub-millisecond behavior, before proposing any migration.
+- Remaining gap is provider authenticity and configured freshness/future-skew policy, not absence of all timestamp validation.
+- Scope: documentation correction only. No runtime or schema change; no local Bun execution claimed.
