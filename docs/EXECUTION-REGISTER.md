@@ -6123,3 +6123,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded exact aggregation, post-aggregate bounds, full currency-release grouping, and overflow regression requirements in CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md.
 - [ ] Keep cumulative monetary projections unverified for arbitrary ledger scale until exact aggregation and deterministic overflow handling are implemented and tested.
 - Scope: static source/migration inspection and documentation only. No query, writer, migration, test, financial row, balance, UI, settlement, payout, or deployment changed. No local Bun or hosted D1 execution claimed.
+
+
+### Currency read-model regression coverage cross-check — 2026-11-10
+
+- [x] Compared merchant dashboard attribution tests, Budget Surplus ledger tests, and TAHAWY currency-context reversal tests with the actual API projections and grouping keys.
+- [x] Confirmed the current tests do not cover full currency-definition release grouping, same-code/same-exponent distinct releases, aggregate overflow, or the actual owner ledger totals projection.
+- [x] Recorded required direct projection/overflow regression cases in CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md.
+- [ ] Keep these read-model acceptance conditions open until release-aware schema/API/UI changes and exact aggregation tests are implemented as one coordinated migration.
+- Scope: test-source inspection and documentation only; tests not executed. No test files, production code, schema, financial state, settlement, payout, or deployment changed.
