@@ -109,3 +109,51 @@ The current named test suites were rechecked against the production writer bound
 6. Owner read surface: test that identity, owner binding, policy/audit and ledger projection use one first-primary session, and test allocation-level pagination/reconciliation rather than relying on a 500-row sample.
 
 **Disposition:** these are test coverage gaps established by source/test inspection. No test suite was executed locally in this turn; no hosted D1 run is claimed. No code, migration, ledger, UI or financial state was changed.
+
+
+## 7. Owner allocation reconciliation read-model test decomposition (2026-11-10)
+
+The owner read-model contract in API-to-writer inventory section 20 is decomposed below into independently verifiable test groups. These are acceptance requirements, not claims that the tests or implementation exist.
+
+### OR1 — Identity and session coherence
+
+- Resolve actor, configured owner binding, policy/audit, allocations, source accruals and destinations through one first-primary session.
+- Prove a non-owner cannot read by changing allocation, account, source or pagination identifiers.
+- Prove a missing owner binding, ambiguous session or failed identity lookup returns unavailable and no partial financial payload.
+- Prove identity and data reads cannot split across primary/replica contexts within one response.
+
+### OR2 — Complete and deterministic coverage
+
+- Seed more than 500 source allocations and destination rows; traverse every page and prove no omissions or duplicates.
+- Use a stable compound cursor derived from persisted ordering keys; prove equal timestamps and repeated IDs do not skip rows.
+- Verify totals are computed over the same complete filtered population as the returned coverage metadata.
+- Fail closed when a page is missing, repeated, reordered incompatibly or cannot be read consistently.
+
+### OR3 — Source/destination identity and terminal state
+
+- Reject duplicate destination rows, wrong allocation IDs, wrong source family, wrong component key and mismatched currency/provenance tuple.
+- Distinguish held, reversed/compensated, unresolved, unavailable and reconciled states; never infer paid from a terminal reserve transition.
+- A missing destination must remain unresolved unless a persisted held-residual record with matching allocation, component, reason and lineage accounts for it.
+- Commit-then-throw and retry must return the same persisted reconciliation result without duplicate projection rows.
+
+### OR4 — Exact TAHAWY equations
+
+- Association: beneficiary rewards + Association TAHAWY surplus + explicit held residual equals the immutable Association component amount.
+- Referral tree: beneficiary rewards + referral-tree TAHAWY surplus + explicit held residual equals the immutable referral-tree component amount.
+- Compare canonical decimal strings, including values above signed 64-bit and JavaScript safe-integer limits; reject malformed, negative or noncanonical values.
+- Cover zero beneficiaries, all-held, floor division remainder, one-unit short, one-unit over, missing rows, duplicates and wrong-allocation rows.
+- Do not execute an equation for project share or transaction referral until their destination contracts are approved; report their disposition as unresolved.
+
+### OR5 — Currency provenance isolation
+
+- Partition monetary projections by currency code, minor digits and immutable definition release ID.
+- Reject or mark legacy-unknown provenance as unavailable for precision-dependent totals; do not infer a release from currency code or current product settings.
+- Prove source and target FX contexts cannot be conflated with settlement balances.
+
+### OR6 — Failure atomicity and recovery
+
+- Inject read failure between source and destination pages; return incomplete/unavailable, never a partial complete total.
+- Inject concurrent append/reversal and verify the documented snapshot/session semantics prevent mixed-state reconciliation.
+- Verify retry, lost acknowledgement and page replay do not double-count or mutate any financial row.
+
+**Execution gate:** author these tests against the frozen production query/DTO and migrated SQLite fixtures; reserve hosted D1 concurrency and first-primary guarantees for a separately identified isolated D1 run. Do not add string-only tests that lock in unapproved schema names. No implementation or test execution is implied by this decomposition.
