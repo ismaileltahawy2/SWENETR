@@ -6248,3 +6248,6 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [ ] Execute tests, lint and typecheck on the exact branch head; no local or CI pass is claimed yet.
 - [ ] Expand the analyzer's manifest checks to full JSON Schema conformance and add negative/edge fixtures.
 - [ ] Keep all generated plans advisory only; execution_authorized and write_operations remain false.
+
+- [x] Added fail-closed handling for rejected/superseded manifests and required approver identity for owner_approved manifests; focused regression test authored.
+- [ ] Confirm analyzer tests pass in CircleCI on the exact latest commit; latest observed status for c64a7814fb8cd9c085534336f66374473e09eddb was PENDING.
