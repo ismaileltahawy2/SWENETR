@@ -6993,3 +6993,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Rechecked PR #72 before considering financial-branch test changes: open, no submitted reviews or inline threads, head unchanged at `ecf899708af53f78ceb8d01b1d982aa6977102fe`; current base is `feat/automatic-referral-settlement-after-fulfillment-20261103`.
 - [ ] Before any financial-branch test edit, reconcile the changed PR base context and design the dedicated seed against the exact current Worker resolver/schema; do not reuse the unrelated existing fixtures or alter production behavior.
 - **Evidence boundary:** static source/harness/PR metadata inspection and docs-branch documentation only; no tests executed, no financial branch edits, and no CI rerun.
+
+
+### Addendum — CI fault-injection gate verification
+
+- [x] Confirmed the Worker harness runs real fulfillment and referral-settlement commit-then-throw scenarios only when `SWENETR_TEST_D1_BATCH_FAULT=1`.
+- [x] Confirmed the checked-in CircleCI job invokes `bun run test:http-rpc-security` on the financial branch but does not declare that environment variable in `.circleci/config.yml`.
+- [x] Classified execution as unproven rather than skipped: CircleCI project-level environment settings may supply the variable, but those settings are not visible in repository source.
+- [x] Specified exact log evidence required: the variable-gated branch must run and emit `SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW_SECOND` for the settlement writer scenario.
+- [x] Attempted to access the current PR #72 CircleCI job page; the available read path returned inaccessible content, so no failed step or environment value is claimed.
+- [ ] Obtain the exact financial-branch CircleCI job log and confirm the gate/marker before treating lost-ack fault injection as CI-verified. Do not force-enable the gate or rerun CI without checking cost/isolation approval.
+- **Evidence boundary:** static repository/CI configuration inspection; no tests executed, no workflow/environment configuration changed, and no CI rerun.
