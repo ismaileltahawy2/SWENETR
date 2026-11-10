@@ -54,6 +54,29 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.write_operations).toBe(false);
   });
 
+  test("pins deterministic manifest, surface-contract and affected-source SHA-256 evidence", () => {
+    const manifest = {
+      ...baseManifest,
+      domains: ["ui"],
+      scope: { in_scope: ["src/components/public-page.tsx"], out_of_scope: [] },
+    };
+    const first = buildImpactPlan(manifest);
+    const reordered = Object.fromEntries(Object.entries(manifest).reverse());
+    const second = buildImpactPlan(reordered);
+    expect(first.evidence_hashes).toEqual(second.evidence_hashes);
+    expect(first.evidence_hashes.algorithm).toBe("sha256");
+    expect(first.evidence_hashes.manifest_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.evidence_hashes.surface_contract_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.evidence_hashes.impact_fingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.evidence_hashes.source_files).toHaveLength(1);
+    expect(first.evidence_hashes.source_files[0].path).toBe("src/components/public-page.tsx");
+    expect(first.evidence_hashes.source_files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+
+    const changedManifest = buildImpactPlan({ ...manifest, title: "A materially different approved change" });
+    expect(changedManifest.evidence_hashes.impact_fingerprint)
+      .not.toBe(first.evidence_hashes.impact_fingerprint);
+  });
+
   test("validates all UI surface and journey references in the versioned contract", () => {
     expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
     for (const screen of Object.values(surfaceContract.screens)) {
