@@ -178,3 +178,27 @@ Static inspection of the Association allocation block in `src/lib/api/commerce.f
 - For each case, prove exact equality: reward sum + surplus sum + persisted held residual = immutable Association component amount. Test one-unit-under and one-unit-over failures, duplicate/wrong-allocation rows and lost-ack recovery.
 
 **Boundary:** this is a static code/test-coverage audit. It does not assert a production defect in atomic SQL execution, does not change the existing reserve or surplus policy, and does not implement a new held-residual ledger. Such a ledger requires an approved contract and migration. No tests were run in this audit.
+
+
+## 9. Referral Tree TAHAWY writer/readback/claim boundary tests (2026-11-10)
+
+The focused source trace identifies a testable integration seam beyond the five existing pure-planner tests:
+
+- Schema default: a writer-created `referral_tree_rewards` row receives `amount_tahawy='0'` unless the bulk writer explicitly supplies the TAHAWY amount.
+- Writer insert: the fixed `REFERRAL_SETTLEMENT_BULK_COLUMNS.referral_tree_rewards` allowlist and `makeStatements` column list currently omit `amount_tahawy`.
+- Writer readback: both the `treeRewards` SELECT and the exact expected-row key list omit `amount_tahawy`, so current exact readback validates only the minor-unit projection.
+- Claim boundary: `recordMyTahawyAggregationChoice` rejects non-positive/non-canonical TAHAWY source amounts, so the default-zero writer row cannot pass the positive entitlement predicate.
+- Planner-only tests do not cover persistence of beneficiary amounts, per-path allocations, fractional remainder, no-ancestry unearned amount, writer idempotency, or claimability after settlement.
+
+### Required integration tests after contract freeze
+
+1. One, two and multiple verified merchant paths: persisted path and beneficiary sums equal the immutable source pool exactly.
+2. Uneven path count and per-path depth weights: deterministic largest-remainder allocation and stable results under shuffled source ordering.
+3. Empty ancestry: full source amount is explicitly classified as unearned/held or surplus only according to the approved contract; no zero-value claim row.
+4. Positive minor-unit entitlement with zero TAHAWY: fail closed without committing a misleading claimable reward.
+5. Writer bulk insert includes the exact positive TAHAWY value; readback compares it as canonical decimal text, including values beyond 64-bit and JS safe-integer ranges.
+6. Missing, duplicate, wrong-allocation, wrong-component, wrong-beneficiary and malformed TAHAWY destination rows fail closed.
+7. Commit-then-throw retry and concurrent duplicate settlement preserve exactly one source-to-destination outcome.
+8. Aggregation claim accepts only the persisted positive beneficiary amount from the same allocation/order/component and rejects default-zero, stale, cross-account or mismatched-source rows.
+
+**Evidence boundary:** static source/test inspection only. Existing pure planner tests were not executed in this audit; no new tests or production code were changed.
