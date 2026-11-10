@@ -273,6 +273,23 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
   });
 
+  test("blocks explicit implementation packages until their required contracts are frozen", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["ui"],
+      work_packages: [
+        { package_id: "UI-IMPLEMENT", domain: "ui", depends_on: [], state: "ready", acceptance: ["UI contract frozen"] },
+        { package_id: "DOC-UPDATE", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Docs updated"] },
+      ],
+    });
+    const packages = plan.work_package_batches.flatMap((batch) => batch.work_packages);
+    expect(packages.find((item) => item.id === "UI-IMPLEMENT").execution_status)
+      .toBe("blocked_until_contract_freeze");
+    expect(packages.find((item) => item.id === "DOC-UPDATE").execution_status).toBe("planning_only");
+    expect(plan.scheduling_status).toBe("blocked_unfrozen_contracts");
+    expect(plan.execution_authorized).toBe(false);
+  });
+
   test("marks explicit work packages blocked while change dependencies remain unresolved", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
