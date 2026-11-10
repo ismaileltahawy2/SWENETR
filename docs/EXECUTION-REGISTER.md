@@ -5881,3 +5881,12 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Confirmed endpoint writes `purpose='reporting'` only and does not move funds or settle wallets.
 - [ ] Define and implement an owner-approved server-side reporting snapshot eligibility policy (provider, freshness, target currency, and valuation-time semantics) with endpoint-level stale/unapproved snapshot tests before treating reporting valuations as trusted financial reports.
 - Scope: documentation-only. No runtime behavior, historical records, schema, settlement, payout, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### FX snapshot timestamp constraints audit — 2026-11-10
+
+- [x] Compared timestamp columns and constraints in migrations 0018/0019.
+- [x] Confirmed `effective_at` and `captured_at` are non-null text only; schema does not enforce parseable offset-aware instants, capture/effective ordering, or freshness bounds.
+- [x] Recorded the required normalized timestamp and authenticated-response contract in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
+- [ ] Include normalized provider-effective/server-captured timestamps and approved freshness/future-skew policy in any future ingestion writer and schema contract.
+- Scope: documentation-only. No runtime/schema migration, snapshot writer, settlement, payout, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
