@@ -57,3 +57,11 @@ This map traces the currently evidenced financial write boundaries from authenti
 - `migrations/0165_tahawy_component_and_surplus_no_replace.sql` — blob `525bf4ce3428f369b7d571278601b1689449b1e1`.
 
 **Test status:** this document records static source/migration inspection. No local test command or hosted D1 test was run in this pass. Exact-head CI must be checked independently.
+
+## 7. Follow-up security gap — owner session consistency
+
+The owner Budget Surplus read and project-share policy metadata handlers currently call `currentUser()` without passing an explicitly pinned `first-primary` session; the project-share metadata writer then obtains its database separately through `requireDb()`. This differs from fulfillment, referral-reserve retry and TAHAWY claim paths, which resolve the authenticated actor on the same first-primary session used for the protected operation.
+
+This is not evidence of an authorization bypass: both owner handlers still compare the authenticated actor ID against the configured owner ID through `canReadBudgetSurplus`, and the project-share writer has explicit confirmation, idempotency, rate limiting, audit and readback. It is a session-consistency/revocation-freshness gap that should be resolved before relying on the owner policy endpoint as a high-assurance control plane.
+
+**Required follow-up:** use one first-primary database session for owner session resolution, owner identity verification, idempotency/audit/policy reads and the policy metadata batch/readback; add a regression test asserting that ordering. This is a future gated implementation item, not changed in this documentation/test-only pass.
