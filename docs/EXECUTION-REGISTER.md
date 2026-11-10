@@ -7103,3 +7103,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CI and test execution.
 - **Implementation commits:** surface contract `c7e30d3f58c021629321fa7d673ff6155a59968b`; analyzer domain-boundary correction `bf0fb4522a6191ca1e34d6520aeaaea86189cee8`; mapping test `07e3a5b8dbc96714f7696a29c48e7dff8641e152`; source-path resolution test `56c890f556b974c831ea308713b97f667a89a283`.
 - **Evidence boundary:** source inventory and planning/test changes only; no UI code changed, no test execution, no financial/schema/migration changes, no merge or deployment.
+
+
+### Addendum — mapping contract precision and public-page coverage
+
+- [x] Separated required surface mappings from required journey mappings; `ux_journeys` is intentionally journey-only to avoid false-positive surface gaps.
+- [x] Added source-backed public information/feedback surface and journey coverage for the four shared public pages.
+- [x] Added a source-path resolution test ensuring a UI scope naming `src/components/public-page.tsx` selects the declared surface.
+- [x] Added a journey contract test for truthful capability copy, message-form states, review-only suggestion handling and navigation.
+- [ ] Await exact-head CircleCI and execution of the expanded analyzer tests.
+- **Latest source/test commits:** analyzer `bf0fb4522a6191ca1e34d6520aeaaea86189cee8`; surface contract `c7e30d3f58c021629321fa7d673ff6155a59968b`; test additions `07e3a5b8dbc96714f7696a29c48e7dff8641e152`, `56c890f556b974c831ea308713b97f667a89a283`.
+- **Evidence boundary:** route/source inspection and impact-contract/test changes only; no runtime UI changes, no tests executed, no financial or migration changes, no merge/deployment.
