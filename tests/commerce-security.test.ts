@@ -748,3 +748,30 @@ test("owner project-share policy metadata requires explicit confirmation, audit 
   expect(handler).not.toContain("commission_allocations");
   expect(handler).not.toContain("UPDATE commission_reserves");
 });
+
+test("referral settlement evidence tables have append-only and no-REPLACE migration guards", () => {
+  const migration = (name: string) => readFileSync(
+    new URL(`../migrations/${name}`, import.meta.url),
+    "utf8",
+  );
+  const pathSchema = migration("0148_referral_tree_path_contributions.sql");
+  const routeSchema = migration("0150_transaction_referral_target_and_route_roles.sql");
+  const pathNoReplace = migration("0161_referral_tree_path_contributions_no_replace.sql");
+  const routeNoReplace = migration("0162_transaction_referral_route_participants_no_replace.sql");
+  const settlementNoReplace = migration("0163_referral_settlement_ledger_no_replace.sql");
+
+  expect(pathSchema).toContain("FOREIGN KEY");
+  expect(pathSchema).toContain("UNIQUE (allocation_id,beneficiary_user_id,path_kind,subject_path_key)");
+  expect(pathSchema).toContain("trg_referral_tree_path_contributions_immutable");
+  expect(pathSchema).toContain("trg_referral_tree_path_contributions_no_delete");
+  expect(pathNoReplace).toContain("trg_referral_tree_path_contributions_no_replace");
+
+  expect(routeSchema).toContain("UNIQUE (reward_id,order_snapshot_id,hop_id,participant_role)");
+  expect(routeSchema).toContain("trg_transaction_referral_route_participants_immutable");
+  expect(routeSchema).toContain("trg_transaction_referral_route_participants_no_delete");
+  expect(routeNoReplace).toContain("trg_transaction_referral_route_participants_no_replace");
+
+  expect(settlementNoReplace).toContain("trg_commission_referral_settlements_no_replace");
+  expect(settlementNoReplace).toContain("trg_commission_reserve_reclassifications_no_replace");
+  expect(routeSchema).toContain("CREATE VIEW commission_referral_reserve_balances AS");
+});
