@@ -181,6 +181,16 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
   });
 
+  test("blocks scheduling until declared change dependencies are resolved", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      dependencies: ["SWN-20261109-ARCH-001"],
+    });
+    expect(plan.unresolved_change_dependencies).toEqual(["SWN-20261109-ARCH-001"]);
+    expect(plan.human_gates.join(" ")).toContain("must be resolved and accepted");
+    expect(plan.execution_authorized).toBe(false);
+  });
+
   test("does not generate work packages for rejected or superseded changes", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
