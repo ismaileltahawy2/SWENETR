@@ -729,6 +729,7 @@ export function buildImpactPlan(manifest) {
     warnings: [
       "This report proposes work packages only; it does not create branches, edit files, run migrations, or execute tasks.",
       "The built-in manifest checks cover the analyzer's required subset; full JSON Schema conformance remains a separate validation gate.",
+      "Evidence hashes are snapshots only; callers must compare impact_fingerprint with a previously accepted plan. The analyzer stores no prior plan and does not invalidate saved output automatically.",
     ],
   };
 }
