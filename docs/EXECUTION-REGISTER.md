@@ -7058,3 +7058,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Kept the populated lost-ack fixture and 0162/0164 no-REPLACE regression additions gated as test-only proposals; no financial-branch edits or CI rerun.
 - **Artifact:** `docs/PDSE-FINANCIAL-PR72-EXECUTION-GATE-CHECKPOINT-20261111.md`.
 - **Evidence boundary:** GitHub PR/review/status metadata only; no tests executed, no production or financial branch changes, no merge/rebase/retarget/deployment.
+
+
+## 2026-11-11 — Architecture-to-UI synchronization contract
+
+- [x] Converted the existing UI surface map, domain dependency map and design-system audit into a deterministic domain → surface/journey → evidence → work-package contract.
+- [x] Defined stable impact resolution, de-duplication, evidence confidence, pinned manifest/UI-contract/source hashes and stale-plan invalidation.
+- [x] Explicitly classified unmapped domain/journey relationships as missing-contract tasks rather than inferred journeys.
+- [x] Defined work-package classes and serialized ownership for shared CSS/tokens; route-level parallelism remains conditional on frozen API/role/state contracts.
+- [x] Preserved financial provenance, security authorization, accessibility, RTL/LTR, responsive and reduced-motion gates.
+- [x] Kept analyzer output hard-false for execution and writes; no event bus, agent dispatch, UI code generation or runtime synchronization was implemented.
+- **Artifact:** `docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md`.
+- **Evidence boundary:** design contract only; no UI/source/schema/analyzer/test/financial changes, no test execution, no merge or deployment.
