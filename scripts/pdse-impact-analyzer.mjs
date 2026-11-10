@@ -525,17 +525,27 @@ export function buildImpactPlan(manifest) {
       ? "blocked_terminal_approval"
       : changeDependenciesBlocked
         ? "blocked_unresolved_change_dependencies"
-        : "planning_only",
+        : contractGate.blocked_implementation_workstreams.length > 0
+          ? "blocked_unfrozen_contracts"
+          : "planning_only",
     work_package_batches: terminalApproval
       ? []
       : buildWorkPackageLayers(manifest.work_packages ?? []).map((batch) => ({
         ...batch,
-        work_packages: batch.work_packages.map((workPackage) => ({
-          ...workPackage,
-          execution_status: changeDependenciesBlocked
-            ? "blocked_until_change_dependencies_resolved"
-            : "planning_only",
-        })),
+        work_packages: batch.work_packages.map((workPackage) => {
+          const requiredWorkstreams = DOMAIN_TO_WORKSTREAMS[workPackage.domain] ?? [];
+          const blockedByContract = requiredWorkstreams.some((id) =>
+            contractGate.blocked_implementation_workstreams.includes(id)
+          );
+          return {
+            ...workPackage,
+            execution_status: changeDependenciesBlocked
+              ? "blocked_until_change_dependencies_resolved"
+              : blockedByContract
+                ? "blocked_until_contract_freeze"
+                : "planning_only",
+          };
+        }),
       })),
     parallel_batches: batches.map((batch) => ({
       ...batch,
