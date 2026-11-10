@@ -209,3 +209,24 @@ The focused source trace identifies a testable integration seam beyond the five 
 The focused `tests/tahawy-claim-source-context.integration.test.ts` fixture manually inserts referral rows with a positive `amount_tahawy` value (for example `'100000'`) into its synthetic source schema. It validates the claim/reversal guards against an already-populated source row; it does not create the row through `settleHeldReferralReserve`. Therefore, those claim-source tests do not detect the production writer's omitted `amount_tahawy` INSERT column or the resulting default-zero row. Add a cross-boundary test only after the writer integration contract is approved: run the real referral settlement writer, read back the exact amount, then submit the resulting source ID to the claim handler and verify it is accepted only when the full allocation/component equation passes.
 
 - [ ] Freeze path-level TAHAWY evidence shape: the current pure planner computes per-path amounts internally but returns beneficiary aggregates only; the current persisted path-contribution ledger stores minor units only. After approval, test path-to-beneficiary and full-pool equality across multiple merchant paths sharing a beneficiary.
+
+
+## 10. Transaction Referral TAHAWY is source-only in the inspected settlement path (2026-11-10)
+
+The transaction-referral TAHAWY component is present in the immutable commission allocation and held component-accrual ledger, but the inspected settlement path does not produce beneficiary TAHAWY destinations:
+
+- `transaction_referral_rewards` and route participant evidence persist `amount_minor`, not TAHAWY.
+- The equal-split transaction referral helper is minor-unit only. The exact TAHAWY tree planner is not a transaction-referral allocator and must not be repurposed to imply a route-recipient policy.
+- The referral settlement writer's exact readback and reserve equation cover the minor-unit referral pool only.
+- The TAHAWY aggregation source enum and claim endpoint support Association and Referral Tree only; transaction-referral claims are not supported.
+- The generic TAHAWY surplus table permits a transaction-referral component key, but permission in a schema CHECK is not evidence of an active writer or a disposition policy.
+
+### Required tests after owner decision
+
+1. Explicitly reject transaction-referral TAHAWY claim attempts while the source type is unsupported.
+2. Once the eligible cohort and allocation rule are approved, test zero/one/multiple participants, excluded route roles, absent route, fractional remainder, and deterministic tie behavior.
+3. Verify atomic persistence of beneficiary TAHAWY rows, route evidence, approved surplus and held residual.
+4. Prove exact allocation-scoped equality, immutable identities, replay and commit-then-throw recovery.
+5. Verify reversal compensation and claimability against the same allocation, beneficiary, currency precision release and rule version.
+
+**Evidence boundary:** source/test inventory only; no tests executed and no implementation changed. Do not expand the claim enum or add a writer before the policy gate is resolved.
