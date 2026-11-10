@@ -6253,3 +6253,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [ ] Confirm analyzer tests pass in CircleCI on the exact latest commit; latest observed status for c64a7814fb8cd9c085534336f66374473e09eddb was PENDING.
 
 - [ ] **CI failure investigation:** latest observed CircleCI status for PDSE HEAD c68952ed241e207a3216978e47db5a27d5751a28 is FAILURE. Job detail is inaccessible without CircleCI authentication; exact failed step/assertion remains UNKNOWN. No speculative fix applied.
+
+
+### PDSE CI recovery checkpoint — 2026-11-10
+
+- Exact commit: `ccf1a06117799591905cfea52221d1b4084548ab`.
+- CircleCI `ci/circleci: verify`: **SUCCESS**.
+- The branch's CircleCI configuration runs frozen Bun install, UI contract check, adaptation check, lint, typecheck, selective CircleCI test command, the complete `bun run test` suite, local D1 migration smoke test, and production bundle build. Cloudflare Worker-specific build/transport tests are skipped for this documentation-only branch by the configured branch filter.
+- Therefore the analyzer tests are included in the full test suite and passed as part of this exact-head CircleCI success. This is CI evidence for this commit, not a production deployment or production-readiness claim.
+- Earlier failure observations on prior commits remain historical; no failure cause is inferred. No speculative fix was applied specifically to those failures.
