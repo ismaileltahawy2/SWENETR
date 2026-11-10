@@ -34,6 +34,14 @@ const migration0156 = readFileSync(
   join(migrationDirectory, "0156_fail_closed_terminal_source_transitions.sql"),
   "utf8",
 );
+const migration0053 = readFileSync(
+  join(migrationDirectory, "0053_payout_status_fail_closed.sql"),
+  "utf8",
+);
+const migration0058 = readFileSync(
+  join(migrationDirectory, "0058_legacy_payout_status_transition_guard.sql"),
+  "utf8",
+);
 
 /**
  * Focused source-context integration harness.
@@ -92,7 +100,8 @@ function createSourceFixtureSchema() {
       order_id TEXT NOT NULL REFERENCES orders(id),
       merchant_id TEXT NOT NULL REFERENCES users(id),
       amount_minor INTEGER NOT NULL,
-      currency TEXT NOT NULL
+      currency TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'held'
     );
 
     CREATE TABLE association_reward_tahawy (
@@ -254,6 +263,8 @@ beforeEach(() => {
   db.exec(migration0119);
   db.exec(migration0152);
   db.exec(migration0156);
+  db.exec(migration0053);
+  db.exec(migration0058);
 });
 
 afterEach(() => db.close());
@@ -527,6 +538,39 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     expect(
       db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-held'").get(),
     ).toEqual({ status: "held" });
+  });
+
+
+  test("a TAHAWY Association claim does not reserve its paired minor row, while global payout gates still block payable/paid", () => {
+    insertClaim({
+      id: "claim-association-minor-pair",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-held",
+      amountTahawy: "2500",
+      account: "association-beneficiary",
+      sourceAmountMinor: "200",
+    });
+
+    // This demonstrates the missing cross-projection reservation: the paired
+    // minor-unit row can move to an intermediate eligible state after the
+    // TAHAWY claim. It is not evidence of an executable payout path.
+    db.query(
+      "UPDATE association_pool_rewards SET status='eligible' WHERE id='association-minor-reward'",
+    ).run();
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id='association-minor-reward'",
+    ).get()).toEqual({ status: "eligible" });
+
+    // The independent global payout guards remain active and fail closed.
+    expect(() => db.query(
+      "UPDATE association_pool_rewards SET status='payable' WHERE id='association-minor-reward'",
+    ).run()).toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
+    expect(() => db.query(
+      "UPDATE association_pool_rewards SET status='paid' WHERE id='association-minor-reward'",
+    ).run()).toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
+    expect(db.query(
+      "SELECT status FROM association_pool_rewards WHERE id='association-minor-reward'",
+    ).get()).toEqual({ status: "eligible" });
   });
 
   test("a claimed Association source cannot transition to eligible, payable, or paid", () => {
