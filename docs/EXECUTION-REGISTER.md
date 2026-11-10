@@ -6424,3 +6424,16 @@ The five preliminary objects therefore do not represent five unprotected tables.
 - [ ] Add regression coverage for Association TAHAWY zero eligible merchants, zero floor share, eligibility race, partial beneficiary insert, replay and lost acknowledgement before any runtime implementation.
 - [x] Recorded migration 0167's no-REPLACE protection for Association membership and canonical product identity evidence; this is not a financial reversal control.
 - [x] Scoped existing Association test coverage: SQL guard fixtures cover eligibility, upper cap, floor remainder and paired-reversal fail-closed behavior; generic recovery helper tests use synthetic evidence. Neither proves production fulfillment-handler TAHAWY Association exact readback.
+
+## Association paired reversal and TAHAWY accrual audit — 2026-11-10
+
+- [x] Mapped Association's two independent projections: minor-unit `association_pool_rewards` (0031 immutable facts; 0039 reversal fail-closed) and TAHAWY `association_reward_tahawy` (0069/0076 context; 0078/0118 exact aggregate pool + surplus conservation; 0093 payout fail-closed).
+- [x] Confirmed 0157 blocks Association TAHAWY reversal pending paired controls; it is a guard, not a paired compensation writer. Existing test verifies rejection and unchanged held source.
+- [x] Confirmed the partial TAHAWY legacy bridge is test-only and does not persist the matching minor-unit Association compensation or supersede production 0157.
+- [x] Mapped commission component TAHAWY accruals: immutable snapshot-bound held records (0068), payout fail-closed (0091), terminal reversal fail-closed (0156), no-REPLACE (0165).
+- [x] Confirmed TAHAWY Budget Surplus is a distinct immutable destination; its existence and Association pool cap (0118) do not authorize automatic source reversal or netting.
+- [ ] Design and independently review a source-scoped atomic paired Association compensation contract and writer before any reversal transition.
+- [ ] Define a separate component-accrual compensation destination/relation and authorization/readback contract; do not net TAHAWY against minor-unit ledgers.
+- [ ] Execute targeted Bun tests and obtain hosted D1 concurrency evidence before considering any runtime activation.
+
+No runtime source, migration, payout, reserve, or ledger state changed in this audit.
