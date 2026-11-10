@@ -23,7 +23,8 @@
     },
     "title": {
       "type": "string",
-      "minLength": 5
+      "minLength": 5,
+      "pattern": "^(?:\\s*\\S){5}[\\s\\S]*$"
     },
     "source": {
       "type": "object",
@@ -43,7 +44,8 @@
         },
         "reference": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S"
         },
         "summary": {
           "type": "string"
@@ -70,7 +72,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "pattern": "\\S"
         },
         "approved_at": {
           "type": [
@@ -164,10 +167,14 @@
         ],
         "properties": {
           "contract_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "version": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "state": {
             "enum": [
@@ -193,7 +200,9 @@
         ],
         "properties": {
           "package_id": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
           },
           "domain": {
             "type": "string",
@@ -276,5 +285,42 @@
         ]
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "approval": {
+            "properties": {
+              "status": {
+                "const": "owner_approved"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        },
+        "required": [
+          "approval"
+        ]
+      },
+      "then": {
+        "properties": {
+          "approval": {
+            "properties": {
+              "approved_by": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "approved_by"
+            ]
+          }
+        }
+      }
+    }
+  ]
 }
