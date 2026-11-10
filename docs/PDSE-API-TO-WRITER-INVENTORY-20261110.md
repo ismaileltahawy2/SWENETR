@@ -450,3 +450,21 @@ For Association and referral-tree TAHAWY, report reconciliation as unproven unti
 - Read-model retries and pagination produce stable, duplicate-free results.
 
 **Gate:** this is a read-model contract only. It does not authorize an owner financial cockpit redesign, UI implementation, a project-share destination, transaction-referral TAHAWY distribution, a payout/withdrawal writer, or any financial state change. P0-A currency provenance and the shared UI surface contract remain prerequisites.
+
+
+## 21. Referral Tree TAHAWY persistence boundary — schema, bulk writer and claimability (2026-11-10)
+
+A current-head trace across `migrations/0071_referral_tree_reward_tahawy.sql`, `src/lib/commerce/referral-settlement-tahawy.ts`, `src/lib/commerce/referral-settlement-writer.ts`, `src/lib/commerce/referral-settlement-sql.ts`, `src/lib/api/commerce.functions.ts`, and the focused tests resolves the earlier planner-versus-writer boundary more precisely:
+
+1. Migration 0071 adds `referral_tree_rewards.amount_tahawy TEXT NOT NULL DEFAULT '0'` and an immutable-update trigger. The column's existence alone does not mean the settlement writer populates it.
+2. `buildReferralTreeTahawyPlan` is a pure planner. It derives merchant-only weighted allocations, per-path integer remainder and no-ancestry unearned amount, then verifies the full BigInt pool equation. Its five focused tests cover arithmetic/eligibility, not persistence.
+3. The production writer's `treeRewards` expected rows contain `amount_minor` but not `amount_tahawy`. Its fixed bulk-column allowlist and INSERT omit `amount_tahawy`; new rows therefore receive the migration default `'0'` on this writer path.
+4. The writer's exact readback SELECT and expected-row key list also omit `amount_tahawy`. A committed minor-unit settlement can therefore pass its current exact readback without proving the TAHAWY amount.
+5. The aggregation-choice API reads `referral_tree_rewards.amount_tahawy` but requires a canonical positive decimal string (`/^[1-9][0-9]*$/`). Thus a row created through the inspected writer path with the default `'0'` is not a claimable positive TAHAWY entitlement. This is a source-path mismatch, not evidence that any user balance was debited or lost.
+6. The planner's `fractionalRemainderTahawy` and `unearnedTahawy` are computed outputs only. The inspected referral settlement writer does not persist either value to a referral TAHAWY surplus destination or explicit held-residual record.
+
+### Required integration gate
+
+Before describing referral-tree TAHAWY as settled or claimable, a separately authorized implementation must: (a) derive the plan from the same immutable attribution snapshot and allocation source amount; (b) atomically persist each beneficiary amount and its path-level evidence, plus any approved surplus and explicit held residual; (c) include `amount_tahawy` in the fixed INSERT allowlist and exact readback; (d) add source/destination equality to fulfillment/recovery and referral settlement readbacks; (e) preserve immutable identities and idempotent commit-then-throw recovery; and (f) prove claim-source binding to the exact allocation/component, currency provenance and beneficiary. The equation remains `beneficiary TAHAWY sum + TAHAWY surplus + explicit held residual = allocation.referral_tree_share_tahawy`.
+
+**Evidence boundary:** static inspection at the current PR head and review of the existing pure-planner and SQLite writer test sources; no tests executed and no runtime, migration, API, ledger or financial state changed. Do not remove the default or immutability guard as a workaround; the destination contract and P0-A currency provenance must be frozen first.
