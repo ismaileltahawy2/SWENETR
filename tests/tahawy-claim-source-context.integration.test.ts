@@ -611,7 +611,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
 
     expect(() =>
       db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-held'").run(),
-    ).toThrow(/compensating reversal/);
+    ).toThrow(/before reviewed compensation controls exist/);
 
     expect(
       db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-held'").get(),
@@ -704,7 +704,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     ).get()).toEqual({ status: "held" });
   });
 
-  test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
+  test("final 0160 guard blocks Referral Tree terminal transition without reviewed source-family controls", () => {
     insertClaim();
 
     expect(() =>
