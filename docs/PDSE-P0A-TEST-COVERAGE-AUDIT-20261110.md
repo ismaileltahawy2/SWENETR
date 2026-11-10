@@ -202,3 +202,8 @@ The focused source trace identifies a testable integration seam beyond the five 
 8. Aggregation claim accepts only the persisted positive beneficiary amount from the same allocation/order/component and rejects default-zero, stale, cross-account or mismatched-source rows.
 
 **Evidence boundary:** static source/test inspection only. Existing pure planner tests were not executed in this audit; no new tests or production code were changed.
+
+
+### Claim-source fixture limitation
+
+The focused `tests/tahawy-claim-source-context.integration.test.ts` fixture manually inserts referral rows with a positive `amount_tahawy` value (for example `'100000'`) into its synthetic source schema. It validates the claim/reversal guards against an already-populated source row; it does not create the row through `settleHeldReferralReserve`. Therefore, those claim-source tests do not detect the production writer's omitted `amount_tahawy` INSERT column or the resulting default-zero row. Add a cross-boundary test only after the writer integration contract is approved: run the real referral settlement writer, read back the exact amount, then submit the resulting source ID to the claim handler and verify it is accepted only when the full allocation/component equation passes.
