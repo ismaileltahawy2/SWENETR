@@ -6268,3 +6268,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Exact analyzer + surface-mapping commit bf8e304d751a549ac6af506845a33fa8c81e544e passed CircleCI verify. Configured CI includes lint, typecheck, full Bun tests, local D1 migration smoke test and production bundle build.
 - [ ] Full JSON Schema conformance remains open; current runtime validator intentionally checks a bounded subset.
 - [ ] UI implementation, design-token generation and UX flow mutation remain NOT IMPLEMENTED; the synchronizer currently emits review targets only.
+
+
+### PDSE repository inventory and latest CI refresh — 2026-11-10
+
+- Live repository search now returns **54 open Draft PRs** and **74 branches**. The additional PR is #74 (this PDSE draft); the initial 53-result search is retained as historical snapshot evidence.
+- Matching all current PR head branches to the 74-branch list leaves 20 branches with no current open PR head. Some are base branches; none is assumed abandoned.
+- Changed-file names were collected for all 53 original PRs; PR #74 is documentation-only and its file list is recorded separately by GitHub. Targeted patch and commit-graph comparisons identify diverged siblings and stale branches; full SHA/semantic reconciliation remains open.
+- Exact latest branch head `d09dec453844b85230bd70cf94a47ff6c1ab21e0` passed CircleCI `ci/circleci: verify`. The configured job includes lint, typecheck, full Bun tests, local D1 migration smoke test and production bundle build. Cloudflare Worker-specific tests are skipped for this docs branch.
+- A previous PDSE documentation commit reported CircleCI failure; a later exact-head success supersedes that status. The prior failure's cause remains undiagnosed and no speculative repair was applied.
