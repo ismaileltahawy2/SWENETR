@@ -69,3 +69,21 @@ Before treating the recovery path as fully accepted, add focused tests (after th
 Static inspection of `src/lib/commerce/referral-settlement-writer.ts`, `src/lib/commerce/d1-batch-readback.ts`, `src/lib/api/commerce.functions.ts`, `src/lib/commerce/referral-settlement-atomic-batch.ts`, and `tests/referral-settlement-writer-sqlite.test.ts` on PR #74 head `9dceb3f04cbfa69db3b1a44e12e949b202800b6d`. The writer, helper, API and test source were read; no test suite was executed in this audit. CircleCI `ci/circleci: verify` was observed successful on that exact pre-audit head.
 
 No runtime source, schema, migration, test, financial row, reserve, entitlement, TAHAWY balance, UI, merge or deployment was changed by this audit.
+
+
+## 8. Addendum — real Worker/local-D1 fault injection found in the existing harness
+
+A second-pass inspection of `scripts/test-http-rpc-security.mjs` and `.circleci/config.yml` refined the test boundary above:
+
+- The Worker/RPC harness does contain a distinct test-only fault injection targeting the **second D1 batch in one fulfillment request**: fulfillment commits first, then the referral-settlement writer's own batch commits and its acknowledgement is forced to throw. The test checks the injected-fault log marker, reads back one fulfilled order/allocation/settlement/audit, checks referral reserve gross=consumed and pending=0, checks minor-unit destination sum equals gross, then replays fulfillment and asserts the durable aggregate state is unchanged.
+- This is stronger than the SQLite-only description in the initial audit: it exercises the built Worker RPC path and a disposable local D1 binding, with an injected post-commit acknowledgement fault at the referral writer boundary.
+- The fixture is still an unattributed/no-beneficiary settlement. The readback SQL sums Tree rewards, Transaction Referral rewards and referral Budget Surplus, but does not assert populated beneficiary/path/route-role rows. It therefore does not close the populated-beneficiary lost-ack gap identified above.
+- A separate Worker test exercises populated merchant registration ancestry/path evidence, but does not combine that fixture with the referral-writer second-batch lost-ack injection.
+- The harness uses Wrangler `--local` and a temporary persistence directory. This is real Worker/local-D1 integration evidence, **not hosted Cloudflare D1 or production evidence**.
+- The CircleCI branch filter includes the financial feature branch `fix/partial-reversal-on-referral-settlement-stack-20261104`, but not the documentation branch `docs/parallel-development-engine-20261110`. Thus a green CircleCI result on the current docs branch does not by itself prove that the Worker/RPC integration job ran for that docs commit. The configured base/feature branch's own exact-head CI evidence must be checked separately when evaluating that suite.
+
+### Corrected disposition
+
+The referral settlement lost-ack path is covered at three distinct levels: (1) FakeSession atomic-batch orchestration tests, (2) SQLite D1-adapter writer tests, and (3) a Worker/RPC + disposable local-D1 second-batch commit-then-throw test. The remaining concrete gap is not absence of Worker-level coverage; it is lack of a Worker/local-D1 lost-ack fixture with populated beneficiary/path and Transaction Referral route-role destination evidence, plus lack of hosted D1 verification. The previous statement that the explicit lost-ack evidence was only SQLite adapter coverage is superseded by this addendum.
+
+No tests were executed in this addendum. No runtime source, schema, migration, test, financial row, reserve, entitlement, TAHAWY balance, UI, merge or deployment was changed.
