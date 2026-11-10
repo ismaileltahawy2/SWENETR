@@ -96,3 +96,10 @@ All rows below were fetched as open, Draft, and unmerged at the snapshot.
 ## Safety decision
 
 No PR was merged, closed, retargeted, rebased, or deleted during this inventory. The new PDSE documentation branch is separate from the existing finance PR stack. All merge, deployment, migration, financial-state, and payout actions remain separately gated.
+
+
+## Follow-up snapshot — 2026-11-10
+
+A later live search after the PDSE draft became indexed returned **54 open PRs** (the original table above records the initial 53-result snapshot). The additional PR is #74, `docs/parallel-development-engine-20261110`, based on PR #72's head branch. The branch search currently returns 74 unique branches.
+
+For the updated PR head/base, changed-file, patch-conflict, commit-graph, and no-open-PR branch analysis, see `docs/PDSE-REPOSITORY-BASELINE-20261110.md`. The initial inventory above is retained as a dated evidence snapshot, not overwritten history.
