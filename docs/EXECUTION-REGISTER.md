@@ -6055,3 +6055,14 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the separate source/destination conservation boundary and the project-share owner-authority restriction in `docs/PARTIAL-REVERSAL-SOURCE-FAMILY-PERSISTENCE-GAPS.md`.
 - [ ] Keep all component accrual settlement/reversal disabled until a separately approved component-scoped correction contract and atomic paired destination workflow exist.
 - Scope: static migration/source audit and documentation only. No financial row, accrual, surplus, project share, payout, conversion, migration, deployment, or merge changed. No local Bun execution claimed.
+
+
+### Referral reserve net-balance and settlement serialization audit — 2026-11-10
+
+- [x] Reconciled 0122 reclassification insert/commit guards with 0123 net-balance view: `gross - consumed + pending` preserves pending amounts as held liability and removes them from net balance only when exact destinations exist.
+- [x] Traced forward batch order and full readback: header, reclassification, held destinations, route/path evidence, actor audit, commit; source remains `reserved` with net balance zero after complete reclassification.
+- [x] Confirmed append-only reclassification facts, immutable reserve identity/status, source/component caps, unique settlement identities, rollback, retry and lost-ack checks in existing source/test inventory.
+- [x] Explicitly bounded the concurrency evidence: current Promise.all test uses a synchronous SQLite transaction adapter and does not prove hosted Cloudflare D1 distributed concurrency or first-primary behavior.
+- [x] Recorded why reversal cannot decrement consumption, delete/rewrite reclassification, or flip reserve status, and what a distinct compensating-liability projection must preserve.
+- [ ] Before any reversal writer, design and separately approve a source-scoped compensation destination, exact net-capacity equation, and D1 concurrent settlement-versus-reversal admission test.
+- Scope: static source/migration/test audit and documentation only. No financial writer, migration, test, reserve, reclassification, reward, surplus, settlement, payout, deployment, or merge changed. No local Bun execution or hosted D1 concurrency test claimed.
