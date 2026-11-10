@@ -6827,3 +6827,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Confirmed current guard semantics are an upper-bound conservation check, not a complete source-to-destination equality proof.
 - [ ] Do not add a residual table/column or alter fulfillment behavior until the owner-approved held-residual contract and currency provenance prerequisites are frozen.
 - **Evidence boundary:** static source and existing migration-test inspection; no runtime, migration, test, UI or financial state changed; no tests executed.
+
+
+## 2026-11-10 — Referral Tree TAHAWY writer/readback/claim audit
+
+- [x] Traced migration 0071, the pure TAHAWY planner, fixed settlement bulk INSERT columns, exact readback and aggregation claim-source guard.
+- [x] Confirmed the minor-unit writer omits `amount_tahawy` on INSERT and readback; migration default remains `'0'` and the field is immutable to UPDATE.
+- [x] Confirmed the aggregation claim endpoint requires a positive canonical TAHAWY amount, so a default-zero row from this writer path is not claimable.
+- [x] Recorded the planner's unearned/fractional outputs as non-persisted in the inspected referral settlement path.
+- [x] Added integration acceptance cases and clarified that successful minor-unit settlement is not proof of TAHAWY settlement.
+- [ ] Keep production integration blocked until the TAHAWY destination/held-residual contract and P0-A currency provenance are frozen.
+- **Evidence boundary:** static source and existing test inspection; no tests executed, no runtime/migration/API/ledger/financial state changed.
