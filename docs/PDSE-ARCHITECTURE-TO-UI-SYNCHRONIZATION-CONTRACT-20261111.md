@@ -158,3 +158,8 @@ A regression test was added for the one-sided cases across `data_schema`, `api_c
 ### Follow-up — fully unmapped required domains
 
 A second edge case was found while reviewing the one-sided mapping correction: a required UI/UX domain could have neither a declared surface nor a declared journey and still produce no gap because the previous logic only classified one-sided results. The analyzer now uses explicit required-mapping domain sets. A UI change whose scope names no known route produces a surface-mapping review task; documentation-only and other intentionally non-UI domains do not become false positives. A regression test covers this distinction. Test execution remains pending.
+
+
+### Source-backed public information and feedback mapping
+
+The route inventory confirms that `/about`, `/contact`, `/suggestions` and `/policies` share `src/components/public-page.tsx`; contact and suggestions submit public messages for review, while the copy explicitly distinguishes preview-stage capabilities and disabled services. The versioned surface contract now records this shared public-information surface and a `public_information_and_feedback` journey with checks for claim accuracy, form pending/success/error states, non-automatic suggestion approval and navigation. The UI impact resolver can select this surface when the change scope names its exact source path. The journey-only `ux_journeys` domain is intentionally not treated as a missing-surface defect. Regression coverage is authored; execution is pending.
