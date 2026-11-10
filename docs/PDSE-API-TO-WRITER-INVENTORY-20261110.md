@@ -112,3 +112,59 @@ This section reconciles the API trace with the existing source-family and writer
 - No path may reuse forward settlement authorization as reversal, compensation, withdrawal or payout authorization.
 
 **Disposition:** documentation cross-check only. The Association TAHAWY exact-projection gap remains open; project-share and Budget Surplus disposition writers were not established by this bounded inspection. These are scoped findings, not repository-wide proof that no such implementation exists. Full source search, migration/table footprint, and test evidence remain required before classifying any family as complete.
+
+
+## 9. Repository route and background-execution cross-check — 2026-11-10
+
+**Audited tree ref:** `c2362e2c6c1233c2c344c11f846300d75912e602`  
+**API source blob:** `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c`  
+**Runtime entry blob:** `3d170e52b4ba9de6940076c27ca32b73d8fc2e4a`
+
+A repository-tree pass (1,137 entries; recursive tree reported `truncated=false`) and focused source inspection narrowed the route/background inventory:
+
+- The application server-function modules under `src/lib/api/` are `commerce.functions.ts` and `example.functions.ts`. The latter contains a read-only sample query; no D1 mutation was found there.
+- `commerce.functions.ts` exports 21 server functions: 14 POST mutation entry points and 7 GET/read entry points. The mutation list is the table in section 2 plus the following exact classification: authentication/session (register/login/logout), product/identity (create/pause/review), order/inventory/fulfillment (place/update), reporting FX (createOrderReportingConversion), public contact (submitPublicMessage), owner policy metadata (updateOwnerProjectShareException), TAHAWY aggregation choice (recordMyTahawyAggregationChoice), stockout route/notification (createStockoutReferral, markMyNotificationRead), and referral reserve settlement (settleMyFulfilledReferralReserve). No second application API module with a financial writer was identified in this tree.
+- The route tree is under `src/routes/`; the audited application runtime delegates HTTP requests through the TanStack server entry and exports a Worker `fetch` handler from `src/server.ts`. The inspected entry contains no `scheduled`, `queue`, or webhook consumer export.
+- Checked-in `wrangler.jsonc` has no active cron trigger, queue consumer, or Durable Object binding. `app.manifest.json` declares D1 enabled and R2/KV/Durable Objects disabled. This is evidence about the checked-in app manifest/configuration, not a guarantee about platform-generated deployment configuration or external services.
+- The only checked-in GitHub Actions workflow found is `.github/workflows/verify.yml`; it runs install, UI/adaptation checks, typecheck, tests and builds. It is a verification workflow, not a financial scheduled writer.
+- The repository tree includes local D1 and HTTP/RPC test configurations and scripts. The D1 script explicitly uses Wrangler `--local` and a test-only placeholder database; it is a migration/schema harness, not a production job or payout worker.
+
+### Inline and imported write boundaries confirmed
+
+The 59 SQL mutation occurrences in `commerce.functions.ts` include repeated guard/sentinel statements; they do not represent 59 independent business capabilities. The principal write groups are:
+
+1. Session/rate-limit and registration/referral-edge writes.
+2. Canonical identity and product creation; product pause/deletion metadata.
+3. Order placement with conditional stock decrement, order and route snapshots/events.
+4. Order cancellation with stock restoration; acceptance; fulfillment allocation and downstream held/accrual/destination projections.
+5. Canonical identity review state plus append-only review events.
+6. Public message insertion.
+7. Owner project-share exception setting plus audit event (metadata only).
+8. TAHAWY aggregation choice/claim records (choice/claim only; issuance and live-currency settlement remain disabled in the response contract).
+9. Stockout route chain/hop/route records, notifications and terminal listing status.
+10. Notification read marker.
+11. Reporting/comparison FX conversion via `persistCurrencyConversion`.
+12. Forward referral reserve settlement via `settleHeldReferralReserve`.
+
+The imported modules divide into distinct categories:
+
+- `currency-conversion-writer.ts`: a real immutable reporting/comparison conversion writer. Its public type excludes settlement and it repeats a runtime purpose check. The API handler is responsible for authenticating/authorizing the referenced order before calling it. This writer must not be reused for settlement conversions.
+- `referral-settlement-writer.ts`: the forward referral beneficiary projection/reclassification writer already described in sections 3 and 8. It is not a reversal or cash-payout writer.
+- `fulfillment-batch-recovery.ts` and `d1-batch-readback.ts`: transaction/recovery primitives, not standalone business authorization surfaces. Their guarantees are only as strong as the predicates and expected-row sets supplied by their callers.
+- Commission, referral distribution, currency arithmetic, ancestry, attribution and route-role modules used by the handlers are calculation/validation/evidence helpers; importing them does not itself persist a ledger entry.
+
+### Scope boundary
+
+This pass did not prove absence of external provider callbacks, platform-generated deployment hooks, third-party service jobs, operator actions outside this repository, or future runtime configuration injected at deploy. It also did not perform a token-wide semantic scan of every migration and every helper abstraction; the financial source-family migration/trigger inventory remains separate. Accordingly, the background-writer finding is **"none found in the checked-in Worker entry/config/workflow surface"**, not **"no background writers can exist."**
+
+## 10. Updated disposition and next investigation slice
+
+- **API entry-point discovery:** materially expanded; all checked-in `src/lib/api/*.functions.ts` modules identified at the audited tree ref.
+- **Checked-in Worker/background surface:** fetch-only entry observed; no scheduled/queue/webhook handler found in the inspected source/config.
+- **Direct API mutation inventory:** enumerated by business write group; repeated guard/sentinel SQL is not counted as separate capabilities.
+- **Financial forward writers:** fulfillment, reporting/comparison FX conversion and referral reserve settlement identified as distinct paths.
+- **Reversal, compensation, owner withdrawal and payout:** no authorization or implementation may be inferred from the above forward paths; prior source-family readiness gates remain in force.
+- **Completeness:** still partial for whole-repository writer closure, external services, dynamic SQL/helper indirection, all migrations/triggers and exhaustive per-source readback/test mapping.
+- **Authority:** `execution_authorized=false`; `write_operations=false`. No financial policy, ledger, reserve, payout, reversal, migration or production data was changed.
+
+Next investigation should not repeat the API endpoint list. It should reconcile every financial table and trigger against the actual writer call sites and focused tests, then close the Association TAHAWY exact-equality readback gap and the P0-A currency-provenance dependency. No implementation is unblocked by this inventory.
