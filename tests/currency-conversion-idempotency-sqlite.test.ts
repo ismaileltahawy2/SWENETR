@@ -292,6 +292,12 @@ describe("currency conversion database idempotency", () => {
         "approved-test-source", "not-a-timestamp", "2026-10-24T04:01:00Z")).toThrow();
       expect(() => insertFxSnapshot.run("fx-captured-too-early", "EUR", "EGP", 5000000000, 100000000,
         "approved-test-source", "2026-10-24T04:02:00Z", "2026-10-24T04:01:00Z")).toThrow();
+      expect(() => insertFxSnapshot.run("fx-submillisecond-effective", "EUR", "EGP", 5000000000, 100000000,
+        "approved-test-source", "2026-10-24T04:02:00.1234Z", "2026-10-24T04:03:00Z"))
+        .toThrow(/millisecond precision/);
+      expect(() => insertFxSnapshot.run("fx-submillisecond-captured", "EUR", "EGP", 5000000000, 100000000,
+        "approved-test-source", "2026-10-24T04:04:00Z", "2026-10-24T04:04:00.1234Z"))
+        .toThrow(/millisecond precision/);
       expect(() => insertFxSnapshot.run("fx-invalid-identity", "EGP", "EGP", 99000000, 100000000,
         "approved-test-source", "2026-10-24T04:03:00Z", "2026-10-24T04:04:00Z")).toThrow();
 
