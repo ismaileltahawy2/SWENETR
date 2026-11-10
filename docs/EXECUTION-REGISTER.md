@@ -6142,3 +6142,15 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the required full-tuple DTO, aggregate grouping, unknown-legacy treatment, and regression matrix in CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md.
 - [ ] Do not enable multi-currency commerce or treat current monetary read models as release-aware until each projection returns and partitions by its authoritative persisted tuple.
 - Scope: static API/route inspection and documentation only. No DTO/query/formatter/runtime/schema/test/financial row/policy/settlement/payout/deployment changed. No local Bun or hosted D1 execution claimed.
+
+
+### Currency provenance FK/trigger dependency audit — 2026-11-10
+
+- [x] Mapped product→order→allocation and allocation→reserve/Association/referral/TAHAWY/surplus lineage against actual migrations and current schema guards.
+- [x] Confirmed order and allocation are immutable financial snapshots, but both currently preserve currency code without a source-time minor-digit/release tuple.
+- [x] Confirmed descendant rows generally have allocation FKs and code-match/pool guards; reserve rows intentionally inherit currency through allocation and do not need a duplicate currency column merely for schema symmetry.
+- [x] Identified TAHAWY aggregation as a polymorphic source link: current guards verify beneficiary, amount and currency code but do not bind a currency-definition release through source allocation; writer derives digits at claim time via runtime Intl.
+- [x] Mapped FX two-leg and gold quote provenance gaps, existing no-replace protections, and lexical migration ordering constraints.
+- [x] Added a focused acceptance matrix and design rule: persist provenance at authoritative valuation roots; inherit through immutable FKs where possible; denormalize only with exact parent-match guards.
+- [ ] Keep implementation blocked pending completion of the full writer/read-model inventory, source/legal evidence gate, populated migration compatibility evidence, and separately reviewed additive schema proposal.
+- Scope: static migration/schema/source inspection and documentation only. No runtime/schema/test/financial-row/policy/settlement/payout/deployment/merge change; no local Bun or hosted D1 execution claimed.
