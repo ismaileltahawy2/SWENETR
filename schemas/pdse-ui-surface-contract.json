@@ -160,5 +160,38 @@
     "Review keyboard navigation and accessible labels",
     "Review loading, empty, error, pending and unavailable states",
     "Do not infer or invent business states that are absent from the approved API contract"
-  ]
+  ],
+  "journey_sources": {
+    "customer_browse_and_order": [
+      "src/routes/index.tsx"
+    ],
+    "customer_checkout": [
+      "src/routes/index.tsx"
+    ],
+    "merchant_order_management": [
+      "src/routes/dashboard.tsx"
+    ],
+    "merchant_inventory_and_fulfillment": [
+      "src/routes/dashboard.tsx"
+    ],
+    "owner_accounting_review": [
+      "src/routes/developer.tsx"
+    ],
+    "authentication_and_session": [
+      "src/routes/login.tsx"
+    ],
+    "role_gated_merchant_controls": [
+      "src/routes/dashboard.tsx"
+    ],
+    "owner_only_accounting_access": [
+      "src/routes/developer.tsx"
+    ],
+    "public_information_and_feedback": [
+      "src/components/public-page.tsx",
+      "src/routes/about.tsx",
+      "src/routes/contact.tsx",
+      "src/routes/suggestions.tsx",
+      "src/routes/policies.tsx"
+    ]
+  }
 }
