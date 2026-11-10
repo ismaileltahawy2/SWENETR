@@ -136,3 +136,5 @@ The analyzer:
 - Does not create branches, edit files, dispatch agents, run migrations, or perform any external action.
 
 **Validation boundary:** the JSON Schema and owner manifest were previously parsed as JSON and required manifest keys were checked. The new analyzer unit tests are authored but have not been executed in this environment. Full JSON Schema conformance, test execution, lint/typecheck and exact-head CI are still required. This is a prototype, not an autonomous orchestrator.
+
+- The analyzer was tightened to generate no work packages for rejected or superseded change manifests and to require an approver identity when status is owner_approved. A regression test was added. These tests remain authored/unexecuted pending exact-head CI.
