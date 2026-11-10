@@ -6177,3 +6177,14 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added a concrete pre-registry populated-checkpoint test design in CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md.
 - [ ] Keep registry migration implementation blocked until registry schema/lifecycle, source tuple propagation and legacy unknown-state semantics are approved and specified. Do not backfill today's release onto historical rows.
 - Scope: static test/migration review and documentation only. No Bun execution, schema/runtime/test/financial state change, payout, deployment or merge.
+
+
+### Product price edit / order commercial snapshot path audit — 2026-11-10
+
+- [x] Confirmed the reviewed merchant dashboard exposes product creation/deletion, not a price-edit action.
+- [x] Confirmed the reviewed commerce API creates EGP products using two minor digits; no product price/currency edit handler was found in that module.
+- [x] Confirmed order creation copies current product price/currency into the order and atomically compares the same price/currency during stock reservation, preventing a stale read from creating an order after a concurrent listing-price change.
+- [x] Confirmed migration 0062 protects the immutable order commercial snapshot, including price, total and currency.
+- [x] Documented the remaining boundary: a prospective price-edit workflow is not currently established; product current-price metadata must not be used to reconstruct historical order precision.
+- [ ] When a reviewed product edit workflow is designed, bind the product's current price to an approved registry release and copy that exact tuple to new orders only; preserve existing order snapshots.
+- Scope: static source/migration/UI inspection and documentation only. No product price/currency writer, migration, trigger, test, product/order row, or financial behavior changed; no tests run.
