@@ -69,6 +69,17 @@ const DOMAIN_TO_SURFACES = SURFACE_CONTRACT.domain_to_surfaces;
 const DOMAIN_TO_JOURNEYS = SURFACE_CONTRACT.domain_to_journeys;
 const JOURNEY_REVIEW_CHECKS = SURFACE_CONTRACT.journey_review_checks;
 
+// These sets state where the current contract requires an explicit mapping.
+// Domains outside these sets are intentionally not treated as UI/UX gaps.
+const SURFACE_MAPPING_REQUIRED_DOMAINS = new Set([
+  "finance", "commerce_backend", "data_schema", "api_contracts",
+  "design_system", "ui", "security", "ux_journeys",
+]);
+const JOURNEY_MAPPING_REQUIRED_DOMAINS = new Set([
+  "finance", "commerce_backend", "data_schema", "api_contracts",
+  "ux_journeys", "security",
+]);
+
 function unique(values) {
   return [...new Set(values)];
 }
@@ -411,12 +422,13 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
     for (const id of mappedSurfaces) surfaceIds.add(id);
     for (const id of mappedJourneys) journeyIds.add(id);
 
-    // A one-sided mapping is an explicit contract gap. Do not invent the missing
-    // screen or journey, and do not flag domains unrelated to user-facing surfaces.
-    if (mappedSurfaces.length > 0 && mappedJourneys.length === 0) {
-      unmappedJourneyDomains.push(domain);
-    } else if (mappedSurfaces.length === 0 && mappedJourneys.length > 0) {
+    // A missing side is a contract gap only where this version explicitly
+    // requires that mapping. This also catches a UI scope that names no known route.
+    if (SURFACE_MAPPING_REQUIRED_DOMAINS.has(domain) && mappedSurfaces.length === 0) {
       unmappedSurfaceDomains.push(domain);
+    }
+    if (JOURNEY_MAPPING_REQUIRED_DOMAINS.has(domain) && mappedJourneys.length === 0) {
+      unmappedJourneyDomains.push(domain);
     }
   }
   const unmappedDomains = unique([...unmappedSurfaceDomains, ...unmappedJourneyDomains]).sort();
