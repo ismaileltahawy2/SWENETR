@@ -6382,3 +6382,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 
 - [x] Linked the existing currency registry, migration-contract and read-model/UI audit findings into the PDSE financial lineage matrix: release lifecycle, runtime Intl call sites, full monetary DTO tuple, multi-currency aggregation and formatter blockers.
 - [ ] Keep the canonical currency-definition schema/legacy-unknown label frozen as one contract only after source/legal release governance; no parallel schema or temporary DTO proposal.
+
+## 2026-11-10 — financial writer and authorization boundary map
+
+- [x] Mapped authenticated API entry points, actor/ownership checks, source-family writers, immutable destinations and readback for fulfillment, Referral Tree, Transaction Referral, Association minor-unit/TAHAWY, component accruals, TAHAWY claims, owner Budget Surplus and owner project-share policy metadata.
+- [x] Confirmed Association paired-reversal trigger and financial no-REPLACE triggers are database guardrails, not a production reversal writer.
+- [x] Confirmed commission component TAHAWY rows are dependent held accrual projections; fulfillment/replay checks exact four-component parity, but no standalone component compensation writer is evidenced.
+- [x] Recorded the pure partial-reversal validator boundary: BigInt validation only; no registry authentication, actor authorization, authoritative source read, persistence or settlement.
+- [ ] Continue source-family-specific paired compensation contract and hosted Worker/D1 authorization/concurrency proof.
+- **Scope:** static source and migration audit; no production financial behavior, schema, payout, reserve release, merge or deployment changed. No local Bun/hosted D1 tests claimed.
