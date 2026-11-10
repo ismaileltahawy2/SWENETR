@@ -391,3 +391,16 @@ A targeted trace of `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggrega
 5. Wire a user-facing surface only after the shared UI surface contract is frozen; test API-to-screen state parity and ensure disabled actions cannot be submitted.
 
 **Disposition:** account-scoped read-only status and held-source claim recording are present; payout/issuance remain disabled; full customer-facing TAHAWY aggregation journey and transaction-referral support are not established by this bounded UI/API trace. No runtime behavior changed.
+
+
+## 18. Owner Budget Surplus API — session and projection boundary
+
+Focused inspection of `getOwnerBudgetSurplusLedger` and its developer-page consumer establishes:
+
+- The endpoint returns up to 500 recent minor-unit Budget Surplus rows, grouped minor-unit totals, up to 500 recent TAHAWY surplus rows, TAHAWY currency/component counts, and the project-share exception setting plus its latest 20 audit events.
+- It does not read `commission_component_accruals`, does not expose the held project-share component accrual, and does not provide an allocation-by-allocation source-to-destination reconciliation.
+- `project_share_exception` is a policy toggle and audit trail only. It is not evidence of project-share disposition, a project ledger, or a payment/withdrawal workflow.
+- The API calls `currentUser()` before separately obtaining `requireDb()`; it does not explicitly use one `first-primary` session for owner identity, owner binding, policy/audit queries and ledger reads. Record this as a session-consistency proof gap, not as a demonstrated exploit.
+- The 500-row limit and grouped counts make this a bounded owner review surface, not an exhaustive reconciliation export.
+
+**Required control before expanding the owner financial cockpit:** use one first-primary session for identity and all owner-scoped reads; provide a separately designed read model that exposes source accruals, destination projections, held residuals and exact allocation-level reconciliation. Keep the surface read-only until P0-A and the shared UI surface contract are frozen.
