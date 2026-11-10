@@ -7194,3 +7194,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded the canonical domain-to-workstream identifiers that a future schema should validate.
 - **Follow-up documentation commit:** `d40201ecbdbddc875888e3d90f487e3ae9010a43`.
 - **Evidence boundary:** static test-source inspection only; no tests were executed and no runtime/schema behavior changed.
+
+
+## 2026-11-11 — Manifest and consumer inventory
+
+- [x] Enumerated the tracked `changes/` manifests at the inspected repository tree: one manifest, `SWN-20261110-PDSE-001`.
+- [x] Inventoried its four work packages, current domains/states, and provisional planning-versus-implementation classification without changing the manifest.
+- [x] Recorded why the test-design package must be reclassified if its scope expands into executable schema/analyzer/test changes.
+- [x] Documented a versioned legacy-transition recommendation: legacy manifests remain `legacy_unresolved`; missing consumer policy must never default to `none_required`; unsupported future versions fail closed.
+- [ ] Resolve the six open design decisions in the inventory before schema/analyzer implementation.
+- **Artifact:** `docs/PDSE-MANIFEST-CONSUMER-INVENTORY-20261111.md`.
+- **Commit:** `652d626a2022a20f38afce61a92e6f46dcdf1293`.
+- **Verification boundary:** repository-tree and source inspection/documentation only; no tests executed; no manifest/schema/analyzer/runtime/financial/migration/UI/CI source changed.
