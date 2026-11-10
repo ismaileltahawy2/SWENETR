@@ -6842,3 +6842,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Identified that the claim-source integration fixture seeds a positive `amount_tahawy` directly and does not exercise a row created by the production referral settlement writer; recorded the missing writer-to-claim cross-boundary test.
 
 - [x] Identified the planner's internal path-level TAHAWY map is not exposed in its output, while persisted path-contribution rows currently carry minor units only; recorded path-to-beneficiary reconciliation as a pre-implementation contract/test gate.
+
+
+## 2026-11-10 — Transaction Referral TAHAWY destination boundary
+
+- [x] Traced the immutable transaction-referral component accrual, minor-unit settlement rewards/route evidence, TAHAWY surplus schema allowance and aggregation claim-source enum.
+- [x] Confirmed the inspected transaction-referral writer/readback handles minor units only; no transaction-referral beneficiary TAHAWY writer or claim source is present.
+- [x] Kept the component source accrual held in the documented model; did not infer horizontal recipient eligibility, terminal executor or no-route disposition.
+- [x] Recorded owner decisions and future acceptance tests for cohort, role exclusions, apportionment, remainder, claimability and reversal.
+- [ ] Do not extend schema/claim enum or implement transaction-referral TAHAWY until policy and P0-A currency provenance are frozen.
+- **Evidence boundary:** static source/schema/test inspection only; no tests executed and no runtime/schema/API/ledger/financial state changed.
