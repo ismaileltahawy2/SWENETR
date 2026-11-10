@@ -7188,3 +7188,9 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - **Artifact:** `docs/PDSE-CONTRACT-CONSUMPTION-MODEL-PROPOSAL-20261111.md`.
 - **Commit:** `3369b735955cb7f19cef521db43806f0d9ca38a2`.
 - **Verification boundary:** documentation/design only; no schema, analyzer, test, runtime, financial, migration, UI, or CI source changed; no test suite executed; no execution authorization, merge, or deployment.
+
+
+- [x] Cross-checked the proposal against `tests/pdse-impact-analyzer.test.ts`: existing tests cover the legacy global/domain-derived gate, not consumer-specific bindings; no exact target, role, or package-policy binding tests exist yet.
+- [x] Recorded the canonical domain-to-workstream identifiers that a future schema should validate.
+- **Follow-up documentation commit:** `d40201ecbdbddc875888e3d90f487e3ae9010a43`.
+- **Evidence boundary:** static test-source inspection only; no tests were executed and no runtime/schema behavior changed.
