@@ -1,0 +1,59 @@
+# PDSE Financial Writer and Authorization Map
+
+Date: 2026-11-10  
+Source branch inspected: `feat/partial-reversal-on-referral-settlement-stack-20261104`  
+Disposition: static source and migration audit; documentation only
+
+## 1. Scope and safety boundary
+
+This map traces the currently evidenced financial write boundaries from authenticated request through source validation, writer, ledger projections and readback. It does not authorize financial runtime changes, migrations, reversal, reserve release, payout, deployment or merge. SQLite tests and source inspection do not establish hosted Cloudflare D1 concurrency or production authorization behavior.
+
+## 2. Writer and actor map
+
+| Operation / source family | API entry and actor gate | Writer / source authority | Persistence and verification | Current limitation |
+|---|---|---|---|---|
+| Fulfillment and commission allocation | `updateOrderStatus`; authenticated session loaded from `first-primary`; merchant role required; order is selected and updated only where `merchant_id=actor.id` and state is accepted | Fulfillment handler derives gross basis, 2.5% commission, 50/20/20/10 minor-unit allocation and exact TAHAWY split server-side | Allocation, order state, order event, four held component accruals, reserve and Association rows are assembled in one D1 batch; recovery/readback checks order, allocation, component count/amounts, route evidence and conservation | The source-time currency definition release tuple is absent; exact-head hosted D1 proof remains separate |
+| Referral Tree and Transaction Referral settlement | `settleMyFulfilledReferralReserve` requires authenticated merchant; `settleHeldReferralReserve` independently requires actor ID and merchant role | Dedicated `referral-settlement-writer.ts`; verifies fulfilled order belongs to actor, reserve/allocation currency and amount, merchant ancestry, eligible merchants, route participants and attribution snapshot | Stable allocation-derived settlement identity; one D1 batch; exact readback of settlement, tree rewards/paths, transaction rewards/route roles, surplus, reserve reclassification, audit and conservation | Writes held destinations, not payouts. No general owner reversal writer. Source-time precision release still absent |
+| Association minor-unit rewards | Created inside authenticated merchant fulfillment handler; candidates require verified canonical identity, active membership, other merchant, exact canonical product and at least three fulfilled sales | Fulfillment handler computes eligible equal-share distribution and inserts reward/reserve/surplus projections | Database context guards re-check order, allocation, currency, product owner/canonical identity, active membership, verified identity, seller exclusion and three-sale eligibility; fulfillment batch conservation readback includes Association pool | No paired production partial-reversal writer. Minor-unit and TAHAWY projections must not be changed independently |
+| Association TAHAWY rewards | Same authenticated fulfillment path; exact TAHAWY shares derived server-side | Fulfillment handler inserts `association_reward_tahawy`; floor division leaves fractional remainder in separate TAHAWY Budget Surplus | Migration 0157 blocks first transition to reversed without paired controls; 0158 validates exact context; 0165 prevents REPLACE collision | Existing guards are fail-closed controls, not a reversal implementation |
+| Commission component TAHAWY accruals | Created during authenticated fulfillment; no beneficiary-supplied amount | Four immutable components: project, referral_tree, transaction_referral, association | Fulfillment batch and replay readback require exactly four rows and exact match to allocation component amounts; migration 0165 adds no-REPLACE protection | These are dependent accrual projections, not independently reversible or payable entitlements. No component-specific paired compensation writer is evidenced |
+| TAHAWY aggregation claim | `recordMyTahawyAggregationChoice`; authenticated account; source row must belong to actor, be held, and be attached to fulfilled order | Handler derives source amount/currency/beneficiary from source entitlement; client cannot provide monetary amount | Append-only claim entry, source-scoped idempotency; direct live-currency option explicitly rejected; response keeps issuance and live settlement disabled | Runtime Intl digits are recorded without immutable source currency-definition release ID; no cash settlement or SWENETR issuance |
+| Owner Budget Surplus read | `getOwnerBudgetSurplusLedger`; owner identity checked through configured owner ID and `canReadBudgetSurplus` | Read-only projection over minor-unit and TAHAWY surplus ledgers | Returns entries, currency/bucket totals, TAHAWY exact text amounts and project-share policy audit | Read model omits currency precision/release identity; no payout/write path in this handler |
+| Owner project-share exception metadata | `updateOwnerProjectShareException`; configured owner identity, explicit confirmation phrase, reason, UUID idempotency key and rate limit | Owner policy metadata writer only | Audit event + versioned policy update batch; replay equality and post-write readback | This is policy metadata, not a project-share ledger transfer or financial reallocation |
+
+## 3. Security observations
+
+1. The referral settlement helper checks merchant role and verifies the order's merchant ID equals the authenticated actor ID. The public API retry endpoint also resolves the session on a first-primary session before invoking it.
+2. Fulfillment is merchant-scoped at both the initial order read and conditional state transition. The financial basis and component amounts are server-derived; no client-supplied commission or beneficiary amount is accepted.
+3. Owner Budget Surplus access and project-share policy changes use the configured owner ID, not a caller-supplied role string. The project-share endpoint has explicit confirmation, idempotency, rate limiting and audit/readback.
+4. TAHAWY claim creation is beneficiary-scoped and does not enable live-currency settlement or issuance.
+5. The pure partial-reversal validator is not an authorized writer. Its release ID is an equality token only; it does not authenticate registry membership, resolve an actor, read authoritative rows, persist compensation or settle funds.
+
+## 4. Database guardrails are not writer capabilities
+
+- Migration 0157 blocks unpaired Association TAHAWY reversal.
+- Migration 0158 guards Association eligibility context at insert.
+- Migrations 0164 and 0165 block `INSERT OR REPLACE` identity collisions for financial ledgers, including Association and component accruals.
+- These controls prevent invalid or destructive state transitions. They do not create a supported reversal endpoint, prove actor authorization at the API boundary, or provide a paired compensation model.
+
+## 5. Required closure sequence
+
+1. Freeze one source-time currency tuple: `(currency, currency_minor_digits, currency_definition_release_id)`; resolve legal/source governance and legacy-unknown representation first.
+2. Specify family-specific compensation contracts for Association minor + TAHAWY, Referral Tree aggregate + path contributions + reserve reclassification, Transaction Referral route roles + reserve, and component accrual projections.
+3. Bind each compensation writer to server-resolved source rows, authenticated actor/capability, explicit reason/evidence, owner-approved policy version, and the segregated referral settlement/exception liability destination where applicable.
+4. Enforce append-only identity, exact idempotency/replay, changed-payload conflict, commit-acknowledgement-loss recovery, atomic source/destination readback and direct-SQL bypass protection.
+5. Prove complete ordered migrations and effective triggers; then run Worker/D1 authorization, first-primary and multi-isolate concurrency tests on an exact head.
+6. Keep payout, reserve release, production activation, merge and deployment disabled until separate approval gates close.
+
+## 6. Evidence references
+
+- `src/lib/api/commerce.functions.ts` — blob `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c`: authenticated fulfillment, component accruals, Association writes, owner read/policy handlers, TAHAWY claim, referral retry endpoint.
+- `src/lib/commerce/referral-settlement-writer.ts` — blob `c0f0619fb769d4cd849be2f91f6f51af2be5a3d7`: actor checks, merchant ownership, attribution construction, D1 batch and exact readback.
+- `src/lib/commerce/commission-tahawy.ts` — blob `a06407c08f54293d41d3a674ce2ef33e8dc6a62e`: exact BigInt TAHAWY split and conservation.
+- `src/lib/commerce/partial-ledger-reversal.ts` — blob `80c2bbbaeb4fd45c051e53552856af83a4bf0fa1`: pure validator only; no persistence/authorization.
+- `migrations/0157_association_tahawy_reversal_requires_paired_controls.sql` — blob `8d9117f9e373a8facaff66c9439d5e07825e3b50`.
+- `migrations/0158_association_seller_exclusion_guards.sql` — blob `1b6d428c62f9e21ea5b41dc9a68cd61598009efb`.
+- `migrations/0164_financial_ledgers_no_replace.sql` — blob `58b0ad922e9f73f1682b778bb5c1528faf8e4a81`.
+- `migrations/0165_tahawy_component_and_surplus_no_replace.sql` — blob `525bf4ce3428f369b7d571278601b1689449b1e1`.
+
+**Test status:** this document records static source/migration inspection. No local test command or hosted D1 test was run in this pass. Exact-head CI must be checked independently.
