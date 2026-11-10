@@ -92,3 +92,53 @@ File: `src/lib/commerce/partial-ledger-reversal.ts`.
 ## Verification boundary
 
 Static inspection of the named source files, current migrations, and existing design/test documentation only. No Bun test command was run in this audit. No schema, runtime, writer, test, policy, currency release, product/order, financial row, settlement, reserve, payout, deployment or merge was changed. No live or hosted D1 behavior is claimed.
+
+
+## Populated historical-migration and upgrade-fixture audit — 2026-11-10
+
+Files reviewed: `tests/migration-historical-backfill.test.ts`, `tests/schema.test.ts`, `tests/currency-conversion-writer.test.ts`, and `tests/tahawy-currency-context-reversals.test.ts`.
+
+### Existing historical fixture strengths
+
+- The 0005 fixture creates users before the Association membership migration and verifies only historical merchants are backfilled, while later merchants follow the new trigger.
+- The 0064 fixture creates an aggregate legacy commission allocation before the component migration and verifies that the old aggregate referral amount is preserved without inventing split subcomponents or TAHAWY amounts.
+- The 0071 fixture creates a populated Referral Tree source before its compatibility TAHAWY migration, then carries that database through the remaining migration tail. It verifies the original source, order, allocation and reserve amounts/statuses remain unchanged.
+- That same 0071 fixture exercises a post-migration claim/reversal contract on a newly seeded held source and verifies exact compensation, immutable claim facts and terminal-state behavior.
+- The 0078 fixture creates a populated Association minor-unit and TAHAWY reward context and carries it through the migration tail, checking paired-source history and constraints.
+- The schema suite applies every current migration in deterministic lexical filename order to a clean in-memory SQLite database, checks unique filenames, and records the known duplicate numeric prefixes rather than renaming historical files.
+- The currency-conversion writer suite also applies the full current migration chain before its retry, conflict, lost-ack simulation, exact integer and settlement-blocking cases.
+
+### Missing coverage for the future currency registry
+
+These are meaningful migration tests, but none can prove compatibility for a registry migration that does not yet exist:
+
+1. No populated pre-registry checkpoint currently creates products, orders, commission allocations, reserves, Association rewards, FX snapshots/conversions and TAHAWY claims, then upgrades them through a future registry migration while proving every legacy financial fact remains byte/value identical.
+2. No test currently asserts that legacy rows receive an explicit unknown/unverified precision state rather than a fabricated active release. The current schema has no release fields or registry tables to express that state.
+3. The 0071 fixture's claim uses a manually supplied `source_minor_digits: 2` after the full migration tail. That is a test fixture value for the existing claim contract; it is not a migration-derived source-time precision snapshot and does not prove provenance for the older Referral Tree reward.
+4. The 0078 Association fixture similarly preserves amount/currency and paired TAHAWY facts but has no release identity. Its preservation assertions must be extended to prove both paired projections remain linked to the same source-time precision context once that context exists.
+5. The FX writer fixture validates current runtime-derived precision and full-chain clean installation. It does not create a pre-registry FX snapshot/conversion before upgrade and does not test legacy unknown release handling.
+6. The TAHAWY currency-context reversal tests distinguish currency code and exponent, but not same-code/same-exponent records belonging to different immutable registry releases.
+
+### Required upgrade test design (do not implement before schema contract approval)
+
+Use a populated checkpoint immediately before the first approved registry migration. Seed at least:
+- one legacy product and a later-edited product price, with an order created before the edit;
+- accepted and fulfilled orders with immutable commercial snapshots;
+- commission allocations and each relevant held descendant (component accrual, reserve, Referral Tree, Transaction Referral and Association minor/TAHAWY pair);
+- a legacy FX snapshot and reporting conversion;
+- a legacy TAHAWY claim and its exact reversal where permitted.
+
+After applying the registry migration and all later migrations, assert:
+- all pre-existing amount, currency, rule version, idempotency key, source ID, status, timestamp, and lineage values are unchanged;
+- every legacy source is represented as unknown/unverified provenance, not assigned today's release or an assumed EGP release;
+- old orders remain pinned to their original commercial snapshot despite later product edits;
+- Association's minor-unit and TAHAWY projections remain paired and are not independently upgraded into different precision contexts;
+- reporting conversions remain reporting-only and do not create wallet, payout or settlement effects;
+- immutable/append-only triggers and all existing guards remain installed;
+- a newly created post-activation source can use only an explicitly active and supported release;
+- same currency/exponent but different release IDs remain separate in grouping and fail exact replay/reversal equality;
+- populated-upgrade behavior is tested separately from clean-install behavior.
+
+The fixture must be built from an actual historical migration checkpoint, not by inserting rows into the latest schema and calling them legacy. Preserve a second clean-install migration test. Include failure assertions that the upgrade is atomic and leaves the database unchanged if a required backfill/guard step fails.
+
+**Disposition:** historical migration coverage is substantial and should be extended, not replaced. The missing registry upgrade fixture is a known future implementation gate, not evidence that current historical migrations corrupt data. No test, migration or runtime change was made in this audit.
