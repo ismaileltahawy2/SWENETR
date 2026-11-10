@@ -79,6 +79,7 @@ describe("PDSE read-only impact analyzer", () => {
 
   test("validates all UI surface and journey references in the versioned contract", () => {
     expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
+    expect(surfaceContract.version).toBe("1.1.0");
     for (const screen of Object.values(surfaceContract.screens)) {
       expect(existsSync(new URL(`../${screen.path}`, import.meta.url))).toBe(true);
       expect(screen.evidence.length).toBeGreaterThan(0);
@@ -89,6 +90,12 @@ describe("PDSE read-only impact analyzer", () => {
     }
     for (const journeyIds of Object.values(surfaceContract.domain_to_journeys)) {
       for (const id of journeyIds) expect(surfaceContract.journey_review_checks).toHaveProperty(id);
+    }
+    for (const [journeyId, sourcePaths] of Object.entries(surfaceContract.journey_sources)) {
+      expect(surfaceContract.journey_review_checks).toHaveProperty(journeyId);
+      for (const sourcePath of sourcePaths) {
+        expect(existsSync(new URL(`../${sourcePath}`, import.meta.url))).toBe(true);
+      }
     }
   });
 
@@ -120,7 +127,7 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
     expect(plan.surface_impacts.review_tasks.length).toBeGreaterThan(0);
     expect(plan.surface_impacts.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
-    expect(plan.surface_impacts.contract_version).toBe("1.0.0");
+    expect(plan.surface_impacts.contract_version).toBe("1.1.0");
     expect(plan.contract_gate.status).toBe("not_frozen");
     expect(plan.contract_gate.blocked_implementation_workstreams).toContain("UI");
     expect(plan.contract_gate.implementation_authorized).toBe(false);
