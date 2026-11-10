@@ -6215,3 +6215,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Kept full-chain 0160 enforcement tests in `tests/commission-reserve-terminal-states.test.ts` and updated the populated full-tail fixture to assert 0160 remains fail-closed even after exact TAHAWY claim compensation.
 - [ ] Await exact-head CircleCI full-suite result. No local Bun run is claimed.
 - Scope: test harness only; no production schema/runtime/trigger/financial behavior changed.
+
+
+### TAHAWY aggregation-book terminal fixture isolation from 0160 — 2026-11-10
+
+- [x] Found `tests/tahawy-aggregation-book.test.ts` also applied 0160 while a test attempted to create a reversed Referral Tree source for claim-rejection coverage.
+- [x] Updated its migration setup to skip only 0160 and documented that this suite isolates the legacy aggregation-book/0079/0080 behavior.
+- [x] Full-chain 0160 enforcement remains tested in dedicated full-migration suites; the historical-tail test now verifies exact TAHAWY claim compensation does not override 0160.
+- [ ] Await exact-head CircleCI full-suite result; local Bun was not run.
+- Scope: test harness only; no production migration, trigger, writer, or financial behavior changed.
