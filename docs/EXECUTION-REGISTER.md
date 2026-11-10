@@ -6765,3 +6765,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that the owner API is not an allocation-level source-to-destination reconciliation interface and does not expose the project component accrual.
 - [x] Recorded the need for one first-primary session across owner authentication and all owner-scoped reads.
 - [ ] Keep the current owner surface read-only; redesign only after P0-A and shared UI contract freeze.
+
+
+## 2026-11-10 — TAHAWY downstream production-path test coverage
+
+- [x] Reconciled Association SQLite guard tests against production fulfillment/recovery boundaries.
+- [x] Confirmed referral-tree TAHAWY tests cover the pure planner, not the production settlement writer.
+- [x] Confirmed generic fulfillment recovery tests use supplied/mock readback and do not query TAHAWY destination ledgers.
+- [x] Confirmed aggregation claim tests do not supply the missing transaction-referral source family or project-share destination.
+- [x] Added production-path test requirements for exact four-component source/destination reconciliation, decimal-string arithmetic, retries, rollback, and owner first-primary read consistency.
+- [ ] Keep production-path financial tests blocked until the relevant source/destination contracts are approved and frozen.
+- **Evidence boundary:** static source and test inspection only; no local tests or hosted D1 execution claimed.
