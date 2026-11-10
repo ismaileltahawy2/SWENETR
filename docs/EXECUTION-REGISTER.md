@@ -5949,3 +5949,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] CircleCI combined status reports `ci/circleci: verify = success` for exact PR head `be2f52a79bc3b813f1aa5d8492b8faad6c4080f4` (run: https://app.circleci.com/workflow/699eb827-0fd6-4d46-a981-48234f456d57/job/f177f127-7c36-4d28-8f85-e8271253a818).
 - [ ] Add real Worker/D1 reporting RPC coverage only after owner-approved server-side source/evidence policy, freshness windows, target/pair policy, and valuation-time semantics are defined.
 - Scope: source/test inventory and documentation only. No runtime code, harness, schema, migration, historical conversion, settlement, payout, TAHAWY operation, deployment, or merge changed. CI success is for the exact commit above; it does not close the reporting policy or integration-test gap. No local Bun execution is claimed.
+
+
+### Exact PR #72 head verification — 2026-11-10 17:44 +02:00
+
+- [x] Re-read PR #72 metadata: open, Draft, unmerged; current head is `19c0153784e5302ae647ce68673ca38695980f3c`.
+- [x] Queried the combined commit status for that exact SHA: CircleCI `ci/circleci: verify = success`.
+- [x] Reconciled the prior checkpoint that described this SHA as pending; that status had completed and must not be carried forward as current.
+- [x] Re-read the reporting endpoint and shared writer at this branch head. The endpoint still accepts a client-selected snapshot ID and checks source-currency equality; it does not enforce provider evidence, source policy, freshness, target/pair policy, or valuation-time semantics. The writer still validates arithmetic, runtime precision, idempotency, and readback but does not establish quote provenance.
+- [ ] Do not implement a guessed eligibility policy or arbitrary freshness thresholds. The owner-approved reporting policy and immutable currency-definition/evidence tuple remain prerequisites for runtime changes and real Worker/D1 endpoint tests.
+- Scope: status reconciliation and source re-verification only. No runtime/schema/migration/test changes, no financial state changes, no settlement, payout, reserve release, deployment, or merge. CircleCI success verifies configured CI on this Draft head only.
