@@ -1,0 +1,70 @@
+# PDSE API-to-Writer Inventory — 2026-11-10
+
+**Status:** Partial static source inventory; not exhaustive  
+**Inspected ref:** `docs/parallel-development-engine-20261110`  
+**Inspected source:** `src/lib/api/commerce.functions.ts` and `src/lib/commerce/referral-settlement-writer.ts`  
+**Boundary:** Read-only inspection and documentation. No source, schema, migration, ledger, reserve, payout, UI, or production state changed.
+
+## 1. Evidence and limitations
+
+The inspected API module is 1,649 lines and exports the server functions listed below. The file is a confirmed API write surface, but it is not proof that all repository write surfaces have been found. This pass did not exhaustively inspect every route module, imported writer, migration trigger, scheduled task, queue consumer, webhook, CLI, or administrative script. No conclusion that background writers do not exist should be inferred.
+
+The source blob inspected for `commerce.functions.ts` was `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c`; the referral writer blob was `c0f0619fb769d4cd849be2f91f6f51af2be5a3d7`.
+
+## 2. Confirmed API mutation surface
+
+| API function | Source lines | Mutation / downstream writer | Actor and boundary observed |
+|---|---:|---|---|
+| `registerAccount` | 84–121 | Inserts user/session and optional referral-tree edge in one D1 batch | Public registration; IP rate limit; referral code is revalidated in batch. This is an identity/relationship write, not a financial payout |
+| `loginAccount` | 123–148 | Deletes account limiter row and inserts session | Public login; IP/account throttles and password verification |
+| `logoutAccount` | 150–154 | Deletes session | Cookie token is used to revoke the session; explicit current-user check is not required for logout |
+| `createProduct` | 206–220 | Inserts canonical product identity when needed and product | Requires authenticated user; inspect role check in handler before any future change |
+| `deleteMerchantProduct` | 221–225 | Updates product status/deleted timestamp | Requires authenticated merchant; update is scoped by product ID and owner ID |
+| `placeOrder` | 232–404 | Decrements stock; inserts order, route snapshots/hops and event records via D1 batch | Derives actor from current session when present; guest checkout is supported. Product/stock/route state is re-read and guarded |
+| `updateOrderStatus` | 421–740 | Accept/fulfill/cancel state changes; fulfillment may create allocation, reserve, accrual and destination rows through batch/recovery helpers | Requires authenticated merchant; order is scoped to merchant. Fulfillment is the high-impact financial source event and has a dedicated recovery/readback path |
+| `createOrderReportingConversion` | 741–802 | Persists an order reporting FX conversion | Requires authenticated actor and order access check; rate snapshot is loaded from database |
+| `reviewCanonicalProductIdentity` | 803–842 | Updates canonical identity review state and related evidence | Requires authenticated actor; exact privileged-role check and write constraints need separate route-level review |
+| `submitPublicMessage` | 843–853 | Inserts public contact/suggestion message | Public write; input validation and abuse controls need to be assessed separately |
+| `updateOwnerProjectShareException` | 919–996 | Updates owner project-share exception metadata and audit/idempotency evidence | Owner identity check, explicit confirmation phrase, reason and idempotency key. This is policy metadata, not a ledger transfer or project-share reallocation |
+| `recordMyTahawyAggregationChoice` | 1050–1164 | Records beneficiary choice and related TAHAWY aggregation state | Authenticated actor; source entitlement and beneficiary identity are re-read; source must be eligible/held and order fulfilled |
+| `createStockoutReferral` | 1165–1459 | Creates stockout reroute chain/route evidence and notifications using D1 batch | Authenticated merchant; original listing ownership and route constraints are checked. This is route/commerce state, not an entitlement payout |
+| `markMyNotificationRead` | 1622–1633 | Updates notification read state | Authenticated actor; update is scoped by notification ID and actor ID |
+| `settleMyFulfilledReferralReserve` | 1640–1649 | Delegates to `settleHeldReferralReserve` | Uses first-primary D1 session; requires authenticated merchant; writer independently revalidates fulfilled order ownership, allocation, reserve, verified attribution, idempotency and readback |
+
+GET/read functions in the same module include account/product/merchant/dashboard views, public route options, owner Budget Surplus ledger read, TAHAWY aggregation status, stockout referral lists and notifications. Their authorization and tenant scoping must be included in the separate read-model/API inventory; this document does not certify those projections.
+
+## 3. Confirmed financial writer boundary
+
+`settleMyFulfilledReferralReserve` is a narrow API entry point. It calls `settleHeldReferralReserve` from `src/lib/commerce/referral-settlement-writer.ts`. The writer re-derives attribution and allocation facts, verifies the order is fulfilled and owned by the authenticated merchant, builds deterministic settlement IDs/keys and an expected row set, performs a D1 batch, then verifies persisted rows by readback. The source uses a first-primary D1 session at the API boundary.
+
+This establishes a path-specific referral settlement control, not a universal authorization service and not reversal authorization. The settlement actor contract is not transferable to partial/full reversal, Association compensation, project-share disposition, or any other source family.
+
+## 4. Control-plane observations
+
+- Request authentication is session-cookie based in the inspected API module; `currentUser` resolves the session against the database and returns the server-side user ID and role.
+- Business authorization is path-specific: merchant ownership, beneficiary/source ownership and owner-only checks are applied in selected handlers. The existence of these checks does not prove every writer is covered.
+- The PDSE manifest's `owner_approved` value remains a declarative claim. It is not a cryptographically authenticated approval event.
+- Database constraints/triggers provide row/state integrity only within their actual table and trigger coverage; they do not prove who initiated a request or that the owner approved the exact payload.
+- The owner project-share exception path is metadata-only. It must not be counted as a financial writer or described as a project-share transfer.
+- The referral settlement writer is not a reversal writer. No production partial-reversal writer is established by this inspection.
+
+## 5. Unresolved inventory work
+
+1. Enumerate every server-function module and route/action entry point, then connect each to imported writer functions.
+2. Enumerate background execution surfaces: scheduled handlers, queue consumers, webhooks, retry/reconciliation jobs, scripts and administrative tasks. Absence is not established by this partial pass.
+3. Search all D1/SQLite write primitives and ORM mutations, including dynamic SQL and helper abstractions, and map each call to its initiating actor or trusted service principal.
+4. Map each financial source family independently: project share, referral tree, transaction referral, Association minor units, Association TAHAWY, component accruals, minor-unit Budget Surplus, TAHAWY Budget Surplus, currency conversion and reserve/exception liability.
+5. For each writer, record source tables, destination tables, immutable lineage, idempotency key, first-primary requirement, transaction/batch boundary, readback predicate, DB guards, role/ownership checks and exact tests.
+6. Reconcile each writer against the approved reversal roles and source-specific reversal readiness. Do not inherit forward-settlement permissions for reversal.
+7. Add adversarial tests for unauthenticated callers, wrong owner/beneficiary, role substitution, stale source state, replay, changed payload, ambiguous acknowledgement, rollback and concurrent consumption.
+8. Keep SQLite adapter evidence distinct from hosted D1 multi-isolate/concurrency evidence.
+
+## 6. Disposition
+
+**Inventory completeness: partial.**  
+**Runtime implementation: none.**  
+**Financial writer changes: none.**  
+**Execution authority: false.**  
+**Write operations: false.**
+
+The next safe step is exhaustive route/background-writer discovery and source-family mapping. No protected-write implementation, migration, payout, reserve release, UI implementation, merge or deployment is authorized by this inventory.
