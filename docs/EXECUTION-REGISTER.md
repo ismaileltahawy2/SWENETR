@@ -6840,3 +6840,5 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - **Evidence boundary:** static source and existing test inspection; no tests executed, no runtime/migration/API/ledger/financial state changed.
 
 - [x] Identified that the claim-source integration fixture seeds a positive `amount_tahawy` directly and does not exercise a row created by the production referral settlement writer; recorded the missing writer-to-claim cross-boundary test.
+
+- [x] Identified the planner's internal path-level TAHAWY map is not exposed in its output, while persisted path-contribution rows currently carry minor units only; recorded path-to-beneficiary reconciliation as a pre-implementation contract/test gate.
