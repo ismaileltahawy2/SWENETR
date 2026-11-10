@@ -6817,3 +6817,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded the exact parity matrix and the requirement for one allocation-scoped destination-aware readback contract after destination and P0-A contracts are frozen.
 - [ ] Do not modify production predicates or add schema-specific assertions before the destination/held-residual contracts are approved.
 - **Evidence boundary:** static SQL/source comparison and documentation only; no tests run, no production query/writer/migration/UI/financial state changed.
+
+
+## 2026-11-10 — Association TAHAWY held-residual edge cases
+
+- [x] Inspected the production Association equal-floor/modulo writer and its conditional remainder insertion.
+- [x] Distinguished a held source component accrual from a separately persisted allocation/component residual destination.
+- [x] Recorded no-beneficiary, zero-floor and eligibility-race acceptance cases, including exact equality and recovery expectations.
+- [x] Confirmed current guard semantics are an upper-bound conservation check, not a complete source-to-destination equality proof.
+- [ ] Do not add a residual table/column or alter fulfillment behavior until the owner-approved held-residual contract and currency provenance prerequisites are frozen.
+- **Evidence boundary:** static source and existing migration-test inspection; no runtime, migration, test, UI or financial state changed; no tests executed.
