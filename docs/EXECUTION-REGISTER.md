@@ -6401,3 +6401,6 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Scoped database guard claims to exact migration coverage: 0157 paired Association reversal fail-closed trigger; 0158 insert-time Association context guards; 0164 no-REPLACE guards for nine named financial tables; 0165 adds two named TAHAWY tables (11 total across those two migrations).
 - [x] Explicitly distinguished no-REPLACE identity protection from full append-only guarantees and hosted D1 behavior; unmapped settlement tables remain unverified pending table-by-table constraints/triggers audit.
 - [ ] Complete per-table UNIQUE/FK/UPDATE/DELETE/no-REPLACE mapping for every referral settlement writer and proposed reversal source/destination table.
+
+- [x] Inventoried the referral settlement writer's 12-table source/evidence/destination/readback footprint; distinguished the six tables covered by 0164/0165 no-REPLACE guards from five tables whose replacement/immutability protection is not yet verified (the remaining source tables are separately guarded).
+- [ ] Inspect primary/unique/FK constraints, UPDATE/DELETE immutability triggers and replay/readback for the five unverified settlement tables before making any append-only guarantee.
