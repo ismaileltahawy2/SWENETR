@@ -191,7 +191,7 @@ A successful first attempt and a recovered lost-acknowledgement attempt must rea
 
 | Scenario | Required assertion |
 |---|---|
-| No eligible merchants | `A = 0`; no invented beneficiary; `F) is only what an explicit approved rule permits; the remaining amount is represented as `H) or fulfillment remains unverified. |
+| No eligible merchants | `A = 0`; no invented beneficiary; `F` is only what an explicit approved rule permits; the remaining amount is represented as `H` or fulfillment remains unverified. |
 | Eligible merchants but zero floor share | No zero-value reward rows are treated as paid/earned; exact remainder handling is explicit; conservation still equals `P`. |
 | Eligibility changes during fulfillment | The persisted recipient set is derived from one authoritative snapshot; any eligibility race leaves a traceable residual/hold or causes rollback/unverified recovery. |
 | Partial beneficiary insert / mid-batch failure | Atomic rollback leaves no partial projection; if acknowledgement is ambiguous, readback must prove the complete equation before success. |
