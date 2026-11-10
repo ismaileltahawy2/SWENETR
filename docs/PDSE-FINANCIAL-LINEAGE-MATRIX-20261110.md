@@ -234,3 +234,29 @@ They do **not** prove TAHAWY destination equality for the four components. Assoc
 | Agency | No active component/writer found in bounded trace | Future/undefined; do not add weight or fifth component by inference |
 
 **Next action:** keep the current four-component policy unchanged. Do not create a direct-sale fifth component or an agency component. First freeze the missing TAHAWY destination/held-residual contracts and P0-A currency provenance; then implement only the owner-approved reconciliation/readback work. No financial runtime code, schema, policy, entitlement or ledger changed in this audit.
+
+
+## 2026-11-10 — Fulfillment readback predicate parity audit
+
+A line-by-line comparison of the production accepted-order fulfillment guard, the already-fulfilled replay branch, and the commit-then-throw recovery readback in `src/lib/api/commerce.functions.ts` confirms that all three boundaries currently enforce a common subset:
+
+- the fulfilled order and its order-linked allocation are present;
+- the commission allocation event is present at the relevant boundary;
+- exactly four component accrual rows exist, with each of the four named component keys matching its immutable allocation TAHAWY source amount;
+- referral minor-unit reserve balance + tree rewards + transaction rewards + referral Budget Surplus equals the allocation referral minor-unit share;
+- Association minor-unit rewards + Association reserve + Association Budget Surplus equals the allocation Association minor-unit pool;
+- required stockout route intent/fulfillment evidence is present and tied to the allocation/snapshot.
+
+The same three boundaries do **not** verify any of the four TAHAWY downstream destination equations. In particular, Association TAHAWY reward + Association TAHAWY surplus is written during fulfillment, but the fulfillment sentinel, recovery readback and already-fulfilled replay predicate do not sum those destination rows or compare them with `association_share_tahawy`. The source component row check proves only that the immutable Association accrual exists. The other three components likewise remain source-only at these boundaries.
+
+This establishes a precise coverage classification:
+
+| Readback boundary | Four TAHAWY source accruals | Minor-unit referral + Association conservation | TAHAWY destination conservation |
+|---|---:|---:|---:|
+| Fulfillment batch sentinel | Yes | Yes | No |
+| Commit-then-throw recovery readback | Yes | Yes | No |
+| Already-fulfilled replay validation | Yes | Yes | No |
+
+**Required closure:** after the destination/held-residual contracts and P0-A provenance are frozen, use one allocation-scoped readback predicate (or mechanically equivalent shared query contract) for all three boundaries. It must validate exact decimal-string equations for each approved destination, preserve explicit unresolved/held states for project share and transaction referral, and fail closed on duplicate, missing, wrong-allocation, wrong-component or malformed rows. Do not silently change the existing production predicates before the contracts are approved.
+
+**Evidence boundary:** static inspection of the three production SQL predicates only. No query, writer, migration, test or financial state changed; no local or hosted D1 execution is claimed.
