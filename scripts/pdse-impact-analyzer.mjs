@@ -653,6 +653,9 @@ export function buildImpactPlan(manifest) {
     humanGates.push(`Sensitive actions require separate owner authorization: ${sensitiveActions.join(", ")}.`);
   }
 
+  const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
+  const evidenceHashes = computeEvidenceHashes(manifest, surfaceImpacts);
+
   return {
     engine: "SWENETR-PDSE",
     analyzer_version: "0.1.0",
@@ -718,11 +721,8 @@ export function buildImpactPlan(manifest) {
       })),
     })),
     contract_gate: contractGate,
-    surface_impacts: deriveSurfaceImpacts(manifest, terminalApproval),
-    evidence_hashes: computeEvidenceHashes(
-      manifest,
-      deriveSurfaceImpacts(manifest, terminalApproval),
-    ),
+    surface_impacts: surfaceImpacts,
+    evidence_hashes: evidenceHashes,
     human_gates: humanGates,
     execution_authorized: false,
     write_operations: false,
