@@ -123,6 +123,23 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.mode).toBe("read-only-dry-run");
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
+
+    const matchingFingerprint = spawnSync("node", [
+      "scripts/pdse-impact-analyzer.mjs",
+      "changes/SWN-20261110-PDSE-001.json",
+      "--expect-fingerprint",
+      plan.evidence_hashes.impact_fingerprint,
+    ], { encoding: "utf8" });
+    expect(matchingFingerprint.status).toBe(0);
+
+    const staleFingerprint = spawnSync("node", [
+      "scripts/pdse-impact-analyzer.mjs",
+      "changes/SWN-20261110-PDSE-001.json",
+      "--expect-fingerprint",
+      "0".repeat(64),
+    ], { encoding: "utf8" });
+    expect(staleFingerprint.status).toBe(3);
+    expect(staleFingerprint.stderr).toContain("Stale impact plan");
   });
 
   test("builds a dry-run plan from the actual owner-approved PDSE change record", () => {
