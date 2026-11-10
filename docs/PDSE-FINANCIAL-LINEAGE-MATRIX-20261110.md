@@ -260,3 +260,12 @@ This establishes a precise coverage classification:
 **Required closure:** after the destination/held-residual contracts and P0-A provenance are frozen, use one allocation-scoped readback predicate (or mechanically equivalent shared query contract) for all three boundaries. It must validate exact decimal-string equations for each approved destination, preserve explicit unresolved/held states for project share and transaction referral, and fail closed on duplicate, missing, wrong-allocation, wrong-component or malformed rows. Do not silently change the existing production predicates before the contracts are approved.
 
 **Evidence boundary:** static inspection of the three production SQL predicates only. No query, writer, migration, test or financial state changed; no local or hosted D1 execution is claimed.
+
+
+## 2026-11-10 — Referral Tree TAHAWY writer-to-claim parity audit
+
+The current-head trace sharpens the referral-tree TAHAWY gap: migration 0071 adds `referral_tree_rewards.amount_tahawy` with default `'0'` and immutable-update protection, but the production referral settlement writer's expected rows, fixed bulk INSERT allowlist, INSERT column list, exact readback SELECT and readback comparison keys all omit that field. Consequently, rows produced by this writer path retain the zero default, and the aggregation-choice API's positive-decimal source guard rejects them as TAHAWY claims. The pure `buildReferralTreeTahawyPlan` computes beneficiary shares, fractional remainder and unearned amount but is not invoked by this writer and has no corresponding persisted TAHAWY surplus/held destination in this settlement path.
+
+This does not invalidate the existing minor-unit referral settlement: that writer persists and readback-verifies its minor-unit rewards, route evidence, reserve reclassifications and minor-unit surplus. It does mean that minor-unit settlement success must not be presented as Referral Tree TAHAWY entitlement settlement or claimability. Required equation: `SUM(referral_tree_rewards.amount_tahawy) + SUM(referral TAHAWY surplus) + explicit held residual = commission_allocations.referral_tree_share_tahawy`.
+
+Implementation remains blocked on the owner-approved TAHAWY destination/held-residual contract and P0-A currency provenance. No schema, writer, API, claim, payout or financial state was changed; no tests were executed.
