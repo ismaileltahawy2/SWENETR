@@ -380,6 +380,52 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
   });
 
+  test("blocks every workstream and package until owner approval is recorded", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      approval: { status: "proposed", approved_by: null },
+      work_packages: [
+        { package_id: "DOC-PLAN", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Review only"] },
+      ],
+    });
+    expect(plan.scheduling_status).toBe("blocked_until_owner_approval");
+    expect(plan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .every((item) => item.execution_status === "blocked_until_owner_approval")).toBe(true);
+    expect(plan.work_package_batches.flatMap((batch) => batch.work_packages)
+      .every((item) => item.execution_status === "blocked_until_owner_approval")).toBe(true);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
+  test("requires separate explicit authorization for elevated risk and sensitive actions", () => {
+    const elevatedRisk = buildImpactPlan({
+      ...baseManifest,
+      risk_tier: "R3",
+      sensitive_actions: [],
+      work_packages: [
+        { package_id: "DOC-RISK", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Independent review"] },
+      ],
+    });
+    expect(elevatedRisk.scheduling_status)
+      .toBe("blocked_until_explicit_risk_authorization_and_independent_review");
+    expect(elevatedRisk.work_package_batches[0].work_packages[0].execution_status)
+      .toBe("blocked_until_explicit_risk_authorization_and_independent_review");
+
+    const sensitive = buildImpactPlan({
+      ...baseManifest,
+      risk_tier: "R2",
+      sensitive_actions: ["ledger_or_reversal"],
+      work_packages: [
+        { package_id: "DOC-SENSITIVE", domain: "documentation", depends_on: [], state: "ready", acceptance: ["Owner authorization"] },
+      ],
+    });
+    expect(sensitive.scheduling_status).toBe("blocked_until_sensitive_action_authorization");
+    expect(sensitive.work_package_batches[0].work_packages[0].execution_status)
+      .toBe("blocked_until_sensitive_action_authorization");
+    expect(sensitive.execution_authorized).toBe(false);
+    expect(sensitive.write_operations).toBe(false);
+  });
+
   test("blocks scheduling until declared change dependencies are resolved", () => {
     const plan = buildImpactPlan({
       ...baseManifest,

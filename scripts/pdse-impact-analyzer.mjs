@@ -516,6 +516,15 @@ export function buildImpactPlan(manifest) {
     note: "The analyzer is advisory and never authorizes execution; implementation still requires separate review and approval.",
   };
   const approvalRequired = manifest.approval.status !== "owner_approved";
+  const elevatedRiskAuthorizationRequired = ["R3", "R4"].includes(manifest.risk_tier);
+  const sensitiveActionAuthorizationRequired = sensitiveActions.length > 0;
+  const authorizationBlockStatus = approvalRequired
+    ? "blocked_until_owner_approval"
+    : elevatedRiskAuthorizationRequired
+      ? "blocked_until_explicit_risk_authorization_and_independent_review"
+      : sensitiveActionAuthorizationRequired
+        ? "blocked_until_sensitive_action_authorization"
+        : null;
   const workPackages = manifest.work_packages ?? [];
   const blockedWorkPackageIds = new Set(
     workPackages
@@ -572,9 +581,11 @@ export function buildImpactPlan(manifest) {
       ? "blocked_terminal_approval"
       : changeDependenciesBlocked
         ? "blocked_unresolved_change_dependencies"
-        : contractGate.blocked_implementation_workstreams.length > 0
-          ? "blocked_unfrozen_contracts"
-          : "planning_only",
+        : authorizationBlockStatus
+          ? authorizationBlockStatus
+          : contractGate.blocked_implementation_workstreams.length > 0
+            ? "blocked_unfrozen_contracts"
+            : "planning_only",
     work_package_batches: terminalApproval
       ? []
       : buildWorkPackageLayers(manifest.work_packages ?? []).map((batch) => ({
@@ -592,7 +603,9 @@ export function buildImpactPlan(manifest) {
             ...workPackage,
             execution_status: changeDependenciesBlocked
               ? "blocked_until_change_dependencies_resolved"
-              : packageStateBlocked
+              : authorizationBlockStatus
+                ? authorizationBlockStatus
+                : packageStateBlocked
                 ? ["superseded", "rejected"].includes(workPackage.state)
                   ? "blocked_terminal_package_state"
                   : "blocked_declared_package_state"
@@ -610,7 +623,9 @@ export function buildImpactPlan(manifest) {
         ...workstream,
         execution_status: changeDependenciesBlocked
           ? "blocked_until_change_dependencies_resolved"
-          : contractGate.blocked_implementation_workstreams.includes(workstream.id)
+          : authorizationBlockStatus
+            ? authorizationBlockStatus
+            : contractGate.blocked_implementation_workstreams.includes(workstream.id)
             ? "blocked_until_contract_freeze"
             : "planning_only",
       })),
