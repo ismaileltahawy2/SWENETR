@@ -6854,3 +6854,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - **Evidence boundary:** static source/schema/test inspection only; no tests executed and no runtime/schema/API/ledger/financial state changed.
 
 - [x] Consolidated all four TAHAWY commission components into the P0-A implementation-readiness matrix, distinguishing source accrual, actual destination writer/readback, claim support and unresolved owner decisions.
+
+
+## 2026-11-10 — Owner control-plane session consistency audit
+
+- [x] Traced `getOwnerBudgetSurplusLedger` and `updateOwnerProjectShareException` from session resolution through DB reads/writes/readback.
+- [x] Confirmed both use `currentUser()` without an explicit first-primary handle and acquire `requireDb()` separately; contrasted with the inspected first-primary fulfillment/referral/TAHAWY paths.
+- [x] Reviewed migrations 0106/0107 and the six owner-policy tests: audit/state lineage and append-only protections exist, but handler-level session consistency and conditional-update affected-row verification are not proven by those tests.
+- [x] Classified this as a control-plane evidence/session consistency gap, not a demonstrated authorization bypass or money movement defect.
+- [ ] Before relying on these endpoints for high-assurance owner control, unify authentication, owner check, idempotency, rate limit, audit, conditional update and readback on one first-primary session; assert exactly one changed row and add handler-level concurrency/replay tests.
+- **Evidence boundary:** static source/migration/test inspection; no tests executed, no code/schema/policy/financial state changed.
