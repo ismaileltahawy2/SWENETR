@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
-import { buildImpactPlan, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+import { buildImpactPlan, buildWorkPackageLayers, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
 const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
@@ -282,6 +282,67 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.unmapped_domains).toEqual([]);
     expect(plan.surface_impacts.blocked_domains).toEqual(["documentation", "ui", "ux_journeys"]);
     expect(plan.human_gates.join(" ")).toContain("no work packages are generated");
+  });
+
+  test("schedules explicit work packages in deterministic parallel dependency batches", () => {
+    const packages = [
+      { package_id: "PDSE-001", domain: "governance", depends_on: [], state: "in_progress", acceptance: ["Decision recorded"] },
+      { package_id: "PDSE-002", domain: "documentation", depends_on: ["PDSE-001"], state: "in_progress", acceptance: ["Register updated"] },
+      { package_id: "PDSE-003", domain: "architecture", depends_on: ["PDSE-001"], state: "proposed", acceptance: ["Map verified"] },
+      { package_id: "PDSE-004", domain: "testing", depends_on: ["PDSE-003"], state: "proposed", acceptance: ["Fixtures pass"] },
+    ];
+    const first = buildWorkPackageLayers(packages);
+    expect(first).toEqual(buildWorkPackageLayers(packages));
+    expect(first.map((batch) => batch.work_packages.map((item) => item.id))).toEqual([
+      ["PDSE-001"],
+      ["PDSE-002", "PDSE-003"],
+      ["PDSE-004"],
+    ]);
+    expect(first[1].parallel).toBe(true);
+  });
+
+  test("rejects duplicate, unknown, self-referencing and cyclic work-package dependencies", () => {
+    const duplicate = validateChangeManifest({
+      ...baseManifest,
+      work_packages: [
+        { package_id: "A", domain: "ui", depends_on: [], state: "ready", acceptance: [] },
+        { package_id: "A", domain: "ui", depends_on: [], state: "ready", acceptance: [] },
+      ],
+    });
+    expect(duplicate.join(" ")).toContain("package_id values must be unique");
+
+    const unknown = validateChangeManifest({
+      ...baseManifest,
+      work_packages: [
+        { package_id: "A", domain: "ui", depends_on: ["MISSING"], state: "ready", acceptance: [] },
+      ],
+    });
+    expect(unknown.join(" ")).toContain("unknown dependency: MISSING");
+
+    const cyclic = validateChangeManifest({
+      ...baseManifest,
+      work_packages: [
+        { package_id: "A", domain: "ui", depends_on: ["B"], state: "ready", acceptance: [] },
+        { package_id: "B", domain: "ux_journeys", depends_on: ["A"], state: "ready", acceptance: [] },
+      ],
+    });
+    expect(cyclic.join(" ")).toContain("Dependency cycle");
+  });
+
+  test("includes work-package batches in the dry-run impact plan without authorizing execution", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      work_packages: [
+        { package_id: "PDSE-001", domain: "governance", depends_on: [], state: "ready", acceptance: ["Approved"] },
+        { package_id: "PDSE-002", domain: "documentation", depends_on: ["PDSE-001"], state: "proposed", acceptance: ["Updated"] },
+      ],
+    });
+    expect(plan.work_package_batches.map((batch) => batch.work_packages.map((item) => item.id))).toEqual([
+      ["PDSE-001"],
+      ["PDSE-002"],
+    ]);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
   });
 
   test("rejects dependency cycles rather than scheduling blocked tasks", () => {
