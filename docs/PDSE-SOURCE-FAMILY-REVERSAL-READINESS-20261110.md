@@ -70,3 +70,18 @@ No production reversal table, migration, endpoint, writer, source-state transiti
 ## Next checkpoint
 
 Finish the repository-wide monetary writer and call-site map, with emphasis on Association paired projections and component-accrual destinations. Then reconcile the proposed source-specific authorization contract against actual authenticated API boundaries. Do not implement partial reversal until R0–R4 are evidenced and separately approved.
+
+## 7. Owner-approved reversal authority and reserve-reduction destination — 2026-11-09 policy reconciliation
+
+The separate `docs/OWNER-APPROVED-REVERSAL-AUTHORIZATION-POLICY.md` establishes that the policy decision gate for requester/approver/executor/auditor roles is **closed by owner approval on 2026-11-09**. The technical implementation gate remains open; this policy does not make any source family technically reversible.
+
+A separate owner-approved rule specifies the destination for an approved reduction of a held referral reserve:
+
+- Destination must be a segregated, owner-controlled **referral settlement/exception liability ledger**.
+- It is not project revenue/profit, Budget Surplus, a referral reward, or an available/spendable balance.
+- No payout, reallocation, netting or use is allowed until a distinct disposition is separately authorized and independently audited.
+- A buyer commission refund is a separate remedy only when transaction evidence and applicable policy establish that the buyer is owed it; it is not the default destination for every reduced referral entitlement.
+
+This closes the destination-choice policy question only. The technical schema, source-specific writer, authenticated authorization enforcement, exact replay/readback, direct-SQL protection, and hosted D1 concurrency proof remain open. Existing source-family blockers remain unchanged.
+
+**Required correction to sequencing:** do not ask the owner to re-decide requester/approver/executor/auditor roles or referral reserve reduction destination. Implement only after technical contracts and independent review; any distinct later disposition still requires separate authority.
