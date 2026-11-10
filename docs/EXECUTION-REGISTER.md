@@ -5861,3 +5861,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Documented that SQLite schema integrity/immutability cannot establish external provider identity or Cloudflare account IAM. External deployment permissions were not inspected.
 - [ ] Keep production snapshot creation unavailable outside a future reviewed server-authenticated ingestion path; require authenticated provider response, source/evidence binding, atomic persistence, first-primary readback, and source/legal approval.
 - Scope: documentation-only audit. No schema, triggers, provider integration, snapshot writer, conversion writer, settlement, payout, TAHAWY operation, production migration, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### FX allowlist/freshness helper wiring audit — 2026-11-10
+
+- [x] Read the source-registry, freshness, trusted-evidence wrapper, evidence selector, priority selector, and focused unit tests.
+- [x] Confirmed allowlist membership and freshness are pure caller-parameterized predicates; the trusted-evidence wrapper receives a caller-supplied ReadonlySet and does not load protected server configuration or authenticate provider responses.
+- [x] Confirmed focused tests use synthetic in-memory registries and caller-created quote objects. They validate helper behavior, not a production provider-ingestion trust boundary.
+- [x] Recorded the distinction in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
+- [ ] Complete exhaustive repository-wide caller/configuration-origin enumeration before describing these helpers as production-wired. No authenticated provider ingestion path is established by this focused review.
+- Scope: documentation-only. No runtime code, schema, migration, quote writer, settlement, payout, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
