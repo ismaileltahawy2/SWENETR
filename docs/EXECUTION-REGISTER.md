@@ -5871,3 +5871,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Recorded the distinction in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
 - [ ] Complete exhaustive repository-wide caller/configuration-origin enumeration before describing these helpers as production-wired. No authenticated provider ingestion path is established by this focused review.
 - Scope: documentation-only. No runtime code, schema, migration, quote writer, settlement, payout, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### Reporting FX endpoint snapshot-eligibility audit — 2026-11-10
+
+- [x] Traced `createOrderReportingConversion`: authenticated merchant, owned fulfilled order, source amount/currency derived from the order, and client-supplied snapshot ID.
+- [x] Confirmed endpoint validates snapshot existence and source-currency match, but does not enforce source allowlisting or `effective_at`/`captured_at` freshness before using it for reporting.
+- [x] Confirmed shared writer still enforces immutable snapshot read, pair/arithmetic/precision checks, idempotent identity, and readback; this is not quote authenticity or freshness.
+- [x] Confirmed endpoint writes `purpose='reporting'` only and does not move funds or settle wallets.
+- [ ] Define and implement an owner-approved server-side reporting snapshot eligibility policy (provider, freshness, target currency, and valuation-time semantics) with endpoint-level stale/unapproved snapshot tests before treating reporting valuations as trusted financial reports.
+- Scope: documentation-only. No runtime behavior, historical records, schema, settlement, payout, TAHAWY operation, deployment, or merge changed. No local Bun execution is claimed.
