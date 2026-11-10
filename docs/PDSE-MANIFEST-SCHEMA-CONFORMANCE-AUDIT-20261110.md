@@ -55,3 +55,10 @@ These tests exercise the handwritten validator and planner. They do not run a st
 ## Scope and boundary
 
 Static comparison of `schemas/change-manifest.schema.json`, `validateChangeManifest()`, `tests/pdse-impact-analyzer.test.ts` and `package.json`. No package dependency, schema, analyzer, test source, manifest, runtime, branch automation, financial state or release behavior changed. No local Bun execution is claimed.
+
+
+## Follow-up implementation — strict calendar validation
+
+After this static audit, the handwritten `isDateTime()` validator was tightened to reject impossible calendar days and out-of-range clock/offset fields before accepting a parseable timestamp. Regression coverage was added for February 31, April 31 with an offset, invalid clock fields, and a valid leap-day timestamp with fractional seconds and a timezone offset.
+
+The updated helper was exercised in an isolated Node.js check for those five examples: four expected outcomes passed (three invalid rejected, two valid accepted). This is a narrow helper check only; it is not the Bun suite, JSON Schema Draft 2020-12 conformance, or CircleCI verification. A standards-compliant schema validator and fixture parity corpus remain open.
