@@ -919,3 +919,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Updated PR #74 as a Draft stacked on PR #72's head; PR #72 and the financial stack remain unchanged.
 - Latest checked CircleCI status for PDSE head `c64a7814fb8cd9c085534336f66374473e09eddb` is **PENDING**. Tests have not been independently executed here; no pass is claimed.
 - No production migration, financial writer, ledger state, reserve release, payout, merge, deployment, or public exposure occurred.
+
+- **CI update:** latest checked CircleCI status for PDSE HEAD `c68952ed241e207a3216978e47db5a27d5751a28` is **FAILURE**. The job URL requires CircleCI authentication and the GitHub status endpoint exposes no test/step detail. Exact cause is unknown; no speculative fix or pass claim.
