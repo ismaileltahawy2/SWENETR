@@ -72,3 +72,14 @@ PR #72's exact-head CircleCI status is `failure`, but the available status respo
 Static source and harness inspection only. No tests were executed. No financial-branch source, test, migration, schema, policy, ledger, reserve, entitlement, payout, UI or production data was changed. No CI rerun, merge or deployment was initiated.
 
 **Disposition:** concrete Worker/RPC fixture-policy parity defect candidate, with at least two stale customer-path predicates, one customer-derived vertical entitlement expectation, and one terminal-receiver horizontal entitlement expectation. Correct the test fixture/assertions on the financial branch after head/review checks; keep production behavior unchanged.
+
+### Focused test-suite corroboration
+
+The stale Worker expectations are contradicted by existing focused tests on the same PR #72 head:
+
+- `tests/referral-settlement-attribution.test.ts` explicitly tests that customer registration ancestry is ignored and rejects a horizontal beneficiary cohort that includes the terminal executor.
+- `tests/referral-settlement-plan.test.ts` asserts that customer ancestry cannot create a customer path and that every persisted vertical path contribution is merchant-kind.
+- `tests/transaction-referral-route-roles.test.ts` is explicit that A and B receive reward-role evidence while C is retained only as terminal route evidence; its expected role rows are A/source, B/receiver, B/source, with no C beneficiary row.
+- `tests/referral-settlement-attribution-sqlite.test.ts` verifies that a transaction-referral reward for terminal merchant C is absent and that route roles remain attached to eligible beneficiaries.
+
+This cross-check makes the integration-harness expectations internally inconsistent with the focused tests and current source contract. It still does not prove which step caused the observed CircleCI failure because the failed-step output has not been obtained.
