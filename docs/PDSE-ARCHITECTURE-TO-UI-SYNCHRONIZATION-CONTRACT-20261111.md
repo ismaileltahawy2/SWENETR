@@ -55,7 +55,7 @@ Output order and IDs must be stable for identical inputs. The impact result must
 | `api_contracts` | storefront, merchant_dashboard, owner_developer_dashboard | none directly declared; derive no additional journey |
 | `design_system` | shared_design_system | none directly declared; attach default review checks |
 | `security` | login, merchant_dashboard, owner_developer_dashboard | authentication_and_session, role_gated_merchant_controls, owner_only_accounting_access |
-| `ux_journeys` | none directly declared | customer_browse_and_order, customer_checkout, merchant_order_management, owner_accounting_review |
+| `ux_journeys` | none directly declared; journey source files are pinned separately | customer_browse_and_order, customer_checkout, merchant_order_management, owner_accounting_review, public_information_and_feedback |
 
 Important: absence from a mapping is not permission to invent a mapping. It creates a contract-maintenance review task. For example, data_schema and api_contracts currently resolve screens but do not define direct journey mappings.
 
@@ -179,3 +179,6 @@ The UI surface contract now records exact source paths for each mapped journey. 
 ### Evidence fingerprint implementation boundary
 
 The analyzer now calculates the canonical manifest hash, raw UI surface-contract hash, hashes for source files referenced by affected screens and journeys, and a combined impact fingerprint. The test suite includes key-order invariance, manifest-change sensitivity, exact source-path collection and existence checks. This is fingerprint generation, not autonomous invalidation: no prior plan is persisted, no external plan is revoked, and no task executor consumes the fingerprint yet. CI/test verification remains pending.
+
+
+Journey source references are maintained in the contract's `journey_sources` map. They are intentionally separate from the screen map because a journey can span multiple route files and shared components. The analyzer hashes the union of impacted screen paths and impacted journey source paths, de-duplicating shared files.
