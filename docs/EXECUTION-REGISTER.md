@@ -6015,3 +6015,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Verified the matching Referral source can transition to `reversed` only after the exact compensating row exists.
 - [ ] No production/API reversal writer was found in the inspected `commerce.functions.ts` handler. A migration-level reversal row is not a user-operable reversal workflow. Still required: authenticated authorization, transaction atomicity, server-side source revalidation, idempotent replay, and commit-then-lost-ack handler tests.
 - Scope: migration-backed SQLite test source only; not locally executed in this environment. No production writer, schema, financial state, payout, settlement, deployment, or merge changed.
+
+
+### Referral Tree final terminal-gate precedence correction — 2026-11-10
+
+- [x] Re-read the ordered guard chain: migration 0079 requires an exact TAHAWY claim-compensation row before a claimed Referral Tree source can transition to a terminal state; later migration 0160 independently blocks every new Referral Tree `cancelled`/`reversed` transition until reviewed source-family compensation controls exist.
+- [x] Corrected the focused SQLite integration fixture to apply migration 0160 after 0156 and the TAHAWY claim guards. The test no longer treats a matching 0079 claim reversal as sufficient authority to reverse the source.
+- [x] Added an explicit case: even after an exact matching 0072/0079 compensation row exists, migration 0160 keeps the Referral Tree source `held`. The no-compensation terminal test now asserts the final 0160 fail-closed boundary as well.
+- [x] This preserves the distinction between satisfying the legacy claim bridge and satisfying the later source-family authorization/reconciliation gate. Neither a claim reversal nor the generic partial-reversal arithmetic helper authorizes a production source transition.
+- [ ] Keep Referral Tree source status transitions blocked until a reviewed, source-family-specific writer proves actor authorization, aggregate/path-child reconciliation, reserve/destination conservation, precision provenance, exact replay and atomic readback.
+- Scope: focused migration-backed SQLite test source correction only; not locally executed in this environment. No runtime writer, schema/migration, financial state, payout, settlement, deployment, or merge changed.
