@@ -122,9 +122,8 @@ test/referral-canonical-timestamp-error-20261030
 test/referral-settlement-preparing-immutability-20261029
 test/referral-settlement-safe-integer-boundary-20261029
 test/referral-settlement-timestamp-transition-20261029
-```
-
 fix/smarter-testing-junit-upload
+```
 
 Branch names alone do not prove active ownership or current divergence. Each branch still requires commit SHA, last update, associated PR, ahead/behind comparison, and unique-content analysis.
 
