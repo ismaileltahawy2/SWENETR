@@ -7219,3 +7219,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Separated planning eligibility from implementation contract readiness; planning-only work must never be reported as implementation-clear or execution-authorized.
 - **Follow-up proposal commit:** `6d20bb09b9819455b322a9317eba894a85a73706`.
 - **Verification boundary:** design documentation only; no implementation or tests changed.
+
+
+## 2026-11-11 — Contract-consumption reference fixtures
+
+- [x] Added 25 reference fixture cases covering exact contract/version pins, consumer targeting, required/reference-only roles, missing/unknown/duplicate bindings, evidence, exemptions, legacy manifests, UI surface independence, and cross-consumer isolation.
+- [x] Added illustrative new-manifest examples for implementation, reference-only, missing-binding, and evidence-backed no-contract cases. Explicitly marked them as non-executable and not valid under the current schema.
+- [x] Specified independent planning, contract, dependency, approval, and hard-false execution/write status dimensions.
+- [ ] Do not wire fixtures into tests or alter schema/analyzer until the model and versioning decisions are explicitly adopted.
+- **Artifact:** `docs/PDSE-CONTRACT-CONSUMPTION-REFERENCE-FIXTURES-20261111.md`.
+- **Commit:** `0f270e11040dcff3bdb0fb14e46b2355acbb68ef`.
+- **Verification boundary:** documentation-only reference fixtures; no tests executed and no schema/analyzer/manifest/runtime/financial/migration/UI/CI source changed.
