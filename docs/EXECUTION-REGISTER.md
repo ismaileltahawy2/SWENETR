@@ -6953,3 +6953,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 
 
 - [x] Traced the registration-only fixture seed: it explicitly creates merchant C → customer A ancestry, then asserts a 5-unit merchant-C Tree reward. Under the current resolver that customer edge is ignored and the 5-unit vertical pool remains no-attribution surplus.
+
+
+## 2026-11-11 — Referral settlement exact-readback identity audit
+
+- [x] Inspected `exactReadback` beyond aggregate totals and confirmed exact expected-vs-actual row-set comparisons for reserve reclassifications, Tree rewards, Tree path contributions, Transaction Referral rewards, route-role evidence and referral Budget Surplus.
+- [x] Confirmed settlement header identity/snapshot/status, actor audit identity/timestamp, reserve gross/consumed/pending state, aggregate referral conservation and Tree-path-to-reward conservation checks.
+- [x] Cross-checked settlement/reclassification/audit uniqueness and no-REPLACE guards in migrations 0122, 0143 and 0163.
+- [x] Recorded bounded exclusions: no TAHAWY destination reconciliation, no distinct Transaction Referral TAHAWY destination model, no project/agency TAHAWY destination proof, no hosted-D1 evidence, no populated beneficiary/path/role lost-ack integration fixture, and no complete child-table no-REPLACE inventory.
+- **Finding:** no defect found in the inspected minor-unit exact-row-set comparator. This is static source evidence only, not a test result.
+- **Evidence boundary:** no tests executed and no financial source/test/schema/migration/policy/ledger/reserve/entitlement/payout/UI/production data changed; no CI rerun, merge or deployment.
