@@ -235,3 +235,25 @@ Because the same append-only table stores both `claim` and `reversal` rows and t
 A separate known provenance gap remains: the handler obtains `source_minor_digits` through current runtime currency metadata at claim time. This is not proof of source-time currency-definition release/digits; do not treat this audit as closing the previously documented currency-precision snapshot gap.
 
 No runtime code, test, schema, migration, claim, payout, settlement, or financial state changed in this audit.
+
+
+## 12. Cross-projection claim reservation gap — 2026-11-10
+
+A separate review of the Association minor-unit and TAHAWY status controls found an unclosed cross-projection reservation path:
+
+- Migration 0031 makes Association minor-unit financial facts immutable but explicitly leaves status transitions available to the controlled payout workflow.
+- Migration 0039 blocks only `cancelled` and `reversed` status transitions/inserts for `association_pool_rewards`. It does not block `eligible`, `payable`, or `paid`.
+- Migration 0116 reserves a claimed source against later release only on `association_reward_tahawy`. Its paired minor-unit table, `association_pool_rewards`, has no equivalent claim-reservation trigger.
+- Migration 0093 disables payout transitions for the TAHAWY Association row, but does not disable or reserve the minor-unit projection.
+- The `recordMyTahawyAggregationChoice` Association source query joins the matching minor-unit row by allocation/order/merchant/currency and reads its amount, but does not require `p.status='held'`. Migration 0119 checks the paired minor amount/currency but also does not require the minor row to remain held.
+
+Therefore, the current database can accept a TAHAWY claim while its matching minor-unit Association reward is already in a non-held status; and after a claim is recorded, the current minor-unit status guards do not themselves prevent a transition to eligible/payable/paid. This is a control gap in the paired source reservation contract, not evidence that any production reward has actually been paid or that a payout endpoint currently exists.
+
+### Required coordinated remediation (design proposal only)
+
+1. Require the exact paired minor-unit Association reward to be `held` when a new TAHAWY claim is inserted, in both the server source read and a database trigger. Keep the existing allocation/order/merchant/currency identity match.
+2. Add a database transition guard on `association_pool_rewards` that blocks `eligible`, `payable`, or `paid` while a matching TAHAWY source has an aggregation claim. Do not infer that a reversal row alone releases the minor projection; paired reversal remains blocked pending reviewed reconciliation.
+3. Add migration-backed tests for: non-held minor row claim rejection; claim followed by attempted minor-unit release rejection; unrelated allocation/beneficiary not blocked; and exact source identity mismatch rejection.
+4. Keep all money movement and payout disabled. Any future release after a claim reversal must be a separately reviewed paired reconciliation workflow.
+
+This requires a new forward-only migration and coordinated writer/test changes. It is not implemented or authorized by this audit. Do not alter historical status rows, auto-reclassify rewards, create compensating rows, or activate payout.
