@@ -1,0 +1,139 @@
+# PDSE Architecture-to-UI Synchronization Contract — 2026-11-11
+
+**Status:** DESIGN CONTRACT / PROPOSED FOR OWNER REVIEW; no UI implementation authorization
+**Branch:** `docs/parallel-development-engine-20261110`
+**Inputs:** `schemas/pdse-ui-surface-contract.json` v1.0.0 (draft), `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`, `docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md`, and the current change-manifest contract.
+
+## 1. Objective
+
+Define a deterministic impact pipeline so an approved architecture, data, financial, API or security change produces a traceable set of affected UI surfaces, journeys, design-system checks and tests. The pipeline is an impact-analysis and work-planning mechanism; it is not an autonomous UI code writer and must never infer a missing business rule.
+
+## 2. Authority hierarchy
+
+1. Owner-approved decision / versioned policy is authoritative for business meaning.
+2. Frozen domain, schema, API and authorization contracts define the data and state semantics.
+3. `pdse-ui-surface-contract.json` maps known domains to reviewable screens and journeys.
+4. Design tokens and shared component contracts define presentation constraints.
+5. Route implementation and visual tests provide evidence of actual behavior.
+
+A lower layer cannot override an upstream rule. A route or design mock cannot create a financial entitlement, status, permission, currency precision, or transaction outcome absent from an approved upstream contract.
+
+## 3. Change event input
+
+Every candidate change must be represented by a validated manifest with:
+
+- stable `change_id`, title, source reference and approval status;
+- affected domain identifiers from the controlled domain vocabulary;
+- contract IDs and exact versions, each marked draft, frozen or superseded;
+- explicit work packages with stable IDs and dependency edges;
+- risk tier, sensitive-action classifications and acceptance evidence;
+- source branch and exact source commit when implementation evidence exists.
+
+Missing domain, contract version, approval evidence, source SHA or affected artifact is an unresolved input, not a value the analyzer may guess. A draft contract can generate review tasks only.
+
+## 4. Deterministic impact resolution
+
+Given a validated change manifest and a pinned UI surface-contract version:
+
+1. Resolve each changed domain through `domain_to_surfaces` and `domain_to_journeys`.
+2. Union and de-duplicate the affected surface and journey IDs; preserve stable lexical ordering for deterministic output.
+3. Resolve each surface ID to its declared route/path, role set, evidence label and current implementation owner.
+4. Attach the journey-specific review checks and all `default_review_checks`.
+5. Add direct contract consumers from the source→writer→ledger/read-model→API→UI→test lineage inventory when those links are evidenced.
+6. Propagate blocking dependencies from upstream contracts; do not schedule a downstream UI implementation package while a required contract is draft, unresolved, superseded or blocked.
+7. Emit an impact record with source references and confidence for every edge. Unknown edges remain explicitly unknown.
+
+Output order and IDs must be stable for identical inputs. The impact result must include the input manifest hash, UI-contract hash, analyzer version, exact source refs and generation timestamp so stale plans can be detected.
+
+## 5. Surface and journey resolution baseline
+
+| Changed domain | Surfaces resolved by current v1.0.0 contract | Journeys resolved |
+|---|---|---|
+| `finance` | storefront, merchant_dashboard, owner_developer_dashboard | customer_checkout, merchant_order_management, owner_accounting_review |
+| `commerce_backend` | storefront, merchant_dashboard | customer_browse_and_order, merchant_inventory_and_fulfillment |
+| `data_schema` | storefront, merchant_dashboard, owner_developer_dashboard | none directly declared; derive no additional journey |
+| `api_contracts` | storefront, merchant_dashboard, owner_developer_dashboard | none directly declared; derive no additional journey |
+| `design_system` | shared_design_system | none directly declared; attach default review checks |
+| `security` | login, merchant_dashboard, owner_developer_dashboard | authentication_and_session, role_gated_merchant_controls, owner_only_accounting_access |
+| `ux_journeys` | none directly declared | customer_browse_and_order, customer_checkout, merchant_order_management, owner_accounting_review |
+
+Important: absence from a mapping is not permission to invent a mapping. It creates a contract-maintenance review task. For example, data_schema and api_contracts currently resolve screens but do not define direct journey mappings.
+
+## 6. Work-package generation rules
+
+Generated work packages are classified as:
+
+- `impact_review`: read-only source/consumer mapping;
+- `contract_update`: proposed contract changes, blocked until owner approval where business semantics change;
+- `design_review`: non-production design proposal using existing tokens/components;
+- `ui_implementation`: route-level implementation against frozen API, role and state contracts;
+- `accessibility_review`: keyboard, labels, focus, RTL/LTR, responsive and reduced-motion checks;
+- `visual_regression`: screenshot/baseline comparison after an approved UI change;
+- `integration_verification`: exact-head build/test evidence after implementation.
+
+Each package must identify owned files, inputs, outputs, acceptance criteria, dependencies, risk, branch and evidence. Shared files (`src/styles.css`, shared navigation, typography, global tokens) receive one serialized integration owner. Route-level work may be parallel only after shared contracts are frozen and file ownership is non-overlapping.
+
+## 7. Hard gates and no-go conditions
+
+UI implementation must remain blocked when any of the following applies:
+
+- owner decision or business policy is unresolved;
+- API/DTO, schema, role or state contract is draft or stale;
+- a monetary surface lacks immutable amount/currency precision provenance and a verified read model;
+- server authorization behavior is not approved and evidenced;
+- source domain is superseded, terminal, rejected or has unresolved dependencies;
+- shared design tokens/component ownership is not frozen;
+- impact edges are inferred rather than source-evidenced;
+- exact source head changed after approval or test evidence.
+
+Financial UI must distinguish held, eligible, reversed, blocked, pending and confirmed states only where the upstream contract defines them. It must not collapse incompatible currencies, display capped samples as complete totals, or infer claimability from a source accrual.
+
+## 8. Design-system constraints
+
+- Preserve the Quanta token layer and SWENETR brand token layer as separate vocabularies; do not introduce a third palette or spacing/radius system.
+- Resolve active typography from CSS cascade and component usage, not font import presence.
+- Treat `src/styles.css` as a serialized shared resource; no concurrent edits.
+- Preserve RTL/LTR, mobile/desktop breakpoints, keyboard/focus behavior, accessible labels and `prefers-reduced-motion` behavior.
+- Keep visual exploration and annotated proposals separate from production source until the relevant contract is frozen and the owner authorizes implementation.
+
+## 9. Required output record
+
+Every impact run should emit:
+
+- `change_id`, manifest content hash and approval state;
+- UI surface-contract ID/version/content hash;
+- analyzer version and exact source branch/SHA;
+- ordered affected surfaces, journeys and direct consumer edges;
+- per-edge evidence reference and confidence (`confirmed`, `partial`, `unknown`);
+- generated work-package IDs, file ownership and dependency DAG;
+- blocking reasons and missing-contract tasks;
+- `execution_authorized: false` and `write_operations: false` for the current PDSE phase.
+
+Re-running with identical pinned inputs must produce byte-stable semantic output. Any changed input hash invalidates the previous impact plan and requires regeneration.
+
+## 10. Acceptance tests required before implementation
+
+1. Each domain mapping in the current UI surface contract resolves exactly the declared surfaces/journeys; no undeclared route or journey is emitted.
+2. Multiple domains de-duplicate shared surfaces and journeys deterministically.
+3. Unmapped domain-to-journey relationships produce an explicit missing-mapping task, not an inferred journey.
+4. Draft/superseded contracts and unresolved dependencies block implementation packages while preserving read-only impact-review packages.
+5. Monetary UI packages block when currency precision provenance or verified read-model evidence is missing.
+6. Security UI packages block when server-side role/authorization contract is missing.
+7. Shared stylesheet/token work is serialized; independent route work can be parallel only after contract freeze.
+8. RTL/LTR, breakpoints, keyboard/accessibility and reduced-motion checks are attached to affected UI packages.
+9. Stale manifest, contract or source hashes invalidate prior output.
+10. Every generated result retains `execution_authorized=false` and `write_operations=false`; no code write, branch dispatch, migration, payout, merge or deployment is reachable from the impact analyzer.
+
+## 11. Current gaps and sequencing
+
+1. The current UI surface contract is draft; freeze its route/role/state evidence before implementation scheduling.
+2. Add direct journey mappings for `data_schema` and `api_contracts` only after evidence review; do not assume they are identical to finance.
+3. Extend the source→writer→ledger/read-model→API→UI→test inventory beyond the currently bounded commerce API/referral writer trace.
+4. Add deterministic impact-output fixtures and hash invalidation tests to the analyzer.
+5. Complete manifest schema/runtime validator conformance before any executor or write-capable scheduler exists.
+6. Build the first UI mock contracts only for non-financial screens or fully frozen API states; monetary UI remains blocked by P0-A provenance and reconciliation gates.
+7. Keep shared CSS/token refactoring serial and route-level design/accessibility exploration parallel.
+
+## 12. Explicit non-claims
+
+This contract does not implement an event bus, autonomous agents, task dispatch, UI code generation, design-token mutation, runtime synchronization, API/schema changes, financial logic, or a production scheduler. It does not mark any UI screen complete or authorize implementation. It is a proposed deterministic planning contract for owner review.
