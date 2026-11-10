@@ -267,7 +267,23 @@ describe("PDSE read-only impact analyzer", () => {
     });
     expect(plan.unresolved_change_dependencies).toEqual(["SWN-20261109-ARCH-001"]);
     expect(plan.human_gates.join(" ")).toContain("must be resolved and accepted");
+    expect(plan.scheduling_status).toBe("blocked_unresolved_change_dependencies");
+    expect(plan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .every((workstream) => workstream.execution_status === "blocked_until_change_dependencies_resolved")).toBe(true);
     expect(plan.execution_authorized).toBe(false);
+  });
+
+  test("marks explicit work packages blocked while change dependencies remain unresolved", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      dependencies: ["SWN-20261109-ARCH-001"],
+      work_packages: [
+        { package_id: "PDSE-001", domain: "governance", depends_on: [], state: "ready", acceptance: ["Approved"] },
+      ],
+    });
+    expect(plan.work_package_batches[0].work_packages[0].execution_status)
+      .toBe("blocked_until_change_dependencies_resolved");
+    expect(plan.scheduling_status).toBe("blocked_unresolved_change_dependencies");
   });
 
   test("does not generate work packages for rejected or superseded changes", () => {
