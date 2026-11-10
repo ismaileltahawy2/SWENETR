@@ -6677,3 +6677,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Preserved the open Association TAHAWY exact-projection/readback equation and explicitly avoided treating the upper-cap trigger as exact conservation.
 - [ ] Exhaustive repository-wide writer discovery, project-share/surplus disposition verification, Association production recovery tests and payout-path authorization evidence remain outstanding.
 - **Boundary:** documentation-only. No runtime, schema, migration, ledger, reserve, payout, reversal, UI, merge or deployment changed. Execution and write authorization remain false.
+
+
+## 2026-11-10 — Association and Budget Surplus trigger-to-test crosswalk
+
+- [x] Cross-checked Association eligibility, seller-exclusion, finite-pool, TAHAWY remainder and anti-REPLACE migrations against their focused SQLite test sources.
+- [x] Counted 24 Association TAHAWY pool tests, 7 Budget Surplus ledger tests and 69 commission/reserve terminal-state tests at the audited ref.
+- [x] Confirmed migration 0165/0167 anti-REPLACE protections are directly tested with recursive SQLite triggers disabled; preserved distinction between this database-level protection and fulfillment/recovery exact-equality readback.
+- [x] Recorded that existing pool-cap controls prevent over-allocation but do not prove complete downstream destination equality.
+- [ ] Association TAHAWY production fulfillment/recovery equality test remains open; no local Bun run or independent suite execution is claimed.
+- **Boundary:** documentation and static source crosswalk only. No runtime, schema, migration, financial state, payout, reversal, reserve release, UI, merge or deployment changed. PDSE execution/write authorization remains false.
