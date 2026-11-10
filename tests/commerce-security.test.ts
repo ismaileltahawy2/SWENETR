@@ -760,7 +760,7 @@ test("referral settlement evidence tables have append-only and no-REPLACE migrat
   const routeNoReplace = migration("0162_transaction_referral_route_participants_no_replace.sql");
   const settlementNoReplace = migration("0163_referral_settlement_ledger_no_replace.sql");
 
-  expect(pathSchema).toContain("FOREIGN KEY");
+  expect(pathSchema).toContain("settlement_id TEXT NOT NULL REFERENCES commission_referral_settlements(id)");
   expect(pathSchema).toContain("UNIQUE (allocation_id,beneficiary_user_id,path_kind,subject_path_key)");
   expect(pathSchema).toContain("trg_referral_tree_path_contributions_immutable");
   expect(pathSchema).toContain("trg_referral_tree_path_contributions_no_delete");
