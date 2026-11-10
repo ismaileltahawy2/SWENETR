@@ -6963,3 +6963,7 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded bounded exclusions: no TAHAWY destination reconciliation, no distinct Transaction Referral TAHAWY destination model, no project/agency TAHAWY destination proof, no hosted-D1 evidence, no populated beneficiary/path/role lost-ack integration fixture, and no complete child-table no-REPLACE inventory.
 - **Finding:** no defect found in the inspected minor-unit exact-row-set comparator. This is static source evidence only, not a test result.
 - **Evidence boundary:** no tests executed and no financial source/test/schema/migration/policy/ledger/reserve/entitlement/payout/UI/production data changed; no CI rerun, merge or deployment.
+
+
+- [x] Completed the child-ledger no-REPLACE cross-check: migrations 0161/0162 cover Tree path and route-role rows; 0164 covers reward, Budget Surplus and audit families; 0166 protects the referral/stockout source evidence. Together with 0122/0143/0163, the inspected chain covers all six readback row families plus header/audit identities.
+- [x] Corrected the audit's earlier bounded-gap statement: the no-REPLACE migration inventory is now source-inspected, though execution of every guard is not claimed.
