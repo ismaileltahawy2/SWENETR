@@ -6287,3 +6287,9 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added valid and invalid nested-record fixtures plus a test that builds the actual approved manifest's complete dry-run dependency plan.
 - [x] Exact latest analyzer commit `85e5217854db9de1d1e47157fd0587568df383f4` passed CircleCI `ci/circleci: verify`.
 - [ ] Formal generic JSON Schema meta-validation remains a separate assurance improvement; the runtime validator currently mirrors the authored schema's constraints directly.
+
+
+- [x] Added versioned `schemas/pdse-ui-surface-contract.json` v1.0.0 as the source of truth for confirmed screens, route paths, roles, domain-to-screen mapping, domain-to-journey mapping, and required UX review checks.
+- [x] Refactored the analyzer to load that contract rather than hard-code UI/UX surface mappings; unmapped domains remain explicit.
+- [x] Added contract-reference integrity tests. Exact commit `40af99d502b287da2bdde220a563ea10395b1ca6` passed CircleCI verify.
+- **Boundary:** this synchronizes impact/review tasks only. It does not modify React routes, design tokens, copy, or live UI automatically.
