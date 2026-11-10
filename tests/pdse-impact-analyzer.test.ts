@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 
@@ -40,6 +41,19 @@ describe("PDSE read-only impact analyzer", () => {
     expect(changeSchema.type).toBe("object");
     for (const field of changeSchema.required) expect(approvedManifest).toHaveProperty(field);
     expect(validateChangeManifest(approvedManifest)).toEqual([]);
+  });
+
+  test("runs the CLI against the checked-in owner-approved manifest", () => {
+    const result = spawnSync("node", [
+      "scripts/pdse-impact-analyzer.mjs",
+      "changes/SWN-20261110-PDSE-001.json",
+    ], { encoding: "utf8" });
+    expect(result.status).toBe(0);
+    const plan = JSON.parse(result.stdout);
+    expect(plan.change_id).toBe("SWN-20261110-PDSE-001");
+    expect(plan.mode).toBe("read-only-dry-run");
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
   });
 
   test("builds a dry-run plan from the actual owner-approved PDSE change record", () => {
