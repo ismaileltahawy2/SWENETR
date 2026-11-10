@@ -5924,3 +5924,6 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Documented that this protects timestamp ordering only; it does not authenticate providers or establish freshness policy.
 - [ ] Await CI execution of the new migration and regression cases. No local Bun execution is claimed.
 - Scope: additive fail-closed snapshot timestamp validation. No existing snapshot rewrite, quote ingestion, source approval, settlement, payout, TAHAWY movement, deployment, or merge.
+
+
+- [x] Added a focused freshness-helper regression case rejecting four fractional timestamp digits, matching its existing 0–3 digit grammar.
