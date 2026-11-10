@@ -6460,3 +6460,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 
 
 - [x] Corrected escaped inline-code notation in the Association TAHAWY contract so the formal equation and scenario matrix render the symbols `F` and `H` consistently; no policy or implementation semantics changed.
+
+
+## PDSE P0-A implementation readiness — 2026-11-10
+
+- [x] Consolidated the existing registry plan, migration contract, writer inventory, read-model audit and financial-lineage matrix into `docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md`.
+- [x] Distinguished already-approved owner policy (listing-pinned release behavior; supersession is not suspension) from still-open legal/source, initial release, canonical schema, and legacy-state vocabulary gates. Do not ask the owner to re-decide the already-approved supersession rule.
+- [x] Sequenced the future work packages: source/legal clearance → canonical registry/governance contract → product/order CAS roots → financial descendants → FX/gold/TAHAWY → DTO/aggregation/UI.
+- [x] Added minimum negative/positive acceptance coverage for release governance, product edits, order CAS/replay, descendant tuple inheritance, Association conservation, FX/gold/TAHAWY, exact read-model aggregation and populated migration compatibility.
+- [ ] Close the SIX source-use/legal gate and approve the exact initial release proposal before any operational registry seed or migration.
+- [ ] Freeze the canonical persisted legacy-unknown enum and final registry key/artifact representation before migration authoring.
+- [ ] Keep all runtime/schema/UI implementation packages blocked until their corresponding upstream contract gates are frozen and separately authorized.
+- **Boundary:** documentation-only readiness contract. No application source, migration, schema, tests, financial data, registry release, UI, payout, reserve, merge or deployment changed. Exact-head CI must be checked for the resulting commit.
