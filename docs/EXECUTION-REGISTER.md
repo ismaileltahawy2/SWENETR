@@ -6328,3 +6328,14 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added duplicate-ID, unsupported-domain, duplicate dependency, unknown-reference, self-reference and cycle validation for work-package DAGs; aligned the JSON Schema package-domain and dependency constraints.
 - [x] Added focused tests for parallel package batches and dependency validation.
 - [ ] Recheck CircleCI on the latest branch head; latest known check for commit 91b91b9162fa6068b61fd9ad5b83663348c50029 was PENDING. The earlier successful check applies only to its exact older SHA.
+
+## 2026-11-10 — PDSE dependency and explicit-package contract gates
+
+- [x] Corrected unresolved change-dependency handling so both generated workstreams and explicit work packages are marked blocked, not merely accompanied by a warning.
+- [x] Added explicit work-package contract enforcement: implementation packages inherit the block from their mapped workstream when required contracts are missing or unfrozen; independent documentation packages remain planning-only.
+- [x] Added regression tests for both dependency-level and contract-level explicit package blocking.
+- [x] Updated PR #74 description with scope boundaries, exact-head verification, and remaining work. PR remains Draft and stacked on PR #72.
+- [x] Exact head `3af6e40bf1c50f03a2797e1fd8bf1d9de7159482` passed CircleCI `ci/circleci: verify`.
+- **Boundary:** no React/UI implementation, financial writer, migration, reserve release, payout, merge, or deployment was performed or authorized.
+- [ ] Continue full SHA/ahead-behind and semantic patch-overlap reconciliation across all open PR stacks.
+- [ ] Continue source → writer → ledger → read-model → API/UI → test lineage matrices, preserving P0-A currency provenance as the upstream financial blocker.
