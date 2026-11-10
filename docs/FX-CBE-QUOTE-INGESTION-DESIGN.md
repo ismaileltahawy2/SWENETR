@@ -253,3 +253,10 @@ A targeted trace of `createOrderReportingConversion` in `src/lib/api/commerce.fu
 **Finding:** a merchant who can identify an existing snapshot with a matching source currency can select it for a reporting conversion even if its source label is unapproved or its effective/capture time is stale. This can affect the accuracy of reporting valuations, but this inspected route does not authorize or execute settlement.
 
 **Required bounded follow-up:** before using reporting conversions as trusted financial reporting, define a server-side policy for eligible target currencies, provider source, quote freshness/effective time, and any order-time versus report-time valuation semantics; enforce that policy against the stored snapshot in the endpoint/writer and add endpoint-level tests for stale and unapproved snapshots. Do not silently retrofit a settlement rule or change historical conversion records. No runtime change was made in this audit.
+
+
+## 15. Snapshot timestamp schema semantics — 2026-11-10
+
+A direct schema review of migrations 0018 and 0019 found that both snapshot tables declare `effective_at` and `captured_at` as `TEXT NOT NULL`, but do not constrain either value to a parseable UTC/offset-aware instant, do not enforce an ordering relationship between capture and effective time, and do not bound future or stale timestamps. The FX helper validates timestamp syntax/freshness when explicitly called, but the reporting endpoint reviewed above does not call it.
+
+This is not a currently exploitable settlement path: the reviewed production reporting endpoint writes reporting-only conversions, and no production snapshot-ingestion writer was established. It is a required ingestion/schema contract gap: a future writer must parse and normalize timestamps server-side, record provider-effective and server-captured instants separately, reject invalid/future/stale values under an approved policy, and bind both values to the authenticated provider response. Database constraints should enforce the normalized representation where practical; application validation alone must not be misrepresented as provider authenticity.
