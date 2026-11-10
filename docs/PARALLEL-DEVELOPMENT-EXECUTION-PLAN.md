@@ -168,3 +168,14 @@ The analyzer now derives a review-only surface impact map from the changed domai
 - The output explicitly sets `implementation_authorized: false`; no screen, design token, route, copy or user data is changed.
 
 Focused tests cover finance and security surface mappings and journey checklists. Exact commit `bf8e304d751a549ac6af506845a33fa8c81e544e` passed CircleCI `ci/circleci: verify`. The configured job ran lint, typecheck, the full Bun test suite, local D1 migration smoke test and production bundle build. This verifies the read-only analyzer prototype on that commit; it does not mean the UI has been automatically implemented or that the product is production-ready.
+
+## 2026-11-10 — explicit contract-freeze gate added
+
+The analyzer now treats versioned contracts as an upstream execution prerequisite:
+- Missing contract declarations block implementation workstreams that consume or mutate shared contracts (DB, backend, UI, external adapters).
+- Contracts in `draft` or `deprecated` state are reported as unresolved and block those dependent implementation workstreams.
+- Only `frozen` contracts are considered contract-ready; even then, the analyzer remains dry-run only and does not authorize execution.
+- Each generated workstream carries an explicit `execution_status` of `blocked_until_contract_freeze` or `planning_only`.
+- The owner-approved PDSE manifest currently references a **draft** contract, so its UI implementation lane is correctly blocked; design/UX review mapping remains advisory.
+
+Regression tests now cover missing, draft, and frozen contract states and assert that the hard execution/write flags remain false. The latest exact-head CircleCI check is **PENDING** at commit `75b8ef9ea473ebe3c32bb1fcf39c3cc9b95782c6`; no result is claimed until it completes.
