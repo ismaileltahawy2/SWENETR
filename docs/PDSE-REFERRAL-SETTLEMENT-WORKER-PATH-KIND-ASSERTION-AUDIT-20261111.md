@@ -83,3 +83,9 @@ The stale Worker expectations are contradicted by existing focused tests on the 
 - `tests/referral-settlement-attribution-sqlite.test.ts` verifies that a transaction-referral reward for terminal merchant C is absent and that route roles remain attached to eligible beneficiaries.
 
 This cross-check makes the integration-harness expectations internally inconsistent with the focused tests and current source contract. It still does not prove which step caused the observed CircleCI failure because the failed-step output has not been obtained.
+
+### CI execution relevance
+
+The PR #72 `.circleci/config.yml` branch case includes `feat/partial-reversal-on-referral-settlement-stack-20261104` and invokes, in order, `bun run build:cloudflare`, `bun run check:server-transport` and `bun run test:http-rpc-security`. Thus the stale assertions are in a harness selected by the branch's configured verification job. This establishes that the harness is in the configured CI path; it does **not** identify the failed CircleCI step.
+
+The PDSE documentation branch is not in that Worker/RPC branch case. Its own green/pending `ci/circleci: verify` status cannot be used as evidence that the financial branch's Worker/RPC harness passed.
