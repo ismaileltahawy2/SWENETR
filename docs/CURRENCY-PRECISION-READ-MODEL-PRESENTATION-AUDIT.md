@@ -144,3 +144,17 @@ The read-model defects remain current and are separate from the product/order/al
 The pure commission arithmetic in `commission-tahawy.ts` uses `bigint` and the 100,000,000-TAHAWY-per-minor-unit scale. Its `100n` operations in weighted apportionment are percentage-weight division, not currency scaling; do not flag them as `/100` currency-formatting defects. The referral settlement pure module consumes minor-unit attribution and constructs exact TAHAWY amounts; source precision/release provenance must be carried by the verified allocation/writer boundary, not inferred in this pure distribution helper.
 
 **Disposition:** exact-branch static revalidation only. No API, SQL query, formatter, schema, migration, helper, financial state, payout, reserve release, deployment or merge changed. No Bun tests were run.
+
+
+## 2026-11-10 — aggregate integer-range boundary
+
+A further exact-source check compared per-row database guards with the live read-model aggregate expressions:
+
+- Migration 0081 rejects an individual Budget Surplus minor-unit row above JavaScript's maximum safe integer. It does not bound the cumulative sum across rows.
+- getOwnerBudgetSurplusLedger executes SUM(amount_minor) across all Budget Surplus rows grouped by currency and bucket. The aggregate query has no explicit overflow handling, exact-text projection, or post-aggregate safe-integer assertion before the result is exposed as a JavaScript number.
+- getMerchantDashboard similarly uses SUM over fulfilled order total_minor values and returns the result as a number. The current EGP-only product writer limits individual product price to 100,000,000 major units and order rows are safe integers, but the aggregate still has no explicit cumulative bound or exact aggregation contract.
+- SQLite integer SUM can raise an integer-overflow error when its signed 64-bit accumulator is exceeded; below that limit, a driver/API number may still be outside JavaScript's exact integer range. The source review does not establish that either aggregate currently reaches those boundaries; this is a design and scale-safety gap, not evidence of corrupted existing totals.
+
+**Required read-model contract:** aggregate monetary totals using exact integer text/BigInt or a rigorously bounded strategy; validate the aggregate before serialization; never silently coerce an out-of-safe-range integer to Number. Keep totals grouped by the complete approved currency-definition tuple and bucket. Add tests for (a) many individually valid rows whose sum exceeds Number.MAX_SAFE_INTEGER, (b) SQLite signed-64-bit SUM overflow, (c) multiple currency/release contexts, and (d) deterministic failure/read-model behavior without partial financial mutation.
+
+**Scope:** static SQL/migration/API inspection only. No query, writer, migration, test, financial row, balance, UI, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
