@@ -162,3 +162,30 @@ The deeper existing P0-A documents contain additional source evidence that shoul
 - `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md` records the canonical proposed names `currency_definition_releases`, `currency_definitions`, `currency_definition_release_events`, and `currency_definition_release_id`. Older illustrative names are historical examples, not a second schema proposal. The persisted legacy-unknown enum name must be selected once before migration; no duplicate statuses.
 
 **Disposition:** this audit confirms architecture and UI/read-model contracts are already documented in the source branch; they remain design evidence, not implementation. Do not duplicate schema proposals or create a second temporary DTO contract. Freeze one canonical contract after source/legal release governance and owner review.
+
+
+## 4. Expanded TAHAWY source-family inventory — fulfillment writer and destination coverage
+
+The fulfillment writer and migrations 0063–0069, 0071–0072 were traced together. This section distinguishes a source accrual from a beneficiary destination or completed disposition.
+
+| Component | Immutable allocation / accrual source | Destination evidence found | Confirmed gap / boundary |
+|---|---|---|---|
+| Project share (50%) | `commission_allocations.project_share_tahawy` and held `commission_component_accruals(component_key='project')` | No project-beneficiary TAHAWY destination or project-share TAHAWY disposition writer was identified in the bounded migration and fulfillment trace. Owner project-share exception setting is a policy control, not proof of an allocation/payment destination. | Preserve the component accrual. Owner must define whether this is retained directly in the project ledger, assigned to a project account, or otherwise dispositioned; do not manufacture a destination. |
+| Referral tree (20%) | `commission_allocations.referral_tree_share_tahawy` and held component accrual | `referral_tree_rewards.amount_tahawy` exists; pure planner `buildReferralTreeTahawyPlan` computes merchant-only distribution and surplus/remainder | Production referral settlement writer was not shown invoking the TAHAWY planner or atomically writing its outputs. Minor-unit writer success does not prove TAHAWY destination conservation. |
+| Transaction referral (20%) | `commission_allocations.transaction_referral_share_tahawy` and held component accrual | Minor-unit `transaction_referral_rewards` and route-role evidence exist. No TAHAWY beneficiary amount/destination table or dedicated writer was identified. | Beneficiary cohort, terminal executor exclusion, route-less case, remainder/held destination, reversal pairing and aggregation eligibility require a product/owner contract. |
+| Association (10%) | `commission_allocations.association_share_tahawy` and held component accrual | `association_reward_tahawy` plus `budget_surplus_tahawy_entries` for the floor remainder; both have source identity and pool guards | Fulfillment/recovery does not yet prove exact downstream TAHAWY sum equality across reward rows + Association surplus + explicit held residual. |
+| Agency / other future commission family | No agency component key in the four-component allocation/accrual schema; the accrual table permits only project, referral_tree, transaction_referral and association | No agency TAHAWY destination or agency component writer identified in this bounded migration inventory | Do not imply agency is included in the 50/20/20/10 split. If agency is a future subsystem, it needs an explicit owner-approved allocation/rule version and source-family contract before implementation. |
+
+### Fulfillment writer invariant actually established
+
+The current fulfillment SQL checks that exactly four component-accrual rows exist and that each component row matches its corresponding immutable allocation TAHAWY amount. It separately verifies the minor-unit referral and Association conservation equations. The inspected guard does **not** establish exact TAHAWY destination equality for referral-tree, transaction-referral, or Association, nor a final project-share disposition. Four matching source accrual rows are source completeness, not downstream destination completeness.
+
+The Association remainder writer is conditional on the expected number of Association TAHAWY reward rows; when no eligible Association beneficiary exists, the parent component can remain held. This is not proof of a complete all-state Association projection equation. The same caution applies to any source family whose downstream writer has not been shown.
+
+### Required owner decisions, only where a destination is genuinely undefined
+
+1. **Project share TAHAWY:** confirm its authoritative retained destination/accounting representation and any future owner withdrawal or conversion boundary. Until confirmed, keep it as an immutable held source accrual with no inferred payout.
+2. **Transaction-referral TAHAWY:** confirm beneficiary eligibility and destination/remainder semantics before adding a table or writer. Existing minor-unit route rewards are not a sufficient proxy.
+3. **Agency:** confirm whether agency is in scope as a distinct commission component at all. Do not add a fifth component or reallocate existing weights by inference.
+
+**Disposition:** this is a source/schema/writer inventory only. No allocation, reward, reserve, surplus, entitlement, payout, reversal, policy, migration or runtime code was changed.
