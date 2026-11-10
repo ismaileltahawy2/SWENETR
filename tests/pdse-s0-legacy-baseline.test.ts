@@ -75,6 +75,18 @@ describe("PDSE S0 legacy contract-gate characterization", () => {
       .toBe(buildImpactPlan(manifest).evidence_hashes.impact_fingerprint);
   });
 
+  test("includes selected UI source files in sorted evidence hashes", () => {
+    const manifest = readFixture("legacy-ui-surface-unresolved");
+    manifest.scope.in_scope.push("src/routes/index.tsx");
+    const plan = buildImpactPlan(manifest);
+    expect(plan.surface_impacts.screens.map((screen: { id: string }) => screen.id))
+      .toContain("storefront");
+    const paths = plan.evidence_hashes.source_files.map((source: { path: string }) => source.path);
+    expect(paths).toContain("src/routes/index.tsx");
+    expect(paths).toEqual([...paths].sort());
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
   test("changes the impact fingerprint when an in-scope statement changes", () => {
     const manifest = readFixture("legacy-unrelated-draft-contract");
     const changedManifest = structuredClone(manifest);
