@@ -6852,3 +6852,5 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded owner decisions and future acceptance tests for cohort, role exclusions, apportionment, remainder, claimability and reversal.
 - [ ] Do not extend schema/claim enum or implement transaction-referral TAHAWY until policy and P0-A currency provenance are frozen.
 - **Evidence boundary:** static source/schema/test inspection only; no tests executed and no runtime/schema/API/ledger/financial state changed.
+
+- [x] Consolidated all four TAHAWY commission components into the P0-A implementation-readiness matrix, distinguishing source accrual, actual destination writer/readback, claim support and unresolved owner decisions.
