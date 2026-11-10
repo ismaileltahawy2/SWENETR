@@ -6095,3 +6095,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the distinction between reporting row integrity, provider authenticity, currency-definition provenance, and settlement authorization in `docs/FX_EVIDENCE_TRUST_BOUNDARY.md` and `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md`.
 - [ ] Keep valuation provenance-unverified and settlement disabled until an approved authenticated ingestion/evidence writer, currency-definition release binding, handler-side evidence admission, and isolated D1/Worker tests are in place.
 - Scope: static application/migration/doc audit and documentation only. No FX row, conversion, rate, provider config, secret, runtime handler, migration, currency registry, financial state, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
+
+
+### FX evidence-helper reachability and currency precision runtime audit — 2026-11-10
+
+- [x] Compared the isolated source/freshness/route-priority helper suites with the reporting handler, shared conversion writer, TAHAWY aggregation-choice handler, and Worker entrypoint.
+- [x] Confirmed the reviewed production paths do not call `selectFxConversionMethodFromEvidence` or `selectFxConversionMethodFromTrustedEvidence`; the allowlist/freshness tests therefore remain helper-level evidence, not end-to-end reporting admission coverage.
+- [x] Traced runtime precision resolution at reporting conversion, shared conversion persistence, and TAHAWY aggregation-choice claim. Each uses `getCurrencyMinorDigits`; none binds the resulting digits to an immutable currency-definition release identity.
+- [x] Recorded the required server-owned versioned source policy, authenticated snapshot/evidence join, approved freshness/valuation semantics, and immutable currency-release linkage before wiring helpers or changing writers.
+- [ ] Keep FX source/freshness eligibility and historical precision provenance explicitly unverified in production paths until the approved policy/evidence and registry-release contracts are implemented and covered by Worker/D1 endpoint tests.
+- Scope: static source/test inspection and documentation only. No runtime code, schema, tests, FX snapshot, conversion, TAHAWY claim, currency registry, provider config, financial state, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
