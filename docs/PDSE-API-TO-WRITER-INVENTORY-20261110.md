@@ -212,3 +212,40 @@ The same predicate must be applied both to the in-batch fulfillment guard and to
 ### Disposition
 
 This is a confirmed, narrowly scoped implementation gap, not a claim that the Association pool cap is absent. The cap and its SQLite tests exist; what is missing is the **production fulfillment/recovery equality readback** tying the entire TAHAWY pool to its final recorded destinations. No code, migration or ledger state was changed in this pass. The gap remains a blocker for declaring Association TAHAWY fulfillment projection fully reconciled. Do not enable TAHAWY Association payout or reversal on the strength of the existing cap tests alone.
+
+
+## 12. Association / Budget Surplus trigger-to-test crosswalk
+
+This pass cross-checked the latest Association-specific and Budget Surplus migrations against their focused SQLite tests. Counts below are named top-level tests in the inspected files, not a claim that this audit executed them.
+
+### Database controls with direct test evidence
+
+| Control | Migration / trigger evidence | Focused test evidence | Remaining limitation |
+|---|---|---|---|
+| Three fulfilled sales of exact verified canonical product | `0122` installs separate minor-unit and TAHAWY three-sale gates; `0158` independently restores fulfilled-order, allocation, currency, active membership, active product ownership, verified canonical identity, and seller-exclusion context | `association-tahawy-pool-guard.test.ts` tests pre-threshold rejection; `commission-reserve-terminal-states.test.ts` includes direct-insert eligibility bypass rejection | Does not establish hosted D1 concurrency or full fulfillment recovery |
+| Association minor-unit pool cap and reserve interaction | `0057`, `0101`, `0102` and related guards include rewards, reserves and Budget Surplus in the finite pool | `commission-reserve-terminal-states.test.ts` includes reward/reserve/surplus order permutations and overdraw rejection | These guards establish upper bounds, not a post-fulfillment exact destination equality check |
+| Association TAHAWY reward + remainder upper cap | `0078`, `0118`, `0159` | 24 named tests in `association-tahawy-pool-guard.test.ts`, including exact cap, large integers, floor remainder, mixed-length carry and over-cap cases | Upper cap allows under-allocation; production readback must establish equality |
+| Association seller exclusion and eligibility context | `0158` | Direct database-insert bypass, seller exclusion, product ownership and three-sale tests across the Association and terminal-state suites | Must retain the same checks in every future writer; do not rely on UI filtering |
+| TAHAWY component accrual and TAHAWY surplus anti-REPLACE | `0165` blocks `INSERT OR REPLACE` for existing allocation/component/idempotency identities | Association TAHAWY test explicitly sets `PRAGMA recursive_triggers=OFF` and verifies both same-ID and replacement-ID conflicts for both tables | This is anti-REPLACE protection, not a complete exact settlement/recovery assertion |
+| Association membership and canonical identity anti-REPLACE | `0167` blocks replacement of existing merchant membership and canonical identity/key | Association TAHAWY test verifies membership provenance unchanged and canonical identity cannot be replaced; also verifies the canonical product creation no-op path remains compatible | Reviewed UPDATE workflows still need their own authorization/provenance checks |
+| Referral Budget Surplus conservation | `0104` counts tree rewards, transaction rewards, referral reserves, existing referral surplus and new surplus against the referral allocation | `budget-surplus-ledger.test.ts` covers direct unearned allocation, currency/over-allocation, reserve interaction, double-consumption and minor-unit constraints | Does not establish owner withdrawal/transfer authority |
+| TAHAWY append-only facts | `0165` guards component accrual and TAHAWY surplus identity against REPLACE | Association suite includes both replacement paths with recursive triggers disabled | Other TAHAWY source families still require their own crosswalk |
+
+### Test inventory observed at this ref
+
+- `tests/association-tahawy-pool-guard.test.ts`: 24 named tests.
+- `tests/budget-surplus-ledger.test.ts`: 7 named tests.
+- `tests/commission-reserve-terminal-states.test.ts`: 69 named tests.
+- `tests/fulfillment-batch-recovery.test.ts`: generic recovery behavior, but not a production Association TAHAWY destination readback test.
+
+The test files create migrated in-memory SQLite databases and inspect trigger behavior. Their existence is test-source evidence. The CircleCI success recorded for commit `867ad340400c6619dffd356b1b110b10e88c7ad8` is the available CI evidence for that exact commit; this audit did not separately invoke Bun or reproduce the suite locally.
+
+### Consequence for implementation order
+
+1. Preserve the existing three-sale, seller-exclusion, canonical-identity, pool-cap, immutable-fact and anti-REPLACE guards.
+2. Specify one canonical exact-decimal reconciliation query/result contract for Association TAHAWY, including allocation scoping and explicit zero/held behavior.
+3. Apply the same predicate to fulfillment's in-batch guard and commit-then-throw recovery readback.
+4. Add production-path tests for equality, one-unit shortfall/overage, duplicate/missing/wrong-component rows and lost-ack recovery.
+5. Only after those controls and P0-A currency provenance are closed should the team reconsider any later settlement/reversal/payout contract. No such authority is implied by this crosswalk.
+
+No code, migration, database state, financial policy or payout control changed in this crosswalk.
