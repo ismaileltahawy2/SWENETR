@@ -201,3 +201,36 @@ A focused inspection of `getOwnerBudgetSurplusLedger` and `src/routes/developer.
 - The API returns the most recent 500 rows and aggregate counts; its current bounded projection is not an exhaustive accounting reconciliation interface.
 
 **Next control:** before treating the developer page as an authoritative project financial cockpit, pin authentication, owner binding, policy/audit reads and ledger reads to one first-primary session; add an explicit read model for source accruals and their downstream destinations with exact decimal-string reconciliation. Keep this read-only until the shared UI contract and P0-A are frozen.
+
+
+## 6. Direct order-sale and agency family boundary — focused source trace (2026-11-10)
+
+### Direct sale is the order-fulfillment source, not a separate commission component
+
+The inspected production path in `src/lib/api/commerce.functions.ts` creates one `commission_allocations` row for an accepted order, transitions that order to `fulfilled`, writes the four `commission_component_accruals` rows and creates the minor-unit referral/Association reserve and reward projections in the same fulfillment batch. The allocation is order-keyed and snapshots the existing four-part 50/20/20/10 rule. The bounded source trace found no separate `direct_sale` component key, direct-sale beneficiary ledger, or independent direct-sale commission writer. Therefore, "direct sale" is currently the ordinary merchant order/fulfillment origin of the shared commission allocation, not a fifth component and not a separately evidenced entitlement family.
+
+### Agency is not represented in the active commission model
+
+Migration `0064_fixed_commission_components_and_referral_ledgers.sql` defines the two referral minor-unit destination ledgers and the four-part allocation snapshot. The inspected component-accrual and TAHAWY allocation code recognizes only `project`, `referral_tree`, `transaction_referral`, and `association`. No agency component key, agency beneficiary ledger, or agency writer was found in the bounded source/migration/test trace. This does not prove that no agency concept exists elsewhere in the product; it establishes that agency is not an evidenced component of the current commission writer.
+
+### Fulfillment/recovery reconciliation boundary
+
+The fulfillment guard and its recovery readback verify:
+- exact four component-accrual row count and equality of each component source accrual to its allocation TAHAWY amount;
+- minor-unit referral reserve + tree rewards + transaction-referral rewards + referral Budget Surplus equals the aggregate referral share;
+- minor-unit Association rewards + Association reserve + Association Budget Surplus equals the Association pool.
+
+They do **not** prove TAHAWY destination equality for the four components. Association reward/remainder rows are written during fulfillment, but the final guard/readback only checks the TAHAWY source accrual row against the allocation; it does not reconcile Association TAHAWY rewards + Association TAHAWY surplus + explicit held residual to the Association TAHAWY allocation. Referral-tree TAHAWY remains a planner without production-writer integration; transaction-referral TAHAWY has no beneficiary destination; project share remains a held source accrual without an identified final destination.
+
+### Classification
+
+| Family | Current evidenced origin/writer | Financial classification |
+|---|---|---|
+| Direct order sale | Accepted order → fulfillment allocation | Existing order commission source; not a separate component |
+| Project | Four-component allocation + held project accrual | Source accrual only; no final destination/disposition writer established |
+| Referral tree | Dedicated minor-unit settlement writer; separate pure TAHAWY planner | Minor-unit destination exists; TAHAWY production destination unproven |
+| Transaction referral | Dedicated minor-unit settlement writer and route-role evidence | Minor-unit destination exists; TAHAWY beneficiary destination absent in bounded trace |
+| Association | Fulfillment minor-unit and TAHAWY reward/surplus writers | Minor-unit conservation guarded; TAHAWY exact downstream equality not established |
+| Agency | No active component/writer found in bounded trace | Future/undefined; do not add weight or fifth component by inference |
+
+**Next action:** keep the current four-component policy unchanged. Do not create a direct-sale fifth component or an agency component. First freeze the missing TAHAWY destination/held-residual contracts and P0-A currency provenance; then implement only the owner-approved reconciliation/readback work. No financial runtime code, schema, policy, entitlement or ledger changed in this audit.
