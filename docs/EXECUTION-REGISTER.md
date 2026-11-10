@@ -6895,3 +6895,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that guard coverage is not a compensating writer: no general end-to-end component/beneficiary/surplus/residual reversal executor is established by this evidence.
 - [ ] Keep general reversal disabled until owner policy defines triggers, full/partial treatment, component and beneficiary recovery, claimed-TAHAWY interaction, idempotency, concurrency and exact post-reversal conservation.
 - **Evidence boundary:** static source/migration/test/design-document inspection on the PR base; no tests executed and no runtime/schema/migration/test/financial state changed.
+
+
+## 2026-11-11 — Referral settlement commit-then-lost-ack recovery audit
+
+- [x] Traced the allocation-derived settlement idempotency key, deterministic child identities, first-primary caller session, batch rejection recovery readback and subsequent same-allocation replay.
+- [x] Confirmed the production readback checks the settlement header, complete expected minor-unit reclassification/reward/path/route-role/surplus row sets, audit event, reserve state and minor-unit conservation.
+- [x] Identified the test boundary: the explicit lost-ack fault-injection fixture has no beneficiaries and only a Budget Surplus destination; populated Tree path evidence is tested separately without lost-ack injection, and no populated Transaction Referral route-role lost-ack case was found.
+- [x] Kept minor-unit recovery distinct from TAHAWY source-to-destination reconciliation; successful referral settlement readback does not prove TAHAWY destination equality or claimability.
+- [ ] Add populated Tree-path and Transaction Referral route-role lost-ack tests, incomplete/corrupt readback cases and hosted first-primary D1 acceptance only after the relevant contracts are frozen and separately approved.
+- **Evidence boundary:** static source/test inspection only; no tests executed and no runtime/schema/migration/financial state changed. The pre-audit PR head `9dceb3f04cbfa69db3b1a44e12e949b202800b6d` had exact-head CircleCI success; the new documentation commit requires a fresh exact-head status check.
