@@ -165,3 +165,13 @@ Stop the affected slice if its source tuple cannot be proven, a registry release
 This document is a documentation-only dependency/acceptance artifact. It may be used to sequence future work packages and identify blocked versus planning-only tasks. It does not set `execution_authorized` or `write_operations` to true.
 
 No application source, migration, schema, test, product/order/financial row, registry release, balance, claim, payout, reserve, UI, deployment or merge was changed by this readiness contract.
+
+
+## 8. Official source-use review update — 2026-11-10
+
+The public-source check now distinguishes three separate propositions:
+1. SIX is the ISO 4217 Maintenance Agency and publishes List One online free of charge.
+2. SIX's general website terms restrict reuse/commercial use of website content, but do not expressly resolve the scope of the downloadable List One XML.
+3. ISO permits free-of-charge use of ISO currency-code facts, but that statement is not an unambiguous blanket licence for the complete SIX XML or a derived full-table redistribution.
+
+The detailed source references and conservative interpretation are recorded in `CURRENCY-PRECISION-MIGRATION-CONTRACT.md` and summarized in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. The candidate XML remains a private internal parser/schema fixture. P0-A1 remains open; no legal opinion or release permission is inferred from public availability.
