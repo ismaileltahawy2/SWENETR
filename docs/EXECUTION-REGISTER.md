@@ -6607,3 +6607,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Added a regression scenario covering blocked, superseded, rejected, dependent, and independent packages.
 - [ ] Obtain exact-head CI verification; no local Bun suite execution is claimed.
 - **Boundary:** PDSE analyzer and its tests only. No executor, branch automation, finance/commerce runtime, migration, ledger, payout, reserve release, UI, merge or deployment changed.
+
+
+## 2026-11-10 — transitive blocked-package regression coverage
+
+- [x] Confirmed the analyzer already computes transitive blocked-package dependency closure; no runtime correction was required.
+- [x] Extended the blocked-package regression scenario to include a second-level dependent and asserted both dependency levels receive `blocked_by_package_dependency`.
+- [x] Extended the human-gate assertion to require the complete blocked chain to be reported while an independent package remains `planning_only`.
+- [ ] Await exact-head CircleCI for commit `65b7d2eb646cae03a9267bc5a0bd6dbc9caea55d`; test is authored, not yet verified at this entry.
+- **Boundary:** test-only change. No analyzer behavior, execution authority, branch automation, finance, UI, migrations, payout, reserve release, merge or deployment changed.

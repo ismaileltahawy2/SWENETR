@@ -59,3 +59,8 @@ The future executor must not derive authority from a package's `state`, a manife
 Static review of `scripts/pdse-impact-analyzer.mjs`, `schemas/change-manifest.schema.json` and `tests/pdse-impact-analyzer.test.ts`. This audit does not claim an exploit or current execution path. It identifies a semantic contract gap to close before any executor exists.
 
 Documentation only. No analyzer, schema, test source, manifest, automation, branch creation, agent dispatch, runtime, financial state, UI, payout, reserve release, merge or deployment changed. `execution_authorized` and `write_operations` remain false.
+
+
+## Regression coverage extension — 2026-11-10
+
+The analyzer's blocked-package closure already propagates from explicitly blocked/superseded/rejected packages through dependent packages until the chain reaches a fixed point. The prior regression covered only one dependent level. The test now includes a second-level dependent and verifies that the human gate lists the complete chain, while an independent package remains planning-only. This is test coverage expansion, not a runtime behavior change. Exact-head CI for `65b7d2eb646cae03a9267bc5a0bd6dbc9caea55d` was pending when this note was prepared.
