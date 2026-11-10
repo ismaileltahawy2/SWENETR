@@ -212,3 +212,20 @@ Commits:
 - Regression tests: f683125b243dc409284826fa54ac1e6027fb4f52.
 
 **Verification:** changes are committed to the PDSE branch. Test execution and exact-head CI are pending; no passing result is claimed. The change affects only the read-only planning analyzer and tests. It does not authorize branch automation, financial writes, migrations, settlement, payout, merge, or deployment.
+
+## 2026-11-10 — explicit work-package contract enforcement
+
+A second fail-closed review found that contract gating applied to generated workstreams but explicit work packages were still labeled planning_only even when their domain mapped to a blocked implementation workstream.
+
+Correction:
+- Explicit work packages now inherit contract blocking from their domain-to-workstream mapping.
+- UI implementation packages remain blocked until the UI/design/API contract gate is frozen.
+- Documentation and other non-implementation packages can remain planning_only while implementation packages are blocked.
+- The overall scheduling status now distinguishes blocked_unfrozen_contracts from unresolved change dependencies and terminal approval.
+- Regression coverage asserts that a UI implementation package is blocked while a documentation package remains planning-only.
+
+Commits:
+- Analyzer: fdfc82b0d4af46ccc83892eee612b2418664ff94.
+- Regression test: cd453d6b8d5e616c2fa31fc5c019d1ca04bd720b.
+
+**Verification:** the preceding PDSE documentation head had a successful CircleCI check. The latest analyzer/test commits have been pushed, but their exact-head CI status has not yet appeared; this new behavior is not yet claimed as tested.
