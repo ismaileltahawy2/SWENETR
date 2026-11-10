@@ -6188,3 +6188,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Documented the remaining boundary: a prospective price-edit workflow is not currently established; product current-price metadata must not be used to reconstruct historical order precision.
 - [ ] When a reviewed product edit workflow is designed, bind the product's current price to an approved registry release and copy that exact tuple to new orders only; preserve existing order snapshots.
 - Scope: static source/migration/UI inspection and documentation only. No product price/currency writer, migration, trigger, test, product/order row, or financial behavior changed; no tests run.
+
+
+### Currency registry design-document terminology reconciliation — 2026-11-10
+
+- [x] Corrected a contradictory superseded-field sentence in CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md: the obsolete draft vocabulary is `currency_definition_version`, not the canonical `currency_definition_release_id`.
+- [x] Clarified that the later registry-plan table names (`currency_definition_releases`, `currency_definitions`, `currency_definition_release_events`) supersede earlier illustrative table names in the migration contract; no parallel table families are proposed.
+- [x] Recorded the unresolved persisted/API enum naming choice between `legacy_unknown` and `legacy_unverified`; both currently describe unproven historical precision provenance and must be normalized before migration authoring.
+- [ ] Resolve the legacy provenance enum label and artifact-metadata table normalization during final schema review; no schema choice or migration authorized by this audit.
+- Scope: documentation consistency correction only. No schema/runtime/test/financial state change.
