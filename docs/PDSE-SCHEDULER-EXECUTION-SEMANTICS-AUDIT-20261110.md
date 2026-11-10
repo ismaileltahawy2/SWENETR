@@ -72,14 +72,14 @@ The analyzer's blocked-package closure already propagates from explicitly blocke
 The analyzer already emitted human gates for unapproved changes, R3/R4 risk, and sensitive actions. However, those gates did not affect `scheduling_status`, workstream `execution_status`, or work-package `execution_status`. A consumer that relied on item status rather than reading every human gate could misinterpret `planning_only` as eligible for downstream scheduling.
 
 ### Correction
-The planner now applies an explicit authorization block to all workstreams and work packages, with this priority after unresolved change dependencies:
-
-1. `blocked_until_owner_approval`
-2. `blocked_until_explicit_risk_authorization_and_independent_review` for R3/R4
-3. `blocked_until_sensitive_action_authorization` when sensitive actions are declared
-4. Contract and package-state blockers
+The planner now applies an explicit authorization block to all workstreams and work packages, with explicit precedence: unresolved change dependencies first; then declared terminal/blocked package state and transitive package blockers; then authorization blockers (`blocked_until_owner_approval`, `blocked_until_explicit_risk_authorization_and_independent_review` for R3/R4, or `blocked_until_sensitive_action_authorization`); then contract blockers. This preserves the most specific package-level reason while still failing closed globally.
 
 The same block is reflected in overall `scheduling_status`. The existing hard-coded `execution_authorized=false` and `write_operations=false` remain unchanged. Owner approval alone never clears R3/R4 or sensitive-action gates. This remains an advisory dry-run; no mechanism to grant these authorizations or execute tasks has been added.
 
 ### Evidence status
 Regression tests were added for proposed approval, R3 risk, and sensitive actions. The tests are authored but require exact-head CI and a full Bun suite run before being called verified.
+
+
+### Status precedence refinement
+
+A follow-up review preserved explicit package-level blockers ahead of global authorization gates: unresolved change dependencies take precedence, followed by the package's own blocked/terminal state and transitive dependency blockers, then owner/risk/sensitive authorization gates, and finally contract freeze. This avoids masking a package's terminal state with a generic authorization reason. Commit: `2c90e9dfb79222ae4bbbc43c5fdee0b988147075`.
