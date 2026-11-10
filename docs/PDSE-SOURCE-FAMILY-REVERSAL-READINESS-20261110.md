@@ -85,3 +85,9 @@ A separate owner-approved rule specifies the destination for an approved reducti
 This closes the destination-choice policy question only. The technical schema, source-specific writer, authenticated authorization enforcement, exact replay/readback, direct-SQL protection, and hosted D1 concurrency proof remain open. Existing source-family blockers remain unchanged.
 
 **Required correction to sequencing:** do not ask the owner to re-decide requester/approver/executor/auditor roles or referral reserve reduction destination. Implement only after technical contracts and independent review; any distinct later disposition still requires separate authority.
+
+## 8. Pure validator regression review — 2026-11-10
+
+A test/source expectation mismatch was found in `tests/partial-ledger-reversal.test.ts`: when prior reversals equal the original amount and a new positive candidate is supplied, the validator correctly rejects the candidate at the cumulative-cap check with `Cumulative reversals cannot exceed the original earning`. The test incorrectly expected the earlier-history error `already exceed`, which applies only when the prior history itself is already over the original amount.
+
+The assertion was corrected to expect the cumulative-cap error. No validator behavior or financial writer changed. This is a test correction; exact-head CI remains the verification gate. The validator still does not authenticate currency release membership, resolve authoritative source rows, authorize an actor, or persist compensation.
