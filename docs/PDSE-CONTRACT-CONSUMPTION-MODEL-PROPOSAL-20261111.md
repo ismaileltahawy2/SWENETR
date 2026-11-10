@@ -131,3 +131,15 @@ The current suite does **not** exercise contract consumer bindings, exact target
 The current workstream registry maps domains to `GOV`, `ARC`, `FIN`, `BE`, `DB`, `API`, `DSN`, `UI`, `UX`, `SEC`, `QA`, `EXT`, `DOC`, and `REL`. A future binding schema should validate target identifiers against these canonical mappings (and package IDs against the current manifest), rather than accepting arbitrary strings.
 
 This cross-check is source inspection only. The 35 declarations were not executed by this review; no tests or runtime code were changed.
+
+
+## Concrete false-positive/false-negative proof from the current PDSE manifest
+
+The only tracked change manifest at the inspected tree is `SWN-20261110-PDSE-001`. Its `contracts[]` contains exactly one record: `PDSE-CHANGE-MANIFEST@1.0.0`, currently `draft`. The manifest's domains include finance, commerce backend, data schema, API contracts, design system, UI, UX, security, testing, documentation, and release; its four explicit packages are GOV, DOC, ARC, and QA.
+
+The current analyzer does not inspect what `PDSE-CHANGE-MANIFEST` governs. It treats every non-frozen contract record as globally unresolved and blocks whichever of DB, BE, UI, and EXT appear in the workstream graph. This creates a concrete mismatch:
+
+- While `PDSE-CHANGE-MANIFEST` is draft, DB/BE/UI/EXT can be blocked despite the contract's identity describing the change-manifest format rather than those consumer-specific functional contracts.
+- If that same record were changed to frozen, the current global check would stop blocking DB/BE/EXT (and UI only remains separately blocked if the UI surface contract is unresolved), even though no DB, backend, or integration contract has been shown to exist or to be satisfied.
+
+This is stronger than a hypothetical missing-binding concern: the current manifest's actual contract identity and the analyzer's fixed global blocked set have different scopes. The record must not be frozen merely to clear the gate. The safe resolution is explicit consumer binding and a separately versioned contract for each real prerequisite, or an evidence-backed `none_required` policy for a bounded package. No such policy has been adopted here.
