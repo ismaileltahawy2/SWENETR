@@ -179,7 +179,7 @@ For one immutable allocation component, define:
 - `F`: the exact, confirmed fractional/floor remainder already persisted to its approved Association-scoped destination, if any.
 - `H`: the explicitly represented held/unassigned residual that remains attributable to this Association component and is not already represented by `A` or `F`.
 
-The required invariant is `A + F + H = P`, using exact decimal/integer arithmetic and the source's immutable scale. All terms must be non-negative and source/allocation scoped. The parent component accrual is the source control total, not another additive destination; never count `P` again inside `A + F + H`. The existing TAHAWY surplus ledger is not automatically the correct destination for every residual: its row must have a supported reason, component identity, currency context and idempotency evidence. If the current schema cannot represent `H) without inventing a new financial meaning, keep fulfillment recovery unverified and leave the source held; do not silently manufacture a surplus row.
+The required invariant is `A + F + H = P`, using exact decimal/integer arithmetic and the source's immutable scale. All terms must be non-negative and source/allocation scoped. The parent component accrual is the source control total, not another additive destination; never count `P` again inside `A + F + H`. The existing TAHAWY surplus ledger is not automatically the correct destination for every residual: its row must have a supported reason, component identity, currency context and idempotency evidence. If the current schema cannot represent `H` without inventing a new financial meaning, keep fulfillment recovery unverified and leave the source held; do not silently manufacture a surplus row.
 
 The minor-unit Association equation remains separate. Link the two projections by immutable allocation/order/beneficiary identity, not by assuming numeric equivalence or an implicit FX conversion.
 
@@ -197,7 +197,7 @@ A successful first attempt and a recovered lost-acknowledgement attempt must rea
 | Partial beneficiary insert / mid-batch failure | Atomic rollback leaves no partial projection; if acknowledgement is ambiguous, readback must prove the complete equation before success. |
 | Duplicate retry, same idempotency key and same payload | Return/reconcile the original exact result; no duplicate reward or remainder rows. |
 | Same idempotency key, changed payload | Reject as conflict; do not mutate prior beneficiary rows or the source snapshot. |
-| Commit followed by lost acknowledgement | Recovery reconstructs the exact same `A`, `F), `H) and beneficiary set; a second execution does not add value. |
+| Commit followed by lost acknowledgement | Recovery reconstructs the exact same `A`, `F`, `H` and beneficiary set; a second execution does not add value. |
 | Aggregate above source component | Reject before terminal success; the database upper cap remains defense-in-depth, not the sole readback invariant. |
 | Aggregate below source component with no explicit residual | Treat as incomplete/unverified, not as successful conservation. |
 
