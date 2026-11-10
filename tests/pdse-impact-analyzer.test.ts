@@ -1,0 +1,77 @@
+import { describe, expect, test } from "bun:test";
+import { buildImpactPlan, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+
+const baseManifest = {
+  change_id: "SWN-20261110-UI-LABEL",
+  title: "Update non-sensitive storefront label",
+  source: { kind: "owner_request", reference: "owner-approved sample" },
+  approval: { status: "owner_approved", approved_by: "project-owner", approved_at: "2026-11-10T17:00:00Z" },
+  created_at: "2026-11-10T17:00:00Z",
+  scope: { in_scope: ["storefront label"], out_of_scope: ["pricing", "commission", "order behavior"] },
+  domains: ["ui", "ux_journeys", "documentation"],
+  risk_tier: "R1",
+  dependencies: [],
+  acceptance: ["Existing commercial behavior is unchanged", "RTL and LTR states remain correct"],
+  sensitive_actions: [],
+};
+
+describe("PDSE read-only impact analyzer", () => {
+  test("accepts a well-formed owner-approved manifest", () => {
+    expect(validateChangeManifest(baseManifest)).toEqual([]);
+  });
+
+  test("rejects missing required fields and unsupported domains", () => {
+    const invalid = { ...baseManifest, change_id: "bad", domains: ["ui", "unknown"] };
+    const errors = validateChangeManifest(invalid);
+    expect(errors.some((error) => error.includes("change_id"))).toBe(true);
+    expect(errors.some((error) => error.includes("Unsupported domain"))).toBe(true);
+  });
+
+  test("builds deterministic batches and allows UI, UX and docs to proceed after their contracts", () => {
+    const first = buildImpactPlan(baseManifest);
+    const second = buildImpactPlan(baseManifest);
+    expect(first).toEqual(second);
+    expect(first.mode).toBe("read-only-dry-run");
+    expect(first.execution_authorized).toBe(false);
+    expect(first.write_operations).toBe(false);
+    expect(first.parallel_batches[0].workstreams.map((item) => item.id)).toEqual(["GOV"]);
+    expect(first.parallel_batches.some((batch) => batch.parallel)).toBe(true);
+    expect(first.parallel_batches.at(-1).workstreams.map((item) => item.id)).toEqual(["INT"]);
+  });
+
+  test("forces finance, data and backend tasks behind the finance contract", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance", "data_schema", "commerce_backend"],
+      risk_tier: "R3",
+      sensitive_actions: ["ledger_or_reversal"],
+    });
+    const positions = new Map();
+    for (const batch of plan.parallel_batches) {
+      for (const workstream of batch.workstreams) positions.set(workstream.id, batch.batch);
+    }
+    expect(positions.get("ARC")).toBeLessThan(positions.get("FIN"));
+    expect(positions.get("FIN")).toBeLessThan(positions.get("DB"));
+    expect(positions.get("DB")).toBeLessThan(positions.get("BE"));
+    expect(plan.human_gates.length).toBeGreaterThan(0);
+    expect(plan.execution_authorized).toBe(false);
+  });
+
+  test("rejects dependency cycles rather than scheduling blocked tasks", () => {
+    const cyclic = new Map([
+      ["A", { id: "A", dependencies: ["B"] }],
+      ["B", { id: "B", dependencies: ["A"] }],
+    ]);
+    expect(() => topologicalLayers(cyclic)).toThrow(/Dependency cycle/);
+  });
+
+  test("sends sensitive actions to explicit human gates", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R3",
+      sensitive_actions: ["settlement_or_payout", "reserve_release"],
+    });
+    expect(plan.human_gates.join(" ")).toContain("separate owner authorization");
+  });
+});
