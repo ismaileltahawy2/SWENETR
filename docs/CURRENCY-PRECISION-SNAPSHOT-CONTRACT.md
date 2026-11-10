@@ -491,7 +491,7 @@ The earlier sentence naming `EGP / 2 / egp-v1` as the initial server definition 
 
 Accordingly, implementation ordering is corrected to: close source-artifact/legal evidence; prepare the immutable registry proposal and canonical release-ID lifecycle; obtain explicit owner approval/activation; only then implement the coordinated product-current-tuple → immutable order → allocation → descendants/read-model migration. Until those gates pass, do not assign `egp-v1` or any new release ID to product/order/financial rows, and do not replace the current EGP-only behavior with an unprovisioned registry lookup.
 
-This addendum also confirms that persisted field vocabulary is `currency_minor_digits` plus `currency_definition_release_id`; earlier `currency_definition_release_id` names in this document are superseded draft terminology and must be normalized before any migration.
+This addendum also confirms that persisted field vocabulary is `currency_minor_digits` plus `currency_definition_release_id`; earlier `currency_definition_version` references in this document are superseded draft terminology and must be normalized before any migration.
 
 
 ## Canonical field-name reconciliation — 2026-11-09
