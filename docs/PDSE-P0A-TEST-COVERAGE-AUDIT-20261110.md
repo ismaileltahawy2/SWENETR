@@ -87,3 +87,25 @@ The inspected tests do not currently establish these P0-A properties:
 Do not add source-contract tests that merely assert a proposed field name before the canonical schema and migration contract are frozen. Once the contract is frozen, prefer tests against production predicates/writers and migrated SQLite over fragile string-only assertions. Keep static source-contract tests only for boundaries that cannot be exercised without the Worker runtime.
 
 No local test run, hosted D1 test, migration, runtime code, schema, financial state, registry release, backfill, UI, payout, reserve release, merge or deployment is performed or authorized by this audit.
+
+
+## 6. Focused TAHAWY downstream-projection test gap (2026-11-10)
+
+The current named test suites were rechecked against the production writer boundaries:
+
+- `association-tahawy-pool-guard.test.ts` exercises migrated SQLite guards for Association eligibility, aggregate upper caps, exact decimal arithmetic, surplus remainder caps, immutability and paired-reversal gates. It does not invoke the production fulfillment/recovery path and does not prove the all-state destination equation.
+- `referral-settlement-tahawy.test.ts` exercises the pure TAHAWY planner. The production minor-unit referral settlement tests do not prove that the planner's TAHAWY rewards and remainder are atomically persisted or read back.
+- `fulfillment-batch-recovery.test.ts` covers five recovery scenarios through the generic recovery helper, with supplied/mock readback outcomes. It does not query the production TAHAWY reward and surplus ledgers.
+- `tahawy-aggregation-book.test.ts` and `tahawy-claim-source-context.integration.test.ts` exercise claim-source guards and compensation rules for supported source families. They do not close the missing transaction-referral source family or project-share destination.
+- `owner-policy-settings.test.ts` proves policy-setting/audit guards, not project-share accrual disposition or owner-ledger same-session reads.
+
+### Required production-path test set after contracts are frozen
+
+1. Fulfillment exact readback for each of the four component source accruals and every defined destination, using allocation-scoped decimal-string arithmetic.
+2. Association: rewards + Association surplus + explicit held residual equals the allocation Association TAHAWY share in every state; include no-beneficiary, floor remainder, one-unit short/over, duplicate/wrong allocation and commit-then-throw recovery.
+3. Referral tree: invoke the approved planner from the production writer; atomically persist beneficiary rewards and remainder/held disposition; verify exact equality, idempotent replay, rollback and lost-ack recovery.
+4. Transaction referral: only after beneficiary/destination/remainder/reversal/aggregation contract approval, test the writer and exact source-to-destination equation.
+5. Project share: once its retained destination contract is approved, test source-to-project-ledger projection and owner readback; do not treat the policy toggle as a financial destination.
+6. Owner read surface: test that identity, owner binding, policy/audit and ledger projection use one first-primary session, and test allocation-level pagination/reconciliation rather than relying on a 500-row sample.
+
+**Disposition:** these are test coverage gaps established by source/test inspection. No test suite was executed locally in this turn; no hosted D1 run is claimed. No code, migration, ledger, UI or financial state was changed.
