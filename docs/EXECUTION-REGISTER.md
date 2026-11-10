@@ -6776,3 +6776,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Added production-path test requirements for exact four-component source/destination reconciliation, decimal-string arithmetic, retries, rollback, and owner first-primary read consistency.
 - [ ] Keep production-path financial tests blocked until the relevant source/destination contracts are approved and frozen.
 - **Evidence boundary:** static source and test inspection only; no local tests or hosted D1 execution claimed.
+
+
+## 2026-11-10 — Direct order-sale and agency commission boundary
+
+- [x] Traced the accepted-order fulfillment path to its order-linked commission allocation and four held TAHAWY component accruals.
+- [x] Confirmed the inspected model has no separate direct-sale component or direct-sale beneficiary writer.
+- [x] Confirmed the active component keys remain project, referral_tree, transaction_referral and association; no agency component/destination writer was found in the bounded trace.
+- [x] Cross-checked fulfillment/recovery readback: all four TAHAWY source accruals and minor-unit referral/Association equations are checked, but TAHAWY downstream destination equations are not.
+- [ ] Keep direct-sale fifth-component and agency allocation work out of scope unless the owner explicitly approves a distinct source-family contract.
+- [ ] Resolve the existing TAHAWY destination/held-residual contracts and P0-A provenance before implementation.
+- **Evidence boundary:** static source, migration and test inventory only; no runtime code, schema, policy, financial state or test execution changed.
