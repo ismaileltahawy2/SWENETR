@@ -168,3 +168,47 @@ This pass did not prove absence of external provider callbacks, platform-generat
 - **Authority:** `execution_authorized=false`; `write_operations=false`. No financial policy, ledger, reserve, payout, reversal, migration or production data was changed.
 
 Next investigation should not repeat the API endpoint list. It should reconcile every financial table and trigger against the actual writer call sites and focused tests, then close the Association TAHAWY exact-equality readback gap and the P0-A currency-provenance dependency. No implementation is unblocked by this inventory.
+
+
+## 11. Association TAHAWY pool: migration, tests and fulfillment readback reconciliation
+
+**Inspected refs:** `migrations/0069`, `0076`, `0078`, `0118`, `0157`, `0159`; `tests/association-tahawy-pool-guard.test.ts`; `tests/fulfillment-batch-recovery.test.ts`; and `src/lib/api/commerce.functions.ts` fulfillment path.
+
+### What is already protected and tested
+
+- Migration 0069 creates the immutable Association TAHAWY reward ledger, ties each row to the allocation/order/currency/rule snapshot, enforces verified same-canonical-product eligibility and blocks payout states.
+- Migrations 0076 and 0078 bind rewards to fulfilled orders and cap the sum of individual reward rows against the immutable allocation pool using arbitrary-precision decimal-string arithmetic; they deliberately avoid SQLite signed-64-bit arithmetic.
+- Migration 0118 extends the aggregate cap to include Association-component TAHAWY Budget Surplus remainder rows, so beneficiary awards plus that remainder cannot exceed the source pool.
+- Migration 0157 blocks a first transition to TAHAWY Association `reversed` until paired minor-unit and TAHAWY compensation controls exist.
+- Migration 0159 corrects digit lookup for shorter operands during carry propagation. Its comments explicitly address SQLite's negative `substr()` indexing behavior.
+- The focused SQLite test file contains 23 named tests, including: exact-pool equality; aggregate over-cap rejection; values beyond JavaScript safe integers; equal floor shares plus the confirmed remainder; mixed-length operands with and without carry; mixed-length reward plus exact surplus remainder; one-unit-over-cap surplus rejection; payout-state blocking; immutable facts; and paired-reversal blocking. This is meaningful migration-level coverage, not proof of hosted D1 multi-isolate behavior.
+- The generic fulfillment recovery tests exercise commit-then-throw recovery, pending referral settlement, incomplete readback, unavailable primary readback, and zero-referral behavior. They use a mocked evidence object and do not exercise the full production Association TAHAWY ledger query.
+
+### Remaining production readback gap
+
+The live `updateOrderStatus` fulfillment guard and recovery readback currently verify:
+1. the fulfilled order and exact allocation/commission event;
+2. the four component-accrual rows, including the Association accrual matching `commission_allocations.association_share_tahawy`;
+3. minor-unit referral conservation; and
+4. minor-unit Association conservation across Association rewards, Association reserve and minor-unit Budget Surplus.
+
+They do **not** currently calculate and assert the exact TAHAWY Association projection equation across `association_reward_tahawy` and `budget_surplus_tahawy_entries`. The existence of the Association component-accrual row proves the immutable source amount was recorded, but it does not prove that the downstream beneficiary awards and the confirmed remainder reconcile exactly to that source amount.
+
+The required source-scoped equation remains:
+
+`SUM(association_reward_tahawy.amount_tahawy) + SUM(budget_surplus_tahawy_entries.amount_tahawy WHERE component_key='association') + explicit_held_residual = commission_allocations.association_share_tahawy`
+
+All terms must be read from the same allocation on the first-primary session and compared as canonical arbitrary-precision decimal strings (or with a proven exact decimal comparator). Do not use SQLite `SUM()`/REAL or JavaScript `Number` for TAHAWY. Do not synthesize a held residual: it must be a persisted, explicitly identified state with a defined reason and immutable lineage, or the expected residual must be zero.
+
+The same predicate must be applied both to the in-batch fulfillment guard and to the post-error recovery readback, so a lost acknowledgement cannot turn a partial TAHAWY projection into confirmed fulfillment. Tests should exercise:
+- exact equality across multiple beneficiary rows plus remainder;
+- a one-unit shortfall and a one-unit overage;
+- zero eligible beneficiaries and full held/remainder routing;
+- ambiguous/identity-review paths, without silently forcing a destination;
+- carry across mixed-length decimal operands and values beyond 64-bit;
+- a missing, duplicate, wrong-allocation or wrong-component row;
+- commit-then-throw recovery where the minor-unit equations pass but the TAHAWY equation fails.
+
+### Disposition
+
+This is a confirmed, narrowly scoped implementation gap, not a claim that the Association pool cap is absent. The cap and its SQLite tests exist; what is missing is the **production fulfillment/recovery equality readback** tying the entire TAHAWY pool to its final recorded destinations. No code, migration or ledger state was changed in this pass. The gap remains a blocker for declaring Association TAHAWY fulfillment projection fully reconciled. Do not enable TAHAWY Association payout or reversal on the strength of the existing cap tests alone.
