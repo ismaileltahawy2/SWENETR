@@ -5814,3 +5814,12 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - Gold-reference and TAHAWY FX modules inspected here are pure arithmetic helpers with caller-supplied precision/rate inputs. The gold helper's non-empty source strings do not authenticate quote origin; the exact TAHAWY helper returns a fractional remainder that must be durably carried. No active server caller was established in the inspected `commerce.functions.ts` import/path; repository-wide caller enumeration remains open.
 - Added the bounded evidence and next-step gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Scope: static source inspection and documentation only. No tests run, no runtime/schema/migration/financial behavior changed, no registry activation, settlement, payout, reserve release, deployment, or merge.
+
+
+## Append-only financial ledger REPLACE-test matrix audit — 2026-11-10
+
+- Cross-checked migrations 0161–0168 against their focused SQLite test files. The migration tail defines 36 `BEFORE INSERT` no-replace guards across referral path/route evidence, referral settlement/reclassification, commission allocation/reserve/reward ledgers, TAHAWY accrual/surplus/aggregation books, stockout evidence, Association eligibility evidence, FX/gold conversion records, and owner-policy audit records.
+- Static test-source scan found an explicit `INSERT OR REPLACE INTO` attempt for each of the 36 guarded tables across the focused test files. This closes the test-presence inventory for the migration tail; it is not a claim that the tests were independently run locally in this checkpoint.
+- The guards address SQLite `REPLACE` conflict resolution when recursive delete triggers are disabled. They complement, rather than replace, each ledger's update/delete immutability, uniqueness, state-transition, and conservation rules.
+- Exact current PR head before this documentation-only checkpoint: `be04b6003e6304a18ef425cf8237db4078515dfa`; CircleCI status was **pending** when last queried. Recheck the resulting exact head before calling it CI-verified.
+- Scope: migration/test-source audit and documentation only. No migration, schema, runtime, financial state, payout, reserve release, deployment, or merge changed.
