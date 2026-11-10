@@ -70,6 +70,9 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.contract_gate.blocked_implementation_workstreams).toContain("UI");
     expect(plan.contract_gate.implementation_authorized).toBe(false);
     expect(plan.human_gates.some((gate) => gate.includes("Contracts must be frozen"))).toBe(true);
+    const uiWorkstream = plan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "UI");
+    expect(uiWorkstream.execution_status).toBe("blocked_until_contract_freeze");
     expect(plan.parallel_batches.at(-1).workstreams.map((workstream) => workstream.id)).toEqual(["INT"]);
   });
 
@@ -92,6 +95,9 @@ describe("PDSE read-only impact analyzer", () => {
       { contract_id: "ORDER-API", version: "1.0.0", state: "draft" },
     ]);
     expect(draft.contract_gate.blocked_implementation_workstreams).toEqual(["DB", "BE", "UI"]);
+    const draftUi = draft.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "UI");
+    expect(draftUi.execution_status).toBe("blocked_until_contract_freeze");
 
     const frozen = buildImpactPlan({
       ...baseManifest,
@@ -101,6 +107,9 @@ describe("PDSE read-only impact analyzer", () => {
     expect(frozen.contract_gate.status).toBe("frozen");
     expect(frozen.contract_gate.blocked_implementation_workstreams).toEqual([]);
     expect(frozen.contract_gate.implementation_authorized).toBe(false);
+    const frozenUi = frozen.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "UI");
+    expect(frozenUi.execution_status).toBe("planning_only");
     expect(frozen.execution_authorized).toBe(false);
   });
 
