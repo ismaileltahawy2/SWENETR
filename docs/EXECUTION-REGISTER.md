@@ -6874,3 +6874,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Classified as a read-model precision/completeness gap; no evidence of persisted ledger corruption.
 - [ ] Define exact aggregate serialization, explicit completeness/pagination, TAHAWY decimal-string totals, consistent snapshot semantics and overflow tests before using this view for reconciliation.
 - **Evidence boundary:** static inspection only; no tests or runtime changes.
+
+
+## 2026-11-11 — Allocation-scoped financial reconciliation contract
+
+- [x] Consolidated the four commission components into one allocation/component-scoped conservation model with explicit beneficiary, approved surplus, held residual and unresolved classifications.
+- [x] Defined the complete reconciliation identity: allocation, component, source currency precision/release provenance and immutable rule version.
+- [x] Specified exact minor-unit and TAHAWY arithmetic, mutually exclusive dispositions, complete readback, stable pagination, snapshot consistency and typed fail-closed behavior.
+- [x] Added owner control-plane first-primary session and exactly-one-row conditional-update requirements without treating policy metadata as money movement.
+- [x] Preserved unresolved Project, Referral Tree, Transaction Referral and Association policy/writer gates; no recipient entitlement or payout behavior inferred.
+- [ ] Keep implementation blocked until P0-A provenance, shared destination/residual identity, owner policy decisions and UI/API contracts are separately frozen and approved.
+- **Evidence boundary:** design/documentation only, synthesized from existing static audits; no runtime, schema, migration, test, UI, ledger, financial state, reserve, payout, registry activation, merge or deployment changed. No tests executed.
