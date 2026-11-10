@@ -404,3 +404,16 @@ Focused inspection of `getOwnerBudgetSurplusLedger` and its developer-page consu
 - The 500-row limit and grouped counts make this a bounded owner review surface, not an exhaustive reconciliation export.
 
 **Required control before expanding the owner financial cockpit:** use one first-primary session for identity and all owner-scoped reads; provide a separately designed read model that exposes source accruals, destination projections, held residuals and exact allocation-level reconciliation. Keep the surface read-only until P0-A and the shared UI surface contract are frozen.
+
+
+## 19. Direct order fulfillment versus separate direct-sale / agency writers
+
+A focused trace of `src/lib/api/commerce.functions.ts`, `src/lib/commerce/commission-allocation.ts`, `src/lib/commerce/commission-tahawy.ts`, `migrations/0064_fixed_commission_components_and_referral_ledgers.sql`, and `migrations/0091_tahawy_component_accrual_settlement_fail_closed.sql` establishes:
+
+- The direct merchant sale path is the accepted-order fulfillment handler. It creates an order-linked commission allocation and the four held TAHAWY component accruals; it is not a separate `direct_sale` component or beneficiary payout writer in the inspected model.
+- The only active component keys evidenced in the allocation/accrual path are `project`, `referral_tree`, `transaction_referral`, and `association`.
+- Agency has no component key or destination writer in this bounded trace. It remains an undefined/future family until the owner explicitly decides scope and allocation semantics; no fifth component is authorized.
+- Fulfillment and recovery readback reconcile all four source accruals and minor-unit referral/Association pools. They do not establish the four TAHAWY downstream destination equations. The source-to-destination gaps remain as recorded in the financial lineage matrix.
+- Migration 0091 keeps TAHAWY component accruals in held/audit-only state and rejects eligible/payable/paid transitions. Source accrual creation must not be described as settlement.
+
+**Boundary:** source and migration inspection only. No direct-sale/agency writer, component, migration or test was added; no commission percentage, entitlement, reserve, payout or financial state changed.
