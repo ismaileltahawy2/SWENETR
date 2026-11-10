@@ -450,7 +450,15 @@ export function buildImpactPlan(manifest) {
     impacted_domains: [...manifest.domains].sort(),
     unresolved_change_dependencies: unresolvedChangeDependencies,
     workstream_count: nodes.size,
-    parallel_batches: batches,
+    parallel_batches: batches.map((batch) => ({
+      ...batch,
+      workstreams: batch.workstreams.map((workstream) => ({
+        ...workstream,
+        execution_status: contractGate.blocked_implementation_workstreams.includes(workstream.id)
+          ? "blocked_until_contract_freeze"
+          : "planning_only",
+      })),
+    })),
     contract_gate: contractGate,
     surface_impacts: deriveSurfaceImpacts(manifest, terminalApproval),
     human_gates: humanGates,
