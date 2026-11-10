@@ -635,3 +635,27 @@ test("database rejects direct insertion of fulfilled orders without a commission
     .toEqual({ status: "accepted" });
 });
 
+
+
+test("FX snapshot timestamp guard rejects precision finer than milliseconds", () => {
+  const insert = db.query(`
+    INSERT INTO exchange_rate_snapshots
+      (id,source_currency,target_currency,rate_scaled,rate_source,effective_at,captured_at)
+    VALUES (?,?,?,?,?,?,?)
+  `);
+
+  expect(() => insert.run(
+    "fx-ms-valid", "USD", "EGP", 50000000, "schema-test",
+    "2026-11-10T10:00:00.123Z", "2026-11-10T10:00:00.124Z",
+  )).not.toThrow();
+
+  expect(() => insert.run(
+    "fx-ms-effective-too-precise", "USD", "EGP", 50000000, "schema-test",
+    "2026-11-10T10:00:00.1234Z", "2026-11-10T10:00:00.125Z",
+  )).toThrow(/at most millisecond precision/);
+
+  expect(() => insert.run(
+    "fx-ms-capture-too-precise", "USD", "EGP", 50000000, "schema-test",
+    "2026-11-10T10:00:00.123Z", "2026-11-10T10:00:00.1234Z",
+  )).toThrow(/at most millisecond precision/);
+});
