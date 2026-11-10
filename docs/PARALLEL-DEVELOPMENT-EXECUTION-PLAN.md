@@ -179,3 +179,9 @@ The analyzer now treats versioned contracts as an upstream execution prerequisit
 - The owner-approved PDSE manifest currently references a **draft** contract, so its UI implementation lane is correctly blocked; design/UX review mapping remains advisory.
 
 Regression tests now cover missing, draft, and frozen contract states and assert that the hard execution/write flags remain false. The latest exact-head CircleCI check is **PENDING** at commit `75b8ef9ea473ebe3c32bb1fcf39c3cc9b95782c6`; no result is claimed until it completes.
+
+## 2026-11-10 — design-system source audit added
+
+Added `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md` from the current global stylesheet. It records the Quanta/HF semantic token layer alongside the separate SWENETR black/gold brand layer, the later CSS overrides, competing global font declarations, responsive breakpoints, RTL/LTR rules, and reduced-motion behavior.
+
+This identifies a concrete design-synchronization prerequisite: the PDSE must not blindly generate CSS or choose typography from import statements. A canonical token/font ownership contract and serialized global stylesheet ownership are required before automated UI implementation. No visual or UI source files were modified.
