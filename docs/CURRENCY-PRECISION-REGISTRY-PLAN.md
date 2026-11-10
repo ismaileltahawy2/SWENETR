@@ -342,3 +342,17 @@ The FX evidence/freshness/allowlist helpers are not called by the reviewed repor
 **Disposition:** retain the current runtime behavior without implying that it is release-backed. Do not retrofit a release ID, infer one from the currency code, or backfill historical financial rows. The next registry design pass must specify a trusted immutable lookup API and exact release linkage for order/reporting roots and TAHAWY claims, then cover downstream inheritance and legacy-unknown behavior before any migration or writer change.
 
 **Scope:** static call-site audit and documentation only. No schema, runtime precision helper, financial writer, test, currency row, FX conversion, TAHAWY claim, registry seed/release, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
+
+
+## UI currency-formatting inventory — 2026-11-10
+
+A targeted search for Intl.NumberFormat in the reviewed branch identified two commerce-facing currency formatters:
+
+- src/routes/index.tsx::money accepts a currency code but divides the supplied minor-unit amount by 100 and fixes maximumFractionDigits: 2.
+- src/routes/dashboard.tsx::money has the same fixed divisor and two-digit maximum while accepting the product/order currency. Dashboard price, order-total, and inventory views call this formatter; the home product-card path also supplies the product currency.
+
+These functions are presentation helpers, not financial writers. The currently reviewed product-creation path remains EGP-only, so the fixed two-digit assumption matches that active product-price scope today. However, the formatter signature appears currency-generic while its arithmetic is not: if zero-, three-, or four-digit currencies are later enabled, dividing by 100 and forcing two fraction digits would misrepresent stored minor-unit values. The FX reporting conversion's runtime precision lookup does not automatically correct these independent UI formatters.
+
+**Required before any non-EGP commerce activation:** replace fixed division by 100 with a formatter driven by the exact currency-definition precision context of the displayed record; preserve locale-specific grouping/symbol presentation without changing the stored integer amount. Add UI/formatter tests for EGP (2), JPY-like (0), KWD-like (3), and any approved four-digit currency, including product, order, and dashboard display. Do not enable additional transaction currencies based on this inventory alone.
+
+**Scope:** static UI/source inventory and documentation only. No formatter, UI, currency policy, product/order data, schema, runtime writer, test, registry release, settlement, payout, or deployment changed.
