@@ -6950,3 +6950,6 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 
 - [x] Recomputed the two-hop fixture from `distributeTransactionReferralPool`: a 5-unit horizontal pool over A/B yields 2 each plus a 1-unit remainder; C is not a beneficiary and the role-evidence set has three rows.
 - [x] Reconciled the customer-only vertical edge: no merchant ancestry reward is produced; the 5-unit vertical pool remains in `no_referral_attribution` Budget Surplus. These are source-derived expected values, not executed test results.
+
+
+- [x] Traced the registration-only fixture seed: it explicitly creates merchant C → customer A ancestry, then asserts a 5-unit merchant-C Tree reward. Under the current resolver that customer edge is ignored and the 5-unit vertical pool remains no-attribution surplus.
