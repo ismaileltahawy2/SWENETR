@@ -137,3 +137,19 @@ Re-running with identical pinned inputs must produce byte-stable semantic output
 ## 12. Explicit non-claims
 
 This contract does not implement an event bus, autonomous agents, task dispatch, UI code generation, design-token mutation, runtime synchronization, API/schema changes, financial logic, or a production scheduler. It does not mark any UI screen complete or authorize implementation. It is a proposed deterministic planning contract for owner review.
+
+## 13. Analyzer implementation follow-up — 2026-11-11
+
+A concrete one-sided-mapping defect was found in the existing dry-run analyzer: it classified a domain as unmapped only when both its surface and journey mappings were empty. A domain with screens but no declared journeys (for example, `data_schema` and `api_contracts`) therefore passed without producing a mapping-gap review task; the reverse case was also not separately represented.
+
+The analyzer now:
+- reports `unmapped_surface_domains` and `unmapped_journey_domains` separately;
+- reports their sorted union as `unmapped_domains`;
+- emits proposed `mapping_gap_review` tasks for the missing side only;
+- does not invent any screen or journey;
+- preserves a stable output shape for terminal rejected/superseded manifests; and
+- keeps `execution_authorized=false` and `write_operations=false`.
+
+A regression test was added for the one-sided cases across `data_schema`, `api_contracts` and `ux_journeys`, while confirming unrelated documentation-only domains do not become false UI gaps.
+
+**Implementation status:** analyzer and test source changes are committed on the PDSE documentation branch. The new test is authored but not yet executed; exact-head CircleCI must provide verification. This is impact-planning logic only, not UI generation or execution authorization.
