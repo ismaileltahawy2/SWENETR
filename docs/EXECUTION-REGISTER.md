@@ -6659,3 +6659,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that authentication, business authorization, approval, and DB integrity are separate control planes and cannot substitute for one another.
 - [ ] Repository-wide route/background-writer inventory and source-family test coverage remain outstanding before any protected-write implementation.
 - **Boundary:** documentation only. No code, schema, credentials, keys, executor, financial write, migration, merge or deployment changed.
+
+
+## 2026-11-10 — partial API-to-writer inventory
+
+- [x] Inspected `src/lib/api/commerce.functions.ts` and the dedicated referral settlement writer at the current PDSE branch ref.
+- [x] Recorded the confirmed server-function mutation surface, actor/ownership checks observed, D1 batch/recovery boundaries, and the narrow referral settlement readback contract.
+- [x] Explicitly separated owner project-share exception metadata from financial transfer writers, and forward referral settlement from reversal authorization.
+- [ ] Repository-wide route, background/queue/webhook/script writer discovery and complete source-family mapping remain outstanding; this is a partial inventory, not an exhaustive absence claim.
+- **Boundary:** documentation-only. No runtime source, schema, migration, financial state, executor, payout, reserve release, UI, merge or deployment changed. PDSE execution/write invariants remain hard false.
