@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
+const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
 const approvedManifest = JSON.parse(readFileSync(new URL("../changes/SWN-20261110-PDSE-001.json", import.meta.url), "utf8"));
 
 const baseManifest = {
@@ -20,6 +21,16 @@ const baseManifest = {
 };
 
 describe("PDSE read-only impact analyzer", () => {
+  test("validates all UI surface and journey references in the versioned contract", () => {
+    expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
+    for (const surfaceIds of Object.values(surfaceContract.domain_to_surfaces)) {
+      for (const id of surfaceIds) expect(surfaceContract.screens).toHaveProperty(id);
+    }
+    for (const journeyIds of Object.values(surfaceContract.domain_to_journeys)) {
+      for (const id of journeyIds) expect(surfaceContract.journey_review_checks).toHaveProperty(id);
+    }
+  });
+
   test("parses the checked-in manifest schema and validates the owner-approved change record", () => {
     expect(changeSchema.type).toBe("object");
     for (const field of changeSchema.required) expect(approvedManifest).toHaveProperty(field);
@@ -33,6 +44,8 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    expect(plan.surface_impacts.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
+    expect(plan.surface_impacts.contract_version).toBe("1.0.0");
     expect(plan.human_gates.length).toBeGreaterThan(0);
     expect(plan.parallel_batches.at(-1).workstreams.map((workstream) => workstream.id)).toEqual(["INT"]);
   });
