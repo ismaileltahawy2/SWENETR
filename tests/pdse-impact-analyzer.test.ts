@@ -50,6 +50,13 @@ describe("PDSE read-only impact analyzer", () => {
     expect(publicPageUiPlan.surface_impacts.screens).toContainEqual(
       expect.objectContaining({ id: "public_information_pages", path: "src/components/public-page.tsx" }),
     );
+    expect(plan.evidence_hashes.source_files.map((source) => source.path)).toEqual([
+      "src/components/public-page.tsx",
+      "src/routes/about.tsx",
+      "src/routes/contact.tsx",
+      "src/routes/policies.tsx",
+      "src/routes/suggestions.tsx",
+    ]);
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
   });
