@@ -62,3 +62,10 @@ Static comparison of `schemas/change-manifest.schema.json`, `validateChangeManif
 After this static audit, the handwritten `isDateTime()` validator was tightened to reject impossible calendar days and out-of-range clock/offset fields before accepting a parseable timestamp. Regression coverage was added for February 31, April 31 with an offset, invalid clock fields, and a valid leap-day timestamp with fractional seconds and a timezone offset.
 
 The updated helper was exercised in an isolated Node.js check for those five examples: four expected outcomes passed (three invalid rejected, two valid accepted). This is a narrow helper check only; it is not the Bun suite, JSON Schema Draft 2020-12 conformance, or CircleCI verification. A standards-compliant schema validator and fixture parity corpus remain open.
+
+
+## Follow-up schema alignment
+
+The JSON Schema now mirrors additional handwritten structural rules: at least five non-whitespace characters for titles, non-whitespace content for source references and approval identity, non-empty contract IDs/versions and package IDs, and a conditional requiring a non-empty `approved_by` when approval status is `owner_approved`.
+
+This narrows known schema/runtime drift but does not solve semantic package-ID uniqueness, dependency resolution/cycle validation, or prove Draft 2020-12 execution. No standards-compliant validator has yet been added or run.
