@@ -1,0 +1,147 @@
+{
+  "contract_id": "PDSE-UI-SURFACE-CONTRACT",
+  "version": "1.0.0",
+  "status": "draft",
+  "purpose": "Evidence-bounded route and journey impact mapping for the read-only PDSE analyzer. This contract identifies review targets; it does not authorize UI implementation.",
+  "screens": {
+    "storefront": {
+      "path": "src/routes/index.tsx",
+      "label": "Storefront and customer checkout",
+      "evidence": "confirmed monetary consumer",
+      "roles": [
+        "customer"
+      ]
+    },
+    "merchant_dashboard": {
+      "path": "src/routes/dashboard.tsx",
+      "label": "Merchant product and order dashboard",
+      "evidence": "confirmed monetary consumer",
+      "roles": [
+        "merchant"
+      ]
+    },
+    "owner_developer_dashboard": {
+      "path": "src/routes/developer.tsx",
+      "label": "Owner/developer accounting controls",
+      "evidence": "confirmed owner-only monetary consumer",
+      "roles": [
+        "owner",
+        "developer"
+      ]
+    },
+    "login": {
+      "path": "src/routes/login.tsx",
+      "label": "Authentication entry",
+      "evidence": "confirmed authentication surface",
+      "roles": [
+        "person",
+        "customer",
+        "merchant"
+      ]
+    },
+    "shared_design_system": {
+      "path": "src/styles.css",
+      "label": "Shared visual tokens and responsive styling",
+      "evidence": "shared styling surface",
+      "roles": [
+        "all"
+      ]
+    }
+  },
+  "domain_to_surfaces": {
+    "finance": [
+      "storefront",
+      "merchant_dashboard",
+      "owner_developer_dashboard"
+    ],
+    "commerce_backend": [
+      "storefront",
+      "merchant_dashboard"
+    ],
+    "data_schema": [
+      "storefront",
+      "merchant_dashboard",
+      "owner_developer_dashboard"
+    ],
+    "api_contracts": [
+      "storefront",
+      "merchant_dashboard",
+      "owner_developer_dashboard"
+    ],
+    "design_system": [
+      "shared_design_system"
+    ],
+    "security": [
+      "login",
+      "merchant_dashboard",
+      "owner_developer_dashboard"
+    ]
+  },
+  "domain_to_journeys": {
+    "finance": [
+      "customer_checkout",
+      "merchant_order_management",
+      "owner_accounting_review"
+    ],
+    "commerce_backend": [
+      "customer_browse_and_order",
+      "merchant_inventory_and_fulfillment"
+    ],
+    "ux_journeys": [
+      "customer_browse_and_order",
+      "customer_checkout",
+      "merchant_order_management",
+      "owner_accounting_review"
+    ],
+    "security": [
+      "authentication_and_session",
+      "role_gated_merchant_controls",
+      "owner_only_accounting_access"
+    ]
+  },
+  "journey_review_checks": {
+    "customer_browse_and_order": [
+      "product identity and listed price remain authoritative",
+      "stock and stale-product states are explicit",
+      "order retry and confirmation states are recoverable"
+    ],
+    "customer_checkout": [
+      "merchant-listed price and commission remain separate",
+      "currency precision comes from the immutable order contract",
+      "loading, rejection, pending and confirmed states are distinguishable"
+    ],
+    "merchant_order_management": [
+      "merchant ownership is enforced server-side",
+      "stock, fulfillment, cancellation and reroute states are explicit",
+      "sales totals do not combine incompatible currencies"
+    ],
+    "merchant_inventory_and_fulfillment": [
+      "stock reservation and restoration are visible and consistent",
+      "stockout reroute limits and notification states are explicit"
+    ],
+    "owner_accounting_review": [
+      "ledger family and currency context remain visible",
+      "held, eligible, reversed and blocked states are not conflated",
+      "owner-only access and audit evidence are explicit"
+    ],
+    "authentication_and_session": [
+      "session expiry and recovery are explicit",
+      "role changes are reflected in protected routes"
+    ],
+    "role_gated_merchant_controls": [
+      "merchant permissions are checked server-side",
+      "unauthorized and unavailable states are explicit"
+    ],
+    "owner_only_accounting_access": [
+      "owner authorization is verified server-side",
+      "private ledger and surplus data never enter public DTOs"
+    ]
+  },
+  "default_review_checks": [
+    "Review RTL and LTR layout behavior",
+    "Review mobile and desktop breakpoints",
+    "Review keyboard navigation and accessible labels",
+    "Review loading, empty, error, pending and unavailable states",
+    "Do not infer or invent business states that are absent from the approved API contract"
+  ]
+}
