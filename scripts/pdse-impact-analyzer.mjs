@@ -354,7 +354,7 @@ function deriveSurfaceImpacts(manifest) {
       acceptance: journey.required_review_checks,
       state: "proposed",
     })),
-  ].sort((a, b) => a.task_id.localeCompare(b.task_id));
+  ].sort((a, b) => (a.task_id < b.task_id ? -1 : a.task_id > b.task_id ? 1 : 0));
 
   return {
     mode: "review-only",
