@@ -417,3 +417,36 @@ A focused trace of `src/lib/api/commerce.functions.ts`, `src/lib/commerce/commis
 - Migration 0091 keeps TAHAWY component accruals in held/audit-only state and rejects eligible/payable/paid transitions. Source accrual creation must not be described as settlement.
 
 **Boundary:** source and migration inspection only. No direct-sale/agency writer, component, migration or test was added; no commission percentage, entitlement, reserve, payout or financial state changed.
+
+
+## 20. Owner financial reconciliation read-model acceptance contract
+
+The current owner Budget Surplus endpoint is a bounded surplus/policy projection, not a complete financial reconciliation surface. Its 500-row limits, lack of component-accrual reads, and separate identity/database acquisition prevent it from proving source-to-destination completeness for an allocation.
+
+### Required query boundary
+
+1. Resolve the authenticated actor, configured owner identity, policy state, source allocations, component accruals, destination ledgers, held residuals and reconciliation evidence through one authoritative first-primary session.
+2. Bind every query to the same verified owner identity; do not trust a client-supplied owner/account identifier.
+3. Read by stable allocation/source identifiers and paginate deterministically. A recent-row limit may support a dashboard, but must never be presented as an exhaustive reconciliation result.
+4. Return an explicit coverage state: complete, incomplete, legacy-unknown, or unavailable. Missing destination rows must not be silently interpreted as zero or paid.
+5. Keep minor-unit and TAHAWY amount domains separate. Minor units use safe exact integer arithmetic; TAHAWY remains canonical decimal strings. No SQLite SUM(REAL) or JavaScript Number for TAHAWY.
+
+### Required allocation-level projection
+
+For each allocation, expose source order and immutable currency provenance, the four component source accruals, each known destination family, explicit held residual/reason, reversal/terminal state, and the exact equation result. The read model must not manufacture a destination for project share or transaction-referral TAHAWY while their contracts remain undefined.
+
+For Association and referral-tree TAHAWY, report reconciliation as unproven until the respective beneficiary + surplus + explicit-held-residual equation is verified against the immutable allocation amount. Project-share and transaction-referral components must remain visibly held/unresolved rather than being represented as available owner balance or user entitlement.
+
+### Acceptance tests before implementation
+
+- Actor identity, owner binding, policy, source and destination reads all use the same first-primary session.
+- A non-owner cannot retrieve any allocation or policy detail by changing identifiers.
+- More than 500 rows are paginated without dropping rows or double-counting totals.
+- Duplicate, missing, wrong-allocation and wrong-component destinations fail closed.
+- An explicit held residual reconciles only when its persisted reason and source lineage match; an absent residual is not inferred.
+- Association and referral-tree TAHAWY compare decimal strings exactly, including values above 64-bit and JS safe-integer ranges.
+- A source allocation with an unresolved destination reports incomplete, never complete or paid.
+- Historical unknown currency provenance remains explicit and is excluded from precision-dependent aggregation.
+- Read-model retries and pagination produce stable, duplicate-free results.
+
+**Gate:** this is a read-model contract only. It does not authorize an owner financial cockpit redesign, UI implementation, a project-share destination, transaction-referral TAHAWY distribution, a payout/withdrawal writer, or any financial state change. P0-A currency provenance and the shared UI surface contract remain prerequisites.
