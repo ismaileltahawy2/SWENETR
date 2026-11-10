@@ -7005,3 +7005,15 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Attempted to access the current PR #72 CircleCI job page; the available read path returned inaccessible content, so the failed step and actual marker remain unverified.
 - [ ] Obtain the exact financial-branch CircleCI job log before claiming the second-batch fault case executed successfully on the current SHA. Do not rerun CI solely for this while the failure remains unexplained and free-first constraints apply.
 - **Evidence boundary:** static repository/CI configuration inspection; no tests executed, no workflow/environment configuration changed, and no CI rerun.
+
+
+## 2026-11-11 — FX timestamp precision regression coverage
+
+- [x] Inspected migration 0170's millisecond-precision insert guard for `exchange_rate_snapshots`.
+- [x] Compared it with the analogous gold-reference snapshot guard in migration 0027.
+- [x] Inspected the focused SQLite FX/gold test area; no explicit four-digit-plus fractional-second persistence regression was found for either trigger in the bounded test inventory.
+- [x] Distinguished future-insert guards from historical-row remediation: neither trigger rewrites or validates previously persisted rows.
+- [x] Recorded a test-only boundary matrix for both `effective_at` and `captured_at`: accept no fraction/1–3 digits; reject 4+ digits; cover UTC and offset forms; verify no rejected row persists.
+- [x] Preserved the independent settlement restriction: migration 0169 still blocks gold-reference conversion purpose `settlement`; timestamp precision does not authorize FX settlement.
+- [ ] Add the focused SQLite regression cases to the financial branch only after current PR/base review and fixture verification; do not change migrations or FX policy.
+- **Evidence boundary:** static migration/test inspection and docs-branch documentation only; no tests executed, no production code/migration or historical data changed, and no CI rerun.
