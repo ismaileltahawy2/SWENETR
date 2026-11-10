@@ -288,3 +288,19 @@ The following patches were inspected after the filename inventory:
 - **Do not discard automatically:** #71, #39, #29, or any older branch. Their unique content must be confirmed against the proposed successor before closure/deletion is considered.
 - **Parallel-safe now:** isolated documentation sections, UX mapping, design exploration and test-plan authoring against already-frozen contracts.
 - **Sequential now:** migration sequence, shared finance API, referral attribution/snapshot, commission-policy/order runtime and auth/role contract changes.
+
+
+## Additional patch-surface findings — older commerce, security and agent branches
+
+Changed-file lists were also inspected for PRs #2, #4, #5, #7–#13, #15, #17–#19.
+
+- **Cloudflare / early commerce base:** PR #2 is based on `hosting/cloudflare-staging-prep` and changes workflow/configuration, package, API, storefront and schema tests. PRs #10, #11 and #12 are based on the #2 head; #13 builds on #12. These are a dependent base family, not four independent platform changes.
+- **Association / fulfillment alternatives:** PR #13 introduces the merchant Association pool and changes migration 0005, API, dashboard and commission allocation. PR #17 builds on #13 and changes API/security/schema CI surfaces. PR #18 builds on #17 and adds fulfillment/ledger migration changes. PR #15 is a sibling of #17/#18 on the #13 base, but carries a large alternative beneficiary/referral ledger migration sequence and many shared API/security/test files. **#15 must not be combined with #17/#18 without explicit migration and domain reconciliation.**
+- **Migration sequence collision risk:** the older #15 branch adds migrations 0006–0021 for a beneficiary/referral-ledger design; #18 adds another 0006/0007 pair and core fulfillment logic; #13 adds a separate 0005 Association migration. These files share numeric prefixes and overlap commerce/API/test surfaces. They represent competing schema histories, not safe parallel migration authorship.
+- **Auth/account branch:** #7 is main-based role-aware login; #8 is based on #7 and adds primary/secondary-account and referral economics docs. #9 is a separate main-based P0 security/commerce remediation branch that also changes the API, login/storefront/dashboard and migration 0005. Do not merge these branches without one canonical auth and migration baseline.
+- **Agent architecture:** #4 is main-based AI agent architecture documentation; #5 builds on #4 and adds governance/monitoring/task-lifecycle code and tests. These are an early agent foundation and do not constitute the approved PDSE runtime. Reuse only after comparing their contracts with the PDSE ADR and current repo's actual app structure.
+- **CI configuration:** #17/#18/#2/#7/#9/#10/#11/#12/#13/#15 contain overlapping GitHub workflow or adaptation-check changes; PR #19 changes CircleCI configuration and one landing contract test; PR #31 adds a GitHub validation workflow. CI consolidation must be a dedicated owner-reviewed task, not a side effect of finance or UI work.
+
+## Revised overlap conclusion
+
+The repository has at least four broad historical architecture/schema families: (1) current 2026-11 referral/settlement stack, (2) 2026-10 commission/account-role stack, (3) early commerce/Association/beneficiary-ledger stacks, and (4) early AI-agent/CI/security branches. They cannot be collapsed into a single "parallel PR" queue by branch name. The PDSE graph must represent parent/base relationships, shared file ownership, migration history, and policy supersession as separate edge types.
