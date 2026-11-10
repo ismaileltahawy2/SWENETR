@@ -5841,3 +5841,13 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Recorded the bounded audit, including its scope limitation, in `docs/FX-CBE-QUOTE-INGESTION-DESIGN.md`.
 - [ ] Keep production quote ingestion blocked until the approved source/legal-use model, server-authenticated provider transport, source/evidence relation, exact parser/normalization, atomic snapshot+evidence writer, idempotent first-primary readback, currency-definition release tuple, and explicit owner activation are separately reviewed and implemented.
 - Scope: documentation-only audit. No quote snapshot, ingestion endpoint/job, API writer, migration, currency release, FX/gold settlement, TAHAWY conversion, payout, reserve release, production migration, deployment, or merge changed. No local Bun execution is claimed.
+
+
+### FX/gold ingestion runtime and deployment cross-check — 2026-11-10
+
+- [x] Inspected `src/server.ts`, `src/lib/bindings.server.ts`, `app.manifest.json`, `wrangler.jsonc`, `wrangler.cloudflare.jsonc`, `wrangler.d1-test.jsonc`, and `.github/workflows/verify.yml`.
+- [x] Confirmed the Worker entrypoint exposes a fetch handler only; no scheduled handler or Wrangler cron trigger was found in the inspected runtime/configuration. The CI workflow is push/PR/manual verification, not quote ingestion.
+- [x] Confirmed focused SQLite FX tests seed snapshot rows directly as test fixtures; that is not a production quote-ingestion path.
+- [x] Recorded that snapshot schema constraints accept any non-empty `rate_source` and establish immutability/integrity, not provider-origin authentication. The repository review does not establish external Cloudflare account/operator permissions.
+- [ ] Keep any quote ingestion blocked until the ingestion trigger/authorization model, approved source/legal-use basis, provider response authentication, source evidence binding, exact quote normalization, atomic persistence, first-primary full readback, and currency-definition release identity are approved and implemented.
+- Scope: documentation-only cross-check. No Worker handler, cron, provider integration, API, schema, financial writer, settlement, payout, TAHAWY conversion, production migration, deployment, or merge changed. No local Bun execution is claimed.
