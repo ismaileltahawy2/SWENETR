@@ -6066,3 +6066,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded why reversal cannot decrement consumption, delete/rewrite reclassification, or flip reserve status, and what a distinct compensating-liability projection must preserve.
 - [ ] Before any reversal writer, design and separately approve a source-scoped compensation destination, exact net-capacity equation, and D1 concurrent settlement-versus-reversal admission test.
 - Scope: static source/migration/test audit and documentation only. No financial writer, migration, test, reserve, reclassification, reward, surplus, settlement, payout, deployment, or merge changed. No local Bun execution or hosted D1 concurrency test claimed.
+
+
+### Currency precision provenance — descendant source audit — 2026-11-10
+
+- [x] Rechecked the exact fulfillment allocation INSERT and migrations 0034, 0068, 0069, 0082–0085, and 0151 at source HEAD `9481ba5ba3dd1b73c07e7058820581624956314f`.
+- [x] Confirmed the allocation and all reviewed reserve, referral reward, Association minor-unit reward, Association TAHAWY reward, component-accrual, and TAHAWY-surplus descendants preserve currency/amount/rule facts to varying degrees but do not persist a source currency minor-digit + definition-release tuple.
+- [x] Distinguished exact TAHAWY integer-text preservation and safe-integer minor-unit guards from authoritative currency precision provenance; neither is a substitute for a versioned currency definition.
+- [x] Recorded that the fulfillment path holds the combined referral-tree + transaction-referral minor-unit share in reserve pending attribution, while the later settlement writer creates reward destinations; neither currently adds precision provenance.
+- [ ] Keep legacy records precision-release-unverified. Do not backfill EGP/2, use current `Intl` metadata as historical evidence, or introduce a registry migration until the complete writer inventory, authoritative data source/release policy, legacy compatibility, and owner activation gates are satisfied.
+- Scope: static source/migration audit and documentation only. No schema, runtime writer, test, financial row, reserve, reward, surplus, payout, conversion, deployment, or merge changed. No local Bun or hosted D1 test claimed.
