@@ -6391,3 +6391,6 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the pure partial-reversal validator boundary: BigInt validation only; no registry authentication, actor authorization, authoritative source read, persistence or settlement.
 - [ ] Continue source-family-specific paired compensation contract and hosted Worker/D1 authorization/concurrency proof.
 - **Scope:** static source and migration audit; no production financial behavior, schema, payout, reserve release, merge or deployment changed. No local Bun/hosted D1 tests claimed.
+
+- [x] Added security regression coverage for the standalone referral-reserve retry API (first-primary session, authenticated merchant role, writer invocation), owner-only Budget Surplus read, and owner project-share policy metadata (explicit confirmation, idempotency, rate limit, audit and readback).
+- [ ] Await exact-head CI for the added tests; no local Bun execution is claimed.
