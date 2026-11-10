@@ -6235,3 +6235,10 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [ ] Build evidence-linked domain/source/consumer matrix and dependency DAG; distinguish parallel-safe work from contract-dependent and sequential financial/security gates.
 - [ ] Validate manifest schema with valid/invalid fixtures and implement deterministic read-only impact analysis.
 - **Status boundary:** ADR and planning documents are recorded; no PDSE runtime, automatic task executor, UI synchronizer, test impact engine, financial writer, migration, payout, merge, or deployment has been implemented or authorized.
+
+- [x] Captured metadata for all 53 open Draft PRs: exact head/base branch relationships recorded in docs/PDSE-REPOSITORY-BASELINE-20261110.md.
+- [x] Identified major stacked chains and sibling branches: referral/settlement, commission/account-role, timestamp, and commerce/Association/fulfillment.
+- [x] Recorded initial schema → writer → ledger → read-model → API/UI → test dependency layers and parallel-safe vs sequential gates in docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md.
+- [ ] Complete commit-SHA/ahead-behind and patch-semantic overlap analysis for all 70 branches / 53 PRs; no branch mutation is authorized by the inventory.
+- [ ] Implement and validate the machine-readable dependency DAG, manifest conformance fixtures, and deterministic read-only impact analyzer.
+- **CI checkpoint:** latest checked CircleCI status for PDSE commit 7dd75899c5682d9a9fdae7845b1ea7c8a33f07d5 was PENDING; no passing result is claimed.
