@@ -6697,3 +6697,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Preserved the separate owner-session consistency/revocation-freshness follow-up: owner session resolution and protected policy operations should share one first-primary session.
 - [ ] Whole-repository/external disposition closure and first-primary owner API regression remain open; no local Bun run or independent test execution is claimed.
 - **Boundary:** documentation and static source/migration/test inspection only. No policy percentage, financial ledger, transfer, withdrawal, payout, reserve, migration, UI, merge or deployment changed. PDSE execution/write authorization remains false.
+
+
+## 2026-11-10 — FX reporting-conversion provenance boundary
+
+- [x] Traced the authenticated merchant reporting-conversion API through the dedicated immutable writer and migration 0168 anti-REPLACE guards.
+- [x] Confirmed source amount/currency are derived from the owned fulfilled order; settlement purpose is excluded at API and writer boundaries.
+- [x] Recorded the exact P0-A gap: minor digits still come from runtime Intl, and conversion rows lack source/target currency-definition release IDs.
+- [ ] Do not extend this writer to settlement; complete registry release governance and full tuple propagation/idempotency/readback before revisiting FX implementation.
+- **Boundary:** documentation/static source audit only. No FX behavior, schema, registry release, financial transfer, settlement, migration, UI, merge or deployment changed.
