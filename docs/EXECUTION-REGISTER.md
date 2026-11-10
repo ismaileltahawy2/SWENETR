@@ -6005,3 +6005,13 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Added migration-backed boundary test in `tests/tahawy-claim-source-context.integration.test.ts` (commit `a1e14c9`): after an Association TAHAWY claim, the paired minor-unit row can still enter intermediate `eligible`, while independent 0053/0058 payout gates reject `payable` and `paid`. This documents the exact reservation gap without implying a live payout route.
 - [ ] Design a coordinated forward-only migration: require paired minor row held at claim time and block minor-unit eligible/payable/paid transitions while a TAHAWY claim exists; extend tests for claim-time state, post-claim release, and unrelated rows.
 - Scope: source/schema audit and documentation only. No payout, reward status, claim, financial state, code, test, migration, deployment, or merge changed. This is a potential control path, not evidence of an actual paid duplicate or an active payout endpoint.
+
+
+### TAHAWY exact compensating-reversal migration coverage — 2026-11-10
+
+- [x] Added tests in `tests/tahawy-claim-source-context.integration.test.ts` (commit `740bc12`) using the actual migration 0072 and 0079 guards.
+- [x] Verified reversal identity must exactly match account, route, source family/id, TAHAWY amount, source minor amount, currency, minor digits, and choice policy version; mismatches are rejected.
+- [x] Verified one exact reversal is accepted and a second reversal for the same claim is rejected by the unique compensation constraint.
+- [x] Verified the matching Referral source can transition to `reversed` only after the exact compensating row exists.
+- [ ] No production/API reversal writer was found in the inspected `commerce.functions.ts` handler. A migration-level reversal row is not a user-operable reversal workflow. Still required: authenticated authorization, transaction atomicity, server-side source revalidation, idempotent replay, and commit-then-lost-ack handler tests.
+- Scope: migration-backed SQLite test source only; not locally executed in this environment. No production writer, schema, financial state, payout, settlement, deployment, or merge changed.
