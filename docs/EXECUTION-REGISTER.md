@@ -7149,3 +7149,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Await exact-head CircleCI and execution of the PDSE tests.
 - **Implementation commits:** CLI guard `8a080546ea41a509f513ac80b684b37ef85c29a9`; CLI regression `b8a0da3faf87902fea48db186354ce437a8242bb`.
 - **Evidence boundary:** source and tests committed, not executed; no task executor, runtime UI, financial changes, migrations, merge or deployment.
+
+
+### Addendum — nested manifest schema regression coverage
+
+- [x] Added table-driven regression cases for nested required fields across source, approval, scope, work-package and contract records.
+- [x] Each case asserts the runtime validator reports the corresponding schema-required path rather than accepting an incomplete nested object.
+- [ ] Await exact-head CircleCI and test execution.
+- **Test commit:** `71332762241aee0528e7486a82552394502c296b`.
+- **Evidence boundary:** test source committed only; not executed; no schema policy change, runtime feature, financial change, migration, merge or deployment.
