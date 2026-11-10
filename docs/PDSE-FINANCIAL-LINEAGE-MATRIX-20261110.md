@@ -1,0 +1,94 @@
+# PDSE Financial Lineage Matrix — 2026-11-10
+
+## Scope and evidence boundary
+
+This is a static source-lineage audit of the financial settlement stack on the inspected PR #72 base branch, `feat/partial-reversal-on-referral-settlement-stack-20261104`, plus the PDSE route/UI inventory. It is not a production accounting certification, a complete repository-wide call-site proof, or authorization to execute financial operations.
+
+Inspected source evidence:
+- `src/lib/api/commerce.functions.ts` — blob `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c`
+- `src/lib/commerce/referral-settlement-attribution.ts` — blob `615691eb97b4ca84dfd9bd10dd2d1596adb36bd8`
+- `src/lib/commerce/referral-settlement-snapshot.ts` — blob `e851c2102df976112f31b7f52b1dbef81b9024dd`
+- `src/lib/commerce/referral-settlement-writer.ts` — blob `c0f0619fb769d4cd849be2f91f6f51af2be5a3d7`
+- `src/routes/developer.tsx` — blob `ed1f521c1cdc04cc732ac854070569385e1e105b`
+- `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md` — blob `eddcac4282548f044f97e782efad940d4e123296`
+
+## 1. Source-to-consumer lineage
+
+| Financial source / event | Writer and source fact | Ledger / projection | Read / UI consumer | Status and control |
+|---|---|---|---|---|
+| Order fulfillment | Merchant fulfillment handler in `commerce.functions.ts` derives commission from the order's snapshotted `commission_basis_minor`, calculates fixed components and TAHAWY allocation, inserts one `commission_allocations` row guarded by order state and uniqueness, then transitions order to fulfilled in the same D1 batch | `commission_allocations`; four `commission_component_accruals` rows keyed project, referral_tree, transaction_referral, association; referral reserve row for combined 40% | Merchant order workflow; downstream reserve settlement readers | Source writer is present on inspected branch. Exact amount/rule/currency snapshot integrity still depends on upstream order snapshot and currency precision provenance. |
+| Project / component accrual | Same fulfillment batch writes exact TAHAWY component values as strings, with per-component idempotency keys and held status | `commission_component_accruals` | Owner ledger/read models; no assumption that held means paid | Atomic creation is evidenced in source. Component accrual is not itself a fiat payout. |
+| Referral pool reserve | Fulfillment inserts `commission_reserves` bucket `referral` with reason `held_for_review` for referral-tree + transaction-referral share | `commission_reserves`, `commission_referral_reserve_balances` | Settlement writer and reserve-balance guards | Reserve is a source fact; do not mutate its historical status to simulate consumption. Net pending/consumed balance is authoritative for current hold. |
+| Registration ancestry | Attribution loader resolves verified ancestry from persisted edges; customer registration ancestry is explicitly excluded from commission snapshot; verified merchant ancestry is retained | Immutable attribution snapshot attached to settlement | Referral settlement plan / reward writer | Verified-only and fail-closed. Registration referral code text is not treated as proof of beneficiary eligibility. |
+| Horizontal route attribution | Attribution loader validates order, allocation, route snapshot, contiguous hops, matching fulfillment evidence and merchant identities; source merchants are beneficiaries; terminal executing merchant is excluded unless it sourced an earlier hop | Snapshot `transactionReferral.routeParticipants` and `beneficiaryMerchantIds`; role evidence; transaction rewards | Settlement planner/writer and audit projections | A→B→C pays source merchants A and B, not terminal C; route evidence preserves all participants. |
+| Vertical merchant ancestry | Merchant ancestry snapshots are separately validated; the geometric referral-tree planner and path contribution writer materialize verified merchant path rewards | `referral_tree_rewards`, referral tree path contributions, route/role evidence | Referral settlement ledger/read models | Customer ancestry is excluded. Merchant-only path and exact pool conservation require writer-level tests. |
+| Referral reserve reclassification | `referral-settlement-writer.ts` builds expected settlement rows, executes one D1 batch via `executeD1BatchWithReadback`, then checks exact readback; existing settlement retries require matching idempotency key and exact readback | `commission_referral_settlements`, reserve reclassification rows, referral rewards, Budget Surplus entries, audit event | Reserve balance view and settlement audit | Static code shows idempotent readback-verified design. SQLite adapter tests do not establish live multi-isolate Cloudflare D1 behavior. |
+| Association cohort | Fulfillment calculates Association pool and eligible exact canonical-product cohort; allocation conservation query totals association rewards + association reserve + surplus against source pool | `association_pool_rewards`, Association reserve, Budget Surplus | Association ledger/read models | Separate from referral writer. Do not assume referral reserve reclassification proves Association settlement complete. Exact-product eligibility and current cohort rules remain separate gates. |
+| Budget Surplus | Destination entries are written only as part of the relevant source-family reclassification path; owner read API exposes private aggregate/detail records | `budget_surplus_entries` with source allocation, bucket and reason; separate TAHAWY surplus records | `getOwnerBudgetSurplusLedger` and `src/routes/developer.tsx` | Owner page displays actual returned entries/totals. A project-share exception flag/control is not proof of a complete project-share disposition/payment writer. |
+| TAHAWY | Commission component accruals and surplus records retain exact integer/string quantities; conversion/issuance remains separate from live-currency settlement | TAHAWY-specific ledgers and source references | Owner ledger and future wallet consumers | Never infer fiat backing or payout from TAHAWY quantities. Separate conversion and issuance gates remain in force. |
+| Currency / minor units | Fulfillment reads currency and `commission_basis_minor` from the order snapshot; formatting/read models derive display digits | Order snapshot and allocation currency fields | API and UI monetary formatting | P0-A remains upstream: source authenticity, currency precision/minor-unit metadata and immutable order-time snapshot lineage need full proof before monetary UI/runtime automation. |
+
+## 2. Confirmed invariants
+
+1. Commission allocation is created once per order under an accepted-order guard and unique order allocation; fulfillment is conditional on that allocation.
+2. Commission components are split into four exact TAHAWY accruals and held; a held accrual is not a payout.
+3. The combined referral share is held in a source reserve pending independently verified attribution.
+4. Horizontal route beneficiaries derive from source/original merchants, not the terminal executor by default.
+5. Customer registration ancestry is not commission attribution; verified merchant ancestry is the vertical path.
+6. Referral settlement retries are idempotency-key checked and exact-readback verified.
+7. The referral source reserve can remain historically `reserved` after full reclassification; the net balance view (gross, consumed, pending) is the balance control. Do not rewrite source status.
+8. Association pool conservation is separate and must be reconciled independently.
+9. Owner Budget Surplus UI is a read surface; visible controls/flags must not be mistaken for complete disposition or payout flows.
+10. Existing test evidence described in the referral design is primarily SQLite-backed D1 adapter evidence, not live distributed Cloudflare D1 verification.
+
+## 3. Open lineage gaps — ordered
+
+### P0-A — currency source and immutable precision provenance
+- Inventory every writer that creates or changes currency definitions and every order/product snapshot consumer.
+- Prove that order creation snapshots amount, currency code, minor-unit precision and relevant definition/version; subsequent product/currency edits must not rewrite historical orders.
+- Prove all commission, reserve, reversal, read-model and display paths consume the same immutable snapshot and never infer precision from a mutable registry or current formatter.
+- Block money-moving or money-presenting automation until this lineage is closed.
+
+### P0-B — source-family writer completeness
+- Complete repository-wide writer/call-site inventory for project, referral-tree, transaction-referral, Association and Budget Surplus destinations.
+- For each family, enumerate source event → allocation → reserve → reclassification → destination rows → reversal rows → read model → API → UI → tests.
+- Verify no path can create a destination row without a source allocation and no source amount can be consumed twice.
+- Keep Association reclassification distinct from referral reclassification.
+
+### P0-C — reversal and terminal-state parity
+- Trace partial/full reversal writers against every source-family destination and reserve balance view.
+- Prove idempotency, bounded cumulative reversal, immutable source facts, rollback/readback, audit evidence and no negative net pending balance.
+- Do not infer reversal completeness from referral-only writer tests.
+
+### P1 — read model and UI parity
+- For every monetary read API, identify its authoritative tables, joins, filters, role/tenant checks and state semantics.
+- Add explicit states: held, pending verification, reclassified, reversed, unavailable, and not payable. Do not label any as paid without an external payment proof record.
+- Ensure dashboard totals reconcile to ledger-level sums, with currency grouping and exact minor-unit formatting.
+- Owner-only surfaces must remain server-authorized; merchant/customer surfaces must expose only their own permitted projections.
+
+### P1 — operational verification
+- Keep SQLite adapter tests distinct from live D1 concurrency/fault-injection evidence.
+- Require exact-head CI for every source change; CI success verifies that commit only.
+- Add end-to-end reconciliation fixtures covering allocation, four component accruals, reserve, verified attribution, destination, reversal, readback and API projection.
+
+## 4. Safe parallel work packages
+
+| Package | Domain | Can proceed now? | Dependency / boundary |
+|---|---|---|---|
+| FIN-LINEAGE-01 currency writer/snapshot inventory | Architecture / finance | Yes, read-only | P0-A; no writes |
+| FIN-LINEAGE-02 referral writer/reversal call-site inventory | Finance / QA | Yes, read-only | Preserve current writer; no payout |
+| FIN-LINEAGE-03 Association source/destination inventory | Finance | Yes, read-only | Separate source family; no settlement changes |
+| FIN-LINEAGE-04 read API and role/tenant map | API / security | Yes, read-only | No API/UI behavior changes |
+| FIN-LINEAGE-05 ledger-to-dashboard reconciliation tests design | QA / UX | Planning only | Frozen DTO and currency contract required before implementation |
+| FIN-LINEAGE-06 financial UI state mapping | Design / UX | Yes, review only | Do not change UI or CSS until surface contract freeze |
+
+## 5. Explicit non-claims
+
+- This matrix is not proof that every repository writer has been found.
+- It does not claim all Association or project-share entitlement paths are implemented.
+- It does not authorize payout, reserve release, live-currency conversion, TAHAWY issuance, production migrations, financial writer changes, merge or deployment.
+- No financial rule or owner policy is changed by this document.
+
+## 6. Next audit action
+
+Continue with a repository-wide call-site and migration inventory for each source family, beginning with P0-A currency precision provenance, then referral partial/full reversal parity, then the independent Association and project-share paths. Update this matrix only with exact file/commit evidence and keep tested versus static-only findings separate.
