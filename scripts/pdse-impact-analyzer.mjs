@@ -515,7 +515,29 @@ export function buildImpactPlan(manifest) {
     note: "The analyzer is advisory and never authorizes execution; implementation still requires separate review and approval.",
   };
   const approvalRequired = manifest.approval.status !== "owner_approved";
+  const workPackages = manifest.work_packages ?? [];
+  const blockedWorkPackageIds = new Set(
+    workPackages
+      .filter((item) => ["blocked", "superseded", "rejected"].includes(item.state))
+      .map((item) => item.package_id),
+  );
+  let packageDependencySetChanged = true;
+  while (packageDependencySetChanged) {
+    packageDependencySetChanged = false;
+    for (const item of workPackages) {
+      if (!blockedWorkPackageIds.has(item.package_id) &&
+          item.depends_on.some((dependency) => blockedWorkPackageIds.has(dependency))) {
+        blockedWorkPackageIds.add(item.package_id);
+        packageDependencySetChanged = true;
+      }
+    }
+  }
   const humanGates = [];
+  if (blockedWorkPackageIds.size > 0) {
+    humanGates.push(
+      `Blocked work packages and their dependents are excluded from planning eligibility: ${[...blockedWorkPackageIds].sort().join(", ")}.`,
+    );
+  }
   if (approvalRequired) humanGates.push("Owner approval is not recorded for this change.");
   if (terminalApproval) humanGates.push(`Manifest status is ${manifest.approval.status}; no work packages are generated.`);
   if (unresolvedChangeDependencies.length > 0) {
@@ -561,13 +583,23 @@ export function buildImpactPlan(manifest) {
           const blockedByContract = requiredWorkstreams.some((id) =>
             contractGate.blocked_implementation_workstreams.includes(id)
           );
+          const packageStateBlocked = ["blocked", "superseded", "rejected"].includes(workPackage.state);
+          const blockedByPackageDependency = (workPackage.depends_on ?? []).some((dependency) =>
+            blockedWorkPackageIds.has(dependency)
+          );
           return {
             ...workPackage,
             execution_status: changeDependenciesBlocked
               ? "blocked_until_change_dependencies_resolved"
-              : blockedByContract
-                ? "blocked_until_contract_freeze"
-                : "planning_only",
+              : packageStateBlocked
+                ? ["superseded", "rejected"].includes(workPackage.state)
+                  ? "blocked_terminal_package_state"
+                  : "blocked_declared_package_state"
+                : blockedByPackageDependency
+                  ? "blocked_by_package_dependency"
+                  : blockedByContract
+                    ? "blocked_until_contract_freeze"
+                    : "planning_only",
           };
         }),
       })),

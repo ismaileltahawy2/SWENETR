@@ -6598,3 +6598,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Added conditional schema rule requiring non-empty `approved_by` for `owner_approved` status.
 - [ ] Still require standards-compliant Draft 2020-12 validation and fixture parity; package-ID uniqueness and DAG semantics remain handwritten semantic rules.
 - **Boundary:** PDSE manifest schema only; no financial/commerce runtime, migration, executor, production data, payout, reserve release, merge or deployment changed.
+
+
+## 2026-11-10 — PDSE work-package blocked-state propagation
+
+- [x] Found a planner semantics gap: declared `blocked`, `superseded`, and `rejected` work-package states were still emitted with the generic `planning_only` item status; dependents were not marked blocked by those package states.
+- [x] Updated the read-only planner to classify declared blocked packages, terminal packages, and transitive dependents with explicit non-eligible statuses and a human gate.
+- [x] Added a regression scenario covering blocked, superseded, rejected, dependent, and independent packages.
+- [ ] Obtain exact-head CI verification; no local Bun suite execution is claimed.
+- **Boundary:** PDSE analyzer and its tests only. No executor, branch automation, finance/commerce runtime, migration, ledger, payout, reserve release, UI, merge or deployment changed.

@@ -180,6 +180,60 @@ describe("PDSE read-only impact analyzer", () => {
     expect(validLeapDay).toEqual([]);
   });
 
+  test("keeps declared blocked and terminal work packages, and their dependents, out of planning eligibility", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["documentation"],
+      work_packages: [
+        {
+          package_id: "DOC-BLOCKED",
+          domain: "documentation",
+          depends_on: [],
+          state: "blocked",
+          acceptance: ["Resolve the blocker"],
+        },
+        {
+          package_id: "DOC-DEPENDENT",
+          domain: "documentation",
+          depends_on: ["DOC-BLOCKED"],
+          state: "ready",
+          acceptance: ["Wait for the blocked package"],
+        },
+        {
+          package_id: "DOC-SUPERSEDED",
+          domain: "documentation",
+          depends_on: [],
+          state: "superseded",
+          acceptance: ["Retain historical record only"],
+        },
+        {
+          package_id: "DOC-REJECTED",
+          domain: "documentation",
+          depends_on: [],
+          state: "rejected",
+          acceptance: ["Do not schedule"],
+        },
+        {
+          package_id: "DOC-INDEPENDENT",
+          domain: "documentation",
+          depends_on: [],
+          state: "ready",
+          acceptance: ["Independent documentation task"],
+        },
+      ],
+    });
+    const packages = plan.work_package_batches.flatMap((batch) => batch.work_packages);
+    const statuses = Object.fromEntries(packages.map((item) => [item.id, item.execution_status]));
+    expect(statuses["DOC-BLOCKED"]).toBe("blocked_declared_package_state");
+    expect(statuses["DOC-DEPENDENT"]).toBe("blocked_by_package_dependency");
+    expect(statuses["DOC-SUPERSEDED"]).toBe("blocked_terminal_package_state");
+    expect(statuses["DOC-REJECTED"]).toBe("blocked_terminal_package_state");
+    expect(statuses["DOC-INDEPENDENT"]).toBe("planning_only");
+    expect(plan.human_gates.some((gate) => gate.includes("DOC-BLOCKED") && gate.includes("DOC-DEPENDENT"))).toBe(true);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("rejects malformed dates, duplicate dependencies and unsupported nested fields", () => {
     const invalid = {
       ...baseManifest,
