@@ -6446,3 +6446,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Recorded that 0156 blocks Transaction Referral terminal transitions pending reviewed compensation controls; no production aggregate compensation writer was established.
 - [ ] Design and review aggregate-scoped Referral Tree and Transaction Referral compensation relations, exact remaining-balance semantics, idempotency, source/destination reserve references and readback before runtime implementation.
 - [ ] Keep route/path evidence immutable and do not infer per-path monetary entitlements or net across referral/Association/TAHAWY families.
+
+
+## 2026-11-10 — Association TAHAWY exact readback contract
+
+- [x] Converted the previously identified Association TAHAWY forward-projection gap into a source-scoped acceptance contract: beneficiary awards + confirmed approved remainder + explicitly represented held/unassigned residual must equal the immutable allocation component exactly.
+- [x] Explicitly prohibited double-counting the parent component accrual as a destination and prohibited treating TAHAWY Budget Surplus as an automatic sink for unexplained residuals.
+- [x] Specified recovery evidence for exact beneficiary-set equality, row amounts, remainder destination and residual; upper-cap-only and count-only checks are insufficient.
+- [x] Added a scenario matrix for no eligible merchants, zero floor share, eligibility race, partial insert/rollback, same-key replay, changed-payload conflict, lost acknowledgement, over-cap and unexplained under-allocation.
+- [ ] Implement and test the Association-specific production readback predicate only after canonical residual representation and source contracts are approved; no schema or writer change is authorized by this design note.
+- [ ] Exercise production recovery logic against migrated SQLite fixtures, then separately obtain hosted first-primary D1 concurrency/lost-ack evidence.
+- **Boundary:** documentation/test specification only. Migrations 0039/0157 remain fail-closed; no financial runtime, schema, payout, reserve, ledger state, UI, merge or deployment changed.
