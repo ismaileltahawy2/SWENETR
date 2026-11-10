@@ -6715,3 +6715,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Confirmed the TAHAWY tree planner is pure arithmetic and is not invoked by the production referral settlement writer; no TAHAWY beneficiary/surplus exact readback is present in that writer.
 - [ ] Freeze referral TAHAWY destination and explicit remainder/held contract; then integrate persistence and both fulfillment/recovery exact-equality checks.
 - **Boundary:** documentation and static source/test inspection only. No TAHAWY beneficiary rows, surplus entries, ledger balances, settlement status, financial policy, migration, payout, reversal, UI, merge or deployment changed.
+
+
+## 2026-11-10 — Transaction-referral TAHAWY destination inventory
+
+- [x] Confirmed the allocation and fulfillment component-accrual source for `transaction_referral_share_tahawy`.
+- [x] Cross-checked migrations and API source: the identified referral TAHAWY beneficiary amount is only on `referral_tree_rewards`; no transaction-referral TAHAWY destination field/ledger/writer was found in the inspected repository tree.
+- [x] Confirmed the aggregation-choice API accepts Association and referral-tree TAHAWY sources, but not a transaction-referral TAHAWY source.
+- [ ] Owner/product contract required for transaction-referral TAHAWY beneficiary cohort, terminal-executor rule, unearned/held remainder, reversal pairing and aggregation claim. Do not infer parity with minor-unit horizontal rewards.
+- **Boundary:** inventory and documentation only. No synthetic entitlement, ledger, balance, claim, payout, conversion, migration, UI, merge or deployment created.
