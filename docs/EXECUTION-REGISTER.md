@@ -6943,3 +6943,6 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 
 - [x] Confirmed the PR #72 CircleCI branch case includes the financial feature branch and invokes `bun run test:http-rpc-security`; the harness mismatch is therefore in a configured CI path, while the actual failing step remains unknown.
 - [x] Confirmed the PDSE docs branch is excluded from that Worker/RPC branch case; its CI result cannot validate the financial branch's Worker integration suite.
+
+
+- [x] Cross-checked migrations 0153 and 0155: the database guards reject customer Tree entitlements/non-merchant path kinds and require horizontal beneficiaries to equal route source merchants, excluding terminal receivers.
