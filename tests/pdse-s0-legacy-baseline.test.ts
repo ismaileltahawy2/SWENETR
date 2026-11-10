@@ -122,6 +122,25 @@ describe("PDSE S0 legacy contract-gate characterization", () => {
     expect(plan.write_operations).toBe(false);
   });
 
+  test("flags UI scope paths with no registered surface mapping", () => {
+    const manifest = readFixture("legacy-unrelated-frozen-contract");
+    manifest.domains = ["ui"];
+    manifest.scope.in_scope = ["src/routes/unregistered-feature.tsx"];
+    const plan = buildImpactPlan(manifest);
+    expect(plan.surface_impacts.screens).toEqual([]);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["ui"]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual([]);
+    expect(plan.surface_impacts.review_tasks).toContainEqual(expect.objectContaining({
+      task_id: "MAP-SURFACE-UI",
+      workstream: "UI",
+      task_type: "mapping_gap_review",
+      target: "ui",
+      state: "proposed",
+    }));
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("changes the impact fingerprint when an in-scope statement changes", () => {
     const manifest = readFixture("legacy-unrelated-draft-contract");
     const changedManifest = structuredClone(manifest);
