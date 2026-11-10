@@ -150,3 +150,9 @@ Targeted patch inspection has now confirmed concrete conflict classes:
 - Referral settlement PRs repeatedly modify attribution, snapshot, API, CI and test paths.
 
 This is sufficient to classify these areas as serial/conflict-sensitive, but it is not a full patch review of all 53 PRs. No PR was closed, merged, retargeted or deleted.
+
+## CI evidence update — 2026-11-10
+
+The latest CircleCI status for PDSE branch HEAD `c68952ed241e207a3216978e47db5a27d5751a28` is **FAILURE** (`ci/circleci: verify`). The GitHub status endpoint exposes the failing check link but not the CircleCI step/test output. Direct job-page retrieval returned login-required, so the exact failing step and assertion are **UNKNOWN**.
+
+Do not attribute the failure to the new analyzer or to an existing financial test without the actual CircleCI job log. Do not make speculative changes or claim tests passed. The branch remains Draft. Obtain the authenticated CircleCI job output or an exported test-results/log artifact, then fix only the proven failure and rerun exact-head validation.
