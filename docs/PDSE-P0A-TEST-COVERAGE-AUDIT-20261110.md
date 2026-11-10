@@ -157,3 +157,24 @@ The owner read-model contract in API-to-writer inventory section 20 is decompose
 - Verify retry, lost acknowledgement and page replay do not double-count or mutate any financial row.
 
 **Execution gate:** author these tests against the frozen production query/DTO and migrated SQLite fixtures; reserve hosted D1 concurrency and first-primary guarantees for a separately identified isolated D1 run. Do not add string-only tests that lock in unapproved schema names. No implementation or test execution is implied by this decomposition.
+
+
+## 8. Association TAHAWY production destination and residual edge-case audit (2026-11-10)
+
+Static inspection of the Association allocation block in `src/lib/api/commerce.functions.ts` adds the following details to the prior destination-readback gap:
+
+1. The four `commission_component_accruals` rows are inserted with `status='held'`. The Association TAHAWY writer then computes equal floor shares with BigInt division and a modulo remainder.
+2. When at least one eligible merchant receives a positive floor share, the writer attempts to insert the exact modulo remainder into `budget_surplus_tahawy_entries`, but only if the count of persisted reward rows equals the expected reward count.
+3. If no eligible merchant exists, if the per-merchant floor share is zero, or if a conditional reward insert loses an eligibility race, no explicit TAHAWY residual row is written by this block. The source component accrual remains `held`; this is a source-level hold, not a separately identified residual destination record.
+4. The existing database guards prove that Association reward + Association TAHAWY surplus does not exceed the immutable pool. They do not prove equality and do not require an explicit residual record for the difference.
+5. The current 24-case migration-level guard suite covers pool overrun, exact floor/remainder examples, large decimal values, immutability and paired reversal gating. The inspected production fulfillment/readback path is not covered by an allocation-level exact-equality assertion for all no-beneficiary, zero-floor and eligibility-race cases.
+
+### Additional acceptance cases
+
+- No eligible merchants: zero beneficiary rewards, zero TAHAWY surplus, full source amount explicitly classified as held residual with allocation/component/reason lineage.
+- Eligible merchants but floor share zero: full amount remains explicitly held; no zero-value reward row and no accidental surplus classification.
+- Eligibility race after candidate discovery: persisted reward count mismatch prevents surplus insertion; exact residual is represented as held and the readback reports incomplete until reconciled.
+- Partial reward persistence is impossible within the fulfillment batch on SQL failure; conditional zero-row outcomes must nevertheless be distinguished from successful row creation.
+- For each case, prove exact equality: reward sum + surplus sum + persisted held residual = immutable Association component amount. Test one-unit-under and one-unit-over failures, duplicate/wrong-allocation rows and lost-ack recovery.
+
+**Boundary:** this is a static code/test-coverage audit. It does not assert a production defect in atomic SQL execution, does not change the existing reserve or surplus policy, and does not implement a new held-residual ledger. Such a ledger requires an approved contract and migration. No tests were run in this audit.
