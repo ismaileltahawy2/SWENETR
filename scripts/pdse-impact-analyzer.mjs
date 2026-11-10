@@ -317,7 +317,22 @@ export function topologicalLayers(nodes) {
   return layers;
 }
 
-function deriveSurfaceImpacts(manifest) {
+function deriveSurfaceImpacts(manifest, terminalApproval = false) {
+  if (terminalApproval) {
+    return {
+      mode: "review-only",
+      contract_id: SURFACE_CONTRACT.contract_id,
+      contract_version: SURFACE_CONTRACT.version,
+      contract_status: SURFACE_CONTRACT.status,
+      screens: [],
+      journeys: [],
+      review_tasks: [],
+      unmapped_domains: [...manifest.domains].sort(),
+      default_review_checks: SURFACE_CONTRACT.default_review_checks,
+      implementation_authorized: false,
+      blocked: true,
+    };
+  }
   const surfaceIds = new Set();
   const journeyIds = new Set();
   const unmappedDomains = [];
@@ -367,6 +382,7 @@ function deriveSurfaceImpacts(manifest) {
     unmapped_domains: unmappedDomains.sort(),
     default_review_checks: SURFACE_CONTRACT.default_review_checks,
     implementation_authorized: false,
+    blocked: false,
   };
 }
 
@@ -404,7 +420,7 @@ export function buildImpactPlan(manifest) {
     impacted_domains: [...manifest.domains].sort(),
     workstream_count: nodes.size,
     parallel_batches: batches,
-    surface_impacts: deriveSurfaceImpacts(manifest),
+    surface_impacts: deriveSurfaceImpacts(manifest, terminalApproval),
     human_gates: humanGates,
     execution_authorized: false,
     write_operations: false,
