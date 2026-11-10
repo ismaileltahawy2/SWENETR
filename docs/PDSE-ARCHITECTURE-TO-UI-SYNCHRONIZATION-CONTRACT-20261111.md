@@ -110,7 +110,7 @@ Every impact run should emit:
 - blocking reasons and missing-contract tasks;
 - `execution_authorized: false` and `write_operations: false` for the current PDSE phase.
 
-Re-running with identical pinned inputs must produce byte-stable semantic output. A changed input produces a different fingerprint. The current analyzer does not persist prior plans or invalidate external artifacts itself; the caller must compare the new fingerprint with the previously accepted fingerprint and reject stale downstream work.
+Re-running with identical pinned inputs must produce byte-stable semantic output. A changed input produces a different fingerprint. The CLI accepts `--expect-fingerprint <sha256>` and exits with status 3 when the supplied previously accepted fingerprint differs from the current one. The caller/workflow must persist and supply the accepted fingerprint; the analyzer does not store prior plans or revoke external artifacts.
 
 ## 10. Acceptance tests required before implementation
 
@@ -182,3 +182,8 @@ The analyzer now calculates the canonical manifest hash, raw UI surface-contract
 
 
 Journey source references are maintained in the contract's `journey_sources` map. They are intentionally separate from the screen map because a journey can span multiple route files and shared components. The analyzer hashes the union of impacted screen paths and impacted journey source paths, de-duplicating shared files.
+
+
+### Caller-supplied stale fingerprint guard
+
+The CLI now accepts `--expect-fingerprint <sha256>`. It emits the current plan and returns exit code 3 with a stale-plan diagnostic when the supplied previously accepted fingerprint differs. A malformed/missing expected hash is a usage error (exit code 2). This creates a usable comparison gate without introducing hidden state: CI or another caller must persist the accepted fingerprint and pass it on each subsequent run. Regression tests cover matching and stale values.
