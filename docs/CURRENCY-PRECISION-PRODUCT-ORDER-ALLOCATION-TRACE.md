@@ -82,3 +82,35 @@ The existing `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` remains an IN PROGRES
 ## Verification and non-actions
 
 Static inspection of the named source and migrations only. No tests were executed as part of this audit. The preceding exact head `21208c4c31692782823a43dab0b3eb17fadc9b55` had CircleCI `ci/circleci: verify` success; this document-only commit must be checked independently. No production schema, writer, endpoint, currency registry, seed, activation, historical backfill, financial record, payout, reserve release, deployment, merge, or money movement was changed.
+
+
+## 2026-11-10 follow-up — descendant ledger source audit
+
+**Checkpoint:** exact source HEAD `9481ba5ba3dd1b73c07e7058820581624956314f`. This follow-up checks the current fulfillment writer and the descendant schema guards, rather than relying only on the 2026-11-08 baseline.
+
+### Confirmed source-to-descendant result
+
+The current branch still has no persisted `currency_minor_digits` or `currency_definition_release_id` on the product → order → allocation chain. The exact fulfillment allocation INSERT at `src/lib/api/commerce.functions.ts` (line 547 in this checkpoint) copies `order.currency`, gross/commission/component amounts, TAHAWY component amounts, commission rate basis points/version, and split rule version. It does not copy precision digits or a currency-definition release. Migration 0034 makes the allocation's current financial facts immutable, but its protected column list likewise contains currency and amounts without a precision/release tuple.
+
+| Descendant family | Current source/write evidence | Precision provenance result |
+|---|---|---|
+| `commission_reserves` | Fulfillment inserts held referral and Association reserves using allocation amounts; migration 0082 enforces positive safe-integer minor units. | Currency and source precision are not stored on the reserve row; allocation linkage cannot reconstruct an absent historical release. |
+| `referral_tree_rewards` | Settlement writer creates aggregate rewards from allocation/order attribution; migration 0084 enforces exact safe-integer minor-unit amounts. | Reward rows store currency/amount context but no source minor-digit or definition-release snapshot. |
+| `transaction_referral_rewards` | Settlement writer creates aggregate beneficiary rewards; route-role children preserve route evidence but are not separate monetary destinations. Migration 0084 guards amount exactness. | Aggregate reward has no precision/release tuple; route evidence does not repair this monetary provenance gap. |
+| `association_pool_rewards` | Fulfillment writes held minor-unit Association rewards with `order.currency`; migration 0085 guards safe-integer amount. | Currency is copied, but digits/release are not. |
+| `association_reward_tahawy` | Fulfillment writes exact TAHAWY decimal-text rewards with currency and split rule; migration 0069 checks allocation/order/currency/rule and eligibility. | This is a TAHAWY-denominated entitlement, not a minor-unit amount; it still lacks a source currency precision/release reference for its originating sale. |
+| `commission_component_accruals` | Fulfillment writes four exact TAHAWY component accruals; migration 0068 checks allocation/order/currency/rule/component amount. | TAHAWY amount is exact, but source sale precision/release is not inherited. |
+| `budget_surplus_tahawy_entries` | Migration 0068 keeps this as a distinct exact-TAHAWY surplus ledger and checks allocation currency. | It also has no source precision/release tuple; do not conflate it with minor-unit Budget Surplus. |
+
+### Important distinction
+
+Safe-integer checks (0082–0085), uppercase currency-code shape checks, immutable allocation facts, and exact TAHAWY decimal text protect amount representation and identity. None establishes that the exponent used to interpret a currency was correct for the source record or which authoritative currency-definition release supplied it. A currency code copied faithfully is not a precision provenance snapshot.
+
+The fulfillment writer currently inserts the commission allocation, four TAHAWY component accruals, and Association projections/reserves in its batch. It deliberately leaves the combined referral-tree + transaction-referral minor-unit share in a held referral reserve pending separate attribution/settlement. The later referral settlement writer creates the two reward families and reclassifications. Neither path adds precision provenance. Do not misstate this as a complete beneficiary-level referral writer at fulfillment.
+
+### Disposition
+
+- Treat all listed legacy records as currency-code-known but precision-release-unverified; do not backfill digits or release IDs from EGP assumptions, current `Intl`, or the current runtime.
+- The future additive schema must carry the same immutable `(currency, minor digits, definition release)` tuple from product to order to allocation and then to each descendant where monetary interpretation requires it. Child insert guards must match the exact parent tuple.
+- Keep TAHAWY-native records separate: exact TAHAWY quantity does not remove the need to preserve the source sale's currency context, and TAHAWY is not to be summed with minor-unit ledgers.
+- No migration, writer, test, financial row, or runtime behavior was changed in this follow-up. Static source/migration inspection only; no local Bun or hosted D1 test is claimed.
