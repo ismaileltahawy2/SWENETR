@@ -168,9 +168,14 @@ describe("PDSE read-only impact analyzer", () => {
   });
 
   test("builds deterministic batches and allows UI, UX and docs to proceed after their contracts", () => {
-    const first = buildImpactPlan(baseManifest);
-    const second = buildImpactPlan(baseManifest);
+    const frozenUiManifest = {
+      ...baseManifest,
+      contracts: [{ contract_id: "UI-UX-API", version: "1.0.0", state: "frozen" }],
+    };
+    const first = buildImpactPlan(frozenUiManifest);
+    const second = buildImpactPlan(frozenUiManifest);
     expect(first).toEqual(second);
+    expect(first.contract_gate.status).toBe("frozen");
     expect(first.mode).toBe("read-only-dry-run");
     expect(first.execution_authorized).toBe(false);
     expect(first.write_operations).toBe(false);
