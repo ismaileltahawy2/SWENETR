@@ -6242,3 +6242,9 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [ ] Complete commit-SHA/ahead-behind and patch-semantic overlap analysis for all 70 branches / 53 PRs; no branch mutation is authorized by the inventory.
 - [ ] Implement and validate the machine-readable dependency DAG, manifest conformance fixtures, and deterministic read-only impact analyzer.
 - **CI checkpoint:** latest checked CircleCI status for PDSE commit 7dd75899c5682d9a9fdae7845b1ea7c8a33f07d5 was PENDING; no passing result is claimed.
+
+- [x] Authored first deterministic, read-only PDSE impact-analyzer prototype at scripts/pdse-impact-analyzer.mjs and exposed command pdse:impact.
+- [x] Authored tests for manifest shape checks, deterministic batches, finance/data/backend ordering, sensitive-action gates, and dependency-cycle rejection.
+- [ ] Execute tests, lint and typecheck on the exact branch head; no local or CI pass is claimed yet.
+- [ ] Expand the analyzer's manifest checks to full JSON Schema conformance and add negative/edge fixtures.
+- [ ] Keep all generated plans advisory only; execution_authorized and write_operations remain false.
