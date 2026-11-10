@@ -6527,3 +6527,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [ ] Freeze source/legal, release/purpose schema, lifecycle semantics and initial release approval before any writer or migration implementation.
 - [ ] Obtain separate implementation authorization and prove hosted first-primary D1 concurrency/lost-ack behavior.
 - **Boundary:** static source audit and documentation only. No runtime, schema, migration, tests, historical backfill, registry release, financial rows, balances, reserves, payouts, UI, merge or deployment changed.
+
+
+## 2026-11-10 — P0-A test coverage audit
+
+- [x] Inspected current order placement, fulfillment/commission, Association, referral settlement SQLite adapter, FX reporting conversion, TAHAWY claim, partial reversal validator and PDSE analyzer tests.
+- [x] Distinguished tested behavior from P0-A provenance coverage. Existing tests protect order arithmetic/idempotency, current fulfillment conservation, referral writer rollback/concurrency/lost-ack in SQLite, FX source amount, TAHAWY ownership/claim replay, and pure reversal validation.
+- [x] Recorded the specific missing assertions: source-time product/order tuple, full descendant propagation, release-aware idempotency/readback, same-code/different-release aggregation, FX source+target release identities, TAHAWY source inheritance, unknown legacy handling and hosted D1 concurrency.
+- [x] Defined ordered T0–T6 test additions, gated on freezing the canonical registry/schema contract.
+- [ ] Do not add fragile field-name source tests before contract freeze; then prioritize migrated SQLite production-writer tests and separate hosted D1 evidence.
+- **Verification boundary:** static test-source inspection only. Latest pre-audit head `0d354b4822f1faf2dbd00db45e40bf4b7381c1cf` had CircleCI success; no local Bun or hosted D1 execution is claimed for this audit.
+- **Boundary:** no runtime, schema, migration, test, backfill, registry release, financial state, UI, payout, reserve release, merge or deployment changed.
