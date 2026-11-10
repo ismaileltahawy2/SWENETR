@@ -295,3 +295,12 @@ The reviewed test file does not show a corresponding four-fractional-digit rejec
 ## 18. Eligibility helper contract correction — 2026-11-10
 
 A source review found that `isEligibleFxSource` in `fx-source-registry.ts` was documented as checking source identity and timestamp/freshness, while its implementation only delegates to `isApprovedFxSource` (exact allowlist membership). The comment has now been corrected to describe it as a compatibility alias and explicitly require callers to invoke freshness/evidence validation separately. Runtime behavior is unchanged.
+
+
+## 19. FX sub-millisecond timestamp parity guard — 2026-11-10
+
+The migration/test comparison identified a concrete asymmetry: migration 0027 rejects gold snapshot timestamps with more than three fractional digits because SQLite `julianday()` comparisons retain millisecond precision, while the FX timestamp-order trigger in migration 0021 had no matching precision guard. The application freshness parser accepts at most three fractional digits, but it is not wired into a production FX snapshot-ingestion writer; therefore it could not protect direct snapshot inserts.
+
+Added migration 0170 to reject FX `effective_at` or `captured_at` values with four or more fractional digits, matching the gold persistence boundary. Added SQLite regression cases for excessive precision in each FX timestamp field. This closes the database precision asymmetry and prevents sub-millisecond chronology from being collapsed by SQLite date comparisons.
+
+This is a narrow timestamp-integrity guard, not quote-source authentication, freshness policy, or a snapshot-ingestion mechanism. Existing snapshot rows are not rewritten. Tests were added but have not been run locally in this session; rely on CI for execution evidence.
