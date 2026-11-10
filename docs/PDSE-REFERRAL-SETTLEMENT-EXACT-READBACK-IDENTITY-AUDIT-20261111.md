@@ -58,3 +58,16 @@ Next verification should target the outstanding boundaries in section 4, priorit
 ## 6. Evidence boundary
 
 Static source and migration inspection only. No tests were executed. No financial-branch code, test, schema, migration, policy, ledger, reserve, entitlement, payout, UI or production data was changed. No CI rerun, merge or deployment was initiated.
+
+### Addendum — completed child-ledger no-REPLACE cross-check
+
+The previously listed child-table no-REPLACE inventory gap has now been narrowed by inspecting migrations 0161, 0162, 0164 and 0166:
+
+- `0161_referral_tree_path_contributions_no_replace.sql` protects Tree path contribution IDs, path identities, idempotency keys and allocation/beneficiary/path-subject identity.
+- `0162_transaction_referral_route_participants_no_replace.sql` protects route-role IDs, path identities, idempotency keys and reward/snapshot/hop/role identity.
+- `0164_financial_ledgers_no_replace.sql` protects referral Tree rewards, Transaction Referral rewards, referral settlement audit events, Budget Surplus entries, reserves and allocations.
+- `0166_referral_and_stockout_evidence_no_replace.sql` protects referral ancestry and stockout route evidence used to rebuild attribution.
+
+Together with 0122, 0143 and 0163, the inspected migration chain includes explicit no-REPLACE guards for all six row families compared by the writer's exact readback: reclassifications, Tree rewards, Tree path contributions, Transaction Referral rewards, route-role rows and referral Budget Surplus, as well as settlement header and audit identities.
+
+The earlier bounded-gap bullet claiming that this audit had not established child-table no-REPLACE coverage is superseded by this addendum. The remaining evidence gaps are TAHAWY destination reconciliation, hosted D1 verification and a populated beneficiary/path/route-role lost-ack integration fixture. This is migration-source inspection, not proof that every trigger has been executed in a test.
