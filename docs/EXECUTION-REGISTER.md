@@ -6798,3 +6798,12 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Added acceptance cases for non-owner isolation, duplicate/missing/wrong destination rows, held residual lineage, large values and stable pagination.
 - [ ] Keep implementation blocked until P0-A currency provenance and shared UI/API contracts are frozen; no project-share or transaction-referral TAHAWY destination is inferred.
 - **Evidence boundary:** contract/documentation update only; no runtime/API/UI/schema/test/financial state changed and no tests executed.
+
+
+## 2026-11-10 — Owner reconciliation test decomposition
+
+- [x] Decomposed the owner read-model contract into identity/session, deterministic pagination, source/destination identity, TAHAWY equation, currency provenance and recovery test groups.
+- [x] Explicitly separated local migrated-SQLite acceptance from hosted first-primary D1 concurrency/session evidence.
+- [x] Kept undefined project-share and transaction-referral TAHAWY destinations unresolved; no synthetic entitlement or schema vocabulary introduced.
+- [ ] Implement tests only after the canonical query/DTO and P0-A currency provenance contracts are frozen.
+- **Evidence boundary:** documentation/test-plan update only; no production code, migrations, UI, financial rows or tests changed/executed.
