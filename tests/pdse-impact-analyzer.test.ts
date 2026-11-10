@@ -150,6 +150,36 @@ describe("PDSE read-only impact analyzer", () => {
     expect(validateChangeManifest(enriched)).toEqual([]);
   });
 
+  test("rejects impossible calendar dates and invalid clock fields while accepting leap days", () => {
+    const invalidCalendarDate = validateChangeManifest({
+      ...baseManifest,
+      created_at: "2026-02-31T17:00:00Z",
+    });
+    expect(invalidCalendarDate.some((error) => error.includes("created_at"))).toBe(true);
+
+    const invalidApprovalDate = validateChangeManifest({
+      ...baseManifest,
+      approval: {
+        status: "owner_approved",
+        approved_by: "project-owner",
+        approved_at: "2026-04-31T17:00:00+02:00",
+      },
+    });
+    expect(invalidApprovalDate.some((error) => error.includes("approval.approved_at"))).toBe(true);
+
+    const invalidClock = validateChangeManifest({
+      ...baseManifest,
+      created_at: "2026-11-10T25:61:00Z",
+    });
+    expect(invalidClock.some((error) => error.includes("created_at"))).toBe(true);
+
+    const validLeapDay = validateChangeManifest({
+      ...baseManifest,
+      created_at: "2024-02-29T23:59:59.123+02:30",
+    });
+    expect(validLeapDay).toEqual([]);
+  });
+
   test("rejects malformed dates, duplicate dependencies and unsupported nested fields", () => {
     const invalid = {
       ...baseManifest,
