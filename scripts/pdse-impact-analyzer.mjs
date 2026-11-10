@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
   "api_contracts", "design_system", "ui", "ux_journeys", "security",
