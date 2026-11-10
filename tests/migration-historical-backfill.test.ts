@@ -376,9 +376,17 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
 
     insertAggregationEntry(claim);
 
+    const referralTreeTerminalGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_tree_reward_no_unreviewed_terminal_update'",
+    ).get() as { sql: string } | undefined;
+    expect(referralTreeTerminalGuard?.sql).toContain("NEW.status IN ('cancelled','reversed')");
+
     expect(() => db.query(
       "UPDATE referral_tree_rewards SET status='cancelled' WHERE id='claimable-referral-reward'",
-    ).run()).toThrow("TAHAWY aggregation claim requires a compensating reversal");
+    ).run()).toThrow("referral tree rewards cannot be cancelled or reversed before reviewed compensation controls exist");
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id='claimable-referral-reward'",
+    ).get()).toEqual({ status: "held" });
 
     expect(() => insertAggregationEntry({
       ...claim,
@@ -397,16 +405,17 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       compensates_entry_id: claim.id,
     });
 
-    db.query(
+    // Exact TAHAWY claim compensation is necessary for the legacy 0079
+    // contract, but it is not sufficient to reverse the underlying reward.
+    // Migration 0160 keeps the source held until a reviewed production
+    // compensation writer and its authorization/readback controls exist.
+    expect(() => db.query(
       "UPDATE referral_tree_rewards SET status='cancelled' WHERE id='claimable-referral-reward'",
-    ).run();
+    ).run()).toThrow("referral tree rewards cannot be cancelled or reversed before reviewed compensation controls exist");
     expect(db.query(
       "SELECT status FROM referral_tree_rewards WHERE id='claimable-referral-reward'",
-    ).get()).toEqual({ status: "cancelled" });
+    ).get()).toEqual({ status: "held" });
 
-    expect(() => db.query(
-      "UPDATE referral_tree_rewards SET status='held' WHERE id='claimable-referral-reward'",
-    ).run()).toThrow("terminal status is immutable");
     expect(() => db.query(
       "UPDATE tahawy_aggregation_book_entries SET amount_tahawy='2' WHERE id='claimable-referral-claim'",
     ).run()).toThrow("TAHAWY aggregation book entries are immutable");
