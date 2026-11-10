@@ -337,8 +337,14 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
   const surfaceIds = new Set();
   const journeyIds = new Set();
   const unmappedDomains = [];
+  const scopeText = (manifest.scope?.in_scope ?? []).join("\n");
   for (const domain of manifest.domains) {
-    const mappedSurfaces = DOMAIN_TO_SURFACES[domain] ?? [];
+    const mappedSurfaces = [...(DOMAIN_TO_SURFACES[domain] ?? [])];
+    if (domain === "ui") {
+      for (const [id, surface] of Object.entries(UI_SURFACES)) {
+        if (scopeText.includes(surface.path)) mappedSurfaces.push(id);
+      }
+    }
     const mappedJourneys = DOMAIN_TO_JOURNEYS[domain] ?? [];
     for (const id of mappedSurfaces) surfaceIds.add(id);
     for (const id of mappedJourneys) journeyIds.add(id);
