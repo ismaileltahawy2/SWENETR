@@ -6197,3 +6197,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the unresolved persisted/API enum naming choice between `legacy_unknown` and `legacy_unverified`; both currently describe unproven historical precision provenance and must be normalized before migration authoring.
 - [ ] Resolve the legacy provenance enum label and artifact-metadata table normalization during final schema review; no schema choice or migration authorized by this audit.
 - Scope: documentation consistency correction only. No schema/runtime/test/financial state change.
+
+
+### Full migration-tail Referral Tree claim fixture alignment with 0160 — 2026-11-10
+
+- [x] Found a stale expectation in `tests/migration-historical-backfill.test.ts`: the fixture applies migration 0160 but expected exact TAHAWY claim compensation to permit the underlying Referral Tree source to become cancelled.
+- [x] Updated the fixture to assert the 0160 guard exists, rejects the first terminal transition before compensation, and continues to reject it after exact claim compensation; the underlying source remains held.
+- [x] Preserved assertions for exact claim/reversal equality and immutable claim facts. No production guard was weakened or bypassed.
+- [ ] Await exact-head CircleCI full-suite result; local Bun was not executed.
+- Scope: test-only fixture correction plus audit documentation. No production schema/runtime/API/ledger or financial state changed.
