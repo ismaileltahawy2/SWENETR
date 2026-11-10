@@ -6105,3 +6105,12 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Recorded the required server-owned versioned source policy, authenticated snapshot/evidence join, approved freshness/valuation semantics, and immutable currency-release linkage before wiring helpers or changing writers.
 - [ ] Keep FX source/freshness eligibility and historical precision provenance explicitly unverified in production paths until the approved policy/evidence and registry-release contracts are implemented and covered by Worker/D1 endpoint tests.
 - Scope: static source/test inspection and documentation only. No runtime code, schema, tests, FX snapshot, conversion, TAHAWY claim, currency registry, provider config, financial state, settlement, payout, deployment, or merge changed. No local Bun or hosted D1 execution claimed.
+
+
+### Commerce UI currency precision formatter inventory — 2026-11-10
+
+- [x] Identified home-page and merchant-dashboard money formatters that accept currency codes but divide minor-unit values by 100 and cap display precision at two digits.
+- [x] Confirmed the reviewed product-creation path remains EGP-only, so this is a forward-compatibility blocker for non-EGP commerce activation rather than evidence of a current multi-currency financial write.
+- [x] Recorded the required currency-release-aware display formatter and zero/two/three/four-digit UI regression matrix in CURRENCY-PRECISION-REGISTRY-PLAN.md.
+- [ ] Do not enable additional transaction currencies until both financial writers and all commerce display/read-model formatters consume the same approved immutable currency-definition precision context.
+- Scope: static UI/source inspection and documentation only. No UI/runtime code, test, currency policy, product/order row, schema, registry release, settlement, payout, or deployment changed.
