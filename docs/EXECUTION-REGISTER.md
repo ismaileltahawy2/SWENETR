@@ -6304,3 +6304,10 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Rejected/superseded manifests now suppress both architecture workstream batches and all UI/UX review tasks; regression tests assert the blocked state.
 - [x] Exact latest analyzer commit `80ff18f96265f522e791005ee332a180eceb7caa` passed CircleCI verify.
 - **Scope boundary:** generated review tasks are advisory only. The analyzer does not create design files, modify React routes, change CSS/tokens, or execute work packages.
+
+
+- [x] Added explicit `UI-REVIEW-*` and `UX-REVIEW-*` proposed work packages from the versioned UI surface contract; tasks include route targets, roles and acceptance checks.
+- [x] Rejected/superseded changes suppress all workstream and UI/UX task generation; blocked domains are reported separately from unmapped domains.
+- [x] Declared cross-change dependencies are surfaced as unresolved blocking gates until separately verified and accepted.
+- [x] Exact latest analyzer commit `0c35e38eb18818112a82416739f30aa3d81e3513` passed CircleCI verify.
+- **Implementation boundary remains:** no generated task is executed, no design or React file is modified, and no financial/security-sensitive operation is authorized.
