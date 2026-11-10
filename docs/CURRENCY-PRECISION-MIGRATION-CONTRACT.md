@@ -652,3 +652,19 @@ The earlier illustrative names in Section 2 (`currency_registry_releases` and `c
 The documents also use both `legacy_unverified` (this contract) and `legacy_unknown` (registry plan). They currently describe the same fail-closed condition: historical currency code/amount may be readable, but source-time precision/release is not proven. Select one persisted/API enum label before authoring the migration; do not create two statuses for the same condition. No choice is made by this terminology audit.
 
 This reconciliation is documentation-only. It does not select a final schema, authorize a migration, establish a registry release, change legacy rows, or approve activation.
+
+
+### Official SIX / ISO terms checkpoint — 2026-11-10
+
+A current public-source review narrows, but does not close, the source-use question:
+
+- SIX's official ISO 4217 standards page identifies SIX as the Maintenance Agency and says it makes the currency lists available online free of charge. Free access is not, by itself, an express commercial reuse or redistribution licence: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- SIX's current website Terms of Use state that the entire website content is protected by copyright and that website content may not be reproduced, reused or used commercially. The text does not expressly clarify whether and to what extent the downloadable List One XML is covered by that general website-content clause: https://developer.six-group.com/en/services/legal/terms-of-use.html
+- ISO's official ISO 4217 page expressly says ISO allows free-of-charge use of its country, currency and language codes. This supports use of the factual code values, but does not unambiguously grant a licence to reproduce or redistribute the complete SIX XML file, its full row set, metadata, selection or presentation: https://www.iso.org/iso-4217-currency-codes.html
+- A third-party dataset maintainer independently reports that it could not identify a clear licence for the SIX lists and distinguishes its own PDDL conversion from the underlying source data. This is corroborative risk evidence only, not a legal authority: https://github.com/datasets/currency-codes/blob/main/README.md
+
+**Interpretation:** the official sources establish SIX's authority and online availability, and ISO's permission for free-of-charge use of currency-code facts. They do not conclusively settle the rights to bundle, mirror, modify, redistribute or commercially use the full List One XML/derived full table. Do not interpret this review as a legal opinion or as a blanket prohibition on independently using individual factual code values.
+
+**Safest next path:** keep the candidate XML as a private internal parser/schema fixture; prepare only the minimal factual fields required for a narrowly scoped supported-currency proposal; obtain written legal review of the exact fields, storage, transformation, display and redistribution model before shipping or seeding any source-derived dataset. Ask SIX for written clarification if the intended deployment depends on distributing the full source or a derived full table. No source data was copied into application code, no release was created, and no registry or financial behavior was activated.
+
+This checkpoint is source research/documentation only. It does not close P0-A1 or authorize migration, seed, release activation or currency expansion.
