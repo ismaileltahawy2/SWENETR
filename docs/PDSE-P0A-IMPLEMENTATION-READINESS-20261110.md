@@ -175,3 +175,33 @@ The public-source check now distinguishes three separate propositions:
 3. ISO permits free-of-charge use of ISO currency-code facts, but that statement is not an unambiguous blanket licence for the complete SIX XML or a derived full-table redistribution.
 
 The detailed source references and conservative interpretation are recorded in `CURRENCY-PRECISION-MIGRATION-CONTRACT.md` and summarized in `CURRENCY-PRECISION-REGISTRY-PLAN.md`. The candidate XML remains a private internal parser/schema fixture. P0-A1 remains open; no legal opinion or release permission is inferred from public availability.
+
+
+## 9. Component-by-component TAHAWY destination readiness — 2026-11-10
+
+This matrix consolidates the latest source-backed writer/claim audits. It distinguishes an immutable component source accrual from a complete beneficiary/surplus/held destination projection.
+
+| Commission component | Source accrual | Destination evidence in inspected path | Claim route | Readiness |
+|---|---|---|---|---|
+| Project (50%) | Immutable `commission_component_accruals` row, initially held and matched to allocation | No project-share TAHAWY beneficiary/destination writer identified; owner policy setting is metadata/governance, not a monetary destination writer. Owner ledger read projection does not provide a complete allocation-level source/destination equation. | Not present in aggregation source enum | Held source; owner disposition contract and writer/readback required |
+| Referral Tree (10% of referral 20% path split) | Immutable allocation component accrual | Pure TAHAWY planner exists; settlement writer omits `amount_tahawy` from insert and exact readback; default-zero rows are not positive claim sources. Fractional/unearned plan outputs are not persisted by this writer path. | Enum exists, but writer-created zero-default row cannot pass positive-source guard | Blocked: writer integration, path evidence, surplus/held residual and source-to-claim proof required |
+| Transaction Referral (remaining 10% of referral 20% path split) | Immutable allocation component accrual | Minor-unit beneficiary/route evidence only; no TAHAWY beneficiary allocator or destination writer found. Generic surplus schema allowance is not a writer. | Not present in aggregation source enum | Held source; owner must decide cohort, role exclusions, no-route/remainder and claim/reversal rules |
+| Association (10%) | Immutable allocation component accrual | Fulfillment writer creates TAHAWY beneficiary awards and fractional surplus, but readback does not prove exact award + surplus + held residual equality. No-beneficiary/zero-floor/eligibility-race residual is not separately identified by this writer block. | Enum and positive-source guard exist | Partial destination writer with unresolved exact conservation/readback |
+
+### Cross-component rule
+
+No component is considered fully reconciled merely because its source accrual exists, its minor-unit counterpart settled, or its destination table has an eligible CHECK value. For each allocation and component, the future exact proof is:
+
+`SUM(verified beneficiary TAHAWY destinations) + SUM(approved component TAHAWY surplus) + explicit held residual = immutable component accrual amount_tahawy`
+
+Every term must be allocation/component scoped, canonical non-negative decimal text, tied to the same currency-definition provenance tuple and immutable rule version, and verified on the same first-primary session as its source. A source accrual in `held` status must not be counted again as an additive destination; if the contract chooses source-only holding, the residual classification must state that explicitly without double-counting.
+
+### Sequencing consequence
+
+1. Freeze P0-A source currency-definition provenance and the shared held-residual/destination identity contract.
+2. Freeze owner decisions for project share and Transaction Referral TAHAWY; do not infer recipients or dispositions.
+3. Integrate Referral Tree planner with writer, path-level persistence, exact readback and claim-source test.
+4. Strengthen Association destination readback and explicitly classify no-beneficiary, zero-floor and eligibility-race residuals.
+5. Only after all four source families have exact, allocation-scoped equations may unified owner/user read models be treated as reconciled. Keep cash settlement, payout and SWENETR issuance disabled unless separately approved.
+
+**Evidence boundary:** static source/schema/test audit at PR head; no tests executed and no production/runtime/schema/ledger/financial state changed. This is a readiness matrix, not implementation authorization.
