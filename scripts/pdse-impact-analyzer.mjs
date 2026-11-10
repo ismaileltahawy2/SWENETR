@@ -79,6 +79,9 @@ export function validateChangeManifest(manifest) {
   }
   if (!manifest.approval || !APPROVAL_STATES.has(manifest.approval.status)) {
     errors.push("approval.status must be a supported approval state");
+  } else if (manifest.approval.status === "owner_approved" &&
+      (typeof manifest.approval.approved_by !== "string" || !manifest.approval.approved_by.trim())) {
+    errors.push("owner_approved manifests must identify approved_by");
   }
   if (!Array.isArray(manifest.domains) || manifest.domains.length === 0) {
     errors.push("domains must be a non-empty array");
@@ -185,7 +188,8 @@ export function buildImpactPlan(manifest) {
   const errors = validateChangeManifest(manifest);
   if (errors.length > 0) throw new Error(`Invalid change manifest:\n- ${errors.join("\n- ")}`);
 
-  const nodes = buildWorkstreamNodes(manifest);
+  const terminalApproval = ["superseded", "rejected"].includes(manifest.approval.status);
+  const nodes = terminalApproval ? new Map() : buildWorkstreamNodes(manifest);
   const batches = topologicalLayers(nodes).map((ids, index) => ({
     batch: index + 1,
     parallel: ids.length > 1,
@@ -195,6 +199,7 @@ export function buildImpactPlan(manifest) {
   const approvalRequired = manifest.approval.status !== "owner_approved";
   const humanGates = [];
   if (approvalRequired) humanGates.push("Owner approval is not recorded for this change.");
+  if (terminalApproval) humanGates.push(`Manifest status is ${manifest.approval.status}; no work packages are generated.`);
   if (manifest.risk_tier === "R3" || manifest.risk_tier === "R4") {
     humanGates.push(`Risk tier ${manifest.risk_tier} requires explicit human authorization and independent review.`);
   }
