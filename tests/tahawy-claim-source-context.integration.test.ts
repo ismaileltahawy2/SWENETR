@@ -711,7 +711,7 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
       db.query(
         "UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'referral-held'",
       ).run(),
-    ).toThrow(/compensating reversal/);
+    ).toThrow(/before reviewed compensation controls exist/);
 
     expect(
       db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-held'").get(),
