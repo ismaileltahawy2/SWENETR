@@ -304,3 +304,6 @@ The migration/test comparison identified a concrete asymmetry: migration 0027 re
 Added migration 0170 to reject FX `effective_at` or `captured_at` values with four or more fractional digits, matching the gold persistence boundary. Added SQLite regression cases for excessive precision in each FX timestamp field. This closes the database precision asymmetry and prevents sub-millisecond chronology from being collapsed by SQLite date comparisons.
 
 This is a narrow timestamp-integrity guard, not quote-source authentication, freshness policy, or a snapshot-ingestion mechanism. Existing snapshot rows are not rewritten. Tests were added but have not been run locally in this session; rely on CI for execution evidence.
+
+
+The application freshness-helper regression suite also now explicitly rejects a four-fractional-digit timestamp. This verifies the parser's existing millisecond grammar; it does not wire that helper into snapshot persistence or the reporting endpoint.
