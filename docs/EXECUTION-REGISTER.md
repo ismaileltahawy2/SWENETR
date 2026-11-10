@@ -5797,3 +5797,12 @@ The current src/lib/api/commerce.functions.ts writer was re-read against the des
 The primary fulfillment sentinel and fulfilled-order replay readback currently reconcile the Association minor-unit projection and the four component-accrual snapshots. They do not test SUM(association_reward_tahawy) + SUM(association Budget Surplus TAHAWY) + SUM(Association held/review TAHAWY) against commission_allocations.association_share_tahawy, nor do they persist/read back a frozen eligible cohort. The existing Association pool guard test validates per-reward and aggregate upper bounds, not the fulfillment writer outcome matrix.
 
 This confirms a source-level incomplete TAHAWY destination path, not evidence that production balances have already been lost or paid. It is not safe to patch with a generic reserve or by counting the component accrual as a destination. The repair remains gated on: (a) immutable source-time currency precision/release provenance through order and allocation; (b) reviewed immutable cohort/member evidence; (c) a dedicated positive append-only Association held/review liability and disposition evidence; and (d) one coordinated atomic writer, replay, and lost-ack readback equation. Until then, do not enable Association TAHAWY aggregation claims, payout, or reclassification for affected outcomes. No runtime code or schema changed in this trace.
+
+### Association TAHAWY writer gap — exact-head documentation CI closure — 2026-11-10
+
+- [x] Added the deterministic q=0 and conditional-insert-suppression cases to the Association conservation contract and execution register.
+- [x] Exact-head CircleCI `ci/circleci: verify` passed on documentation head `2b18d0bd4be2b4e25bc3f7eefc0bead24ce8ec21`.
+- [x] Re-read the currency precision snapshot contract, writer inventory, product→order→allocation trace, Association cohort/held-liability design, and owner-approved reversal authorization policy.
+- [ ] Keep implementation blocked until the canonical server-owned currency definition release and source-time precision propagation are approved and implemented in order; do not treat the synthetic `egp-v1` fixture label as a production release.
+- [ ] Complete the Association cohort schema and held-liability accounting classification review, then build migration-backed writer/replay/lost-ack tests before enabling any Association TAHAWY claim path.
+- Scope: documentation/static trace only. No runtime code, schema, migration, financial state, entitlement, payout, hosted D1 migration, deployment, or merge changed.
