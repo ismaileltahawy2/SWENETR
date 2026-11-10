@@ -6293,3 +6293,8 @@ Scope: source and test audit/documentation only. No runtime code, tests, schema,
 - [x] Refactored the analyzer to load that contract rather than hard-code UI/UX surface mappings; unmapped domains remain explicit.
 - [x] Added contract-reference integrity tests. Exact commit `40af99d502b287da2bdde220a563ea10395b1ca6` passed CircleCI verify.
 - **Boundary:** this synchronizes impact/review tasks only. It does not modify React routes, design tokens, copy, or live UI automatically.
+
+
+- [x] Added `schemas/pdse-ui-surface-contract.json` v1.0.0 and wired it into the analyzer as the versioned source for screen/role/route and UX-journey impact rules.
+- [x] Tests now verify every mapped route/style path exists in the repository, every domain mapping resolves to a declared screen/journey, and the analyzer remains review-only.
+- [x] Exact latest UI-surface contract test commit `5e9d2a7596fb4ab72045975e4f1656d6b3f09d82` passed CircleCI verify.
