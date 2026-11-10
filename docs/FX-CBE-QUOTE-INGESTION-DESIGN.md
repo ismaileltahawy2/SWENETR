@@ -281,15 +281,15 @@ The remaining bounded limitations are narrower:
 The next step is to test the exact accepted/rejected timestamp forms against SQLite and compare them with the application parser before proposing any schema change. No runtime or migration change was made by this correction.
 
 
-## 17. SQLite timestamp-guard regression coverage — 2026-11-10
+## 17. SQLite timestamp-guard regression coverage — 2026-11-10 (baseline before migration 0170)
 
-The existing `tests/currency-conversion-idempotency-sqlite.test.ts` includes direct database regression cases for:
+The initial inspection of `tests/currency-conversion-idempotency-sqlite.test.ts` found direct database regression cases for:
 - FX snapshots with malformed effective timestamps and capture earlier than effective time;
 - gold snapshots with capture earlier than effective time and malformed timestamps;
 - gold timestamps with four fractional digits, rejected by the millisecond-precision trigger;
 - gold source/target effective timestamps that do not represent the same instant.
 
-The reviewed test file does not show a corresponding four-fractional-digit rejection case for FX snapshots. This is a test-coverage observation, not proof that a production writer currently accepts or emits such values. Since no production FX snapshot ingestion writer was established in the bounded source review, defer any FX precision migration until the canonical timestamp grammar and ingestion contract are approved. Existing tests were inspected, not executed locally in this session.
+At that checkpoint, no corresponding four-fractional-digit rejection case existed for FX snapshots. The subsequent bounded comparison led to migration 0170 and the paired FX regression cases documented in Section 19 below. Section 17 is retained as the historical pre-change finding, not the current state. The new tests have not been run locally in this session.
 
 
 ## 18. Eligibility helper contract correction — 2026-11-10
