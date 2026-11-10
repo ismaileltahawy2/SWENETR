@@ -603,17 +603,17 @@ export function buildImpactPlan(manifest) {
             ...workPackage,
             execution_status: changeDependenciesBlocked
               ? "blocked_until_change_dependencies_resolved"
-              : authorizationBlockStatus
-                ? authorizationBlockStatus
-                : packageStateBlocked
+              : packageStateBlocked
                 ? ["superseded", "rejected"].includes(workPackage.state)
                   ? "blocked_terminal_package_state"
                   : "blocked_declared_package_state"
                 : blockedByPackageDependency
                   ? "blocked_by_package_dependency"
-                  : blockedByContract
-                    ? "blocked_until_contract_freeze"
-                    : "planning_only",
+                  : authorizationBlockStatus
+                    ? authorizationBlockStatus
+                    : blockedByContract
+                      ? "blocked_until_contract_freeze"
+                      : "planning_only",
           };
         }),
       })),
