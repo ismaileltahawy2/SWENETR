@@ -98,3 +98,17 @@ Only after this slice works should the team consider a second slice that include
 ## Stop conditions
 
 Stop or block progression if the active branch/head is unknown; a dependency cycle exists; contracts are mutable or ambiguous; a task overlaps an unresolved migration; owner approval is absent; tests cannot run in the supported environment; budget/provider access is unclear; or an independent reviewer is unavailable for a sensitive change.
+
+
+## 2026-11-10 execution checkpoint — PDSE-001 partial evidence
+
+The first repository baseline is recorded in [PDSE-REPOSITORY-BASELINE-20261110.md](PDSE-REPOSITORY-BASELINE-20261110.md).
+
+- GitHub search returned 53 open PRs and 70 branches.
+- Verified the stacked referral/stockout/settlement chain #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60 → #56, with #57 as a side branch based on the #60 head.
+- Verified the commission/account-role chain #52 → #51 → #50 → #49 → #48 → #47.
+- #71 remains open/Draft and is explicitly marked superseded by #72; no action taken.
+- The remaining PRs and branches still need exact head/base SHA, changed-file overlap, and unique-content reconciliation.
+- The PDSE branch CI check was PENDING at the latest recorded check; no passing result is claimed.
+
+**State correction:** PDSE-001 is partially evidenced, not complete. PDSE-002 has the initial records in place but the full governance cross-link audit remains open. The manifest and JSON Schema were parsed as valid JSON and required manifest keys were checked; full JSON Schema conformance testing and negative fixtures remain outstanding.
