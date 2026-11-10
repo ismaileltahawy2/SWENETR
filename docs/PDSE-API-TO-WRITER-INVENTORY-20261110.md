@@ -368,3 +368,26 @@ Until then:
 - add the missing source-family contract to P0-A/TAHAWY readiness before any writer is authorized.
 
 **Disposition:** transaction-referral TAHAWY source accrual is present; beneficiary projection and aggregation-claim destination are not established by the inspected schema/API. This is a confirmed model gap, not an assertion that any existing balance was lost. No financial state changed.
+
+
+## 17. TAHAWY aggregation choice API and presentation boundary
+
+A targeted trace of `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice`, the aggregation-book schema and the checked dashboard/home route sources establishes the following:
+
+- The status endpoint uses a `first-primary` session, scopes entries to the authenticated account, summarizes each currency/precision context independently using exact integer arithmetic, and fails closed on malformed ledger data.
+- It explicitly returns `planningOnly=true`, `swenetrDenominationReconciled=false`, `choiceThresholdReached=false`, `issuanceEnabled=false`, `liveCurrencySettlementEnabled=false`, and `marketTradingEnabled=false`. The provisional denomination ratio cannot unlock a user action.
+- The claim endpoint also uses a `first-primary` session. It derives the source beneficiary, amount, currency and order state from persisted records; requires a fulfilled order and a held source; and relies on database guards to bind the exact beneficiary, source family, source amount and currency.
+- The endpoint explicitly rejects `direct_live_currency` at present. It does not record a cash-conversion choice, settle cash, issue SWENETR or authorize market activity. It records only a per-source route-choice claim.
+- The aggregation book currently permits only `association_reward_tahawy` and `referral_tree_reward`. Transaction-referral TAHAWY is therefore not claimable through this API.
+- Source precision is still obtained from runtime `getCurrencyMinorDigits`; it is not tied to an approved immutable currency-definition release. This remains within the previously recorded P0-A provenance blocker.
+- The inspected merchant dashboard and home route do not consume these two aggregation endpoints. This bounded UI check does not prove no other client surface exists, but a complete user-facing TAHAWY status/choice journey is not established by these inspected surfaces.
+
+### Required UI/contract sequencing
+
+1. Do not present the provisional planned SWENETR ratio or threshold as an available balance, currency denomination or actionable conversion.
+2. Freeze the approved denomination and currency-definition provenance before designing threshold display semantics.
+3. Define one account-facing state model distinguishing held entitlement, aggregation claim, compensated/reversed claim, threshold planning and disabled live-currency route.
+4. Add the missing transaction-referral source family only after its beneficiary and remainder contract is approved.
+5. Wire a user-facing surface only after the shared UI surface contract is frozen; test API-to-screen state parity and ensure disabled actions cannot be submitted.
+
+**Disposition:** account-scoped read-only status and held-source claim recording are present; payout/issuance remain disabled; full customer-facing TAHAWY aggregation journey and transaction-referral support are not established by this bounded UI/API trace. No runtime behavior changed.
