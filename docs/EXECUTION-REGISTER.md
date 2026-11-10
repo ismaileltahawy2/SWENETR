@@ -5922,7 +5922,7 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Added migration 0170 to reject FX effective/captured timestamps with more than millisecond precision, matching the SQLite date-comparison precision used by migration 0021.
 - [x] Added SQLite regression cases for excessive fractional precision in both FX timestamp fields.
 - [x] Documented that this protects timestamp ordering only; it does not authenticate providers or establish freshness policy.
-- [ ] Await CI execution of the new migration and regression cases. No local Bun execution is claimed.
+- [ ] Diagnose the CircleCI failure reported for commit `d95683b2c4638863c00d2873840910b122c8a341`; the job page/logs were not accessible through the available inspection route, so the failing step is not yet identified. No local Bun execution is claimed.
 - Scope: additive fail-closed snapshot timestamp validation. No existing snapshot rewrite, quote ingestion, source approval, settlement, payout, TAHAWY movement, deployment, or merge.
 
 
