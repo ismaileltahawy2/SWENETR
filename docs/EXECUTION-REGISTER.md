@@ -7026,3 +7026,13 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Reclassified the remaining work as incremental boundary coverage only: explicit acceptance of 1/2/3 fractional digits, explicit 5+ digit rejection, and an over-precision timezone-offset variant. The primary 0170/0027 guard path is already tested.
 - [x] Rewrote `docs/PDSE-FX-TIMESTAMP-PRECISION-REGRESSION-COVERAGE-AUDIT-20261111.md` to remove the false claim that these trigger tests were absent.
 - **Evidence boundary:** static test/source inspection only; no tests executed and no production source, migrations, or historical rows changed.
+
+
+### Addendum — isolated SQL setup for missing 0162/0164 regressions
+
+- [x] Confirmed the existing `fixture()` in `tests/referral-tree-path-contributions-migration.test.ts` already supplies merchant users, order, allocation, reserve, and settlement references suitable for both isolated tests.
+- [x] Specified a minimal held Transaction Referral reward row and route-role evidence row with the table's required JSON/path identity invariants.
+- [x] Specified how to isolate each no-REPLACE trigger: `PRAGMA recursive_triggers=OFF`, preserve the target no-REPLACE trigger, and disable only unrelated BEFORE INSERT source/business guards while keeping table CHECK/UNIQUE constraints active.
+- [x] Specified primary-key collision and alternate logical-identity collision cases, each followed by exact original-row preservation assertions.
+- [ ] Implement these as test-only additions on the financial branch only when CI-trigger/cost implications are accepted; no branch test edit has been made.
+- **Evidence boundary:** schema and existing fixture inspection plus docs-only design; no tests executed and no financial-branch file changed.
