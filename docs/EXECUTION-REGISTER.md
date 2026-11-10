@@ -5907,3 +5907,10 @@ This confirms a source-level incomplete TAHAWY destination path, not evidence th
 - [x] Confirmed malformed FX timestamps and capture-before-effective cases are covered; gold malformed/order/four-fractional-digit and same-effective-instant cases are covered.
 - [ ] Decide whether FX snapshots need the same explicit millisecond ceiling as gold only after the canonical ingestion timestamp contract is approved; current test file has no equivalent FX four-fractional-digit rejection case.
 - Existing test source was inspected, not executed locally. Documentation-only change; no runtime/schema modification.
+
+
+### FX source eligibility helper contract correction — 2026-11-10
+
+- [x] Corrected the misleading JSDoc on `isEligibleFxSource`: it checks allowlist membership only and does not check timestamp syntax/freshness.
+- [x] Recorded the scope correction in the FX design document.
+- Runtime behavior unchanged; no provider integration, settlement, schema, or payout changes. Tests were not run locally.
