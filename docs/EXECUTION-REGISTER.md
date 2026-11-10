@@ -6972,3 +6972,14 @@ No runtime source, migration, payout, reserve, or ledger state changed in this a
 - [x] Separated migration guard presence from test coverage. Focused tests exercise no-REPLACE guards for 0161, 0163, parts of 0164, and 0166 with recursive triggers disabled.
 - [x] Identified two explicit regression-test gaps in the bounded inventory: 0162 `transaction_referral_reward_route_participants` no-REPLACE and 0164 `transaction_referral_rewards` no-REPLACE.
 - [x] Recommended targeted migration tests only; production guards already exist and were not changed.
+
+
+## 2026-11-11 — Populated referral settlement lost-ack fixture design
+
+- [x] Distinguished the Worker second-D1-batch commit-then-throw injection from fulfillment-batch acknowledgement loss and caller-facing HTTP response loss.
+- [x] Reconfirmed that current settlement-writer lost-ack coverage verifies settlement/audit uniqueness, reserve conservation, aggregate minor-unit destination conservation and replay stability, but does not assert populated beneficiary/path/route-role row sets.
+- [x] Distinguished the populated A→B→C rollback/retry fixture from a committed settlement whose acknowledgement is lost; it is not equivalent coverage and its stale policy assertions remain separately tracked.
+- [x] Reconfirmed that migrations 0162 and 0164 contain the production no-REPLACE guards, while focused recursive-triggers-disabled regression tests for route-role rows and Transaction Referral reward rows remain missing in the bounded inventory.
+- [x] Added a test-only fixture design with merchant Tree ancestry, A/B horizontal beneficiaries, C as terminal receiver evidence only, exact row-set readback, reserve conservation, and replay identity checks.
+- [ ] Recheck PR #72 head/reviews before any financial-branch test-only edits; add the populated lost-ack fixture and the two isolated no-REPLACE tests only on that branch. Do not change production policy or writer behavior.
+- **Evidence boundary:** static source/migration/test-harness inspection and documentation only; no tests executed, no financial-branch code/test/schema/migration/ledger/reserve/entitlement/payout changes, and no hosted D1 evidence claimed.
