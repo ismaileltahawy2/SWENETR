@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../src/lib/commerce/restock-event-sql";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -75,20 +76,30 @@ test("a later zero-to-positive transition increments the restock epoch", () => {
 });
 
 
-test("restock epoch is shared across a merchant's duplicate listings of the same canonical product", () => {
+test("API restock insert shares one canonical epoch across duplicate listings and later restocks", () => {
   const db = createDatabase();
+  const appendThroughApiStatement = (id: string, productId: string, quantity: number, key: string) =>
+    db.query(INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL).run(
+      id,"merchant-a",quantity,quantity,key,productId,"merchant-a",quantity,
+    );
   try {
-    appendRestock(db,{id:"event-a-1",key:"restock-a-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
-    db.query(`
-      INSERT INTO product_inventory_restock_events
-        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
-         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
-      VALUES ('event-b-1','product-b','merchant-a','merchant-a','canonical-a',
-              0,4,4,'restock_epoch_started',2,'restock-b-1')
-    `).run();
+    appendThroughApiStatement("event-a-1","product-a",5,"restock-a-1");
+    expect(db.query("SELECT restock_epoch FROM product_inventory_restock_events WHERE id='event-a-1'").get())
+      .toEqual({restock_epoch:1});
+
+    // A different listing of the same canonical product must continue the
+    // merchant-wide epoch sequence, matching the database admission trigger.
+    appendThroughApiStatement("event-b-1","product-b",4,"restock-b-1");
     expect(db.query("SELECT stock FROM products WHERE id='product-b'").get()).toEqual({stock:4});
+    expect(db.query("SELECT restock_epoch FROM product_inventory_restock_events WHERE id='event-b-1'").get())
+      .toEqual({restock_epoch:2});
+
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    appendThroughApiStatement("event-a-2","product-a",3,"restock-a-2");
+    expect(db.query("SELECT restock_epoch FROM product_inventory_restock_events WHERE id='event-a-2'").get())
+      .toEqual({restock_epoch:3});
     expect(db.query("SELECT MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
-      .toEqual({epoch:2});
+      .toEqual({epoch:3});
   } finally { db.close(); }
 });
 
