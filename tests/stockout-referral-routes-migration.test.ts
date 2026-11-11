@@ -171,6 +171,7 @@ function insertRoute(
     originalStockAtRoute: 0,
     attemptNo: 1,
     idempotencyKey: "route-idempotency-1",
+    sourceRestockEpoch: 0,
     ...overrides,
   };
 
@@ -180,8 +181,8 @@ function insertRoute(
        receiving_product_id, receiving_merchant_id,
        canonical_product_id, manufacturing_year,
        confirmed_fulfilled_sales, identity_verified,
-       original_stock_at_route, attempt_no, idempotency_key)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       original_stock_at_route, attempt_no, idempotency_key, source_restock_epoch)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     route.id,
     route.originalProductId,
@@ -195,6 +196,7 @@ function insertRoute(
     route.originalStockAtRoute,
     route.attemptNo,
     route.idempotencyKey,
+    route.sourceRestockEpoch,
   );
 }
 
@@ -1874,13 +1876,11 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
     `).run();
 
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-a-b','chain-a',1,NULL,'origin-product','merchant-a',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-a-b','chain-a',1,NULL,'origin-product','merchant-a',
               'receiver-product','merchant-b','canonical-1','2025',
-              'merchant-a','manual','hop-key-a-b')
+              'merchant-a','manual','hop-key-a-b',0)
     `).run();
 
     db.query(`
@@ -1910,13 +1910,11 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
     // The receiving merchant B now has no stock and may append the next hop.
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-b-c','chain-a',2,'hop-a-b','receiver-product','merchant-b',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-b-c','chain-a',2,'hop-a-b','receiver-product','merchant-b',
               'receiver-product-c','merchant-c','canonical-1','2025',
-              'merchant-b','system_recommended','hop-key-b-c')
+              'merchant-b','system_recommended','hop-key-b-c',0)
     `).run();
 
     expect(db.query(`
@@ -2001,67 +1999,55 @@ test("sequential route chain rejects wrong parent, skipped sequence, repeated re
               'merchant-a','manual','chain-guards-key')
     `).run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('guard-hop-1','chain-guards',1,NULL,'origin-product','merchant-a',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('guard-hop-1','chain-guards',1,NULL,'origin-product','merchant-a',
               'receiver-product','merchant-b','canonical-1','2025',
-              'merchant-a','manual','guard-hop-1-key')
+              'merchant-a','manual','guard-hop-1-key',0)
     `).run();
 
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
 
     expect(() => db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('guard-hop-skipped','chain-guards',3,'guard-hop-1',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('guard-hop-skipped','chain-guards',3,'guard-hop-1',
               'receiver-product','merchant-b','receiver-product-c','merchant-c',
-              'canonical-1','2025','merchant-b','manual','guard-hop-skipped-key')
+              'canonical-1','2025','merchant-b','manual','guard-hop-skipped-key',0)
     `).run()).toThrow(/exact previous receiver/);
 
     expect(() => db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('guard-hop-wrong-parent','chain-guards',2,'missing-parent',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('guard-hop-wrong-parent','chain-guards',2,'missing-parent',
               'receiver-product','merchant-b','receiver-product-c','merchant-c',
-              'canonical-1','2025','merchant-b','manual','guard-hop-wrong-parent-key')
+              'canonical-1','2025','merchant-b','manual','guard-hop-wrong-parent-key',0)
     `).run()).toThrow();
 
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('guard-hop-2','chain-guards',2,'guard-hop-1',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('guard-hop-2','chain-guards',2,'guard-hop-1',
               'receiver-product','merchant-b','receiver-product-c','merchant-c',
-              'canonical-1','2025','merchant-b','manual','guard-hop-2-key')
+              'canonical-1','2025','merchant-b','manual','guard-hop-2-key',0)
     `).run();
 
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
 
     expect(() => db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('guard-hop-repeat','chain-guards',3,'guard-hop-2',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('guard-hop-repeat','chain-guards',3,'guard-hop-2',
               'receiver-product-c','merchant-c','receiver-product','merchant-b',
-              'canonical-1','2025','merchant-c','manual','guard-hop-repeat-key')
+              'canonical-1','2025','merchant-c','manual','guard-hop-repeat-key',0)
     `).run()).toThrow();
 
     expect(() => db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('guard-hop-four','chain-guards',4,'guard-hop-2',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('guard-hop-four','chain-guards',4,'guard-hop-2',
               'receiver-product-c','merchant-c','receiver-product-d','merchant-d',
-              'canonical-1','2025','merchant-c','manual','guard-hop-four-key')
+              'canonical-1','2025','merchant-c','manual','guard-hop-four-key',0)
     `).run()).toThrow();
   } finally {
     db.close();
@@ -2079,13 +2065,11 @@ test("order route snapshots reject mutation and fulfillment without the complete
               'merchant-a','manual','chain-snapshot-guard-key')
     `).run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('snapshot-guard-hop','chain-snapshot-guard',1,NULL,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('snapshot-guard-hop','chain-snapshot-guard',1,NULL,
               'origin-product','merchant-a','receiver-product','merchant-b',
-              'canonical-1','2025','merchant-a','manual','snapshot-guard-hop-key')
+              'canonical-1','2025','merchant-a','manual','snapshot-guard-hop-key',0)
     `).run();
     db.query(`
       INSERT INTO orders
@@ -2162,13 +2146,11 @@ test("legacy route compatibility link binds only the exact verified sequential h
               'merchant-a','manual','chain-legacy-link-key')
     `).run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('legacy-link-hop','chain-legacy-link',1,NULL,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('legacy-link-hop','chain-legacy-link',1,NULL,
               'origin-product','merchant-a','receiver-product','merchant-b',
-              'canonical-1','2025','merchant-a','manual','legacy-link-hop-key')
+              'canonical-1','2025','merchant-a','manual','legacy-link-hop-key',0)
     `).run();
 
     insertRoute(db, { id: "legacy-route-match", idempotencyKey: "legacy-route-match-key" });
@@ -2209,13 +2191,11 @@ test("third sequential chain hop hides the original root listing even when each 
     `).run();
 
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('three-hop-1','chain-three-hop',1,NULL,'origin-product','merchant-a',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('three-hop-1','chain-three-hop',1,NULL,'origin-product','merchant-a',
               'receiver-product','merchant-b','canonical-1','2025',
-              'merchant-a','manual','three-hop-1-key')
+              'merchant-a','manual','three-hop-1-key',0)
     `).run();
     insertRoute(db,{id:"three-hop-route-1",idempotencyKey:"three-hop-route-1-key"});
     markRouteNotified(db,"three-hop-route-1");
@@ -2226,13 +2206,11 @@ test("third sequential chain hop hides the original root listing even when each 
 
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('three-hop-2','chain-three-hop',2,'three-hop-1',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('three-hop-2','chain-three-hop',2,'three-hop-1',
               'receiver-product','merchant-b','receiver-product-c','merchant-c',
-              'canonical-1','2025','merchant-b','manual','three-hop-2-key')
+              'canonical-1','2025','merchant-b','manual','three-hop-2-key',0)
     `).run();
     insertRoute(db,{
       id:"three-hop-route-2",
@@ -2251,13 +2229,11 @@ test("third sequential chain hop hides the original root listing even when each 
 
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('three-hop-3','chain-three-hop',3,'three-hop-2',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('three-hop-3','chain-three-hop',3,'three-hop-2',
               'receiver-product-c','merchant-c','receiver-product-d','merchant-d',
-              'canonical-1','2025','merchant-c','system_recommended','three-hop-3-key')
+              'canonical-1','2025','merchant-c','system_recommended','three-hop-3-key',0)
     `).run();
     insertRoute(db,{
       id:"three-hop-route-3",
@@ -2308,13 +2284,11 @@ test("a product cannot start or join a second route chain", () => {
     `).run();
 
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('exclusive-hop-a-b','exclusive-chain-a',1,NULL,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('exclusive-hop-a-b','exclusive-chain-a',1,NULL,
               'origin-product','merchant-a','receiver-product','merchant-b',
-              'canonical-1','2025','merchant-a','manual','exclusive-hop-a-b-key')
+              'canonical-1','2025','merchant-a','manual','exclusive-hop-a-b-key',0)
     `).run();
 
     expect(() => db.query(`
@@ -2335,13 +2309,11 @@ test("a product cannot start or join a second route chain", () => {
     `).run();
 
     expect(() => db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('exclusive-hop-c-b','exclusive-chain-c',1,NULL,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('exclusive-hop-c-b','exclusive-chain-c',1,NULL,
               'receiver-product-c','merchant-c','receiver-product','merchant-b',
-              'canonical-1','2025','merchant-c','manual','exclusive-hop-c-b-key')
+              'canonical-1','2025','merchant-c','manual','exclusive-hop-c-b-key',0)
     `).run()).toThrow(/cannot fork across chains/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_chains").get())
@@ -2388,13 +2360,11 @@ test("0166 rejects INSERT OR REPLACE for referral ancestry and stockout route so
       FROM stockout_route_chains WHERE id='replace-chain'`).run())
       .toThrow(/stockout route chain identities cannot be replaced/);
 
-    db.query(`INSERT INTO stockout_route_hops
-      (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+    db.query(`INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
        receiving_product_id,receiving_merchant_id,canonical_product_id,
-       manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('replace-hop','replace-chain',1,NULL,'origin-product','merchant-a',
+       manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('replace-hop','replace-chain',1,NULL,'origin-product','merchant-a',
         'receiver-product','merchant-b','canonical-1','2025','merchant-a','manual',
-        'replace-hop-key')`).run();
+        'replace-hop-key',0)`).run();
 
     expect(() => db.query(`INSERT OR REPLACE INTO stockout_route_hops
       SELECT 'hop-replacement',chain_id,sequence_no,parent_hop_id,source_product_id,
@@ -2551,13 +2521,11 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
       VALUES ('chain-replace-evidence','origin-product','merchant-a','canonical-1',
         '2025','merchant-a','manual','chain-replace-evidence-key')`).run();
 
-    db.query(`INSERT INTO stockout_route_hops
-      (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+    db.query(`INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
        receiving_product_id,receiving_merchant_id,canonical_product_id,
-       manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-replace-evidence','chain-replace-evidence',1,NULL,'origin-product',
+       manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-replace-evidence','chain-replace-evidence',1,NULL,'origin-product',
         'merchant-a','receiver-product','merchant-b','canonical-1','2025',
-        'merchant-a','manual','hop-replace-evidence-key')`).run();
+        'merchant-a','manual','hop-replace-evidence-key',0)`).run();
 
     isolateNoReplace("stockout_route_legacy_hop_links", "trg_stockout_route_legacy_hop_links_no_replace");
     db.query(`INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
