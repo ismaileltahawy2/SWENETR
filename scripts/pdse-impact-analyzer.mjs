@@ -613,6 +613,14 @@ export function buildImpactPlan(manifest) {
     }
   }
   if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
+  const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
+  // Include cross-cutting UI/UX consumers created by surface and journey review
+  // tasks, not only workstreams directly selected by the manifest domains.
+  const diagnosticConsumerIds = new Set(nodes.keys());
+  for (const task of surfaceImpacts.review_tasks) {
+    if (typeof task.workstream === "string") diagnosticConsumerIds.add(task.workstream);
+  }
+
   // Parallel consumer-scoped resolver is initially diagnostic-only. The legacy
   // gate remains authoritative until the registry has complete reviewed mappings
   // and parity tests prove a safe replacement.
@@ -624,7 +632,7 @@ export function buildImpactPlan(manifest) {
       state: SURFACE_CONTRACT.status,
     },
   ];
-  const consumerContractDiagnostics = [...nodes.keys()].sort().map((consumerId) =>
+  const consumerContractDiagnostics = [...diagnosticConsumerIds].sort().map((consumerId) =>
     resolveConsumerContracts({
       consumerId,
       registry: CONSUMER_MAP,
@@ -691,7 +699,6 @@ export function buildImpactPlan(manifest) {
     humanGates.push(`Sensitive actions require separate owner authorization: ${sensitiveActions.join(", ")}.`);
   }
 
-  const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
   const evidenceHashes = computeEvidenceHashes(manifest, surfaceImpacts);
 
   return {
