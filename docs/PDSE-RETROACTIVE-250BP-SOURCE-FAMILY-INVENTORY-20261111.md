@@ -60,10 +60,10 @@ Before writing the SQL adapter, complete a migration-level table/column/trigger 
 
 ## Logical descendant schema registry follow-up
 
-The executable scan contract now uses 25 logical families mapped to migration-backed physical tables or explicit unverified dispositions. Shared ledgers are partitioned without overlap: `commission_reserves` (referral/rounding) versus `association_reserves`, and `budget_surplus_entries` (referral, association, other). The mapping, direct/parent-join lineage, and candidate keyset cursors are recorded in:
+The executable scan contract now uses 28 logical families mapped to migration-backed physical tables or explicit unverified dispositions. Shared ledgers are partitioned without overlap: `commission_reserves` (referral/rounding) versus `association_reserves`, and `budget_surplus_entries` (referral, association, other). The mapping, direct/parent-join lineage, and candidate keyset cursors are recorded in:
 - `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md`
 - `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`
 
-The legacy stockout intent equivalence, FX evidence table, and external payment liability evidence remain unverified. A schema declaration in a migration does not prove that production has applied that migration.
+Migration 0120 verifies the order-scoped stockout intent and fulfilled-evidence tables, with allocation lineage through the fulfilled-evidence row; this is distinct from the legacy product-level route table. Migration 0018 verifies FX snapshot and conversion tables, but their reference_type/reference_id link to root allocations remains unproven. External payment capture/refund/dispute/chargeback/payout evidence remains unintegrated or unverified. A schema declaration in a migration does not prove that production has applied that migration.
 
 The migration 0150 view `commission_referral_reserve_balances` is now represented as a distinct read-only evidence family, with `reserve_id` as its candidate cursor. Its derived consumed/pending totals must be reconciled against the underlying reserve and reclassification rows; the view is not an independent financial ledger.
