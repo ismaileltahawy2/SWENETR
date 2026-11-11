@@ -53,6 +53,10 @@ A family is marked **verified table** only when a checked-in migration on this b
 6. Keep missing FX provenance and payment/refund/payout evidence explicitly unverified. A complete family-name inventory is not equivalent to reconciliable financial evidence.
 7. Keep all output read-only. No historical row update, reserve release, balance adjustment, payable transition, payout, or compensating entry is authorized by this map.
 
+## Executable registry and tests
+
+The same mapping is represented in `src/lib/commerce/retroactive-descendant-family-map.ts` as a closed TypeScript registry keyed by all 24 logical family IDs. `tests/retroactive-descendant-family-map.test.ts` checks complete family coverage, exact physical-table aliases, discriminator filters, migration provenance, and the three remaining unverified families. The registry is a schema map only; it does not execute queries or prove production migration state.
+
 ## Current conclusion
 
 The previous 24 logical family IDs are a coverage contract, **not 24 physical tables**. This map resolves several aliases to actual migration-backed tables and identifies shared-table projections. The FX and external payment liability families remain unverified. Before a production adapter can be considered, the remaining table-column/foreign-key contracts and production migration state must be checked independently.
