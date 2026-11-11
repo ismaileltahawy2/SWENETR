@@ -9,7 +9,7 @@ function isReviewTimestamp(value) {
   if (!match) return false;
 
   const [, yearText, monthText, dayText, hourText, minuteText, secondText,
-    , , offsetHourText, offsetMinuteText] = match;
+    , , , offsetHourText, offsetMinuteText] = match;
   const year = Number(yearText);
   const month = Number(monthText);
   const day = Number(dayText);
