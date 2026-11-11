@@ -162,3 +162,21 @@ test("order reservation and cancellation restoration never append or advance a r
       .toEqual({count:1,epoch:1});
   } finally { db.close(); }
 });
+
+
+test("competing replenishments based on the same stale stock snapshot cannot both apply", () => {
+  const db = createDatabase();
+  try {
+    // Both requests observed zero stock and independently prepared a first-epoch event.
+    appendRestock(db,{id:"event-winner",key:"race-key-winner",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    expect(() => appendRestock(db,{id:"event-loser",key:"race-key-loser",previous:0,added:7,epoch:1,kind:"restock_epoch_started"}))
+      .toThrow(/next restock epoch/);
+
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT id FROM product_inventory_restock_events WHERE id='event-winner'").get())
+      .toEqual({id:"event-winner"});
+    expect(db.query("SELECT id FROM product_inventory_restock_events WHERE id='event-loser'").get()).toBeNull();
+  } finally { db.close(); }
+});
