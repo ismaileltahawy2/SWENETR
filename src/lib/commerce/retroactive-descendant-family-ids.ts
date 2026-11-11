@@ -2,6 +2,7 @@
 export const RETROACTIVE_DESCENDANT_FAMILIES = [
   "commission_reserves",
   "commission_reserve_reclassifications",
+  "commission_referral_reserve_balances",
   "referral_settlement_headers",
   "referral_settlement_audit_events",
   "referral_tree_rewards",
