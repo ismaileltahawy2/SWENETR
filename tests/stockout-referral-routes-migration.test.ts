@@ -139,8 +139,9 @@ function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
       `INSERT INTO commission_allocations
         (id, order_id, idempotency_key, currency, gross_minor,
          commission_minor, project_share_minor, referral_share_minor,
-         association_pool_minor, commission_rate_basis_points, commission_rate_version)
-       VALUES (?, ?, ?, 'EGP', 10000, 250, 125, 100, 25, 250, 'commission-rate-v2-250bp')`,
+         association_pool_minor, rule_version, referral_tree_share_minor, transaction_referral_share_minor,
+         commission_rate_basis_points, commission_rate_version)
+       VALUES (?, ?, ?, 'EGP', 10000, 250, 125, 100, 25, 'commission-split-v2-50-20-20-10', 50, 50, 250, 'commission-rate-v2-250bp')`,
     ).run(
       `allocation-${index + 1}`,
       id,
@@ -211,9 +212,9 @@ function insertFulfilledSales(db: Database, merchantId: string, productId: strin
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,
          commission_rate_basis_points,commission_rate_version)
-      VALUES (?,?,?,'EGP',10000,250,125,100,25,250,'commission-rate-v2-250bp')
+      VALUES (?,?,?,'EGP',10000,250,125,100,25,'commission-split-v2-50-20-20-10',50,50,250,'commission-rate-v2-250bp')
     `).run(`${prefix}-allocation-${index}`,orderId,`${prefix}-allocation-key-${index}`);
     db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
   }
