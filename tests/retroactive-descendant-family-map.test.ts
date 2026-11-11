@@ -135,6 +135,6 @@ test("FX evidence is allocation-scoped through order references and rate snapsho
     table: "exchange_rate_snapshots",
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
-    cursor: ["id"],
+    cursor: ["allocation_id", "id"],
   });
 });
