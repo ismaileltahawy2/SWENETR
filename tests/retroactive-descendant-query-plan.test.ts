@@ -83,6 +83,23 @@ test("order-scoped stockout intents are planned only through their allocation-be
 });
 
 
+test("TAHAWY aggregation plans retain the source-entitlement discriminator", () => {
+  expect(buildRetroactiveDescendantQueryPlan("tahawy_aggregation_entries")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "tahawy_aggregation_book_entries" },
+      allocationScope: "parent_join_required",
+      cursor: ["source_entitlement_type", "source_entitlement_id", "id"],
+      discriminator: {
+        column: "source_entitlement_type",
+        oneOf: ["association_reward_tahawy", "referral_tree_reward"],
+      },
+      readOnly: true,
+      executionAuthorized: false,
+    },
+  });
+});
+
 test("FX conversions and rate snapshots are queryable through the fulfilled order allocation", () => {
   expect(buildRetroactiveDescendantQueryPlan("fx_conversion_records")).toMatchObject({
     status: "ready",
