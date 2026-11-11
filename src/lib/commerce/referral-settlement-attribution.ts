@@ -61,6 +61,7 @@ type RouteParticipantRow = {
   confirmed_fulfilled_sales: number;
   actual_fulfilled_sales: number;
   source_restock_epoch: number;
+  existing_horizontal_entitlements: number;
   attempt_no: number;
 };
 
@@ -424,6 +425,10 @@ export async function loadVerifiedReferralSettlementAttribution(
          h.manufacturing_year AS manufacturing_year,
          legacy_route.confirmed_fulfilled_sales AS confirmed_fulfilled_sales,
          h.source_restock_epoch AS source_restock_epoch,
+         (SELECT COUNT(*) FROM stockout_horizontal_entitlements entitlement
+          WHERE entitlement.beneficiary_merchant_id=h.source_merchant_id
+            AND entitlement.canonical_product_id=h.canonical_product_id
+            AND entitlement.restock_epoch=h.source_restock_epoch) AS existing_horizontal_entitlements,
          (SELECT COUNT(*) FROM orders completed
           WHERE completed.merchant_id=h.source_merchant_id
             AND completed.status='fulfilled'
@@ -522,6 +527,9 @@ export async function loadVerifiedReferralSettlementAttribution(
       || raw.actual_fulfilled_sales < raw.confirmed_fulfilled_sales
       || !Number.isSafeInteger(raw.source_restock_epoch)
       || (raw.source_restock_epoch as number) < 0
+      || !Number.isSafeInteger(raw.existing_horizontal_entitlements)
+      || (raw.existing_horizontal_entitlements as number) < 0
+      || (raw.existing_horizontal_entitlements as number) > 3
       || raw.order_id !== source.order_id
       || raw.allocation_id !== source.allocation_id
       || !isNonEmptyTrimmed(raw.original_merchant_id)
@@ -542,7 +550,9 @@ export async function loadVerifiedReferralSettlementAttribution(
     }
     merchantIds.add(raw.original_merchant_id);
     merchantIds.add(raw.receiving_merchant_id);
-    beneficiaryMerchantIds.add(raw.original_merchant_id);
+    if ((raw.existing_horizontal_entitlements as number) < 3) {
+      beneficiaryMerchantIds.add(raw.original_merchant_id);
+    }
     routeIds.add(raw.route_id);
     routeParticipants.push({
       evidenceId: raw.evidence_id,
