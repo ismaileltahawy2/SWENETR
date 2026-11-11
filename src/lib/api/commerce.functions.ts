@@ -17,6 +17,7 @@ import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-
 import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
 import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
 import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
+import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -230,12 +231,11 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor || actor.role !== "merchant") {
       return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة مخزون." };
     }
-
-    const db = requireDb().withSession("first-primary");
     const existing = await db.prepare(
       `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
        FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
@@ -261,30 +261,9 @@ export const replenishMerchantProductStock = createServerFn({ method: "POST" })
 
     const eventId = uuid();
     try {
-      const result = await db.prepare(
-        `INSERT INTO product_inventory_restock_events
-          (id,product_id,merchant_id,actor_user_id,canonical_product_id,
-           previous_stock,quantity_added,resulting_stock,event_kind,
-           restock_epoch,idempotency_key)
-         SELECT ?,p.id,p.owner_id,?,p.canonical_product_id,
-                p.stock,?,p.stock+?,
-                CASE WHEN p.stock=0 THEN 'restock_epoch_started'
-                     ELSE 'inventory_replenished' END,
-                CASE WHEN p.stock=0 THEN
-                  COALESCE((SELECT MAX(prior.restock_epoch)
-                            FROM product_inventory_restock_events prior
-                            WHERE prior.product_id=p.id),0)+1
-                ELSE
-                  COALESCE((SELECT MAX(prior.restock_epoch)
-                            FROM product_inventory_restock_events prior
-                            WHERE prior.product_id=p.id),0)
-                END,?
-         FROM products p
-         WHERE p.id=? AND p.owner_id=?
-           AND p.status='active' AND p.deleted_at IS NULL
-           AND p.stock+?<=1000000`,
-      ).bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
-        data.productId,actor.id,data.quantity).run();
+      const result = await db.prepare(INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL)
+        .bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
+          data.productId,actor.id,data.quantity).run();
 
       if (!result.meta.changes) {
         return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
