@@ -237,14 +237,14 @@ test("referral settlement cannot commit before both referral components are full
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
       .run("edge-parent", "parent-user", "settlement-merchant", "PARENTCODE", "verified", "tree-v1");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
-      .run("settlement-product", "settlement-merchant", "Settlement Fixture", 100_000, 10);
+      .run("settlement-product", "settlement-merchant", "Settlement Fixture", 40_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("settlement-order", "settlement-product", "settlement-merchant", "customer-user", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+      .run("settlement-order", "settlement-product", "settlement-merchant", "customer-user", "Test Customer", "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+      .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 40_000, 40_000, 40_000, "EGP");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-other-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
@@ -892,11 +892,11 @@ test("referral reward beneficiaries must be present in the immutable attribution
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("beneficiary-guard-merchant", "Beneficiary Guard Merchant", "beneficiary-guard@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
-      .run("beneficiary-guard-product", "beneficiary-guard-merchant", "Beneficiary Guard Fixture", 100_000, 10);
+      .run("beneficiary-guard-product", "beneficiary-guard-merchant", "Beneficiary Guard Fixture", 40_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("beneficiary-guard-order", "beneficiary-guard-product", "beneficiary-guard-merchant", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("beneficiary-guard-allocation", "beneficiary-guard-order", "commission:beneficiary-guard-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+      .run("beneficiary-guard-order", "beneficiary-guard-product", "beneficiary-guard-merchant", "Test Customer", "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-guard-allocation", "beneficiary-guard-order", "commission:beneficiary-guard-order", "EGP", 40_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-guard-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("beneficiary-guard-reserve", "beneficiary-guard-allocation", "referral", 400, "held_for_review");
@@ -943,11 +943,11 @@ test("v2 referral reward beneficiary identities cannot be reassigned after inser
         .run(id, id, email, "hash", "salt", "merchant");
     }
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
-      .run("beneficiary-immutable-product", "beneficiary-immutable-a", "Beneficiary Immutable Fixture", 100_000, 10);
+      .run("beneficiary-immutable-product", "beneficiary-immutable-a", "Beneficiary Immutable Fixture", 40_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("beneficiary-immutable-order", "beneficiary-immutable-product", "beneficiary-immutable-a", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("beneficiary-immutable-allocation", "beneficiary-immutable-order", "commission:beneficiary-immutable-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+      .run("beneficiary-immutable-order", "beneficiary-immutable-product", "beneficiary-immutable-a", "Test Customer", "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-immutable-allocation", "beneficiary-immutable-order", "commission:beneficiary-immutable-order", "EGP", 40_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-immutable-order'").run();
 
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
@@ -992,11 +992,11 @@ test("referral settlement transaction rollback leaves no partial facts and permi
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("rollback-merchant", "Rollback Merchant", "rollback-merchant@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
-      .run("rollback-product", "rollback-merchant", "Rollback Fixture", 100_000, 10);
+      .run("rollback-product", "rollback-merchant", "Rollback Fixture", 40_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("rollback-order", "rollback-product", "rollback-merchant", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("rollback-allocation", "rollback-order", "commission:rollback-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+      .run("rollback-order", "rollback-product", "rollback-merchant", "Test Customer", "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("rollback-allocation", "rollback-order", "commission:rollback-order", "EGP", 40_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='rollback-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("rollback-reserve", "rollback-allocation", "referral", 400, "held_for_review");
