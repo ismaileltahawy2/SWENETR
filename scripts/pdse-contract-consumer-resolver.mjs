@@ -41,6 +41,12 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
       errors: ["A registry marked reviewed cannot contain unreviewed consumers"],
     });
   }
+  if (!Array.isArray(observedContracts)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["observedContracts must be an array"],
+    });
+  }
 
   const matches = registry.consumers.filter((entry) => entry?.consumer_id === consumerId);
   if (matches.length !== 1) {
@@ -89,25 +95,24 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
         errors: ["An unreviewed consumer cannot declare active requirements"],
       });
     }
+    if (consumer.reviewed_by !== undefined ||
+        consumer.reviewed_at !== undefined || consumer.review_reference !== undefined) {
+      return result("configuration_error", {
+        consumer_id: consumerId,
+        errors: ["Unreviewed consumers cannot carry review evidence"],
+      });
+    }
     return result("blocked_unreviewed", {
       consumer_id: consumerId,
       errors: ["Consumer prerequisites have not been reviewed"],
     });
   }
-  if (consumer.review_state !== "unreviewed") {
-    if (typeof consumer.reviewed_by !== "string" || !consumer.reviewed_by.trim() ||
-        typeof consumer.review_reference !== "string" || !consumer.review_reference.trim() ||
-        typeof consumer.reviewed_at !== "string" || !Number.isFinite(Date.parse(consumer.reviewed_at))) {
-      return result("configuration_error", {
-        consumer_id: consumerId,
-        errors: ["Reviewed consumers require reviewed_by, reviewed_at, and review_reference evidence"],
-      });
-    }
-  } else if (consumer.reviewed_by !== undefined ||
-      consumer.reviewed_at !== undefined || consumer.review_reference !== undefined) {
+  if (typeof consumer.reviewed_by !== "string" || !consumer.reviewed_by.trim() ||
+      typeof consumer.review_reference !== "string" || !consumer.review_reference.trim() ||
+      typeof consumer.reviewed_at !== "string" || !Number.isFinite(Date.parse(consumer.reviewed_at))) {
     return result("configuration_error", {
       consumer_id: consumerId,
-      errors: ["Unreviewed consumers cannot carry review evidence"],
+      errors: ["Reviewed consumers require reviewed_by, reviewed_at, and review_reference evidence"],
     });
   }
 
@@ -124,12 +129,6 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
     });
   }
 
-  if (!Array.isArray(observedContracts)) {
-    return result("configuration_error", {
-      consumer_id: consumerId,
-      errors: ["observedContracts must be an array"],
-    });
-  }
   const observedForRequired = observedContracts.filter((contract) =>
     requirements.some((required) => required.contract_id === contract?.contract_id)
   );
