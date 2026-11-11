@@ -263,6 +263,14 @@ describe("PDSE read-only impact analyzer", () => {
       }],
     };
     expect(validateChangeManifest(enriched)).toEqual([]);
+
+    for (const version of ["1.x.0", "01.0.0", "1.01.0", "1.0.01"]) {
+      const invalidVersion = validateChangeManifest({
+        ...baseManifest,
+        contracts: [{ contract_id: "UI-ROUTE", version, state: "frozen" }],
+      });
+      expect(invalidVersion.some((error) => error.includes("contracts[0].version"))).toBe(true);
+    }
   });
 
   test("rejects impossible calendar dates and invalid clock fields while accepting leap days", () => {
