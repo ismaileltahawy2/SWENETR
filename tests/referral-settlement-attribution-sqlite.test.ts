@@ -711,6 +711,54 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
        ORDER BY allocation_id`,
     ).all()).toHaveLength(3);
 
+    // A fourth independent allocation has complete route evidence but must
+    // be rejected at reward admission; no reward or entitlement may persist.
+    insertOrder(db, {
+      id: "order-competing-4",
+      productId: "receiver-product-c",
+      merchantId: "merchant-c",
+    });
+    fulfillOrder(db, "order-competing-4");
+    insertAllocation(db, {
+      id: "allocation-competing-4",
+      orderId: "order-competing-4",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-competing-4','order-competing-4','chain-a-b-c','hop-b-c',2,
+              'origin-product','merchant-a','canonical-1','2025','snapshot-key-4')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-competing-4',1,'snapshot-competing-4','chain-a-b-c','hop-a-b'),
+             ('order-competing-4',2,'snapshot-competing-4','chain-a-b-c','hop-b-c')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-competing-4','snapshot-competing-4','order-competing-4',
+              'allocation-competing-4','chain-a-b-c','hop-b-c',2)
+    `).run();
+    expect(() => db.query(`
+      INSERT INTO transaction_referral_rewards
+        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+         amount_minor,currency,rule_version,eligibility_snapshot,status)
+      VALUES ('reward-competing-4','allocation-competing-4','order-competing-4',
+              'merchant-a','merchant-b',1,'EGP',
+              'commission-split-v2-50-20-20-10',?,'held')
+    `).run(JSON.stringify({ horizontalEntitlementRequired: true }))
+    ).toThrow(/three-entitlement cap/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='reward-competing-4'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE beneficiary_merchant_id='merchant-a'",
+    ).get()).toEqual({ count: 3 });
+
     const afterCrossAllocationEntitlements = await loadVerifiedReferralSettlementAttribution(
       sqliteReader(db),
       "allocation-a-b-c",
