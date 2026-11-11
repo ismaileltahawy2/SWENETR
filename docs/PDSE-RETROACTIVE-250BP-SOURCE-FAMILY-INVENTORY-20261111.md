@@ -25,6 +25,13 @@ Branch reviewed: `docs/parallel-development-engine-20261110`.
 | Association minor-unit pool | `association_pool_rewards` (referenced by migration 0063) | The allocation pool is consumed by rewards, reserves, and Association surplus under database caps. | Full DDL, all reward status/reversal evidence, and the Association payout/settlement family remain to be traced. |
 | Association TAHAWY | `association_reward_tahawy` | Migration 0069 defines held/eligible/payable/paid/reversed statuses, immutable facts, verified-product eligibility, and explicitly blocks eligible/payable/paid transitions pending reconciliation. | Need identify any independent reversal or payout evidence outside this table; do not infer live-currency settlement. |
 | TAHAWY aggregation | `tahawy_aggregation_book_entries` | Migration 0072 defines append-only claim/reversal records, source entitlement identity, source amount/currency/precision and optional FX snapshot; unique claim and reversal constraints. | This is an aggregation-choice book, not a payout or minting ledger; migration comments explicitly exclude those actions. |
+| TAHAWY component accruals | `commission_component_accruals` | Migration 0068 binds exact TAHAWY amounts to allocation component snapshots and currency/rule version. | Status transitions and external settlement remain separately gated. |
+| TAHAWY Budget Surplus | `budget_surplus_tahawy_entries` | Migration 0068 defines a separate append-only TAHAWY-denominated surplus ledger with allocation FK, component, reason and idempotency. | Must not be merged with minor-unit `budget_surplus_entries` or live-currency balances. |
+| Legacy stockout intent evidence | `stockout_route_order_intents`, `stockout_route_fulfilled_evidence` | Migration 0120 links a pending order to a stockout route and later fulfilled allocation; `route_intent_id` and `allocation_id` are unique in the fulfilled evidence row. | The intent itself has no allocation_id; scan only through fulfilled evidence. Product-level `stockout_referral_routes` is a separate legacy route ledger. |
+| Sequential stockout route evidence | `stockout_route_chains`, `stockout_route_hops`, `stockout_route_legacy_hop_links`, `stockout_route_order_snapshots`, `stockout_route_order_snapshot_hops`, `stockout_route_order_fulfillment_evidence` | Migration 0146 establishes immutable chain/hop identity, exact ordered order snapshots, and an allocation-bearing fulfillment anchor. | Chain/hop tables require parent joins from allocation-bearing fulfillment evidence; do not infer allocation from merchant/product IDs. |
+| FX reporting evidence | `currency_conversions`, `exchange_rate_snapshots` | Migration 0018 creates immutable conversions bound to exact rate snapshots. `createOrderReportingConversion` writes only fulfilled merchant-owned order conversions with `reference_type='order'` and `reference_id=order.id`; order joins to allocation through `commission_allocations.order_id`. | Reporting context only; never use FX values to recalculate commission or imply settlement. |
+| Legacy gold-reference FX | `gold_reference_price_snapshots`, `gold_reference_conversions` | Migration 0019 declares legacy gold-reference price and conversion tables. | No current production writer/call site or allocation-linked path identified; keep blocked and do not treat as current FX policy. |
+| External payment liability | No verified provider capture/refund/dispute/chargeback/withdrawal/payout table or source | Not established in reviewed migration set. | Explicit unresolved liability family; no assumption of zero external payment activity. |
 
 ## Strongly confirmed invariants
 
@@ -49,14 +56,14 @@ A production adapter must not claim a complete population until all of the follo
 ## Open blockers — do not bridge by assumption
 
 - P0-A: authenticated historical currency-definition release/precision provenance is incomplete.
-- The base DDL and full migration lineage for reserve, referral reward, route participant, settlement, reclassification, and Association minor-unit tables still require exact migration-level review.
+- The logical-to-physical mapping and candidate lineage for 31 families are now recorded. Remaining work is final post-migration column/FK/index verification, deployed D1 schema confirmation, and uniqueness/query-plan proof for every joined cursor.
 - Refund/chargeback/provider-capture/payout/withdrawal families have not yet been proven exhaustive.
 - No production D1 scan, query adapter, or financial mutation is performed by this document.
 - No historical balance, commission allocation, reserve, reward, or surplus record is changed.
 
 ## Next implementation gate
 
-Before writing the SQL adapter, complete a migration-level table/column/trigger crosswalk for each family above, plus a negative inventory of missing liability families. Then implement only an injected, read-only, snapshot-bounded keyset adapter and test descendant completeness, orphan detection, cursor continuity, and stable snapshot behavior. Keep it disconnected from all write APIs.
+Before writing the SQL adapter, complete the remaining deployed-schema and query-plan proof: confirm the exact migration file set (including duplicate numeric prefixes), final foreign keys/indexes, cursor uniqueness after joins, and a consistent D1 read snapshot. Then implement only an injected, read-only, snapshot-bounded keyset adapter and test descendant completeness, orphan detection, cursor continuity, and stable snapshot behavior. Keep it disconnected from all write APIs.
 
 ## Logical descendant schema registry follow-up
 
