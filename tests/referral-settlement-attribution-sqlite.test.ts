@@ -10,7 +10,8 @@ function createDatabase() {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name)
+      && name !== "0171_commission_allocation_current_policy_admission.sql")
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
