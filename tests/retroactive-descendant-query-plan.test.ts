@@ -76,3 +76,25 @@ test("order-scoped stockout intents are planned only through their allocation-be
     },
   });
 });
+
+
+test("FX conversions and rate snapshots are queryable through the fulfilled order allocation", () => {
+  expect(buildRetroactiveDescendantQueryPlan("fx_conversion_records")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "currency_conversions" },
+      allocationScope: "parent_join_required",
+      cursor: ["id"],
+      readOnly: true,
+    },
+  });
+  expect(buildRetroactiveDescendantQueryPlan("fx_rate_snapshots")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "exchange_rate_snapshots" },
+      allocationScope: "parent_join_required",
+      cursor: ["id"],
+      readOnly: true,
+    },
+  });
+});
