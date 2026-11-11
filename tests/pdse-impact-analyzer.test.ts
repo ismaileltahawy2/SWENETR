@@ -570,6 +570,13 @@ describe("PDSE read-only impact analyzer", () => {
     expect(scheduledWorkstreams.find((workstream) => workstream.id === "UX").execution_status)
       .toBe("planning_only");
 
+    expect(plan.surface_impacts.review_batch_integrity).toEqual({
+      status: "complete",
+      missing_task_ids: [],
+      duplicate_task_ids: [],
+      unassigned_task_ids: [],
+      implementation_authorized: false,
+    });
     const reviewBatches = plan.surface_impacts.review_batches;
     const batchedTaskIds = reviewBatches.flatMap((batch) => batch.tasks.map((task) => task.task_id));
     expect([...batchedTaskIds].sort()).toEqual(
