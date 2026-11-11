@@ -56,6 +56,34 @@ test("missing verified beneficiaries send each component to the same truthful su
   expect(plan.totalReclassifiedMinor).toBe(40);
 });
 
+test("an exhausted horizontal cohort redirects only the transaction pool to Budget Surplus", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    verifiedMerchantAncestries: [{
+      merchantId: "seller-merchant",
+      rootToLeafUserIds: ["seller-root", "seller-leaf"],
+    }],
+    // The route remains auditable, but all source merchants have consumed
+    // their three entitlements for this restock epoch.
+    verifiedEligibleMerchantIds: [],
+  });
+
+  expect(plan.merchantTreePaths).toHaveLength(1);
+  expect(plan.merchantTreePaths[0].merchantId).toBe("seller-merchant");
+  expect(plan.transactionRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.transactionSurplusMinor).toBe(20);
+  expect(plan.surplusByReason).toEqual([
+    { reason: "no_referral_attribution", amountMinor: 20 },
+  ]);
+  expect(plan.surplusReclassifications).toEqual([
+    { componentKey: "transaction_referral", reason: "no_referral_attribution", amountMinor: 20 },
+  ]);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
+
 test("tree attribution failure and transaction fractional remainder stay separated by reason", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 40,
