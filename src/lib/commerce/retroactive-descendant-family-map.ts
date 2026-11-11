@@ -175,6 +175,11 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     cursor: ["id"], table: "commission_component_accruals",
     migration: "migrations/0068_exact_tahawy_component_accrual_ledger.sql", allocationScope: "direct",
   },
+  tahawy_budget_surplus_entries: {
+    status: "verified_table",
+    cursor: ["id"], table: "budget_surplus_tahawy_entries",
+    migration: "migrations/0068_exact_tahawy_component_accrual_ledger.sql", allocationScope: "direct",
+  },
   referral_budget_surplus_entries: {
     status: "verified_projection",
     cursor: ["id"], table: "budget_surplus_entries",
