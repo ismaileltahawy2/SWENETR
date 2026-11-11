@@ -41,6 +41,10 @@ A filename containing “contract” is not itself proof of a stable contract ID
 
 ## 3. Source families requiring lineage review
 
+### Commission pipeline trace
+
+The source-to-writer-to-ledger trace and the confirmed historical-rate divergence are documented separately in `docs/PDSE-COMMISSION-PIPELINE-LINEAGE-AND-RETROACTIVITY-GAP-20261111.md`. That audit confirms 2.5% / 50-20-20-10 for new accruals, while migration 0151 and its test preserve 1% historical snapshots. It records the required safe reconciliation path and explicitly does not authorize historical financial writes.
+
 ### 3.1 Application/API boundary — exported commerce operations
 
 A direct source scan of `src/lib/api/commerce.functions.ts` at blob `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c` found **26 exported TanStack server functions**. This establishes a concrete API boundary inventory; it does not by itself establish complete request/response contracts or consumer ownership.
