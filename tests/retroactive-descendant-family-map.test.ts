@@ -323,6 +323,16 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(restockMigration).toContain("CREATE TABLE IF NOT EXISTS product_inventory_restock_events");
   expect(entitlementMigration).toContain("CREATE TABLE IF NOT EXISTS stockout_horizontal_entitlements");
   expect(entitlementMigration).toContain(">= 3");
+
+  // The cap is global across allocations: it is keyed only by merchant,
+  // canonical product and restock epoch, never by the competing allocation.
+  const entitlementCapTrigger = entitlementMigration.match(
+    /CREATE TRIGGER IF NOT EXISTS trg_stockout_horizontal_entitlement_cap([\\s\\S]*?)END;/,
+  )?.[1] ?? "";
+  expect(entitlementCapTrigger).toContain("existing.beneficiary_merchant_id=NEW.beneficiary_merchant_id");
+  expect(entitlementCapTrigger).toContain("existing.canonical_product_id=NEW.canonical_product_id");
+  expect(entitlementCapTrigger).toContain("existing.restock_epoch=NEW.restock_epoch");
+  expect(entitlementCapTrigger).not.toContain("existing.allocation_id=NEW.allocation_id");
   expect(exactSalesGuard).toContain("confirmed_fulfilled_sales<=");
   expect(exactSalesGuard).toContain("completed.status='fulfilled'");
   expect(beneficiarySubsetGuard).toContain("unique subset of verified source merchants");
