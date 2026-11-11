@@ -95,7 +95,13 @@ The updated policy preserves original order/allocation facts and requires separa
 
 The owner instruction “retroactive” is not equivalent to changing only the rate applied to new orders. Conversely, rewriting historical financial facts in place would destroy the audit trail and conflict with the current immutability model. The source evidence supports treating this as a **blocked policy migration gap**, not as a completed 2.5%-retroactive implementation.
 
-## 6. Required follow-up before any retroactive financial action
+## 6. Dedicated adjustment contract
+
+The implementation-neutral read-only design is now specified in `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md`. It builds on the allocation-scoped reconciliation contract and owner-approved reversal authorization policy; it does not create a competing ledger model.
+
+The contract distinguishes the target 250-basis-point policy calculation from a payable/collectible delta. In particular, it blocks assumptions that historical buyers can be charged after checkout, refuses to split legacy combined referral amounts without verified route evidence, and requires missing historical currency provenance to remain unverifiable. It specifies a read-only report and future acceptance matrix before any source-specific append-only adjustment design.
+
+## 7. Required follow-up before any retroactive financial action
 
 1. Enumerate all persisted allocation rows with 100 bp / `commission-rate-v1-100bp`, including status, order status, currency, gross basis snapshot, historical split version, prior reversals, reserves, payouts and ledger destinations.
 2. Distinguish completed/settled, pending/reserved, cancelled, reversed, refunded, disputed and unpaid transactions. Do not assume every historical row is eligible for the same adjustment.
@@ -107,7 +113,7 @@ The owner instruction “retroactive” is not equivalent to changing only the r
 
 Until these steps are completed, the safe implementation state is: new accruals use 2.5%; historical records retain their original 1% snapshots; retroactive adjustment is not implemented and must not be claimed as done.
 
-## 7. Candidate PDSE source relationships — not approved mappings
+## 8. Candidate PDSE source relationships — not approved mappings
 
 | Candidate consumer | Direct evidence in this trace | Mapping status |
 |---|---|---|
@@ -121,7 +127,7 @@ Until these steps are completed, the safe implementation state is: new accruals 
 
 Do not update `schemas/pdse-contract-consumer-map.json` from this table. The registry remains `inventory_pending`; all 15 consumers remain `unreviewed`; the legacy gate remains authoritative; implementation authorization remains false.
 
-## 8. Verification
+## 9. Verification
 
 - Branch HEAD inspected: `bab2790133c1ea82a30987f234d5862e94583ec7`.
 - Source blobs and migration/test paths are recorded above.
