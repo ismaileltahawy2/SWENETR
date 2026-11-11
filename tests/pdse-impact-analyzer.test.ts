@@ -874,6 +874,31 @@ describe("PDSE read-only impact analyzer", () => {
 });
 
 
+
+  test("keeps the checked-in consumer registry aligned with its schema inventory", () => {
+    const registry = JSON.parse(readFileSync(
+      new URL("../schemas/pdse-contract-consumer-map.json", import.meta.url),
+      "utf8",
+    ));
+    const registrySchema = JSON.parse(readFileSync(
+      new URL("../schemas/pdse-contract-consumer-map.schema.json", import.meta.url),
+      "utf8",
+    ));
+    const expectedIds = registrySchema.properties.consumers.items.properties.consumer_id.enum;
+    const actualIds = registry.consumers.map((entry) => entry.consumer_id);
+    expect(registry.registry_id).toBe("PDSE-CONTRACT-CONSUMER-MAP");
+    expect(registry.version).toBe("1.0.0");
+    expect(registry.status).toBe("inventory_pending");
+    expect(actualIds).toHaveLength(expectedIds.length);
+    expect(new Set(actualIds).size).toBe(actualIds.length);
+    expect([...actualIds].sort()).toEqual([...expectedIds].sort());
+    expect(registry.consumers.every((entry) =>
+      entry.review_state === "unreviewed" && entry.required_contracts.length === 0
+    )).toBe(true);
+    expect(registrySchema.properties.consumers.minItems).toBe(expectedIds.length);
+    expect(registrySchema.properties.consumers.maxItems).toBe(expectedIds.length);
+  });
+
 describe("PDSE consumer-scoped contract diagnostics integration", () => {
   test("reports unreviewed consumers without replacing the legacy gate or authorizing execution", () => {
     const plan = buildImpactPlan(baseManifest);
