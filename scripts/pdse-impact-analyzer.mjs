@@ -12,7 +12,7 @@ const DOMAINS = new Set([
 const RISK_TIERS = new Set(["R0", "R1", "R2", "R3", "R4"]);
 const APPROVAL_STATES = new Set(["proposed", "owner_approved", "superseded", "rejected"]);
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
-const SEMVER = /^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const WORK_PACKAGE_STATES = new Set([
   "proposed", "ready", "in_progress", "coded", "tested", "reviewed",
   "accepted", "blocked", "superseded", "rejected",
