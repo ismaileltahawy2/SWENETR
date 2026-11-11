@@ -62,7 +62,7 @@ These tuples are candidate stable ordering keys after joining the allocation anc
 
 The checked-in server writer `createOrderReportingConversion` in `src/lib/api/commerce.functions.ts` authenticates the merchant, reads only a fulfilled order owned by that merchant, derives source amount and currency from the order, and persists the conversion with `purpose='reporting'`, `reference_type='order'`, and `reference_id=order.id`. This establishes the allocation lineage:
 - `commission_allocations.order_id = orders.id` anchors the allocation.
-- `currency_conversions.reference_type='order' AND currency_conversions.reference_id=orders.id` finds order FX conversions.
+- `currency_conversions.reference_type='order' AND currency_conversions.reference_id=orders.id` finds order FX conversions. The `reference_type='order'` predicate is mandatory and is encoded as the family registry discriminator; comparison/other reference types are excluded.
 - `exchange_rate_snapshots.id = currency_conversions.rate_snapshot_id` finds the exact immutable rate evidence.
 
 The conversion family uses `id` as its candidate cursor because each conversion row has a global primary key and one order reference. The rate-snapshot family uses `(allocation_id, id)`, not `id` alone, because one immutable rate snapshot may be reused by conversions belonging to multiple allocations. Do not include arbitrary FX conversions whose reference type is not `order` in this allocation-scoped family. The writer is reporting-only and does not settle money; FX data is contextual evidence and must not be used to recalculate commission amounts.
