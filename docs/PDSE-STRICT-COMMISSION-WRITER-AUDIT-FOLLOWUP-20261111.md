@@ -177,3 +177,45 @@ The earlier latest reserve-terminal follow-up commit `4c3f345929002bb33e7823a5e9
 - The strict migration itself and its positive/negative admission tests remain unimplemented.
 - The final direct-writer and fixture scan is still required before migration creation.
 - No local Bun/Worker/D1 test run is claimed; no production financial data or balances were changed.
+
+
+## 2026-11-11 expanded allocation-writer scan
+
+The scan was extended beyond the initial named fixture set to adjacent commerce/ledger suites and the full recursive test tree at the active branch checkpoint. This is still a bounded source scan, not a claim that every dynamic writer in the repository has been exhaustively proven absent.
+
+### Additional current-policy fixture conversion
+
+- `tests/budget-surplus-ledger.test.ts`
+  - Commit: `2cd34472858a62b647e1ef870676b6b5a21468c2`.
+  - The main Budget Surplus allocation and the three completed Association-sale allocations now use gross 40,000 / fee 1,000 (250bp), project 500 / referral aggregate 400 / Association 100, tree 200 / transaction 200, and explicit v2 rate/split metadata.
+  - Both no-replace SQL attempts now carry the full current allocation identity fields, so the assertions continue to exercise the 0164 no-replace guard rather than relying on omitted current-policy columns.
+  - Exact-commit CircleCI status: success.
+
+### Additional pre-0171 legacy lifecycle suites
+
+- `tests/commerce-ledger-sqlite.test.ts`
+  - Commit: `0b484995bea44bc6557a2d3473c1fa82b92b2e15`.
+  - The suite's direct 1% allocation fixtures are explicitly retained as historical ledger/order-lifecycle evidence by excluding the future 0171 admission migration from its database setup.
+  - Exact-commit CircleCI status: success.
+
+- `tests/order-fulfillment-idempotency.test.ts`
+  - Commit: `23fb3e28303eae95075024804c5167b833819d98`.
+  - Its direct 1% SQL fixtures are explicitly retained as historical fulfillment/idempotency evidence by excluding future 0171 from setup. Dedicated current-policy tests remain responsible for 250bp admission.
+  - Exact-commit CircleCI status: success.
+
+### Other source classifications from the expanded scan
+
+- `tests/included-price-commission-basis-migration.test.ts`: current allocation helpers already calculate 250bp and v2 split; its historical allocation is seeded before the relevant earlier migration boundary. No refactor was required in this pass.
+- `tests/referral-tree-path-contributions-migration.test.ts`: inspected allocation fixture already uses gross 40,000 / fee 1,000 with explicit 250bp/v2 metadata.
+- `tests/tahawy-aggregation-book.test.ts`: inspected allocation fixtures already carry 250bp and v2 metadata.
+- `tests/migration-historical-backfill.test.ts`: allocation rows are intentionally seeded before later migration tails to test preservation of legacy backfill facts. Preserve their original historical amounts and versions; do not convert them into new post-0171 inserts.
+- `tests/commerce-security.test.ts`: relevant allocation references are source assertions, not direct fixture writes.
+- `tests/referral-settlement-attribution.test.ts`: inspected occurrence is a read query, not an allocation writer.
+- `tests/tahawy-claim-source-context.integration.test.ts`: uses a purpose-built isolated schema fixture; it does not apply the numbered commission admission migrations.
+
+### Current checkpoint and remaining work
+
+- Latest verified fixture/lifecycle CI results in this batch: `2cd3447...`, `0b48499...`, and `23fb3e2...` each report `ci/circleci: verify = success`.
+- The known direct production allocation writer remains the fulfilled-order SQL insert in `src/lib/api/commerce.functions.ts`; the source checkpoint audit still needs one final revalidation immediately before the migration is authored.
+- The remaining work is now concentrated on: (a) a final repository-wide direct/dynamic writer scan, (b) reviewing whether any pre-0171 suite needs an explicit populated-upgrade preservation assertion, and (c) implementing/testing the additive strict admission migration.
+- `0171_commission_allocation_current_policy_admission.sql` remains **not implemented**. No production financial data or balances were changed.
