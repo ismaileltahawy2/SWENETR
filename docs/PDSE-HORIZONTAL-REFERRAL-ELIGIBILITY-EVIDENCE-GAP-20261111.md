@@ -268,3 +268,21 @@ Extended `scripts/test-d1-local.sh` to verify the actual Wrangler local-D1 migra
 CircleCI `ci/circleci: verify` succeeded for script commit `5356cd8ec9e1ebf15923b43a6fa6a819989592e4`. Because this job runs `bun run test:d1:local`, the new assertions ran against Wrangler's local D1 emulator after applying the full migration chain. This is stronger than the in-memory Bun SQLite migration fixture for migration-runner compatibility, but remains a schema/trigger smoke test—not a concurrent D1 writer test.
 
 **Status remains:** SQLite settlement cap-race interleaving and recovery verified; local D1 migration/guard presence verified; simultaneous Cloudflare D1 settlement contention, lock/busy behavior, and production behavior remain unverified. No remote database was configured or accessed.
+
+## Canonical restock epoch API/query alignment correction — 2026-11-11
+
+A cross-layer review found that migration 0172 validates restock epochs across `merchant_id + canonical_product_id`, while the API's insert query calculated the next epoch by `product_id`. That mismatch could reject a valid zero-to-positive restock on a second listing owned by the same merchant for the same canonical product.
+
+Corrected the implementation:
+
+- Added `src/lib/commerce/restock-event-sql.ts` as the shared parameterized insert statement.
+- Both zero-stock epoch increments and positive-stock event snapshots now derive the maximum epoch by `p.owner_id + p.canonical_product_id`, using the same NULL-safe identity comparison as the database trigger.
+- The merchant restock handler now resolves the authenticated actor through its `first-primary` session before checking ownership or writing.
+- The integration test now executes the exact SQL statement imported by the API against the fully migrated SQLite schema. It verifies first listing epoch 1, duplicate canonical listing epoch 2, and a later restock on the first listing epoch 3.
+
+Commits:
+- SQL helper: `a04d965fb0db3db0eec8da82386198ac82c838ef` — CircleCI success.
+- API alignment and primary-session auth read: `31bed92944c491fd14afe7c0bd01941ffb0a7f12` — CircleCI success.
+- API SQL integration regression test: `02ba52579ccfe80f7588fb64369911caf35c4966` — CircleCI success.
+
+This corrects the API/database epoch-scope mismatch without changing historical restock events or entitlement records. No production database was accessed or modified.
