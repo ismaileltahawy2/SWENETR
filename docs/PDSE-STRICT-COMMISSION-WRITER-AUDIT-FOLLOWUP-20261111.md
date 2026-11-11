@@ -97,3 +97,7 @@ Existing 0151, 0065, 0083 and 0164 guards should remain in force. The new trigge
 - Fixture refactor: **not implemented**.
 - Local Bun/Worker tests: **not run**.
 - Financial data or balances changed: **none**.
+
+## CI observation after commit
+
+The exact documentation commit `0eee26d7b1edac77228b1a32ba1f135458caa8fb` reports `ci/circleci: verify = failure` in the GitHub combined commit status. The available status response does not include the failing step or log output, so the failure cause is unknown and is not attributed to this documentation change. No passing CI result is claimed.
