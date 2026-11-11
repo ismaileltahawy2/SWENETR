@@ -28,6 +28,8 @@ export const RETROACTIVE_DESCENDANT_FAMILIES = [
   "other_budget_surplus_entries",
   "fx_rate_snapshots",
   "fx_conversion_records",
+  "gold_reference_price_snapshots",
+  "gold_reference_conversion_records",
   "external_payment_liability_evidence",
 ] as const;
 
