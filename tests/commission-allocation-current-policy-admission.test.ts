@@ -300,3 +300,35 @@ test("0171 rejects INSERT OR REPLACE legacy admission and retains the 0164 ident
     db.close();
   }
 });
+
+
+test("0171 rate arithmetic matches BigInt half-unit rounding boundaries", () => {
+  const db = createDatabaseWithAdmission();
+  try {
+    for (const grossMinor of [20, 21, 60, 61]) {
+      const orderId = `rounding-order-${grossMinor}`;
+      const allocationId = `rounding-allocation-${grossMinor}`;
+      insertOrder(db, orderId, grossMinor);
+      insertCurrentAllocation(db, allocationId, orderId, grossMinor);
+    }
+
+    expect(db.query(
+      `SELECT gross_minor,commission_minor FROM commission_allocations
+       WHERE id LIKE 'rounding-allocation-%' ORDER BY gross_minor`,
+    ).all()).toEqual([
+      { gross_minor: 20, commission_minor: 1 },
+      { gross_minor: 21, commission_minor: 1 },
+      { gross_minor: 60, commission_minor: 2 },
+      { gross_minor: 61, commission_minor: 2 },
+    ]);
+
+    for (const grossMinor of [20, 21, 60, 61]) {
+      const stored = db.query(
+        "SELECT commission_minor FROM commission_allocations WHERE id=?",
+      ).get(`rounding-allocation-${grossMinor}`) as { commission_minor: number };
+      expect(stored.commission_minor).toBe(calculateCurrentCommissionFee(grossMinor).commissionMinor);
+    }
+  } finally {
+    db.close();
+  }
+});
