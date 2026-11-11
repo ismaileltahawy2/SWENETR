@@ -52,8 +52,6 @@ test("requires explicit zero-row proof for every descendant family", () => {
   expect(result.coverageComplete).toBe(true);
   expect(result.evidenceReconciliable).toBe(false);
   expect(result.unverifiedFamilyIds).toEqual([
-    "stockout_route_intents",
-    "fx_conversion_evidence",
     "external_payment_liability_evidence",
   ]);
   expect(result.familyCount).toBe(RETROACTIVE_DESCENDANT_FAMILIES.length);
@@ -253,7 +251,7 @@ test("schema-unverified families cannot be reported as queried zero-row tables",
     snapshotId: "snapshot-1",
     allocationIds: ["allocation-1"],
     families: fullInventory({
-      fx_conversion_evidence: emptyFamily("fx_conversion_evidence"),
+      external_payment_liability_evidence: emptyFamily("external_payment_liability_evidence"),
     }),
   })).toThrow(/descendant_family_schema_not_verified/);
 });
@@ -278,8 +276,8 @@ test("malformed unverified reason code fails with a stable domain error", () => 
     snapshotId: "snapshot-1",
     allocationIds: ["allocation-1"],
     families: fullInventory({
-      fx_conversion_evidence: {
-        familyId: "fx_conversion_evidence",
+      external_payment_liability_evidence: {
+        familyId: "external_payment_liability_evidence",
         status: "not_integrated_or_not_verified",
         reasonCode: null as unknown as string,
       },
