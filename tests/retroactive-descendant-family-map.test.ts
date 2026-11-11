@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   RETROACTIVE_DESCENDANT_FAMILY_MAP,
@@ -146,6 +146,33 @@ test("FX evidence is allocation-scoped through order references and rate snapsho
   });
 });
 
+
+test("allocation-joined cursor identities are backed by source SQL uniqueness constraints", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  const readMigration = (name: string) => readFileSync(join(migrationsDirectory, name), "utf8");
+
+  const root = readMigration("0005_merchant_association_pool.sql");
+  expect(root).toContain("order_id TEXT NOT NULL UNIQUE REFERENCES orders(id)");
+
+  const legacyStockout = readMigration("0120_stockout_route_order_evidence.sql");
+  expect(legacyStockout).toContain("allocation_id TEXT NOT NULL UNIQUE REFERENCES commission_allocations(id)");
+  expect(legacyStockout).toContain("route_intent_id TEXT NOT NULL UNIQUE REFERENCES stockout_route_order_intents(id)");
+
+  const stockout = readMigration("0146_stockout_route_chains_and_order_snapshots.sql");
+  expect(stockout).toContain("UNIQUE (chain_id, sequence_no)");
+  expect(stockout).toContain("order_id TEXT NOT NULL UNIQUE REFERENCES orders(id)");
+  expect(stockout).toContain("PRIMARY KEY (order_id, sequence_no)");
+  expect(stockout).toContain("allocation_id TEXT NOT NULL UNIQUE REFERENCES commission_allocations(id)");
+
+  const fx = readMigration("0018_currency_conversion_snapshots.sql");
+  expect(fx).toContain("id TEXT PRIMARY KEY");
+  expect(fx).toContain("UNIQUE (purpose, reference_type, reference_id, rate_snapshot_id)");
+
+  const aggregation = readMigration("0072_tahawy_aggregation_book.sql");
+  expect(aggregation).toContain("id TEXT PRIMARY KEY");
+  expect(aggregation).toContain("source_entitlement_type TEXT NOT NULL");
+  expect(aggregation).toContain("source_entitlement_id TEXT NOT NULL");
+});
 
 test("every parent-joined family has an explicit allocation lineage path", () => {
   for (const [familyId, mapping] of Object.entries(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
