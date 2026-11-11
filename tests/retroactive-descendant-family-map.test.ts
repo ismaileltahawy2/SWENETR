@@ -148,3 +148,14 @@ test("every parent-joined family has an explicit allocation lineage path", () =>
     expect(mapping.lineagePath?.every((step) => step.trim().length > 0), familyId).toBe(true);
   }
 });
+
+
+test("TAHAWY Budget Surplus is a separate allocation-scoped ledger", () => {
+  expect(getRetroactiveDescendantFamilyMapping("tahawy_budget_surplus_entries")).toMatchObject({
+    status: "verified_table",
+    table: "budget_surplus_tahawy_entries",
+    migration: "migrations/0068_exact_tahawy_component_accrual_ledger.sql",
+    allocationScope: "direct",
+    cursor: ["id"],
+  });
+});
