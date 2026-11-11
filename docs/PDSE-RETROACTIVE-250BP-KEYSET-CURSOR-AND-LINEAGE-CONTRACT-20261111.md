@@ -1,0 +1,74 @@
+# PDSE Retroactive 250bp Keyset Cursor and Lineage Contract
+
+Date: 2026-11-11  
+Status: design evidence only; no SQL adapter or production scan is authorized.
+
+## Rules
+
+1. Every query is rooted in the immutable set of commission allocation IDs produced by the root population scan.
+2. Direct children are filtered by `allocation_id IN (...)`; use the table's immutable primary key as a stable cursor unless a documented unique composite key is required.
+3. Descendants without `allocation_id` must be joined through a verified parent path. Never infer ownership from product, merchant, or timestamps.
+4. Cursor order must be deterministic and unique within the filtered query. The cursor tuple returned in each page must be the exact tuple used by SQL `ORDER BY` and the next-page predicate.
+5. Do not use timestamps alone as cursors. They are not unique and may share precision.
+6. The same database snapshot must cover root and descendants. A caller-provided snapshot label is not proof of transaction isolation.
+7. For large allocation sets, use a temporary/staged allocation-ID relation or bounded chunks within the same consistent snapshot. Do not create an unbounded `IN` list.
+8. Query plans and indexes must be checked against the deployed SQLite/D1 engine before the adapter is enabled.
+
+## Direct allocation children
+
+| Logical family | Physical table | Allocation lineage | Candidate keyset cursor | Evidence |
+|---|---|---|---|---|
+| `commission_reserves` | `commission_reserves` | direct `allocation_id`; restrict bucket to `referral, rounding` | `id` | PK id; UNIQUE allocation/bucket/reason |
+| `association_reserves` | `commission_reserves` | direct `allocation_id`; bucket = `association` | `id` | same physical ledger, disjoint bucket |
+| `commission_reserve_reclassifications` | same name | direct `allocation_id` | `id` | PK id; destination identity unique |
+| `referral_settlement_headers` | `commission_referral_settlements` | direct `allocation_id` | `id` | UNIQUE allocation_id, order_id, reserve_id |
+| `referral_settlement_audit_events` | `commission_referral_settlement_audit_events` | direct `allocation_id`; retain settlement_id/order_id | `id` | PK id; UNIQUE settlement_id |
+| `referral_tree_rewards` | same name | direct `allocation_id` | `id` | PK id; UNIQUE allocation/beneficiary |
+| `referral_tree_path_contributions` | `referral_tree_reward_path_contributions` | direct `allocation_id` | `id` | PK id; unique path_identity/idempotency |
+| `transaction_referral_rewards` | same name | direct `allocation_id` | `id` | PK id; UNIQUE allocation/beneficiary |
+| `transaction_referral_route_participants` | `transaction_referral_reward_route_participants` | direct `allocation_id`; validate reward, settlement and snapshot joins | `id` | PK id; unique path_identity/idempotency |
+| `association_pool_rewards` | same name | direct `allocation_id` | `id` | PK id; UNIQUE order/merchant |
+| `association_tahawy_rewards` | `association_reward_tahawy` | direct `allocation_id` | `id` | PK id; UNIQUE allocation/merchant |
+| `tahawy_component_accruals` | `commission_component_accruals` | direct `allocation_id` | `id` | PK id; UNIQUE allocation/component |
+| `referral_budget_surplus_entries` | `budget_surplus_entries` | direct `allocation_id`; bucket = `referral` | `id` | PK id; idempotency unique |
+| `association_surplus_entries` | same name | direct `allocation_id`; bucket = `association` | `id` | shared table partition |
+| `other_budget_surplus_entries` | same name | direct `allocation_id`; bucket = `other` | `id` | shared table partition |
+
+For each direct family, `id` is a candidate keyset cursor because it is the primary key. The actual SQL predicate and index selection still require query-plan validation. The 0121 Budget Surplus uniqueness change means rows with the same allocation/bucket and different reasons must all be preserved; do not collapse them.
+
+## Stockout descendants: allocation through fulfillment evidence
+
+The allocation anchor is `stockout_route_order_fulfillment_evidence`, which has a UNIQUE `allocation_id`, `snapshot_id`, and `order_id`. Start from the root allocation set and join outward:
+
+| Logical family | Physical table | Exact parent lineage | Candidate cursor tuple |
+|---|---|---|---|
+| `stockout_fulfillment_evidence` | `stockout_route_order_fulfillment_evidence` | direct allocation_id | `allocation_id` (unique) |
+| `stockout_order_snapshots` | `stockout_route_order_snapshots` | evidence.snapshot_id + order_id + chain_id | `allocation_id, snapshot_id` |
+| `stockout_order_snapshot_hops` | `stockout_route_order_snapshot_hops` | snapshot_id + order_id + chain_id; hop_id references chain/hop | `allocation_id, sequence_no` |
+| `stockout_route_chains` | `stockout_route_chains` | snapshot.chain_id | `allocation_id, chain_id` |
+| `stockout_route_hops` | `stockout_route_hops` | snapshot_hops.chain_id + hop_id; include chain_id and sequence_no | `allocation_id, chain_id, sequence_no` |
+| `stockout_route_legacy_hop_links` | `stockout_route_legacy_hop_links` | hop chain_id + hop_id; retain route_id | `allocation_id, route_id` |
+
+These tuples are candidate stable ordering keys after joining the allocation anchor; confirm uniqueness against the actual join result and query plan before implementation. A chain or hop may be referenced by multiple order snapshots, so physical primary key alone is not a sufficient cursor for the allocation-scoped joined result. The legacy `stockout_referral_routes` table is not currently mapped to `stockout_route_intents`; semantic equivalence remains unproven.
+
+## Indirect TAHAWY aggregation
+
+`tahawy_aggregation_book_entries` does not contain `allocation_id`. It has `source_entitlement_type` and `source_entitlement_id`, constrained to `association_reward_tahawy` or `referral_tree_reward`. Resolve each entry through the matching source table, then verify that the source row's allocation_id belongs to the root population. Candidate cursor: `source_entitlement_type, source_entitlement_id, id`. Preserve claim and reversal entries separately; never sum them as independent positive entitlements.
+
+## Not currently queryable
+
+- `stockout_route_intents`: no semantic mapping to the legacy route table has been approved.
+- `fx_conversion_evidence`: no dedicated physical evidence table is established by the reviewed migrations.
+- `external_payment_liability_evidence`: provider capture/refund/dispute/chargeback/payout evidence remains unintegrated or unverified.
+
+These must remain explicit unverified dispositions. They cannot be represented as zero-row query results.
+
+## Remaining proof before adapter implementation
+
+- Inspect full migration history for later column/index changes and table rebuilds.
+- Confirm all parent and composite foreign keys against final schema after every migration.
+- Verify deployed D1 migration ceiling and actual schema version.
+- Validate every cursor tuple is unique in the actual joined rowset and that the next-page predicate exactly matches the ORDER BY.
+- Verify a consistent read snapshot spanning the root allocation scan and every descendant query.
+- Check query plans and add indexes only after measured need and migration review.
+- Keep the adapter read-only; this document authorizes no financial adjustment or state transition.
