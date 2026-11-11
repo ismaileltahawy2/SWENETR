@@ -259,10 +259,10 @@ function classifyRow(row: RetroactiveAllocationSource): RetroactiveAllocationAna
 
   const classification: RetroactiveClassification = hasMismatch
     ? "mismatch"
-    : hasUnresolved
-      ? "unresolved"
-      : hasUnverifiable
-        ? "unverifiable"
+    : hasUnverifiable
+      ? "unverifiable"
+      : hasUnresolved
+        ? "unresolved"
         : "eligible_for_read_only_reconciliation";
 
   return {
