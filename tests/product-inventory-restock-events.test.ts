@@ -139,3 +139,26 @@ test("a restock idempotency key cannot be reused for a second stock mutation", (
     expect(db.query("SELECT COUNT(*) AS count FROM product_inventory_restock_events WHERE idempotency_key='same-restock-key'").get()).toEqual({count:1});
   } finally { db.close(); }
 });
+
+
+test("order reservation and cancellation restoration never append or advance a restock epoch", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    db.query("UPDATE products SET stock=stock-5 WHERE id='product-a' AND stock>=5").run();
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+       unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+       canonical_product_id,idempotency_key)
+      VALUES ('order-restore','product-a','merchant-a','Customer','000','Address',5,
+       100,500,500,'EGP','pending','not_applicable','canonical-a','order-restore-key')`).run();
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:0});
+
+    db.query("UPDATE orders SET status='cancelled' WHERE id='order-restore' AND status IN ('pending','accepted')").run();
+    db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id='order-restore' AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id='order-restore' AND status='cancelled')").run();
+
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
+      .toEqual({count:1,epoch:1});
+  } finally { db.close(); }
+});
