@@ -102,6 +102,7 @@ function dbReader(options: {
                     manufacturing_year: participant.manufacturing_year ?? "2025",
                     confirmed_fulfilled_sales: participant.confirmed_fulfilled_sales ?? 3,
                     actual_fulfilled_sales: participant.actual_fulfilled_sales ?? 3,
+                    source_restock_epoch: participant.source_restock_epoch ?? 0,
                   };
                 }) as T[] };
               }
