@@ -129,6 +129,7 @@ test("FX evidence is allocation-scoped through order references and rate snapsho
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
     cursor: ["id"],
+    discriminator: { column: "reference_type", equals: "order" },
   });
   expect(getRetroactiveDescendantFamilyMapping("fx_rate_snapshots")).toMatchObject({
     status: "verified_table",
