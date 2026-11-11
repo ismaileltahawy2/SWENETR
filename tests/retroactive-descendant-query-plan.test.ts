@@ -15,6 +15,17 @@ test("query plan inventory has one closed result per logical family", () => {
     .toEqual([...RETROACTIVE_DESCENDANT_FAMILIES]);
 });
 
+test("every ready parent-joined plan carries explicit lineage and remains non-executable", () => {
+  for (const result of buildRetroactiveDescendantQueryPlanInventory()) {
+    if (result.status !== "ready") continue;
+    expect(result.plan.readOnly).toBe(true);
+    expect(result.plan.executionAuthorized).toBe(false);
+    if (result.plan.allocationScope === "parent_join_required") {
+      expect(result.plan.lineagePath?.length, result.plan.familyId).toBeGreaterThan(0);
+    }
+  }
+});
+
 test("unverified families are blocked from query planning", () => {
   for (const familyId of [
     "gold_reference_price_snapshots",
