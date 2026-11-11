@@ -25,7 +25,20 @@ function emptyFamily(familyId: RetroactiveDescendantFamilyId): DescendantFamilyC
 }
 
 function fullInventory(overrides: Partial<Record<RetroactiveDescendantFamilyId, DescendantFamilyCoverage>> = {}) {
-  return RETROACTIVE_DESCENDANT_FAMILIES.map((familyId) => overrides[familyId] ?? emptyFamily(familyId));
+  const schemaUnverified = new Set([
+    "stockout_route_intents",
+    "fx_conversion_evidence",
+    "external_payment_liability_evidence",
+  ]);
+  return RETROACTIVE_DESCENDANT_FAMILIES.map((familyId) => overrides[familyId] ?? (
+    schemaUnverified.has(familyId)
+      ? {
+          familyId,
+          status: "not_integrated_or_not_verified" as const,
+          reasonCode: "physical_schema_not_verified",
+        }
+      : emptyFamily(familyId)
+  ));
 }
 
 test("requires explicit zero-row proof for every descendant family", () => {
@@ -35,7 +48,12 @@ test("requires explicit zero-row proof for every descendant family", () => {
     families: fullInventory(),
   });
   expect(result.coverageComplete).toBe(true);
-  expect(result.evidenceReconciliable).toBe(true);
+  expect(result.evidenceReconciliable).toBe(false);
+  expect(result.unverifiedFamilyIds).toEqual([
+    "stockout_route_intents",
+    "fx_conversion_evidence",
+    "external_payment_liability_evidence",
+  ]);
   expect(result.familyCount).toBe(RETROACTIVE_DESCENDANT_FAMILIES.length);
   expect(result.financialActionAuthorized).toBe(false);
 });
@@ -225,4 +243,29 @@ test("invalid family status and malformed snapshot identity fail with domain err
     allocationIds: ["allocation-1"],
     families: fullInventory(),
   })).toThrow(/descendant_snapshot_identity_invalid/);
+});
+
+
+test("schema-unverified families cannot be reported as queried zero-row tables", () => {
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      fx_conversion_evidence: emptyFamily("fx_conversion_evidence"),
+    }),
+  })).toThrow(/descendant_family_schema_not_verified/);
+});
+
+test("verified tables cannot be silently downgraded to unverified dispositions", () => {
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      referral_tree_rewards: {
+        familyId: "referral_tree_rewards",
+        status: "not_integrated_or_not_verified",
+        reasonCode: "arbitrary_skip",
+      },
+    }),
+  })).toThrow(/descendant_family_unverified_disposition_conflicts_with_schema/);
 });
