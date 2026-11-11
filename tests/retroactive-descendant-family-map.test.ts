@@ -333,6 +333,16 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(entitlementCapTrigger).toContain("existing.canonical_product_id=NEW.canonical_product_id");
   expect(entitlementCapTrigger).toContain("existing.restock_epoch=NEW.restock_epoch");
   expect(entitlementCapTrigger).not.toContain("existing.allocation_id=NEW.allocation_id");
+
+  // The reward admission guard must use the same global cap before the
+  // entitlement AFTER INSERT trigger attempts to append its ledger row.
+  const rewardAdmissionTrigger = entitlementMigration.match(
+    /CREATE TRIGGER IF NOT EXISTS trg_transaction_referral_reward_requires_horizontal_entitlement([\\s\\S]*?)END;/,
+  )?.[1] ?? "";
+  expect(rewardAdmissionTrigger).toContain("existing.beneficiary_merchant_id=hop.source_merchant_id");
+  expect(rewardAdmissionTrigger).toContain("existing.canonical_product_id=hop.canonical_product_id");
+  expect(rewardAdmissionTrigger).toContain("existing.restock_epoch=hop.source_restock_epoch");
+  expect(rewardAdmissionTrigger).not.toContain("existing.allocation_id=NEW.allocation_id");
   expect(exactSalesGuard).toContain("confirmed_fulfilled_sales<=");
   expect(exactSalesGuard).toContain("completed.status='fulfilled'");
   expect(beneficiarySubsetGuard).toContain("unique subset of verified source merchants");
