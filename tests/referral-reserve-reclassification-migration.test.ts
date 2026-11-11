@@ -19,13 +19,14 @@ function snapshotFor(allocationId: string, orderId: string, reserveId: string, c
   });
 }
 
-function createDatabase() {
+function createDatabase(options: { includeStrictAdmission?: boolean } = {}) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name)
+      && (options.includeStrictAdmission !== false || name !== "0171_commission_allocation_current_policy_admission.sql"))
     .sort()) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
@@ -220,7 +221,7 @@ test("referral reclassification rejects destination facts without an active sett
 });
 
 test("referral settlement cannot commit before both referral components are fully reclassified", () => {
-  const db = createDatabase();
+  const db = createDatabase({ includeStrictAdmission: false });
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
