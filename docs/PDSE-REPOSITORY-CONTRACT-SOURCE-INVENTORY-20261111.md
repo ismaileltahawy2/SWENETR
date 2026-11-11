@@ -101,6 +101,7 @@ The branch also contains prior bounded audits and design contracts that should b
 - `docs/CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md`;
 - `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md`;
 - `docs/PDSE-COMMISSION-PIPELINE-LINEAGE-AND-RETROACTIVITY-GAP-20261111.md`.
+- `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md`.
 
 Several currency audits record earlier branch/head baselines in their own headers. Treat them as historical evidence until their paths and claims are revalidated against the active PDSE branch; do not silently transfer their source-branch assertions to this branch.
 
