@@ -133,3 +133,16 @@ Do not update `schemas/pdse-contract-consumer-map.json` from this table. The reg
 - Source blobs and migration/test paths are recorded above.
 - CI for the preceding source-inventory commit `bab2790133c1ea82a30987f234d5862e94583ec7`: success at [CircleCI](https://app.circleci.com/workflow/700f403d-61da-41b6-a71f-9637a8693cf8/job/30fe7a53-58fb-4b9a-9bae-da91effc5e70).
 - No local test execution, hosted database query, financial recalculation, ledger write, deployment, or public release was performed in this audit.
+
+
+## Follow-up evidence crosswalk (2026-11-11)
+
+The read-only source-family review is now documented in:
+- `PDSE-RETROACTIVE-250BP-SOURCE-FAMILY-INVENTORY-20261111.md`
+- `PDSE-RETROACTIVE-250BP-MIGRATION-CROSSWALK-20261111.md`
+
+The migration crosswalk confirms immutable reason-specific Budget Surplus rows, the referral/Association conservation caps, TAHAWY Association payout guards, and the limited TAHAWY aggregation source types. It also records the exact writer-owned child-row shapes for referral rewards, path contributions, transaction rewards, route participants, reserve reclassifications and surplus entries.
+
+The current master plan still explicitly marks real payment collection, escrow, payouts and real commission settlement as not implemented. Internal referral settlement remains ledger reclassification with readback, not evidence of external cash movement. Refund/return/dispute/chargeback/provider-capture/payout/withdrawal sources remain unmapped.
+
+These documents do not close P0-A currency release provenance, authorize a production scan, or authorize historical financial writes.
