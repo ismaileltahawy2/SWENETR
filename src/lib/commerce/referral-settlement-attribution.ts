@@ -34,6 +34,7 @@ type RouteEvidenceRow = {
   chain_id: string;
   original_product_id: string;
   original_merchant_id: string;
+  terminal_product_id: string;
   receiving_merchant_id: string;
   canonical_product_id: string;
   manufacturing_year: string;
@@ -293,6 +294,7 @@ export async function loadVerifiedReferralSettlementAttribution(
          s.root_product_id AS original_product_id,
          s.root_merchant_id AS original_merchant_id,
          terminal.receiving_merchant_id AS receiving_merchant_id,
+         terminal.receiving_product_id AS terminal_product_id,
          s.canonical_product_id AS canonical_product_id,
          s.manufacturing_year AS manufacturing_year,
          s.hop_count AS attempt_no
@@ -385,6 +387,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     || !isNonEmptyTrimmed(rawCurrent.original_product_id)
     || !isNonEmptyTrimmed(rawCurrent.original_merchant_id)
     || !isNonEmptyTrimmed(rawCurrent.receiving_merchant_id)
+    || !isNonEmptyTrimmed(rawCurrent.terminal_product_id)
     || !isNonEmptyTrimmed(rawCurrent.canonical_product_id)
     || !isNonEmptyTrimmed(rawCurrent.manufacturing_year)
     || !isPositiveSafeInteger(rawCurrent.attempt_no)
@@ -547,6 +550,28 @@ export async function loadVerifiedReferralSettlementAttribution(
   if (routeParticipants.length !== current.attempt_no
     || routeParticipants.some((participant, index) => participant.attemptNo !== index + 1)) {
     return fail("incomplete_route_evidence");
+  }
+  for (let index = 0; index < routeParticipants.length; index += 1) {
+    const participant = routeParticipants[index];
+    const rawParticipant = participantRows[index] as unknown as RouteParticipantRow;
+    if (index === 0) {
+      if (rawParticipant.source_product_id !== current.original_product_id
+        || participant.originalMerchantId !== current.original_merchant_id) {
+        return fail("invalid_route_evidence");
+      }
+    } else {
+      const previous = routeParticipants[index - 1];
+      const previousRaw = participantRows[index - 1] as unknown as RouteParticipantRow;
+      if (rawParticipant.source_product_id !== previousRaw.receiving_product_id
+        || participant.originalMerchantId !== previous.receivingMerchantId) {
+        return fail("invalid_route_evidence");
+      }
+    }
+    if (index === routeParticipants.length - 1
+      && (rawParticipant.receiving_product_id !== current.terminal_product_id
+        || participant.receivingMerchantId !== current.receiving_merchant_id)) {
+      return fail("invalid_route_evidence");
+    }
   }
   if (!currentEvidenceIncluded) return fail("incomplete_route_evidence");
 
