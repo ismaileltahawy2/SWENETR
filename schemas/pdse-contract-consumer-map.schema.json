@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://swenetr.invalid/schemas/pdse-contract-consumer-map.schema.json",
+  "$id": "urn:swenetr:pdse:schemas:contract-consumer-map:1.0.0",
   "title": "PDSE Contract Consumer Map",
   "type": "object",
   "additionalProperties": false,
@@ -188,5 +188,34 @@
         ]
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "reviewed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "consumers": {
+            "items": {
+              "properties": {
+                "review_state": {
+                  "not": {
+                    "const": "unreviewed"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
