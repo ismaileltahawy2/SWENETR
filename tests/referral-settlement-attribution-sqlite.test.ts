@@ -90,8 +90,8 @@ function insertRoute(db: Database, input: {
       (id,original_product_id,original_merchant_id,receiving_product_id,
        receiving_merchant_id,canonical_product_id,manufacturing_year,
        confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-       attempt_no,idempotency_key)
-     VALUES (?,?,?,?,?,'canonical-1','2025',3,1,0,?,?)`,
+       attempt_no,idempotency_key,source_restock_epoch)
+     VALUES (?,?,?,?,?,'canonical-1','2025',3,1,0,?,?,0)`,
   ).run(
     input.id,
     "origin-product",
@@ -386,13 +386,11 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
               'merchant-a','manual','chain-key-a-b-c')
     `).run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-a-b','chain-a-b-c',1,NULL,'origin-product','merchant-a',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-a-b','chain-a-b-c',1,NULL,'origin-product','merchant-a',
               'receiver-product-b','merchant-b','canonical-1','2025',
-              'merchant-a','manual','hop-key-a-b')
+              'merchant-a','manual','hop-key-a-b',0)
     `).run();
 
     db.query(`
@@ -403,23 +401,19 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
               'merchant-a','manual','chain-key-a-d-other')
     `).run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-a-d-other','chain-a-d-other',1,NULL,'origin-product-other','merchant-a',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-a-d-other','chain-a-d-other',1,NULL,'origin-product-other','merchant-a',
               'receiver-product-d','merchant-d','canonical-1','2025',
-              'merchant-a','manual','hop-key-a-d-other')
+              'merchant-a','manual','hop-key-a-d-other',0)
     `).run();
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product-b'").run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-b-c','chain-a-b-c',2,'hop-a-b','receiver-product-b','merchant-b',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-b-c','chain-a-b-c',2,'hop-a-b','receiver-product-b','merchant-b',
               'receiver-product-c','merchant-c','canonical-1','2025',
-              'merchant-b','system_recommended','hop-key-b-c')
+              'merchant-b','system_recommended','hop-key-b-c',0)
     `).run();
 
     insertOrder(db, {
@@ -802,13 +796,11 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
               'merchant-a','manual','chain-key-a-b-terminal')
     `).run();
     db.query(`
-      INSERT INTO stockout_route_hops
-        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+      INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
-         manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-a-b-terminal','chain-a-b-terminal',1,NULL,'origin-product-terminal','merchant-a',
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-a-b-terminal','chain-a-b-terminal',1,NULL,'origin-product-terminal','merchant-a',
               'receiver-product-b-terminal','merchant-b','canonical-1','2025',
-              'merchant-a','manual','hop-key-a-b-terminal')
+              'merchant-a','manual','hop-key-a-b-terminal',0)
     `).run();
     insertOrder(db, {
       id: "order-a-b-terminal",
