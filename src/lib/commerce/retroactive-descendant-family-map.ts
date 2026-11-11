@@ -23,6 +23,14 @@ type VerifiedProjectionMapping = {
   discriminator: { column: string; equals?: string; notEquals?: string; oneOf?: readonly string[] };
 };
 
+type VerifiedViewMapping = {
+  status: "verified_view";
+  view: string;
+  migration: string;
+  allocationScope: "direct" | "parent_join_required";
+  cursor: readonly string[];
+};
+
 type UnverifiedMapping = {
   status: "not_verified";
   reason: "no_physical_table_in_reviewed_migrations" | "semantic_equivalence_not_proven" | "provider_evidence_not_integrated";
@@ -31,6 +39,7 @@ type UnverifiedMapping = {
 export type RetroactiveDescendantFamilyMapping =
   | VerifiedTableMapping
   | VerifiedProjectionMapping
+  | VerifiedViewMapping
   | UnverifiedMapping;
 
 export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
@@ -41,6 +50,13 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     cursor: ["id"], table: "commission_reserves",
     migration: "migrations/0005_merchant_association_pool.sql", allocationScope: "direct",
     discriminator: { column: "bucket_key", oneOf: ["referral", "rounding"] },
+  },
+  commission_referral_reserve_balances: {
+    status: "verified_view",
+    view: "commission_referral_reserve_balances",
+    migration: "migrations/0150_transaction_referral_target_and_route_roles.sql",
+    allocationScope: "direct",
+    cursor: ["reserve_id"],
   },
   commission_reserve_reclassifications: {
     status: "verified_table",
