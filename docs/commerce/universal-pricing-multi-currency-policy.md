@@ -1,71 +1,109 @@
-# SWENETR Universal Pricing and Multi-Currency Commission Policy
+# SWENETR Universal Pricing, Commission and Currency Policy
 
-Status: approved product rule; implementation requirements for the commerce and financial architecture.
+**Status:** Current owner-approved policy baseline; supersedes the earlier 1% / 50-40-10 wording in this document.  
+**Policy checkpoint:** 2026-11-11  
+**Implementation status:** Partially implemented. New commission accrual calculation is 2.5% with 50/20/20/10 allocation; retroactive reconciliation and buyer-fee collection are not yet implemented. This policy is not a deployment or payment-collection authorization.
 
-## 1. Merchant-listed price and commission are separate (owner decision, 2026-10-25)
+## 1. Merchant-listed price and buyer-paid commission are separate
 
-The customer-facing product price must be the exact price recorded by the merchant. SWENETR must not automatically add its 1% commission to the listed price or show that commission as a checkout markup. Record the merchant-listed unit price and the customer payable total as separate order facts even when they are numerically equal.
+The merchant-listed product price is the merchant's exact entered price. SWENETR must not silently fold its commission into that listed price or disguise the fee as a merchant price change.
 
-Calculate SWENETR's 1% commission separately from the eligible gross sale value, in integer minor units, and record it through the isolated commission-allocation ledger. This pricing decision changes the customer-facing amount, not the approved commission rate, the 50/40/10 allocation, the commission ledger, or the order's immutable financial snapshots. Historical orders retain their recorded price and commission basis; do not rewrite them to match the current rule.
+The buyer bears SWENETR's commission as a separately disclosed fee. The buyer-facing order/checkout must distinguish:
+- merchant-listed subtotal (unit price × quantity);
+- SWENETR commission, calculated separately from the eligible gross sale value;
+- the combined amount due from the buyer, only when a legally approved collection workflow is enabled.
 
-If a product is displayed or sold through an external marketplace, that marketplace's own commission, fees, display rules, and checkout policy remain separate and must not be silently conflated with SWENETR's commission.
+The commission must be visible as a separate line item and attributable to SWENETR. Do not alter the merchant's listed unit price to collect it. External marketplace fees, commissions and checkout policies remain separate and must not be conflated with SWENETR's commission.
 
-## 2. Transaction price is local to the place of sale
+**Current implementation boundary:** the present request-only order flow records the merchant-listed subtotal and commission basis, but it does not collect the commission or complete payment. Its `payableTotalMinor` currently equals the listed subtotal. Do not represent buyer-fee collection as implemented or enabled until the dedicated payment/checkout workflow, legal review, reconciliation and CI gates are complete.
 
-Every completed deal has one authoritative transaction currency: the legally applicable local currency for the country/place where the deal is concluded. This rule applies across all product categories and regardless of the product's country of manufacture, seller's country, buyer's country, or the country where a merchant account was created.
+## 2. Current commission rate and effective scope
 
-The transaction records must preserve the original amount and currency. Do not silently rewrite the agreed price into a different currency.
+SWENETR commission is **2.5% (250 basis points) of gross eligible sale value**, not profit. Calculate it from the original transaction amount in integer minor units using deterministic rounding. The gross basis is the merchant-listed sale subtotal recorded for the order; the commission is not a percentage of merchant profit.
 
-## 3. Commission is calculated from the original transaction amount
+The 2.5% policy supersedes all former 1% calculations, approvals, defaults and active procedures. The rate change is intended to apply retroactively to eligible historical transactions as well as new transactions.
 
-SWENETR's current commission rule is 1% of gross eligible sales value. Calculate the commission first in the transaction currency using integer minor units and the existing rounding rule. The order, allocation, and commission record must agree on the original currency and gross amount.
+Historical source facts must remain auditable and immutable. Do not overwrite an original order, allocation, payout, reserve or reward row to simulate retroactivity. The retroactive requirement must be delivered through an owner-approved, idempotent reconciliation/compensating-entry workflow that:
+- identifies eligible historical transactions and their original gross basis/currency;
+- calculates the 2.5% target and explicit delta against amounts already accrued/settled/reversed;
+- reconciles the delta across the applicable component ledgers without double counting;
+- preserves the original 1% allocation and its evidence as a historical fact;
+- records adjustment reason, source snapshot, actor, approval, idempotency key, timestamp and reversal linkage;
+- distinguishes settled, held, cancelled, refunded, disputed and reversed transactions.
 
-A foreign-currency order is not invalid merely because it is not EGP. The integrity guard must reject a currency mismatch between the accepted order and its allocation, not reject every non-EGP currency.
+**Implementation gap:** migration 0151 and its tests currently preserve historical 1% rate snapshots and enforce 2.5% only for new allocations. The retroactive adjustment workflow is not implemented. This is a known gap, not a completed policy migration. No historical financial write or recalculation is authorized by this document alone.
 
-## 4. Conversion priority and immutable evidence
+## 3. Commission distribution
 
-For reporting, comparison, or a separately authorized settlement representation, use this priority:
+The total commission is distributed as follows:
 
-1. A verified direct exchange-rate quote for the source/target pair, applicable to the required effective time.
-2. **Fine-gold reference fallback** when no usable verified direct quote is available and documented gold reference prices exist for both currencies at the same effective instant.
-3. A verified cross-rate calculated from documented FX quotes, where the path and every quote are retained, when neither a usable direct quote nor a valid gold reference is available.
-4. If none of the above is available or verifiable, mark conversion unavailable and require review. Never invent a rate, assume 1:1, or silently use a stale quote.
+| Component | Share of commission | Basis |
+|---|---:|---|
+| SWENETR project | 50% | Project share |
+| Vertical referral tree | 20% | Verified merchant registration ancestry |
+| Horizontal transaction referral | 20% | Verified referring merchants in the transaction route |
+| Association | 10% | Eligible merchants matching the exact verified canonical product |
 
-The gold fallback values both currencies against the same gram of fine gold, then derives the ratio. Each snapshot records currency, minor-unit precision, gold purity, price per gram, source/reference, effective timestamp, and capture timestamp. The conversion records the two exact snapshot IDs, original and converted amount, purpose, rounding rule, and rule version.
+The two referral components are independent. The vertical tree is merchant-only; customer accounts do not earn referral rewards. The horizontal transaction referral is tied to the actual transaction route, not referral-code ancestry. The final executing/receiving merchant is not paid a horizontal referral reward for executing the transaction.
 
-The gold reference is a **valuation bridge**, not an instruction to buy, sell, transfer, or settle in physical gold. Gold prices may include local premiums, taxes, restrictions, and market differences; therefore this fallback must be clearly labeled and must not be represented as an official fiat FX quote. For financial settlement, it may be used only if the applicable legal/compliance and settlement policy explicitly permits it; otherwise it is for comparison/reporting and the transaction must be held for review.
+If only one referral path is eligible, that path may receive the entire 40% referral pool, subject to its own approved allocation and evidence rules. If neither path has an eligible claimant, the unearned amount is routed to SWENETR under the applicable Budget Surplus rules. No referral amount may be counted twice.
 
-## 5. Conversion is separate from the transaction and commission
+The Association pool is distributed equally among eligible merchants for the exact same verified canonical product and specifications, excluding the seller. Eligibility requires at least three fulfilled sales of that exact canonical product by the receiving merchant. Stockout alone does not create Association entitlement. Exact pool conservation, indivisible remainder and surplus treatment must be explicit in the ledger.
 
-When a commission, balance, report, comparison, or settlement must be represented in another currency, persist an immutable conversion snapshot. Never change the original order amount/currency or the original-currency commission. A later quote creates a new conversion record, never an edit to an old one.
+The component split is versioned and immutable for each allocation. New accruals use `commission-split-v2-50-20-20-10`; the former 50/40/10 split is historical compatibility only and must not be used for new allocations.
 
-Never compare raw numeric amounts in different currencies as though they were the same unit. Convert both values to a common comparison currency and display the currency, method (direct, gold-reference, or cross-rate), source snapshots, and effective timestamp.
+## 4. Transaction currency and immutable commercial snapshots
 
-## 6. Examples
+Each completed transaction has one authoritative transaction currency: the legally applicable local currency for the place where the deal is concluded, subject to the platform's approved operating scope. Preserve the original transaction amount and currency. Do not silently rewrite the agreed price into another currency.
 
-- A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try same-time documented fine-gold reference prices, then an auditable cross-rate.
-- A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting requires SAR, use a verified EGP/SAR quote first; if unavailable, use the documented gold reference, then an auditable cross-rate.
+The order records its merchant-listed unit price, quantity, subtotal, commission basis and currency. The commission allocation must match the order's original gross basis and currency. Later product price/currency changes apply only to new orders; they must not rewrite existing orders or their descendants.
+
+A historical order/allocation must retain the exact original sale basis and source evidence. Any approved retroactive commission delta is a separate adjustment, not a mutation of the source snapshot.
+
+## 5. Foreign-currency display conversion
+
+FX conversion is for displaying a foreign-currency product's indicative value in the buyer's home currency. It is not part of commission calculation, commission allocation or commission reporting.
+
+- Commission reports remain in the transaction's original currency. Do not convert commission reports using FX rates.
+- The initial free/government source for USD↔EGP display conversion is the Central Bank of Egypt public data, subject to source freshness and verifiability.
+- Additional reliable free sources may be evaluated later, but no source is silently substituted. Every displayed conversion must identify its source, pair, direction, effective/captured time, rate snapshot and rounding method.
+- If no usable verified rate exists, show the original currency and mark the home-currency display as unavailable; never invent a rate, assume 1:1 or silently use stale data.
+- Display conversion is indicative and does not change the transaction currency, listed price, commission basis, wallet balance or amount legally owed.
+
+The previous fine-gold valuation fallback is not an approved active conversion path under this current policy. Do not use gold reference prices as a substitute for the approved USD↔EGP display source without a separate explicit owner decision and legal/accounting review.
+
+## 6. Immutable conversion evidence and disabled settlement conversion
+
+A foreign-currency display conversion must use an immutable FX snapshot and deterministic integer/rational arithmetic. Persist the source and target currencies, source/target amounts, their minor-unit digits, rate snapshot ID, effective/captured timestamps, rounding rule and conversion-rule version.
+
+A later rate creates a new conversion record; it never edits an existing snapshot or conversion. Do not compare raw numeric amounts in different currencies as if they shared a unit.
+
+Conversion recording is not money movement. A conversion row with a settlement purpose is not permission to release, transfer, pay or settle funds. Settlement conversion remains blocked until its separate legal, compliance, accounting, authorization and reconciliation workflow is explicitly approved and tested.
 
 ## 7. Required invariants
 
-1. The customer payable amount equals the merchant-listed price multiplied by quantity; SWENETR commission is calculated separately and is not automatically added to checkout.
-2. Exactly one transaction currency is authoritative per deal.
-3. The accepted order and its commission allocation must have identical commission-basis amount and currency.
-4. Commission arithmetic and conversion arithmetic use integer minor units and deterministic integer/rational math; no binary floating-point money arithmetic.
-5. FX conversion never changes the original transaction facts or commission basis.
-6. Cross-currency conversions retain source, timestamp, direction, rounding method, and exact immutable snapshot IDs.
-7. Gold fallback requires two positive, documented fine-gold reference prices with matching effective timestamps and known minor-unit precision.
-8. Gold fallback must be labeled as such and must not silently be treated as a fiat FX quote or physical-gold settlement instruction.
-9. Missing or unverifiable reference data never becomes a zero rate or an implicit 1:1 rate.
-10. Reports label each amount with its currency; consolidated totals state the reporting currency and rate-selection policy.
+1. Merchant-listed unit price is never silently changed to include SWENETR commission.
+2. Buyer-paid commission is separately disclosed and charged only through an approved, enabled collection workflow.
+3. Commission rate is 2.5% of gross eligible sale value, not profit.
+4. New commission allocation uses 50/20/20/10 and exact minor-unit arithmetic.
+5. The 2.5% retroactive requirement is handled by separately auditable compensating entries; original source facts are not overwritten.
+6. Vertical referral is merchant ancestry only; customer referral entitlements are excluded.
+7. Horizontal referral is based on verified transaction-route sources; terminal executor is excluded.
+8. Association eligibility requires three fulfilled sales of the exact verified canonical product and excludes the seller.
+9. Each transaction has one original currency and gross basis; commission allocation must match both.
+10. Product edits affect new orders only. Historical orders and descendants preserve their own snapshots.
+11. FX is for foreign-product display only; commission reports remain in transaction currency.
+12. Unknown, stale or unverifiable FX data never becomes a guessed amount or implicit 1:1 rate.
+13. No settlement, payout or wallet movement is enabled merely because a calculation or conversion record exists.
 
-## 8. Implementation sequence
+## 8. Implementation sequence and release gates
 
-- Keep order/commission currency-consistency checks; they protect the integrity of a single deal.
-- Ensure accepted orders support validated ISO 4217 currency codes rather than a hard-coded EGP-only assumption.
-- Maintain immutable direct/cross FX snapshots and source metadata.
-- Maintain immutable gold reference price snapshots and conversions as the second-priority valuation bridge, after a direct FX quote and before a cross-rate.
-- Enforce conversion arithmetic in deterministic integer helpers and test direction, rounding, overflow, missing/stale rates, snapshot mismatch, and multi-step/cross-rate conversion.
-- Do not enable any settlement path until its legal, compliance, source freshness, and authorization requirements are explicit and tested.
+1. Reconcile all stale 1% / 50-40-10 policy references, defaults, helpers, tests, UI copy and active consumers. Preserve clearly marked historical evidence where required, but prevent old rules from being selected for new transactions.
+2. Design and approve the retroactive 2.5% delta/reconciliation workflow before any historical financial write.
+3. Complete the buyer-paid fee checkout/payment workflow, disclosure, payment-provider controls, idempotency, refunds, chargebacks, reconciliation and legal review before collecting commission.
+4. Keep the current EGP-only product/order path bounded until the currency-definition provenance registry and product-to-order precision snapshot contract are approved and implemented.
+5. Complete the USD↔EGP display-rate source/freshness policy and immutable conversion read model; do not enable settlement conversion.
+6. Preserve existing order, allocation, reserve, referral, Association, Budget Surplus, TAHAWY, idempotency and terminal-state safeguards.
+7. Require evidence-backed tests and successful CI for the exact branch head before implementation or release gates are changed.
 
-This policy does not authorize changing the approved 1% commission rate or the existing 50/40/10 commission split; it defines how transaction currencies and foreign-currency representations are handled.
+This document states current owner-approved commercial policy and implementation gaps. It does not itself authorize historical ledger writes, buyer-fee collection, payout, settlement conversion, currency expansion, deployment or public release.
