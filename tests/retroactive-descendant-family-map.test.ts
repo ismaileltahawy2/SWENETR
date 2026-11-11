@@ -6,7 +6,7 @@ import {
   getRetroactiveDescendantFamilyMapping,
   listUnverifiedRetroactiveDescendantFamilies,
 } from "../src/lib/commerce/retroactive-descendant-family-map";
-import { RETROACTIVE_DESCENDANT_FAMILIES } from "../src/lib/commerce/retroactive-descendant-coverage";
+import { RETROACTIVE_DESCENDANT_FAMILIES } from "../src/lib/commerce/retroactive-descendant-family-ids";
 
 test("every logical descendant family has exactly one reviewed mapping disposition", () => {
   expect(Object.keys(RETROACTIVE_DESCENDANT_FAMILY_MAP).sort())
