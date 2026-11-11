@@ -1336,7 +1336,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                  AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
               COALESCE((SELECT MAX(re.restock_epoch)
                         FROM product_inventory_restock_events re
-                        WHERE re.product_id=p.id),0) AS source_restock_epoch
+                        WHERE re.merchant_id=p.owner_id
+                          AND re.canonical_product_id IS p.canonical_product_id),0) AS source_restock_epoch
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
