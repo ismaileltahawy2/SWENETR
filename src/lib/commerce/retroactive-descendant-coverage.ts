@@ -202,7 +202,7 @@ export function validateRetroactiveDescendantCoverage(input: {
     }
     seen.add(family.familyId);
     if (family.status === "not_integrated_or_not_verified") {
-      if (!family.reasonCode.trim()) throw new DescendantCoverageError("descendant_unverified_reason_missing");
+      assertString(family.reasonCode, "descendant_unverified_reason");
       unverifiedFamilyIds.push(family.familyId);
       unresolvedReasonCodes.push(`${family.familyId}:${family.reasonCode}`);
       continue;
