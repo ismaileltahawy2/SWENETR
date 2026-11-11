@@ -324,3 +324,17 @@ test("coverage proof must use the registered cursor column tuple", () => {
     }),
   })).toThrow(/descendant_family_cursor_columns_missing_or_mismatched/);
 });
+
+
+test("FX conversion evidence must be restricted to the authenticated order reference type", () => {
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      fx_conversion_records: {
+        ...emptyFamily("fx_conversion_records"),
+        appliedDiscriminator: { column: "reference_type", equals: "comparison" },
+      },
+    }),
+  })).toThrow(/descendant_family_projection_filter_missing_or_mismatched/);
+});
