@@ -60,7 +60,7 @@ Before writing the SQL adapter, complete a migration-level table/column/trigger 
 
 ## Logical descendant schema registry follow-up
 
-The executable scan contract now uses 28 logical families mapped to migration-backed physical tables or explicit unverified dispositions. Shared ledgers are partitioned without overlap: `commission_reserves` (referral/rounding) versus `association_reserves`, and `budget_surplus_entries` (referral, association, other). The mapping, direct/parent-join lineage, and candidate keyset cursors are recorded in:
+The executable scan contract now uses 29 logical families mapped to migration-backed physical tables or explicit unverified dispositions. Shared ledgers are partitioned without overlap: `commission_reserves` (referral/rounding) versus `association_reserves`, and `budget_surplus_entries` (referral, association, other). The mapping, direct/parent-join lineage, and candidate keyset cursors are recorded in:
 - `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md`
 - `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`
 
