@@ -1126,9 +1126,9 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor)
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
        VALUES ('allocation-route-evidence','order-route-evidence','allocation-route-evidence-key',
-         'EGP',10000,100,50,40,10)`,
+         'EGP',4000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')`,
     ).run();
     expect(() =>
       db.query(
@@ -1159,9 +1159,9 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor)
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
        VALUES ('allocation-route-evidence-other','order-route-evidence-other','allocation-route-evidence-other-key',
-         'EGP',10000,100,50,40,10)`,
+         'EGP',4000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')`,
     ).run();
 
     db.query(
@@ -1429,9 +1429,9 @@ test("referral reserve reclassification schema stays held until destinations rec
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          project_share_minor,referral_share_minor,association_pool_minor,rule_version,
-         referral_tree_share_minor,transaction_referral_share_minor)
+         referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
        VALUES ('allocation-reserve-reclass','order-reserve-reclass','allocation-reserve-reclass-key',
-         'EGP',10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)`,
+         'EGP',4000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass'").run();
     db.query(
@@ -1520,10 +1520,10 @@ test("full referral reserve can be atomically reclassified to exact held reward 
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          project_share_minor,referral_share_minor,association_pool_minor,rule_version,
-         referral_tree_share_minor,transaction_referral_share_minor)
+         referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
        VALUES ('allocation-reserve-reclass-success','order-reserve-reclass-success',
-         'allocation-reserve-reclass-success-key','EGP',10000,100,50,40,10,
-         'commission-split-v2-50-20-20-10',20,20)`,
+         'allocation-reserve-reclass-success-key','EGP',4000,100,50,40,10,
+         'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')`,
     ).run();
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass-success'").run();
     db.query(
@@ -1964,9 +1964,9 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor)
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
       VALUES ('allocation-terminal-b','order-terminal-b','allocation-terminal-b-key',
-              'EGP',10000,100,50,40,10)
+              'EGP',4000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')
     `).run();
 
     db.query(`
@@ -2127,9 +2127,9 @@ test("order route snapshots reject mutation and fulfillment without the complete
     db.query(`
       INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-         project_share_minor,referral_share_minor,association_pool_minor)
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
       VALUES ('snapshot-guard-allocation','snapshot-guard-order',
-              'snapshot-guard-allocation-key','EGP',10000,100,50,40,10)
+              'snapshot-guard-allocation-key','EGP',4000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')
     `).run();
 
     expect(() => db.query(`
@@ -2601,9 +2601,9 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-snapshot-replace'").run();
     db.query(`INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-       project_share_minor,referral_share_minor,association_pool_minor)
+       project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor,commission_rate_basis_points,commission_rate_version)
       VALUES ('allocation-snapshot-replace','order-snapshot-replace',
-        'allocation-snapshot-replace-key','EGP',10000,100,50,40,10)`).run();
+        'allocation-snapshot-replace-key','EGP',4000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20,250,'commission-rate-v2-250bp')`).run();
 
     db.query(`INSERT INTO stockout_route_order_fulfillment_evidence
       (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
