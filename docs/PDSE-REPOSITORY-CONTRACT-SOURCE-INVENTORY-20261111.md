@@ -77,7 +77,7 @@ These SQL files are persistence constraints and migration history. They must not
 - `packages/fnf/src/define-job.ts`, `packages/fnf/src/spec.ts`, `packages/fnf/src/errors.ts`, and `packages/fnf/ai/AGENTS.md` define SDK job, wire, error, and consumer conventions. These belong to a separate package/API contract family and should be mapped only where a PDSE change actually touches that package.
 - `schemas/change-manifest.schema.json` and `scripts/pdse-impact-analyzer.mjs` remain paired structural/semantic validation sources. The existing conformance audit records that current tests do not run a standards-compliant Draft 2020-12 validator.
 
-### 3.3 UI and journey boundary
+### 3.4 UI and journey boundary
 
 - `schemas/pdse-ui-surface-contract.json` declares screen routes, roles, evidence labels, domain-to-surface mappings, and journey mappings.
 - The analyzer consumes this file independently of ordinary manifest contracts.
