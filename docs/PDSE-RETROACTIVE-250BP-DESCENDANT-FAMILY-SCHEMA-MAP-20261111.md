@@ -70,7 +70,7 @@ The read adapter must begin with fulfillment evidence scoped to the root allocat
 
 ## Executable registry and tests
 
-The same mapping is represented in `src/lib/commerce/retroactive-descendant-family-map.ts` as a closed TypeScript registry keyed by all 24 logical family IDs. `tests/retroactive-descendant-family-map.test.ts` checks complete family coverage, exact physical-table aliases, discriminator filters, migration provenance, and the three remaining unverified families. The registry is a schema map only; it does not execute queries or prove production migration state.
+The same mapping is represented in `src/lib/commerce/retroactive-descendant-family-map.ts` as a closed TypeScript registry keyed by all 24 logical family IDs. The coverage validator imports that registry and now rejects both directions of status drift: a `not_verified` family cannot be submitted as a queried zero-row table, and a migration-backed table cannot be silently downgraded to an unverified disposition. The canonical family ID tuple is shared through `retroactive-descendant-family-ids.ts` to avoid circular module dependencies. `tests/retroactive-descendant-family-map.test.ts` checks complete family coverage, exact physical-table aliases, discriminator filters, migration provenance, and the three remaining unverified families. The registry is a schema map only; it does not execute queries or prove production migration state.
 
 ## Current conclusion
 
