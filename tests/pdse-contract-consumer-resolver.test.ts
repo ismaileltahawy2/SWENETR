@@ -88,6 +88,16 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(result.status).toBe("configuration_error");
   });
 
+  test("rejects null and non-object prerequisite entries without throwing", () => {
+    for (const malformed of [null, "ORDER-PERSISTENCE", 42, []]) {
+      const result = resolve("DB", [
+        registryEntry("DB", "reviewed_requirements", [malformed]),
+      ]);
+      expect(result.status).toBe("configuration_error");
+      expect(result.implementation_authorized).toBe(false);
+    }
+  });
+
   test("duplicate observed records for a required contract are rejected", () => {
     const result = resolve("DB", [
       registryEntry("DB", "reviewed_requirements", [requirement()]),
