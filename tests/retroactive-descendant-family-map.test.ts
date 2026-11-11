@@ -56,8 +56,12 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
 
 test("unverified provider and semantic aliases remain blockers rather than guessed tables", () => {
   expect(listUnverifiedRetroactiveDescendantFamilies()).toEqual([
+    "gold_reference_price_snapshots",
+    "gold_reference_conversion_records",
     "external_payment_liability_evidence",
   ]);
+  expect(getRetroactiveDescendantFamilyMapping("gold_reference_price_snapshots")).toMatchObject({ status: "not_verified", reason: "allocation_lineage_not_proven" });
+  expect(getRetroactiveDescendantFamilyMapping("gold_reference_conversion_records")).toMatchObject({ status: "not_verified", reason: "allocation_lineage_not_proven" });
   expect(getRetroactiveDescendantFamilyMapping("external_payment_liability_evidence").status).toBe("not_verified");
 });
 
