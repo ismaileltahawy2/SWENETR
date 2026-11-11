@@ -38,6 +38,7 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
   });
   expect(getRetroactiveDescendantFamilyMapping("referral_budget_surplus_entries")).toEqual({
     status: "verified_projection",
+    cursor: ["id"],
     table: "budget_surplus_entries",
     migration: "migrations/0063_budget_surplus_unearned_commission.sql",
     allocationScope: "direct",
@@ -45,6 +46,7 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
   });
   expect(getRetroactiveDescendantFamilyMapping("other_budget_surplus_entries")).toEqual({
     status: "verified_projection",
+    cursor: ["id"],
     table: "budget_surplus_entries",
     migration: "migrations/0063_budget_surplus_unearned_commission.sql",
     allocationScope: "direct",
