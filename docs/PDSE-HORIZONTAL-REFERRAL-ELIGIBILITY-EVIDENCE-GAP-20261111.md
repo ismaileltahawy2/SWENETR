@@ -224,3 +224,13 @@ The test now proves:
 Test commit: d4dd4d7514e1530fee16f64bfc27cc017c92be23.
 
 **Verification:** CircleCI ci/circleci: verify reported success. This is a real SQLite migration-trigger + attribution-query integration test for cross-allocation cap visibility. It is still sequential, not a simultaneous two-writer race; the atomic rollback/retry behavior under actual contention remains unproven.
+
+## Fourth-allocation cap rejection and atomicity — 2026-11-11
+
+Extended the cross-allocation SQLite integration fixture beyond the three successful entitlements. A fourth independent fulfilled order/allocation receives its own snapshot and fulfillment evidence on the same route chain, then attempts a horizontal reward for the capped merchant.
+
+Migration 0174 rejects the reward at its BEFORE INSERT admission guard. The test asserts that neither the fourth reward nor a fourth entitlement row persists, while the three earlier entitlement rows remain intact.
+
+Test commit: 325a0132ee35bdf762af8affae6d04a63398a14e.
+
+**Verification:** CircleCI ci/circleci: verify reported success. This proves sequential cross-allocation cap enforcement and rejection atomicity in SQLite. It still does not simulate two simultaneous settlement writers, a losing writer's full settlement-batch rollback, or the subsequent retry's Budget Surplus reclassification.
