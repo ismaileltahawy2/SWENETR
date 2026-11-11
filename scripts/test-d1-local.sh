@@ -158,3 +158,62 @@ printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || 
   echo "D1 smoke check failed: project-share exception must default to disabled at version zero" >&2
   exit 1
 }
+
+# Horizontal referral cap and restock-epoch smoke checks. These checks intentionally
+# inspect Wrangler's local D1 emulator after applying the full migration chain;
+# they do not contact a remote/production database or claim concurrent-writer behavior.
+for TABLE in product_inventory_restock_events stockout_horizontal_entitlements; do
+  EPOCH_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$EPOCH_TABLE_CHECK"
+  printf '%s' "$EPOCH_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: restock/entitlement table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for COLUMN in product_id merchant_id actor_user_id canonical_product_id previous_stock quantity_added resulting_stock event_kind restock_epoch idempotency_key; do
+  RESTOCK_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('product_inventory_restock_events') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$RESTOCK_COLUMN_CHECK"
+  printf '%s' "$RESTOCK_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: product_inventory_restock_events.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for COLUMN in reward_id allocation_id order_id beneficiary_merchant_id source_product_id canonical_product_id restock_epoch route_id chain_id hop_id order_snapshot_id fulfillment_evidence_id; do
+  ENTITLEMENT_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('stockout_horizontal_entitlements') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$ENTITLEMENT_COLUMN_CHECK"
+  printf '%s' "$ENTITLEMENT_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: stockout_horizontal_entitlements.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for INDEX in idx_product_inventory_restock_epoch idx_stockout_horizontal_entitlement_cap; do
+  EPOCH_INDEX_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='index' AND name='$INDEX';")"
+  printf '%s\\n' "$EPOCH_INDEX_CHECK"
+  printf '%s' "$EPOCH_INDEX_CHECK" | grep -Fq "$INDEX" || {
+    echo "D1 smoke check failed: required restock/entitlement index $INDEX is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_product_inventory_restock_event_valid trg_product_inventory_restock_event_apply trg_product_inventory_restock_event_immutable trg_product_inventory_restock_event_no_delete trg_stockout_route_hop_restock_epoch_valid trg_stockout_route_legacy_restock_epoch_valid trg_stockout_horizontal_entitlement_cap trg_stockout_horizontal_entitlement_immutable trg_stockout_horizontal_entitlement_no_delete trg_transaction_referral_reward_requires_horizontal_entitlement trg_transaction_referral_reward_record_horizontal_entitlement trg_stockout_horizontal_entitlements_no_replace trg_commission_referral_settlement_beneficiary_cohort_valid; do
+  EPOCH_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$EPOCH_TRIGGER_CHECK"
+  printf '%s' "$EPOCH_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: restock/entitlement guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+# Verify the route and legacy compatibility records both carry the nullable
+# epoch snapshot. NULL is retained for historical, non-attributable records.
+for TABLE in stockout_route_hops stockout_referral_routes; do
+  ROUTE_EPOCH_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='source_restock_epoch';")"
+  printf '%s\\n' "$ROUTE_EPOCH_CHECK"
+  printf '%s' "$ROUTE_EPOCH_CHECK" | grep -Fq 'source_restock_epoch' || {
+    echo "D1 smoke check failed: $TABLE.source_restock_epoch is missing" >&2
+    exit 1
+  }
+done
