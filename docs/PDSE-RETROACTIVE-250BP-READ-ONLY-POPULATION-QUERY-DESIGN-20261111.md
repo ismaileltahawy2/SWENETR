@@ -54,8 +54,9 @@ SELECT
 FROM commission_allocations a
 JOIN orders o ON o.id = a.order_id
 WHERE
-  a.commission_rate_basis_points <> 250
-  OR a.commission_rate_version <> 'commission-rate-v2-250bp'
+  a.commission_rate_basis_points IS NOT 250
+  OR a.commission_rate_version IS NOT 'commission-rate-v2-250bp'
+  OR a.rule_version IS NOT 'commission-split-v2-50-20-20-10'
 ORDER BY a.created_at ASC, a.id ASC
 LIMIT ?;
 ```
