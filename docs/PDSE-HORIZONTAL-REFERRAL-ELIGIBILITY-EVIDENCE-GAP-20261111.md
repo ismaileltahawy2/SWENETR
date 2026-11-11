@@ -1,0 +1,36 @@
+# PDSE — Horizontal Referral Eligibility Evidence Gap
+Date: 2026-11-11
+Branch: `docs/parallel-development-engine-20261110`
+Status: **Open — financial settlement must remain gated**
+
+## Finding
+
+The current route-creation API enforces the three-completed-sales threshold for each hop's source merchant: `createStockoutReferral` loads the source product's owner, canonical identity, and fulfilled-order count, rejects counts below three, and inserts the legacy `stockout_referral_routes` evidence row in the same batch as the new chain hop and its compatibility link. Migration `0123_stockout_route_requires_real_sales.sql` independently checks the real fulfilled-order count and rejects a caller-supplied `confirmed_fulfilled_sales` value above that count.
+
+However, the financial attribution resolver in `src/lib/commerce/referral-settlement-attribution.ts` currently builds `eligibleMerchantIds` from every `stockout_route_hops.source_merchant_id` in the order snapshot. Its participant query joins the chain, hop, snapshot, and fulfillment evidence, but does **not** join `stockout_route_legacy_hop_links` and `stockout_referral_routes` to prove that each hop has its corresponding three-sale eligibility evidence. Migration `0146`'s direct hop insert trigger also does not independently enforce that threshold. Consequently, the API path is guarded, but the settlement attribution boundary does not prove the eligibility evidence it relies on if hop/snapshot facts are written through another permitted database path.
+
+This is a settlement evidence gap, not proof that the ordinary API route-creation path currently bypasses the three-sale check.
+
+## Required correction
+
+1. Extend the attribution participant query to join each hop to exactly one `stockout_route_legacy_hop_links` row and its matching `stockout_referral_routes` row.
+2. Verify exact correspondence for chain/hop source product, source merchant, receiving product, receiving merchant, canonical product identity, manufacturing year, and the route's linked attempt/hop identity.
+3. Require `confirmed_fulfilled_sales >= 3`; independently verify it is no greater than the current persisted count of fulfilled orders for that source merchant and canonical product identity. Do not use client-provided counts.
+4. Fail closed if any snapshot hop lacks exactly one matching route eligibility record, if route facts mismatch, or if the persisted eligibility evidence is malformed. Do not silently omit the hop and redistribute its share.
+5. Add attribution tests for: valid three-sale evidence on every hop; one hop below threshold; missing legacy link; mismatched source merchant/product; wrong canonical identity/year; inflated count; and a chain where only the first source merchant qualifies.
+6. Add a writer-level regression proving no reward/reclassification/audit rows are written when any hop's eligibility evidence is absent or invalid.
+7. Keep legacy route rows without an explicit verified chain/hop link non-attributable. Do not synthesize missing links from product-level attempt numbers.
+
+## Separate policy item: per-merchant entitlement cap and restock reset
+
+The current chain schema caps a route chain at three sequential hops and prevents a receiving merchant from recurring within the same chain. That is not, by itself, proof of the owner's separate rule that each merchant may earn at most three horizontal entitlements for the exact product before restock, with eligibility resuming after restock.
+
+Before implementing that counter, the durable definition of a restock epoch must be explicit: a trusted inventory transition from zero to positive stock for the exact source product, with immutable event identity and timestamp. The entitlement ledger/counter must be scoped to merchant + canonical product identity + restock epoch, must count only committed qualifying entitlements, and must be concurrency-safe. It must not be inferred from route attempt number or current stock alone. Existing chain-level three-hop limit remains a separate rule.
+
+## Safety boundary
+
+- No commission percentage, split, or beneficiary policy is changed here.
+- No historical route or financial records are backfilled or rewritten.
+- No reserve release, reward payout, production scan, or production migration is authorized.
+- Existing `financialActionAuthorized:false` and settlement gating remain in force.
+- This document records a source-level finding and acceptance contract; it does not claim implementation or runtime verification.
