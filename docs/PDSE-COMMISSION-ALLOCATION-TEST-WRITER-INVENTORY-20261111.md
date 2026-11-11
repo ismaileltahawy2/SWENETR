@@ -1,0 +1,47 @@
+# PDSE Commission Allocation Test-Writer Inventory — 2026-11-11
+
+## Status and scope
+
+**Status:** branch-source inspection; documentation only. No migration, production writer, fixture, ledger or financial record was changed by this inventory.
+
+**Inspected ref:** `docs/parallel-development-engine-20261110`, source checkpoint `5308b8ebdec40af3b8ef3e2fd50ffeed12875c2c`.
+
+This is an expanded targeted inventory of test files that directly insert into `commission_allocations`. It supplements, and does not replace, the repository-wide pre-implementation scan required by `docs/PDSE-POST-0151-NEW-ALLOCATION-RATE-GUARD-PLAN-20261111.md`.
+
+## Confirmed post-0151 fixture risks
+
+The following files contain direct allocation inserts that must be classified before a strict current-rate insert guard is added:
+
+| Test file | Confirmed pattern | Required treatment |
+|---|---|---|
+| `tests/commission-basis-invariants.test.ts` | Generic helper omits rate/version and inserts 10 on gross 1,000; a test explicitly expects the post-migration default to be 100bp/v1. | Replace ordinary fixtures with explicit 250bp/v2; move historical 100bp proof into a populated pre-0151 upgrade fixture. |
+| `tests/commission-reserve-terminal-states.test.ts` | Multiple direct inserts omit rate/version. Several fixtures use gross 1,000 / fee 10 / legacy 5-4-1 amounts; later v2-labelled rows also omit rate/version and use old totals. | Convert ordinary post-guard inserts to explicit 250bp/v2 and recalculate amount/component fields with the existing deterministic split helper. Keep terminal-state rejection tests focused on terminal-state behavior. |
+| `tests/association-tahawy-pool-guard.test.ts` | Some current fixtures already provide 250bp/v2; other completed-sale fixtures insert gross 10,000 / fee 100 / legacy 50-40-10 without rate/version. | Convert current fixtures to gross 10,000 / fee 250 / project 125 / tree 50 / transaction 50 / Association 25; verify TAHAWY scaling independently. |
+| `tests/referral-settlement-writer-sqlite.test.ts` | Settlement fixture inserts gross 100,000 / fee 1,000 / project 500 / referral aggregate 400 / Association 100 with v2 split metadata but omits rate/version. | Convert to 250bp/v2: fee 2,500 / project 1,250 / referral aggregate 1,000 / Association 250 / tree 500 / transaction 500; independently verify TAHAWY fixture expectations. |
+| `tests/referral-reserve-reclassification-migration.test.ts` | Several direct inserts use gross 100,000 / fee 1,000 and 50-40-10 fields; one explicitly labelled legacy settlement uses `legacy-v1`. | Separate ordinary current-policy fixtures from intentionally legacy source-family fixtures. Legacy fixture must be seeded before the strict insert guard or constructed through the documented pre-guard upgrade fixture; never weaken the new guard. |
+| `tests/stockout-referral-routes-migration.test.ts` | Some direct inserts provide 250bp/v2; multiple later fixtures omit rate/version and include 1% totals, including route-evidence, replacement and terminal-state scenarios. | Convert current allocations to 250bp/v2 and preserve each test's specific route/replacement/terminal invariant. |
+| `tests/referral-settlement-attribution-sqlite.test.ts` | Direct allocation seed found; rate/version columns require targeted inspection before classification. | Inspect full insert and values during fixture conversion; do not assume it is historical solely because it is in an attribution test. |
+| `tests/transaction-referral-target-migration.test.ts` | Direct allocation seed found; rate/version columns require targeted inspection before classification. | Inspect full insert and values during fixture conversion; preserve migration-specific source-state semantics. |
+
+## Targeted files with no direct allocation insert found
+
+- `tests/commission-allocation.test.ts`: no direct SQL insert into `commission_allocations` found in the inspected source.
+- This finding is limited to the exact source checkpoint and the direct-insert patterns searched; it is not proof that indirect helpers or other files cannot write allocations.
+
+## Migration acceptance implications
+
+1. The new guard must reject post-migration inserts that omit the rate fields, explicitly request 100bp/v1, mismatch rate and version, or supply a non-250bp fee.
+2. Existing historical 100bp rows must survive migration unchanged. Historical fixtures must be created before applying the strict guard in a populated-upgrade test.
+3. Every current-policy fixture must provide the exact current rate/version and a commission amount that matches the 250bp gross basis. Component conservation and split-version checks remain independently enforced.
+4. A v2 split label does not prove a v2 commission rate. Fixtures must explicitly assert both dimensions.
+5. Test-only historical fixtures must not become a backdoor for production writers or direct post-migration SQL.
+6. SQLite acceptance is not Worker/D1 acceptance; exact branch-head CI must cover both the full Bun suite and the Worker/D1 harness.
+
+## Not yet established
+
+- Exhaustive inventory of every allocation writer in every test file, migration fixture, helper and non-test SQL path.
+- Full inspection of all values in the attribution and transaction-referral fixtures listed above.
+- The final additive migration design, including SQLite trigger behavior for `INSERT OR REPLACE` and the D1 dialect/runtime.
+- Converted fixtures, new guard tests, local test results or exact-head CI results.
+
+**Disposition:** do not add the strict insert migration until the remaining writer inventory and fixture conversion are complete. Do not mark 1% creation paths closed.
