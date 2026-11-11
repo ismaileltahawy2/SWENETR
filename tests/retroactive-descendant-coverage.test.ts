@@ -41,7 +41,7 @@ test("requires explicit zero-row proof for every descendant family", () => {
 });
 
 test("unintegrated payment liability families are explicit blockers, not synthetic zeroes", () => {
-  const family = RETROACTIVE_DESCENDANT_FAMILIES.at(-1)!;
+  const family = RETROACTIVE_DESCENDANT_FAMILIES[RETROACTIVE_DESCENDANT_FAMILIES.length - 1];
   const result = validateRetroactiveDescendantCoverage({
     snapshotId: "snapshot-1",
     allocationIds: ["allocation-1"],
