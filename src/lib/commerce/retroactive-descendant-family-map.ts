@@ -11,6 +11,7 @@ type VerifiedTableMapping = {
   migration: string;
   allocationScope: "direct" | "parent_join_required";
   cursor: readonly string[];
+  lineagePath?: readonly string[];
   discriminator?: { column: string; equals?: string; notEquals?: string; oneOf?: readonly string[] };
 };
 
@@ -20,6 +21,7 @@ type VerifiedProjectionMapping = {
   migration: string;
   allocationScope: "direct" | "parent_join_required";
   cursor: readonly string[];
+  lineagePath?: readonly string[];
   discriminator: { column: string; equals?: string; notEquals?: string; oneOf?: readonly string[] };
 };
 
@@ -29,6 +31,7 @@ type VerifiedViewMapping = {
   migration: string;
   allocationScope: "direct" | "parent_join_required";
   cursor: readonly string[];
+  lineagePath?: readonly string[];
 };
 
 type UnverifiedMapping = {
@@ -95,7 +98,8 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
   },
   stockout_route_intents: {
     status: "verified_table",
-    cursor: ["allocation_id", "route_intent_id"], table: "stockout_route_order_intents",
+    cursor: ["allocation_id", "route_intent_id"],
+    lineagePath: ["commission_allocations → stockout_route_fulfilled_evidence (allocation_id)", "stockout_route_fulfilled_evidence.route_intent_id → stockout_route_order_intents.id"], table: "stockout_route_order_intents",
     migration: "migrations/0120_stockout_route_order_evidence.sql", allocationScope: "parent_join_required",
   },
   stockout_legacy_fulfilled_evidence: {
@@ -105,27 +109,32 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
   },
   stockout_route_chains: {
     status: "verified_table",
-    cursor: ["allocation_id", "chain_id"], table: "stockout_route_chains",
+    cursor: ["allocation_id", "chain_id"],
+    lineagePath: ["commission_allocations → stockout_route_order_fulfillment_evidence (allocation_id)", "stockout_route_order_fulfillment_evidence.snapshot_id → stockout_route_order_snapshots.id", "stockout_route_order_snapshots.chain_id → stockout_route_chains.id"], table: "stockout_route_chains",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
   },
   stockout_route_hops: {
     status: "verified_table",
-    cursor: ["allocation_id", "chain_id", "sequence_no"], table: "stockout_route_hops",
+    cursor: ["allocation_id", "chain_id", "sequence_no"],
+    lineagePath: ["commission_allocations → stockout_route_order_fulfillment_evidence (allocation_id)", "fulfillment.snapshot_id → stockout_route_order_snapshots.id", "snapshot/order/chain → stockout_route_order_snapshot_hops", "snapshot_hops.chain_id + hop_id → stockout_route_hops"], table: "stockout_route_hops",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
   },
   stockout_route_legacy_hop_links: {
     status: "verified_table",
-    cursor: ["allocation_id", "route_id"], table: "stockout_route_legacy_hop_links",
+    cursor: ["allocation_id", "route_id"],
+    lineagePath: ["commission_allocations → stockout_route_order_fulfillment_evidence", "fulfillment.snapshot_id → stockout_route_order_snapshots", "snapshot_hops.chain_id + hop_id → stockout_route_hops", "stockout_route_hops.chain_id + id → stockout_route_legacy_hop_links.chain_id + hop_id"], table: "stockout_route_legacy_hop_links",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
   },
   stockout_order_snapshots: {
     status: "verified_table",
-    cursor: ["allocation_id", "snapshot_id"], table: "stockout_route_order_snapshots",
+    cursor: ["allocation_id", "snapshot_id"],
+    lineagePath: ["commission_allocations → stockout_route_order_fulfillment_evidence (allocation_id)", "fulfillment.snapshot_id + order_id + chain_id → stockout_route_order_snapshots"], table: "stockout_route_order_snapshots",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
   },
   stockout_order_snapshot_hops: {
     status: "verified_table",
-    cursor: ["allocation_id", "sequence_no"], table: "stockout_route_order_snapshot_hops",
+    cursor: ["allocation_id", "sequence_no"],
+    lineagePath: ["commission_allocations → stockout_route_order_fulfillment_evidence (allocation_id)", "fulfillment.snapshot_id + order_id + chain_id → stockout_route_order_snapshots", "snapshot.id + order_id + chain_id → stockout_route_order_snapshot_hops"], table: "stockout_route_order_snapshot_hops",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
   },
   stockout_fulfillment_evidence: {
@@ -157,7 +166,8 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
   },
   tahawy_aggregation_entries: {
     status: "verified_table",
-    cursor: ["source_entitlement_type", "source_entitlement_id", "id"], table: "tahawy_aggregation_book_entries",
+    cursor: ["source_entitlement_type", "source_entitlement_id", "id"],
+    lineagePath: ["commission_allocations ← association_reward_tahawy.allocation_id OR referral_tree_rewards.allocation_id", "source_entitlement_type + source_entitlement_id → tahawy_aggregation_book_entries"], table: "tahawy_aggregation_book_entries",
     migration: "migrations/0072_tahawy_aggregation_book.sql", allocationScope: "parent_join_required",
   },
   tahawy_component_accruals: {
@@ -183,6 +193,7 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
     cursor: ["allocation_id", "id"],
+    lineagePath: ["commission_allocations.order_id → orders.id", "orders.id ← currency_conversions.reference_id where reference_type='order'", "currency_conversions.rate_snapshot_id → exchange_rate_snapshots.id"],
   },
   fx_conversion_records: {
     status: "verified_table",
@@ -190,6 +201,7 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
     cursor: ["id"],
+    lineagePath: ["commission_allocations.order_id → orders.id", "orders.id ← currency_conversions.reference_id where reference_type='order'"],
     discriminator: { column: "reference_type", equals: "order" },
   },
   external_payment_liability_evidence: {
