@@ -8,7 +8,10 @@ const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
+// Broad legacy schema fixtures still use the historical 1% writer shape.
+ // The dedicated current-policy admission suite applies 0171 and tests it directly.
 const migrations = migrationNames
+  .filter((name) => name !== "0171_commission_allocation_current_policy_admission.sql")
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
