@@ -571,71 +571,96 @@ export async function settleHeldReferralReserve(
     return { ok: false, reason: "source_not_eligible" };
   }
 
-  let expected: ExpectedSettlement | null;
-  try {
-    expected = await buildExpectedSettlement(db, actor, allocationId);
-  } catch (error) {
-    console.error("SWENETR referral settlement attribution build diagnostic", error);
-    return { ok: false, reason: "invalid_attribution" };
-  }
-  if (!expected) return { ok: false, reason: "source_not_eligible" };
-
-  const existing = await db.prepare(
-    "SELECT idempotency_key FROM commission_referral_settlements WHERE allocation_id=? LIMIT 1",
-  ).bind(allocationId).first<{ idempotency_key: string }>();
-  if (existing) {
-    if (existing.idempotency_key !== expected.settlement.idempotency_key
-      || !(await exactReadback(db, expected))) {
-      return { ok: false, reason: "settlement_conflict" };
+  // A concurrent allocation can consume the last horizontal entitlement slot
+  // after attribution is read but before this allocation's batch commits. On a
+  // confirmed rollback (no settlement header persisted), rebuild attribution
+  // once from the primary session so the newly capped merchant is redirected
+  // to the existing no-attribution Budget Surplus path.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let expected: ExpectedSettlement | null;
+    try {
+      expected = await buildExpectedSettlement(db, actor, allocationId);
+    } catch (error) {
+      console.error("SWENETR referral settlement attribution build diagnostic", error);
+      return { ok: false, reason: "invalid_attribution" };
     }
-    return {
-      ok: true,
-      repeated: true,
-      settlementId: expected.settlement.id,
-      treeRewardCount: expected.treeRewards.length,
-      transactionRewardCount: expected.transactionRewards.length,
-      surplusEntryCount: expected.surplusEntries.length,
-    };
+    if (!expected) return { ok: false, reason: "source_not_eligible" };
+
+    let existing: { idempotency_key: string } | null;
+    try {
+      existing = await db.prepare(
+        "SELECT idempotency_key FROM commission_referral_settlements WHERE allocation_id=? LIMIT 1",
+      ).bind(allocationId).first<{ idempotency_key: string }>();
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    if (existing) {
+      if (existing.idempotency_key !== expected.settlement.idempotency_key
+        || !(await exactReadback(db, expected))) {
+        return { ok: false, reason: "settlement_conflict" };
+      }
+      return {
+        ok: true,
+        repeated: true,
+        settlementId: expected.settlement.id,
+        treeRewardCount: expected.treeRewards.length,
+        transactionRewardCount: expected.transactionRewards.length,
+        surplusEntryCount: expected.surplusEntries.length,
+      };
+    }
+
+    let batchPlan: ReturnType<typeof makeStatements>;
+    try {
+      batchPlan = makeStatements(db, expected);
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    const outcome = await executeD1BatchWithReadback(
+      () => db.batch(batchPlan.statements),
+      async () => exactReadback(db, expected),
+    );
+
+    if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
+
+    if (outcome.kind === "readback" && outcome.value) {
+      return {
+        ok: true,
+        repeated: true,
+        settlementId: expected.settlement.id,
+        treeRewardCount: expected.treeRewards.length,
+        transactionRewardCount: expected.transactionRewards.length,
+        surplusEntryCount: expected.surplusEntries.length,
+      };
+    }
+
+    const results = outcome.kind === "batch"
+      ? outcome.value as Array<{ meta?: { changes?: number } }>
+      : [];
+    const allStatementsChanged = results.length === batchPlan.expectedChanges.length
+      && results.every((result, index) => result.meta?.changes === batchPlan.expectedChanges[index]);
+    if (await exactReadback(db, expected)) {
+      return {
+        ok: true,
+        repeated: !allStatementsChanged,
+        settlementId: expected.settlement.id,
+        treeRewardCount: expected.treeRewards.length,
+        transactionRewardCount: expected.transactionRewards.length,
+        surplusEntryCount: expected.surplusEntries.length,
+      };
+    }
+
+    // Never rebuild after an ambiguous commit. A successful primary read that
+    // confirms no settlement header is the minimum proof required to retry.
+    let header: { id: string } | null;
+    try {
+      header = await db.prepare(
+        "SELECT id FROM commission_referral_settlements WHERE allocation_id=? LIMIT 1",
+      ).bind(allocationId).first<{ id: string }>();
+    } catch {
+      return { ok: false, reason: "settlement_unverified" };
+    }
+    if (header || attempt === 1) return { ok: false, reason: "settlement_unverified" };
   }
 
-  let batchPlan: ReturnType<typeof makeStatements>;
-  try {
-    batchPlan = makeStatements(db, expected);
-  } catch {
-    return { ok: false, reason: "settlement_unverified" };
-  }
-  const outcome = await executeD1BatchWithReadback(
-    () => db.batch(batchPlan.statements),
-    async () => exactReadback(db, expected),
-  );
-
-  if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
-
-  if (outcome.kind === "readback") {
-    if (!outcome.value) return { ok: false, reason: "settlement_unverified" };
-    return {
-      ok: true,
-      repeated: true,
-      settlementId: expected.settlement.id,
-      treeRewardCount: expected.treeRewards.length,
-      transactionRewardCount: expected.transactionRewards.length,
-      surplusEntryCount: expected.surplusEntries.length,
-    };
-  }
-
-  const results = outcome.value as Array<{ meta?: { changes?: number } }>;
-  const allStatementsChanged = results.length === batchPlan.expectedChanges.length
-    && results.every((result, index) => result.meta?.changes === batchPlan.expectedChanges[index]);
-  if (!(await exactReadback(db, expected))) {
-    return { ok: false, reason: "settlement_unverified" };
-  }
-
-  return {
-    ok: true,
-    repeated: !allStatementsChanged,
-    settlementId: expected.settlement.id,
-    treeRewardCount: expected.treeRewards.length,
-    transactionRewardCount: expected.transactionRewards.length,
-    surplusEntryCount: expected.surplusEntries.length,
-  };
+  return { ok: false, reason: "settlement_unverified" };
 }
