@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   RETROACTIVE_DESCENDANT_FAMILY_MAP,
   getRetroactiveDescendantFamilyMapping,
@@ -162,4 +164,14 @@ test("TAHAWY Budget Surplus is a separate allocation-scoped ledger", () => {
     allocationScope: "direct",
     cursor: ["id"],
   });
+});
+
+
+test("every verified schema mapping points to an existing full migration filename", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  for (const [familyId, mapping] of Object.entries(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
+    if (mapping.status === "not_verified") continue;
+    const migrationFile = mapping.migration.replace(/^migrations\//, "");
+    expect(existsSync(join(migrationsDirectory, migrationFile)), familyId).toBe(true);
+  }
 });
