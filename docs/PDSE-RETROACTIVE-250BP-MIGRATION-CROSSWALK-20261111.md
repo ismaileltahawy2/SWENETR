@@ -242,3 +242,17 @@ and integration-test obligations. In particular, provider capture, refunds,
 returns, disputes, chargebacks, withdrawals and bank payouts remain
 `not_integrated_or_not_verified` until their actual schemas and source lineage
 are established.
+
+
+### Runtime-boundary hardening follow-up
+
+The descendant coverage validator now validates untrusted runtime payload shapes
+before dereferencing them: root allocation IDs, family arrays, page arrays,
+page numbers/cursors, row objects and identity fields, and reason-code arrays.
+Malformed adapter payloads return stable fail-closed domain errors rather than
+incidental JavaScript `TypeError` exceptions. Tests cover malformed reason
+arrays, null row entries, duplicate root IDs, and non-string root IDs.
+
+This remains validation of caller-supplied evidence, not proof that the query
+adapter or database generated it truthfully. Database-backed count and snapshot
+attestation remain unimplemented.
