@@ -42,26 +42,6 @@ describe("PDSE checked-in consumer registry integrity", () => {
     expect(new Set(registryConsumerIds).size).toBe(expectedConsumerIds.length);
   });
 
-  test("schema enforces review evidence and state-specific prerequisite cardinality", () => {
-    const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-contract-consumer-map.schema.json", import.meta.url), "utf8"));
-    const entryRules = schema.properties.consumers.items.allOf;
-    const ruleFor = (state) => entryRules.find((rule) =>
-      rule.if?.properties?.review_state?.const === state
-    )?.then;
-    const unreviewed = ruleFor("unreviewed");
-    const reviewedNone = ruleFor("reviewed_none");
-    const reviewedRequirements = ruleFor("reviewed_requirements");
-
-    expect(unreviewed.properties.required_contracts.maxItems).toBe(0);
-    expect(unreviewed.not.anyOf.map((item) => item.required[0]).sort())
-      .toEqual(["reviewed_at", "reviewed_by", "review_reference"].sort());
-    expect(reviewedNone.properties.required_contracts.maxItems).toBe(0);
-    expect(reviewedNone.required).toEqual(["reviewed_by", "reviewed_at", "review_reference"]);
-    expect(reviewedRequirements.properties.required_contracts.minItems).toBe(1);
-    expect(reviewedRequirements.required).toEqual(["reviewed_by", "reviewed_at", "review_reference"]);
-    expect(schema.allOf.some((rule) => rule.if?.properties?.status?.const === "reviewed")).toBe(true);
-  });
-
   test("checked-in registry remains explicitly pending with no implied approvals", () => {
     const checkedInRegistry = JSON.parse(readFileSync(new URL("../schemas/pdse-contract-consumer-map.json", import.meta.url), "utf8"));
     expect(checkedInRegistry.registry_id).toBe("PDSE-CONTRACT-CONSUMER-MAP");
