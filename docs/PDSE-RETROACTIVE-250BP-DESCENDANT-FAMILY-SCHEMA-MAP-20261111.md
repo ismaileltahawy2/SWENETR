@@ -2,95 +2,108 @@
 
 Date: 2026-11-11  
 Branch: `docs/parallel-development-engine-20261110`  
-Purpose: replace assumed family/table names with repository-verified SQLite/D1 schema evidence before any read adapter is written.
+Status: repository schema review; no production scan, no SQL adapter execution, no financial mutation.
 
-## Evidence rule
+## Evidence rules
 
-A family is marked **verified table** only when a checked-in migration on this branch contains its `CREATE TABLE` declaration. A family marked **verified projection** is not a distinct table: it must be queried from the named physical table with the stated discriminator. A family marked **not found / not integrated** must not be queried under an invented table name. Migration declarations prove repository schema intent, not that a production D1 database has applied every migration.
+- `verified_table` means a checked-in migration declares the physical table. It does **not** prove production has applied that migration or that the table can be scoped to root allocations.
+- `verified_projection` means a logical family is a mutually exclusive filtered subset of a shared physical table.
+- `verified_view` means the source is a declared view, not a base ledger.
+- `not_verified` can mean either no physical table exists in the reviewed migration set or a physical table exists but its allocation lineage has not been established. The reason is explicit in the executable registry.
+- The 28 logical families are evidence categories, not 28 physical tables.
 
-## Physical table inventory
+## Reviewed physical tables and views
 
-| Physical table | Migration evidence | Logical family IDs mapped here | Required discriminator / scope |
+| Physical source | Migration | Logical family IDs | Allocation scope / required condition |
 |---|---|---|---|
-| `commission_reserves` | `0005_merchant_association_pool.sql` | `commission_reserves` | Non-overlapping projection: `bucket_key IN ('referral','rounding')`; Association bucket is separately mapped |
-| `commission_reserve_reclassifications` | `0122_referral_reserve_reclassification_ledger.sql` | `commission_reserve_reclassifications` | allocation_id, reserve_id, settlement_id |
-| `commission_referral_settlements` | `0122_referral_reserve_reclassification_ledger.sql` | `referral_settlement_headers` | Alias only; physical name is not `referral_settlement_headers` |
-| `commission_referral_settlement_audit_events` | `0143_referral_settlement_actor_audit_ledger.sql` | `referral_settlement_audit_events` | Alias only; join by settlement_id and allocation_id |
-| `referral_tree_rewards` | `0064_fixed_commission_components_and_referral_ledgers.sql` | `referral_tree_rewards` | allocation_id, order_id, immutable reward identity |
-| `referral_tree_reward_path_contributions` | `0148_referral_tree_path_contributions.sql` | `referral_tree_path_contributions` | allocation_id, aggregate_reward_id, path_identity |
-| `transaction_referral_rewards` | `0064_fixed_commission_components_and_referral_ledgers.sql`; target nullability evolved in `0150_transaction_referral_target_and_route_roles.sql` | `transaction_referral_rewards` | allocation_id, order_id, beneficiary_merchant_id |
-| `transaction_referral_reward_route_participants` | `0150_transaction_referral_target_and_route_roles.sql` | `transaction_referral_route_participants` | allocation_id, reward_id, settlement_id, order_snapshot_id |
-| `stockout_referral_routes` | `0108_stockout_referral_routes.sql` | Legacy route-intent family only where its row semantics match | Must inspect columns and later chain migrations before adapter |
-| `stockout_route_chains` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_route_chains` | allocation/order linkage must be proven from exact columns |
-| `stockout_route_hops` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_route_hops` | chain_id, sequence_no, source/receiving merchant IDs |
-| `stockout_route_legacy_hop_links` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_route_legacy_hop_links` | legacy route/hop linkage |
-| `stockout_route_order_snapshots` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_order_snapshots` | Contract alias; physical table uses `stockout_route_` prefix |
-| `stockout_route_order_snapshot_hops` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_order_snapshot_hops` | snapshot_id, chain_id, hop_id, sequence_no |
-| `stockout_route_order_fulfillment_evidence` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_fulfillment_evidence` | order_id, allocation_id, snapshot_id |
-| `association_pool_rewards` | `0005_merchant_association_pool.sql` | `association_pool_rewards` | allocation_id, merchant_id, matched_product_id |
-| `association_reward_tahawy` | `0069_association_reward_tahawy_ledger.sql` | `association_tahawy_rewards` | Contract alias; physical name is singular `association_reward_tahawy` |
-| `tahawy_aggregation_book_entries` | `0072_tahawy_aggregation_book.sql` | `tahawy_aggregation_entries` | Contract alias; source_type/source_id and beneficiary ownership |
-| `commission_component_accruals` | `0068_exact_tahawy_component_accrual_ledger.sql` | `tahawy_component_accruals` | Contract alias; allocation_id, component_key |
-| `budget_surplus_entries` | `0063_budget_surplus_unearned_commission.sql` | `referral_budget_surplus_entries`, `association_surplus_entries` | Referral projection: bucket_key='referral'; Association projection: bucket_key='association'; preserve reason-specific rows after migration 0121 |
+| `commission_reserves` | `0005_merchant_association_pool.sql` | `commission_reserves`, `association_reserves` | Disjoint bucket projections: referral/rounding versus association |
+| `commission_reserve_reclassifications` | `0122_referral_reserve_reclassification_ledger.sql` | `commission_reserve_reclassifications` | Direct `allocation_id` |
+| `commission_referral_settlements` | `0122_referral_reserve_reclassification_ledger.sql` | `referral_settlement_headers` | Physical alias; direct allocation identity |
+| `commission_referral_settlement_audit_events` | `0143_referral_settlement_actor_audit_ledger.sql` | `referral_settlement_audit_events` | Direct allocation plus settlement parent |
+| `commission_referral_reserve_balances` | `0150_transaction_referral_target_and_route_roles.sql` | `commission_referral_reserve_balances` | Derived view; not an independent append-only source ledger |
+| `referral_tree_rewards` | `0064_fixed_commission_components_and_referral_ledgers.sql` | `referral_tree_rewards` | Direct `allocation_id` |
+| `referral_tree_reward_path_contributions` | `0148_referral_tree_path_contributions.sql` | `referral_tree_path_contributions` | Direct `allocation_id`; preserve path identity |
+| `transaction_referral_rewards` | `0064_fixed_commission_components_and_referral_ledgers.sql` | `transaction_referral_rewards` | Direct `allocation_id` |
+| `transaction_referral_reward_route_participants` | `0150_transaction_referral_target_and_route_roles.sql` | `transaction_referral_route_participants` | Direct allocation; retain reward, settlement and order-snapshot parents |
+| `stockout_route_order_intents` | `0120_stockout_route_order_evidence.sql` | `stockout_route_intents` | Parent join through `stockout_route_fulfilled_evidence.route_intent_id`; that evidence carries allocation_id |
+| `stockout_route_fulfilled_evidence` | `0120_stockout_route_order_evidence.sql` | `stockout_legacy_fulfilled_evidence` | Direct `allocation_id`; legacy route intent/order chain |
+| `stockout_route_chains` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_route_chains` | Parent join from allocation-bearing order fulfillment evidence via snapshot/chain |
+| `stockout_route_hops` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_route_hops` | Parent join through chain and order snapshot hop; preserve sequence and parent-hop identity |
+| `stockout_route_legacy_hop_links` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_route_legacy_hop_links` | Parent join through linked hop and legacy route |
+| `stockout_route_order_snapshots` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_order_snapshots` | Parent join from allocation-bearing fulfillment evidence |
+| `stockout_route_order_snapshot_hops` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_order_snapshot_hops` | Parent join from snapshot; retain order, chain, hop and sequence |
+| `stockout_route_order_fulfillment_evidence` | `0146_stockout_route_chains_and_order_snapshots.sql` | `stockout_fulfillment_evidence` | Direct `allocation_id` |
+| `association_pool_rewards` | `0005_merchant_association_pool.sql` | `association_pool_rewards` | Direct allocation; exact product/merchant evidence |
+| `association_reward_tahawy` | `0069_association_reward_tahawy_ledger.sql` | `association_tahawy_rewards` | Direct `allocation_id` |
+| `tahawy_aggregation_book_entries` | `0072_tahawy_aggregation_book.sql` | `tahawy_aggregation_entries` | No allocation_id; join via source entitlement type/id to Association or referral-tree source |
+| `commission_component_accruals` | `0068_exact_tahawy_component_accrual_ledger.sql` | `tahawy_component_accruals` | Direct allocation |
+| `budget_surplus_entries` | `0063_budget_surplus_unearned_commission.sql` | `referral_budget_surplus_entries`, `association_surplus_entries`, `other_budget_surplus_entries` | Disjoint exact bucket partitions; preserve distinct reasons after migration 0121 |
+| `exchange_rate_snapshots` | `0018_currency_conversion_snapshots.sql` | physical FX rate evidence, not yet an allocation-scoped family | Table exists; allocation lineage must be established through a conversion reference |
+| `currency_conversions` | `0018_currency_conversion_snapshots.sql` | physical FX conversion evidence, not yet an allocation-scoped family | Table exists; `reference_type/reference_id` mapping to commission allocation is not yet proven |
 
-## Families not backed by a distinct physical table in the checked migration declarations
+## Explicitly blocked logical families
 
-| Family ID | Current disposition | Safe handling |
+| Family ID | Reason | Safe handling |
 |---|---|---|
-| `stockout_route_intents` | Not established as a physical table; legacy route model is `stockout_referral_routes` | Do not query this name. Confirm whether legacy routes are semantically equivalent before mapping |
-| `association_reserves` | Projection of `commission_reserves`, not separate table | Query shared reserve table with `bucket_key='association'`; do not count in `commission_reserves` projection |
-| `association_surplus_entries` | Projection of `budget_surplus_entries`, not separate table | Query shared surplus table with `bucket_key='association'`; do not count in referral/other projections |
-| `fx_conversion_evidence` | No matching dedicated table established in the reviewed migration declarations | Explicitly unverified; no synthetic evidence |
-| `external_payment_liability_evidence` | No provider capture/refund/chargeback/payout evidence table established in the reviewed migration declarations | Explicitly unverified; payment liability reconciliation remains a blocker |
+| `fx_rate_snapshots` | Physical table exists, but no approved and tested allocation-scoped path from root commission allocation to the snapshot | Keep `not_verified`; do not report queried zero rows |
+| `fx_conversion_records` | Physical table exists, but accepted `reference_type/reference_id` values and their mapping to allocation IDs are not yet proven | Keep `not_verified`; do not infer references |
+| `external_payment_liability_evidence` | No provider capture/refund/dispute/chargeback/withdrawal/payout evidence table or connector-backed source established in reviewed migrations | Keep `not_verified`; financial reconciliation remains blocked |
 
+The older product-level route table `stockout_referral_routes` is a separate legacy route ledger. It is not substituted for the order-scoped `stockout_route_order_intents`; the latter is directly declared in migration 0120 and has a verified fulfillment-evidence parent path.
 
-## Allocation lineage for stockout families without a direct allocation key
+## Stockout allocation lineage
 
-The migration declarations establish that several stockout tables do not carry `allocation_id`. They cannot be queried as if they were direct allocation children.
+1. Legacy intent path: root allocation → `stockout_route_fulfilled_evidence` by `allocation_id` → `stockout_route_order_intents` by `route_intent_id`. The intent table itself has no allocation_id.
+2. New route-chain path: root allocation → `stockout_route_order_fulfillment_evidence` → `stockout_route_order_snapshots` → `stockout_route_order_snapshot_hops` → `stockout_route_hops` and `stockout_route_chains`; legacy-hop links join through chain/hop identity.
+3. Never infer allocation ownership from product, merchant, or timestamps. Preserve all foreign-key identities and ordered hop sequence.
 
-- `stockout_route_order_fulfillment_evidence` is the allocation-bearing anchor: it contains `allocation_id`, `order_id`, `snapshot_id`, and `chain_id`.
-- `stockout_route_order_snapshots` joins from the evidence row through `snapshot_id`; it also carries `order_id` and `chain_id`.
-- `stockout_route_order_snapshot_hops` joins through `snapshot_id`, `order_id`, and `chain_id`; it identifies the exact `hop_id` and `sequence_no`.
-- `stockout_route_chains` joins through the snapshot's `chain_id`.
-- `stockout_route_hops` joins through `chain_id`; preserve `sequence_no`, parent hop, source merchant and receiving merchant.
-- `stockout_route_legacy_hop_links` joins the legacy route identity to `chain_id` and `hop_id`; retain both legacy route and canonical hop identities.
-- The legacy `stockout_referral_routes` table has route-attempt fields but is not yet approved as semantically identical to the logical `stockout_route_intents` family.
+## FX allocation lineage blocker
 
-The read adapter must begin with fulfillment evidence scoped to the root allocation set, then traverse outward using the exact foreign-key tuple. It must not use a broad unscoped scan of all chains/hops and later infer allocation ownership from product or merchant identity. A deterministic composite cursor for each joined family still requires a separate review against the complete DDL and uniqueness constraints; this map intentionally does not invent cursor columns.
+Migration 0018 establishes immutable `exchange_rate_snapshots` and `currency_conversions`, including rate snapshot identity, source/target currencies, amount precision, rounding rule, purpose, reference type and reference ID. Migrations 0018, 0021, 0022, 0073, 0168 and 0170 add timestamp, identity, immutability and precision constraints. However, table existence does not establish that any `reference_type/reference_id` pair points to a commission allocation or order in the historical population. Until writer call sites and exact reference-type contracts are reviewed, both FX families remain blocked from the scan.
 
+## Shared-ledger partition rules
 
-The shared physical ledgers are partitioned into mutually exclusive logical families to prevent double counting: `commission_reserves` covers only `referral` and `rounding` buckets, while `association_reserves` covers `association`; `budget_surplus_entries` is split into `referral`, `association`, and `other` families. Every projection must use its exact discriminator and must not be added again through an unfiltered table scan.
+- `commission_reserves`: `bucket_key IN ('referral','rounding')`.
+- `association_reserves`: `bucket_key = 'association'`.
+- `referral_budget_surplus_entries`: `bucket_key = 'referral'`.
+- `association_surplus_entries`: `bucket_key = 'association'`.
+- `other_budget_surplus_entries`: `bucket_key = 'other'`.
 
-## Required adapter contract before implementation
+Never include an unfiltered physical-table scan alongside its logical projections. Projection proof must carry the exact registered discriminator.
 
-1. Bind the adapter to this branch's migration set and record the exact migration ceiling/hash used for the scan.
-2. Query physical tables only; map logical family aliases in one reviewed registry. Never interpolate caller-provided table names.
-3. For projected families, apply exact discriminators and prevent duplicate counting across projections.
-4. Include immutable row identity, allocation FK, and a deterministic keyset cursor in each query result. Where a table lacks allocation_id, prove the parent join path and retain the parent identity in the row evidence.
-5. Use one database snapshot for root allocations and all descendants. A caller-supplied snapshot label alone is not proof of D1 snapshot isolation.
-6. Keep missing FX provenance and payment/refund/payout evidence explicitly unverified. A complete family-name inventory is not equivalent to reconciliable financial evidence.
-7. Keep all output read-only. No historical row update, reserve release, balance adjustment, payable transition, payout, or compensating entry is authorized by this map.
+## Executable registry and query-plan contract
 
-## Executable registry and tests
+The canonical inventory contains 28 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, and any required discriminator. The coverage validator rejects:
+- queried evidence for an unverified family;
+- an unverified disposition for a migration-backed family;
+- missing or altered projection discriminators;
+- missing or altered cursor-column tuples.
 
-The same mapping is represented in `src/lib/commerce/retroactive-descendant-family-map.ts` as a closed TypeScript registry keyed by all 26 logical family IDs. The coverage validator imports that registry and now rejects both directions of status drift: a `not_verified` family cannot be submitted as a queried zero-row table, and a migration-backed table cannot be silently downgraded to an unverified disposition. It also requires every shared-table projection proof to carry the exact registered discriminator (including the non-overlapping reserve and surplus bucket partitions), rejecting missing or altered filters. The canonical family ID tuple is shared through `retroactive-descendant-family-ids.ts` to avoid circular module dependencies. `tests/retroactive-descendant-family-map.test.ts` checks complete family coverage, exact physical-table aliases, discriminator filters, migration provenance, and the three remaining unverified families. The registry is a schema map only; it does not execute queries or prove production migration state.
+`retroactive-descendant-query-plan.ts` produces closed, read-only source descriptors only. It does not execute SQL, prove a consistent database snapshot, validate production migration state, or establish that candidate cursor tuples are unique in the joined rowset.
 
-## Current conclusion
+## Remaining proof before a read adapter
 
-The 26 logical family IDs are a coverage contract, **not 25 physical tables**. This map resolves several aliases to actual migration-backed tables and identifies shared-table projections. The FX and external payment liability families remain unverified. Before a production adapter can be considered, the remaining table-column/foreign-key contracts and production migration state must be checked independently.
+1. Review all writer call sites and reference contracts for FX conversions to prove or reject allocation lineage.
+2. Review final DDL/FKs and indexes after the complete migration sequence, including duplicate migration-number files.
+3. Verify production D1 migration ceiling and schema hash.
+4. Prove uniqueness and stable ordering of every cursor tuple against the actual allocation-scoped joins and query plan.
+5. Prove one consistent read snapshot spans root allocations and all descendant queries.
+6. Find an authoritative provider source for capture, refunds, returns, disputes, chargebacks, withdrawals and payouts, or keep that liability family explicitly unverified.
+7. Keep the adapter read-only. No historical financial adjustment, reserve release, balance update, payable transition or payout is authorized.
 
-## Source files reviewed
+## Source migrations reviewed
 
-- `migrations/0005_merchant_association_pool.sql`
-- `migrations/0063_budget_surplus_unearned_commission.sql`
-- `migrations/0064_fixed_commission_components_and_referral_ledgers.sql`
-- `migrations/0066_referral_tree_foundation_and_payout_gates.sql`
-- `migrations/0068_exact_tahawy_component_accrual_ledger.sql`
-- `migrations/0069_association_reward_tahawy_ledger.sql`
-- `migrations/0072_tahawy_aggregation_book.sql`
-- `migrations/0108_stockout_referral_routes.sql`
-- `migrations/0122_referral_reserve_reclassification_ledger.sql`
-- `migrations/0143_referral_settlement_actor_audit_ledger.sql`
-- `migrations/0146_stockout_route_chains_and_order_snapshots.sql`
-- `migrations/0148_referral_tree_path_contributions.sql`
-- `migrations/0150_transaction_referral_target_and_route_roles.sql`
+- `0018_currency_conversion_snapshots.sql`
+- `0021_currency_snapshot_timestamp_integrity.sql`
+- `0022_currency_conversion_idempotency_payload.sql`
+- `0073_currency_conversion_canonical_identity.sql`
+- `0108_stockout_referral_routes.sql`
+- `0120_stockout_route_order_evidence.sql`
+- `0122_referral_reserve_reclassification_ledger.sql`
+- `0143_referral_settlement_actor_audit_ledger.sql`
+- `0146_stockout_route_chains_and_order_snapshots.sql`
+- `0148_referral_tree_path_contributions.sql`
+- `0150_transaction_referral_target_and_route_roles.sql`
+- `0166_referral_and_stockout_evidence_no_replace.sql`
+- `0168_fx_and_owner_policy_ledgers_no_replace.sql`
+- `0170_fx_timestamp_precision.sql`
