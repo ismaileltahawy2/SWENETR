@@ -259,3 +259,38 @@ test("every verified schema mapping points to an existing full migration filenam
     expect(existsSync(join(migrationsDirectory, migrationFile)), familyId).toBe(true);
   }
 });
+
+
+test("stockout descendant cursors are unique across allocation-to-snapshot-to-chain joins", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  const sql = readFileSync(join(migrationsDirectory, "0146_stockout_route_chains_and_order_snapshots.sql"), "utf8");
+  const mapping = (familyId: keyof typeof RETROACTIVE_DESCENDANT_FAMILY_MAP) =>
+    getRetroactiveDescendantFamilyMapping(familyId);
+
+  expect(mapping("stockout_order_snapshots")).toMatchObject({
+    allocationScope: "parent_join_required",
+    cursor: ["allocation_id", "snapshot_id"],
+  });
+  expect(mapping("stockout_route_chains")).toMatchObject({
+    allocationScope: "parent_join_required",
+    cursor: ["allocation_id", "chain_id"],
+  });
+  expect(mapping("stockout_route_hops")).toMatchObject({
+    allocationScope: "parent_join_required",
+    cursor: ["allocation_id", "chain_id", "sequence_no"],
+  });
+  expect(mapping("stockout_order_snapshot_hops")).toMatchObject({
+    allocationScope: "parent_join_required",
+    cursor: ["allocation_id", "sequence_no"],
+  });
+
+  expect(sql).toContain("order_id TEXT NOT NULL UNIQUE REFERENCES orders(id)");
+  expect(sql).toContain("snapshot_id TEXT NOT NULL UNIQUE REFERENCES stockout_route_order_snapshots(id)");
+  expect(sql).toContain("allocation_id TEXT NOT NULL UNIQUE REFERENCES commission_allocations(id)");
+  expect(sql).toContain("UNIQUE (id, order_id, chain_id)");
+  expect(sql).toContain("UNIQUE (chain_id, sequence_no)");
+  expect(sql).toContain("PRIMARY KEY (order_id, sequence_no)");
+  expect(sql).toContain("UNIQUE (order_id, hop_id)");
+  expect(sql).toContain("FOREIGN KEY (snapshot_id, order_id, chain_id)");
+  expect(sql).toContain("FOREIGN KEY (chain_id, hop_id)");
+});
