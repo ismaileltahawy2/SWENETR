@@ -43,13 +43,15 @@ A populated-upgrade test must:
 
 Do not seed historical rows by temporarily disabling the strict guard in a production-like post-migration database.
 
-### 3. Rounding and integer arithmetic must be proven
+### 3. Rounding and integer arithmetic — bound verified
 
-Migration 0151 currently expresses rate calculation as:
+The application writer uses BigInt half-up rounding:
 
-`CAST((gross_minor * basis_points + 5000) / 10000 AS INTEGER)`
+`(grossMinor * 250 + 5000) / 10000` with integer division.
 
-Migration 0083 constrains inputs to JavaScript's exact safe-integer range, but multiplication by 250 can exceed that range and SQLite may promote overflowing integer arithmetic to REAL. Before copying the expression into a new trigger, prove behavior at the maximum accepted gross amount and boundary values. Prefer a formulation that is exact within the supported bound, or tighten the maximum gross to the mathematically safe bound consistently across application, schema, and tests. Do not silently change the existing financial rounding rule.
+Migration 0083 caps `gross_minor` at JavaScript MAX_SAFE_INTEGER (9,007,199,254,740,991). At that maximum, multiplying by 250 and adding 5,000 yields approximately 2.252×10^18, below SQLite's signed 64-bit maximum (approximately 9.223×10^18). Therefore the 250bp numerator remains within signed 64-bit integer range for every currently schema-accepted gross value; SQLite need not promote this expression to REAL. The same half-up expression is suitable for the current bound, provided `typeof(gross_minor) = 'integer'` and the exact-safe-integer guard remains active.
+
+The migration tests should still cover gross values at the accepted maximum and around half-unit rounding boundaries, and assert SQL results match the application's BigInt calculation. Do not silently change the existing rounding rule.
 
 ### 4. SQLite trigger behavior and D1 must be tested separately
 
