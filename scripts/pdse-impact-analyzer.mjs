@@ -622,6 +622,14 @@ export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
       configurationErrors.push(`workstream batch ${batchIndex} must contain a workstreams array`);
       continue;
     }
+    if (batch.workstreams.length === 0) {
+      configurationErrors.push(`workstream batch ${batchIndex} must contain at least one workstream`);
+    }
+    if (typeof batch.parallel !== "boolean") {
+      configurationErrors.push(`workstream batch ${batchIndex} must declare a boolean parallel flag`);
+    } else if (batch.parallel !== (batch.workstreams.length > 1)) {
+      configurationErrors.push(`workstream batch ${batchIndex} parallel flag must match its workstream count`);
+    }
     for (const [workstreamIndex, workstream] of batch.workstreams.entries()) {
       if (!isRecord(workstream) || typeof workstream.id !== "string" || !workstream.id.trim()) {
         configurationErrors.push(`workstream batch ${batchIndex} item ${workstreamIndex} has an invalid id`);
