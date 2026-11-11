@@ -48,10 +48,17 @@ type RouteParticipantRow = {
   hop_id: string;
   sequence_no: number;
   route_id: string;
+  route_record_id: string;
   order_id: string;
   allocation_id: string;
   original_merchant_id: string;
   receiving_merchant_id: string;
+  source_product_id: string;
+  receiving_product_id: string;
+  canonical_product_id: string;
+  manufacturing_year: string;
+  confirmed_fulfilled_sales: number;
+  actual_fulfilled_sales: number;
   attempt_no: number;
 };
 
@@ -399,10 +406,20 @@ export async function loadVerifiedReferralSettlementAttribution(
          h.id AS hop_id,
          sh.sequence_no AS sequence_no,
          h.id AS route_id,
+         legacy_route.id AS route_record_id,
          e.order_id AS order_id,
          e.allocation_id AS allocation_id,
          h.source_merchant_id AS original_merchant_id,
          h.receiving_merchant_id AS receiving_merchant_id,
+         h.source_product_id AS source_product_id,
+         h.receiving_product_id AS receiving_product_id,
+         h.canonical_product_id AS canonical_product_id,
+         h.manufacturing_year AS manufacturing_year,
+         legacy_route.confirmed_fulfilled_sales AS confirmed_fulfilled_sales,
+         (SELECT COUNT(*) FROM orders completed
+          WHERE completed.merchant_id=h.source_merchant_id
+            AND completed.status='fulfilled'
+            AND completed.canonical_product_id=h.canonical_product_id) AS actual_fulfilled_sales,
          h.sequence_no AS attempt_no
        FROM stockout_route_order_fulfillment_evidence e
        JOIN stockout_route_order_snapshots s
@@ -421,6 +438,23 @@ export async function loadVerifiedReferralSettlementAttribution(
             AND h.sequence_no=sh.sequence_no
             AND h.canonical_product_id=s.canonical_product_id
             AND h.manufacturing_year=s.manufacturing_year
+       JOIN stockout_route_legacy_hop_links legacy_link
+         ON legacy_link.chain_id=h.chain_id AND legacy_link.hop_id=h.id
+       JOIN stockout_referral_routes legacy_route
+         ON legacy_route.id=legacy_link.route_id
+        AND legacy_route.original_product_id=h.source_product_id
+        AND legacy_route.original_merchant_id=h.source_merchant_id
+        AND legacy_route.receiving_product_id=h.receiving_product_id
+        AND legacy_route.receiving_merchant_id=h.receiving_merchant_id
+        AND legacy_route.canonical_product_id=h.canonical_product_id
+        AND legacy_route.manufacturing_year=h.manufacturing_year
+        AND legacy_route.confirmed_fulfilled_sales>=3
+        AND legacy_route.confirmed_fulfilled_sales<=(
+          SELECT COUNT(*) FROM orders completed
+          WHERE completed.merchant_id=h.source_merchant_id
+            AND completed.status='fulfilled'
+            AND completed.canonical_product_id=h.canonical_product_id
+        )
        JOIN orders o ON o.id=e.order_id
        JOIN commission_allocations a ON a.id=e.allocation_id
        WHERE e.allocation_id=? AND e.order_id=?
@@ -460,8 +494,19 @@ export async function loadVerifiedReferralSettlementAttribution(
       || !isNonEmptyTrimmed(raw.hop_id)
       || !isPositiveSafeInteger(raw.sequence_no)
       || !isNonEmptyTrimmed(raw.route_id)
+      || !isNonEmptyTrimmed(raw.route_record_id)
       || !isNonEmptyTrimmed(raw.order_id)
       || !isNonEmptyTrimmed(raw.allocation_id)
+      || !isNonEmptyTrimmed(raw.source_product_id)
+      || !isNonEmptyTrimmed(raw.receiving_product_id)
+      || !isNonEmptyTrimmed(raw.canonical_product_id)
+      || !isNonEmptyTrimmed(raw.manufacturing_year)
+      || raw.canonical_product_id !== current.canonical_product_id
+      || raw.manufacturing_year !== current.manufacturing_year
+      || !isPositiveSafeInteger(raw.confirmed_fulfilled_sales)
+      || raw.confirmed_fulfilled_sales < 3
+      || !isPositiveSafeInteger(raw.actual_fulfilled_sales)
+      || raw.actual_fulfilled_sales < raw.confirmed_fulfilled_sales
       || raw.order_id !== source.order_id
       || raw.allocation_id !== source.allocation_id
       || !isNonEmptyTrimmed(raw.original_merchant_id)
