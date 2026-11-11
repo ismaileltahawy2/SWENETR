@@ -107,6 +107,7 @@ function sha256(value) {
 function computeEvidenceHashes(manifest, surfaceImpacts) {
   const manifestHash = sha256(JSON.stringify(canonicalize(manifest)));
   const contractHash = sha256(SURFACE_CONTRACT_BYTES);
+  const consumerMapHash = sha256(CONSUMER_MAP_BYTES);
   const referencedPaths = [
     ...surfaceImpacts.screens.map((screen) => screen.path),
     ...surfaceImpacts.journeys.flatMap((journey) => SURFACE_CONTRACT.journey_sources?.[journey.id] ?? []),
@@ -127,6 +128,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     algorithm: "sha256",
     manifest_sha256: manifestHash,
     surface_contract_sha256: contractHash,
+    consumer_map_sha256: consumerMapHash,
     source_files: sourceFiles,
   };
   return {
