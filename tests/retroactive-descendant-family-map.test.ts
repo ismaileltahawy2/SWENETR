@@ -229,6 +229,16 @@ test("TAHAWY aggregation source lineage is restricted to the two declared entitl
   expect(sql).toContain("uq_tahawy_aggregation_source_claim");
 });
 
+test("TAHAWY aggregation source discriminator matches the migration CHECK and claim uniqueness index", () => {
+  const sql = readFileSync(join(import.meta.dir, "../migrations/0072_tahawy_aggregation_book.sql"), "utf8");
+  expect(sql).toContain("source_entitlement_type TEXT NOT NULL CHECK (source_entitlement_type IN (");
+  expect(sql).toContain("'association_reward_tahawy'");
+  expect(sql).toContain("'referral_tree_reward'");
+  expect(sql).toContain("CREATE UNIQUE INDEX IF NOT EXISTS uq_tahawy_aggregation_source_claim");
+  expect(sql).toContain("ON tahawy_aggregation_book_entries(source_entitlement_type, source_entitlement_id)");
+  expect(sql).toContain("WHERE entry_kind = 'claim'");
+});
+
 test("TAHAWY Budget Surplus is a separate allocation-scoped ledger", () => {
   expect(getRetroactiveDescendantFamilyMapping("tahawy_budget_surplus_entries")).toMatchObject({
     status: "verified_table",
