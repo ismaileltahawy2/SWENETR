@@ -125,6 +125,26 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     lineagePath: ["commission_allocations → stockout_route_order_fulfillment_evidence", "fulfillment.snapshot_id → stockout_route_order_snapshots", "snapshot_hops.chain_id + hop_id → stockout_route_hops", "stockout_route_hops.chain_id + id → stockout_route_legacy_hop_links.chain_id + hop_id"], table: "stockout_route_legacy_hop_links",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
   },
+  stockout_restock_events: {
+    status: "verified_table",
+    cursor: ["merchant_id", "canonical_product_id", "restock_epoch", "id"],
+    lineagePath: [
+      "commission_allocations → stockout_route_order_fulfillment_evidence (allocation_id)",
+      "fulfillment.snapshot_id + order_id → stockout_route_order_snapshots",
+      "snapshot_hops.chain_id + hop_id → stockout_route_hops",
+      "hop.source_merchant_id + canonical_product_id + source_restock_epoch → product_inventory_restock_events.merchant_id + canonical_product_id + restock_epoch",
+    ],
+    table: "product_inventory_restock_events",
+    migration: "migrations/0172_product_inventory_restock_events.sql",
+    allocationScope: "parent_join_required",
+  },
+  stockout_horizontal_entitlements: {
+    status: "verified_table",
+    cursor: ["allocation_id", "id"],
+    table: "stockout_horizontal_entitlements",
+    migration: "migrations/0174_stockout_horizontal_entitlement_epoch_cap.sql",
+    allocationScope: "direct",
+  },
   stockout_order_snapshots: {
     status: "verified_table",
     cursor: ["allocation_id", "snapshot_id"],
