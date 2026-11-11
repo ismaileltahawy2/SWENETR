@@ -451,6 +451,9 @@ export async function loadVerifiedReferralSettlementAttribution(
         AND legacy_route.receiving_merchant_id=h.receiving_merchant_id
         AND legacy_route.canonical_product_id=h.canonical_product_id
         AND legacy_route.manufacturing_year=h.manufacturing_year
+        AND legacy_route.identity_verified=1
+        AND legacy_route.original_stock_at_route=0
+        AND legacy_route.route_status IN ('restock_notified','listing_hidden')
         AND legacy_route.confirmed_fulfilled_sales>=3
         AND legacy_route.confirmed_fulfilled_sales<=(
           SELECT COUNT(*) FROM orders completed
