@@ -24,6 +24,7 @@ export type RetroactiveDescendantQueryPlan = {
     oneOf?: readonly string[];
   };
   readOnly: true;
+  executionAuthorized: false;
 };
 
 export type RetroactiveDescendantPlanResult =
@@ -45,6 +46,7 @@ function toPlan(
     ...(mapping.lineagePath ? { lineagePath: mapping.lineagePath } : {}),
     ...("discriminator" in mapping ? { discriminator: mapping.discriminator } : {}),
     readOnly: true,
+    executionAuthorized: false,
   };
 }
 
