@@ -172,8 +172,12 @@ function isDateTime(value) {
     yearText, monthText, dayText, hourText, minuteText, secondText,
   ].map(Number);
   if (month < 1 || month > 12 || hour > 23 || minute > 59 || second > 59) return false;
-  if (offsetHourText !== undefined &&
-      (Number(offsetHourText) > 23 || Number(offsetMinuteText) > 59)) return false;
+  if (offsetHourText !== undefined) {
+    const offsetHour = Number(offsetHourText);
+    const offsetMinute = Number(offsetMinuteText);
+    if (offsetHour > 14 || offsetMinute > 59 ||
+        (offsetHour === 14 && offsetMinute !== 0)) return false;
+  }
 
   const calendarDate = new Date(0);
   calendarDate.setUTCFullYear(year, month - 1, day);
