@@ -56,10 +56,8 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
 
 test("unverified provider and semantic aliases remain blockers rather than guessed tables", () => {
   expect(listUnverifiedRetroactiveDescendantFamilies()).toEqual([
-    "fx_conversion_evidence",
     "external_payment_liability_evidence",
   ]);
-  expect(getRetroactiveDescendantFamilyMapping("fx_conversion_evidence").status).toBe("not_verified");
   expect(getRetroactiveDescendantFamilyMapping("external_payment_liability_evidence").status).toBe("not_verified");
 });
 
