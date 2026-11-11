@@ -900,6 +900,31 @@ describe("PDSE read-only impact analyzer", () => {
   });
 
 describe("PDSE consumer-scoped contract diagnostics integration", () => {
+  test("emits diagnostics for all 15 consumers when the full workstream graph is selected", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: [
+        "governance", "architecture", "finance", "commerce_backend",
+        "data_schema", "api_contracts", "design_system", "ui",
+        "ux_journeys", "security", "testing", "integrations",
+        "documentation", "release",
+      ],
+      risk_tier: "R4",
+    });
+    const registry = JSON.parse(readFileSync(
+      new URL("../schemas/pdse-contract-consumer-map.json", import.meta.url),
+      "utf8",
+    ));
+    expect(plan.consumer_contract_diagnostics.consumers.map((item) => item.consumer_id).sort())
+      .toEqual(registry.consumers.map((entry) => entry.consumer_id).sort());
+    expect(plan.consumer_contract_diagnostics.consumers.every((item) =>
+      item.status === "blocked_unreviewed"
+    )).toBe(true);
+    expect(plan.consumer_contract_diagnostics.implementation_authorized).toBe(false);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("reports unreviewed consumers without replacing the legacy gate or authorizing execution", () => {
     const plan = buildImpactPlan(baseManifest);
     expect(plan.consumer_contract_diagnostics.mode).toBe("diagnostic_only");
