@@ -1228,6 +1228,13 @@ describe("PDSE review batch configuration validation", () => {
   test.each([
     ["non-object batch", [null], [{ task_id: "TASK", workstream: "UX" }]],
     ["missing workstreams array", [{ parallel: false }], [{ task_id: "TASK", workstream: "UX" }]],
+    ["empty workstreams array", [{ parallel: false, workstreams: [] }], []],
+    ["missing parallel flag", [{ workstreams: [{ id: "UX" }] }], []],
+    ["parallel flag inconsistent with single workstream", [{ parallel: true, workstreams: [{ id: "UX" }] }], []],
+    ["parallel flag inconsistent with multiple workstreams", [{
+      parallel: false,
+      workstreams: [{ id: "UX" }, { id: "UI" }],
+    }], []],
     ["invalid graph workstream", [{ parallel: false, workstreams: [null] }], []],
     ["duplicate graph workstream", [
       { parallel: false, workstreams: [{ id: "UX" }] },
