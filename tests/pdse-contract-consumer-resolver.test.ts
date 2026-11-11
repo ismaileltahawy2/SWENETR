@@ -257,6 +257,18 @@ describe("PDSE consumer-scoped contract resolver", () => {
     ], [observed("ORDER-PERSISTENCE")]);
     expect(result.status).toBe("clear_for_independent_review");
     expect(result.implementation_authorized).toBe(false);
+
+    for (const malformedIds of ["DB", null, 42]) {
+      const malformed = evaluateConsumerGateMigration({
+        requiredConsumerIds: malformedIds,
+        parityConsumerIds: ["DB"],
+        legacyBlockedWorkstreams: ["DB"],
+        registry: reviewedRegistry(["DB"]),
+        observedContracts: [],
+      });
+      expect(malformed.status).toBe("configuration_error");
+      expect(malformed.implementation_authorized).toBe(false);
+    }
   });
 });
 
