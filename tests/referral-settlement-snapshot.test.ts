@@ -82,6 +82,25 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
 });
 
 
+
+test("allows the entitlement-eligible beneficiary subset while retaining every source hop", () => {
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution({
+    eligibleMerchantIds: ["origin-merchant"],
+    hasTransactionAttribution: true,
+  }));
+  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["origin-merchant"]);
+  expect(snapshot.transactionReferral.routeParticipants).toHaveLength(2);
+});
+
+test("retains route evidence but permits an empty beneficiary cohort after all source merchants reach the cap", () => {
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution({
+    eligibleMerchantIds: [],
+    hasTransactionAttribution: false,
+  }));
+  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual([]);
+  expect(snapshot.transactionReferral.routeParticipants).toHaveLength(2);
+});
+
 test("projects the fulfilled seller ancestry into the singular database guard shape", () => {
   const snapshot = buildReferralSettlementAttributionSnapshot(attribution());
   expect(snapshot.merchantAncestry).toEqual({
