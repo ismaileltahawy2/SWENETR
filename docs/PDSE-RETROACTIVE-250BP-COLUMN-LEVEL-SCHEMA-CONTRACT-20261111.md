@@ -59,7 +59,7 @@ The following three logical families remain blocked and must not be assigned gue
 
 ## Static enforcement
 
-The family-map test now checks that every direct mapped table exposes its allocation_id in the exact source migration, and that direct cursors are backed by a primary key or unique allocation_id. The reserve-balance view must project the primary-key reserve identity. A second test checks the critical source-DDL uniqueness constraints for the order, Stockout, FX, and TAHAWY parent joins.
+The family-map tests check that every direct mapped table exposes its allocation_id in the exact source migration, and that direct cursors are backed by a primary key or unique allocation_id. The reserve-balance view must project the primary-key reserve identity. Source-DDL assertions cover the critical order, Stockout, FX, and TAHAWY parent joins. The Stockout cursor test additionally verifies that allocation-to-snapshot, allocation-to-chain, allocation-to-hop, and allocation-to-ordered-snapshot-hop cursor tuples are supported by the source uniqueness constraints: one fulfillment evidence row per allocation, one snapshot per order, one hop per chain sequence, and one snapshot-hop per order sequence.
 
 These are static branch-file assertions. They do not execute SQL, validate query plans against a database engine, prove production migration state, prove snapshot isolation, or establish completeness of live data.
 
