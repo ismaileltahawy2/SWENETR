@@ -1,7 +1,7 @@
 # PDSE Retroactive 250bp Keyset Cursor and Lineage Contract
 
 Date: 2026-11-11  
-Status: design evidence only; no SQL adapter or production scan is authorized.
+Status: design evidence only; no SQL adapter or production scan is authorized. Generated query descriptors carry `readOnly: true` and `executionAuthorized: false`; a `ready` descriptor means only that a source mapping exists, not that SQL execution or cursor uniqueness has been approved.
 
 ## Rules
 
