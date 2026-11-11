@@ -100,3 +100,7 @@ Regression coverage was updated for route epoch snapshots, source epoch fields i
 Commits include: `18400a6`, `40168e8`, `ad445c7`, `ce1ce9b`, `f39651a`, `38c8f3d`, `b7d763f`, `df163b3`, `984b016`, `182d061`, `55684ef`, `b464483`.
 
 **Boundary:** no production database was scanned or migrated. The entitlement ledger is created only for new marked settlement rewards; historical rewards are not backfilled. Concurrency is protected by the database trigger, but a settlement racing another settlement into the third slot may fail closed and require a fresh attribution retry; no automatic retry/replanning claim is made. No payout, reserve release, or historical financial rewrite was authorized.
+
+## Open policy decision — reversed horizontal rewards
+
+The current append-only entitlement ledger counts each committed horizontal reward record and does not decrement the count when a reward later becomes cancelled or reversed. This is deliberately conservative: a reversal does not silently reopen an entitlement slot. The remaining policy decision is whether a fully reversed/refunded horizontal reward restores one of the merchant's three slots before the next restock epoch, or whether the slot remains consumed. No reversal-release mechanism has been implemented pending that decision.
