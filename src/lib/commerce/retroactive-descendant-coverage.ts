@@ -190,7 +190,7 @@ export function validateRetroactiveDescendantCoverage(input: {
   allocationIds: readonly string[];
   families: readonly DescendantFamilyCoverage[];
 }): DescendantCoverageReport {
-  if (!input.snapshotId.trim()) throw new DescendantCoverageError("descendant_snapshot_identity_missing");
+  assertString(input.snapshotId, "descendant_snapshot_identity");
   if (!Array.isArray(input.allocationIds) || !Array.isArray(input.families)) {
     throw new DescendantCoverageError("descendant_coverage_input_invalid");
   }
@@ -208,8 +208,13 @@ export function validateRetroactiveDescendantCoverage(input: {
   let queriedFamilyCount = 0;
 
   for (const family of input.families) {
-    if (!expected.has(family.familyId) || seen.has(family.familyId)) {
+    if (!family || typeof family !== "object" ||
+        typeof family.familyId !== "string" ||
+        !expected.has(family.familyId) || seen.has(family.familyId)) {
       throw new DescendantCoverageError("descendant_family_missing_unknown_or_duplicate");
+    }
+    if (family.status !== "queried" && family.status !== "not_integrated_or_not_verified") {
+      throw new DescendantCoverageError("descendant_family_status_invalid");
     }
     seen.add(family.familyId);
     if (family.status === "not_integrated_or_not_verified") {
