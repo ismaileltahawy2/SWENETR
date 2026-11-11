@@ -1107,7 +1107,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
        VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
+         'Test delivery address',1,4000,4000,4000,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-evidence-key',NULL)`,
     ).run();
 
@@ -1153,7 +1153,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
        VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
-         'Other delivery address',1,10000,10000,10000,'EGP','fulfilled',NULL,'not_applicable',
+         'Other delivery address',1,4000,4000,4000,'EGP','fulfilled',NULL,'not_applicable',
          'canonical-1','order-route-evidence-other-key',NULL)`,
     ).run();
     db.query(
@@ -1421,7 +1421,7 @@ test("referral reserve reclassification schema stays held until destinations rec
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
        VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
+         'Test delivery address',1,4000,4000,4000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-key',NULL)`,
     ).run();
 
@@ -1512,7 +1512,7 @@ test("full referral reserve can be atomically reclassified to exact held reward 
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
        VALUES ('order-reserve-reclass-success','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
+         'Test delivery address',1,4000,4000,4000,'EGP','accepted',NULL,'not_applicable',
          'canonical-1','order-reserve-reclass-success-key',NULL)`,
     ).run();
 
@@ -1888,7 +1888,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
          canonical_product_id,idempotency_key,status)
       VALUES ('order-terminal-b','receiver-product','merchant-b','Test Customer',
-              '01000000000','Test Address',1,10000,10000,10000,'EGP',
+              '0400000000','Test Address',1,4000,4000,4000,'EGP',
               'canonical-1','order-terminal-b-key','pending')
     `).run();
 
@@ -2092,7 +2092,7 @@ test("order route snapshots reject mutation and fulfillment without the complete
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
          canonical_product_id,idempotency_key,status)
       VALUES ('snapshot-guard-order','receiver-product','merchant-b','Test Customer',
-              '01000000000','Test Address',1,10000,10000,10000,'EGP',
+              '0400000000','Test Address',1,4000,4000,4000,'EGP',
               'canonical-1','snapshot-guard-order-key','pending')
     `).run();
     db.query(`
@@ -2568,7 +2568,7 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
        canonical_product_id,idempotency_key,status)
       VALUES ('order-snapshot-replace','receiver-product','merchant-b','Test Customer',
-        '01000000000','Test Address',1,10000,10000,10000,'EGP','canonical-1',
+        '0400000000','Test Address',1,4000,4000,4000,'EGP','canonical-1',
         'order-snapshot-replace-key','pending')`).run();
 
     db.query(`INSERT INTO stockout_route_order_snapshots
