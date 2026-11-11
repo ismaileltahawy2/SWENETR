@@ -49,17 +49,15 @@ These families do not all carry their own allocation foreign key. Every query mu
 | `fx_conversion_records` | `currency_conversions` | allocation → order → conversion with reference_type='order' and reference_id=orders.id | `id` | Conversion id primary key; allocation order_id UNIQUE; order reference discriminator mandatory |
 | `fx_rate_snapshots` | `exchange_rate_snapshots` | allocation → order → conversion → rate snapshot | `allocation_id, conversion_id, id` | Conversion id and snapshot id are primary keys; conversion UNIQUE(purpose, reference_type, reference_id, rate_snapshot_id) allows separate purpose rows, so conversion_id must remain in the cursor |
 
-## Referral Budget Surplus reason-contract blocker
+## Referral Budget Surplus reason-contract review — resolved by existing migration
 
-A static cross-file review found a schema/settlement reason mismatch that blocks treating referral settlement as end-to-end verified:
+An initial cross-file review identified a mismatch between the original table definition in `0063` and the later referral settlement contract. Reviewing the complete ordered migration set showed that this mismatch is already corrected by `migrations/0121_budget_surplus_referral_remainder_reason.sql`, which runs before `0122`.
 
-- `migrations/0063_budget_surplus_unearned_commission.sql` constrains `budget_surplus_entries.reason` to `no_referral_attribution`, `no_eligible_merchants`, `fractional_minor_unit_remainder`, and `unclaimed_commission_share`. Its bucket-consistency trigger permits only `no_referral_attribution` for the referral bucket.
-- `src/lib/commerce/referral-settlement-plan.ts` emits `referral_minor_unit_remainder` for a referral remainder.
-- `migrations/0122_referral_reserve_reclassification_ledger.sql` accepts `referral_minor_unit_remainder` in the settlement destination guard, but that value is rejected by the older table CHECK and referral bucket-consistency trigger.
+Migration `0121` rebuilds `budget_surplus_entries` while preserving existing rows, adds `referral_minor_unit_remainder` to the reason CHECK, changes the uniqueness key to `(allocation_id, bucket_key, reason)`, and recreates the referral bucket reason guard to accept both `no_referral_attribution` and `referral_minor_unit_remainder`. It also drops and recreates dependent triggers around the SQLite table swap. Migration `0122` then validates both referral reasons in its settlement destination guard.
 
-Therefore a nonzero referral minor-unit remainder cannot currently be inserted into `budget_surplus_entries` under the existing 0063 constraints, even though the settlement plan and 0122 guard expect it. The static test coverage does not establish that this path can commit in SQLite/D1. This is a release-blocking schema contract defect for that settlement case. Do not execute settlement or financial writes until resolved.
+Existing SQLite migration tests verify that the final table CHECK and bucket-consistency trigger include `referral_minor_unit_remainder`. `tests/budget-surplus-ledger.test.ts` also inserts a referral remainder, verifies the persisted reason, and verifies the referral share cap and rejection of an invalid bucket/reason combination.
 
-Resolution requires a reviewed migration that safely rebuilds or otherwise revises the table constraints and bucket-consistency trigger while preserving existing rows, indexes, dependent triggers/views, and migration ordering. Do not solve this by relabeling the remainder as `no_referral_attribution`; that would falsify the accounting reason. Production migration state has not been inspected, so no migration has been applied.
+**Conclusion:** the previously reported reason-contract blocker was a false positive caused by stopping the review at migration `0063`. It is resolved in the checked-in migration sequence; no new schema migration is required for this issue. Production migration history remains uninspected, so this confirms repository migration design and SQLite test coverage, not that a live production database has applied `0121`.
 
 ## Explicitly unverified families
 
