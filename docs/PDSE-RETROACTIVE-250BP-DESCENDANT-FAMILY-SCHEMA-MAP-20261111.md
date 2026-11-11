@@ -57,7 +57,7 @@ The older product-level route table `stockout_referral_routes` is a separate leg
 
 ## FX allocation lineage
 
-Migration 0018 establishes immutable `exchange_rate_snapshots` and `currency_conversions`. The authenticated server writer in `src/lib/api/commerce.functions.ts` (`createOrderReportingConversion`) derives the source amount/currency from a fulfilled merchant-owned order and calls `persistCurrencyConversion` with the exact `referenceType: 'order'` and `referenceId: order.id`. The allocation join is therefore `currency_conversions.reference_type='order'` → `currency_conversions.reference_id=orders.id` → `commission_allocations.order_id=orders.id`; rate snapshots join through `currency_conversions.rate_snapshot_id`. The writer is reporting-only; this is evidence, not settlement. Migration 0018 plus 0021, 0022, 0073, 0168 and 0170 enforce matching snapshots, identity, immutability and timestamp precision.
+Migration 0018 establishes immutable `exchange_rate_snapshots` and `currency_conversions`. The authenticated server writer in `src/lib/api/commerce.functions.ts` (`createOrderReportingConversion`) derives the source amount/currency from a fulfilled merchant-owned order and calls `persistCurrencyConversion` with the exact `referenceType: 'order'` and `referenceId: order.id`. The allocation join is therefore `currency_conversions.reference_type='order'` (mandatory query discriminator) → `currency_conversions.reference_id=orders.id` → `commission_allocations.order_id=orders.id`; rate snapshots join through `currency_conversions.rate_snapshot_id`. The writer is reporting-only; this is evidence, not settlement. Migration 0018 plus 0021, 0022, 0073, 0168 and 0170 enforce matching snapshots, identity, immutability and timestamp precision.
 
 ## Shared-ledger partition rules
 
@@ -71,7 +71,7 @@ Never include an unfiltered physical-table scan alongside its logical projection
 
 ## Executable registry and query-plan contract
 
-The canonical inventory contains 28 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, and any required discriminator. The coverage validator rejects:
+The canonical inventory contains 28 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, and any required discriminator. The FX conversion family specifically requires `reference_type='order'`; comparison/other reference types are outside this order-to-allocation scan. The coverage validator rejects:
 - queried evidence for an unverified family;
 - an unverified disposition for a migration-backed family;
 - missing or altered projection discriminators;
