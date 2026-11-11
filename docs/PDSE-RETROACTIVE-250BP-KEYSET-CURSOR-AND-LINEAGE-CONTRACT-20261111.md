@@ -31,6 +31,7 @@ Status: design evidence only; no SQL adapter or production scan is authorized.
 | `association_pool_rewards` | same name | direct `allocation_id` | `id` | PK id; UNIQUE order/merchant |
 | `association_tahawy_rewards` | `association_reward_tahawy` | direct `allocation_id` | `id` | PK id; UNIQUE allocation/merchant |
 | `tahawy_component_accruals` | `commission_component_accruals` | direct `allocation_id` | `id` | PK id; UNIQUE allocation/component |
+| `tahawy_budget_surplus_entries` | `budget_surplus_tahawy_entries` | direct `allocation_id` | `id` | Separate TAHAWY-denominated append-only surplus ledger; PK id |
 | `referral_budget_surplus_entries` | `budget_surplus_entries` | direct `allocation_id`; bucket = `referral` | `id` | PK id; idempotency unique |
 | `association_surplus_entries` | same name | direct `allocation_id`; bucket = `association` | `id` | shared table partition |
 | `other_budget_surplus_entries` | same name | direct `allocation_id`; bucket = `other` | `id` | shared table partition |
