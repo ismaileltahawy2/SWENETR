@@ -215,11 +215,11 @@ Until these conditions can be demonstrated by an adapter and tests, the existing
 Added `src/lib/commerce/retroactive-descendant-coverage.ts` and
 `tests/retroactive-descendant-coverage.test.ts`.
 
-The pure validator requires one explicit coverage record for each of 26 named
-logical families (not 26 physical tables): reserves, reserve-balance view, reclassifications, settlement headers/audits, vertical
+The pure validator requires one explicit coverage record for each of 28 named
+logical families (not 28 physical tables): reserves, reserve-balance view, reclassifications, settlement headers/audits, vertical
 rewards/paths, horizontal rewards/route participants, stockout intent and route
 lineage, Association minor-unit destinations, TAHAWY claims/accruals, referral and other
-Budget Surplus partitions, FX conversion evidence, and external payment-liability evidence.
+Budget Surplus partitions, FX rate snapshots, FX conversion records, and external payment-liability evidence.
 
 It deliberately separates two outcomes:
 
@@ -238,7 +238,10 @@ throws a fail-closed error. The report always carries
 
 The derived `commission_referral_reserve_balances` view from migration 0150 is a separately covered logical family, so the computed consumed/pending reserve readback is reconciled alongside its source reserve and reclassification rows.
 
-The family-to-physical-schema registry is implemented in `src/lib/commerce/retroactive-descendant-family-map.ts`, with the canonical 26 logical IDs in `retroactive-descendant-family-ids.ts`. It records migration provenance, direct versus parent-join allocation lineage, disjoint bucket projections, and candidate keyset cursors. The validator rejects queried evidence for schema-unverified families, conflicting unverified dispositions for migration-backed families, and missing or altered projection filters. See `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md` and `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`.
+The family-to-physical-schema registry is implemented in `src/lib/commerce/retroactive-descendant-family-map.ts`, with the canonical 28 logical IDs in `retroactive-descendant-family-ids.ts`. It records migration provenance, direct versus parent-join allocation lineage, disjoint bucket projections, and candidate keyset cursors. The validator rejects queried evidence for schema-unverified families, conflicting unverified dispositions for migration-backed families, and missing or altered projection filters. See `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md` and `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`.
+
+
+The current registry now recognizes migration 0120's actual order-scoped `stockout_route_order_intents` and allocation-bearing `stockout_route_fulfilled_evidence`; these are not the legacy product-level `stockout_referral_routes`. Migration 0018 also establishes `exchange_rate_snapshots` and `currency_conversions`, so the two FX families are no longer described as missing tables. They remain blocked because the accepted `reference_type/reference_id` linkage to root commission allocations has not been proven from writer call sites. The remaining unverified family set is the two FX lineage families and external payment liability evidence.
 
 This validator checks the supplied proof object; it does not execute queries,
 establish D1 snapshot isolation, verify family-specific parent foreign keys, or
