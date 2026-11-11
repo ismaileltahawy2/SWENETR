@@ -90,3 +90,20 @@ This migration closes future legacy allocation admission only. It does not calcu
 ## Disposition
 
 **Ready for implementation after** the full writer/fixture inventory is complete and the multiplication/rounding bound is proven. Do not mark the 1% write path closed until the migration and exact-head SQLite + Worker/D1 CI are green.
+
+
+## Implementation addendum — 2026-11-11
+
+The proposed strict gate is implemented:
+
+- Additive migration: `migrations/0171_commission_allocation_current_policy_admission.sql`.
+- Trigger: `trg_commission_allocations_current_policy_admission`.
+- It rejects every new allocation unless rate basis is exactly 250bp, rate version is exactly `commission-rate-v2-250bp`, and split version is exactly `commission-split-v2-50-20-20-10`.
+- It is INSERT-only and does not rewrite historical allocations. Existing 0151 rate arithmetic/immutability, 0065 split arithmetic, 0083 safe-integer checks, and 0164 no-replace protection remain layered and unchanged.
+- Dedicated tests: `tests/commission-allocation-current-policy-admission.test.ts`. The initial implementation and acceptance matrix were green on exact commit `17c8a65c448d2b5208a74e7018b0da9f2c4f67f3`.
+
+The dedicated suite was then strengthened to verify SQL/BigInt half-unit rounding at gross minor values 20, 21, 60, and 61 (`c6916159...`) and to insert a historical 1% allocation before migration 0151, apply 0151–0170, then apply 0171 and verify the row remains unchanged (`3dba1155...`). At the last status read, those two follow-up commits did not yet expose a combined CI result. Refresh exact-head CI before treating those additional cases as green.
+
+The broad `schema.test.ts` and legacy 1% lifecycle suites intentionally exclude 0171 from their generic fixture setup; the dedicated admission test is the direct migration test. Historical migration/backfill fixtures continue to seed before their migration tails rather than being rewritten as current transactions.
+
+**Updated disposition:** migration implemented; initial acceptance CI green; enhanced rounding/pre-0151 upgrade cases awaiting exact-head CI. A separately observed hosted Worker/D1 migration execution remains outstanding.
