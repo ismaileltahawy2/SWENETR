@@ -301,6 +301,19 @@ describe("PDSE consumer-gate migration evaluator", () => {
     expect(result.unresolved_consumers).toContain("UI");
   });
 
+  test("requires auditable review evidence for consumers outside the current change scope", () => {
+    const registry = reviewedRegistry(["DB"]);
+    registry.consumers = registry.consumers.map((entry) =>
+      entry.consumer_id === "DOC"
+        ? { ...entry, reviewed_at: undefined, review_reference: undefined }
+        : entry
+    );
+    const result = evaluate(registry, ["DB"], ["DB"]);
+    expect(result.status).toBe("not_ready");
+    expect(result.configuration_errors.some((error) => error.startsWith("DOC:"))).toBe(true);
+    expect(result.consumer_blocked_workstreams).toEqual(["DB"]);
+  });
+
   test("rejects malformed evaluator inputs without authorizing implementation", () => {
     const result = evaluateConsumerGateMigration({
       requiredConsumerIds: ["DB", "DB"],
