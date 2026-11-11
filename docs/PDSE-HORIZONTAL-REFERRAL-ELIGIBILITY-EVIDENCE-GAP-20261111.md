@@ -235,12 +235,21 @@ Test commit: 325a0132ee35bdf762af8affae6d04a63398a14e.
 
 **Verification:** CircleCI ci/circleci: verify reported success. This proves sequential cross-allocation cap enforcement and rejection atomicity in SQLite. It still does not simulate two simultaneous settlement writers, a losing writer's full settlement-batch rollback, or the subsequent retry's Budget Surplus reclassification.
 
-## Fourth-allocation BEFORE INSERT admission rejection — 2026-11-11
+## Controlled SQLite cross-allocation cap-race recovery — 2026-11-11
 
-The SQLite cross-allocation fixture now adds a fourth fulfilled order/allocation with a distinct order snapshot and fulfillment-evidence record on the same route chain. It attempts to insert a marked horizontal reward for the source merchant after three earlier allocations have consumed the cap.
+Added a writer-level integration test that reproduces the cap race at the exact boundary between attribution construction and the losing settlement's atomic batch:
 
-The migration 0174 reward-admission BEFORE INSERT trigger rejects this fourth reward. Assertions verify that the rejected reward is absent and the three prior entitlement rows remain unchanged.
+1. Four independent fulfilled allocations share the same verified two-hop route chain, canonical product, and restock epoch: two seed allocations, one competing allocation, and one losing allocation.
+2. The two seed allocations commit real horizontal rewards for both source merchants through migration 0174 triggers, leaving each merchant with two consumed entitlements.
+3. The losing writer reads fresh attribution and sees both merchants eligible.
+4. Immediately before its first batch, the test commits the competing allocation's two horizontal rewards in one SQLite transaction. The real BEFORE/AFTER INSERT triggers consume the third entitlement for both source merchants.
+5. The losing writer's first atomic batch attempts the now-invalid horizontal rewards. The database admission guard rejects the batch; SQLite rolls back the losing settlement's entire write set.
+6. The writer confirms no settlement header exists, rebuilds attribution exactly once, observes both merchants capped, and commits the losing allocation with no horizontal rewards and the full referral reserve reclassified to Budget Surplus as `no_referral_attribution`.
 
-Test commit: 325a0132ee35bdf762af8affae6d04a63398a14e.
+The test asserts the competing allocation has exactly two new entitlement rows, the losing allocation has no reward or entitlement rows, the losing settlement has one committed header and one audit event, exactly two reserve reclassification rows, no tree reward projections, a single 100-minor-unit surplus entry, and a fully consumed reserve balance with zero pending amount. A subsequent retry is read-back idempotent.
 
-**Verification:** CircleCI ci/circleci: verify reported success. This proves the reward-admission guard rejects the fourth cross-allocation entitlement in SQLite. It is still sequential; no simultaneous settlement writers or losing-writer retry/reclassification have been exercised.
+Test commits: `ad796a0179b996190733d0d7346027f48939d2d6`, `c0db8cc539ac2b682266f68993d7781d37c0775d`, and `bf59132f1a7504f53b71d63916981f67124e31de`.
+
+**Verification:** CircleCI `ci/circleci: verify` reported success for the final test commit `bf59132`. No local test run is claimed.
+
+**Precise boundary:** this is a deterministic SQLite interleaving test at the real settlement batch boundary. It exercises real database cap triggers, atomic rollback, fresh attribution, one bounded retry, Budget Surplus fallback, reserve conservation, audit, and idempotent replay. It does not create two simultaneously executing D1/production database writers or prove provider-specific lock/busy behavior. Classify the implemented recovery as **SQLite cap-race interleaving verified; simultaneous production D1 contention remains unverified**.
