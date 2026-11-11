@@ -234,3 +234,13 @@ Migration 0174 rejects the reward at its BEFORE INSERT admission guard. The test
 Test commit: 325a0132ee35bdf762af8affae6d04a63398a14e.
 
 **Verification:** CircleCI ci/circleci: verify reported success. This proves sequential cross-allocation cap enforcement and rejection atomicity in SQLite. It still does not simulate two simultaneous settlement writers, a losing writer's full settlement-batch rollback, or the subsequent retry's Budget Surplus reclassification.
+
+## Fourth-allocation BEFORE INSERT admission rejection — 2026-11-11
+
+The SQLite cross-allocation fixture now adds a fourth fulfilled order/allocation with a distinct order snapshot and fulfillment-evidence record on the same route chain. It attempts to insert a marked horizontal reward for the source merchant after three earlier allocations have consumed the cap.
+
+The migration 0174 reward-admission BEFORE INSERT trigger rejects this fourth reward. Assertions verify that the rejected reward is absent and the three prior entitlement rows remain unchanged.
+
+Test commit: 325a0132ee35bdf762af8affae6d04a63398a14e.
+
+**Verification:** CircleCI ci/circleci: verify reported success. This proves the reward-admission guard rejects the fourth cross-allocation entitlement in SQLite. It is still sequential; no simultaneous settlement writers or losing-writer retry/reclassification have been exercised.
