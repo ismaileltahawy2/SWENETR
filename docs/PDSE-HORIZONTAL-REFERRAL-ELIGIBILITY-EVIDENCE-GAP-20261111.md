@@ -296,3 +296,12 @@ A database-level regression now verifies that a previously committed restock ide
 - This is a SQLite migration/trigger regression, not a live D1 concurrent duplicate-request test.
 - CI status was pending when this note was written; do not treat the test as verified until the CircleCI check completes.
 - No production database or financial records were changed.
+
+
+## Order stock restoration is not a restock epoch — 2026-11-11
+
+Added a SQLite regression that starts from a committed zero-to-positive restock event, reserves all five units through the order stock-decrement path, then restores those units through the cancellation stock-increment path. The product returns to five units, but the append-only restock ledger remains exactly one event at epoch 1. This protects the adopted rule that cancellation restoration is not new inventory and cannot reopen horizontal entitlement capacity.
+
+- Test commit: `2f56dfdde4b66342dd54328f94bbf25361e36523`.
+- The test models the repository's reservation/cancellation SQL against the migration schema; it is not a concurrent Cloudflare D1 test.
+- CI status was pending at documentation time. No production records were changed.
