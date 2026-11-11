@@ -2,7 +2,14 @@ import { describe, expect, test } from "bun:test";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const registryEntry = (consumer_id, review_state, required_contracts = []) => ({
-  consumer_id, review_state, required_contracts,
+  consumer_id,
+  review_state,
+  required_contracts,
+  ...(review_state === "unreviewed" ? {} : {
+    reviewed_by: "test-owner",
+    reviewed_at: "2026-11-11T15:00:00Z",
+    review_reference: "synthetic test evidence",
+  }),
 });
 const requirement = (contract_id = "ORDER-PERSISTENCE", version = "1.0.0") => ({
   contract_id, version,
