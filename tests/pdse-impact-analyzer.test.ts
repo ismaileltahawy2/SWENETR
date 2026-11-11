@@ -871,3 +871,20 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.human_gates.join(" ")).toContain("separate owner authorization");
   });
 });
+
+
+describe("PDSE consumer-scoped contract diagnostics integration", () => {
+  test("reports unreviewed consumers without replacing the legacy gate or authorizing execution", () => {
+    const plan = buildImpactPlan(baseManifest);
+    expect(plan.consumer_contract_diagnostics.mode).toBe("diagnostic_only");
+    expect(plan.consumer_contract_diagnostics.registry_status).toBe("inventory_pending");
+    expect(plan.consumer_contract_diagnostics.consumers.length).toBeGreaterThan(0);
+    expect(plan.consumer_contract_diagnostics.consumers.every((item) =>
+      item.status === "blocked_unreviewed"
+    )).toBe(true);
+    expect(plan.contract_gate.status).toBe("missing");
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+    expect(plan.consumer_contract_diagnostics.implementation_authorized).toBe(false);
+  });
+});
