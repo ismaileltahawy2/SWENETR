@@ -550,6 +550,13 @@ describe("PDSE read-only impact analyzer", () => {
         "MAP-JOURNEY-ARCHITECTURE",
       ]);
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    const scheduledWorkstreams = plan.parallel_batches.flatMap((batch) => batch.workstreams);
+    expect(scheduledWorkstreams.map((workstream) => workstream.id))
+      .toEqual(expect.arrayContaining(["ARC", "FIN", "DB", "API", "DSN", "UI", "UX"]));
+    expect(scheduledWorkstreams.find((workstream) => workstream.id === "UI").execution_status)
+      .toBe("blocked_until_contract_freeze");
+    expect(scheduledWorkstreams.find((workstream) => workstream.id === "UX").execution_status)
+      .toBe("planning_only");
     expect(plan.consumer_contract_diagnostics.consumers.map((item) => item.consumer_id))
       .toEqual(expect.arrayContaining(["ARC", "FIN", "UI", "UX"]));
     expect(plan.consumer_contract_diagnostics.consumers.every((item) =>
