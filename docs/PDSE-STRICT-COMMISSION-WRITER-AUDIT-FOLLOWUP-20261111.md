@@ -1,0 +1,99 @@
+# PDSE Strict Commission Writer Audit — Follow-up — 2026-11-11
+
+## Audited source checkpoint
+
+Branch: `docs/parallel-development-engine-20261110`  
+Source checkpoint: `9c51af71ad75682d00ceb17c4c911c3439a8c94b`  
+Latest migration at this checkpoint: `0170_fx_timestamp_precision.sql`  
+Next additive migration number, if approved after fixture remediation: `0171`.
+
+## Confirmed production write path
+
+The source tree contains one confirmed production `commission_allocations` INSERT statement:
+
+- `src/lib/api/commerce.functions.ts`, in the order-status transition to fulfilled (around line 547 at the checkpoint).
+- The write is a prepared `INSERT ... SELECT` inside the same D1 batch as order fulfillment and route evidence.
+- The application calculates the fee through `calculateCurrentCommissionFee(order.commission_basis_minor)`, calculates fixed components through `calculateFixedCommissionComponents`, and binds the returned `rateBasisPoints`, `rateVersion`, and v2 split rule.
+- The same batch inserts component accruals, reserve/reward evidence and an order event; recovery performs a read-back check.
+- The referral settlement writer does not create the initial allocation; it consumes the allocation and writes downstream settlement/reclassification/reward facts.
+
+This is strong evidence for one canonical application writer, not proof that all operational entry points, scripts, seeds or external SQL clients have been exhausted.
+
+## Existing database protections
+
+- `0151_commission_rate_250bp_versioned.sql` validates that the declared rate/version pair matches the fee amount, but intentionally accepts both historical 100bp/v1 and current 250bp/v2.
+- `0065_versioned_commission_split_guard.sql` accepts both historical v1 50/40/10 and current v2 50/20/20/10.
+- `0083_commission_allocation_exact_safe_integers.sql` rejects fractional and out-of-range monetary values.
+- `0164_financial_ledgers_no_replace.sql` already blocks replacement of commission allocation identities using `INSERT OR REPLACE` semantics.
+- Rate snapshot immutability is already enforced by 0151.
+
+Therefore the remaining database gap is admission policy: new inserts can still explicitly or implicitly declare the legacy 100bp/v1 rate and legacy v1 split. The no-replace guard does not close that gap.
+
+## Test-writer classification from direct SQL inspection
+
+### Current-policy fixtures needing explicit current snapshots
+
+1. `tests/commission-reserve-terminal-states.test.ts`
+   - Shared `createMigratedDatabase` creates a post-all-migrations 1% allocation (gross 1,000; fee 10; 5/4/1) while omitting rate/version and split version.
+   - Several downstream test cases repeat 1% / legacy values, including tests that exercise reserve terminal-state, currency/gross consistency and payout controls. Those fixtures are not all historical-migration tests; many are merely generic setup for unrelated invariants and should be converted to internally consistent current 250bp/v2 snapshots.
+   - The file also contains some explicitly current 250bp/v2 fixtures (e.g. Association/TAHAWY setup), which are positive patterns to preserve.
+   - Its v2-labelled allocations at gross 1,100 / fee 11 are especially important: they are mislabeled from the current rate perspective and cannot be left as v2-current data.
+
+2. `tests/association-tahawy-pool-guard.test.ts`
+   - The primary Association fixture uses gross 10,000 / fee 100 / 50-40-10 while its split rule is v2. This is a mixed historical/current snapshot and must be corrected to a coherent current allocation, including TAHAWY component values.
+   - Two helper paths seed completed sales using the same legacy fee/split. These should be current 250bp/v2 fixtures because the test is validating Association eligibility, not historical commission preservation.
+
+3. `tests/referral-settlement-writer-sqlite.test.ts`
+   - Its settlement fixture is gross 100,000 / fee 1,000 / 50-40-10 amounts while the split label is v2 and TAHAWY strings encode the old total. This is a stale mixed-version fixture, not a deliberate legacy migration assertion. Convert it to 250bp/v2 and update reserve amount and TAHAWY snapshot consistently.
+
+4. `tests/stockout-referral-routes-migration.test.ts`
+   - Early helper fixtures already use 250bp values but omit the split rule version and rate columns in some places.
+   - Multiple later route-evidence fixtures use gross 10,000 / fee 100 / 50-40-10 or gross 100 / fee 10 / 5-4-1. These are currently used to test route snapshot/evidence, terminal state, and no-replace behavior rather than to assert legacy commission policy. Convert them to 250bp/v2 with internally consistent components and explicit rate/split versions.
+   - Preserve the migration's route-history semantics; only change the commission fixture where the test does not explicitly assert a historical financial snapshot.
+
+5. `tests/referral-reserve-reclassification-migration.test.ts`
+   - Several allocation fixtures use gross 100,000 / fee 1,000 / 50-40-10 while labelled v2. These support current reserve reclassification and beneficiary/immutability tests and should become current 250bp/v2 allocations.
+   - One explicit `legacy-v1` fixture exists to test a historical reward crossing an allocation boundary. Keep that case historical and seed it before the strict admission guard (or construct the legacy row before applying the strict guard), then verify it survives upgrade unchanged.
+
+### Explicit historical compatibility coverage
+
+1. `tests/commission-basis-invariants.test.ts`
+   - The helper omits rate/split fields and currently relies on 100bp/v1 defaults.
+   - Tests that explicitly exercise the old 1% fee and 50/40/10 split are historical compatibility tests. They must be moved to a database stopped before the strict admission migration; the rows should be inserted there and retained while applying the new migration.
+   - Current 2.5% tests already provide an explicit positive fixture.
+   - Do not globally change the deprecated helper's arithmetic or erase the legacy compatibility assertions.
+
+2. `tests/transaction-referral-target-migration.test.ts`
+   - The `historical-allocation` fixture is explicitly historical (gross 100,000 / fee 1,000 / old split) and belongs before strict admission. Preserve it exactly.
+
+3. `tests/referral-settlement-attribution-sqlite.test.ts`
+   - The helper writes a current 250bp rate snapshot but allows a v1 split-rule case for historical attribution coverage. That v1 split case must be isolated as a historical row before strict admission; the v2 branch remains current positive coverage.
+
+## Strict admission migration requirements
+
+A future `0171_commission_allocation_current_policy_admission.sql` should reject every new allocation unless all of these are exact:
+
+- `commission_rate_basis_points = 250`
+- `commission_rate_version = 'commission-rate-v2-250bp'`
+- `rule_version = 'commission-split-v2-50-20-20-10'`
+
+Existing 0151, 0065, 0083 and 0164 guards should remain in force. The new trigger should be additive and must not rewrite or delete any existing row. The strict guard must be tested against ordinary INSERT, INSERT OR REPLACE, omitted columns/defaults, explicit 100bp/v1, mixed rate/version pairs, legacy split v1, wrong 250bp amount, wrong v2 component allocation, fractional values, MAX_SAFE_INTEGER and pre-existing historical rows.
+
+## Work sequencing / release gate
+
+1. Finish the repository-wide static writer/fixture search, including non-test scripts, seed files, raw SQL and dynamic SQL construction.
+2. Refactor current fixtures in the files above, keeping historical migration fixtures explicitly pre-0171.
+3. Add the additive 0171 strict admission migration and focused migration tests.
+4. Run the entire Bun test suite and the actual Worker/D1 integration suite on this branch.
+5. Require green exact-commit CI before describing the gate as active and verified.
+
+## Status
+
+- Confirmed canonical production allocation writer: one direct SQL statement in `commerce.functions.ts`.
+- Confirmed existing no-replace protection: migration 0164.
+- Confirmed admission gap: legacy rate and split versions remain accepted by 0151 and 0065.
+- Identified at least six test files with current-policy fixtures that must be refactored, plus explicit historical fixtures that must be isolated.
+- Strict migration: **not implemented**.
+- Fixture refactor: **not implemented**.
+- Local Bun/Worker tests: **not run**.
+- Financial data or balances changed: **none**.
