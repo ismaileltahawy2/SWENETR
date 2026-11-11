@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
+import { evaluateConsumerGateMigration, resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const registryEntry = (consumer_id, review_state, required_contracts = []) => ({
   consumer_id,
@@ -224,6 +224,92 @@ describe("PDSE consumer-scoped contract resolver", () => {
       registryEntry("DB", "reviewed_requirements", [requirement()]),
     ], [observed("ORDER-PERSISTENCE")]);
     expect(result.status).toBe("clear_for_independent_review");
+    expect(result.implementation_authorized).toBe(false);
+  });
+});
+
+
+describe("PDSE consumer-gate migration evaluator", () => {
+  const ids = ["DB", "BE", "UI", "DOC"];
+  const reviewedRegistry = (blockedIds) => ({
+    registry_id: "PDSE-CONTRACT-CONSUMER-MAP",
+    version: "1.0.0",
+    status: "reviewed",
+    consumers: ids.map((consumer_id) => ({
+      consumer_id,
+      review_state: blockedIds.includes(consumer_id) ? "reviewed_requirements" : "reviewed_none",
+      required_contracts: blockedIds.includes(consumer_id)
+        ? [{ contract_id: `REQUIRED-${consumer_id}`, version: "1.0.0" }]
+        : [],
+      reviewed_by: "test-reviewer",
+      reviewed_at: "2026-11-11T17:00:00Z",
+      review_reference: "test-only migration parity fixture",
+    })),
+  });
+
+  const evaluate = (registry, legacyBlocked, selected = ids) =>
+    evaluateConsumerGateMigration({
+      requiredConsumerIds: ids,
+      parityConsumerIds: selected,
+      legacyBlockedWorkstreams: legacyBlocked,
+      registry,
+      observedContracts: [],
+    });
+
+  test("does not declare readiness while any consumer remains unreviewed", () => {
+    const registry = reviewedRegistry(["DB"]);
+    registry.status = "inventory_pending";
+    registry.consumers[2] = {
+      consumer_id: "UI",
+      review_state: "unreviewed",
+      required_contracts: [],
+    };
+    const result = evaluate(registry, ["DB"]);
+    expect(result.status).toBe("not_ready");
+    expect(result.unreviewed_consumers).toContain("UI");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("confirms parity only when all consumers are reviewed and blocked sets match", () => {
+    const result = evaluate(reviewedRegistry(["DB", "UI"]), ["DB", "UI"]);
+    expect(result.status).toBe("parity_confirmed");
+    expect(result.missing_from_consumer_gate).toEqual([]);
+    expect(result.extra_in_consumer_gate).toEqual([]);
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("reports a consumer gate that blocks fewer workstreams than legacy", () => {
+    const result = evaluate(reviewedRegistry(["DB"]), ["DB", "UI"]);
+    expect(result.status).toBe("parity_mismatch");
+    expect(result.missing_from_consumer_gate).toEqual(["UI"]);
+    expect(result.extra_in_consumer_gate).toEqual([]);
+  });
+
+  test("reports a consumer gate that blocks more workstreams than legacy", () => {
+    const result = evaluate(reviewedRegistry(["DB", "UI"]), ["DB"]);
+    expect(result.status).toBe("parity_mismatch");
+    expect(result.missing_from_consumer_gate).toEqual([]);
+    expect(result.extra_in_consumer_gate).toEqual(["UI"]);
+  });
+
+  test("fails closed on missing, duplicate, or malformed consumer records", () => {
+    const registry = reviewedRegistry(["DB"]);
+    registry.consumers = registry.consumers.filter((entry) => entry.consumer_id !== "UI");
+    const result = evaluate(registry, ["DB"]);
+    expect(result.status).toBe("not_ready");
+    expect(result.unreviewed_consumers).toContain("UI");
+    expect(result.unresolved_consumers).toContain("UI");
+  });
+
+  test("rejects malformed evaluator inputs without authorizing implementation", () => {
+    const result = evaluateConsumerGateMigration({
+      requiredConsumerIds: ["DB", "DB"],
+      parityConsumerIds: ["DB"],
+      legacyBlockedWorkstreams: ["DB"],
+      registry: reviewedRegistry(["DB"]),
+      observedContracts: [],
+    });
+    expect(result.status).toBe("configuration_error");
     expect(result.implementation_authorized).toBe(false);
   });
 });
