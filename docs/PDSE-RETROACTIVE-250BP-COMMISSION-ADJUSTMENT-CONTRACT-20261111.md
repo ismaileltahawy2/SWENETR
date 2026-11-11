@@ -185,3 +185,12 @@ Sequence:
 ## 11. Explicit non-claims
 
 This document does not state that historical 2.5% has been recalculated, that any historical delta is owed or collectible, that buyers were charged, that a beneficiary is entitled to additional funds, that the platform has received additional commission, or that any balance has changed. It does not implement a read-only reconciler or run database queries/tests. No production code, schema, migration, ledger, order, reserve, reward, policy state, UI, merge or deployment is changed by this design.
+
+
+## 2026-11-11 read-only population query design
+
+The next safe artifact is now documented in `docs/PDSE-RETROACTIVE-250BP-READ-ONLY-POPULATION-QUERY-DESIGN-20261111.md`.
+
+That design specifies an allocation-to-order keyset scan, separate source/destination evidence reads, per-row classification, raw minor-unit diagnostics, unknown currency-release handling, snapshot/pagination completeness, and read-only acceptance tests. It remains documentation only: no historical database scan was executed, no production query was connected, and no historical target delta was calculated or posted.
+
+The query design deliberately includes any non-current rate basis, rate version, or split version. It preserves historical allocation facts and does not infer a split of the old combined referral amount into vertical/horizontal beneficiaries. The payer/funding decision and P0-A currency release provenance remain open gates.
