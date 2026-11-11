@@ -7,6 +7,9 @@ import { RETROACTIVE_DESCENDANT_FAMILIES } from "../src/lib/commerce/retroactive
 
 test("query plan inventory has one closed result per logical family", () => {
   const plans = buildRetroactiveDescendantQueryPlanInventory();
+  for (const result of plans) {
+    if (result.status === "ready") expect(result.plan.executionAuthorized).toBe(false);
+  }
   expect(plans).toHaveLength(RETROACTIVE_DESCENDANT_FAMILIES.length);
   expect(plans.map((result) => result.status === "ready" ? result.plan.familyId : result.familyId))
     .toEqual([...RETROACTIVE_DESCENDANT_FAMILIES]);
