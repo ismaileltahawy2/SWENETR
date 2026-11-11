@@ -314,6 +314,25 @@ describe("PDSE consumer-gate migration evaluator", () => {
     expect(result.consumer_blocked_workstreams).toEqual(["DB"]);
   });
 
+  test("rejects extra or malformed registry inventory instead of silently ignoring it", () => {
+    const extra = reviewedRegistry(["DB"]);
+    extra.consumers.push({
+      consumer_id: "UNLISTED",
+      review_state: "reviewed_none",
+      required_contracts: [],
+      reviewed_by: "test-reviewer",
+      reviewed_at: "2026-11-11T17:00:00Z",
+      review_reference: "unexpected registry entry",
+    });
+    expect(evaluate(extra, ["DB"]).status).toBe("not_ready");
+
+    const malformed = reviewedRegistry(["DB"]);
+    malformed.consumers = null;
+    const result = evaluate(malformed, ["DB"]);
+    expect(result.status).toBe("not_ready");
+    expect(result.configuration_errors).toContain("Registry consumers must be an array");
+  });
+
   test("rejects malformed evaluator inputs without authorizing implementation", () => {
     const result = evaluateConsumerGateMigration({
       requiredConsumerIds: ["DB", "DB"],
