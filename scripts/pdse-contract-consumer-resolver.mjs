@@ -2,6 +2,14 @@ const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirem
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
 const SEMVER = /^\d+\.\d+\.\d+$/;
 
+function isReviewTimestamp(value) {
+  if (typeof value !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value)) {
+    return false;
+  }
+  return Number.isFinite(Date.parse(value));
+}
+
 function result(status, details = {}) {
   return {
     consumer_id: details.consumer_id ?? null,
@@ -109,7 +117,7 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
   }
   if (typeof consumer.reviewed_by !== "string" || !consumer.reviewed_by.trim() ||
       typeof consumer.review_reference !== "string" || !consumer.review_reference.trim() ||
-      typeof consumer.reviewed_at !== "string" || !Number.isFinite(Date.parse(consumer.reviewed_at))) {
+      !isReviewTimestamp(consumer.reviewed_at)) {
     return result("configuration_error", {
       consumer_id: consumerId,
       errors: ["Reviewed consumers require reviewed_by, reviewed_at, and review_reference evidence"],
