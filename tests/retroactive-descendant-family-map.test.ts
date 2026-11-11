@@ -14,6 +14,7 @@ test("every logical descendant family has exactly one reviewed mapping dispositi
 test("shared physical ledgers are explicit non-overlapping projections", () => {
   expect(getRetroactiveDescendantFamilyMapping("commission_reserves")).toEqual({
     status: "verified_projection",
+    cursor: ["id"],
     table: "commission_reserves",
     migration: "migrations/0005_merchant_association_pool.sql",
     allocationScope: "direct",
@@ -21,6 +22,7 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
   });
   expect(getRetroactiveDescendantFamilyMapping("association_reserves")).toEqual({
     status: "verified_projection",
+    cursor: ["id"],
     table: "commission_reserves",
     migration: "migrations/0005_merchant_association_pool.sql",
     allocationScope: "direct",
@@ -28,6 +30,7 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
   });
   expect(getRetroactiveDescendantFamilyMapping("association_surplus_entries")).toEqual({
     status: "verified_projection",
+    cursor: ["id"],
     table: "budget_surplus_entries",
     migration: "migrations/0063_budget_surplus_unearned_commission.sql",
     allocationScope: "direct",
@@ -64,6 +67,7 @@ test("verified physical mappings retain exact migration provenance", () => {
   const route = getRetroactiveDescendantFamilyMapping("stockout_order_snapshots");
   expect(route).toMatchObject({
     status: "verified_table",
+    cursor: ["allocation_id", "snapshot_id"],
     table: "stockout_route_order_snapshots",
     migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql",
     allocationScope: "parent_join_required",
@@ -71,7 +75,21 @@ test("verified physical mappings retain exact migration provenance", () => {
   const association = getRetroactiveDescendantFamilyMapping("association_tahawy_rewards");
   expect(association).toMatchObject({
     status: "verified_table",
+    cursor: ["id"],
     table: "association_reward_tahawy",
     migration: "migrations/0069_association_reward_tahawy_ledger.sql",
+  });
+});
+
+
+test("every verified family declares a deterministic keyset cursor", () => {
+  for (const mapping of Object.values(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
+    if (mapping.status === "not_verified") continue;
+    expect(mapping.cursor.length).toBeGreaterThan(0);
+    expect(mapping.cursor.every((part) => part.length > 0)).toBe(true);
+  }
+  expect(getRetroactiveDescendantFamilyMapping("tahawy_aggregation_entries")).toMatchObject({
+    allocationScope: "parent_join_required",
+    cursor: ["source_entitlement_type", "source_entitlement_id", "id"],
   });
 });
