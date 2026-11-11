@@ -73,3 +73,7 @@ These must remain explicit unverified dispositions. They cannot be represented a
 - Verify a consistent read snapshot spanning the root allocation scan and every descendant query.
 - Check query plans and add indexes only after measured need and migration review.
 - Keep the adapter read-only; this document authorizes no financial adjustment or state transition.
+
+## Executable query-plan descriptors
+
+`src/lib/commerce/retroactive-descendant-query-plan.ts` now exposes a closed plan builder from the reviewed family registry. It returns a read-only source descriptor (table or view), allocation-scope strategy, exact cursor tuple, and any mandatory projection discriminator. Schema-unverified families return a blocked result and cannot receive a query plan. The descriptor is not SQL, does not open a database connection, and does not prove snapshot consistency. Tests in `tests/retroactive-descendant-query-plan.test.ts` assert complete family coverage, blocked unknown families, exact shared-ledger filters, and view handling.
