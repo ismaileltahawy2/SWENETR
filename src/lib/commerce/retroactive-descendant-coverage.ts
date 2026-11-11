@@ -1,0 +1,218 @@
+/**
+ * Fail-closed coverage proof for descendant families in the retroactive
+ * commission read-only scan. This validates coverage metadata only; it does
+ * not execute SQL, prove database snapshot isolation, or authorize finance.
+ */
+export const RETROACTIVE_DESCENDANT_FAMILIES = [
+  "commission_reserves",
+  "commission_reserve_reclassifications",
+  "referral_settlement_headers",
+  "referral_settlement_audit_events",
+  "referral_tree_rewards",
+  "referral_tree_path_contributions",
+  "transaction_referral_rewards",
+  "transaction_referral_route_participants",
+  "stockout_route_intents",
+  "stockout_route_chains",
+  "stockout_route_hops",
+  "stockout_route_legacy_hop_links",
+  "stockout_order_snapshots",
+  "stockout_order_snapshot_hops",
+  "stockout_fulfillment_evidence",
+  "association_pool_rewards",
+  "association_reserves",
+  "association_surplus_entries",
+  "association_tahawy_rewards",
+  "tahawy_aggregation_entries",
+  "tahawy_component_accruals",
+  "referral_budget_surplus_entries",
+  "fx_conversion_evidence",
+  "external_payment_liability_evidence",
+] as const;
+
+export type RetroactiveDescendantFamilyId = typeof RETROACTIVE_DESCENDANT_FAMILIES[number];
+
+export type DescendantFamilyRow = {
+  id: string;
+  allocationId: string;
+  cursor: string;
+};
+
+export type DescendantFamilyPage = {
+  pageNumber: number;
+  cursorBefore: string | null;
+  cursorAfter: string | null;
+  rows: DescendantFamilyRow[];
+};
+
+export type DescendantFamilyCoverage =
+  | {
+      familyId: RetroactiveDescendantFamilyId;
+      status: "queried";
+      snapshotId: string;
+      complete: boolean;
+      expectedRowCount: number;
+      scannedRowCount: number;
+      pageCount: number;
+      firstCursor: string | null;
+      lastCursor: string | null;
+      pages: readonly DescendantFamilyPage[];
+      unresolvedReasonCodes: readonly string[];
+      mismatchReasonCodes: readonly string[];
+    }
+  | {
+      familyId: RetroactiveDescendantFamilyId;
+      status: "not_integrated_or_not_verified";
+      reasonCode: string;
+    };
+
+export type DescendantCoverageReport = {
+  snapshotId: string;
+  coverageComplete: boolean;
+  evidenceReconciliable: boolean;
+  familyCount: number;
+  queriedFamilyCount: number;
+  unverifiedFamilyIds: RetroactiveDescendantFamilyId[];
+  unresolvedReasonCodes: string[];
+  mismatchReasonCodes: string[];
+  rowsByFamily: Partial<Record<RetroactiveDescendantFamilyId, number>>;
+  financialActionAuthorized: false;
+};
+
+export class DescendantCoverageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DescendantCoverageError";
+  }
+}
+
+function assertCount(value: number, label: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new DescendantCoverageError(`${label}_invalid`);
+  }
+}
+
+function validateQueriedFamily(
+  family: Extract<DescendantFamilyCoverage, { status: "queried" }>,
+  snapshotId: string,
+  allocationIds: ReadonlySet<string>,
+): string[] {
+  if (family.snapshotId !== snapshotId) {
+    throw new DescendantCoverageError("descendant_snapshot_mismatch");
+  }
+  if (!family.complete) throw new DescendantCoverageError("descendant_family_scan_incomplete");
+  assertCount(family.expectedRowCount, "descendant_expected_count");
+  assertCount(family.scannedRowCount, "descendant_scanned_count");
+  assertCount(family.pageCount, "descendant_page_count");
+  if (family.pageCount < 1 || family.pageCount !== family.pages.length) {
+    throw new DescendantCoverageError("descendant_page_count_mismatch");
+  }
+
+  const identities = new Set<string>();
+  const cursors = new Set<string>();
+  let previousCursor: string | null = null;
+  let scanned = 0;
+  for (let index = 0; index < family.pages.length; index += 1) {
+    const page = family.pages[index];
+    if (page.pageNumber !== index || page.cursorBefore !== previousCursor) {
+      throw new DescendantCoverageError("descendant_page_sequence_or_cursor_gap");
+    }
+    if (page.rows.length === 0 && (family.pages.length !== 1 || family.expectedRowCount !== 0)) {
+      throw new DescendantCoverageError("descendant_unexpected_empty_page");
+    }
+    let pageCursor = page.cursorBefore;
+    for (const row of page.rows) {
+      if (!row.id.trim() || !row.allocationId.trim() || !row.cursor.trim()) {
+        throw new DescendantCoverageError("descendant_row_identity_missing");
+      }
+      if (!allocationIds.has(row.allocationId)) {
+        throw new DescendantCoverageError("descendant_orphan_or_out_of_scope_allocation");
+      }
+      if (identities.has(row.id)) throw new DescendantCoverageError("descendant_duplicate_row_identity");
+      if (cursors.has(row.cursor)) throw new DescendantCoverageError("descendant_duplicate_cursor");
+      if (pageCursor !== null && row.cursor <= pageCursor) {
+        throw new DescendantCoverageError("descendant_non_monotonic_cursor");
+      }
+      identities.add(row.id);
+      cursors.add(row.cursor);
+      pageCursor = row.cursor;
+      scanned += 1;
+    }
+    const expectedAfter = page.rows.length ? page.rows[page.rows.length - 1].cursor : page.cursorBefore;
+    if (page.cursorAfter !== expectedAfter) {
+      throw new DescendantCoverageError("descendant_page_cursor_boundary_mismatch");
+    }
+    previousCursor = page.cursorAfter;
+  }
+
+  if (scanned !== family.scannedRowCount || scanned !== family.expectedRowCount) {
+    throw new DescendantCoverageError("descendant_population_count_incomplete");
+  }
+  const first = family.pages[0].rows[0]?.cursor ?? null;
+  const lastPage = family.pages[family.pages.length - 1];
+  const last = lastPage.rows[lastPage.rows.length - 1]?.cursor ?? null;
+  if (first !== family.firstCursor || last !== family.lastCursor) {
+    throw new DescendantCoverageError("descendant_scan_cursor_proof_mismatch");
+  }
+  return [...family.unresolvedReasonCodes];
+}
+
+/**
+ * Every declared family must appear exactly once. A family not integrated or
+ * not verified is explicit coverage, but prevents the report from claiming
+ * reconciliable evidence. Rows must remain within the scanned root population.
+ */
+export function validateRetroactiveDescendantCoverage(input: {
+  snapshotId: string;
+  allocationIds: readonly string[];
+  families: readonly DescendantFamilyCoverage[];
+}): DescendantCoverageReport {
+  if (!input.snapshotId.trim()) throw new DescendantCoverageError("descendant_snapshot_identity_missing");
+  const allocationIds = new Set(input.allocationIds);
+  if (allocationIds.size !== input.allocationIds.length || input.allocationIds.some((id) => !id.trim())) {
+    throw new DescendantCoverageError("root_allocation_identity_invalid_or_duplicate");
+  }
+  const expected = new Set<string>(RETROACTIVE_DESCENDANT_FAMILIES);
+  const seen = new Set<string>();
+  const unverifiedFamilyIds: RetroactiveDescendantFamilyId[] = [];
+  const unresolvedReasonCodes: string[] = [];
+  const mismatchReasonCodes: string[] = [];
+  const rowsByFamily: Partial<Record<RetroactiveDescendantFamilyId, number>> = {};
+  let queriedFamilyCount = 0;
+
+  for (const family of input.families) {
+    if (!expected.has(family.familyId) || seen.has(family.familyId)) {
+      throw new DescendantCoverageError("descendant_family_missing_unknown_or_duplicate");
+    }
+    seen.add(family.familyId);
+    if (family.status === "not_integrated_or_not_verified") {
+      if (!family.reasonCode.trim()) throw new DescendantCoverageError("descendant_unverified_reason_missing");
+      unverifiedFamilyIds.push(family.familyId);
+      unresolvedReasonCodes.push(`${family.familyId}:${family.reasonCode}`);
+      continue;
+    }
+    queriedFamilyCount += 1;
+    const familyUnresolved = validateQueriedFamily(family, input.snapshotId, allocationIds);
+    unresolvedReasonCodes.push(...familyUnresolved.map((reason) => `${family.familyId}:${reason}`));
+    mismatchReasonCodes.push(...family.mismatchReasonCodes.map((reason) => `${family.familyId}:${reason}`));
+    rowsByFamily[family.familyId] = family.scannedRowCount;
+  }
+
+  if (seen.size !== expected.size || [...expected].some((id) => !seen.has(id))) {
+    throw new DescendantCoverageError("descendant_family_inventory_incomplete");
+  }
+  return {
+    snapshotId: input.snapshotId,
+    coverageComplete: true,
+    evidenceReconciliable: unverifiedFamilyIds.length === 0
+      && unresolvedReasonCodes.length === 0
+      && mismatchReasonCodes.length === 0,
+    familyCount: expected.size,
+    queriedFamilyCount,
+    unverifiedFamilyIds,
+    unresolvedReasonCodes: [...new Set(unresolvedReasonCodes)].sort(),
+    mismatchReasonCodes: [...new Set(mismatchReasonCodes)].sort(),
+    rowsByFamily,
+    financialActionAuthorized: false,
+  };
+}
