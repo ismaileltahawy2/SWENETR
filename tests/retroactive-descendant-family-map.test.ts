@@ -11,7 +11,14 @@ test("every logical descendant family has exactly one reviewed mapping dispositi
     .toEqual([...RETROACTIVE_DESCENDANT_FAMILIES].sort());
 });
 
-test("shared physical ledgers are explicit projections with exact bucket filters", () => {
+test("shared physical ledgers are explicit non-overlapping projections", () => {
+  expect(getRetroactiveDescendantFamilyMapping("commission_reserves")).toEqual({
+    status: "verified_projection",
+    table: "commission_reserves",
+    migration: "migrations/0005_merchant_association_pool.sql",
+    allocationScope: "direct",
+    discriminator: { column: "bucket_key", oneOf: ["referral", "rounding"] },
+  });
   expect(getRetroactiveDescendantFamilyMapping("association_reserves")).toEqual({
     status: "verified_projection",
     table: "commission_reserves",
@@ -32,6 +39,13 @@ test("shared physical ledgers are explicit projections with exact bucket filters
     migration: "migrations/0063_budget_surplus_unearned_commission.sql",
     allocationScope: "direct",
     discriminator: { column: "bucket_key", equals: "referral" },
+  });
+  expect(getRetroactiveDescendantFamilyMapping("other_budget_surplus_entries")).toEqual({
+    status: "verified_projection",
+    table: "budget_surplus_entries",
+    migration: "migrations/0063_budget_surplus_unearned_commission.sql",
+    allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "other" },
   });
 });
 
