@@ -10,7 +10,7 @@ Status: repository schema review; no production scan, no SQL adapter execution, 
 - `verified_projection` means a logical family is a mutually exclusive filtered subset of a shared physical table.
 - `verified_view` means the source is a declared view, not a base ledger.
 - `not_verified` can mean either no physical table exists in the reviewed migration set or a physical table exists but its allocation lineage has not been established. The reason is explicit in the executable registry.
-- The 28 logical families are evidence categories, not 28 physical tables.
+- The 31 logical families are evidence categories, not 31 physical tables.
 
 ## Reviewed physical tables and views
 
