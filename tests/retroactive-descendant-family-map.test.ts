@@ -139,3 +139,12 @@ test("FX evidence is allocation-scoped through order references and rate snapsho
     cursor: ["allocation_id", "id"],
   });
 });
+
+
+test("every parent-joined family has an explicit allocation lineage path", () => {
+  for (const [familyId, mapping] of Object.entries(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
+    if (mapping.status === "not_verified" || mapping.allocationScope !== "parent_join_required") continue;
+    expect(mapping.lineagePath?.length, familyId).toBeGreaterThan(0);
+    expect(mapping.lineagePath?.every((step) => step.trim().length > 0), familyId).toBe(true);
+  }
+});
