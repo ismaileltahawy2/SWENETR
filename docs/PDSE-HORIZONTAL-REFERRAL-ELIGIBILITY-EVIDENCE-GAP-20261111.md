@@ -129,3 +129,20 @@ Safety boundaries:
 - This does not release entitlement slots on cancellation or reversal. The adopted no-restoration policy remains unchanged.
 - The retry is bounded and allocation-scoped; no production database behavior is claimed from repository tests alone.
 
+## Reward cancellation / refund / reversal source audit — 2026-11-11
+
+The source review at commit `ba83562ad3897fadbf9dbc6c2f5a2284c1ec0b67` distinguishes order cancellation from financial reward reversal:
+
+- `updateOrderStatus` permits cancellation only while an order is `pending` or `accepted`. Its atomic batch marks the order cancelled, marks a referral-code commission status cancelled where applicable, restores the reserved product quantity, and writes the cancellation event. This path does not update a referral reward row and cannot be treated as a post-settlement refund/reversal workflow.
+- Fulfillment is a separate transition. It creates the commission allocation and holds referral funds; `settleHeldReferralReserve` then writes held reward records and settlement/audit evidence. The settlement writer creates referral reward rows with status `held`; its commit path verifies the settlement header, reward rows, reserve conservation, and audit row. No reward cancellation, refund, chargeback, reversal, or entitlement-restoration operation was found in the reviewed commerce API or settlement writer.
+- Migration `0174_stockout_horizontal_entitlement_epoch_cap.sql` makes `stockout_horizontal_entitlements` append-only with UPDATE and DELETE rejection triggers. The reward-insert trigger creates the entitlement in the same database transaction as the qualifying horizontal reward. No trigger in this migration removes or decrements an entitlement when a reward changes state.
+- The source reviewed therefore supports the adopted rule that an entitlement is not restored by an ordinary order cancellation (which occurs before fulfillment) and that the entitlement ledger itself cannot be edited through normal UPDATE/DELETE statements. It does **not** prove that a post-fulfillment refund, chargeback, or financial reversal is implemented.
+
+### Required next implementation boundary
+
+1. Treat post-fulfillment refund, chargeback, dispute, and financial correction as distinct workflows; do not overload the pre-fulfillment order cancellation endpoint.
+2. If/when such workflows are authorized, append a separately identified compensating financial entry with source reward ID, original allocation/settlement, currency and minor-unit amount, full/partial reversal semantics, actor/provider evidence, idempotency key, and audit timestamp.
+3. Do not delete, update, or decrement `stockout_horizontal_entitlements`; a reversed financial reward continues to consume its entitlement slot until a genuine zero-to-positive restock starts a new epoch.
+4. Define reserve/payout interactions and provider evidence before implementing any reversal writer. No payout, reserve release, historical rewrite, or production mutation is authorized by this audit.
+
+**Verification status:** static source inspection only, no local test execution. This audit does not establish that every repository module or external payment integration lacks a reversal path; the reviewed API exposes no refund/chargeback endpoint, and the reviewed settlement writer contains no reward-reversal path. Financial reversal remains an explicit implementation gap, not a completed feature.
