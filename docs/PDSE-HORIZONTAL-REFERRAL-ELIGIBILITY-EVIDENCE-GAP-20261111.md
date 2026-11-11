@@ -253,3 +253,18 @@ Test commits: `ad796a0179b996190733d0d7346027f48939d2d6`, `c0db8cc539ac2b682266f
 **Verification:** CircleCI `ci/circleci: verify` reported success for the final test commit `bf59132`. No local test run is claimed.
 
 **Precise boundary:** this is a deterministic SQLite interleaving test at the real settlement batch boundary. It exercises real database cap triggers, atomic rollback, fresh attribution, one bounded retry, Budget Surplus fallback, reserve conservation, audit, and idempotent replay. It does not create two simultaneously executing D1/production database writers or prove provider-specific lock/busy behavior. Classify the implemented recovery as **SQLite cap-race interleaving verified; simultaneous production D1 contention remains unverified**.
+
+## Local D1 migration smoke coverage for restock and entitlement guards — 2026-11-11
+
+Extended `scripts/test-d1-local.sh` to verify the actual Wrangler local-D1 migration result for the horizontal entitlement lifecycle. The smoke test now checks:
+
+- Restock-event and horizontal-entitlement tables, required lineage/epoch columns, and both supporting indexes.
+- Restock event validation/application/immutability/no-delete triggers.
+- Route and legacy-route current-epoch admission triggers.
+- Entitlement exact-evidence/cap, immutable/no-delete, reward admission, automatic entitlement creation, and no-replacement triggers.
+- The final source-only beneficiary subset guard introduced by migration 0177.
+- Nullable `source_restock_epoch` columns on both route-hop and legacy-route records, preserving NULL as unknown historical provenance.
+
+CircleCI `ci/circleci: verify` succeeded for script commit `5356cd8ec9e1ebf15923b43a6fa6a819989592e4`. Because this job runs `bun run test:d1:local`, the new assertions ran against Wrangler's local D1 emulator after applying the full migration chain. This is stronger than the in-memory Bun SQLite migration fixture for migration-runner compatibility, but remains a schema/trigger smoke test—not a concurrent D1 writer test.
+
+**Status remains:** SQLite settlement cap-race interleaving and recovery verified; local D1 migration/guard presence verified; simultaneous Cloudflare D1 settlement contention, lock/busy behavior, and production behavior remain unverified. No remote database was configured or accessed.
