@@ -46,6 +46,24 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(result.status).toBe("clear_for_independent_review");
   });
 
+  test("malformed unrelated consumer entries do not contaminate the selected consumer", () => {
+    const result = resolve("DOC", [
+      registryEntry("DOC", "reviewed_none"),
+      { consumer_id: "FIN", review_state: "unknown", required_contracts: "invalid" },
+      registryEntry("FIN", "reviewed_none"),
+    ]);
+    expect(result.status).toBe("clear_for_independent_review");
+    expect(result.consumer_id).toBe("DOC");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("unrelated malformed contract evidence is ignored when no prerequisite references it", () => {
+    const result = resolve("DOC", [
+      registryEntry("DOC", "reviewed_none"),
+    ], [null, { contract_id: "UNRELATED", version: null, state: "unknown" }]);
+    expect(result.status).toBe("clear_for_independent_review");
+  });
+
   test("reviewed_none explicitly means no contract prerequisite", () => {
     const result = resolve("UX", [registryEntry("UX", "reviewed_none")]);
     expect(result.status).toBe("clear_for_independent_review");
