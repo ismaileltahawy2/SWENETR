@@ -197,8 +197,8 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     table: "exchange_rate_snapshots",
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
-    cursor: ["allocation_id", "id"],
-    lineagePath: ["commission_allocations.order_id → orders.id", "orders.id ← currency_conversions.reference_id where reference_type='order'", "currency_conversions.rate_snapshot_id → exchange_rate_snapshots.id"],
+    cursor: ["allocation_id", "conversion_id", "id"],
+    lineagePath: ["commission_allocations.order_id → orders.id", "orders.id ← currency_conversions.reference_id where reference_type='order'", "currency_conversions.id → conversion_id (joined-row identity)", "currency_conversions.rate_snapshot_id → exchange_rate_snapshots.id"],
   },
   fx_conversion_records: {
     status: "verified_table",
