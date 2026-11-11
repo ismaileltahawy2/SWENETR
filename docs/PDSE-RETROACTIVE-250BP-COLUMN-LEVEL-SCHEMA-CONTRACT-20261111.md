@@ -49,6 +49,18 @@ These families do not all carry their own allocation foreign key. Every query mu
 | `fx_conversion_records` | `currency_conversions` | allocation → order → conversion with reference_type='order' and reference_id=orders.id | `id` | Conversion id primary key; allocation order_id UNIQUE; order reference discriminator mandatory |
 | `fx_rate_snapshots` | `exchange_rate_snapshots` | allocation → order → conversion → rate snapshot | `allocation_id, conversion_id, id` | Conversion id and snapshot id are primary keys; conversion UNIQUE(purpose, reference_type, reference_id, rate_snapshot_id) allows separate purpose rows, so conversion_id must remain in the cursor |
 
+## Referral Budget Surplus reason-contract blocker
+
+A static cross-file review found a schema/settlement reason mismatch that blocks treating referral settlement as end-to-end verified:
+
+- `migrations/0063_budget_surplus_unearned_commission.sql` constrains `budget_surplus_entries.reason` to `no_referral_attribution`, `no_eligible_merchants`, `fractional_minor_unit_remainder`, and `unclaimed_commission_share`. Its bucket-consistency trigger permits only `no_referral_attribution` for the referral bucket.
+- `src/lib/commerce/referral-settlement-plan.ts` emits `referral_minor_unit_remainder` for a referral remainder.
+- `migrations/0122_referral_reserve_reclassification_ledger.sql` accepts `referral_minor_unit_remainder` in the settlement destination guard, but that value is rejected by the older table CHECK and referral bucket-consistency trigger.
+
+Therefore a nonzero referral minor-unit remainder cannot currently be inserted into `budget_surplus_entries` under the existing 0063 constraints, even though the settlement plan and 0122 guard expect it. The static test coverage does not establish that this path can commit in SQLite/D1. This is a release-blocking schema contract defect for that settlement case. Do not execute settlement or financial writes until resolved.
+
+Resolution requires a reviewed migration that safely rebuilds or otherwise revises the table constraints and bucket-consistency trigger while preserving existing rows, indexes, dependent triggers/views, and migration ordering. Do not solve this by relabeling the remainder as `no_referral_attribution`; that would falsify the accounting reason. Production migration state has not been inspected, so no migration has been applied.
+
 ## Explicitly unverified families
 
 The following three logical families remain blocked and must not be assigned guessed physical sources or query plans:
