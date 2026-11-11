@@ -231,7 +231,7 @@ test("rejects role evidence that is incomplete, duplicated, or inconsistent with
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     routeParticipants: [
-      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 2, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 4 },
+      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 2, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", sourceProductId: "origin-product", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 4 },
       { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", sourceProductId: "receiver-product-b", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 2 },
     ],
   }))).toThrow("attemptNo must be an integer from 1 through 3");
