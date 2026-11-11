@@ -209,6 +209,12 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     lineagePath: ["commission_allocations.order_id → orders.id", "orders.id ← currency_conversions.reference_id where reference_type='order'"],
     discriminator: { column: "reference_type", equals: "order" },
   },
+  gold_reference_price_snapshots: {
+    status: "not_verified", reason: "allocation_lineage_not_proven",
+  },
+  gold_reference_conversion_records: {
+    status: "not_verified", reason: "allocation_lineage_not_proven",
+  },
   external_payment_liability_evidence: {
     status: "not_verified", reason: "provider_evidence_not_integrated",
   },
