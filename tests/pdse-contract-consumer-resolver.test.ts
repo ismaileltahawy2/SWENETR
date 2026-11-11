@@ -95,6 +95,16 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(result.status).toBe("configuration_error");
   });
 
+  test("rejects malformed observed evidence for a required contract as configuration error", () => {
+    const entry = registryEntry("DB", "reviewed_requirements", [requirement()]);
+    expect(resolve("DB", [entry], [
+      { contract_id: "ORDER-PERSISTENCE", version: "not-semver", state: "frozen" },
+    ]).status).toBe("configuration_error");
+    expect(resolve("DB", [entry], [
+      { contract_id: "ORDER-PERSISTENCE", version: "1.0.0", state: "unknown" },
+    ]).status).toBe("configuration_error");
+  });
+
   test("version mismatch and deprecated or draft states remain blocked", () => {
     const entry = registryEntry("DB", "reviewed_requirements", [requirement()]);
     expect(resolve("DB", [entry], [observed("ORDER-PERSISTENCE", "2.0.0")]).status)
