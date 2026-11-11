@@ -186,3 +186,25 @@ The descendant-family inventory now explicitly includes:
 - exchange-rate snapshots/conversions only where they are direct evidence for a specific historical conversion—not as a substitute for source-time currency precision.
 
 The inventory still does not prove provider payment capture, external payouts, refunds, returns, disputes or chargebacks. Those remain separate unmapped liability/evidence families.
+
+
+## Runtime precision provenance check
+
+The checked-in `src/lib/commerce/currency-minor-units.ts` resolves ISO-style minor digits from the runtime's `Intl.supportedValuesOf('currency')` and `Intl.NumberFormat`. It fails closed when runtime metadata is unavailable or unsupported; it does not persist the ICU/Intl data release identity into a commission allocation.
+
+The migration inventory contains FX snapshot/conversion migrations (0018, 0021, 0022, 0023, 0052, 0073 and 0170), but no migration creating an immutable currency-definition release registry or attaching its release ID and minor-digit value to every allocation. Migration 0170 concerns FX timestamp precision only. Migration 0018's source/target minor-digit fields belong to individual FX conversion records and cannot be retroactively treated as the allocation's source-time currency definition.
+
+Accordingly, the analyzer's `currencyProvenance.status='verified'` must only be supplied when an authenticated immutable source-time release record is actually found and linked to the allocation. Runtime recomputation from current ICU data is insufficient. P0-A remains a hard fail-closed classification.
+
+## Snapshot-adapter contract requirements
+
+The repository now has enough table lineage to specify the read-only adapter's evidence boundary, but not enough to claim a production scan. The adapter design must require:
+- One database-consistent snapshot identity for allocation roots and all descendants, or a documented D1 read-consistency mechanism that proves equivalent stability.
+- An explicit coverage record for every selected allocation in every descendant family, including a zero-row result. An absent query result is not a zero-row proof.
+- Independent keyset cursors and expected/scanned counts for every table family; a root allocation cursor cannot prove completeness of child tables.
+- Every child row's own primary identity, allocation identity, parent identity and source timestamp, with duplicate and cross-allocation parent detection.
+- Left-join/anti-join integrity checks for all required descendants; never use inner joins as the sole population definition because they hide orphaned or missing children.
+- Recomputed reserve view parity, Association three-destination cap parity, Referral source-to-destination conservation, and exact path/route participant counts.
+- A distinction between source evidence present, source family not integrated, and source family queried with zero matching rows.
+
+Until these conditions can be demonstrated by an adapter and tests, the existing pure analyzer remains a calculation/classification component only. No production D1 access or financial mutation is authorized by this crosswalk.
