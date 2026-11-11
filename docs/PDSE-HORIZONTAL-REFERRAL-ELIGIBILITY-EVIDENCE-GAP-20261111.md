@@ -115,3 +115,17 @@ The project owner approved the conservative entitlement policy:
 This policy is a domain rule, not evidence that all refund/reversal accounting paths are already implemented. The repository must still be audited for reward reversal writers, idempotency, partial versus full reversals, and audit linkage. No new financial reversal writer or production financial mutation is authorized by this policy record.
 
 A further migration review found that migration 0141's older beneficiary-cohort trigger still required every original and receiving merchant to be listed as a beneficiary. That historical guard conflicted with the source-only rule and the newly capped beneficiary subset. Migration 0177 now replaces it with a unique-subset-of-source-merchants guard. Migration 0176 also tightens the database entitlement triggers so the route row's product/merchant/canonical/year/epoch identity must match the hop and the stored three-sale snapshot cannot exceed the persisted fulfilled-order count. CircleCI reported success for both migrations.
+
+## Concurrent entitlement-cap settlement handling (2026-11-11)
+
+The settlement writer now performs at most one attribution rebuild after a failed atomic batch, and only when a primary-session read confirms that no settlement header was committed for the allocation. The rebuilt attribution re-reads the append-only entitlement count and recalculates the beneficiary subset. A merchant whose third entitlement was committed by a competing allocation is therefore removed from the new allocation's beneficiary set; the existing plan sends the now-unattributed portion to the referral Budget Surplus destination while preserving the full route-participant evidence.
+
+Safety boundaries:
+
+- A successful exact read-back is treated as an idempotent replay; no second write is attempted.
+- If the batch outcome is ambiguous and the settlement header exists, no replan occurs.
+- If the primary read cannot establish whether a settlement header exists, the writer fails closed.
+- Only one rebuild/retry is allowed; repeated contention or another failed batch returns `settlement_unverified`.
+- This does not release entitlement slots on cancellation or reversal. The adopted no-restoration policy remains unchanged.
+- The retry is bounded and allocation-scoped; no production database behavior is claimed from repository tests alone.
+
