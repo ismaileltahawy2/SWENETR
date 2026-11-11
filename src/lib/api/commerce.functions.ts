@@ -218,6 +218,117 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId).run();
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
 });
+/**
+ * Explicit merchant replenishment is the only application path that starts a
+ * restock epoch. Order cancellation restores reserved stock through its own
+ * audited order transition and never writes this ledger.
+ */
+export const replenishMerchantProductStock = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    quantity: z.number().int().min(1).max(1000000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة مخزون." };
+    }
+
+    const db = requireDb().withSession("first-primary");
+    const existing = await db.prepare(
+      `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+       FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+    ).bind(data.idempotencyKey).first<{
+      id: string; product_id: string; merchant_id: string;
+      quantity_added: number; event_kind: string; restock_epoch: number;
+    }>();
+
+    if (existing) {
+      if (existing.product_id !== data.productId
+        || existing.merchant_id !== actor.id
+        || existing.quantity_added !== data.quantity) {
+        return { ok: false as const, message: "مفتاح العملية مستخدم لبيانات مختلفة؛ لم يتم تعديل المخزون." };
+      }
+      return {
+        ok: true as const,
+        repeated: true,
+        eventId: existing.id,
+        restockEpoch: existing.restock_epoch,
+        restockEpochStarted: existing.event_kind === "restock_epoch_started",
+      };
+    }
+
+    const eventId = uuid();
+    try {
+      const result = await db.prepare(
+        `INSERT INTO product_inventory_restock_events
+          (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+           previous_stock,quantity_added,resulting_stock,event_kind,
+           restock_epoch,idempotency_key)
+         SELECT ?,p.id,p.owner_id,?,p.canonical_product_id,
+                p.stock,?,p.stock+?,
+                CASE WHEN p.stock=0 THEN 'restock_epoch_started'
+                     ELSE 'inventory_replenished' END,
+                CASE WHEN p.stock=0 THEN
+                  COALESCE((SELECT MAX(prior.restock_epoch)
+                            FROM product_inventory_restock_events prior
+                            WHERE prior.product_id=p.id),0)+1
+                ELSE
+                  COALESCE((SELECT MAX(prior.restock_epoch)
+                            FROM product_inventory_restock_events prior
+                            WHERE prior.product_id=p.id),0)
+                END,?
+         FROM products p
+         WHERE p.id=? AND p.owner_id=?
+           AND p.status='active' AND p.deleted_at IS NULL
+           AND p.stock+?<=1000000`,
+      ).bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
+        data.productId,actor.id,data.quantity).run();
+
+      if (!result.meta.changes) {
+        return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
+      }
+    } catch {
+      const committed = await db.prepare(
+        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+      ).bind(data.idempotencyKey).first<{
+        id: string; product_id: string; merchant_id: string;
+        quantity_added: number; event_kind: string; restock_epoch: number;
+      }>();
+      if (committed && committed.product_id === data.productId
+        && committed.merchant_id === actor.id
+        && committed.quantity_added === data.quantity) {
+        return {
+          ok: true as const,
+          repeated: true,
+          eventId: committed.id,
+          restockEpoch: committed.restock_epoch,
+          restockEpochStarted: committed.event_kind === "restock_epoch_started",
+        };
+      }
+      return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
+    }
+
+    const saved = await db.prepare(
+      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+    ).bind(eventId,data.productId,actor.id).first<{
+      id: string; restock_epoch: number; event_kind: string;
+    }>();
+    if (!saved) {
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+    }
+    return {
+      ok: true as const,
+      repeated: false,
+      eventId: saved.id,
+      restockEpoch: saved.restock_epoch,
+      restockEpochStarted: saved.event_kind === "restock_epoch_started",
+    };
+  });
+
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
