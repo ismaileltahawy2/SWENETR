@@ -191,7 +191,7 @@ test("every direct family source exposes its allocation anchor in the reviewed D
       const declaration = `CREATE TABLE IF NOT EXISTS ${mapping.table} (`;
       const fallbackDeclaration = `CREATE TABLE ${mapping.table} (`;
       const start = Math.max(sql.indexOf(declaration), sql.indexOf(fallbackDeclaration));
-      const end = start < 0 ? -1 : sql.indexOf("\\n);", start);
+      const end = start < 0 ? -1 : sql.indexOf(String.fromCharCode(10) + ");", start);
       const tableSql = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
       expect(tableSql, familyId).toContain("allocation_id TEXT");
     }
