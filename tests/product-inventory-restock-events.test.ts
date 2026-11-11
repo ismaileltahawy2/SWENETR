@@ -180,3 +180,58 @@ test("competing replenishments based on the same stale stock snapshot cannot bot
     expect(db.query("SELECT id FROM product_inventory_restock_events WHERE id='event-loser'").get()).toBeNull();
   } finally { db.close(); }
 });
+
+
+test("duplicate cancellation cannot restore the same reserved quantity twice", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    db.query("UPDATE products SET stock=stock-3 WHERE id='product-a' AND stock>=3").run();
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+       unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+       canonical_product_id,idempotency_key)
+      VALUES ('order-once','product-a','merchant-a','Customer','000','Address',3,
+       100,300,300,'EGP','pending','not_applicable','canonical-a','order-once-key')`).run();
+
+    const cancelOnce = () => {
+      db.query("UPDATE orders SET status='cancelled' WHERE id='order-once' AND status IN ('pending','accepted')").run();
+      const changed = db.query("SELECT changes() AS count").get() as {count:number};
+      if (changed.count === 1) {
+        db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id='order-once') WHERE id='product-a'").run();
+      }
+      return changed.count;
+    };
+    expect(cancelOnce()).toBe(1);
+    expect(cancelOnce()).toBe(0);
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-once' AND event_type='cancelled'").get())
+      .toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
+      .toEqual({count:1,epoch:1});
+  } finally { db.close(); }
+});
+
+test("two reservations cannot both consume the same last stock unit", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:1,epoch:1,kind:"restock_epoch_started"});
+    const reserve = (orderId:string) => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id='product-a' AND status='active' AND deleted_at IS NULL AND stock>=1").run();
+      const changed = db.query("SELECT changes() AS count").get() as {count:number};
+      if (changed.count !== 1) return false;
+      db.query(`INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+         unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+         canonical_product_id,idempotency_key)
+        VALUES (?,'product-a','merchant-a','Customer','000','Address',1,
+         100,100,100,'EGP','pending','not_applicable','canonical-a',?)`).run(orderId,orderId+"-key");
+      return true;
+    };
+    expect(reserve("order-winner")).toBe(true);
+    expect(reserve("order-loser")).toBe(false);
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE product_id='product-a' AND status='pending'").get()).toEqual({count:1});
+    expect(db.query("SELECT MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE product_id='product-a'").get()).toEqual({epoch:1});
+  } finally { db.close(); }
+});
