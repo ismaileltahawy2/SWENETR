@@ -1,0 +1,63 @@
+import { expect, test } from "bun:test";
+import {
+  RETROACTIVE_DESCENDANT_FAMILY_MAP,
+  getRetroactiveDescendantFamilyMapping,
+  listUnverifiedRetroactiveDescendantFamilies,
+} from "../src/lib/commerce/retroactive-descendant-family-map";
+import { RETROACTIVE_DESCENDANT_FAMILIES } from "../src/lib/commerce/retroactive-descendant-coverage";
+
+test("every logical descendant family has exactly one reviewed mapping disposition", () => {
+  expect(Object.keys(RETROACTIVE_DESCENDANT_FAMILY_MAP).sort())
+    .toEqual([...RETROACTIVE_DESCENDANT_FAMILIES].sort());
+});
+
+test("shared physical ledgers are explicit projections with exact bucket filters", () => {
+  expect(getRetroactiveDescendantFamilyMapping("association_reserves")).toEqual({
+    status: "verified_projection",
+    table: "commission_reserves",
+    migration: "migrations/0005_merchant_association_pool.sql",
+    allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "association" },
+  });
+  expect(getRetroactiveDescendantFamilyMapping("association_surplus_entries")).toEqual({
+    status: "verified_projection",
+    table: "budget_surplus_entries",
+    migration: "migrations/0063_budget_surplus_unearned_commission.sql",
+    allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "association" },
+  });
+  expect(getRetroactiveDescendantFamilyMapping("referral_budget_surplus_entries")).toEqual({
+    status: "verified_projection",
+    table: "budget_surplus_entries",
+    migration: "migrations/0063_budget_surplus_unearned_commission.sql",
+    allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "referral" },
+  });
+});
+
+test("unverified provider and semantic aliases remain blockers rather than guessed tables", () => {
+  expect(listUnverifiedRetroactiveDescendantFamilies()).toEqual([
+    "stockout_route_intents",
+    "fx_conversion_evidence",
+    "external_payment_liability_evidence",
+  ]);
+  expect(getRetroactiveDescendantFamilyMapping("stockout_route_intents").status).toBe("not_verified");
+  expect(getRetroactiveDescendantFamilyMapping("fx_conversion_evidence").status).toBe("not_verified");
+  expect(getRetroactiveDescendantFamilyMapping("external_payment_liability_evidence").status).toBe("not_verified");
+});
+
+test("verified physical mappings retain exact migration provenance", () => {
+  const route = getRetroactiveDescendantFamilyMapping("stockout_order_snapshots");
+  expect(route).toMatchObject({
+    status: "verified_table",
+    table: "stockout_route_order_snapshots",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql",
+    allocationScope: "parent_join_required",
+  });
+  const association = getRetroactiveDescendantFamilyMapping("association_tahawy_rewards");
+  expect(association).toMatchObject({
+    status: "verified_table",
+    table: "association_reward_tahawy",
+    migration: "migrations/0069_association_reward_tahawy_ledger.sql",
+  });
+});
