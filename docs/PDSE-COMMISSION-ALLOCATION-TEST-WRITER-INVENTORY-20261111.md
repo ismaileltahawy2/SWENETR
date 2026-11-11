@@ -45,3 +45,30 @@ The following files contain direct allocation inserts that must be classified be
 - Converted fixtures, new guard tests, local test results or exact-head CI results.
 
 **Disposition:** do not add the strict insert migration until the remaining writer inventory and fixture conversion are complete. Do not mark 1% creation paths closed.
+
+
+## Execution delta — 2026-11-11
+
+The status above is the original read-only inventory checkpoint. The following implementation work happened after that checkpoint and supersedes its "no fixture changed" statement for the paths listed here:
+
+### Current-policy fixtures refactored
+
+- `tests/commission-reserve-terminal-states.test.ts`: baseline and Association eligibility allocations now carry explicit 250bp rate/version and v2 split/component metadata. Commits `312f466989252581021b5db039bcc65140774014` and `4c3f345929002bb33e7823a5e9f5dc89170a3055`; both exact-commit CI checks success.
+- `tests/association-tahawy-pool-guard.test.ts`: main sale and completed-sale helper allocations now use a 2.5% gross basis and explicit 50/20/20/10 component metadata. Commit `3fb19bcc99efae17808c9f061ed8e612d78e17ca`; exact-commit CI success.
+- `tests/referral-settlement-writer-sqlite.test.ts`: settlement fixture gross reduced to 40,000 with 1,000 fee (2.5%), retaining dependent reserve amounts while explicitly recording v2 rate/split metadata. Commit `dd1d5f3fcf924f0820861b0f197e5a7631cb5fa4`; exact-commit CI success.
+- `tests/referral-reserve-reclassification-migration.test.ts`: four current fixtures now use gross 40,000 / fee 1,000 and explicit 250bp metadata; the explicit `legacy-v1` fixture is preserved. Commit `bd2fe81931dc491f34c13e68a592956d0c482755`; exact-commit CI success.
+- `tests/stockout-referral-routes-migration.test.ts`: seven mixed-version current fixtures now use a 2.5% basis and explicit v2 split metadata; two existing 250bp helper fixtures now declare the full split components. The route-history `allocation-intent-replace` fixture remains unchanged. Commits `f5bbc41f38709c4474416a4368a8df0dfc2bd736`, `707f712259acd6bd1377a31a09b2670b303b03b2`, and `a567cefccea4fb5cf59dc436708ba707aae8c4ee`; exact-commit CI success.
+
+### Historical compatibility boundaries added
+
+- `tests/commission-basis-invariants.test.ts` excludes the future 0171 strict admission migration so its 1%/50-40-10 historical invariants remain pre-admission. Commit `a8145d642cdc6dd20de4f8a9153db80631dafa13`; exact-commit CI success.
+- `tests/referral-settlement-attribution-sqlite.test.ts` excludes the future 0171 migration so its historical v1 attribution branch remains a pre-admission fixture; the v2 branch remains current. Commit `2fb583d7c4327e2e66537312b311437f9f6c7b9a`; exact-commit CI success.
+- `tests/transaction-referral-target-migration.test.ts` excludes future 0171 and labels the preserved historical 1% allocation/reward split as v1. Commit `5e233bc583e9b20facdf3a4b82bd99b4f704e105`; exact-commit CI success.
+
+### Current status and limitations
+
+- The above changes are test-only and preserve financial-history fixtures; no production financial rows or balances changed.
+- This is not yet an exhaustive repository-wide allocation-writer inventory. Direct SQL, helper-mediated writes, seed scripts, dynamic SQL, migration fixtures and Worker/D1-specific writers still require a final scan.
+- Strict migration `0171_commission_allocation_current_policy_admission.sql` has not been created.
+- No local Bun or real Worker/D1 test execution is claimed.
+- The audit follow-up document `docs/PDSE-STRICT-COMMISSION-WRITER-AUDIT-FOLLOWUP-20261111.md` is the current consolidated execution record.
