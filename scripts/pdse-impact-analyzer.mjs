@@ -80,11 +80,11 @@ const JOURNEY_REVIEW_CHECKS = SURFACE_CONTRACT.journey_review_checks;
 // These sets state where the current contract requires an explicit mapping.
 // Domains outside these sets are intentionally not treated as UI/UX gaps.
 const SURFACE_MAPPING_REQUIRED_DOMAINS = new Set([
-  "finance", "commerce_backend", "data_schema", "api_contracts",
+  "architecture", "finance", "commerce_backend", "data_schema", "api_contracts",
   "design_system", "ui", "security",
 ]);
 const JOURNEY_MAPPING_REQUIRED_DOMAINS = new Set([
-  "finance", "commerce_backend", "data_schema", "api_contracts",
+  "architecture", "finance", "commerce_backend", "data_schema", "api_contracts",
   "ux_journeys", "security",
 ]);
 
