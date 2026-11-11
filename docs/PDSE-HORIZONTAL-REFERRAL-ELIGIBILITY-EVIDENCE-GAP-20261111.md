@@ -60,3 +60,25 @@ A branch-level source scan of `src/lib/api/commerce.functions.ts` found these vi
 No dedicated merchant restock/inventory-adjustment operation or append-only stock movement/restock event ledger was found in the reviewed source and migration tree. Cancellation restoration must not be counted as a restock: it returns stock reserved by an order and does not represent new inventory. Initial product stock is a creation snapshot, not a subsequent restock event.
 
 Therefore the per-merchant entitlement reset cannot currently be derived safely from the observed product stock field or from existing stock writes. A future implementation needs an explicit authenticated inventory-replenishment operation that writes a durable event with product ID, merchant ID, canonical product identity snapshot, prior/new stock, positive replenishment quantity, idempotency key, actor, and timestamp in the same atomic transaction as the stock increase. Order cancellation/restoration must have a distinct event type and must not advance the restock epoch. This design remains unimplemented pending the restock epoch policy and complete inventory write-path inventory.
+
+## Restock event implementation — committed and CI verified
+
+A first infrastructure slice is now implemented:
+
+- Migration `0172_product_inventory_restock_events.sql` creates an append-only inventory replenishment ledger.
+- Each event captures product/merchant/actor, canonical identity snapshot, previous stock, added quantity, resulting stock, idempotency key, event kind, and restock epoch.
+- A database trigger validates product ownership, actor identity, exact previous stock, canonical identity snapshot, allowed stock bounds, and the next epoch. A second trigger applies the resulting stock update atomically with event insertion.
+- A zero-to-positive transition starts the next epoch. Additional replenishment while stock is already positive remains in the same epoch.
+- Update/delete are blocked. Order-cancellation stock restoration does not write to this ledger and therefore cannot reset an entitlement epoch.
+- New server operation `replenishMerchantProductStock` is merchant-authenticated, product-owner scoped, idempotent, and returns the epoch plus whether a new epoch began.
+
+Regression tests cover first restock, subsequent positive-stock replenishment, a later zero-to-positive epoch, forged previous stock, skipped epochs, incorrect event classification, and append-only enforcement.
+
+Commits:
+- Migration: `e98e85d`
+- Tests: `7a48285`
+- API: `5fcaad0`
+
+**Verification:** CircleCI `ci/circleci: verify` reported success for each of the migration, test, and API commits. This verifies repository CI, not production deployment or production database state.
+
+**Remaining work:** bind each stockout hop to the epoch observed at route creation, then enforce the maximum of three committed horizontal entitlements per merchant + canonical product + restock epoch at the settlement boundary. The new restock ledger is infrastructure only; it does not yet enforce the three-entitlement cap, and existing historical routes have no inferred epoch.
