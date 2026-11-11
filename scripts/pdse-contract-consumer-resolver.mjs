@@ -1,6 +1,6 @@
 const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirements"]);
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
-const SEMVER = /^\d+\.\d+\.\d+$/;
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function isReviewTimestamp(value) {
   const match = typeof value === "string"
