@@ -10,7 +10,7 @@ type VerifiedTableMapping = {
   table: string;
   migration: string;
   allocationScope: "direct" | "parent_join_required";
-  discriminator?: { column: string; equals: string };
+  discriminator?: { column: string; equals?: string; notEquals?: string; oneOf?: readonly string[] };
 };
 
 type VerifiedProjectionMapping = {
@@ -18,7 +18,7 @@ type VerifiedProjectionMapping = {
   table: string;
   migration: string;
   allocationScope: "direct" | "parent_join_required";
-  discriminator: { column: string; equals: string };
+  discriminator: { column: string; equals?: string; notEquals?: string; oneOf?: readonly string[] };
 };
 
 type UnverifiedMapping = {
@@ -35,8 +35,9 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
   Record<RetroactiveDescendantFamilyId, RetroactiveDescendantFamilyMapping>
 > = {
   commission_reserves: {
-    status: "verified_table", table: "commission_reserves",
+    status: "verified_projection", table: "commission_reserves",
     migration: "migrations/0005_merchant_association_pool.sql", allocationScope: "direct",
+    discriminator: { column: "bucket_key", oneOf: ["referral", "rounding"] },
   },
   commission_reserve_reclassifications: {
     status: "verified_table", table: "commission_reserve_reclassifications",
@@ -123,6 +124,11 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     status: "verified_projection", table: "budget_surplus_entries",
     migration: "migrations/0063_budget_surplus_unearned_commission.sql", allocationScope: "direct",
     discriminator: { column: "bucket_key", equals: "referral" },
+  },
+  other_budget_surplus_entries: {
+    status: "verified_projection", table: "budget_surplus_entries",
+    migration: "migrations/0063_budget_surplus_unearned_commission.sql", allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "other" },
   },
   fx_conversion_evidence: {
     status: "not_verified", reason: "no_physical_table_in_reviewed_migrations",
