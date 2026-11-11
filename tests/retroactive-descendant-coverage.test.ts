@@ -52,6 +52,8 @@ test("requires explicit zero-row proof for every descendant family", () => {
   expect(result.coverageComplete).toBe(true);
   expect(result.evidenceReconciliable).toBe(false);
   expect(result.unverifiedFamilyIds).toEqual([
+    "fx_rate_snapshots",
+    "fx_conversion_records",
     "external_payment_liability_evidence",
   ]);
   expect(result.familyCount).toBe(RETROACTIVE_DESCENDANT_FAMILIES.length);
