@@ -13,6 +13,12 @@
 5. The current 2.5% commission is calculated later in `updateOrderStatus` when an accepted order is fulfilled. The resulting commission allocation and component ledgers are created in the fulfillment path; this is not a checkout-time buyer charge or payment collection.
 6. The public order form correctly states that the request is unpaid and no online payment is collected in this version. Its new disclosure says the buyer bears the 2.5% fee after sale completion and that it will be a separately disclosed line item when payment is enabled.
 
+## Retroactive 2.5% policy boundary — 2026-11-11
+
+The owner-approved 2.5% policy now targets eligible historical transactions as well as new transactions. This does not mean a historical buyer was charged the commission or that a buyer receivable can be created after the original unpaid request flow. The original order and allocation facts remain immutable.
+
+Historical target differences must first be calculated through the read-only contract in `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md`. Funding/liability treatment, historical payer responsibility, eligibility and any eventual append-only adjustment require separate evidence and explicit approval. No buyer, merchant, referrer, Association participant, wallet or reserve may be debited/credited from this audit. A commission allocation is not proof of payment capture or cash receipt.
+
 ## Boundary and gap
 
 The current implementation preserves the approved separation between merchant price and commission, but it does **not** yet implement a customer-facing charge or payment flow. In particular, no numeric commission amount or final buyer payable total is presented or collected at order placement. The existing `total_minor` must not be reinterpreted as including commission: it remains the merchant-listed gross order amount and the basis for the later commission allocation.
