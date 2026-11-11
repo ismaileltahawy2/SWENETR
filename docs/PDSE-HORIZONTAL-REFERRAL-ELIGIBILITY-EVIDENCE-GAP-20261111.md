@@ -181,3 +181,16 @@ The migration-family test now extracts the entitlement-cap trigger body and asse
 Commit: 81d017ca7ac9277b51c0fad25b7248da6249be31.
 
 **Verification:** CircleCI ci/circleci: verify reported success. This is a static migration-contract regression guard, not a substitute for the still-required runtime two-allocation race test. The status remains: **bounded retry logic present; real cross-allocation contention behavior unproven**.
+
+## Dual database guard for cross-allocation cap — 2026-11-11
+
+The migration regression test now inspects both enforcement points in migration 0174:
+
+- The entitlement-table BEFORE INSERT trigger counts existing rows by beneficiary merchant + canonical product + restock epoch and does not scope the count to the incoming allocation.
+- The transaction-reward BEFORE INSERT admission trigger applies the same cross-allocation count before the AFTER INSERT trigger appends the entitlement ledger row; its count also has no incoming-allocation restriction.
+
+This protects against a future change that accidentally makes either the final ledger cap or the earlier reward-admission guard allocation-local.
+
+Test commit: bfaec4b0b6c6a0b128ea6cf3018c6099d8f428f1.
+
+**Verification:** CircleCI ci/circleci: verify reported success. The guard is static migration-contract coverage; it does not simulate two concurrent writers. The true two-allocation race acceptance test remains open, and the status remains: **bounded retry logic present; real cross-allocation contention behavior unproven**.
