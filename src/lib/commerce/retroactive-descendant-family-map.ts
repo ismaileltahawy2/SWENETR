@@ -33,7 +33,7 @@ type VerifiedViewMapping = {
 
 type UnverifiedMapping = {
   status: "not_verified";
-  reason: "no_physical_table_in_reviewed_migrations" | "semantic_equivalence_not_proven" | "provider_evidence_not_integrated";
+  reason: "no_physical_table_in_reviewed_migrations" | "semantic_equivalence_not_proven" | "provider_evidence_not_integrated" | "allocation_lineage_not_proven";
 };
 
 export type RetroactiveDescendantFamilyMapping =
@@ -178,18 +178,12 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     discriminator: { column: "bucket_key", equals: "other" },
   },
   fx_rate_snapshots: {
-    status: "verified_table",
-    table: "exchange_rate_snapshots",
-    migration: "migrations/0018_currency_conversion_snapshots.sql",
-    allocationScope: "parent_join_required",
-    cursor: ["id"],
+    status: "not_verified",
+    reason: "allocation_lineage_not_proven",
   },
   fx_conversion_records: {
-    status: "verified_table",
-    table: "currency_conversions",
-    migration: "migrations/0018_currency_conversion_snapshots.sql",
-    allocationScope: "parent_join_required",
-    cursor: ["id"],
+    status: "not_verified",
+    reason: "allocation_lineage_not_proven",
   },
   external_payment_liability_evidence: {
     status: "not_verified", reason: "provider_evidence_not_integrated",
