@@ -1,7 +1,6 @@
-const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirements"]);
 import { isSemanticVersion } from "./pdse-semver.mjs";
+const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirements"]);
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
-
 
 function isReviewTimestamp(value) {
   const match = typeof value === "string"
