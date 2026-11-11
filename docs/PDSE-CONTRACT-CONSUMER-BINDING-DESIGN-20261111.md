@@ -29,42 +29,54 @@ Introduce a versioned registry, tentatively `schemas/pdse-contract-consumer-map.
 {
   "registry_id": "PDSE-CONTRACT-CONSUMER-MAP",
   "version": "1.0.0",
-  "requirements": [
+  "consumers": [
     {
-      "contract_id": "ORDER-PERSISTENCE-CONTRACT",
-      "accepted_versions": ["1.0.0"],
-      "consumers": ["DB", "BE"]
+      "consumer_id": "DB",
+      "required_contracts": [
+        { "contract_id": "ORDER-PERSISTENCE-CONTRACT", "accepted_versions": ["1.0.0"] }
+      ]
     },
     {
-      "contract_id": "ORDER-API-CONTRACT",
-      "accepted_versions": ["1.0.0"],
-      "consumers": ["API", "BE", "UI"]
+      "consumer_id": "BE",
+      "required_contracts": [
+        { "contract_id": "ORDER-PERSISTENCE-CONTRACT", "accepted_versions": ["1.0.0"] },
+        { "contract_id": "ORDER-API-CONTRACT", "accepted_versions": ["1.0.0"] }
+      ]
     },
     {
-      "contract_id": "PDSE-UI-SURFACE-CONTRACT",
-      "accepted_versions": ["1.1.0"],
-      "consumers": ["UI", "UX"]
-    }
+      "consumer_id": "UI",
+      "required_contracts": [
+        { "contract_id": "ORDER-API-CONTRACT", "accepted_versions": ["1.0.0"] },
+        { "contract_id": "PDSE-UI-SURFACE-CONTRACT", "accepted_versions": ["1.1.0"] }
+      ]
+    },
+    {
+      "consumer_id": "UX",
+      "required_contracts": [
+        { "contract_id": "PDSE-UI-SURFACE-CONTRACT", "accepted_versions": ["1.1.0"] }
+      ]
+    },
+    { "consumer_id": "DOC", "required_contracts": [] }
   ]
 }
 ```
 
 The entries above are illustrative only. They are not asserted as the project's approved contract inventory. The actual IDs, versions, and consumer sets must be derived from repository contracts and reviewed before activation.
 
-The registry, rather than the mere presence of any manifest contract, defines which contracts are prerequisites for each consumer. Manifest contract records continue to provide the state/version evidence for the current change. The UI surface contract should be represented through the same registry path instead of a separate hard-coded gate once parity tests are in place.
+The registry is consumer-oriented and must enumerate every supported workstream exactly once, including consumers with an intentionally empty `required_contracts` array. An absent consumer entry is a registry configuration error; an empty array is an explicit declaration that no contract prerequisite applies. Manifest contract records continue to provide the state/version evidence for the current change. The UI surface contract should be represented through the same registry path instead of a separate hard-coded gate once parity tests are in place.
 
 ## 4. Evaluation algorithm
 
 For each impacted workstream:
 
-1. Resolve the registry entries whose `consumers` contain that workstream ID.
+1. Resolve the exact registry consumer entry by `consumer_id`.
 2. For every resolved entry, find the matching manifest contract by exact `contract_id`.
 3. Require exactly one matching record, a state of `frozen`, and a version in `accepted_versions`.
 4. If the contract is absent, duplicated, non-frozen, or version-incompatible, mark only that consumer as `blocked_until_contract_freeze` and emit a structured diagnostic containing the contract ID, expected versions, observed state/version, and consumer ID.
-5. If the registry has no entry for a consumer, treat that as an explicit no-prerequisite only when the registry declares the consumer as intentionally having no contract prerequisites. An unregistered consumer is a configuration error and is blocked locally.
+5. An explicit consumer entry with an empty `required_contracts` array has no contract prerequisite. A missing consumer entry is a configuration error and is blocked locally.
 6. Aggregate gate status is derived from the per-consumer results. It is diagnostic only and must never be used to re-block unrelated consumers.
 
-The required contract set is not inferred from the contracts supplied in the manifest. That is the key safeguard against a frozen unrelated contract falsely satisfying a missing prerequisite.
+The required contract set is read only from the exact consumer entry in the registry, never inferred from the contracts supplied in the manifest. This is the key safeguard against a frozen unrelated contract falsely satisfying a missing prerequisite.
 
 ## 5. Work-package propagation
 
