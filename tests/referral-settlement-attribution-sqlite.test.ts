@@ -652,6 +652,81 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       },
     ]);
 
+    // Two independent allocations now consume the remaining merchant-a
+    // entitlements for this same canonical product and restock epoch. Their
+    // route evidence reuses the immutable chain/hops but has distinct orders,
+    // snapshots, allocations and fulfillment-evidence identities.
+    for (const suffix of ["2", "3"]) {
+      const orderId = `order-competing-${suffix}`;
+      const allocationId = `allocation-competing-${suffix}`;
+      const snapshotId = `snapshot-competing-${suffix}`;
+      const fulfillmentId = `fulfillment-competing-${suffix}`;
+      insertOrder(db, {
+        id: orderId,
+        productId: "receiver-product-c",
+        merchantId: "merchant-c",
+      });
+      fulfillOrder(db, orderId);
+      insertAllocation(db, {
+        id: allocationId,
+        orderId,
+        ruleVersion: "commission-split-v2-50-20-20-10",
+      });
+      db.query(`
+        INSERT INTO stockout_route_order_snapshots
+          (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+           root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+        VALUES (?,?,'chain-a-b-c','hop-b-c',2,'origin-product','merchant-a',
+                'canonical-1','2025',?)
+      `).run(snapshotId, orderId, `snapshot-key-${suffix}`);
+      db.query(`
+        INSERT INTO stockout_route_order_snapshot_hops
+          (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+        VALUES (?,1,?,'chain-a-b-c','hop-a-b'),
+              (?,2,?,'chain-a-b-c','hop-b-c')
+      `).run(orderId, snapshotId, orderId, snapshotId);
+      db.query(`
+        INSERT INTO stockout_route_order_fulfillment_evidence
+          (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+        VALUES (?,?,?,?,'chain-a-b-c','hop-b-c',2)
+      `).run(fulfillmentId, snapshotId, orderId, allocationId);
+      db.query(`
+        INSERT INTO transaction_referral_rewards
+          (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+           amount_minor,currency,rule_version,eligibility_snapshot,status)
+        VALUES (?,?,?,'merchant-a','merchant-b',1,'EGP',
+                'commission-split-v2-50-20-20-10',?,'held')
+      `).run(
+        `reward-competing-${suffix}`,
+        allocationId,
+        orderId,
+        JSON.stringify({ horizontalEntitlementRequired: true }),
+      );
+    }
+
+    expect(db.query(
+      `SELECT allocation_id,beneficiary_merchant_id,canonical_product_id,restock_epoch
+       FROM stockout_horizontal_entitlements
+       WHERE beneficiary_merchant_id='merchant-a'
+       ORDER BY allocation_id`,
+    ).all()).toHaveLength(3);
+
+    const afterCrossAllocationEntitlements = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-a-b-c",
+    );
+    expect(afterCrossAllocationEntitlements).toMatchObject({
+      ok: true,
+      eligibleMerchantIds: ["merchant-b"],
+      routeIds: ["hop-a-b", "hop-b-c"],
+      hasTransactionAttribution: true,
+    });
+    if (afterCrossAllocationEntitlements.ok) {
+      const cappedSnapshot = buildReferralSettlementAttributionSnapshot(afterCrossAllocationEntitlements);
+      expect(cappedSnapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-b"]);
+      expect(cappedSnapshot.transactionReferral.routeParticipants).toHaveLength(2);
+    }
+
     const insertRouteRole = db.query(
       `INSERT INTO transaction_referral_reward_route_participants
         (id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
