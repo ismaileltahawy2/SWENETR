@@ -107,3 +107,8 @@ The dedicated suite was then strengthened to verify SQL/BigInt half-unit roundin
 The broad `schema.test.ts` and legacy 1% lifecycle suites intentionally exclude 0171 from their generic fixture setup; the dedicated admission test is the direct migration test. Historical migration/backfill fixtures continue to seed before their migration tails rather than being rewritten as current transactions.
 
 **Updated disposition:** migration implemented; initial acceptance CI green; enhanced rounding/pre-0151 upgrade cases awaiting exact-head CI. A separately observed hosted Worker/D1 migration execution remains outstanding.
+
+
+## CI refresh — 2026-11-11
+
+The additional half-unit rounding test commit `c6916159...` and the stronger pre-0151 historical-upgrade preservation test commit `3dba1155...` both report `ci/circleci: verify = success`. The current branch head is a later documentation-only commit and was pending at the time of this read. The code/test commits are green on their exact SHAs.
