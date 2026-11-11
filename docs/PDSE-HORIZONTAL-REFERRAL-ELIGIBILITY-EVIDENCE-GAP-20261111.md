@@ -34,3 +34,17 @@ Before implementing that counter, the durable definition of a restock epoch must
 - No reserve release, reward payout, production scan, or production migration is authorized.
 - Existing `financialActionAuthorized:false` and settlement gating remain in force.
 - This document records a source-level finding and acceptance contract; it does not claim implementation or runtime verification.
+
+## Implementation update — source changes committed, CI pending
+
+On 2026-11-11, the attribution resolver was changed to require each snapshot hop to join through `stockout_route_legacy_hop_links` to its exact `stockout_referral_routes` record. The join now checks source/receiver product and merchant identities, canonical product identity, manufacturing year, verified identity flag, zero source stock at route time, completed route notification state, a minimum of three confirmed fulfilled sales, and that the stored sales count does not exceed the live persisted count of fulfilled orders for that source merchant and canonical product.
+
+The resolver also validates the sequential product/merchant continuity from root source through each receiver to the terminal order product/merchant. Missing links or ineligible rows cannot silently become an empty beneficiary cohort: the participant count must still equal the snapshot hop count, otherwise attribution fails closed. Invalid identities/continuity also fail closed.
+
+Regression coverage was added for below-threshold sales, inflated persisted counts, mismatched product identity, missing link evidence, and broken adjacent-hop continuity. The settlement writer calls this resolver before constructing or writing the settlement batch; an attribution failure therefore prevents expected settlement construction.
+
+Commits: `2d1de39`, `833f7e1`, `d2f57cf`, `f5708c2`, `8a5b5b3`, `a57df09`.
+
+**Verification status:** CircleCI for the latest commit `a57df09` was pending at the time of this update. No local test run is claimed. The implementation remains unverified until CI completes successfully.
+
+The separate per-merchant three-entitlement/restock-epoch policy remains open and unimplemented. It requires a trusted inventory restock event and a concurrency-safe entitlement ledger; chain hop count must not be substituted for that rule.
