@@ -101,3 +101,12 @@ The previously proposed strict gate has been implemented:
 - Exact-commit CI status for `17c8a65...`: `ci/circleci: verify = success`.
 
 **Disposition:** the strict 0171 admission migration is implemented in this branch and its dedicated exact-commit CI check is green. Local Bun and a separately observed hosted Worker/D1 migration run were not performed. No production financial records or balances were changed.
+
+
+## Final test status refresh — 2026-11-11
+
+- Strict migration implementation: commit `4cc19a723af01ebb85a7894ec21619d3bb6dc2bf`.
+- Dedicated test suite with rounding-boundary coverage: commit `c6916159b7ce74089467da177061c3253b94d63e`, exact-commit CI success.
+- Dedicated test suite with pre-0151 historical-row upgrade preservation: commit `3dba1155db8605e4d0c8942ae22bf2f2009d5bd2`, exact-commit CI success.
+- Current branch head at this read: `fe32ee5fa9a282ca3e6bbe486998df731e201831` (documentation-only follow-up; CI pending at read time).
+- No local Bun or separately observed Worker/D1 execution is claimed.
