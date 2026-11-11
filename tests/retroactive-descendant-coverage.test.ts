@@ -165,3 +165,44 @@ test("known unresolved and mismatch evidence remain separate from scan coverage"
   expect(result.unresolvedReasonCodes).toContain(`${familyId}:parent_link_missing`);
   expect(result.mismatchReasonCodes).toContain(`${familyId}:currency_mismatch`);
 });
+
+
+test("malformed runtime proof payloads fail closed instead of throwing incidental TypeErrors", () => {
+  const familyId = RETROACTIVE_DESCENDANT_FAMILIES[0];
+  const malformedReasonCodes = {
+    ...emptyFamily(familyId),
+    unresolvedReasonCodes: null,
+  } as unknown as DescendantFamilyCoverage;
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: malformedReasonCodes }),
+  })).toThrow(/descendant_unresolved_reason_codes_invalid/);
+
+  const malformedRows = {
+    ...emptyFamily(familyId),
+    pages: [{ pageNumber: 0, cursorBefore: null, cursorAfter: null, rows: [null] }],
+    expectedRowCount: 1,
+    scannedRowCount: 1,
+    firstCursor: null,
+    lastCursor: null,
+  } as unknown as DescendantFamilyCoverage;
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: malformedRows }),
+  })).toThrow(/descendant_row_identity_missing/);
+});
+
+test("root allocation IDs must be valid unique strings", () => {
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1", "allocation-1"],
+    families: fullInventory(),
+  })).toThrow(/root_allocation_identity_invalid_or_duplicate/);
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: [null],
+    families: fullInventory(),
+  })).toThrow(/root_allocation_id_invalid/);
+});
