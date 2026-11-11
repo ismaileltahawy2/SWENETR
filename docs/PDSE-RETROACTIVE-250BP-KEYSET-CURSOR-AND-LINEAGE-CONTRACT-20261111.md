@@ -19,6 +19,7 @@ Status: design evidence only; no SQL adapter or production scan is authorized.
 | Logical family | Physical table | Allocation lineage | Candidate keyset cursor | Evidence |
 |---|---|---|---|---|
 | `commission_reserves` | `commission_reserves` | direct `allocation_id`; restrict bucket to `referral, rounding` | `id` | PK id; UNIQUE allocation/bucket/reason |
+| `commission_referral_reserve_balances` | view `commission_referral_reserve_balances` | direct allocation_id from the reserve row; referral bucket only | `reserve_id` | Derived view created in migration 0150; reconcile totals to source reserve/reclassification rows |
 | `association_reserves` | `commission_reserves` | direct `allocation_id`; bucket = `association` | `id` | same physical ledger, disjoint bucket |
 | `commission_reserve_reclassifications` | same name | direct `allocation_id` | `id` | PK id; destination identity unique |
 | `referral_settlement_headers` | `commission_referral_settlements` | direct `allocation_id` | `id` | UNIQUE allocation_id, order_id, reserve_id |
