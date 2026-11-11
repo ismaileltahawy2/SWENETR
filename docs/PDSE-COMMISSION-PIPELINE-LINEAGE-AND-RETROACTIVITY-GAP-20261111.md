@@ -42,7 +42,14 @@ The commission basis is the stored customer-payable/merchant-listed total snapsh
 - `migrations/0034_commission_allocation_financial_facts_immutable.sql` protects allocation financial facts from edits.
 - `migrations/0046_commission_allocation_reconciliation_guard.sql` protects status transitions; other terminal/immutability migrations add further controls.
 
-### 2.4 Tests that establish the behavior
+### 2.4 Buyer-facing disclosure and current payment boundary
+
+- `src/routes/index.tsx` displays the merchant-listed price without adding SWENETR commission. The order confirmation explicitly labels the request as unpaid and states in Arabic and English that the buyer bears a separately disclosed 2.5% commission when payment is enabled; no online payment is collected in the current flow.
+- `src/routes/dashboard.tsx` states the merchant-entered price remains separate and shows the 2.5% buyer-paid fee and the 50/20/20/10 split. This is disclosure copy, not evidence of a payment capture path.
+- `tests/commission-policy-ui-copy.test.ts` asserts the buyer-paid disclosure and explicitly asserts that the storefront does not claim payment is enabled.
+- No payment-provider capture, commission fee collection, refund/chargeback reconciliation or buyer-fee payment ledger was established by this source trace. The fee-collection workflow remains a release blocker.
+
+## 2.5 Tests that establish the behavior
 
 - `tests/commission-fixed-split-v2.test.ts`: pure 50/20/20/10 arithmetic, largest-remainder behavior, invalid amounts, and conservation.
 - `tests/commission-basis-invariants.test.ts`: includes a test explicitly named “commission rate migration preserves legacy 1% snapshots and enforces new 2.5% snapshots”; it asserts 100 bp / v1 remains the legacy default and that new 250 bp / v2 rows are accepted while rate edits are rejected.
