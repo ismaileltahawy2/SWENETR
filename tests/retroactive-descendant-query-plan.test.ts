@@ -85,6 +85,7 @@ test("FX conversions and rate snapshots are queryable through the fulfilled orde
       source: { kind: "table", name: "currency_conversions" },
       allocationScope: "parent_join_required",
       cursor: ["id"],
+      discriminator: { column: "reference_type", equals: "order" },
       readOnly: true,
     },
   });
