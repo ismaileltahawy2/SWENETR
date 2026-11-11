@@ -82,3 +82,21 @@ Commits:
 **Verification:** CircleCI `ci/circleci: verify` reported success for each of the migration, test, and API commits. This verifies repository CI, not production deployment or production database state.
 
 **Remaining work:** bind each stockout hop to the epoch observed at route creation, then enforce the maximum of three committed horizontal entitlements per merchant + canonical product + restock epoch at the settlement boundary. The new restock ledger is infrastructure only; it does not yet enforce the three-entitlement cap, and existing historical routes have no inferred epoch.
+
+## Restock epoch binding and horizontal entitlement cap — implementation slice
+
+The follow-on implementation now binds route evidence to the durable merchant/canonical-product restock epoch:
+
+- Migration `0173_stockout_route_restock_epoch_snapshot.sql` adds nullable epoch snapshots to both chain hops and legacy route records. New route inserts must provide the current durable epoch, and the compatibility link requires the exact same epoch on both records.
+- Historical routes remain NULL and are not backfilled. Their restock epoch is unknown; they fail closed for new settlement attribution rather than deriving an epoch from current stock or notification status.
+- Epoch numbering is scoped to merchant + canonical product, not an individual duplicate listing. Replenishment of another listing with the same canonical identity advances the same merchant/product epoch.
+- The attribution resolver reads the committed entitlement count for each source merchant + canonical product + epoch. Merchants already at three are retained in route evidence but excluded from the horizontal beneficiary cohort.
+- The snapshot builder now preserves all route participants and the source product/canonical identity/epoch while recording only the resolver-approved beneficiary subset.
+- Migration `0174_stockout_horizontal_entitlement_epoch_cap.sql` adds an append-only entitlement ledger. A transaction-referral reward explicitly marked as requiring horizontal entitlement proof must map to exactly one eligible source hop and creates its entitlement row atomically. The database cap rejects a fourth entitlement in the same merchant/canonical-product/epoch.
+- Migration `0175_horizontal_referral_beneficiary_cap_subset.sql` updates the settlement snapshot guard to permit a unique beneficiary subset of source merchants. If every source merchant has exhausted its three entitlements, the settlement plan assigns the transaction-referral component to Budget Surplus under the existing no-attribution rule; it does not fail by redistributing to the terminal executor.
+
+Regression coverage was updated for route epoch snapshots, source epoch fields in attribution fixtures, and beneficiary exclusion when one or all source merchants reach the cap. CI reported success for the migration, route/API, attribution, snapshot, and test commits in this slice.
+
+Commits include: `18400a6`, `40168e8`, `ad445c7`, `ce1ce9b`, `f39651a`, `38c8f3d`, `b7d763f`, `df163b3`, `984b016`, `182d061`, `55684ef`, `b464483`.
+
+**Boundary:** no production database was scanned or migrated. The entitlement ledger is created only for new marked settlement rewards; historical rewards are not backfilled. Concurrency is protected by the database trigger, but a settlement racing another settlement into the third slot may fail closed and require a fresh attribution retry; no automatic retry/replanning claim is made. No payout, reserve release, or historical financial rewrite was authorized.
