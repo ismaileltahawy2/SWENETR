@@ -217,3 +217,83 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
   }
   return result("clear_for_independent_review", { consumer_id: consumerId });
 }
+
+
+/**
+ * Evaluate whether consumer-scoped gates can replace the legacy global gate.
+ * Every registered consumer must be reviewed, and the selected consumers'
+ * blocked set must exactly match the legacy set. This is diagnostic only.
+ */
+export function evaluateConsumerGateMigration({
+  requiredConsumerIds,
+  parityConsumerIds,
+  legacyBlockedWorkstreams,
+  registry,
+  observedContracts,
+}) {
+  const requiredIdsValid = Array.isArray(requiredConsumerIds) &&
+    requiredConsumerIds.length > 0 &&
+    requiredConsumerIds.every((id) => typeof id === "string" && id.trim()) &&
+    new Set(requiredConsumerIds).size === requiredConsumerIds.length;
+  const parityIdsValid = Array.isArray(parityConsumerIds) &&
+    parityConsumerIds.every((id) => requiredConsumerIds?.includes(id)) &&
+    new Set(parityConsumerIds).size === parityConsumerIds.length;
+  const legacyIdsValid = Array.isArray(legacyBlockedWorkstreams) &&
+    legacyBlockedWorkstreams.every((id) => typeof id === "string" && id.trim()) &&
+    new Set(legacyBlockedWorkstreams).size === legacyBlockedWorkstreams.length;
+  if (!requiredIdsValid || !parityIdsValid || !legacyIdsValid) {
+    return {
+      status: "configuration_error",
+      unreviewed_consumers: [],
+      configuration_errors: ["Migration inputs must contain unique, valid consumer IDs and blocked workstream IDs"],
+      legacy_blocked_workstreams: [],
+      consumer_blocked_workstreams: [],
+      missing_from_consumer_gate: [],
+      extra_in_consumer_gate: [],
+      implementation_authorized: false,
+    };
+  }
+
+  const unreviewedConsumers = requiredConsumerIds.filter((id) => {
+    const entry = registry?.consumers?.filter((item) => item?.consumer_id === id) ?? [];
+    return entry.length !== 1 || entry[0].review_state === "unreviewed";
+  });
+  const resolutions = parityConsumerIds.map((consumerId) =>
+    resolveConsumerContracts({ consumerId, registry, observedContracts })
+  );
+  const configurationErrors = resolutions
+    .filter((item) => item.status === "configuration_error")
+    .flatMap((item) => item.errors.map((error) => `${item.consumer_id}: ${error}`));
+  const unresolvedConsumers = resolutions
+    .filter((item) => !["clear_for_independent_review", "blocked_prerequisites"].includes(item.status))
+    .map((item) => item.consumer_id);
+  const consumerBlocked = resolutions
+    .filter((item) => item.status === "blocked_prerequisites")
+    .map((item) => item.consumer_id)
+    .sort();
+  const legacyBlocked = [...legacyBlockedWorkstreams].sort();
+  const missingFromConsumer = legacyBlocked.filter((id) => !consumerBlocked.includes(id));
+  const extraInConsumer = consumerBlocked.filter((id) => !legacyBlocked.includes(id));
+  const registryReviewed = registry?.status === "reviewed";
+  const reviewComplete = registryReviewed &&
+    unreviewedConsumers.length === 0 &&
+    unresolvedConsumers.length === 0 &&
+    configurationErrors.length === 0;
+  const parityMatches = missingFromConsumer.length === 0 && extraInConsumer.length === 0;
+
+  return {
+    status: !reviewComplete
+      ? "not_ready"
+      : parityMatches
+        ? "parity_confirmed"
+        : "parity_mismatch",
+    unreviewed_consumers: unreviewedConsumers,
+    unresolved_consumers: unresolvedConsumers,
+    configuration_errors: configurationErrors,
+    legacy_blocked_workstreams: legacyBlocked,
+    consumer_blocked_workstreams: consumerBlocked,
+    missing_from_consumer_gate: missingFromConsumer,
+    extra_in_consumer_gate: extraInConsumer,
+    implementation_authorized: false,
+  };
+}
