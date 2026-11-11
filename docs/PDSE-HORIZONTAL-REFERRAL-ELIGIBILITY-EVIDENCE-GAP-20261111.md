@@ -48,3 +48,15 @@ Commits: `2d1de39`, `833f7e1`, `d2f57cf`, `f5708c2`, `8a5b5b3`, `a57df09`.
 **Verification status:** CircleCI for the latest commit `a57df09` was pending at the time of this update. No local test run is claimed. The implementation remains unverified until CI completes successfully.
 
 The separate per-merchant three-entitlement/restock-epoch policy remains open and unimplemented. It requires a trusted inventory restock event and a concurrency-safe entitlement ledger; chain hop count must not be substituted for that rule.
+
+## Restock source discovery — no trusted restock event found
+
+A branch-level source scan of `src/lib/api/commerce.functions.ts` found these visible stock writes in the reviewed commerce API:
+
+- Initial product creation inserts the merchant-supplied opening stock.
+- Order placement decrements stock atomically when reserving inventory.
+- Order cancellation restores the cancelled order quantity.
+
+No dedicated merchant restock/inventory-adjustment operation or append-only stock movement/restock event ledger was found in the reviewed source and migration tree. Cancellation restoration must not be counted as a restock: it returns stock reserved by an order and does not represent new inventory. Initial product stock is a creation snapshot, not a subsequent restock event.
+
+Therefore the per-merchant entitlement reset cannot currently be derived safely from the observed product stock field or from existing stock writes. A future implementation needs an explicit authenticated inventory-replenishment operation that writes a durable event with product ID, merchant ID, canonical product identity snapshot, prior/new stock, positive replenishment quantity, idempotency key, actor, and timestamp in the same atomic transaction as the stock increase. Order cancellation/restoration must have a distinct event type and must not advance the restock epoch. This design remains unimplemented pending the restock epoch policy and complete inventory write-path inventory.
