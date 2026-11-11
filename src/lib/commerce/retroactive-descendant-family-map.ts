@@ -1,0 +1,145 @@
+/**
+ * Reviewed logical-family to physical-table map for the retroactive 250bp
+ * read-only scan. A mapping is schema evidence, not proof that production has
+ * applied the migration or that a consistent production snapshot was read.
+ */
+import { RETROACTIVE_DESCENDANT_FAMILIES, type RetroactiveDescendantFamilyId } from "./retroactive-descendant-coverage";
+
+type VerifiedTableMapping = {
+  status: "verified_table";
+  table: string;
+  migration: string;
+  allocationScope: "direct" | "parent_join_required";
+  discriminator?: { column: string; equals: string };
+};
+
+type VerifiedProjectionMapping = {
+  status: "verified_projection";
+  table: string;
+  migration: string;
+  allocationScope: "direct" | "parent_join_required";
+  discriminator: { column: string; equals: string };
+};
+
+type UnverifiedMapping = {
+  status: "not_verified";
+  reason: "no_physical_table_in_reviewed_migrations" | "semantic_equivalence_not_proven" | "provider_evidence_not_integrated";
+};
+
+export type RetroactiveDescendantFamilyMapping =
+  | VerifiedTableMapping
+  | VerifiedProjectionMapping
+  | UnverifiedMapping;
+
+export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
+  Record<RetroactiveDescendantFamilyId, RetroactiveDescendantFamilyMapping>
+> = {
+  commission_reserves: {
+    status: "verified_table", table: "commission_reserves",
+    migration: "migrations/0005_merchant_association_pool.sql", allocationScope: "direct",
+  },
+  commission_reserve_reclassifications: {
+    status: "verified_table", table: "commission_reserve_reclassifications",
+    migration: "migrations/0122_referral_reserve_reclassification_ledger.sql", allocationScope: "direct",
+  },
+  referral_settlement_headers: {
+    status: "verified_table", table: "commission_referral_settlements",
+    migration: "migrations/0122_referral_reserve_reclassification_ledger.sql", allocationScope: "direct",
+  },
+  referral_settlement_audit_events: {
+    status: "verified_table", table: "commission_referral_settlement_audit_events",
+    migration: "migrations/0143_referral_settlement_actor_audit_ledger.sql", allocationScope: "direct",
+  },
+  referral_tree_rewards: {
+    status: "verified_table", table: "referral_tree_rewards",
+    migration: "migrations/0064_fixed_commission_components_and_referral_ledgers.sql", allocationScope: "direct",
+  },
+  referral_tree_path_contributions: {
+    status: "verified_table", table: "referral_tree_reward_path_contributions",
+    migration: "migrations/0148_referral_tree_path_contributions.sql", allocationScope: "direct",
+  },
+  transaction_referral_rewards: {
+    status: "verified_table", table: "transaction_referral_rewards",
+    migration: "migrations/0064_fixed_commission_components_and_referral_ledgers.sql", allocationScope: "direct",
+  },
+  transaction_referral_route_participants: {
+    status: "verified_table", table: "transaction_referral_reward_route_participants",
+    migration: "migrations/0150_transaction_referral_target_and_route_roles.sql", allocationScope: "direct",
+  },
+  stockout_route_intents: {
+    status: "not_verified", reason: "semantic_equivalence_not_proven",
+  },
+  stockout_route_chains: {
+    status: "verified_table", table: "stockout_route_chains",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
+  },
+  stockout_route_hops: {
+    status: "verified_table", table: "stockout_route_hops",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
+  },
+  stockout_route_legacy_hop_links: {
+    status: "verified_table", table: "stockout_route_legacy_hop_links",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
+  },
+  stockout_order_snapshots: {
+    status: "verified_table", table: "stockout_route_order_snapshots",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
+  },
+  stockout_order_snapshot_hops: {
+    status: "verified_table", table: "stockout_route_order_snapshot_hops",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "parent_join_required",
+  },
+  stockout_fulfillment_evidence: {
+    status: "verified_table", table: "stockout_route_order_fulfillment_evidence",
+    migration: "migrations/0146_stockout_route_chains_and_order_snapshots.sql", allocationScope: "direct",
+  },
+  association_pool_rewards: {
+    status: "verified_table", table: "association_pool_rewards",
+    migration: "migrations/0005_merchant_association_pool.sql", allocationScope: "direct",
+  },
+  association_reserves: {
+    status: "verified_projection", table: "commission_reserves",
+    migration: "migrations/0005_merchant_association_pool.sql", allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "association" },
+  },
+  association_surplus_entries: {
+    status: "verified_projection", table: "budget_surplus_entries",
+    migration: "migrations/0063_budget_surplus_unearned_commission.sql", allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "association" },
+  },
+  association_tahawy_rewards: {
+    status: "verified_table", table: "association_reward_tahawy",
+    migration: "migrations/0069_association_reward_tahawy_ledger.sql", allocationScope: "direct",
+  },
+  tahawy_aggregation_entries: {
+    status: "verified_table", table: "tahawy_aggregation_book_entries",
+    migration: "migrations/0072_tahawy_aggregation_book.sql", allocationScope: "direct",
+  },
+  tahawy_component_accruals: {
+    status: "verified_table", table: "commission_component_accruals",
+    migration: "migrations/0068_exact_tahawy_component_accrual_ledger.sql", allocationScope: "direct",
+  },
+  referral_budget_surplus_entries: {
+    status: "verified_projection", table: "budget_surplus_entries",
+    migration: "migrations/0063_budget_surplus_unearned_commission.sql", allocationScope: "direct",
+    discriminator: { column: "bucket_key", equals: "referral" },
+  },
+  fx_conversion_evidence: {
+    status: "not_verified", reason: "no_physical_table_in_reviewed_migrations",
+  },
+  external_payment_liability_evidence: {
+    status: "not_verified", reason: "provider_evidence_not_integrated",
+  },
+};
+
+export function getRetroactiveDescendantFamilyMapping(
+  familyId: RetroactiveDescendantFamilyId,
+): RetroactiveDescendantFamilyMapping {
+  return RETROACTIVE_DESCENDANT_FAMILY_MAP[familyId];
+}
+
+export function listUnverifiedRetroactiveDescendantFamilies(): RetroactiveDescendantFamilyId[] {
+  return RETROACTIVE_DESCENDANT_FAMILIES.filter(
+    (familyId) => RETROACTIVE_DESCENDANT_FAMILY_MAP[familyId].status === "not_verified",
+  );
+}
