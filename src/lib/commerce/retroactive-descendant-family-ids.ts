@@ -22,6 +22,7 @@ export const RETROACTIVE_DESCENDANT_FAMILIES = [
   "tahawy_aggregation_entries",
   "tahawy_component_accruals",
   "referral_budget_surplus_entries",
+  "other_budget_surplus_entries",
   "fx_conversion_evidence",
   "external_payment_liability_evidence",
 ] as const;
