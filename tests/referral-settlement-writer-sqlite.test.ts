@@ -12,8 +12,12 @@ type BoundStatement = {
   runSync(): { changes: number };
 };
 
-function createD1Adapter(sqlite: Database, options: { throwAfterCommitOnce?: boolean } = {}): D1Database {
+function createD1Adapter(sqlite: Database, options: {
+  throwAfterCommitOnce?: boolean;
+  throwBeforeCommitOnce?: boolean;
+} = {}): D1Database {
   let throwAfterCommitOnce = options.throwAfterCommitOnce ?? false;
+  let throwBeforeCommitOnce = options.throwBeforeCommitOnce ?? false;
   const adapter = {
     prepare(sql: string): BoundStatement {
       let values: Array<string | number | null> = [];
@@ -25,6 +29,10 @@ function createD1Adapter(sqlite: Database, options: { throwAfterCommitOnce?: boo
       };
     },
     async batch(statements: BoundStatement[]) {
+      if (throwBeforeCommitOnce) {
+        throwBeforeCommitOnce = false;
+        throw new Error("simulated entitlement-cap race before atomic batch commit");
+      }
       const execute = sqlite.transaction(() => statements.map((statement) => statement.runSync()));
       const results = execute();
       if (throwAfterCommitOnce) {
@@ -132,6 +140,29 @@ test("settles an unattributed held reserve atomically to private Budget Surplus 
     expect(sqlite.query(
       "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?",
     ).get(allocationId)).toEqual({ count: 2 });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("rebuilds attribution once after a confirmed pre-commit race and then settles idempotently", async () => {
+  const sqlite = createDatabase();
+  try {
+    const db = createD1Adapter(sqlite, { throwBeforeCommitOnce: true });
+    const result = await settleHeldReferralReserve(db, actor, allocationId);
+    expect(result).toMatchObject({
+      ok: true,
+      repeated: false,
+      treeRewardCount: 0,
+      transactionRewardCount: 0,
+      surplusEntryCount: 1,
+    });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ count: 1 });
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
   } finally {
     sqlite.close();
   }
