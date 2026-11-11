@@ -37,9 +37,11 @@ Status: design evidence only; no SQL adapter or production scan is authorized.
 
 For each direct family, `id` is a candidate keyset cursor because it is the primary key. The actual SQL predicate and index selection still require query-plan validation. The 0121 Budget Surplus uniqueness change means rows with the same allocation/bucket and different reasons must all be preserved; do not collapse them.
 
-## Stockout descendants: allocation through fulfillment evidence
+## Stockout descendants: legacy intent path and allocation through fulfillment evidence
 
-The allocation anchor is `stockout_route_order_fulfillment_evidence`, which has a UNIQUE `allocation_id`, `snapshot_id`, and `order_id`. Start from the root allocation set and join outward:
+The legacy intent path is independently allocation-scoped through migration 0120: `stockout_route_fulfilled_evidence` has a UNIQUE `allocation_id` and a UNIQUE `route_intent_id`; join it to `stockout_route_order_intents` by `route_intent_id`. The intent table has no allocation_id and must never be scanned alone. Candidate cursor for the joined result: `allocation_id, route_intent_id`; for the direct fulfilled-evidence family: `allocation_id`.
+
+The allocation anchor for the newer route-chain path is `stockout_route_order_fulfillment_evidence`, which has a UNIQUE `allocation_id`, `snapshot_id`, and `order_id`. Start from the root allocation set and join outward:
 
 | Logical family | Physical table | Exact parent lineage | Candidate cursor tuple |
 |---|---|---|---|
@@ -50,7 +52,7 @@ The allocation anchor is `stockout_route_order_fulfillment_evidence`, which has 
 | `stockout_route_hops` | `stockout_route_hops` | snapshot_hops.chain_id + hop_id; include chain_id and sequence_no | `allocation_id, chain_id, sequence_no` |
 | `stockout_route_legacy_hop_links` | `stockout_route_legacy_hop_links` | hop chain_id + hop_id; retain route_id | `allocation_id, route_id` |
 
-These tuples are candidate stable ordering keys after joining the allocation anchor; confirm uniqueness against the actual join result and query plan before implementation. A chain or hop may be referenced by multiple order snapshots, so physical primary key alone is not a sufficient cursor for the allocation-scoped joined result. The legacy `stockout_referral_routes` table is not currently mapped to `stockout_route_intents`; semantic equivalence remains unproven.
+These tuples are candidate stable ordering keys after joining the allocation anchor; confirm uniqueness against the actual join result and query plan before implementation. A chain or hop may be referenced by multiple order snapshots, so physical primary key alone is not a sufficient cursor for the allocation-scoped joined result. The legacy product-level `stockout_referral_routes` table remains distinct from order-scoped `stockout_route_order_intents`; do not conflate them.
 
 ## Indirect TAHAWY aggregation
 
@@ -58,8 +60,7 @@ These tuples are candidate stable ordering keys after joining the allocation anc
 
 ## Not currently queryable
 
-- `stockout_route_intents`: no semantic mapping to the legacy route table has been approved.
-- `fx_conversion_evidence`: no dedicated physical evidence table is established by the reviewed migrations.
+- `fx_rate_snapshots` and `fx_conversion_records`: physical tables exist (`exchange_rate_snapshots`, `currency_conversions`, migration 0018), but their reference-type/reference-ID relationship to root commission allocations is not yet proven. Keep both blocked until writer call sites and accepted reference contracts establish allocation lineage.
 - `external_payment_liability_evidence`: provider capture/refund/dispute/chargeback/payout evidence remains unintegrated or unverified.
 
 These must remain explicit unverified dispositions. They cannot be represented as zero-row query results.
