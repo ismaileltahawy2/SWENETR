@@ -258,16 +258,19 @@ export function evaluateConsumerGateMigration({
     const entry = registry?.consumers?.filter((item) => item?.consumer_id === id) ?? [];
     return entry.length !== 1 || entry[0].review_state === "unreviewed";
   });
-  const resolutions = parityConsumerIds.map((consumerId) =>
+  const allResolutions = requiredConsumerIds.map((consumerId) =>
     resolveConsumerContracts({ consumerId, registry, observedContracts })
   );
-  const configurationErrors = resolutions
+  const selectedResolutions = allResolutions.filter((item) =>
+    parityConsumerIds.includes(item.consumer_id)
+  );
+  const configurationErrors = allResolutions
     .filter((item) => item.status === "configuration_error")
     .flatMap((item) => item.errors.map((error) => `${item.consumer_id}: ${error}`));
-  const unresolvedConsumers = resolutions
+  const unresolvedConsumers = allResolutions
     .filter((item) => !["clear_for_independent_review", "blocked_prerequisites"].includes(item.status))
     .map((item) => item.consumer_id);
-  const consumerBlocked = resolutions
+  const consumerBlocked = selectedResolutions
     .filter((item) => item.status === "blocked_prerequisites")
     .map((item) => item.consumer_id)
     .sort();
