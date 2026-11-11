@@ -327,7 +327,7 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   // The cap is global across allocations: it is keyed only by merchant,
   // canonical product and restock epoch, never by the competing allocation.
   const entitlementCapTrigger = entitlementMigration.match(
-    /CREATE TRIGGER IF NOT EXISTS trg_stockout_horizontal_entitlement_cap([\\s\\S]*?)END;/,
+    /CREATE TRIGGER IF NOT EXISTS trg_stockout_horizontal_entitlement_cap([\s\S]*?)END;/,
   )?.[1] ?? "";
   expect(entitlementCapTrigger).toContain("existing.beneficiary_merchant_id=NEW.beneficiary_merchant_id");
   expect(entitlementCapTrigger).toContain("existing.canonical_product_id=NEW.canonical_product_id");
