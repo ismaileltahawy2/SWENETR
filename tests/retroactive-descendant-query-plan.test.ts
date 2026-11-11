@@ -93,7 +93,7 @@ test("FX conversions and rate snapshots are queryable through the fulfilled orde
     plan: {
       source: { kind: "table", name: "exchange_rate_snapshots" },
       allocationScope: "parent_join_required",
-      cursor: ["id"],
+      cursor: ["allocation_id", "id"],
       readOnly: true,
     },
   });
