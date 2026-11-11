@@ -100,7 +100,15 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
   }
 
   const requirements = consumer.required_contracts;
-  const requiredIds = requirements.map((item) => item?.contract_id);
+  if (requirements.some((item) =>
+    item === null || typeof item !== "object" || Array.isArray(item)
+  )) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Every required contract entry must be an object"],
+    });
+  }
+  const requiredIds = requirements.map((item) => item.contract_id);
   if (requiredIds.some((id) => typeof id !== "string" || !id.trim()) ||
       new Set(requiredIds).size !== requiredIds.length) {
     return result("configuration_error", {
