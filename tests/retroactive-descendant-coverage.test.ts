@@ -29,20 +29,17 @@ function emptyFamily(familyId: RetroactiveDescendantFamilyId): DescendantFamilyC
 }
 
 function fullInventory(overrides: Partial<Record<RetroactiveDescendantFamilyId, DescendantFamilyCoverage>> = {}) {
-  const schemaUnverified = new Set([
-    "stockout_route_intents",
-    "fx_conversion_evidence",
-    "external_payment_liability_evidence",
-  ]);
-  return RETROACTIVE_DESCENDANT_FAMILIES.map((familyId) => overrides[familyId] ?? (
-    schemaUnverified.has(familyId)
-      ? {
-          familyId,
-          status: "not_integrated_or_not_verified" as const,
-          reasonCode: "physical_schema_not_verified",
-        }
-      : emptyFamily(familyId)
-  ));
+  return RETROACTIVE_DESCENDANT_FAMILIES.map((familyId) => {
+    if (overrides[familyId]) return overrides[familyId]!;
+    if (getRetroactiveDescendantFamilyMapping(familyId).status === "not_verified") {
+      return {
+        familyId,
+        status: "not_integrated_or_not_verified" as const,
+        reasonCode: "physical_schema_not_verified",
+      };
+    }
+    return emptyFamily(familyId);
+  });
 }
 
 test("requires explicit zero-row proof for every descendant family", () => {
