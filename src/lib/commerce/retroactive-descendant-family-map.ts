@@ -182,7 +182,7 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     table: "exchange_rate_snapshots",
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
-    cursor: ["id"],
+    cursor: ["allocation_id", "id"],
   },
   fx_conversion_records: {
     status: "verified_table",
