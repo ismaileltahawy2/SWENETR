@@ -33,11 +33,11 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
 
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('sold-product', 'seller', 'Test Product', 10000, 'EGP', 10, 'canonical-product')
+    VALUES ('sold-product', 'seller', 'Test Product', 4000, 'EGP', 10, 'canonical-product')
   `).run();
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-    VALUES ('association-product', 'association-merchant', 'Same Test Product', 10000, 'EGP', 10, 'canonical-product')
+    VALUES ('association-product', 'association-merchant', 'Same Test Product', 4000, 'EGP', 10, 'canonical-product')
   `).run();
 
   db.query(`
@@ -47,7 +47,7 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       status, canonical_product_id
     ) VALUES (
       'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
-      'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product'
+      'Test Address', 1, 4000, 4000, 'EGP', 'accepted', 'canonical-product'
     )
   `).run();
 
@@ -58,12 +58,12 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
       referral_tree_share_minor, transaction_referral_share_minor,
       commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
       transaction_referral_share_tahawy, association_share_tahawy,
-      tahawy_rule_version, rule_version
+      tahawy_rule_version, rule_version, commission_rate_basis_points, commission_rate_version
     ) VALUES (
       'association-allocation', 'association-order', 'association-allocation-key',
-      'EGP', 10000, 100, 50, 40, 10, 20, 20,
+      'EGP', 4000, 100, 50, 40, 10, 20, 20,
       ?, ?, ?, ?, ?,
-      'tahawy-v1', 'commission-split-v2-50-20-20-10'
+      'tahawy-v1', 'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp'
     )
   `).run(
     commissionTahawy,
@@ -86,13 +86,16 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
           delivery_address, quantity, unit_price_minor, total_minor, currency,
           status, canonical_product_id
         ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
-          'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product')
+          'Test Address', 1, 4000, 4000, 'EGP', 'accepted', 'canonical-product')
       `).run(saleOrderId, `Customer ${index}`);
       db.query(`
         INSERT INTO commission_allocations (
           id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-          project_share_minor, referral_share_minor, association_pool_minor
-        ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+          project_share_minor, referral_share_minor, association_pool_minor,
+          referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+          commission_rate_basis_points, commission_rate_version
+        ) VALUES (?, ?, ?, 'EGP', 4000, 100, 50, 40, 10, 20, 20,
+          'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
       `).run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`);
       db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
     }
@@ -107,14 +110,17 @@ function seedCompletedSalesForMerchant(merchantId: string, productId: string, pr
         id, product_id, merchant_id, customer_name, customer_phone,
         delivery_address, quantity, unit_price_minor, total_minor, currency,
         status, canonical_product_id
-      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000,
+      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 4000, 4000,
         'EGP', 'accepted', 'canonical-product')
     `).run(orderId, productId, merchantId, `Customer ${index}`);
     db.query(`
       INSERT INTO commission_allocations (
         id, order_id, idempotency_key, currency, gross_minor, commission_minor,
-        project_share_minor, referral_share_minor, association_pool_minor
-      ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+        project_share_minor, referral_share_minor, association_pool_minor,
+        referral_tree_share_minor, transaction_referral_share_minor, rule_version,
+        commission_rate_basis_points, commission_rate_version
+      ) VALUES (?, ?, ?, 'EGP', 4000, 100, 50, 40, 10, 20, 20,
+        'commission-split-v2-50-20-20-10', 250, 'commission-rate-v2-250bp')
     `).run(`allocation-${orderId}`, orderId, `commission:${orderId}`);
     db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(orderId);
   }
