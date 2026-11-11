@@ -95,18 +95,32 @@ The canonical inventory contains 31 logical family IDs in `src/lib/commerce/retr
 
 ## Source migrations reviewed
 
+- `0005_merchant_association_pool.sql`
 - `0018_currency_conversion_snapshots.sql`
 - `0019_gold_reference_fx_fallback.sql`
 - `0021_currency_snapshot_timestamp_integrity.sql`
 - `0022_currency_conversion_idempotency_payload.sql`
+- `0063_budget_surplus_unearned_commission.sql`
+- `0064_fixed_commission_components_and_referral_ledgers.sql`
+- `0068_exact_tahawy_component_accrual_ledger.sql`
+- `0069_association_reward_tahawy_ledger.sql`
+- `0072_tahawy_aggregation_book.sql`
 - `0073_currency_conversion_canonical_identity.sql`
 - `0108_stockout_referral_routes.sql`
 - `0120_stockout_route_order_evidence.sql`
+- `0121_budget_surplus_referral_remainder_reason.sql`
 - `0122_referral_reserve_reclassification_ledger.sql`
 - `0143_referral_settlement_actor_audit_ledger.sql`
 - `0146_stockout_route_chains_and_order_snapshots.sql`
 - `0148_referral_tree_path_contributions.sql`
 - `0150_transaction_referral_target_and_route_roles.sql`
+- `0161_referral_tree_path_contributions_no_replace.sql`
+- `0162_transaction_referral_route_participants_no_replace.sql`
+- `0163_referral_settlement_ledger_no_replace.sql`
+- `0164_financial_ledgers_no_replace.sql`
+- `0165_tahawy_component_and_surplus_no_replace.sql`
 - `0166_referral_and_stockout_evidence_no_replace.sql`
+- `0167_association_eligibility_evidence_no_replace.sql`
 - `0168_fx_and_owner_policy_ledgers_no_replace.sql`
+- `0169_gold_reference_settlement_fail_closed.sql`
 - `0170_fx_timestamp_precision.sql`
