@@ -74,6 +74,7 @@ describe("PDSE read-only impact analyzer", () => {
     expect(first.evidence_hashes.algorithm).toBe("sha256");
     expect(first.evidence_hashes.manifest_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(first.evidence_hashes.surface_contract_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.evidence_hashes.consumer_map_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(first.evidence_hashes.impact_fingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(first.evidence_hashes.source_files).toHaveLength(1);
     expect(first.evidence_hashes.source_files[0].path).toBe("src/components/public-page.tsx");
