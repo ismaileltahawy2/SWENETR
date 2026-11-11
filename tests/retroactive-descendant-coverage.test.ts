@@ -206,3 +206,23 @@ test("root allocation IDs must be valid unique strings", () => {
     families: fullInventory(),
   })).toThrow(/root_allocation_id_invalid/);
 });
+
+
+test("invalid family status and malformed snapshot identity fail with domain errors", () => {
+  const familyId = RETROACTIVE_DESCENDANT_FAMILIES[0];
+  const invalidStatus = {
+    ...emptyFamily(familyId),
+    status: "assumed_empty",
+  } as unknown as DescendantFamilyCoverage;
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: invalidStatus }),
+  })).toThrow(/descendant_family_status_invalid/);
+
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: null as unknown as string,
+    allocationIds: ["allocation-1"],
+    families: fullInventory(),
+  })).toThrow(/descendant_snapshot_identity_invalid/);
+});
