@@ -60,7 +60,7 @@ S0-004 and S0-005 are essential regression sentinels for the known false-positiv
 ## 5. Proposed implementation location and shape
 Implemented test file: `tests/pdse-s0-legacy-baseline.test.ts` (11 top-level test declarations).
 
-Recommended fixtures:
+Checked-in fixtures:
 - `tests/fixtures/pdse-s0/legacy-no-contracts.json`
 - `tests/fixtures/pdse-s0/legacy-unrelated-draft-contract.json`
 - `tests/fixtures/pdse-s0/legacy-unrelated-frozen-contract.json`
