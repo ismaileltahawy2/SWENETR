@@ -31,6 +31,28 @@ function createDatabaseBeforeStrictAdmission() {
   return db;
 }
 
+function createDatabaseBeforeRateMigration() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const files = readdirSync(migrationDirectory)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name)
+      && name.localeCompare("0151_commission_rate_250bp_versioned.sql") < 0)
+    .sort();
+
+  for (const file of files) {
+    const sql = readFileSync(join(migrationDirectory, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run("admission-merchant", "Admission Merchant", "admission-merchant@example.invalid", "hash", "salt", "merchant");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')",
+  ).run("admission-product", "admission-merchant", "Admission Fixture", 1000, 10);
+  return db;
+}
+
 function insertOrder(db: Database, id: string, grossMinor = 1000) {
   db.query(
     `INSERT INTO orders
@@ -88,6 +110,24 @@ function insertCurrentAllocation(db: Database, id: string, orderId: string, gros
   );
 }
 
+function createDatabaseWithHistoricalUpgrade() {
+  const db = createDatabaseBeforeRateMigration();
+  insertOrder(db, "historical-order");
+  insertHistoricalV1Allocation(db, "historical-allocation", "historical-order");
+
+  const files = readdirSync(migrationDirectory)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name)
+      && name.localeCompare("0151_commission_rate_250bp_versioned.sql") >= 0
+      && name !== strictAdmissionMigration)
+    .sort();
+  for (const file of files) {
+    const sql = readFileSync(join(migrationDirectory, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+  db.exec(readFileSync(join(migrationDirectory, strictAdmissionMigration), "utf8"));
+  return db;
+}
+
 function createDatabaseWithAdmission() {
   const db = createDatabaseBeforeStrictAdmission();
   insertOrder(db, "historical-order");
@@ -97,7 +137,7 @@ function createDatabaseWithAdmission() {
 }
 
 test("0171 preserves populated historical 1% allocations without rewriting their facts", () => {
-  const db = createDatabaseWithAdmission();
+  const db = createDatabaseWithHistoricalUpgrade();
   try {
     expect(db.query(
       `SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,
