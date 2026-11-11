@@ -71,7 +71,7 @@ Never include an unfiltered physical-table scan alongside its logical projection
 
 ## Executable registry and query-plan contract
 
-The canonical inventory contains 28 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, and any required discriminator. The FX conversion family specifically requires `reference_type='order'`; comparison/other reference types are outside this order-to-allocation scan. The coverage validator rejects:
+The canonical inventory contains 28 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, explicit parent lineage path where required, and any required discriminator. The FX conversion family specifically requires `reference_type='order'`; comparison/other reference types are outside this order-to-allocation scan. The registry and query-plan descriptor carry an explicit lineage path for every `parent_join_required` family; a test fails if any such family lacks a path. The coverage validator rejects:
 - queried evidence for an unverified family;
 - an unverified disposition for a migration-backed family;
 - missing or altered projection discriminators;
