@@ -95,3 +95,14 @@ test("every verified family declares a deterministic keyset cursor", () => {
     cursor: ["source_entitlement_type", "source_entitlement_id", "id"],
   });
 });
+
+
+test("derived referral reserve balance view is covered independently from source ledgers", () => {
+  expect(getRetroactiveDescendantFamilyMapping("commission_referral_reserve_balances")).toEqual({
+    status: "verified_view",
+    view: "commission_referral_reserve_balances",
+    migration: "migrations/0150_transaction_referral_target_and_route_roles.sql",
+    allocationScope: "direct",
+    cursor: ["reserve_id"],
+  });
+});
