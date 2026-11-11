@@ -777,6 +777,7 @@ export function buildImpactPlan(manifest) {
     note: "The analyzer is advisory and never authorizes execution; implementation still requires separate review and approval.",
   };
   const approvalRequired = manifest.approval.status !== "owner_approved";
+  const reviewBatchIntegrityBlocked = reviewBatchPlan.integrity.status !== "complete";
   const elevatedRiskAuthorizationRequired = ["R3", "R4"].includes(manifest.risk_tier);
   const sensitiveActionAuthorizationRequired = sensitiveActions.length > 0;
   const authorizationBlockStatus = approvalRequired
@@ -808,6 +809,9 @@ export function buildImpactPlan(manifest) {
     humanGates.push(
       `Blocked work packages and their dependents are excluded from planning eligibility: ${[...blockedWorkPackageIds].sort().join(", ")}.`,
     );
+  }
+  if (reviewBatchIntegrityBlocked) {
+    humanGates.push("Review-only batch integrity is not complete; scheduling and implementation remain blocked until every review task is assigned exactly once.");
   }
   if (approvalRequired) humanGates.push("Owner approval is not recorded for this change.");
   if (terminalApproval) humanGates.push(`Manifest status is ${manifest.approval.status}; no work packages are generated.`);
@@ -842,7 +846,9 @@ export function buildImpactPlan(manifest) {
     workstream_count: nodes.size,
     scheduling_status: terminalApproval
       ? "blocked_terminal_approval"
-      : changeDependenciesBlocked
+      : reviewBatchIntegrityBlocked
+        ? "blocked_review_batch_integrity"
+        : changeDependenciesBlocked
         ? "blocked_unresolved_change_dependencies"
         : authorizationBlockStatus
           ? authorizationBlockStatus
@@ -864,8 +870,10 @@ export function buildImpactPlan(manifest) {
           );
           return {
             ...workPackage,
-            execution_status: changeDependenciesBlocked
-              ? "blocked_until_change_dependencies_resolved"
+            execution_status: reviewBatchIntegrityBlocked
+              ? "blocked_review_batch_integrity"
+              : changeDependenciesBlocked
+                ? "blocked_until_change_dependencies_resolved"
               : packageStateBlocked
                 ? ["superseded", "rejected"].includes(workPackage.state)
                   ? "blocked_terminal_package_state"
@@ -884,8 +892,10 @@ export function buildImpactPlan(manifest) {
       ...batch,
       workstreams: batch.workstreams.map((workstream) => ({
         ...workstream,
-        execution_status: changeDependenciesBlocked
-          ? "blocked_until_change_dependencies_resolved"
+        execution_status: reviewBatchIntegrityBlocked
+          ? "blocked_review_batch_integrity"
+          : changeDependenciesBlocked
+            ? "blocked_until_change_dependencies_resolved"
           : authorizationBlockStatus
             ? authorizationBlockStatus
             : contractGate.blocked_implementation_workstreams.includes(workstream.id)
