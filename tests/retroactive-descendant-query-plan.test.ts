@@ -85,6 +85,10 @@ test("FX conversions and rate snapshots are queryable through the fulfilled orde
       source: { kind: "table", name: "currency_conversions" },
       allocationScope: "parent_join_required",
       cursor: ["id"],
+      lineagePath: [
+        "commission_allocations.order_id → orders.id",
+        "orders.id ← currency_conversions.reference_id where reference_type='order'",
+      ],
       discriminator: { column: "reference_type", equals: "order" },
       readOnly: true,
     },
@@ -95,6 +99,11 @@ test("FX conversions and rate snapshots are queryable through the fulfilled orde
       source: { kind: "table", name: "exchange_rate_snapshots" },
       allocationScope: "parent_join_required",
       cursor: ["allocation_id", "id"],
+      lineagePath: [
+        "commission_allocations.order_id → orders.id",
+        "orders.id ← currency_conversions.reference_id where reference_type='order'",
+        "currency_conversions.rate_snapshot_id → exchange_rate_snapshots.id",
+      ],
       readOnly: true,
     },
   });
