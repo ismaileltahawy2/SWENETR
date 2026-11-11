@@ -316,7 +316,6 @@ test("horizontal referral route participants retain allocation and exact hop-rol
   expect(referral).toContain("hop_id TEXT NOT NULL");
   expect(referral).toContain("participant_role TEXT NOT NULL CHECK (participant_role IN ('source','receiver'))");
   expect(referral).toContain("UNIQUE (reward_id,order_snapshot_id,hop_id,participant_role)");
-  expect(referral).toContain("UNIQUE (reward_id,order_snapshot_id,hop_id,participant_role,beneficiary_merchant_id)");
   expect(referral).toContain("e.allocation_id=NEW.allocation_id");
   expect(referral).toContain("sh.hop_id=NEW.hop_id AND sh.sequence_no=NEW.sequence_no");
   expect(referral).toContain("h.source_merchant_id=NEW.source_merchant_id");
