@@ -269,3 +269,18 @@ test("verified tables cannot be silently downgraded to unverified dispositions",
     }),
   })).toThrow(/descendant_family_unverified_disposition_conflicts_with_schema/);
 });
+
+
+test("malformed unverified reason code fails with a stable domain error", () => {
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      fx_conversion_evidence: {
+        familyId: "fx_conversion_evidence",
+        status: "not_integrated_or_not_verified",
+        reasonCode: null as unknown as string,
+      },
+    }),
+  })).toThrow(/descendant_unverified_reason_invalid/);
+});
