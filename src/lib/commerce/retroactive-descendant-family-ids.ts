@@ -14,6 +14,8 @@ export const RETROACTIVE_DESCENDANT_FAMILIES = [
   "stockout_route_chains",
   "stockout_route_hops",
   "stockout_route_legacy_hop_links",
+  "stockout_restock_events",
+  "stockout_horizontal_entitlements",
   "stockout_order_snapshots",
   "stockout_order_snapshot_hops",
   "stockout_fulfillment_evidence",
