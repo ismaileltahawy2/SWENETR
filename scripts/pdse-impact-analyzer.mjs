@@ -623,6 +623,19 @@ export function buildImpactPlan(manifest) {
   }
   if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
   const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
+  // Place review-only UI/UX tasks into the same deterministic dependency layers
+  // as their owning workstreams. This is a plan only; it does not execute tasks.
+  surfaceImpacts.review_batches = batches.map((batch, index) => ({
+    batch: index + 1,
+    parallel: batch.parallel,
+    workstreams: batch.workstreams.map((workstream) => workstream.id),
+    tasks: surfaceImpacts.review_tasks.filter((task) =>
+      batch.workstreams.some((workstream) => workstream.id === task.workstream)
+    ),
+    mode: "review-only",
+    implementation_authorized: false,
+  })).filter((batch) => batch.tasks.length > 0);
+
   // Include cross-cutting UI/UX consumers created by surface and journey review
   // tasks, not only workstreams directly selected by the manifest domains.
   const diagnosticConsumerIds = new Set(nodes.keys());
