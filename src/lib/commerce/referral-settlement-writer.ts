@@ -208,6 +208,7 @@ async function buildExpectedSettlement(
         currency: attribution.currency,
         ruleVersion: COMMISSION_RULE_VERSION,
         targetSemantics: "first-outgoing-hop-or-null-terminal-v1",
+        horizontalEntitlementRequired: true,
         beneficiaryMerchantId: share.merchantId,
         referredToMerchantId: target,
         routeParticipants: snapshot.transactionReferral.routeParticipants,
