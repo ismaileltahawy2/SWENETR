@@ -1333,14 +1333,17 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o
                WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
-                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales
+                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
+              COALESCE((SELECT MAX(re.restock_epoch)
+                        FROM product_inventory_restock_events re
+                        WHERE re.product_id=p.id),0) AS source_restock_epoch
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
     ).bind(data.originalProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string; deleted_at:string|null;
       canonical_product_id:string; verification_status:string;
-      manufacturing_year:string|null; fulfilled_sales:number;
+      manufacturing_year:string|null; fulfilled_sales:number; source_restock_epoch:number;
     }>();
 
     if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
@@ -1461,21 +1464,22 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         `INSERT INTO stockout_route_hops
           (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
            receiving_product_id,receiving_merchant_id,canonical_product_id,
-           manufacturing_year,actor_user_id,creation_source,idempotency_key)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?)`,
+           manufacturing_year,actor_user_id,creation_source,idempotency_key,
+           source_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?,?)`,
       ).bind(hopId,routeChainId,chainSequenceNo,parentHopId,origin.id,actor.id,
         receiver.id,receiver.owner_id,origin.canonical_product_id,origin.manufacturing_year,
-        actor.id,"route-hop:"+data.idempotencyKey),
+        actor.id,"route-hop:"+data.idempotencyKey,origin.source_restock_epoch),
       db.prepare(
         `INSERT INTO stockout_referral_routes
           (id,original_product_id,original_merchant_id,receiving_product_id,
            receiving_merchant_id,canonical_product_id,manufacturing_year,
            confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-           attempt_no,idempotency_key)
-         VALUES (?,?,?,?,?,?,?,?,1,0,?,?)`,
+           attempt_no,idempotency_key,source_restock_epoch)
+         VALUES (?,?,?,?,?,?,?,?,1,0,?,?,?)`,
       ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
         origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-        attemptNo,data.idempotencyKey),
+        attemptNo,data.idempotencyKey,origin.source_restock_epoch),
       db.prepare(
         "INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id) VALUES (?,?,?)",
       ).bind(routeId,routeChainId,hopId),
