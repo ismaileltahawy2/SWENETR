@@ -64,7 +64,7 @@ function createDatabase(options: { customerUserId?: string } = {}) {
   sqlite.query(
     `INSERT INTO products
       (id,owner_id,title,price_minor,stock,status,canonical_product_id)
-     VALUES ('settlement-product','settlement-merchant','Settlement Fixture',100000,5,'active','settlement-canonical')`,
+     VALUES ('settlement-product','settlement-merchant','Settlement Fixture',40000,5,'active','settlement-canonical')`,
   ).run();
   sqlite.query(
     `INSERT INTO orders
@@ -72,7 +72,7 @@ function createDatabase(options: { customerUserId?: string } = {}) {
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
        referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
      VALUES ('settlement-order','settlement-product','settlement-merchant','Customer',
-       '01000000000','Fixture address',1,100000,100000,100000,'EGP','pending',
+       '01000000000','Fixture address',1,40000,40000,40000,'EGP','pending',
        NULL,'not_applicable','settlement-canonical','settlement-order-key',?)`,
   ).run(options.customerUserId ?? null);
   sqlite.query("UPDATE orders SET status='accepted' WHERE id='settlement-order'").run();
@@ -82,10 +82,12 @@ function createDatabase(options: { customerUserId?: string } = {}) {
        project_share_minor,referral_share_minor,association_pool_minor,
        referral_tree_share_minor,transaction_referral_share_minor,rule_version,
        commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
-       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version)
+       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
+       commission_rate_basis_points,commission_rate_version)
      VALUES ('settlement-allocation','settlement-order','commission:settlement-order',
-       'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10',
-       '100000000000','50000000000','20000000000','20000000000','10000000000','tahawy-v1')`,
+       'EGP',40000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10',
+       '100000000000','50000000000','20000000000','20000000000','10000000000','tahawy-v1',
+       250,'commission-rate-v2-250bp')`,
   ).run();
   sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
