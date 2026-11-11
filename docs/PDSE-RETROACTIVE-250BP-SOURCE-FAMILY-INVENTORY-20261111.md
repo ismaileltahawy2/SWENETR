@@ -83,3 +83,15 @@ Therefore, the ordinary API route path has a three-sale guard, but the financial
 
 A second distinct policy gap remains: the chain's maximum of three sequential hops is not equivalent to a per-merchant/per-product entitlement cap of three until a trusted restock event. A restock-epoch entitlement counter/evidence model is not established by the reviewed chain schema. Do not mark horizontal reward eligibility complete or authorize settlement based only on the existence of an order snapshot and route hops.
 
+## Newly mapped horizontal-referral epoch evidence
+
+The reviewed logical source inventory now includes 33 families (previously 31), adding two explicit stockout-related families:
+
+| Family | Physical table | Allocation lineage | Evidence / limitation |
+|---|---|---|---|
+| Stockout restock events | `product_inventory_restock_events` | Parent join from allocation → fulfillment evidence → order snapshot hops → route hop source merchant/canonical identity/restock epoch → restock event | Migration 0172 records immutable stock replenishment and merchant/canonical-product epochs. Cancellation stock restoration is not represented as a restock event. |
+| Horizontal entitlement ledger | `stockout_horizontal_entitlements` | Direct via `allocation_id` | Migration 0174 records one row per committed horizontal transaction-referral reward and constrains the merchant + canonical product + restock epoch to three entitlements. |
+
+Migration 0173 snapshots the epoch on both the route hop and its legacy route compatibility row. Historical route rows retain NULL epoch and are not backfilled; those rows cannot establish a verified current horizontal entitlement. Migration 0175 allows the settlement snapshot's beneficiary list to be a unique subset of source merchants, because sources at the entitlement cap remain in route evidence but no longer receive the horizontal pool.
+
+The PDSE family registry, physical mapping and read-only query-plan inventory now include both families. Restock-event scans are parent-joined, not allocation-scoped directly; entitlement rows are directly allocation-scoped. Both plans remain `readOnly=true` and `executionAuthorized=false`. This extends repository-level lineage coverage only; no production schema or data was inspected.
