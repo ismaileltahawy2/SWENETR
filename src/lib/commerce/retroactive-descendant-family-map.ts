@@ -178,12 +178,18 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     discriminator: { column: "bucket_key", equals: "other" },
   },
   fx_rate_snapshots: {
-    status: "not_verified",
-    reason: "allocation_lineage_not_proven",
+    status: "verified_table",
+    table: "exchange_rate_snapshots",
+    migration: "migrations/0018_currency_conversion_snapshots.sql",
+    allocationScope: "parent_join_required",
+    cursor: ["id"],
   },
   fx_conversion_records: {
-    status: "not_verified",
-    reason: "allocation_lineage_not_proven",
+    status: "verified_table",
+    table: "currency_conversions",
+    migration: "migrations/0018_currency_conversion_snapshots.sql",
+    allocationScope: "parent_join_required",
+    cursor: ["id"],
   },
   external_payment_liability_evidence: {
     status: "not_verified", reason: "provider_evidence_not_integrated",
