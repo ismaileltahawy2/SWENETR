@@ -95,7 +95,8 @@ test("table rebuild preserves existing scalar target values without historical b
     const files = readdirSync(migrationDir)
       .filter((name) => /^\d+_.*\.sql$/.test(name)
         && name !== "0150_transaction_referral_target_and_route_roles.sql"
-        && name !== "0156_fail_closed_terminal_source_transitions.sql")
+        && name !== "0156_fail_closed_terminal_source_transitions.sql"
+        && name !== "0171_commission_allocation_current_policy_admission.sql")
       .sort();
     for (const file of files) {
       const sql = readFileSync(join(migrationDir, file), "utf8");
@@ -126,7 +127,7 @@ test("table rebuild preserves existing scalar target values without historical b
          project_share_minor,referral_share_minor,association_pool_minor,
          referral_tree_share_minor,transaction_referral_share_minor,rule_version)
        VALUES ('historical-allocation','historical-order','historical-allocation-key',
-         'EGP',100000,1000,500,400,100,200,200,'commission-split-v2-50-20-20-10')`,
+         'EGP',100000,1000,500,400,100,200,200,'commission-split-v1-50-40-10')`,
     ).run();
     db.query(
       `INSERT INTO transaction_referral_rewards
@@ -135,13 +136,13 @@ test("table rebuild preserves existing scalar target values without historical b
        VALUES
          ('historical-reward','historical-allocation','historical-order',
           'historical-origin','historical-target',10,'EGP',
-          'commission-split-v2-50-20-20-10','{"legacy":true}','held'),
+          'commission-split-v1-50-40-10','{"legacy":true}','held'),
          ('historical-cancelled-reward','historical-allocation','historical-order',
           'historical-cancelled-beneficiary','historical-target',1,'EGP',
-          'commission-split-v2-50-20-20-10','{"legacy":"cancelled"}','cancelled'),
+          'commission-split-v1-50-40-10','{"legacy":"cancelled"}','cancelled'),
          ('historical-reversed-reward','historical-allocation','historical-order',
           'historical-reversed-beneficiary','historical-target',1,'EGP',
-          'commission-split-v2-50-20-20-10','{"legacy":"reversed"}','reversed')`,
+          'commission-split-v1-50-40-10','{"legacy":"reversed"}','reversed')`,
     ).run();
 
     const targetMigration = readFileSync(
