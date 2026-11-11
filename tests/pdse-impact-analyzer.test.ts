@@ -1044,6 +1044,9 @@ describe("PDSE consumer-scoped contract diagnostics integration", () => {
       item.status === "blocked_unreviewed"
     )).toBe(true);
     expect(plan.consumer_contract_diagnostics.implementation_authorized).toBe(false);
+    expect(plan.consumer_gate_migration.status).toBe("not_ready");
+    expect(plan.consumer_gate_migration.unreviewed_consumers).toHaveLength(15);
+    expect(plan.consumer_gate_migration.implementation_authorized).toBe(false);
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
   });
@@ -1060,6 +1063,11 @@ describe("PDSE consumer-scoped contract diagnostics integration", () => {
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
     expect(plan.consumer_contract_diagnostics.implementation_authorized).toBe(false);
+    expect(plan.consumer_gate_migration.status).toBe("not_ready");
+    expect(plan.consumer_gate_migration.implementation_authorized).toBe(false);
+    expect(plan.consumer_gate_migration.unreviewed_consumers).toEqual(
+      expect.arrayContaining(["ARC", "FIN", "UI", "UX"])
+    );
   });
 });
 
