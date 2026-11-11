@@ -89,3 +89,15 @@ Additional adjacent test suites were inspected after the initial inventory updat
 The scan covered selected financial/order/referral/stockout test families and the recursive repository tree checkpoint. It is not yet a proof that all dynamic SQL, indirect helper writes, non-test scripts, or all repository paths are exhausted. The consolidated audit remains `docs/PDSE-STRICT-COMMISSION-WRITER-AUDIT-FOLLOWUP-20261111.md`.
 
 **Current disposition:** strict 0171 admission migration remains unimplemented; do not mark legacy 1% insertion paths closed.
+
+
+## Strict admission gate delivery — 2026-11-11
+
+The previously proposed strict gate has been implemented:
+
+- `migrations/0171_commission_allocation_current_policy_admission.sql`, commit `4cc19a723af01ebb85a7894ec21619d3bb6dc2bf`, adds an INSERT-only trigger requiring 250bp, `commission-rate-v2-250bp`, and `commission-split-v2-50-20-20-10`.
+- Existing historical allocations are not rewritten. The dedicated migration test inserts a 100bp/v1 row before 0171, applies the migration, and verifies its original fields remain unchanged.
+- `tests/commission-allocation-current-policy-admission.test.ts`, commit `17c8a65c448d2b5208a74e7018b0da9f2c4f67f3`, covers positive current admission, legacy/default/mixed versions, legacy split, wrong fee, wrong component split, fractional amount, maximum safe gross, INSERT OR REPLACE, and historical preservation.
+- Exact-commit CI status for `17c8a65...`: `ci/circleci: verify = success`.
+
+**Disposition:** the strict 0171 admission migration is implemented in this branch and its dedicated exact-commit CI check is green. Local Bun and a separately observed hosted Worker/D1 migration run were not performed. No production financial records or balances were changed.
