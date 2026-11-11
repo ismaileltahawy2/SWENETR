@@ -384,3 +384,29 @@ test("referral tree path evidence reconciles exactly to aggregate rewards before
   expect(settlement).toContain("a.transaction_referral_share_minor");
   expect(settlement).toContain("r.amount_minor");
 });
+
+test("horizontal entitlement policy keeps slots consumed after reward reversal until a new restock epoch", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  const entitlementMigration = readFileSync(
+    join(migrationsDirectory, "0174_stockout_horizontal_entitlement_epoch_cap.sql"),
+    "utf8",
+  );
+  const restockMigration = readFileSync(
+    join(migrationsDirectory, "0172_product_inventory_restock_events.sql"),
+    "utf8",
+  );
+
+  // Entitlement rows are append-only: reward status changes cannot release a slot.
+  expect(entitlementMigration).toContain("CREATE TRIGGER IF NOT EXISTS trg_stockout_horizontal_entitlement_immutable");
+  expect(entitlementMigration).toContain("CREATE TRIGGER IF NOT EXISTS trg_stockout_horizontal_entitlement_no_delete");
+  expect(entitlementMigration).toContain("CREATE TRIGGER IF NOT EXISTS trg_stockout_horizontal_entitlements_no_replace");
+  expect(entitlementMigration).not.toContain("DELETE FROM stockout_horizontal_entitlements");
+  expect(entitlementMigration).not.toContain("UPDATE stockout_horizontal_entitlements");
+
+  // Only an explicit zero-to-positive inventory event advances the epoch;
+  // order cancellation/restoration is not a qualifying restock event.
+  expect(restockMigration).toContain("previous_stock=0");
+  expect(restockMigration).toContain("resulting_stock>0");
+  expect(restockMigration).toContain("restock_epoch");
+});
+
