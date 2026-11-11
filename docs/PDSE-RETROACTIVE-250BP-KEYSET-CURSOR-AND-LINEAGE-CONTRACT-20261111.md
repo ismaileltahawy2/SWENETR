@@ -70,7 +70,7 @@ The conversion family uses `id` as its candidate cursor because each conversion 
 
 ## Not currently queryable
 
-- `fx_rate_snapshots` and `fx_conversion_records`: physical tables exist (`exchange_rate_snapshots`, `currency_conversions`, migration 0018), but their reference-type/reference-ID relationship to root commission allocations is not yet proven. Keep both blocked until writer call sites and accepted reference contracts establish allocation lineage.
+- `gold_reference_price_snapshots` and `gold_reference_conversion_records`: migration 0019 declares legacy gold-reference tables, but no current production writer/call site or allocation reference path has been established. They are not current FX evidence and must remain blocked.
 - `external_payment_liability_evidence`: provider capture/refund/dispute/chargeback/payout evidence remains unintegrated or unverified.
 
 These must remain explicit unverified dispositions. They cannot be represented as zero-row query results.
