@@ -194,3 +194,17 @@ This protects against a future change that accidentally makes either the final l
 Test commit: bfaec4b0b6c6a0b128ea6cf3018c6099d8f428f1.
 
 **Verification:** CircleCI ci/circleci: verify reported success. The guard is static migration-contract coverage; it does not simulate two concurrent writers. The true two-allocation race acceptance test remains open, and the status remains: **bounded retry logic present; real cross-allocation contention behavior unproven**.
+
+## Exhausted horizontal cohort settlement-plan regression — 2026-11-11
+
+Added a settlement-plan test for the specific fallback after all source merchants in a verified stockout route have consumed their three entitlements for the current restock epoch:
+
+- A valid merchant registration ancestry continues to receive its separate vertical referral-tree share.
+- The horizontal transaction-referral beneficiary cohort is empty.
+- No transaction-referral reward is emitted.
+- The entire transaction-referral pool is reclassified to Budget Surplus with reason `no_referral_attribution`.
+- The plan conserves the combined referral allocation exactly.
+
+Test commit: 7e5a507e2bb3a502a75d11eae1cea6bc1bea6293.
+
+**Verification:** CircleCI ci/circleci: verify reported success. This proves deterministic settlement-plan fallback behavior only; it does not prove that a competing database writer will trigger the retry path under live contention. The true cross-allocation race test remains open.
