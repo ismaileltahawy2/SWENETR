@@ -63,3 +63,19 @@ Reviewed branch: `docs/parallel-development-engine-20261110`.
 ## Next gate
 
 Complete the base-table and later-trigger migration crosswalk plus a negative inventory of payment/liability families. Only then build an injected read-only adapter with one consistent snapshot boundary, independent keyset pagination for every family, orphan detection, duplicate detection and descendant completeness proofs. Keep it disconnected from write APIs.
+
+
+## Writer-owned row shapes confirmed from the fixed bulk-insert contract
+
+The settlement SQL helper uses a closed server-owned table/column contract. The following exact fields are emitted by the writer and should be retained in the read-only crosswalk. These are writer insert columns, not a substitute for full DDL or proof that every historical producer used the same shape.
+
+- `referral_tree_rewards`: `id`, `allocation_id`, `order_id`, `beneficiary_user_id`, `child_user_id`, `depth_from_root`, `amount_minor`, `currency`, `rule_version`, `ancestry_snapshot`, `attribution_evidence`, `status`.
+- `referral_tree_reward_path_contributions`: `id`, `settlement_id`, `allocation_id`, `order_id`, `aggregate_reward_id`, `beneficiary_user_id`, `path_kind`, `subject_merchant_id`, `subject_path_key`, `child_user_id`, `depth_from_root`, `weight_numerator`, `amount_minor`, `currency`, `rule_version`, `ordered_edge_ids_json`, `ordered_rule_versions_json`, `path_snapshot_json`, `path_identity`, `idempotency_key`.
+- `transaction_referral_rewards`: `id`, `allocation_id`, `order_id`, `beneficiary_merchant_id`, `referred_to_merchant_id`, `amount_minor`, `currency`, `rule_version`, `eligibility_snapshot`, `status`.
+- `transaction_referral_reward_route_participants`: `id`, `reward_id`, `settlement_id`, `allocation_id`, `order_id`, `beneficiary_merchant_id`, `order_snapshot_id`, `chain_id`, `fulfillment_evidence_id`, `hop_id`, `sequence_no`, `participant_role`, `source_merchant_id`, `receiving_merchant_id`, `rule_version`, `evidence_snapshot_json`, `path_identity`, `idempotency_key`.
+- `commission_reserve_reclassifications`: `id`, `settlement_id`, `allocation_id`, `reserve_id`, `component_key`, `destination_kind`, `destination_id`, `amount_minor`, `currency`, `idempotency_key`.
+- `budget_surplus_entries`: `id`, `allocation_id`, `bucket_key`, `amount_minor`, `currency`, `reason`, `idempotency_key`.
+
+The attribution snapshot is schema version 2. Its legacy customer-ancestry slot is required to remain empty; merchant registration ancestry is recorded separately. Transaction referral evidence distinguishes receiving merchants from horizontal beneficiaries, and the terminal executor is excluded from the beneficiary cohort unless it independently sourced an earlier hop. This distinction must be preserved when validating old reward rows.
+
+The writer's current readback compares the exact expected row sets for tree rewards, tree paths, transaction rewards, route-role evidence, surplus entries and reserve reclassifications, plus settlement header and audit evidence. A scanner should report each family independently and must not interpret a successful internal readback as payment-provider settlement.
