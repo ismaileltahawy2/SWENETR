@@ -65,3 +65,5 @@ The executable scan contract now uses 25 logical families mapped to migration-ba
 - `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`
 
 The legacy stockout intent equivalence, FX evidence table, and external payment liability evidence remain unverified. A schema declaration in a migration does not prove that production has applied that migration.
+
+The migration 0150 view `commission_referral_reserve_balances` is now represented as a distinct read-only evidence family, with `reserve_id` as its candidate cursor. Its derived consumed/pending totals must be reconciled against the underlying reserve and reclassification rows; the view is not an independent financial ledger.
