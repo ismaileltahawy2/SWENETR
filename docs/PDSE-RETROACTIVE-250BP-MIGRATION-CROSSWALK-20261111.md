@@ -208,3 +208,37 @@ The repository now has enough table lineage to specify the read-only adapter's e
 - A distinction between source evidence present, source family not integrated, and source family queried with zero matching rows.
 
 Until these conditions can be demonstrated by an adapter and tests, the existing pure analyzer remains a calculation/classification component only. No production D1 access or financial mutation is authorized by this crosswalk.
+
+
+## Executable descendant-family coverage contract
+
+Added `src/lib/commerce/retroactive-descendant-coverage.ts` and
+`tests/retroactive-descendant-coverage.test.ts`.
+
+The pure validator requires one explicit coverage record for each of 24 named
+families: reserves, reclassifications, settlement headers/audits, vertical
+rewards/paths, horizontal rewards/route participants, stockout intent and route
+lineage, Association minor-unit destinations, TAHAWY claims/accruals, referral
+surplus, FX conversion evidence, and external payment-liability evidence.
+
+It deliberately separates two outcomes:
+
+- `coverageComplete`: every declared family has an explicit queried result or
+  an explicit `not_integrated_or_not_verified` disposition.
+- `evidenceReconciliable`: every family was actually queried under the same
+  snapshot, with complete counts/cursors and no unresolved or mismatch evidence.
+
+A family marked not integrated is not assigned a zero-row count. Queried rows
+must have unique identities/cursors and belong to the selected root allocation
+population. Empty results require an explicit one-page zero-row proof. Missing,
+duplicate, out-of-scope, count-incomplete, or cursor-discontinuous evidence
+throws a fail-closed error. The report always carries
+`financialActionAuthorized: false`.
+
+This validator checks the supplied proof object; it does not execute queries,
+establish D1 snapshot isolation, verify family-specific parent foreign keys, or
+prove that the caller supplied authentic database counts. Those remain adapter
+and integration-test obligations. In particular, provider capture, refunds,
+returns, disputes, chargebacks, withdrawals and bank payouts remain
+`not_integrated_or_not_verified` until their actual schemas and source lineage
+are established.
