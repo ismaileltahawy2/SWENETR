@@ -88,6 +88,20 @@ describe("PDSE consumer-scoped contract resolver", () => {
   });
 
 
+  test("accepts valid semantic versions and rejects malformed registry versions", () => {
+    const valid = registry(registryEntry("DB", "unreviewed"));
+    expect(resolveConsumerContracts({
+      consumerId: "DB",
+      registry: valid,
+      observedContracts: [],
+    }).status).toBe("blocked_unreviewed");
+    expect(resolveConsumerContracts({
+      consumerId: "DB",
+      registry: { ...valid, version: "1.x.0" },
+      observedContracts: [],
+    }).status).toBe("configuration_error");
+  });
+
   test("validates observed evidence even when the consumer has no prerequisites", () => {
     const result = resolveConsumerContracts({
       consumerId: "DOC",
