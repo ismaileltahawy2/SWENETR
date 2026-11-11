@@ -219,3 +219,52 @@ The scan was extended beyond the initial named fixture set to adjacent commerce/
 - The known direct production allocation writer remains the fulfilled-order SQL insert in `src/lib/api/commerce.functions.ts`; the source checkpoint audit still needs one final revalidation immediately before the migration is authored.
 - The remaining work is now concentrated on: (a) a final repository-wide direct/dynamic writer scan, (b) reviewing whether any pre-0171 suite needs an explicit populated-upgrade preservation assertion, and (c) implementing/testing the additive strict admission migration.
 - `0171_commission_allocation_current_policy_admission.sql` remains **not implemented**. No production financial data or balances were changed.
+
+
+## 2026-11-11 strict admission implementation
+
+The strict new-allocation gate is now implemented as an additive migration.
+
+### Migration
+
+- File: `migrations/0171_commission_allocation_current_policy_admission.sql`
+- Commit: `4cc19a723af01ebb85a7894ec21619d3bb6dc2bf`
+- New trigger: `trg_commission_allocations_current_policy_admission`
+- Every new allocation must carry all three exact values:
+  - `commission_rate_basis_points = 250`
+  - `commission_rate_version = 'commission-rate-v2-250bp'`
+  - `rule_version = 'commission-split-v2-50-20-20-10'`
+- The trigger is additive and INSERT-only. It does not UPDATE, backfill, delete, or recalculate existing historical rows.
+- Existing guards remain responsible for their established layers: 0151 checks rate/version arithmetic and immutability; 0065 checks split arithmetic; 0083 checks exact safe-integer minor units; 0164 blocks replacement of existing allocation identities.
+
+### Dedicated migration acceptance tests
+
+- File: `tests/commission-allocation-current-policy-admission.test.ts`
+- Commit: `17c8a65c448d2b5208a74e7018b0da9f2c4f67f3`
+- Coverage includes:
+  - populated historical 1%/v1 row inserted before 0171 and verified unchanged after applying it;
+  - successful current 250bp/v2 allocation;
+  - omitted rate fields/default legacy version;
+  - explicit legacy rate/version;
+  - mixed rate/version pair;
+  - legacy split with current rate;
+  - wrong 250bp fee;
+  - wrong v2 component allocation;
+  - fractional gross amount;
+  - `Number.MAX_SAFE_INTEGER` gross arithmetic;
+  - `INSERT OR REPLACE` rejection for legacy admission and continued 0164 identity protection for an existing current allocation.
+
+### Exact verification
+
+- Latest branch head at this checkpoint: `17c8a65c448d2b5208a74e7018b0da9f2c4f67f3`.
+- GitHub combined commit status for that exact commit: `ci/circleci: verify = success`.
+- The exact CI result also follows the fixture isolation/refactor commits for the reserve-reclassification, stockout route, schema, legacy commerce ledger, and fulfillment idempotency suites.
+- Local Bun execution and a separately observed hosted Worker/D1 migration run were not performed in this session. The verified claim is the exact-commit CircleCI check only.
+
+### Current disposition
+
+- Strict 0171 admission migration: **implemented**.
+- Current-policy fixture refactor: **implemented for the inspected direct-writer fixtures**.
+- Historical 1% fixtures: **preserved and explicitly pre-admission or seeded before migration tails**, as documented per test suite.
+- Production financial records/balances: **unchanged**.
+- Remaining caution: keep the direct-writer inventory attached to future changes; any newly added allocation writer must use the exact current rate/split contract and be covered by the admission test.
