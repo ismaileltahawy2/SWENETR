@@ -135,9 +135,26 @@ describe("PDSE consumer-scoped contract resolver", () => {
     }).status).toBe("blocked_unreviewed");
     expect(resolveConsumerContracts({
       consumerId: "DB",
-      registry: { ...valid, version: "1.x.0" },
+      registry: { ...valid, version: "0.1.0" },
       observedContracts: [],
-    }).status).toBe("configuration_error");
+    }).status).toBe("blocked_unreviewed");
+    for (const version of ["1.x.0", "01.0.0", "1.01.0", "1.0.01"]) {
+      expect(resolveConsumerContracts({
+        consumerId: "DB",
+        registry: { ...valid, version },
+        observedContracts: [],
+      }).status).toBe("configuration_error");
+    }
+  });
+
+  test("rejects leading-zero semantic versions in prerequisites and observed contracts", () => {
+    expect(resolve("DB", [
+      registryEntry("DB", "reviewed_requirements", [requirement("ORDER-PERSISTENCE", "01.0.0")]),
+    ], [observed("ORDER-PERSISTENCE")]).status).toBe("configuration_error");
+
+    expect(resolve("DB", [
+      registryEntry("DB", "reviewed_requirements", [requirement()]),
+    ], [observed("ORDER-PERSISTENCE", "1.01.0")]).status).toBe("configuration_error");
   });
 
   test("validates observed evidence even when the consumer has no prerequisites", () => {
