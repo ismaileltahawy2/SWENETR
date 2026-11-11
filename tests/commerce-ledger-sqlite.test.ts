@@ -16,7 +16,10 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const files = readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name)
+      // This suite verifies the historical 1% allocation/ledger lifecycle.
+      // Current-policy admission is covered separately by 2.5% fixtures.
+      && name !== "0171_commission_allocation_current_policy_admission.sql")
     .sort();
 
   for (const file of files) {
