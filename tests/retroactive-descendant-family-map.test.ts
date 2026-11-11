@@ -196,6 +196,10 @@ test("every direct family source exposes its allocation anchor in the reviewed D
       const tableSql = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
       if (mapping.cursor.length === 1 && mapping.cursor[0] === "id") {
         expect(tableSql, familyId).toContain("id TEXT PRIMARY KEY");
+      } else if (mapping.cursor.length === 2
+        && mapping.cursor[0] === "allocation_id" && mapping.cursor[1] === "id") {
+        expect(tableSql, familyId).toContain("id TEXT PRIMARY KEY");
+        expect(tableSql, familyId).toContain("allocation_id TEXT NOT NULL");
       } else {
         expect(mapping.cursor).toEqual(["allocation_id"]);
         expect(tableSql, familyId).toContain("allocation_id TEXT NOT NULL UNIQUE");
