@@ -49,6 +49,10 @@ The result must expose exact source/destination amounts, complete row counts and
 8. Freeze API/shared UI contracts, then implement formatting and aggregation.
 9. Design general compensation only after separate owner policy approval; retain fail-closed terminal guards until then.
 
+## Retroactive 2.5% rate-change extension
+
+The specialized design contract `docs/PDSE-RETROACTIVE-250BP-COMMISSION-ADJUSTMENT-CONTRACT-20261111.md` applies the existing allocation/component reconciliation proof model to the historical rate change. It is read-only design only. The target 250-basis-point calculation is distinct from a collectible/payable amount; historical buyer liability, funding, eligibility and any future append-only adjustment require separate evidence and owner decisions. The existing source-family reversal gates remain in force.
+
 ## Non-claims
 
 No component is declared fully reconciled. No TAHAWY entitlement, claimability, conversion or payout is inferred. No agency component or general refund/reversal behavior is introduced. No historical currency provenance is fabricated. No local Bun suite, exact-head CircleCI result, hosted D1 behavior or production readiness is claimed. No runtime source, test, schema, migration, financial row, reserve, reward, ledger, policy, UI, merge or deployment changed.
