@@ -26,6 +26,21 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
       errors: ["registry.consumers must be an array"],
     });
   }
+  if (registry.registry_id !== "PDSE-CONTRACT-CONSUMER-MAP" ||
+      typeof registry.version !== "string" || !SEMVER.test(registry.version) ||
+      !["inventory_pending", "reviewed"].includes(registry.status)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Registry identity, semantic version, or lifecycle status is invalid"],
+    });
+  }
+  if (registry.status === "reviewed" &&
+      registry.consumers.some((entry) => entry?.review_state === "unreviewed")) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["A registry marked reviewed cannot contain unreviewed consumers"],
+    });
+  }
 
   const matches = registry.consumers.filter((entry) => entry?.consumer_id === consumerId);
   if (matches.length !== 1) {
