@@ -2493,7 +2493,7 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
        quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
        referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
       VALUES ('order-intent-replace','receiver-product','merchant-b','Test Customer',
-        '0123456789','Test delivery address',1,100,100,100,'EGP','pending',
+        '0123456789','Test delivery address',1,400,400,400,'EGP','pending',
         NULL,'not_applicable','canonical-1','order-intent-replace-key',NULL)`).run();
 
     db.query(`INSERT INTO stockout_route_order_intents
@@ -2505,9 +2505,12 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-intent-replace'").run();
     db.query(`INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-       project_share_minor,referral_share_minor,association_pool_minor)
+       project_share_minor,referral_share_minor,association_pool_minor,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_rate_basis_points,commission_rate_version)
       VALUES ('allocation-intent-replace','order-intent-replace',
-        'allocation-intent-replace-key','EGP',100,10,5,4,1)`).run();
+        'allocation-intent-replace-key','EGP',400,10,5,4,1,2,2,
+        'commission-split-v2-50-20-20-10',250,'commission-rate-v2-250bp')`).run();
     db.query(`INSERT INTO stockout_route_fulfilled_evidence
       (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
        receiving_product_id,receiving_merchant_id)
