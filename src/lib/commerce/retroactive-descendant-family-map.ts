@@ -167,7 +167,9 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
   tahawy_aggregation_entries: {
     status: "verified_table",
     cursor: ["source_entitlement_type", "source_entitlement_id", "id"],
-    lineagePath: ["commission_allocations ← association_reward_tahawy.allocation_id OR referral_tree_rewards.allocation_id", "source_entitlement_type + source_entitlement_id → tahawy_aggregation_book_entries"], table: "tahawy_aggregation_book_entries",
+    lineagePath: ["commission_allocations ← association_reward_tahawy.allocation_id OR referral_tree_rewards.allocation_id", "source_entitlement_type + source_entitlement_id → tahawy_aggregation_book_entries"],
+    discriminator: { column: "source_entitlement_type", oneOf: ["association_reward_tahawy", "referral_tree_reward"] },
+    table: "tahawy_aggregation_book_entries",
     migration: "migrations/0072_tahawy_aggregation_book.sql", allocationScope: "parent_join_required",
   },
   tahawy_component_accruals: {
