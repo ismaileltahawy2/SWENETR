@@ -101,8 +101,17 @@ Commits include: `18400a6`, `40168e8`, `ad445c7`, `ce1ce9b`, `f39651a`, `38c8f3d
 
 **Boundary:** no production database was scanned or migrated. The entitlement ledger is created only for new marked settlement rewards; historical rewards are not backfilled. Concurrency is protected by the database trigger, but a settlement racing another settlement into the third slot may fail closed and require a fresh attribution retry; no automatic retry/replanning claim is made. No payout, reserve release, or historical financial rewrite was authorized.
 
-## Open policy decision — reversed horizontal rewards
+## Adopted policy — reversed horizontal rewards (2026-11-11)
 
-The current append-only entitlement ledger counts each committed horizontal reward record and does not decrement the count when a reward later becomes cancelled or reversed. This is deliberately conservative: a reversal does not silently reopen an entitlement slot. The remaining policy decision is whether a fully reversed/refunded horizontal reward restores one of the merchant's three slots before the next restock epoch, or whether the slot remains consumed. No reversal-release mechanism has been implemented pending that decision.
+The project owner approved the conservative entitlement policy:
+
+- Every committed horizontal referral reward consumes one of the merchant's maximum three entitlement slots for that merchant + canonical product + restock epoch.
+- Cancellation, refund, reversal, chargeback, or later financial correction does **not** restore the consumed entitlement slot. The slot remains consumed until a genuine zero-to-positive inventory restock starts a new epoch.
+- Entitlement evidence is append-only. A prior entitlement must never be deleted or rewritten to simulate slot restoration.
+- Financial reward cancellation/reversal is a separate accounting concern: it must be represented by its own auditable compensating/reversal entry and must not mutate the entitlement history or restock epoch.
+- A reversal must preserve the original reward, route, beneficiary, order snapshot, and allocation lineage. It must not reopen route eligibility or create a new entitlement.
+- The existing restock event ledger remains the only mechanism that advances the epoch; order cancellation/restoration is not a restock event.
+
+This policy is a domain rule, not evidence that all refund/reversal accounting paths are already implemented. The repository must still be audited for reward reversal writers, idempotency, partial versus full reversals, and audit linkage. No new financial reversal writer or production financial mutation is authorized by this policy record.
 
 A further migration review found that migration 0141's older beneficiary-cohort trigger still required every original and receiving merchant to be listed as a beneficiary. That historical guard conflicted with the source-only rule and the newly capped beneficiary subset. Migration 0177 now replaces it with a unique-subset-of-source-merchants guard. Migration 0176 also tightens the database entitlement triggers so the route row's product/merchant/canonical/year/epoch identity must match the hop and the stored three-sale snapshot cannot exceed the persisted fulfilled-order count. CircleCI reported success for both migrations.
