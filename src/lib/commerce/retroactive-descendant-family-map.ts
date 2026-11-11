@@ -3,7 +3,7 @@
  * read-only scan. A mapping is schema evidence, not proof that production has
  * applied the migration or that a consistent production snapshot was read.
  */
-import { RETROACTIVE_DESCENDANT_FAMILIES, type RetroactiveDescendantFamilyId } from "./retroactive-descendant-coverage";
+import { RETROACTIVE_DESCENDANT_FAMILIES, type RetroactiveDescendantFamilyId } from "./retroactive-descendant-family-ids";
 
 type VerifiedTableMapping = {
   status: "verified_table";
