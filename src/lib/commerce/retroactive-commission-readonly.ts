@@ -144,7 +144,13 @@ function assertScanProof(pages: readonly RetroactiveAllocationPage[], proof: Ret
       throw new RetroactivePopulationScanError("page_sequence_or_cursor_gap");
     }
     let pagePrevious: string | null = page.cursorBefore;
+    if (page.rows.length === 0 && (pages.length !== 1 || proof.expectedRowCount !== 0)) {
+      throw new RetroactivePopulationScanError("unexpected_empty_page");
+    }
     for (const row of page.rows) {
+      if (!row.allocationCreatedAt.trim() || !Number.isFinite(Date.parse(row.allocationCreatedAt))) {
+        throw new RetroactivePopulationScanError("allocation_timestamp_invalid");
+      }
       const cursor = cursorOf(row);
       if (pagePrevious !== null && cursor <= pagePrevious) {
         throw new RetroactivePopulationScanError("non_monotonic_allocation_cursor");
