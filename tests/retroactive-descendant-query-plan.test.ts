@@ -1,0 +1,58 @@
+import { expect, test } from "bun:test";
+import {
+  buildRetroactiveDescendantQueryPlan,
+  buildRetroactiveDescendantQueryPlanInventory,
+} from "../src/lib/commerce/retroactive-descendant-query-plan";
+import { RETROACTIVE_DESCENDANT_FAMILIES } from "../src/lib/commerce/retroactive-descendant-family-ids";
+
+test("query plan inventory has one closed result per logical family", () => {
+  const plans = buildRetroactiveDescendantQueryPlanInventory();
+  expect(plans).toHaveLength(RETROACTIVE_DESCENDANT_FAMILIES.length);
+  expect(plans.map((result) => result.status === "ready" ? result.plan.familyId : result.familyId))
+    .toEqual([...RETROACTIVE_DESCENDANT_FAMILIES]);
+});
+
+test("unverified families are blocked from query planning", () => {
+  for (const familyId of [
+    "stockout_route_intents",
+    "fx_conversion_evidence",
+    "external_payment_liability_evidence",
+  ] as const) {
+    expect(buildRetroactiveDescendantQueryPlan(familyId)).toMatchObject({
+      status: "blocked",
+      familyId,
+    });
+  }
+});
+
+test("shared ledger projections preserve exact filters and immutable cursors", () => {
+  expect(buildRetroactiveDescendantQueryPlan("commission_reserves")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "commission_reserves" },
+      allocationScope: "direct",
+      cursor: ["id"],
+      discriminator: { column: "bucket_key", oneOf: ["referral", "rounding"] },
+      readOnly: true,
+    },
+  });
+  expect(buildRetroactiveDescendantQueryPlan("other_budget_surplus_entries")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "budget_surplus_entries" },
+      discriminator: { column: "bucket_key", equals: "other" },
+      readOnly: true,
+    },
+  });
+});
+
+test("derived reserve balance view is planned as a read-only view", () => {
+  expect(buildRetroactiveDescendantQueryPlan("commission_referral_reserve_balances")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "view", name: "commission_referral_reserve_balances" },
+      cursor: ["reserve_id"],
+      readOnly: true,
+    },
+  });
+});
