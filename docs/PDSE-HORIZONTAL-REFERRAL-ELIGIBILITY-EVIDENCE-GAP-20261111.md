@@ -165,3 +165,11 @@ The existing tests cover three separate properties, but they must not be conflat
 6. Assert exactly one committed entitlement for the competing allocation, none for the losing allocation, one committed settlement for each allocation, no duplicated ledger rows, exact reserve conservation for both, and a complete audit trail. Also assert a second retry of either allocation is read-back idempotent.
 
 Until this scenario is implemented and its CI run succeeds, classify cross-allocation cap-race recovery as **bounded retry logic present; real contention behavior unproven**. Do not describe the generic injected-failure test as a concurrency proof.
+
+## SQLite entitlement-trigger evidence — 2026-11-11
+
+The v2 sequential A-to-B-to-C SQLite fixture now marks its horizontal rewards as requiring entitlement evidence and supplies three persisted fulfilled sales for each source merchant, including the intermediate merchant B. The test asserts that the real migration triggers create exactly one append-only entitlement row for each eligible source hop, with the expected source product, canonical identity, and restock epoch. This exercises the database-side reward-to-entitlement linkage and the exact fulfilled-sales guard on both route positions.
+
+Commit: `3f2874cf037f56704b592647105bd1362e52404c`.
+
+**Verification:** CircleCI `ci/circleci: verify` reported success for this commit. No local test run is claimed. This is SQLite migration-trigger coverage for qualifying reward insertion; it is not the required two-allocation contention test. The classification remains: **bounded retry logic present; real cross-allocation contention behavior unproven**.
