@@ -12,7 +12,7 @@ A family is marked **verified table** only when a checked-in migration on this b
 
 | Physical table | Migration evidence | Logical family IDs mapped here | Required discriminator / scope |
 |---|---|---|---|
-| `commission_reserves` | `0005_merchant_association_pool.sql` | `commission_reserves`, `association_reserves` | Association projection: `bucket_key='association'`; general reserve scan includes all buckets |
+| `commission_reserves` | `0005_merchant_association_pool.sql` | `commission_reserves` | Non-overlapping projection: `bucket_key IN ('referral','rounding')`; Association bucket is separately mapped |
 | `commission_reserve_reclassifications` | `0122_referral_reserve_reclassification_ledger.sql` | `commission_reserve_reclassifications` | allocation_id, reserve_id, settlement_id |
 | `commission_referral_settlements` | `0122_referral_reserve_reclassification_ledger.sql` | `referral_settlement_headers` | Alias only; physical name is not `referral_settlement_headers` |
 | `commission_referral_settlement_audit_events` | `0143_referral_settlement_actor_audit_ledger.sql` | `referral_settlement_audit_events` | Alias only; join by settlement_id and allocation_id |
@@ -38,8 +38,8 @@ A family is marked **verified table** only when a checked-in migration on this b
 | Family ID | Current disposition | Safe handling |
 |---|---|---|
 | `stockout_route_intents` | Not established as a physical table; legacy route model is `stockout_referral_routes` | Do not query this name. Confirm whether legacy routes are semantically equivalent before mapping |
-| `association_reserves` | Projection of `commission_reserves`, not separate table | Query shared reserve table with Association bucket discriminator |
-| `association_surplus_entries` | Projection of `budget_surplus_entries`, not separate table | Query shared surplus table with Association bucket discriminator |
+| `association_reserves` | Projection of `commission_reserves`, not separate table | Query shared reserve table with `bucket_key='association'`; do not count in `commission_reserves` projection |
+| `association_surplus_entries` | Projection of `budget_surplus_entries`, not separate table | Query shared surplus table with `bucket_key='association'`; do not count in referral/other projections |
 | `fx_conversion_evidence` | No matching dedicated table established in the reviewed migration declarations | Explicitly unverified; no synthetic evidence |
 | `external_payment_liability_evidence` | No provider capture/refund/chargeback/payout evidence table established in the reviewed migration declarations | Explicitly unverified; payment liability reconciliation remains a blocker |
 
@@ -58,6 +58,9 @@ The migration declarations establish that several stockout tables do not carry `
 
 The read adapter must begin with fulfillment evidence scoped to the root allocation set, then traverse outward using the exact foreign-key tuple. It must not use a broad unscoped scan of all chains/hops and later infer allocation ownership from product or merchant identity. A deterministic composite cursor for each joined family still requires a separate review against the complete DDL and uniqueness constraints; this map intentionally does not invent cursor columns.
 
+
+The shared physical ledgers are partitioned into mutually exclusive logical families to prevent double counting: `commission_reserves` covers only `referral` and `rounding` buckets, while `association_reserves` covers `association`; `budget_surplus_entries` is split into `referral`, `association`, and `other` families. Every projection must use its exact discriminator and must not be added again through an unfiltered table scan.
+
 ## Required adapter contract before implementation
 
 1. Bind the adapter to this branch's migration set and record the exact migration ceiling/hash used for the scan.
@@ -70,11 +73,11 @@ The read adapter must begin with fulfillment evidence scoped to the root allocat
 
 ## Executable registry and tests
 
-The same mapping is represented in `src/lib/commerce/retroactive-descendant-family-map.ts` as a closed TypeScript registry keyed by all 24 logical family IDs. The coverage validator imports that registry and now rejects both directions of status drift: a `not_verified` family cannot be submitted as a queried zero-row table, and a migration-backed table cannot be silently downgraded to an unverified disposition. The canonical family ID tuple is shared through `retroactive-descendant-family-ids.ts` to avoid circular module dependencies. `tests/retroactive-descendant-family-map.test.ts` checks complete family coverage, exact physical-table aliases, discriminator filters, migration provenance, and the three remaining unverified families. The registry is a schema map only; it does not execute queries or prove production migration state.
+The same mapping is represented in `src/lib/commerce/retroactive-descendant-family-map.ts` as a closed TypeScript registry keyed by all 25 logical family IDs. The coverage validator imports that registry and now rejects both directions of status drift: a `not_verified` family cannot be submitted as a queried zero-row table, and a migration-backed table cannot be silently downgraded to an unverified disposition. The canonical family ID tuple is shared through `retroactive-descendant-family-ids.ts` to avoid circular module dependencies. `tests/retroactive-descendant-family-map.test.ts` checks complete family coverage, exact physical-table aliases, discriminator filters, migration provenance, and the three remaining unverified families. The registry is a schema map only; it does not execute queries or prove production migration state.
 
 ## Current conclusion
 
-The previous 24 logical family IDs are a coverage contract, **not 24 physical tables**. This map resolves several aliases to actual migration-backed tables and identifies shared-table projections. The FX and external payment liability families remain unverified. Before a production adapter can be considered, the remaining table-column/foreign-key contracts and production migration state must be checked independently.
+The 25 logical family IDs are a coverage contract, **not 25 physical tables**. This map resolves several aliases to actual migration-backed tables and identifies shared-table projections. The FX and external payment liability families remain unverified. Before a production adapter can be considered, the remaining table-column/foreign-key contracts and production migration state must be checked independently.
 
 ## Source files reviewed
 
