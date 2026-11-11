@@ -146,3 +146,22 @@ The source review at commit `ba83562ad3897fadbf9dbc6c2f5a2284c1ec0b67` distingui
 4. Define reserve/payout interactions and provider evidence before implementing any reversal writer. No payout, reserve release, historical rewrite, or production mutation is authorized by this audit.
 
 **Verification status:** static source inspection only, no local test execution. This audit does not establish that every repository module or external payment integration lacks a reversal path; the reviewed API exposes no refund/chargeback endpoint, and the reviewed settlement writer contains no reward-reversal path. Financial reversal remains an explicit implementation gap, not a completed feature.
+
+## True cross-allocation entitlement-cap race — test boundary
+
+The existing tests cover three separate properties, but they must not be conflated:
+
+- `referral-settlement-attribution.test.ts` verifies that a fresh attribution read excludes a merchant already at three entitlements and retains an eligible source merchant where only one route participant is capped.
+- `referral-settlement-writer-sqlite.test.ts` verifies same-allocation idempotency, same-allocation concurrent calls, and one retry after an injected pre-commit batch failure.
+- The writer retry test does **not** yet create two distinct allocations competing for the same final entitlement slot. Its injected failure is generic; it does not prove that migration 0174/0176 rejects the losing allocation after a real competing reward insert, nor that the retry's rebuilt attribution moves that merchant's share to Budget Surplus.
+
+### Required integration test scenario
+
+1. Prepare two fulfilled orders with separate allocations and separate valid route snapshots. Both snapshots must identify the same source merchant, canonical product, and restock epoch, and both must include the same source merchant as a horizontal beneficiary.
+2. Seed exactly two committed entitlement rows for that merchant/identity/epoch, with fully valid reward, route, hop, snapshot, and fulfillment lineage.
+3. Pause the losing allocation after its initial attribution read. Commit the competing allocation's third reward and entitlement through the real SQLite triggers.
+4. Resume the losing allocation's first atomic batch. The database cap must reject the fourth entitlement and roll back the entire settlement batch, including reserve reclassification, reward projections, surplus entries, header, and audit.
+5. Allow the writer's single retry. It must perform a new primary-session attribution read, observe the now-full cap, preserve route participants as evidence while removing the capped merchant from `beneficiaryMerchantIds`, and route the now-unattributed transaction-referral share to Budget Surplus.
+6. Assert exactly one committed entitlement for the competing allocation, none for the losing allocation, one committed settlement for each allocation, no duplicated ledger rows, exact reserve conservation for both, and a complete audit trail. Also assert a second retry of either allocation is read-back idempotent.
+
+Until this scenario is implemented and its CI run succeeds, classify cross-allocation cap-race recovery as **bounded retry logic present; real contention behavior unproven**. Do not describe the generic injected-failure test as a concurrency proof.
