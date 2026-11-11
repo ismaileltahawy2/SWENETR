@@ -122,6 +122,19 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(resolve("DB", [entry]).status).toBe("configuration_error");
   });
 
+  test("requires review timestamps to be timezone-qualified date-time values", () => {
+    const validEntry = registryEntry("DB", "reviewed_none");
+    expect(resolve("DB", [{
+      ...validEntry,
+      reviewed_at: "2026-11-11",
+    }]).status).toBe("configuration_error");
+    expect(resolve("DB", [{
+      ...validEntry,
+      reviewed_at: "2026-11-11T15:00:00",
+    }]).status).toBe("configuration_error");
+    expect(resolve("DB", [validEntry]).status).toBe("clear_for_independent_review");
+  });
+
   test("rejects reviewed consumers without auditable review metadata", () => {
     const entry = {
       consumer_id: "DB",
