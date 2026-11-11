@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, buildWorkPackageLayers, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
 const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
@@ -1059,5 +1060,91 @@ describe("PDSE consumer-scoped contract diagnostics integration", () => {
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
     expect(plan.consumer_contract_diagnostics.implementation_authorized).toBe(false);
+  });
+});
+
+
+describe("PDSE legacy contract-gate compatibility parity", () => {
+  const consumerIds = [
+    "GOV", "ARC", "FIN", "DB", "BE", "API", "DSN",
+    "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT",
+  ];
+  const legacyBlockedFor = (manifest, plan) => {
+    const selected = new Set(plan.parallel_batches.flatMap((batch) =>
+      batch.workstreams.map((workstream) => workstream.id)
+    ));
+    const contracts = manifest.contracts ?? [];
+    const globalContractBlock = contracts.length === 0 ||
+      contracts.some((contract) => contract.state !== "frozen");
+    const blocked = new Set();
+    if (globalContractBlock) {
+      for (const id of ["DB", "BE", "UI", "EXT"]) {
+        if (selected.has(id)) blocked.add(id);
+      }
+    }
+    if (selected.has("UI") && surfaceContract.status !== "frozen") blocked.add("UI");
+    return [...blocked].sort();
+  };
+
+  const compatibilityRegistry = (blockedIds) => ({
+    registry_id: "PDSE-CONTRACT-CONSUMER-MAP",
+    version: "1.0.0",
+    status: "reviewed",
+    consumers: consumerIds.map((consumer_id) => {
+      const blocked = blockedIds.includes(consumer_id);
+      return {
+        consumer_id,
+        review_state: blocked ? "reviewed_requirements" : "reviewed_none",
+        required_contracts: blocked
+          ? [{ contract_id: "LEGACY-GLOBAL-GATE", version: "1.0.0" }]
+          : [],
+        reviewed_by: "compatibility-test",
+        reviewed_at: "2026-11-11T17:00:00Z",
+        review_reference: "test-only legacy behavior characterization",
+      };
+    }),
+  });
+
+  test.each([
+    ["no declared change contracts", { ...baseManifest, contracts: [] }],
+    ["all declared contracts frozen", {
+      ...baseManifest,
+      contracts: [{ contract_id: "ORDER-API", version: "1.0.0", state: "frozen" }],
+    }],
+    ["one unrelated draft contract", {
+      ...baseManifest,
+      contracts: [{ contract_id: "UNRELATED", version: "1.0.0", state: "draft" }],
+    }],
+    ["mixed frozen and draft contracts", {
+      ...baseManifest,
+      contracts: [
+        { contract_id: "ORDER-API", version: "1.0.0", state: "frozen" },
+        { contract_id: "UNRELATED", version: "1.0.0", state: "draft" },
+      ],
+    }],
+    ["architecture-only impact with no UI implementation stream", {
+      ...baseManifest,
+      domains: ["architecture"],
+      contracts: [{ contract_id: "ARCH-DECISION", version: "1.0.0", state: "frozen" }],
+    }],
+  ])("matches the legacy blocked-workstream set in the compatibility adapter: %s", (_label, manifest) => {
+    const plan = buildImpactPlan(manifest);
+    const expectedBlocked = legacyBlockedFor(manifest, plan);
+    expect(plan.contract_gate.blocked_implementation_workstreams).toEqual(expectedBlocked);
+
+    const registry = compatibilityRegistry(expectedBlocked);
+    const resolverBlocked = consumerIds.filter((consumerId) => {
+      const result = resolveConsumerContracts({
+        consumerId,
+        registry,
+        observedContracts: [],
+      });
+      expect(result.implementation_authorized).toBe(false);
+      return result.status === "blocked_prerequisites";
+    }).sort();
+
+    expect(resolverBlocked).toEqual(expectedBlocked);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
   });
 });
