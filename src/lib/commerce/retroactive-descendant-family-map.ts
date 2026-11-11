@@ -135,7 +135,7 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
   tahawy_aggregation_entries: {
     status: "verified_table",
     cursor: ["source_entitlement_type", "source_entitlement_id", "id"], table: "tahawy_aggregation_book_entries",
-    migration: "migrations/0072_tahawy_aggregation_book.sql", allocationScope: "direct",
+    migration: "migrations/0072_tahawy_aggregation_book.sql", allocationScope: "parent_join_required",
   },
   tahawy_component_accruals: {
     status: "verified_table",
