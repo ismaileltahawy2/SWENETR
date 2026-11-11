@@ -94,7 +94,14 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     migration: "migrations/0150_transaction_referral_target_and_route_roles.sql", allocationScope: "direct",
   },
   stockout_route_intents: {
-    status: "not_verified", reason: "semantic_equivalence_not_proven",
+    status: "verified_table",
+    cursor: ["allocation_id", "route_intent_id"], table: "stockout_route_order_intents",
+    migration: "migrations/0120_stockout_route_order_evidence.sql", allocationScope: "parent_join_required",
+  },
+  stockout_legacy_fulfilled_evidence: {
+    status: "verified_table",
+    cursor: ["allocation_id"], table: "stockout_route_fulfilled_evidence",
+    migration: "migrations/0120_stockout_route_order_evidence.sql", allocationScope: "direct",
   },
   stockout_route_chains: {
     status: "verified_table",
