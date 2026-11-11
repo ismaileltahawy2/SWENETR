@@ -296,6 +296,29 @@ test("stockout descendant cursors are unique across allocation-to-snapshot-to-ch
 });
 
 
+
+test("restock events and horizontal entitlements are separate allocation-lineage families", () => {
+  expect(getRetroactiveDescendantFamilyMapping("stockout_restock_events")).toMatchObject({
+    status: "verified_table",
+    table: "product_inventory_restock_events",
+    migration: "migrations/0172_product_inventory_restock_events.sql",
+    allocationScope: "parent_join_required",
+    cursor: ["merchant_id", "canonical_product_id", "restock_epoch", "id"],
+  });
+  expect(getRetroactiveDescendantFamilyMapping("stockout_horizontal_entitlements")).toMatchObject({
+    status: "verified_table",
+    table: "stockout_horizontal_entitlements",
+    migration: "migrations/0174_stockout_horizontal_entitlement_epoch_cap.sql",
+    allocationScope: "direct",
+    cursor: ["allocation_id", "id"],
+  });
+  const restockMigration = readFileSync(join(import.meta.dir, "../migrations/0172_product_inventory_restock_events.sql"), "utf8");
+  const entitlementMigration = readFileSync(join(import.meta.dir, "../migrations/0174_stockout_horizontal_entitlement_epoch_cap.sql"), "utf8");
+  expect(restockMigration).toContain("CREATE TABLE IF NOT EXISTS product_inventory_restock_events");
+  expect(entitlementMigration).toContain("CREATE TABLE IF NOT EXISTS stockout_horizontal_entitlements");
+  expect(entitlementMigration).toContain(">= 3");
+});
+
 test("horizontal referral route participants retain allocation and exact hop-role identity", () => {
   const migrationsDirectory = join(import.meta.dir, "../migrations");
   const referral = readFileSync(join(migrationsDirectory, "0150_transaction_referral_target_and_route_roles.sql"), "utf8");
