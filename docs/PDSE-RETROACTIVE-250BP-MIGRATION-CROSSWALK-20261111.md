@@ -90,3 +90,49 @@ This is a confirmed product/repository status boundary, not proof that no unrela
 - Treat provider capture, payment collection, bank payout, withdrawal, refund, return, dispute and chargeback evidence as not yet source-mapped.
 - The read-only scanner may report these source families as `not_integrated_or_not_verified`; it must not synthesize zero amounts or assume every order is unpaid/paid solely from order status.
 - No payment-provider or payout integration should be added as part of this scan task.
+
+
+## Base DDL and initial payout-gate crosswalk
+
+The following facts were verified directly against the branch's original table-creation migrations, not inferred from later application code.
+
+### Migration 0005 — allocation, Association minor-unit rewards, reserve
+
+- `commission_allocations` is created with one unique allocation per order and immutable financial basis fields: currency, gross, commission, project share, aggregate referral share and Association pool. The original default split is explicitly historical `commission-split-v1-50-40-10`; later migration 0064 adds v2 subcomponents without rewriting old allocation facts.
+- `association_pool_rewards` has allocation/order/merchant/product identities, positive-or-zero minor-unit amount, currency, status, eligibility snapshot, creation timestamp and unique `(order_id, merchant_id)`. Its initial statuses include pending, eligible, held, payable, paid, cancelled and reversed. Later migrations harden the ledger as immutable and add pool-cap and eligibility controls.
+- `commission_reserves` has allocation, bucket (`referral`, `association`, `rounding`), amount, reason, status and creation timestamp, unique `(allocation_id,bucket_key,reason)`. Initial statuses are reserved/released/reversed; later migrations make source facts and terminal status behavior immutable and add safe-integer and conservation guards.
+- `merchant_association_memberships` and canonical product identity tables are eligibility evidence, not payment ledgers. A scanner must not mistake membership or product-verification state for a reward entitlement.
+
+### Migration 0064 — referral reward roots and component snapshots
+
+- The allocation gains separate `referral_tree_share_minor` and `transaction_referral_share_minor` fields plus exact TAHAWY component snapshots. For v2 allocations, the two referral minor-unit components must sum to the aggregate referral share.
+- `referral_tree_rewards` records one aggregate reward per `(allocation_id,beneficiary_user_id)`, with order, child, depth, amount, currency, rule version, ancestry snapshot, attribution evidence, status and timestamp.
+- `transaction_referral_rewards` records one aggregate reward per `(allocation_id,beneficiary_merchant_id)`, with nullable target after migration 0150, amount, currency, rule version, eligibility snapshot, status and timestamp.
+- Both referral reward families default to `held`, have append-only financial facts and prohibit deletion. Currency and allocation consistency are guarded. Later migrations add path/role children, no-replace guards and stricter payout-state blocks.
+
+### Migration 0066 — referral ancestry and payout gates
+
+- `referral_tree_edges` stores parent/child identities, referral-code snapshot, status, verification evidence, rule version and timestamps. Child identity is unique; ancestry facts cannot be rewritten or deleted.
+- Referral tree and transaction referral rewards cannot be inserted or updated to `eligible`, `payable` or `paid` under the initial fail-closed payout triggers. Later migrations continue to harden terminal transitions and reconciliation requirements.
+- A referral code alone is not ancestry evidence. The verified edge chain and the settlement attribution snapshot must be retained.
+
+### Migration 0122 and later settlement evidence
+
+- `commission_referral_settlements` is unique per allocation, order and reserve, and stores idempotency key, currency, attribution snapshot, preparing/committed status and commit timestamp.
+- `commission_reserve_reclassifications` is append-only and records source reserve, settlement, allocation, component, destination kind/identity, amount, currency and idempotency key. It is a classification transfer within the internal ledger, not a bank payment.
+- Migration 0143 adds one immutable actor/action audit event per settlement and requires exact actor audit evidence at commit.
+- Migration 0148 creates `referral_tree_reward_path_contributions`. These are path-lineage evidence rows attached to an aggregate reward, not separate payout destinations. They preserve customer-vs-merchant path kind, subject, depth, weight, edge/rule snapshots, identity and idempotency facts.
+- Migration 0150 rebuilds transaction reward target as nullable and introduces role-specific route participants in the companion migration path. Historical scalar targets are copied as-is; no synthetic route backfill is performed.
+
+## Currency evidence distinction
+
+Migration 0018 creates immutable exchange-rate snapshots and currency conversion records with explicit source/target minor-digit fields. Those fields describe a particular conversion snapshot; they do not establish the historical minor-unit precision for every allocation currency at the time the allocation was created.
+
+Migration 0050 validates only the three-letter uppercase shape of commerce currency codes and explicitly leaves supported-currency precision to the runtime registry. It does not persist an authenticated currency-definition release/version alongside each historical allocation. Therefore P0-A remains open: an FX snapshot or current runtime registry entry cannot be substituted for source-time currency-definition provenance.
+
+## Remaining migration-level checks
+
+- Review every later migration that modifies the reserve balance view, referral reclassification commit guard, Association pool cap and TAHAWY reversal/claim controls before freezing the adapter's exact descendant contract.
+- Identify the exact creation and subsequent mutation lineage of `commission_referral_reserve_balances` and any separate Association reserve projection.
+- Complete a table-by-table orphan/foreign-key policy matrix, including legacy records that may predate the current triggers.
+- This crosswalk is still a repository schema review. It does not prove all historical records satisfy the current guards and does not establish production row counts.
