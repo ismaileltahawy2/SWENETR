@@ -365,6 +365,18 @@ describe("PDSE consumer-gate migration evaluator", () => {
     expect(result.configuration_errors).toContain("Registry consumers must be an array");
   });
 
+  test("rejects legacy blocked IDs outside the required consumer inventory", () => {
+    const result = evaluateConsumerGateMigration({
+      requiredConsumerIds: ids,
+      parityConsumerIds: ids,
+      legacyBlockedWorkstreams: ["DB", "UNLISTED"],
+      registry: reviewedRegistry(["DB"]),
+      observedContracts: [],
+    });
+    expect(result.status).toBe("configuration_error");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
   test("rejects malformed evaluator inputs without authorizing implementation", () => {
     const result = evaluateConsumerGateMigration({
       requiredConsumerIds: ["DB", "DB"],
