@@ -60,6 +60,7 @@ type RouteParticipantRow = {
   manufacturing_year: string;
   confirmed_fulfilled_sales: number;
   actual_fulfilled_sales: number;
+  source_restock_epoch: number;
   attempt_no: number;
 };
 
@@ -75,6 +76,9 @@ export type VerifiedRouteParticipantEvidence = {
   allocationId: string;
   originalMerchantId: string;
   receivingMerchantId: string;
+  sourceProductId: string;
+  canonicalProductId: string;
+  sourceRestockEpoch: number;
   attemptNo: number;
 };
 
@@ -419,6 +423,7 @@ export async function loadVerifiedReferralSettlementAttribution(
          h.canonical_product_id AS canonical_product_id,
          h.manufacturing_year AS manufacturing_year,
          legacy_route.confirmed_fulfilled_sales AS confirmed_fulfilled_sales,
+         h.source_restock_epoch AS source_restock_epoch,
          (SELECT COUNT(*) FROM orders completed
           WHERE completed.merchant_id=h.source_merchant_id
             AND completed.status='fulfilled'
@@ -451,6 +456,8 @@ export async function loadVerifiedReferralSettlementAttribution(
         AND legacy_route.receiving_merchant_id=h.receiving_merchant_id
         AND legacy_route.canonical_product_id=h.canonical_product_id
         AND legacy_route.manufacturing_year=h.manufacturing_year
+        AND legacy_route.source_restock_epoch=h.source_restock_epoch
+        AND h.source_restock_epoch IS NOT NULL
         AND legacy_route.identity_verified=1
         AND legacy_route.original_stock_at_route=0
         AND legacy_route.route_status IN ('restock_notified','listing_hidden')
@@ -513,6 +520,8 @@ export async function loadVerifiedReferralSettlementAttribution(
       || raw.confirmed_fulfilled_sales < 3
       || !isPositiveSafeInteger(raw.actual_fulfilled_sales)
       || raw.actual_fulfilled_sales < raw.confirmed_fulfilled_sales
+      || !Number.isSafeInteger(raw.source_restock_epoch)
+      || (raw.source_restock_epoch as number) < 0
       || raw.order_id !== source.order_id
       || raw.allocation_id !== source.allocation_id
       || !isNonEmptyTrimmed(raw.original_merchant_id)
@@ -547,6 +556,9 @@ export async function loadVerifiedReferralSettlementAttribution(
       allocationId: raw.allocation_id,
       originalMerchantId: raw.original_merchant_id,
       receivingMerchantId: raw.receiving_merchant_id,
+      sourceProductId: raw.source_product_id,
+      canonicalProductId: raw.canonical_product_id,
+      sourceRestockEpoch: raw.source_restock_epoch as number,
       attemptNo: raw.attempt_no,
     });
   }
