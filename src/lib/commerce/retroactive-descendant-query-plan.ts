@@ -16,6 +16,7 @@ export type RetroactiveDescendantQueryPlan = {
   source: { kind: "table" | "view"; name: string; migration: string };
   allocationScope: "direct" | "parent_join_required";
   cursor: readonly string[];
+  lineagePath?: readonly string[];
   discriminator?: {
     column: string;
     equals?: string;
@@ -41,6 +42,7 @@ function toPlan(
     source,
     allocationScope: mapping.allocationScope,
     cursor: mapping.cursor,
+    ...(mapping.lineagePath ? { lineagePath: mapping.lineagePath } : {}),
     ...("discriminator" in mapping ? { discriminator: mapping.discriminator } : {}),
     readOnly: true,
   };
