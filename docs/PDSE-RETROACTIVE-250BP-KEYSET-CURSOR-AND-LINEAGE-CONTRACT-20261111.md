@@ -77,3 +77,5 @@ These must remain explicit unverified dispositions. They cannot be represented a
 ## Executable query-plan descriptors
 
 `src/lib/commerce/retroactive-descendant-query-plan.ts` now exposes a closed plan builder from the reviewed family registry. It returns a read-only source descriptor (table or view), allocation-scope strategy, exact cursor tuple, and any mandatory projection discriminator. Schema-unverified families return a blocked result and cannot receive a query plan. The descriptor is not SQL, does not open a database connection, and does not prove snapshot consistency. Tests in `tests/retroactive-descendant-query-plan.test.ts` assert complete family coverage, blocked unknown families, exact shared-ledger filters, and view handling.
+
+The coverage proof must now include `cursorColumns` exactly matching the registered tuple for the family. A proof using a different cursor—even if its page boundaries are internally monotonic—is rejected before row pagination is accepted. Projection families must also include their exact registered `appliedDiscriminator`.
