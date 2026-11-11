@@ -187,12 +187,19 @@ test("every direct family source exposes its allocation anchor in the reviewed D
       const end = start < 0 ? -1 : sql.indexOf(";", start);
       const viewSql = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
       expect(viewSql, familyId).toContain("allocation_id");
+      expect(viewSql, familyId).toContain("cr.id AS reserve_id");
     } else {
       const declaration = `CREATE TABLE IF NOT EXISTS ${mapping.table} (`;
       const fallbackDeclaration = `CREATE TABLE ${mapping.table} (`;
       const start = Math.max(sql.indexOf(declaration), sql.indexOf(fallbackDeclaration));
       const end = start < 0 ? -1 : sql.indexOf(String.fromCharCode(10) + ");", start);
       const tableSql = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
+      if (mapping.cursor.length === 1 && mapping.cursor[0] === "id") {
+        expect(tableSql, familyId).toContain("id TEXT PRIMARY KEY");
+      } else {
+        expect(mapping.cursor).toEqual(["allocation_id"]);
+        expect(tableSql, familyId).toContain("allocation_id TEXT NOT NULL UNIQUE");
+      }
       expect(tableSql, familyId).toContain("allocation_id TEXT");
     }
   }
