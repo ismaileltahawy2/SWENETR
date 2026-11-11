@@ -14,6 +14,8 @@ test("query plan inventory has one closed result per logical family", () => {
 
 test("unverified families are blocked from query planning", () => {
   for (const familyId of [
+    "gold_reference_price_snapshots",
+    "gold_reference_conversion_records",
     "external_payment_liability_evidence",
   ] as const) {
     expect(buildRetroactiveDescendantQueryPlan(familyId)).toMatchObject({
