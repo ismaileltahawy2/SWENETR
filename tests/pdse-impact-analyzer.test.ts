@@ -550,6 +550,26 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.write_operations).toBe(false);
   });
 
+  test("does not let architecture changes bypass UI and UX impact review", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture"],
+      scope: { in_scope: ["Revise core platform architecture"], out_of_scope: [] },
+    });
+    expect(plan.surface_impacts.screens).toEqual([]);
+    expect(plan.surface_impacts.journeys).toEqual([]);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.unmapped_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.review_tasks.map((task) => task.task_id)).toEqual([
+      "MAP-SURFACE-ARCHITECTURE",
+      "MAP-JOURNEY-ARCHITECTURE",
+    ]);
+    expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("flags fully unmapped required UI domains but excludes documentation-only domains", () => {
     const uiWithoutRouteEvidence = buildImpactPlan({
       ...baseManifest,
