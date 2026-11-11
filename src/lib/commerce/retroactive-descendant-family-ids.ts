@@ -10,6 +10,7 @@ export const RETROACTIVE_DESCENDANT_FAMILIES = [
   "transaction_referral_rewards",
   "transaction_referral_route_participants",
   "stockout_route_intents",
+  "stockout_legacy_fulfilled_evidence",
   "stockout_route_chains",
   "stockout_route_hops",
   "stockout_route_legacy_hop_links",
