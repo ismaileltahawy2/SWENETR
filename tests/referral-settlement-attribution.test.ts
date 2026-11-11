@@ -225,6 +225,17 @@ test("fails closed when a hop eligibility record does not match its source merch
   expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
+
+test("fails closed when adjacent hops do not continue from the exact prior receiving product and merchant", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2, source_product_id: "unrelated-product" },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
+});
+
 test("fails closed when a hop lacks its linked legacy route eligibility record", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
     participants: [
