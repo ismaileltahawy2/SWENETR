@@ -208,3 +208,19 @@ Added a settlement-plan test for the specific fallback after all source merchant
 Test commit: 7e5a507e2bb3a502a75d11eae1cea6bc1bea6293.
 
 **Verification:** CircleCI ci/circleci: verify reported success. This proves deterministic settlement-plan fallback behavior only; it does not prove that a competing database writer will trigger the retry path under live contention. The true cross-allocation race test remains open.
+
+## SQLite cross-allocation entitlement-cap readback — 2026-11-11
+
+Extended the full-migration SQLite attribution fixture with two additional fulfilled orders and allocations that share the same verified immutable route chain/hops, canonical product and restock epoch. Each competing allocation has its own order snapshot and fulfillment-evidence identity and inserts a real horizontal reward with `horizontalEntitlementRequired: true`, allowing migration 0174 to create its append-only entitlement record.
+
+The test now proves:
+
+- Three distinct allocations produce three entitlement rows for the same source merchant + canonical product + restock epoch.
+- Re-running attribution for the original allocation reads those rows across allocation boundaries.
+- The capped source merchant is excluded from `eligibleMerchantIds`.
+- The other source merchant remains eligible.
+- Both original route participants remain in the evidence snapshot; only the beneficiary cohort changes.
+
+Test commit: d4dd4d7514e1530fee16f64bfc27cc017c92be23.
+
+**Verification:** CircleCI ci/circleci: verify reported success. This is a real SQLite migration-trigger + attribution-query integration test for cross-allocation cap visibility. It is still sequential, not a simultaneous two-writer race; the atomic rollback/retry behavior under actual contention remains unproven.
