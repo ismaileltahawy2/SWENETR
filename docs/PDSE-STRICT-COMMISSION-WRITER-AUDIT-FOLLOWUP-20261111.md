@@ -285,3 +285,11 @@ The dedicated admission suite was then strengthened:
 - Commit `3dba1155db8605e4d0c8942ae22bf2f2009d5bd2` changes the historical preservation case to seed a 1% allocation before migration 0151, apply migrations 0151–0170 in order, then apply 0171 and assert the original 1% row remains unchanged. Its combined CI status was not yet available at the last read.
 
 The last confirmed green exact-head CI remains `17c8a65c...`; the latest follow-up commits `c691615...` and `3dba115...` require refreshed CI status before claiming the strengthened tests are green.
+
+
+## CI refresh — 2026-11-11
+
+The strengthened acceptance tests are now verified:
+- `c6916159b7ce74089467da177061c3253b94d63e` (half-unit rounding boundaries): `ci/circleci: verify = success`.
+- `3dba1155db8605e4d0c8942ae22bf2f2009d5bd2` (pre-0151 historical row preservation): `ci/circleci: verify = success`.
+- The later documentation-only commits are independently progressing; latest branch head at this read is `fe32ee5fa9a282ca3e6bbe486998df731e201831`, whose CI status was pending. This does not change the successful exact-code-commit results above.
