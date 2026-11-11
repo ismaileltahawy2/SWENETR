@@ -150,6 +150,22 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
     });
   }
 
+  const malformedObserved = requirements.flatMap((required) => {
+    const actual = observedForRequired.find((item) => item.contract_id === required.contract_id);
+    if (!actual) return [];
+    if (typeof actual.version !== "string" || !SEMVER.test(actual.version) ||
+        !CONTRACT_STATES.has(actual.state)) {
+      return [required.contract_id];
+    }
+    return [];
+  });
+  if (malformedObserved.length > 0) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: [`Malformed observed contract evidence: ${malformedObserved.join(", ")}`],
+    });
+  }
+
   const unresolved = requirements.filter((required) => {
     const actual = observedForRequired.find((item) => item.contract_id === required.contract_id);
     return !actual ||
