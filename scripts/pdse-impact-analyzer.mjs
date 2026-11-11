@@ -617,8 +617,9 @@ export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
   }
 
   const taskIds = reviewTasks.map((task) => task?.task_id);
-  const duplicateTaskIds = [...new Set(taskIds.filter((id, index) =>
-    typeof id !== "string" || taskIds.indexOf(id) !== index
+  const validTaskIds = taskIds.filter((id) => typeof id === "string" && id.trim());
+  const duplicateTaskIds = [...new Set(validTaskIds.filter((id, index) =>
+    validTaskIds.indexOf(id) !== index
   ))].sort();
   const batches = workstreamBatches.map((batch, index) => ({
     batch: index + 1,
@@ -631,17 +632,18 @@ export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
     implementation_authorized: false,
   })).filter((batch) => batch.tasks.length > 0);
 
-  const assignmentCounts = new Map(reviewTasks.map((task) => [task?.task_id, 0]));
+  const assignmentCounts = new Map(reviewTasks.map((task) => [task, 0]));
   for (const batch of batches) {
     for (const task of batch.tasks) {
-      assignmentCounts.set(task.task_id, (assignmentCounts.get(task.task_id) ?? 0) + 1);
+      assignmentCounts.set(task, (assignmentCounts.get(task) ?? 0) + 1);
     }
   }
   const missingTaskIds = reviewTasks
-    .filter((task) => typeof task?.task_id !== "string" || !task.task_id.trim())
-    .map((task, index) => task?.task_id ?? `<task-index-${index}>`);
+    .map((task, index) => ({ task, index }))
+    .filter(({ task }) => typeof task?.task_id !== "string" || !task.task_id.trim())
+    .map(({ task, index }) => task?.task_id ?? `<task-index-${index}>`);
   const unassignedTaskIds = reviewTasks
-    .filter((task) => assignmentCounts.get(task?.task_id) !== 1)
+    .filter((task) => assignmentCounts.get(task) !== 1)
     .map((task) => task?.task_id ?? "<missing-task-id>")
     .sort();
   const status = missingTaskIds.length > 0 || duplicateTaskIds.length > 0 ||
