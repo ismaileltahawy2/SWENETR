@@ -603,20 +603,53 @@ export function buildWorkPackageLayers(workPackages) {
 }
 
 export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
+  const emptyIntegrity = (status) => ({
+    status,
+    missing_task_ids: [],
+    duplicate_task_ids: [],
+    unassigned_task_ids: [],
+    configuration_errors: [],
+    implementation_authorized: false,
+  });
   if (!Array.isArray(workstreamBatches) || !Array.isArray(reviewTasks)) {
+    return { batches: [], integrity: emptyIntegrity("configuration_error") };
+  }
+
+  const configurationErrors = [];
+  const graphWorkstreams = [];
+  for (const [batchIndex, batch] of workstreamBatches.entries()) {
+    if (!isRecord(batch) || !Array.isArray(batch.workstreams)) {
+      configurationErrors.push(`workstream batch ${batchIndex} must contain a workstreams array`);
+      continue;
+    }
+    for (const [workstreamIndex, workstream] of batch.workstreams.entries()) {
+      if (!isRecord(workstream) || typeof workstream.id !== "string" || !workstream.id.trim()) {
+        configurationErrors.push(`workstream batch ${batchIndex} item ${workstreamIndex} has an invalid id`);
+        continue;
+      }
+      graphWorkstreams.push(workstream.id);
+    }
+  }
+  const duplicateWorkstreams = [...new Set(graphWorkstreams.filter((id, index) =>
+    graphWorkstreams.indexOf(id) !== index
+  ))].sort();
+  if (duplicateWorkstreams.length) {
+    configurationErrors.push(`duplicate workstream ids: ${duplicateWorkstreams.join(", ")}`);
+  }
+  reviewTasks.forEach((task, index) => {
+    if (!isRecord(task)) configurationErrors.push(`review task ${index} must be an object`);
+    else if (typeof task.workstream !== "string" || !task.workstream.trim()) {
+      configurationErrors.push(`review task ${index} must identify a workstream`);
+    }
+  });
+  if (configurationErrors.length) {
     return {
       batches: [],
-      integrity: {
-        status: "configuration_error",
-        missing_task_ids: [],
-        duplicate_task_ids: [],
-        unassigned_task_ids: [],
-        implementation_authorized: false,
-      },
+      integrity: { ...emptyIntegrity("configuration_error"), configuration_errors: configurationErrors },
     };
   }
 
-  const taskIds = reviewTasks.map((task) => task?.task_id);
+  const taskIds = reviewTasks.map((task) => task.task_id);
   const validTaskIds = taskIds.filter((id) => typeof id === "string" && id.trim());
   const duplicateTaskIds = [...new Set(validTaskIds.filter((id, index) =>
     validTaskIds.indexOf(id) !== index
@@ -626,7 +659,7 @@ export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
     parallel: batch.parallel,
     workstreams: batch.workstreams.map((workstream) => workstream.id),
     tasks: reviewTasks.filter((task) =>
-      batch.workstreams.some((workstream) => workstream.id === task?.workstream)
+      batch.workstreams.some((workstream) => workstream.id === task.workstream)
     ),
     mode: "review-only",
     implementation_authorized: false,
@@ -640,16 +673,14 @@ export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
   }
   const missingTaskIds = reviewTasks
     .map((task, index) => ({ task, index }))
-    .filter(({ task }) => typeof task?.task_id !== "string" || !task.task_id.trim())
-    .map(({ task, index }) => task?.task_id ?? `<task-index-${index}>`);
+    .filter(({ task }) => typeof task.task_id !== "string" || !task.task_id.trim())
+    .map(({ task, index }) => task.task_id ?? `<task-index-${index}>`);
   const unassignedTaskIds = reviewTasks
     .filter((task) => assignmentCounts.get(task) !== 1)
-    .map((task) => task?.task_id ?? "<missing-task-id>")
+    .map((task) => task.task_id ?? "<missing-task-id>")
     .sort();
   const status = missingTaskIds.length > 0 || duplicateTaskIds.length > 0 ||
-    unassignedTaskIds.length > 0
-    ? "integrity_error"
-    : "complete";
+    unassignedTaskIds.length > 0 ? "integrity_error" : "complete";
   return {
     batches,
     integrity: {
@@ -657,6 +688,7 @@ export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
       missing_task_ids: missingTaskIds,
       duplicate_task_ids: duplicateTaskIds,
       unassigned_task_ids: unassignedTaskIds,
+      configuration_errors: [],
       implementation_authorized: false,
     },
   };
