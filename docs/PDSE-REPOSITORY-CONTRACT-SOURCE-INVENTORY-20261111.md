@@ -41,7 +41,24 @@ A filename containing “contract” is not itself proof of a stable contract ID
 
 ## 3. Source families requiring lineage review
 
-### 3.1 Persistence and database invariants
+### 3.1 Application/API boundary — exported commerce operations
+
+A direct source scan of `src/lib/api/commerce.functions.ts` at blob `8466f381fe78f9db6fa9894e2f6ca11bdffe2b0c` found **26 exported TanStack server functions**. This establishes a concrete API boundary inventory; it does not by itself establish complete request/response contracts or consumer ownership.
+
+| Capability family | Exported operations |
+|---|---|
+| Authentication/session | `registerAccount`, `loginAccount`, `logoutAccount`, `getAccount` |
+| Product/catalog | `listProducts`, `createProduct`, `deleteMerchantProduct`, `listPublicMerchants` |
+| Order/fulfillment | `placeOrder`, `getMerchantDashboard`, `updateOrderStatus` |
+| Commission/currency/TAHAWY | `createOrderReportingConversion`, `getOwnerBudgetSurplusLedger`, `updateOwnerProjectShareException`, `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice`, `settleMyFulfilledReferralReserve` |
+| Stockout/referral routing | `listPublicStockoutRouteOptions`, `createStockoutReferral`, `listStockoutReferralCandidates`, `listMyStockoutReferrals` |
+| Canonical identity | `reviewCanonicalProductIdentity` |
+| Public communication/metrics | `submitPublicMessage`, `getPublicStats` |
+| Notifications | `listMyNotifications`, `markMyNotificationRead` |
+
+The file imports dedicated commerce modules for commission allocation, TAHAWY commission, referral distribution, Budget Surplus access, canonical product identity, currency minor units, merchant-listed pricing, order idempotency, currency-conversion writing/arithmetic, TAHAWY aggregation, D1 batch readback, referral settlement writing, and fulfillment-batch recovery. These are candidate contract/writer boundaries to trace separately. A function name or imported helper does not prove a workstream binding.
+
+### 3.2 Persistence and database invariants
 
 The inspected tree contains **174** numbered SQL migration files under `migrations/`, through `0170_fx_timestamp_precision.sql`. Their names cover, among other areas:
 
@@ -54,9 +71,8 @@ The inspected tree contains **174** numbered SQL migration files under `migratio
 
 These SQL files are persistence constraints and migration history. They must not be counted as 174 independently versioned business contracts. The migration harness in `tests/schema.test.ts` discovers all numbered files, sorts lexically, and applies them to in-memory SQLite for tests. The existing migration-history reconciliation documents six duplicate numeric prefixes (0116, 0117, 0118, 0119, 0122, 0123) and explicitly warns against casual renumbering. This inventory does not alter migration names or infer hosted D1 application.
 
-### 3.2 Application/API boundary
+### 3.3 Other package/API schema sources
 
-- `src/lib/api/commerce.functions.ts` is a large server-function boundary and imports Zod validation, commerce commission allocation, TAHAWY, and related persistence logic. It is a confirmed API/command source candidate; its exported inputs, outputs, authorization checks, and writer/read-model lineage have not been exhaustively extracted in this pass.
 - `packages/app-landing/src/schema.ts` defines Zod schemas for landing content. This is a UI/content package schema, not evidence of a commerce or financial contract.
 - `packages/fnf/src/define-job.ts`, `packages/fnf/src/spec.ts`, `packages/fnf/src/errors.ts`, and `packages/fnf/ai/AGENTS.md` define SDK job, wire, error, and consumer conventions. These belong to a separate package/API contract family and should be mapped only where a PDSE change actually touches that package.
 - `schemas/change-manifest.schema.json` and `scripts/pdse-impact-analyzer.mjs` remain paired structural/semantic validation sources. The existing conformance audit records that current tests do not run a standards-compliant Draft 2020-12 validator.
