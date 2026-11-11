@@ -1212,3 +1212,24 @@ describe("PDSE review-only batch integrity", () => {
     expect(result.integrity.missing_task_ids).toEqual(["<task-index-0>"]);
   });
 });
+
+describe("PDSE review batch configuration validation", () => {
+  test.each([
+    ["non-object batch", [null], [{ task_id: "TASK", workstream: "UX" }]],
+    ["missing workstreams array", [{ parallel: false }], [{ task_id: "TASK", workstream: "UX" }]],
+    ["invalid graph workstream", [{ parallel: false, workstreams: [null] }], []],
+    ["duplicate graph workstream", [
+      { parallel: false, workstreams: [{ id: "UX" }] },
+      { parallel: false, workstreams: [{ id: "UX" }] },
+    ], []],
+    ["non-object review task", [{ parallel: false, workstreams: [{ id: "UX" }] }], [null]],
+    ["missing review task workstream", [{ parallel: false, workstreams: [{ id: "UX" }] }], [{ task_id: "TASK" }]],
+  ])("rejects %s as configuration_error", (_label, graph, tasks) => {
+    const result = buildReviewOnlyBatches(graph, tasks);
+    expect(result.integrity.status).toBe("configuration_error");
+    expect(result.integrity.configuration_errors.length).toBeGreaterThan(0);
+    expect(result.batches).toEqual([]);
+    expect(result.integrity.implementation_authorized).toBe(false);
+  });
+});
+
