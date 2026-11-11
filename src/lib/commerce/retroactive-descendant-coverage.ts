@@ -9,6 +9,13 @@ import { RETROACTIVE_DESCENDANT_FAMILY_MAP } from "./retroactive-descendant-fami
 export { RETROACTIVE_DESCENDANT_FAMILIES } from "./retroactive-descendant-family-ids";
 export type { RetroactiveDescendantFamilyId } from "./retroactive-descendant-family-ids";
 
+export type DescendantFamilyDiscriminatorProof = {
+  column: string;
+  equals?: string;
+  notEquals?: string;
+  oneOf?: readonly string[];
+};
+
 export type DescendantFamilyRow = {
   id: string;
   allocationId: string;
@@ -36,6 +43,7 @@ export type DescendantFamilyCoverage =
       pages: readonly DescendantFamilyPage[];
       unresolvedReasonCodes: readonly string[];
       mismatchReasonCodes: readonly string[];
+      appliedDiscriminator?: DescendantFamilyDiscriminatorProof;
     }
   | {
       familyId: RetroactiveDescendantFamilyId;
@@ -79,6 +87,28 @@ function assertReasonCodes(value: unknown, label: string): asserts value is read
   if (!Array.isArray(value) || value.some((reason) => typeof reason !== "string" || !reason.trim())) {
     throw new DescendantCoverageError(`${label}_invalid`);
   }
+}
+
+function matchesDiscriminator(
+  actual: unknown,
+  expected: { column: string; equals?: string; notEquals?: string; oneOf?: readonly string[] } | undefined,
+): boolean {
+  if (!expected) return actual === undefined;
+  if (!actual || typeof actual !== "object") return false;
+  const candidate = actual as Record<string, unknown>;
+  const actualKeys = Object.keys(candidate).sort();
+  const expectedKeys = Object.keys(expected).sort();
+  if (actualKeys.length !== expectedKeys.length ||
+      actualKeys.some((key, index) => key !== expectedKeys[index])) return false;
+  if (candidate.column !== expected.column) return false;
+  if (candidate.equals !== expected.equals ||
+      candidate.notEquals !== expected.notEquals) return false;
+  if (expected.oneOf) {
+    return Array.isArray(candidate.oneOf) &&
+      candidate.oneOf.length === expected.oneOf.length &&
+      candidate.oneOf.every((value, index) => value === expected.oneOf?.[index]);
+  }
+  return candidate.oneOf === undefined;
 }
 
 function validateQueriedFamily(
@@ -196,6 +226,10 @@ export function validateRetroactiveDescendantCoverage(input: {
     const schemaMapping = RETROACTIVE_DESCENDANT_FAMILY_MAP[family.familyId];
     if (family.status === "queried" && schemaMapping.status === "not_verified") {
       throw new DescendantCoverageError("descendant_family_schema_not_verified");
+    }
+    if (family.status === "queried" &&
+        !matchesDiscriminator(family.appliedDiscriminator, "discriminator" in schemaMapping ? schemaMapping.discriminator : undefined)) {
+      throw new DescendantCoverageError("descendant_family_projection_filter_missing_or_mismatched");
     }
     if (family.status === "not_integrated_or_not_verified" && schemaMapping.status !== "not_verified") {
       throw new DescendantCoverageError("descendant_family_unverified_disposition_conflicts_with_schema");
