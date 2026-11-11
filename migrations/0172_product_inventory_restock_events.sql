@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS product_inventory_restock_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_product_inventory_restock_epoch
-  ON product_inventory_restock_events(product_id, restock_epoch, created_at);
+  ON product_inventory_restock_events(merchant_id, canonical_product_id, restock_epoch, created_at);
 
 CREATE TRIGGER IF NOT EXISTS trg_product_inventory_restock_event_valid
 BEFORE INSERT ON product_inventory_restock_events
@@ -42,11 +42,13 @@ WHEN NOT EXISTS (
       WHEN NEW.previous_stock = 0 THEN
         COALESCE((SELECT MAX(prior.restock_epoch)
                   FROM product_inventory_restock_events prior
-                  WHERE prior.product_id = NEW.product_id), 0) + 1
+                  WHERE prior.merchant_id = NEW.merchant_id
+                    AND prior.canonical_product_id IS NEW.canonical_product_id), 0) + 1
       ELSE
         COALESCE((SELECT MAX(prior.restock_epoch)
                   FROM product_inventory_restock_events prior
-                  WHERE prior.product_id = NEW.product_id), 0)
+                  WHERE prior.merchant_id = NEW.merchant_id
+                    AND prior.canonical_product_id IS NEW.canonical_product_id), 0)
     END
 )
 BEGIN
