@@ -254,6 +254,37 @@ function markRouteNotified(db: Database, routeId: string) {
   ).run(routeId);
 }
 
+
+test("new route rows must snapshot the current durable restock epoch", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('origin-restock-1','origin-product','merchant-a','merchant-a','canonical-1',
+              0,5,5,'restock_epoch_started',1,'origin-restock-key-1')
+    `).run();
+    db.query("UPDATE products SET stock=0 WHERE id='origin-product'").run();
+
+    expect(() => insertRoute(db, {
+      id: "route-stale-epoch",
+      idempotencyKey: "route-stale-epoch-key",
+      sourceRestockEpoch: 0,
+    })).toThrow(/current durable source restock epoch/);
+
+    insertRoute(db, {
+      id: "route-current-epoch",
+      idempotencyKey: "route-current-epoch-key",
+      sourceRestockEpoch: 1,
+    });
+    expect(db.query("SELECT source_restock_epoch FROM stockout_referral_routes WHERE id='route-current-epoch'").get())
+      .toEqual({ source_restock_epoch: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("incomplete route notification state rolls back the route batch sentinel", () => {
   const db = createDatabase();
 
