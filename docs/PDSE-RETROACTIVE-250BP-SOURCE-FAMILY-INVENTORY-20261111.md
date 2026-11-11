@@ -1,0 +1,59 @@
+# PDSE Retroactive 250bp Source-Family Inventory — 2026-11-11
+
+## Purpose and boundary
+
+This inventory records the repository evidence available for designing a read-only population scanner for retroactive 2.5% commission reconciliation. It is a source-discovery artifact, not a production data scan, financial reconciliation, payment instruction, or authorization to write compensating entries.
+
+Branch reviewed: `docs/parallel-development-engine-20261110`.
+
+## Confirmed allocation and currency anchors
+
+- `commission_allocations` is the allocation root and carries `id`, `order_id`, `currency`, `gross_minor`, `commission_minor`, component shares, rule version, and versioned rate fields. Migration `0151_commission_rate_250bp_versioned.sql` explicitly preserves historical 100bp rows and applies 250bp to new current-policy rows. Rate/version facts are immutable.
+- The strict current-policy admission trigger added in migration 0171 rejects new allocations unless they carry 250bp and the current split/rate versions. It does not rewrite existing allocations.
+- `orders` is joined to allocations for the immutable order-side gross basis, currency, merchant, and fulfillment state. The existing read-only analyzer contract requires comparing order and allocation gross/currency facts.
+- Currency definition provenance is not yet established as a complete immutable source-time record for every historical allocation. The existing P0-A gap therefore remains open. Missing authenticated source-time precision/provenance must classify a candidate as `unverifiable`, not as payable or collectible.
+
+## Confirmed downstream financial families
+
+| Family | Confirmed tables / evidence | What can be established | Remaining limitation |
+|---|---|---|---|
+| Referral reserve | `commission_reserves`, `commission_referral_reserve_balances`, `commission_reserve_reclassifications` | Settlement writer reads reserve status and balance fields; verifies gross, consumed, pending amounts and exact destination reclassifications. | Base DDL and every later status transition must be traced before declaring the family exhaustive. |
+| Vertical referral | `referral_tree_rewards`, `referral_tree_reward_path_contributions` | Writer records held beneficiary rewards and path-level evidence; readback checks exact rows and path/reward conservation. | Need confirm all historical producers, reversals, status transitions, and complete scan predicates. |
+| Transaction referral | `transaction_referral_rewards`, `transaction_referral_reward_route_participants` | Writer records held merchant rewards and route-role evidence; readback checks exact participant snapshots and identities. | Need confirm all historical producers, reversals, status transitions, and complete scan predicates. |
+| Settlement envelope | `commission_referral_settlements`, `commission_referral_settlement_audit_events` | Writer uses allocation-scoped idempotency, preparing/committed state, audit evidence, and exact readback. | This is settlement evidence, not proof that external payouts occurred. |
+| Budget Surplus | `budget_surplus_entries` | Migration 0063 defines immutable append-only entries, unique idempotency keys, allocation/currency matching, and bucket caps. Migration 0104 includes tree rewards, transaction rewards, reserves, and prior surplus in referral-share conservation. | Need include any separate surplus movement/payout families, if present, before claiming total liability closure. |
+| Association minor-unit pool | `association_pool_rewards` (referenced by migration 0063) | The allocation pool is consumed by rewards, reserves, and Association surplus under database caps. | Full DDL, all reward status/reversal evidence, and the Association payout/settlement family remain to be traced. |
+| Association TAHAWY | `association_reward_tahawy` | Migration 0069 defines held/eligible/payable/paid/reversed statuses, immutable facts, verified-product eligibility, and explicitly blocks eligible/payable/paid transitions pending reconciliation. | Need identify any independent reversal or payout evidence outside this table; do not infer live-currency settlement. |
+| TAHAWY aggregation | `tahawy_aggregation_book_entries` | Migration 0072 defines append-only claim/reversal records, source entitlement identity, source amount/currency/precision and optional FX snapshot; unique claim and reversal constraints. | This is an aggregation-choice book, not a payout or minting ledger; migration comments explicitly exclude those actions. |
+
+## Strongly confirmed invariants
+
+1. Referral reserve settlement is allocation-scoped and idempotent. The writer derives expected tree rewards, transaction rewards, route roles, Budget Surplus entries, reserve reclassifications, settlement header, and audit event, then compares exact readback.
+2. A committed referral settlement is only accepted when the referral share is fully accounted for across tree rewards, transaction rewards, and referral Budget Surplus; reserve balance must show full consumption and zero pending.
+3. Tree path contributions must sum to the corresponding tree reward totals.
+4. Settlement tests exercise concurrent same-allocation attempts, duplicate retry, lost acknowledgement after commit, injected audit failure rollback, and injected reward insertion failure rollback.
+5. TAHAWY Association payouts remain explicitly disabled in the current migration guard. The TAHAWY aggregation book does not authorize payouts, minting, live-currency movement, or Budget Surplus movement.
+6. Historical 1% allocations are preserved as original facts. A 2.5% retroactive delta, if ever approved, must be represented by separate reviewed compensating evidence; it must not mutate the original allocation or silently reinterpret historical rate snapshots.
+
+## Read-only scan completeness requirements
+
+A production adapter must not claim a complete population until all of the following are proven:
+
+- A stable allocation keyset scan over the entire selected historical population, with a frozen snapshot boundary and expected/scanned row counts.
+- Every descendant family is scanned using a defined completeness rule, not just rows found by an inner join. Orphaned, missing, duplicated, or cross-currency descendants must be surfaced as integrity exceptions.
+- The scan includes reserve rows and reserve balances, every reclassification, settlement headers and audit events, tree rewards and path contributions, transaction rewards and route participants, Association minor-unit and TAHAWY rewards, Budget Surplus entries, and TAHAWY aggregation claims/reversals.
+- Refund, cancellation, chargeback, payout, withdrawal, reversal, and external payment-provider records are identified and reconciled. Their absence from the current evidence is an explicit blocker, not an assumed zero.
+- Every row is compared against immutable order/allocation snapshots and authenticated currency-definition provenance.
+- All query ordering, page boundaries, snapshot identity, timestamps, counts, and descendant-family checks are persisted in the scan proof object consumed by the pure analyzer.
+
+## Open blockers — do not bridge by assumption
+
+- P0-A: authenticated historical currency-definition release/precision provenance is incomplete.
+- The base DDL and full migration lineage for reserve, referral reward, route participant, settlement, reclassification, and Association minor-unit tables still require exact migration-level review.
+- Refund/chargeback/provider-capture/payout/withdrawal families have not yet been proven exhaustive.
+- No production D1 scan, query adapter, or financial mutation is performed by this document.
+- No historical balance, commission allocation, reserve, reward, or surplus record is changed.
+
+## Next implementation gate
+
+Before writing the SQL adapter, complete a migration-level table/column/trigger crosswalk for each family above, plus a negative inventory of missing liability families. Then implement only an injected, read-only, snapshot-bounded keyset adapter and test descendant completeness, orphan detection, cursor continuity, and stable snapshot behavior. Keep it disconnected from all write APIs.
