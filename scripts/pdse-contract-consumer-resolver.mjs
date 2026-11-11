@@ -1,0 +1,137 @@
+const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirements"]);
+const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
+const SEMVER = /^\\d+\\.\\d+\\.\\d+$/;
+
+function result(status, details = {}) {
+  return {
+    consumer_id: details.consumer_id ?? null,
+    status,
+    unresolved_contracts: details.unresolved_contracts ?? [],
+    errors: details.errors ?? [],
+    implementation_authorized: false,
+  };
+}
+
+/**
+ * Resolve only one consumer's prerequisites. Unrelated manifest contracts
+ * are deliberately ignored. This function is advisory and never authorizes work.
+ */
+export function resolveConsumerContracts({ consumerId, registry, observedContracts }) {
+  if (typeof consumerId !== "string" || !consumerId.trim()) {
+    return result("configuration_error", { errors: ["consumerId must be a non-empty string"] });
+  }
+  if (!registry || typeof registry !== "object" || !Array.isArray(registry.consumers)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["registry.consumers must be an array"],
+    });
+  }
+
+  const matches = registry.consumers.filter((entry) => entry?.consumer_id === consumerId);
+  if (matches.length !== 1) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: [matches.length === 0
+        ? `No registry entry exists for consumer ${consumerId}`
+        : `Duplicate registry entries exist for consumer ${consumerId}`],
+    });
+  }
+
+  const consumer = matches[0];
+  if (!REVIEW_STATES.has(consumer.review_state)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Consumer review_state is missing or unsupported"],
+    });
+  }
+  if (!Array.isArray(consumer.required_contracts)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Consumer required_contracts must be an array"],
+    });
+  }
+
+  const requirements = consumer.required_contracts;
+  const requiredIds = requirements.map((item) => item?.contract_id);
+  if (requiredIds.some((id) => typeof id !== "string" || !id.trim()) ||
+      new Set(requiredIds).size !== requiredIds.length) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Required contract IDs must be non-empty and unique for this consumer"],
+    });
+  }
+  if (requirements.some((item) => typeof item.version !== "string" || !SEMVER.test(item.version))) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Every required contract must declare a semantic version"],
+    });
+  }
+
+  if (consumer.review_state === "unreviewed") {
+    if (requirements.length !== 0) {
+      return result("configuration_error", {
+        consumer_id: consumerId,
+        errors: ["An unreviewed consumer cannot declare active requirements"],
+      });
+    }
+    return result("blocked_unreviewed", {
+      consumer_id: consumerId,
+      errors: ["Consumer prerequisites have not been reviewed"],
+    });
+  }
+  if (consumer.review_state === "reviewed_none" && requirements.length !== 0) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["reviewed_none consumers must have an empty required_contracts list"],
+    });
+  }
+  if (consumer.review_state === "reviewed_requirements" && requirements.length === 0) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["reviewed_requirements consumers must declare at least one prerequisite"],
+    });
+  }
+
+  if (!Array.isArray(observedContracts)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["observedContracts must be an array"],
+    });
+  }
+  const observedForRequired = observedContracts.filter((contract) =>
+    requirements.some((required) => required.contract_id === contract?.contract_id)
+  );
+  const duplicateObserved = requirements
+    .filter((required) => observedForRequired.filter((item) => item.contract_id === required.contract_id).length > 1)
+    .map((required) => required.contract_id);
+  if (duplicateObserved.length > 0) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: [`Duplicate observed records for required contracts: ${duplicateObserved.join(", ")}`],
+    });
+  }
+
+  const unresolved = requirements.filter((required) => {
+    const actual = observedForRequired.find((item) => item.contract_id === required.contract_id);
+    return !actual ||
+      actual.version !== required.version ||
+      !CONTRACT_STATES.has(actual.state) ||
+      actual.state !== "frozen";
+  }).map((required) => {
+    const actual = observedForRequired.find((item) => item.contract_id === required.contract_id);
+    return {
+      contract_id: required.contract_id,
+      required_version: required.version,
+      observed_version: actual?.version ?? null,
+      observed_state: actual?.state ?? "missing",
+    };
+  });
+
+  if (unresolved.length > 0) {
+    return result("blocked_prerequisites", {
+      consumer_id: consumerId,
+      unresolved_contracts: unresolved,
+    });
+  }
+  return result("clear_for_independent_review", { consumer_id: consumerId });
+}
