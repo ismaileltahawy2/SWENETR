@@ -35,8 +35,8 @@ function attribution(
     eligibleMerchantIds: ["origin-merchant", "merchant-b"],
     routeIds: ["route-1", "route-2"],
     routeParticipants: [
-      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
-      { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", sourceProductId: "origin-product", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 1 },
+      { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", sourceProductId: "receiver-product-b", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 2 },
     ],
     hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: true,
@@ -72,8 +72,8 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
       beneficiaryMerchantIds: ["merchant-b", "origin-merchant"],
       routeIds: ["route-1", "route-2"],
       routeParticipants: [
-        { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
-        { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+        { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", sourceProductId: "origin-product", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 1 },
+        { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", sourceProductId: "receiver-product-b", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 2 },
       ],
     },
   });
@@ -198,22 +198,22 @@ test("rejects role evidence that is incomplete, duplicated, or inconsistent with
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     eligibleMerchantIds: ["origin-merchant"],
     routeParticipants: [
-      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
-      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", sourceProductId: "origin-product", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 1 },
+      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", sourceProductId: "receiver-product-b", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 2 },
     ],
   }))).toThrow("evidence IDs must be unique");
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     routeParticipants: [
-      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-b", attemptNo: 1 },
-      { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 1, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-b", sourceProductId: "origin-product", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 1 },
+      { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", sourceProductId: "receiver-product-b", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 2 },
     ],
   }))).toThrow("original and receiving merchants must differ");
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     routeParticipants: [
       { evidenceId: "evidence-1", fulfillmentEvidenceId: "fulfillment-evidence-1", orderSnapshotId: "snapshot-route-1", chainId: "chain-fixture", hopId: "route-1", sequenceNo: 2, routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 4 },
-      { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      { evidenceId: "evidence-2", fulfillmentEvidenceId: "fulfillment-evidence-2", orderSnapshotId: "snapshot-route-2", chainId: "chain-fixture", hopId: "route-2", sequenceNo: 2, routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", sourceProductId: "receiver-product-b", canonicalProductId: "canonical-1", sourceRestockEpoch: 0, attemptNo: 2 },
     ],
   }))).toThrow("attemptNo must be an integer from 1 through 3");
 });
