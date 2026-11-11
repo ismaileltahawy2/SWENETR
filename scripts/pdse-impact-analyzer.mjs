@@ -12,6 +12,7 @@ const DOMAINS = new Set([
 const RISK_TIERS = new Set(["R0", "R1", "R2", "R3", "R4"]);
 const APPROVAL_STATES = new Set(["proposed", "owner_approved", "superseded", "rejected"]);
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
+const SEMVER = /^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$/;
 const WORK_PACKAGE_STATES = new Set([
   "proposed", "ready", "in_progress", "coded", "tested", "reviewed",
   "accepted", "blocked", "superseded", "rejected",
@@ -294,6 +295,10 @@ export function validateChangeManifest(manifest) {
           if (typeof contract[key] !== "string" || !contract[key].trim()) {
             errors.push(`${path}.${key} must be a non-empty string`);
           }
+        }
+        if (typeof contract.version === "string" && !SEMVER.test(contract.version)) {
+          errors.push(`${path}.version must be a semantic version in MAJOR.MINOR.PATCH form without leading zeroes`);
+        }
         }
         if (!CONTRACT_STATES.has(contract.state)) errors.push(`${path}.state is unsupported`);
       });
