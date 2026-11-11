@@ -15,7 +15,8 @@ WHEN NEW.source_restock_epoch IS NULL
   OR NEW.source_restock_epoch <> COALESCE((
     SELECT MAX(e.restock_epoch)
     FROM product_inventory_restock_events e
-    WHERE e.product_id=NEW.source_product_id
+    WHERE e.merchant_id=NEW.source_merchant_id
+      AND e.canonical_product_id=NEW.canonical_product_id
   ),0)
 BEGIN
   SELECT RAISE(ABORT, 'stockout route hop requires the current durable source restock epoch');
@@ -27,7 +28,8 @@ WHEN NEW.source_restock_epoch IS NULL
   OR NEW.source_restock_epoch <> COALESCE((
     SELECT MAX(e.restock_epoch)
     FROM product_inventory_restock_events e
-    WHERE e.product_id=NEW.original_product_id
+    WHERE e.merchant_id=NEW.original_merchant_id
+      AND e.canonical_product_id=NEW.canonical_product_id
   ),0)
 BEGIN
   SELECT RAISE(ABORT, 'stockout legacy route requires the current durable source restock epoch');
