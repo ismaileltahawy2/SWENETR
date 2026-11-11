@@ -75,6 +75,17 @@ describe("PDSE read-only impact analyzer", () => {
     expect(first.evidence_hashes.manifest_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(first.evidence_hashes.surface_contract_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(first.evidence_hashes.consumer_map_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.evidence_hashes.engine_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.evidence_hashes.engine_files.map((file) => file.path)).toEqual([
+      "scripts/pdse-impact-analyzer.mjs",
+      "scripts/pdse-contract-consumer-resolver.mjs",
+      "scripts/pdse-semver.mjs",
+      "schemas/change-manifest.schema.json",
+      "schemas/pdse-contract-consumer-map.schema.json",
+    ]);
+    expect(first.evidence_hashes.engine_files.every((file) =>
+      /^[a-f0-9]{64}$/.test(file.sha256)
+    )).toBe(true);
     expect(first.evidence_hashes.impact_fingerprint).toMatch(/^[a-f0-9]{64}$/);
     expect(first.evidence_hashes.source_files).toHaveLength(1);
     expect(first.evidence_hashes.source_files[0].path).toBe("src/components/public-page.tsx");
