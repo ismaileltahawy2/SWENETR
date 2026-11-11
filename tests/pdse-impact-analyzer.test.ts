@@ -521,6 +521,39 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.review_tasks.every((task) => task.state === "proposed")).toBe(true);
   });
 
+  test("propagates finance impacts while surfacing architecture mapping gaps in the same plan", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture", "finance"],
+      risk_tier: "R3",
+      sensitive_actions: ["ledger_or_reversal"],
+    });
+    expect(plan.surface_impacts.screens.map((screen) => screen.id)).toEqual([
+      "merchant_dashboard",
+      "owner_developer_dashboard",
+      "storefront",
+    ]);
+    expect(plan.surface_impacts.journeys.map((journey) => journey.id)).toEqual([
+      "customer_checkout",
+      "merchant_order_management",
+      "owner_accounting_review",
+    ]);
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.review_tasks.filter((task) => task.task_type === "screen_review"))
+      .toHaveLength(3);
+    expect(plan.surface_impacts.review_tasks.filter((task) => task.task_type === "journey_review"))
+      .toHaveLength(3);
+    expect(plan.surface_impacts.review_tasks.filter((task) => task.task_type === "mapping_gap_review")
+      .map((task) => task.task_id)).toEqual([
+        "MAP-SURFACE-ARCHITECTURE",
+        "MAP-JOURNEY-ARCHITECTURE",
+      ]);
+    expect(plan.surface_impacts.implementation_authorized).toBe(false);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("reports one-sided UI surface/journey mappings without inventing missing targets", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
