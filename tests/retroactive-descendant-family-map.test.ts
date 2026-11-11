@@ -56,11 +56,9 @@ test("shared physical ledgers are explicit non-overlapping projections", () => {
 
 test("unverified provider and semantic aliases remain blockers rather than guessed tables", () => {
   expect(listUnverifiedRetroactiveDescendantFamilies()).toEqual([
-    "stockout_route_intents",
     "fx_conversion_evidence",
     "external_payment_liability_evidence",
   ]);
-  expect(getRetroactiveDescendantFamilyMapping("stockout_route_intents").status).toBe("not_verified");
   expect(getRetroactiveDescendantFamilyMapping("fx_conversion_evidence").status).toBe("not_verified");
   expect(getRetroactiveDescendantFamilyMapping("external_payment_liability_evidence").status).toBe("not_verified");
 });
@@ -104,5 +102,23 @@ test("derived referral reserve balance view is covered independently from source
     migration: "migrations/0150_transaction_referral_target_and_route_roles.sql",
     allocationScope: "direct",
     cursor: ["reserve_id"],
+  });
+});
+
+
+test("legacy stockout intent and fulfilled evidence map to their original migration tables", () => {
+  expect(getRetroactiveDescendantFamilyMapping("stockout_route_intents")).toMatchObject({
+    status: "verified_table",
+    table: "stockout_route_order_intents",
+    migration: "migrations/0120_stockout_route_order_evidence.sql",
+    allocationScope: "parent_join_required",
+    cursor: ["allocation_id", "route_intent_id"],
+  });
+  expect(getRetroactiveDescendantFamilyMapping("stockout_legacy_fulfilled_evidence")).toMatchObject({
+    status: "verified_table",
+    table: "stockout_route_fulfilled_evidence",
+    migration: "migrations/0120_stockout_route_order_evidence.sql",
+    allocationScope: "direct",
+    cursor: ["allocation_id"],
   });
 });
