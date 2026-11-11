@@ -222,7 +222,7 @@ test("fails closed when a hop eligibility record does not match its source merch
       { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
     ],
   }), "allocation-1");
-  expect(result).toEqual({ ok: false, reason: "incomplete_route_evidence" });
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
 test("fails closed when a hop lacks its linked legacy route eligibility record", async () => {
