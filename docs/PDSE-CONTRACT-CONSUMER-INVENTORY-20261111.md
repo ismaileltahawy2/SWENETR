@@ -1,0 +1,73 @@
+# PDSE Contract Consumer Inventory
+**Date:** 2026-11-11  
+**Status:** Source inventory confirmed; contract-to-consumer assignments not yet approved  
+**Branch:** `docs/parallel-development-engine-20261110`
+
+## 1. Confirmed analyzer workstream registry
+
+The current `scripts/pdse-impact-analyzer.mjs` defines these 15 workstream IDs. Titles and domain mappings below are transcribed from the source, not inferred.
+
+| ID | Source-defined title | Domain mapping in source |
+|---|---|---|
+| GOV | Governance and decision registry | governance |
+| ARC | Architecture and shared contracts | architecture |
+| FIN | Finance and accounting contract review | finance |
+| DB | Data schema and migration design | data_schema |
+| BE | Backend and persistence | commerce_backend |
+| API | API and event contracts | api_contracts |
+| DSN | Design system | design_system |
+| UX | UX journeys and interaction states | ux_journeys |
+| UI | UI implementation | ui |
+| SEC | Security and authorization review | security |
+| EXT | External integration adapters | integrations |
+| QA | Test impact and verification plan | testing |
+| DOC | Documentation and execution register | documentation |
+| REL | Release readiness assessment | release |
+| INT | Integration and evidence gate | no direct domain mapping declared in `DOMAIN_TO_WORKSTREAMS` |
+
+## 2. Confirmed contract inputs
+
+The analyzer currently reads `manifest.contracts` as an optional array. Each record contains:
+- `contract_id`
+- `version`
+- `state` (`draft`, `frozen`, or `deprecated`)
+
+The manifest schema does not include a consumer/workstream field in each contract record. Therefore, no source-level association currently identifies which contract is required by which workstream.
+
+The analyzer also imports the UI surface contract as a separate input and applies its unresolved state specifically to UI when UI is impacted. This is a special-case path rather than a general contract-consumer registry.
+
+## 3. Confirmed current gate behavior
+
+- Any absent manifest contract list sets `contractsMissing`.
+- Any manifest contract whose state is not `frozen` is unresolved.
+- If contracts are missing or any manifest contract is unresolved, the analyzer blocks whichever of `DB`, `BE`, `UI`, and `EXT` are present in the impacted workstream nodes.
+- An unresolved UI surface contract separately blocks UI.
+- The aggregate gate reports `missing`, `not_frozen`, or `frozen`.
+- `execution_authorized` and `write_operations` remain false.
+
+This confirms the global fallback is hard-coded to four IDs. It does not establish that these four workstreams are the complete or correct consumer set.
+
+## 4. Contract inventory result
+
+No approved exhaustive contract catalogue or consumer-dependency mapping has yet been established by the inspected analyzer, manifest schema, and main analyzer tests. Existing test IDs such as `ORDER-API`, `UI-API`, and `PDSE-UI-SURFACE-CONTRACT` are test fixtures or a dedicated UI surface contract reference; they are not sufficient evidence for a complete production contract catalogue.
+
+Accordingly, no consumer-to-contract assignment is declared in this inventory. In particular, an empty requirement list must not be interpreted as "no prerequisite" until that consumer has been explicitly reviewed and approved.
+
+## 5. Registry design correction
+
+The proposed registry must enumerate all 15 workstream IDs and distinguish three states:
+- `unreviewed`: mapping has not been assessed; the engine must not interpret this as no prerequisites.
+- `reviewed_none`: an authorized review has confirmed no contract prerequisite for this consumer.
+- `reviewed_requirements`: an authorized review has recorded one or more exact contract IDs and accepted versions.
+
+Missing or duplicated consumer IDs, unsupported states, malformed contract IDs, or invalid accepted-version lists are configuration errors. They fail closed for the affected consumer and produce deterministic diagnostics. They must not silently block or unblock unrelated consumers.
+
+The registry itself is proposed architecture only. Its consumer entries remain unreviewed until repository evidence and owner review establish the exact dependency mapping.
+
+## 6. Evidence boundaries
+
+- Confirmed source: `scripts/pdse-impact-analyzer.mjs` at the current PDSE branch.
+- Confirmed schema: `schemas/change-manifest.schema.json`.
+- Confirmed tests: `tests/pdse-impact-analyzer.test.ts`.
+- Not performed: exhaustive repository-wide contract search, implementation, test execution, or CI validation.
+- No production contract, finance rule, approval state, or execution permission is changed by this inventory.
