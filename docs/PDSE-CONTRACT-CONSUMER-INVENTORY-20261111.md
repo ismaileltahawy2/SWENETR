@@ -36,7 +36,20 @@ The manifest schema does not include a consumer/workstream field in each contrac
 
 The analyzer also imports the UI surface contract as a separate input and applies its unresolved state specifically to UI when UI is impacted. This is a special-case path rather than a general contract-consumer registry.
 
-## 3. Confirmed current gate behavior
+## 3. Contract identifiers found in the checked-in PDSE inputs
+
+The current branch provides the following evidence-backed identifiers:
+
+| Contract ID | Version | State | Evidence | Classification |
+|---|---:|---|---|---|
+| `PDSE-CHANGE-MANIFEST` | `1.0.0` | `draft` | `changes/SWN-20261110-PDSE-001.json` | Declared by the active PDSE change manifest |
+| `PDSE-UI-SURFACE-CONTRACT` | `1.1.0` | `draft` | `schemas/pdse-ui-surface-contract.json` | Dedicated UI impact-mapping input imported by the analyzer |
+
+The test suite also uses `ORDER-API` and `UI-API` in synthetic contract-gate cases. These are test data, not evidence of separately checked-in production contract definitions. They must not be added to the approved contract catalogue on that basis.
+
+The inventory is limited to the checked-in PDSE inputs inspected for this change. It is not a claim that every product/API/finance contract in the full repository has been discovered.
+
+## 4. Confirmed current gate behavior
 
 - Any absent manifest contract list sets `contractsMissing`.
 - Any manifest contract whose state is not `frozen` is unresolved.
@@ -47,13 +60,13 @@ The analyzer also imports the UI surface contract as a separate input and applie
 
 This confirms the global fallback is hard-coded to four IDs. It does not establish that these four workstreams are the complete or correct consumer set.
 
-## 4. Contract inventory result
+## 5. Contract inventory result
 
 No approved exhaustive contract catalogue or consumer-dependency mapping has yet been established by the inspected analyzer, manifest schema, and main analyzer tests. Existing test IDs such as `ORDER-API`, `UI-API`, and `PDSE-UI-SURFACE-CONTRACT` are test fixtures or a dedicated UI surface contract reference; they are not sufficient evidence for a complete production contract catalogue.
 
 Accordingly, no consumer-to-contract assignment is declared in this inventory. In particular, an empty requirement list must not be interpreted as "no prerequisite" until that consumer has been explicitly reviewed and approved.
 
-## 5. Registry design correction
+## 6. Registry design correction
 
 The proposed registry must enumerate all 15 workstream IDs and distinguish three states:
 - `unreviewed`: mapping has not been assessed; the engine must not interpret this as no prerequisites.
@@ -64,7 +77,7 @@ Missing or duplicated consumer IDs, unsupported states, malformed contract IDs, 
 
 The registry itself is proposed architecture only. Its consumer entries remain unreviewed until repository evidence and owner review establish the exact dependency mapping.
 
-## 6. Evidence boundaries
+## 7. Evidence boundaries
 
 - Confirmed source: `scripts/pdse-impact-analyzer.mjs` at the current PDSE branch.
 - Confirmed schema: `schemas/change-manifest.schema.json`.
