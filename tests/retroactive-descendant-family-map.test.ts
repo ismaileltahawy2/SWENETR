@@ -180,15 +180,20 @@ test("every direct family source exposes its allocation anchor in the reviewed D
 
   for (const [familyId, mapping] of Object.entries(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
     if (mapping.status === "not_verified" || mapping.allocationScope !== "direct") continue;
-    const sql = readMigration(mapping.migration.replace(/^migrations\\//, ""));
+    const migrationName = mapping.migration.slice(mapping.migration.lastIndexOf("/") + 1);
+    const sql = readMigration(migrationName);
     if (mapping.status === "verified_view") {
-      const view = sql.match(new RegExp(`CREATE VIEW\\s+${mapping.view}\\s+AS([\\s\\S]*?);`));
-      expect(view?.[1], familyId).toBeTruthy();
-      expect(view?.[1], familyId).toMatch(/\\ballocation_id\\b/);
+      const start = sql.indexOf(`CREATE VIEW ${mapping.view} AS`);
+      const end = start < 0 ? -1 : sql.indexOf(";", start);
+      const viewSql = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
+      expect(viewSql, familyId).toContain("allocation_id");
     } else {
-      const table = sql.match(new RegExp(`CREATE TABLE(?: IF NOT EXISTS)?\\s+${mapping.table}\\s*\\(([\\s\\S]*?)\\n\\);`));
-      expect(table?.[1], familyId).toBeTruthy();
-      expect(table?.[1], familyId).toMatch(/\\ballocation_id\\s+TEXT\\b/);
+      const declaration = `CREATE TABLE IF NOT EXISTS ${mapping.table} (`;
+      const fallbackDeclaration = `CREATE TABLE ${mapping.table} (`;
+      const start = Math.max(sql.indexOf(declaration), sql.indexOf(fallbackDeclaration));
+      const end = start < 0 ? -1 : sql.indexOf("\\n);", start);
+      const tableSql = start >= 0 && end >= 0 ? sql.slice(start, end) : "";
+      expect(tableSql, familyId).toContain("allocation_id TEXT");
     }
   }
 });
