@@ -174,6 +174,25 @@ test("allocation-joined cursor identities are backed by source SQL uniqueness co
   expect(aggregation).toContain("source_entitlement_id TEXT NOT NULL");
 });
 
+test("every direct family source exposes its allocation anchor in the reviewed DDL", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  const readMigration = (name: string) => readFileSync(join(migrationsDirectory, name), "utf8");
+
+  for (const [familyId, mapping] of Object.entries(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
+    if (mapping.status === "not_verified" || mapping.allocationScope !== "direct") continue;
+    const sql = readMigration(mapping.migration.replace(/^migrations\\//, ""));
+    if (mapping.status === "verified_view") {
+      const view = sql.match(new RegExp(`CREATE VIEW\\s+${mapping.view}\\s+AS([\\s\\S]*?);`));
+      expect(view?.[1], familyId).toBeTruthy();
+      expect(view?.[1], familyId).toMatch(/\\ballocation_id\\b/);
+    } else {
+      const table = sql.match(new RegExp(`CREATE TABLE(?: IF NOT EXISTS)?\\s+${mapping.table}\\s*\\(([\\s\\S]*?)\\n\\);`));
+      expect(table?.[1], familyId).toBeTruthy();
+      expect(table?.[1], familyId).toMatch(/\\ballocation_id\\s+TEXT\\b/);
+    }
+  }
+});
+
 test("every parent-joined family has an explicit allocation lineage path", () => {
   for (const [familyId, mapping] of Object.entries(RETROACTIVE_DESCENDANT_FAMILY_MAP)) {
     if (mapping.status === "not_verified" || mapping.allocationScope !== "parent_join_required") continue;
