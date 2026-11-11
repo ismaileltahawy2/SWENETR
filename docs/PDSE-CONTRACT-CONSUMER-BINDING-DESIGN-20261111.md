@@ -25,10 +25,10 @@ This is a scope defect, not merely a status-label defect. Contract readiness mus
 
 Introduce a versioned registry, tentatively `schemas/pdse-contract-consumer-map.json`. It must enumerate all 15 source-defined workstream IDs: `GOV`, `ARC`, `FIN`, `DB`, `BE`, `API`, `DSN`, `UX`, `UI`, `SEC`, `EXT`, `QA`, `DOC`, `REL`, and `INT`.
 
-Each consumer entry carries a review state and a `required_contracts` array. Each requirement currently records one exact `contract_id` and one exact semantic `version` (not an `accepted_versions` range). Review evidence is required for either reviewed state. The checked-in registry currently remains `inventory_pending`, with all 15 entries `unreviewed`. Each consumer entry carries a review state:
+Each consumer entry carries a review state and a `required_contracts` array. Each requirement currently records one exact `contract_id` and one exact semantic `version` (not an `accepted_versions` range). Review evidence is required for either reviewed state. The checked-in registry currently remains `inventory_pending`, with all 15 entries `unreviewed`. The review states are:
 - `unreviewed`: no dependency conclusion is available; never treat this as an empty/no-prerequisite mapping.
 - `reviewed_none`: an authorized review explicitly confirmed that no contract prerequisite applies.
-- `reviewed_requirements`: an authorized review recorded one or more exact contract IDs and accepted versions.
+- `reviewed_requirements`: an authorized review recorded one or more exact contract IDs and exact required versions.
 
 Illustrative shape only:
 
@@ -92,7 +92,7 @@ The analyzer currently exposes `consumer_contract_diagnostics` and `consumer_gat
 | No contracts; impacted DB and BE have registered prerequisites | DB and BE blocked only |
 | Frozen unrelated contract; required DB contract absent | DB remains blocked |
 | Draft contract required by UI; unrelated BE contract frozen | UI blocked; BE unaffected if its own requirement is satisfied |
-| Required contract frozen at accepted version | Its registered consumers pass the contract gate |
+| Required contract frozen at exact required version | Its registered consumers pass the contract gate |
 | Required contract frozen at unsupported version | Its consumers blocked with `version_mismatch` |
 | Required contract deprecated | Its consumers blocked |
 | Duplicate records for one required contract | Its consumers blocked with duplicate diagnostic |
@@ -124,7 +124,7 @@ This document records architecture and implementation boundaries. It does not ap
 - Implemented: all checked-in consumer entries remain `unreviewed`; registry lifecycle remains `inventory_pending`; no production dependency mapping has been approved.
 - Implemented: pure consumer-scoped resolver validates review evidence, exact semantic versions, frozen state, duplicate/malformed required evidence, and local configuration failures.
 - Implemented: analyzer imports the registry and resolver and emits diagnostic-only consumer results plus a legacy-parity evaluation. The legacy global gate remains authoritative.
-- Tested in source: resolver unit cases, registry/schema inventory consistency, migration parity cases, malformed inventory inputs, and consumer isolation cases.
+- Test cases authored: resolver unit cases, registry/schema inventory consistency, migration parity cases, malformed inventory inputs, and consumer isolation cases. Local execution has not been performed.
 - Not yet established: exhaustive repository-wide contract inventory and owner-reviewed consumer mappings.
 - Not performed: local Bun test execution.
 - CI: latest verification for commit `b95fd9683aefaac3698462be79983f931ebf72cc` was pending at the last status check; do not treat it as passed until a completed status is observed.
