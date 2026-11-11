@@ -1,0 +1,90 @@
+import { describe, expect, test } from "bun:test";
+import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
+
+const registryEntry = (consumer_id, review_state, required_contracts = []) => ({
+  consumer_id, review_state, required_contracts,
+});
+const requirement = (contract_id = "ORDER-PERSISTENCE", version = "1.0.0") => ({
+  contract_id, version,
+});
+const observed = (contract_id, version = "1.0.0", state = "frozen") => ({
+  contract_id, version, state,
+});
+const registry = (...consumers) => ({ registry_id: "PDSE-CONTRACT-CONSUMER-MAP", consumers });
+const resolve = (consumerId, entries, observedContracts = []) =>
+  resolveConsumerContracts({ consumerId, registry: registry(...entries), observedContracts });
+
+describe("PDSE consumer-scoped contract resolver", () => {
+  test("an unrelated frozen contract cannot satisfy a required contract", () => {
+    const result = resolve("DB", [
+      registryEntry("DB", "reviewed_requirements", [requirement()]),
+    ], [observed("UNRELATED", "1.0.0", "frozen")]);
+    expect(result.status).toBe("blocked_prerequisites");
+    expect(result.unresolved_contracts[0].contract_id).toBe("ORDER-PERSISTENCE");
+  });
+
+  test("a missing required contract blocks only the selected consumer", () => {
+    const entries = [
+      registryEntry("DB", "reviewed_requirements", [requirement()]),
+      registryEntry("DOC", "reviewed_none"),
+    ];
+    expect(resolve("DB", entries).status).toBe("blocked_prerequisites");
+    expect(resolve("DOC", entries).status).toBe("clear_for_independent_review");
+  });
+
+  test("an unrelated draft contract does not block an unaffected consumer", () => {
+    const result = resolve("DOC", [
+      registryEntry("DOC", "reviewed_none"),
+    ], [observed("UNRELATED", "1.0.0", "draft")]);
+    expect(result.status).toBe("clear_for_independent_review");
+  });
+
+  test("reviewed_none explicitly means no contract prerequisite", () => {
+    const result = resolve("UX", [registryEntry("UX", "reviewed_none")]);
+    expect(result.status).toBe("clear_for_independent_review");
+  });
+
+  test("an unreviewed consumer remains blocked rather than being treated as empty", () => {
+    const result = resolve("FIN", [registryEntry("FIN", "unreviewed")]);
+    expect(result.status).toBe("blocked_unreviewed");
+  });
+
+  test("a missing consumer mapping is a local configuration error", () => {
+    const result = resolve("API", [registryEntry("DB", "reviewed_none")]);
+    expect(result.status).toBe("configuration_error");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("duplicate entries for a consumer are rejected", () => {
+    const result = resolve("DB", [
+      registryEntry("DB", "reviewed_none"),
+      registryEntry("DB", "reviewed_none"),
+    ]);
+    expect(result.status).toBe("configuration_error");
+  });
+
+  test("duplicate observed records for a required contract are rejected", () => {
+    const result = resolve("DB", [
+      registryEntry("DB", "reviewed_requirements", [requirement()]),
+    ], [observed("ORDER-PERSISTENCE"), observed("ORDER-PERSISTENCE")]);
+    expect(result.status).toBe("configuration_error");
+  });
+
+  test("version mismatch and deprecated or draft states remain blocked", () => {
+    const entry = registryEntry("DB", "reviewed_requirements", [requirement()]);
+    expect(resolve("DB", [entry], [observed("ORDER-PERSISTENCE", "2.0.0")]).status)
+      .toBe("blocked_prerequisites");
+    expect(resolve("DB", [entry], [observed("ORDER-PERSISTENCE", "1.0.0", "deprecated")]).status)
+      .toBe("blocked_prerequisites");
+    expect(resolve("DB", [entry], [observed("ORDER-PERSISTENCE", "1.0.0", "draft")]).status)
+      .toBe("blocked_prerequisites");
+  });
+
+  test("a frozen exact-version prerequisite clears only the contract gate", () => {
+    const result = resolve("DB", [
+      registryEntry("DB", "reviewed_requirements", [requirement()]),
+    ], [observed("ORDER-PERSISTENCE")]);
+    expect(result.status).toBe("clear_for_independent_review");
+    expect(result.implementation_authorized).toBe(false);
+  });
+});
