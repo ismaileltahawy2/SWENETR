@@ -58,6 +58,15 @@ These tuples are candidate stable ordering keys after joining the allocation anc
 
 `tahawy_aggregation_book_entries` does not contain `allocation_id`. It has `source_entitlement_type` and `source_entitlement_id`, constrained to `association_reward_tahawy` or `referral_tree_reward`. Resolve each entry through the matching source table, then verify that the source row's allocation_id belongs to the root population. Candidate cursor: `source_entitlement_type, source_entitlement_id, id`. Preserve claim and reversal entries separately; never sum them as independent positive entitlements.
 
+## FX descendants: conversion → order → allocation → rate snapshot
+
+The checked-in server writer `createOrderReportingConversion` in `src/lib/api/commerce.functions.ts` authenticates the merchant, reads only a fulfilled order owned by that merchant, derives source amount and currency from the order, and persists the conversion with `purpose='reporting'`, `reference_type='order'`, and `reference_id=order.id`. This establishes the allocation lineage:
+- `commission_allocations.order_id = orders.id` anchors the allocation.
+- `currency_conversions.reference_type='order' AND currency_conversions.reference_id=orders.id` finds order FX conversions.
+- `exchange_rate_snapshots.id = currency_conversions.rate_snapshot_id` finds the exact immutable rate evidence.
+
+Both physical families use `id` as the candidate cursor. Do not include arbitrary FX conversions whose reference type is not `order` in this allocation-scoped family. The writer is reporting-only and does not settle money; FX data is contextual evidence and must not be used to recalculate commission amounts.
+
 ## Not currently queryable
 
 - `fx_rate_snapshots` and `fx_conversion_records`: physical tables exist (`exchange_rate_snapshots`, `currency_conversions`, migration 0018), but their reference-type/reference-ID relationship to root commission allocations is not yet proven. Keep both blocked until writer call sites and accepted reference contracts establish allocation lineage.
