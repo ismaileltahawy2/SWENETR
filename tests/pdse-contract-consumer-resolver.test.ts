@@ -161,6 +161,18 @@ describe("PDSE consumer-scoped contract resolver", () => {
       reviewed_at: "2026-11-11T15:00:00",
     }]).status).toBe("configuration_error");
     expect(resolve("DB", [validEntry]).status).toBe("clear_for_independent_review");
+    expect(resolve("DB", [{
+      ...validEntry,
+      reviewed_at: "2026-02-30T15:00:00Z",
+    }]).status).toBe("configuration_error");
+    expect(resolve("DB", [{
+      ...validEntry,
+      reviewed_at: "2026-11-11T15:00:00+14:01",
+    }]).status).toBe("configuration_error");
+    expect(resolve("DB", [{
+      ...validEntry,
+      reviewed_at: "2026-11-11T25:00:00Z",
+    }]).status).toBe("configuration_error");
   });
 
   test("rejects reviewed consumers without auditable review metadata", () => {
