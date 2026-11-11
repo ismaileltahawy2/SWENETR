@@ -286,3 +286,13 @@ Commits:
 - API SQL integration regression test: `02ba52579ccfe80f7588fb64369911caf35c4966` — CircleCI success.
 
 This corrects the API/database epoch-scope mismatch without changing historical restock events or entitlement records. No production database was accessed or modified.
+
+
+## Restock idempotency-key collision guard — 2026-11-11
+
+A database-level regression now verifies that a previously committed restock idempotency key cannot be reused for a second stock mutation, even when the second attempt changes the event ID, previous stock, quantity, and event kind. The unique key constraint rejects the second insert; the product stock remains at the first event's resulting quantity and exactly one ledger row remains for the key.
+
+- Test commit: `49a0e989b1dc2ae5849a401891e0490f50e9813b`.
+- This is a SQLite migration/trigger regression, not a live D1 concurrent duplicate-request test.
+- CI status was pending when this note was written; do not treat the test as verified until the CircleCI check completes.
+- No production database or financial records were changed.
