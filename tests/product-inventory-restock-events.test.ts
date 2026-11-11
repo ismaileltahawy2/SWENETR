@@ -128,3 +128,14 @@ test("inventory restock events cannot be updated or deleted", () => {
     expect(() => db.query("DELETE FROM product_inventory_restock_events WHERE id='event-1'").run()).toThrow(/append-only/);
   } finally { db.close(); }
 });
+
+
+test("a restock idempotency key cannot be reused for a second stock mutation", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-idempotent-1",key:"same-restock-key",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    expect(() => appendRestock(db,{id:"event-idempotent-2",key:"same-restock-key",previous:5,added:3,epoch:1,kind:"inventory_replenished"})).toThrow(/UNIQUE constraint failed/);
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count FROM product_inventory_restock_events WHERE idempotency_key='same-restock-key'").get()).toEqual({count:1});
+  } finally { db.close(); }
+});
