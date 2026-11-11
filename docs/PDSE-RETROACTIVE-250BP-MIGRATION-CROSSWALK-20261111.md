@@ -215,11 +215,11 @@ Until these conditions can be demonstrated by an adapter and tests, the existing
 Added `src/lib/commerce/retroactive-descendant-coverage.ts` and
 `tests/retroactive-descendant-coverage.test.ts`.
 
-The pure validator requires one explicit coverage record for each of 29 named
-logical families (not 29 physical tables): reserves, reserve-balance view, reclassifications, settlement headers/audits, vertical
+The pure validator requires one explicit coverage record for each of 31 named
+logical families (not 31 physical tables): reserves, reserve-balance view, reclassifications, settlement headers/audits, vertical
 rewards/paths, horizontal rewards/route participants, stockout intent and route
 lineage, Association minor-unit destinations, TAHAWY claims, component accruals and the separate TAHAWY Budget Surplus ledger, referral and other
-Budget Surplus partitions, FX rate snapshots, FX conversion records, and external payment-liability evidence.
+Budget Surplus partitions, FX rate snapshots, FX conversion records, legacy gold-reference FX snapshots/conversions, and external payment-liability evidence.
 
 It deliberately separates two outcomes:
 
@@ -238,10 +238,10 @@ throws a fail-closed error. The report always carries
 
 The derived `commission_referral_reserve_balances` view from migration 0150 is a separately covered logical family, so the computed consumed/pending reserve readback is reconciled alongside its source reserve and reclassification rows.
 
-The family-to-physical-schema registry is implemented in `src/lib/commerce/retroactive-descendant-family-map.ts`, with the canonical 29 logical IDs in `retroactive-descendant-family-ids.ts`. It records migration provenance, direct versus parent-join allocation lineage, disjoint bucket projections, and candidate keyset cursors. The validator rejects queried evidence for schema-unverified families, conflicting unverified dispositions for migration-backed families, and missing or altered projection filters. See `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md` and `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`.
+The family-to-physical-schema registry is implemented in `src/lib/commerce/retroactive-descendant-family-map.ts`, with the canonical 31 logical IDs in `retroactive-descendant-family-ids.ts`. It records migration provenance, direct versus parent-join allocation lineage, disjoint bucket projections, and candidate keyset cursors. The validator rejects queried evidence for schema-unverified families, conflicting unverified dispositions for migration-backed families, and missing or altered projection filters. See `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md` and `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`.
 
 
-The current registry recognizes migration 0120's actual order-scoped `stockout_route_order_intents` and allocation-bearing `stockout_route_fulfilled_evidence`; these are not the legacy product-level `stockout_referral_routes`. Migration 0018 establishes `exchange_rate_snapshots` and `currency_conversions`. The authenticated reporting writer `createOrderReportingConversion` sets `reference_type='order'` and `reference_id=order.id`, which joins through `orders.id` to `commission_allocations.order_id`; rate snapshots join through `rate_snapshot_id`. Both FX families are now verified allocation-scoped descendants. The remaining unverified family set is external payment liability evidence.
+The current registry recognizes migration 0120's actual order-scoped `stockout_route_order_intents` and allocation-bearing `stockout_route_fulfilled_evidence`; these are not the legacy product-level `stockout_referral_routes`. Migration 0018 establishes `exchange_rate_snapshots` and `currency_conversions`. The authenticated reporting writer `createOrderReportingConversion` sets `reference_type='order'` and `reference_id=order.id`, which joins through `orders.id` to `commission_allocations.order_id`; rate snapshots join through `rate_snapshot_id`. Both FX families are now verified allocation-scoped descendants. The remaining unverified family set is legacy gold-reference evidence (no current allocation-linked writer) and external payment liability evidence.
 
 This validator checks the supplied proof object; it does not execute queries,
 establish D1 snapshot isolation, verify family-specific parent foreign keys, or
