@@ -23,6 +23,7 @@ export const RETROACTIVE_DESCENDANT_FAMILIES = [
   "association_tahawy_rewards",
   "tahawy_aggregation_entries",
   "tahawy_component_accruals",
+  "tahawy_budget_surplus_entries",
   "referral_budget_surplus_entries",
   "other_budget_surplus_entries",
   "fx_rate_snapshots",
