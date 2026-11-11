@@ -79,3 +79,14 @@ The settlement SQL helper uses a closed server-owned table/column contract. The 
 The attribution snapshot is schema version 2. Its legacy customer-ancestry slot is required to remain empty; merchant registration ancestry is recorded separately. Transaction referral evidence distinguishes receiving merchants from horizontal beneficiaries, and the terminal executor is excluded from the beneficiary cohort unless it independently sourced an earlier hop. This distinction must be preserved when validating old reward rows.
 
 The writer's current readback compares the exact expected row sets for tree rewards, tree paths, transaction rewards, route-role evidence, surplus entries and reserve reclassifications, plus settlement header and audit evidence. A scanner should report each family independently and must not interpret a successful internal readback as payment-provider settlement.
+
+
+## Negative payment/payout inventory — current repository policy boundary
+
+The current `docs/SWENETR-MASTER-PLAN.md` explicitly states that card/mobile-wallet payment collection, escrow, payouts and real commission settlement are not implemented. It separately keeps payment, commission, shipping and external integrations inactive until verified, and requires reconciliation, legal/accounting, security and owner-approval gates before real-money movement.
+
+This is a confirmed product/repository status boundary, not proof that no unrelated historical data table exists. The code-search review for chargeback, refund-ledger, payout/withdrawal, payment-intent and provider-capture terms did not identify a verified external payment-provider ledger or complete payout schema. Therefore:
+- Do not interpret internal `committed` referral settlements or held/eligible/payable status labels as cash movement.
+- Treat provider capture, payment collection, bank payout, withdrawal, refund, return, dispute and chargeback evidence as not yet source-mapped.
+- The read-only scanner may report these source families as `not_integrated_or_not_verified`; it must not synthesize zero amounts or assume every order is unpaid/paid solely from order status.
+- No payment-provider or payout integration should be added as part of this scan task.
