@@ -191,3 +191,30 @@ test("unsafe source amounts fail closed without floating-point target arithmetic
   expect(result.population[0].targetCommissionMinor).toBeNull();
   expect(result.population[0].rawDifferenceMinor).toBeNull();
 });
+
+
+test("empty intermediate page cannot be accepted as a complete keyset scan", () => {
+  const item = row();
+  const cursor = `${item.allocationCreatedAt}\\u0000${item.allocationId}`;
+  expect(() => analyzeRetroactiveCommissionPopulation({
+    pages: [
+      { pageNumber: 0, cursorBefore: null, cursorAfter: null, rows: [] },
+      { pageNumber: 1, cursorBefore: null, cursorAfter: cursor, rows: [item] },
+    ],
+    proof: {
+      snapshotId: "snapshot",
+      snapshotAt: "2026-01-01T00:01:00.000Z",
+      complete: true,
+      expectedRowCount: 1,
+      scannedRowCount: 1,
+      pageCount: 2,
+      firstCursor: cursor,
+      lastCursor: cursor,
+    },
+  })).toThrow(/unexpected_empty_page/);
+});
+
+test("invalid allocation timestamps cannot enter the stable cursor proof", () => {
+  expect(() => report([row({ allocationCreatedAt: "not-a-date" })]))
+    .toThrow(/allocation_timestamp_invalid/);
+});
