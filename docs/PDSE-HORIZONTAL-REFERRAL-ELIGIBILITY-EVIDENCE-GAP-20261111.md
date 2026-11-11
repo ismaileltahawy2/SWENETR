@@ -305,3 +305,12 @@ Added a SQLite regression that starts from a committed zero-to-positive restock 
 - Test commit: `2f56dfdde4b66342dd54328f94bbf25361e36523`.
 - The test models the repository's reservation/cancellation SQL against the migration schema; it is not a concurrent Cloudflare D1 test.
 - CI status was pending at documentation time. No production records were changed.
+
+
+## Stale-stock competing replenishment admission — 2026-11-11
+
+Added a database-trigger regression for two independently prepared replenishment events that both observed the same zero-stock snapshot and both request epoch 1. The first event commits; the second is rejected because the persisted product stock no longer equals its claimed previous stock / next-epoch admission state. Assertions verify stock is applied once, exactly one canonical merchant epoch event remains, and the losing event has no ledger row.
+
+- Test commit: `4e8165cf1bea872612053c0d02027a88a0ddf01c`.
+- This is deterministic sequential stale-snapshot admission coverage in SQLite. It validates the database guard that serializes the conflicting state transition, but does not establish simultaneous Cloudflare D1 request scheduling or lock behavior.
+- No production database or financial records were changed.
