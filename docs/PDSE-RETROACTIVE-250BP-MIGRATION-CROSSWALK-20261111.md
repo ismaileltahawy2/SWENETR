@@ -216,7 +216,7 @@ Added `src/lib/commerce/retroactive-descendant-coverage.ts` and
 `tests/retroactive-descendant-coverage.test.ts`.
 
 The pure validator requires one explicit coverage record for each of 26 named
-logical families (not 25 physical tables): reserves, reserve-balance view, reclassifications, settlement headers/audits, vertical
+logical families (not 26 physical tables): reserves, reserve-balance view, reclassifications, settlement headers/audits, vertical
 rewards/paths, horizontal rewards/route participants, stockout intent and route
 lineage, Association minor-unit destinations, TAHAWY claims/accruals, referral and other
 Budget Surplus partitions, FX conversion evidence, and external payment-liability evidence.
@@ -238,7 +238,7 @@ throws a fail-closed error. The report always carries
 
 The derived `commission_referral_reserve_balances` view from migration 0150 is a separately covered logical family, so the computed consumed/pending reserve readback is reconciled alongside its source reserve and reclassification rows.
 
-The family-to-physical-schema registry is implemented in `src/lib/commerce/retroactive-descendant-family-map.ts`, with the canonical 25 logical IDs in `retroactive-descendant-family-ids.ts`. It records migration provenance, direct versus parent-join allocation lineage, disjoint bucket projections, and candidate keyset cursors. The validator rejects queried evidence for schema-unverified families, conflicting unverified dispositions for migration-backed families, and missing or altered projection filters. See `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md` and `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`.
+The family-to-physical-schema registry is implemented in `src/lib/commerce/retroactive-descendant-family-map.ts`, with the canonical 26 logical IDs in `retroactive-descendant-family-ids.ts`. It records migration provenance, direct versus parent-join allocation lineage, disjoint bucket projections, and candidate keyset cursors. The validator rejects queried evidence for schema-unverified families, conflicting unverified dispositions for migration-backed families, and missing or altered projection filters. See `docs/PDSE-RETROACTIVE-250BP-DESCENDANT-FAMILY-SCHEMA-MAP-20261111.md` and `docs/PDSE-RETROACTIVE-250BP-KEYSET-CURSOR-AND-LINEAGE-CONTRACT-20261111.md`.
 
 This validator checks the supplied proof object; it does not execute queries,
 establish D1 snapshot isolation, verify family-specific parent foreign keys, or
