@@ -1,0 +1,167 @@
+import { expect, test } from "bun:test";
+import {
+  DescendantCoverageError,
+  RETROACTIVE_DESCENDANT_FAMILIES,
+  validateRetroactiveDescendantCoverage,
+  type DescendantFamilyCoverage,
+  type RetroactiveDescendantFamilyId,
+} from "../src/lib/commerce/retroactive-descendant-coverage";
+
+function emptyFamily(familyId: RetroactiveDescendantFamilyId): DescendantFamilyCoverage {
+  return {
+    familyId,
+    status: "queried",
+    snapshotId: "snapshot-1",
+    complete: true,
+    expectedRowCount: 0,
+    scannedRowCount: 0,
+    pageCount: 1,
+    firstCursor: null,
+    lastCursor: null,
+    pages: [{ pageNumber: 0, cursorBefore: null, cursorAfter: null, rows: [] }],
+    unresolvedReasonCodes: [],
+    mismatchReasonCodes: [],
+  };
+}
+
+function fullInventory(overrides: Partial<Record<RetroactiveDescendantFamilyId, DescendantFamilyCoverage>> = {}) {
+  return RETROACTIVE_DESCENDANT_FAMILIES.map((familyId) => overrides[familyId] ?? emptyFamily(familyId));
+}
+
+test("requires explicit zero-row proof for every descendant family", () => {
+  const result = validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory(),
+  });
+  expect(result.coverageComplete).toBe(true);
+  expect(result.evidenceReconciliable).toBe(true);
+  expect(result.familyCount).toBe(RETROACTIVE_DESCENDANT_FAMILIES.length);
+  expect(result.financialActionAuthorized).toBe(false);
+});
+
+test("unintegrated payment liability families are explicit blockers, not synthetic zeroes", () => {
+  const family = RETROACTIVE_DESCENDANT_FAMILIES.at(-1)!;
+  const result = validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      [family]: {
+        familyId: family,
+        status: "not_integrated_or_not_verified",
+        reasonCode: "provider_and_payout_schema_not_verified",
+      },
+    }),
+  });
+  expect(result.coverageComplete).toBe(true);
+  expect(result.evidenceReconciliable).toBe(false);
+  expect(result.unverifiedFamilyIds).toContain(family);
+  expect(result.rowsByFamily[family]).toBeUndefined();
+});
+
+test("missing or duplicate family coverage fails closed", () => {
+  const families = fullInventory();
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: families.slice(1),
+  })).toThrow(/descendant_family_inventory_incomplete/);
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: [...families, families[0]],
+  })).toThrow(/descendant_family_missing_unknown_or_duplicate/);
+});
+
+test("every queried family must share the exact root snapshot", () => {
+  const families = fullInventory();
+  families[0] = { ...emptyFamily(RETROACTIVE_DESCENDANT_FAMILIES[0]), snapshotId: "other" };
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families,
+  })).toThrow(/descendant_snapshot_mismatch/);
+});
+
+test("descendant rows outside the selected allocation population are rejected", () => {
+  const familyId = RETROACTIVE_DESCENDANT_FAMILIES[0];
+  const family: DescendantFamilyCoverage = {
+    familyId,
+    status: "queried",
+    snapshotId: "snapshot-1",
+    complete: true,
+    expectedRowCount: 1,
+    scannedRowCount: 1,
+    pageCount: 1,
+    firstCursor: "c1",
+    lastCursor: "c1",
+    pages: [{ pageNumber: 0, cursorBefore: null, cursorAfter: "c1", rows: [
+      { id: "row-1", allocationId: "outside-allocation", cursor: "c1" },
+    ] }],
+    unresolvedReasonCodes: [],
+    mismatchReasonCodes: [],
+  };
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: family }),
+  })).toThrow(/descendant_orphan_or_out_of_scope_allocation/);
+});
+
+test("duplicate identities and cursor gaps fail closed", () => {
+  const familyId = RETROACTIVE_DESCENDANT_FAMILIES[0];
+  const family: DescendantFamilyCoverage = {
+    familyId,
+    status: "queried",
+    snapshotId: "snapshot-1",
+    complete: true,
+    expectedRowCount: 2,
+    scannedRowCount: 2,
+    pageCount: 1,
+    firstCursor: "c1",
+    lastCursor: "c2",
+    pages: [{ pageNumber: 0, cursorBefore: null, cursorAfter: "c2", rows: [
+      { id: "same", allocationId: "allocation-1", cursor: "c1" },
+      { id: "same", allocationId: "allocation-1", cursor: "c2" },
+    ] }],
+    unresolvedReasonCodes: [],
+    mismatchReasonCodes: [],
+  };
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: family }),
+  })).toThrow(/descendant_duplicate_row_identity/);
+});
+
+test("incomplete pagination count is not accepted as a complete family scan", () => {
+  const familyId = RETROACTIVE_DESCENDANT_FAMILIES[0];
+  const family = {
+    ...emptyFamily(familyId),
+    expectedRowCount: 1,
+    scannedRowCount: 0,
+  } satisfies DescendantFamilyCoverage;
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: family }),
+  })).toThrow(DescendantCoverageError);
+});
+
+test("known unresolved and mismatch evidence remain separate from scan coverage", () => {
+  const familyId = RETROACTIVE_DESCENDANT_FAMILIES[0];
+  const family: DescendantFamilyCoverage = {
+    ...emptyFamily(familyId),
+    unresolvedReasonCodes: ["parent_link_missing"],
+    mismatchReasonCodes: ["currency_mismatch"],
+  };
+  const result = validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({ [familyId]: family }),
+  });
+  expect(result.coverageComplete).toBe(true);
+  expect(result.evidenceReconciliable).toBe(false);
+  expect(result.unresolvedReasonCodes).toContain(`${familyId}:parent_link_missing`);
+  expect(result.mismatchReasonCodes).toContain(`${familyId}:currency_mismatch`);
+});
