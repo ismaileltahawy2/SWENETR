@@ -190,6 +190,7 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     migration: "migrations/0018_currency_conversion_snapshots.sql",
     allocationScope: "parent_join_required",
     cursor: ["id"],
+    discriminator: { column: "reference_type", equals: "order" },
   },
   external_payment_liability_evidence: {
     status: "not_verified", reason: "provider_evidence_not_integrated",
