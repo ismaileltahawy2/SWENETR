@@ -177,8 +177,19 @@ export const RETROACTIVE_DESCENDANT_FAMILY_MAP: Readonly<
     migration: "migrations/0063_budget_surplus_unearned_commission.sql", allocationScope: "direct",
     discriminator: { column: "bucket_key", equals: "other" },
   },
-  fx_conversion_evidence: {
-    status: "not_verified", reason: "no_physical_table_in_reviewed_migrations",
+  fx_rate_snapshots: {
+    status: "verified_table",
+    table: "exchange_rate_snapshots",
+    migration: "migrations/0018_currency_conversion_snapshots.sql",
+    allocationScope: "parent_join_required",
+    cursor: ["id"],
+  },
+  fx_conversion_records: {
+    status: "verified_table",
+    table: "currency_conversions",
+    migration: "migrations/0018_currency_conversion_snapshots.sql",
+    allocationScope: "parent_join_required",
+    cursor: ["id"],
   },
   external_payment_liability_evidence: {
     status: "not_verified", reason: "provider_evidence_not_integrated",
