@@ -65,7 +65,7 @@ The checked-in server writer `createOrderReportingConversion` in `src/lib/api/co
 - `currency_conversions.reference_type='order' AND currency_conversions.reference_id=orders.id` finds order FX conversions.
 - `exchange_rate_snapshots.id = currency_conversions.rate_snapshot_id` finds the exact immutable rate evidence.
 
-Both physical families use `id` as the candidate cursor. Do not include arbitrary FX conversions whose reference type is not `order` in this allocation-scoped family. The writer is reporting-only and does not settle money; FX data is contextual evidence and must not be used to recalculate commission amounts.
+The conversion family uses `id` as its candidate cursor because each conversion row has a global primary key and one order reference. The rate-snapshot family uses `(allocation_id, id)`, not `id` alone, because one immutable rate snapshot may be reused by conversions belonging to multiple allocations. Do not include arbitrary FX conversions whose reference type is not `order` in this allocation-scoped family. The writer is reporting-only and does not settle money; FX data is contextual evidence and must not be used to recalculate commission amounts.
 
 ## Not currently queryable
 
