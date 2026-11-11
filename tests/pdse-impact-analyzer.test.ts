@@ -1166,6 +1166,17 @@ describe("PDSE legacy contract-gate compatibility parity", () => {
 
 
 describe("PDSE review-only batch integrity", () => {
+  test("publishes batch integrity in the plan and keeps execution unauthorized", () => {
+    const plan = buildImpactPlan(baseManifest);
+    expect(plan.surface_impacts.review_batch_integrity.status).toBe("complete");
+    expect(plan.surface_impacts.review_batch_integrity.implementation_authorized).toBe(false);
+    expect(plan.surface_impacts.review_batches.every((batch) =>
+      batch.mode === "review-only" && batch.implementation_authorized === false
+    )).toBe(true);
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   const batches = [
     { parallel: false, workstreams: [{ id: "UX" }] },
     { parallel: false, workstreams: [{ id: "UI" }] },
