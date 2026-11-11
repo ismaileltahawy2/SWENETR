@@ -147,3 +147,33 @@ The first current-policy fixture refactor batch has now been committed. These ar
 - Local Bun and real Worker/D1 integration tests: **not run**.
 - Exact CI state is commit-specific; the latest observed statuses above are recorded per commit and must not be generalized to untested or later commits.
 - No production financial data or balances were changed.
+
+
+## 2026-11-11 historical-fixture isolation update
+
+A second batch has made the remaining legacy cases explicit rather than silently mixing them with current-policy fixtures:
+
+1. `tests/commission-basis-invariants.test.ts`
+   - Commit: `a8145d642cdc6dd20de4f8a9153db80631dafa13`.
+   - The historical 1%/50-40-10 invariant suite now deliberately excludes the future `0171_commission_allocation_current_policy_admission.sql` migration from its setup. Its existing historical compatibility assertions remain intact; current 250bp positive cases remain present.
+   - Exact-commit CircleCI status: success.
+
+2. `tests/referral-settlement-attribution-sqlite.test.ts`
+   - Commit: `2fb583d7c4327e2e66537312b311437f9f6c7b9a`.
+   - Its database setup explicitly excludes the future strict admission migration so the v1 split attribution branch remains a pre-admission historical fixture. The v2 attribution branch remains current positive coverage.
+   - Exact-commit CircleCI status: success.
+
+3. `tests/transaction-referral-target-migration.test.ts`
+   - Commit: `5e233bc583e9b20facdf3a4b82bd99b4f704e105`.
+   - Its historical migration fixture explicitly excludes the future strict admission migration. The historical allocation and its associated reward snapshots now identify the old 50/40/10 split as `commission-split-v1-50-40-10`; no historical amounts were recalculated.
+   - Exact-commit CircleCI status: pending at the last status read. Do not infer pass/fail until refreshed.
+
+The earlier latest reserve-terminal follow-up commit `4c3f345929002bb33e7823a5e9f5dc89170a3055` subsequently reported CircleCI success. The latest stockout helper commit `a567cefc...` also reported success. These are exact-commit results only.
+
+### Remaining release gate
+
+- The current-policy fixture refactor is implemented across the five current fixture files listed above.
+- Three historical compatibility suites now have an explicit pre-0171 setup boundary.
+- The strict migration itself and its positive/negative admission tests remain unimplemented.
+- The final direct-writer and fixture scan is still required before migration creation.
+- No local Bun/Worker/D1 test run is claimed; no production financial data or balances were changed.
