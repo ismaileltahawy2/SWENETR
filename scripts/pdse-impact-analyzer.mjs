@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
 
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
@@ -64,6 +65,9 @@ const DOMAIN_TO_WORKSTREAMS = {
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = resolve(SCRIPT_DIR, "..");
 const SURFACE_CONTRACT_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-ui-surface-contract.json");
+const CONSUMER_MAP_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-contract-consumer-map.json");
+const CONSUMER_MAP_BYTES = readFileSync(CONSUMER_MAP_PATH);
+const CONSUMER_MAP = JSON.parse(CONSUMER_MAP_BYTES.toString("utf8"));
 const SURFACE_CONTRACT_BYTES = readFileSync(SURFACE_CONTRACT_PATH);
 const SURFACE_CONTRACT = JSON.parse(SURFACE_CONTRACT_BYTES.toString("utf8"));
 const UI_SURFACES = SURFACE_CONTRACT.screens;
@@ -598,6 +602,25 @@ export function buildImpactPlan(manifest) {
     }
   }
   if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
+  // Parallel consumer-scoped resolver is initially diagnostic-only. The legacy
+  // gate remains authoritative until the registry has complete reviewed mappings
+  // and parity tests prove a safe replacement.
+  const observedContractEvidence = [
+    ...contracts.map(({ contract_id, version, state }) => ({ contract_id, version, state })),
+    {
+      contract_id: SURFACE_CONTRACT.contract_id,
+      version: SURFACE_CONTRACT.version,
+      state: SURFACE_CONTRACT.status,
+    },
+  ];
+  const consumerContractDiagnostics = [...nodes.keys()].sort().map((consumerId) =>
+    resolveConsumerContracts({
+      consumerId,
+      registry: CONSUMER_MAP,
+      observedContracts: observedContractEvidence,
+    })
+  );
+
   const contractGate = {
     status: contractsMissing ? "missing" : unresolvedContractRecords.length > 0 ? "not_frozen" : "frozen",
     contract_count: contracts.length + (surfaceContractApplies ? 1 : 0),
@@ -725,6 +748,14 @@ export function buildImpactPlan(manifest) {
       })),
     })),
     contract_gate: contractGate,
+    consumer_contract_diagnostics: {
+      registry_id: CONSUMER_MAP.registry_id,
+      registry_version: CONSUMER_MAP.version,
+      registry_status: CONSUMER_MAP.status,
+      mode: "diagnostic_only",
+      consumers: consumerContractDiagnostics,
+      implementation_authorized: false,
+    },
     surface_impacts: surfaceImpacts,
     evidence_hashes: evidenceHashes,
     human_gates: humanGates,
@@ -733,6 +764,7 @@ export function buildImpactPlan(manifest) {
     warnings: [
       "This report proposes work packages only; it does not create branches, edit files, run migrations, or execute tasks.",
       "The built-in manifest checks cover the analyzer's required subset; full JSON Schema conformance remains a separate validation gate.",
+      "Consumer-scoped contract diagnostics are not authoritative while registry status is inventory_pending; the legacy contract gate remains active.",
       "Evidence hashes are snapshots only; callers must compare impact_fingerprint with a previously accepted plan. The analyzer stores no prior plan and does not invalidate saved output automatically.",
     ],
   };
