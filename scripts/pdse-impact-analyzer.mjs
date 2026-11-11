@@ -3,7 +3,7 @@ import { isSemanticVersion } from "./pdse-semver.mjs";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
+import { evaluateConsumerGateMigration, resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
 
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
@@ -675,6 +675,13 @@ export function buildImpactPlan(manifest) {
       observedContracts: observedContractEvidence,
     })
   );
+  const consumerGateMigration = evaluateConsumerGateMigration({
+    requiredConsumerIds: Object.keys(WORKSTREAMS),
+    parityConsumerIds: [...diagnosticConsumerIds].sort(),
+    legacyBlockedWorkstreams: [...blockedImplementationWorkstreams].sort(),
+    registry: CONSUMER_MAP,
+    observedContracts: observedContractEvidence,
+  });
 
   const contractGate = {
     status: contractsMissing ? "missing" : unresolvedContractRecords.length > 0 ? "not_frozen" : "frozen",
@@ -810,6 +817,7 @@ export function buildImpactPlan(manifest) {
       consumers: consumerContractDiagnostics,
       implementation_authorized: false,
     },
+    consumer_gate_migration: consumerGateMigration,
     surface_impacts: surfaceImpacts,
     evidence_hashes: evidenceHashes,
     human_gates: humanGates,
@@ -818,7 +826,7 @@ export function buildImpactPlan(manifest) {
     warnings: [
       "This report proposes work packages only; it does not create branches, edit files, run migrations, or execute tasks.",
       "The built-in manifest checks cover the analyzer's required subset; full JSON Schema conformance remains a separate validation gate.",
-      "Consumer-scoped contract diagnostics are not authoritative while registry status is inventory_pending; the legacy contract gate remains active.",
+      "Consumer-scoped contract diagnostics are not authoritative until all consumer mappings are reviewed and the migration evaluator confirms exact parity; the legacy contract gate remains active.",
       "Evidence hashes are snapshots only; callers must compare impact_fingerprint with a previously accepted plan. The analyzer stores no prior plan and does not invalidate saved output automatically.",
     ],
   };
