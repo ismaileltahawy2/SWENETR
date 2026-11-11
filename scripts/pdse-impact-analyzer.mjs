@@ -379,6 +379,15 @@ function buildWorkstreamNodes(manifest) {
   const selected = new Set(["GOV", "ARC", "QA", "DOC", "INT"]);
   for (const domain of manifest.domains) {
     for (const id of DOMAIN_TO_WORKSTREAMS[domain] ?? []) selected.add(id);
+
+    // Promote mapped UI/UX review responsibilities into the same dependency
+    // graph as the originating change, rather than leaving them diagnostic-only.
+    for (const surfaceId of DOMAIN_TO_SURFACES[domain] ?? []) {
+      selected.add(surfaceId === "shared_design_system" ? "DSN" : "UI");
+    }
+    if ((DOMAIN_TO_JOURNEYS[domain] ?? []).length > 0 ||
+        JOURNEY_MAPPING_REQUIRED_DOMAINS.has(domain)) selected.add("UX");
+    if (SURFACE_MAPPING_REQUIRED_DOMAINS.has(domain)) selected.add("UI");
   }
   if (selected.has("FIN")) selected.add("DB");
   if (selected.has("BE")) selected.add("API");
