@@ -79,6 +79,23 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
       errors: ["Consumer prerequisites have not been reviewed"],
     });
   }
+  if (consumer.review_state !== "unreviewed") {
+    if (typeof consumer.reviewed_by !== "string" || !consumer.reviewed_by.trim() ||
+        typeof consumer.review_reference !== "string" || !consumer.review_reference.trim() ||
+        typeof consumer.reviewed_at !== "string" || !Number.isFinite(Date.parse(consumer.reviewed_at))) {
+      return result("configuration_error", {
+        consumer_id: consumerId,
+        errors: ["Reviewed consumers require reviewed_by, reviewed_at, and review_reference evidence"],
+      });
+    }
+  } else if (consumer.reviewed_by !== undefined ||
+      consumer.reviewed_at !== undefined || consumer.review_reference !== undefined) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Unreviewed consumers cannot carry review evidence"],
+    });
+  }
+
   if (consumer.review_state === "reviewed_none" && requirements.length !== 0) {
     return result("configuration_error", {
       consumer_id: consumerId,
