@@ -6,9 +6,13 @@ import {
   type DescendantFamilyCoverage,
   type RetroactiveDescendantFamilyId,
 } from "../src/lib/commerce/retroactive-descendant-coverage";
+import { getRetroactiveDescendantFamilyMapping } from "../src/lib/commerce/retroactive-descendant-family-map";
 
 function emptyFamily(familyId: RetroactiveDescendantFamilyId): DescendantFamilyCoverage {
+  const mapping = getRetroactiveDescendantFamilyMapping(familyId);
+  const appliedDiscriminator = "discriminator" in mapping ? mapping.discriminator : undefined;
   return {
+    ...(appliedDiscriminator ? { appliedDiscriminator } : {}),
     familyId,
     status: "queried",
     snapshotId: "snapshot-1",
@@ -283,4 +287,30 @@ test("malformed unverified reason code fails with a stable domain error", () => 
       },
     }),
   })).toThrow(/descendant_unverified_reason_invalid/);
+});
+
+
+test("projection query evidence must carry the exact schema discriminator", () => {
+  const valid = emptyFamily("commission_reserves");
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      commission_reserves: {
+        ...valid,
+        appliedDiscriminator: { column: "bucket_key", equals: "referral" },
+      },
+    }),
+  })).toThrow(/descendant_family_projection_filter_missing_or_mismatched/);
+
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      association_reserves: {
+        ...emptyFamily("association_reserves"),
+        appliedDiscriminator: { column: "bucket_key", equals: "referral" },
+      },
+    }),
+  })).toThrow(/descendant_family_projection_filter_missing_or_mismatched/);
 });
