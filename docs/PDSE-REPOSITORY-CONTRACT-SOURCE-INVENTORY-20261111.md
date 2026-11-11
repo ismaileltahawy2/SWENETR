@@ -91,8 +91,22 @@ These SQL files are persistence constraints and migration history. They must not
 - `packages/fnf/src/define-job.ts`, `packages/fnf/src/spec.ts`, `packages/fnf/src/errors.ts`, and `packages/fnf/ai/AGENTS.md` define SDK job, wire, error, and consumer conventions. These belong to a separate package/API contract family and should be mapped only where a PDSE change actually touches that package.
 - `schemas/change-manifest.schema.json` and `scripts/pdse-impact-analyzer.mjs` remain paired structural/semantic validation sources. The existing conformance audit records that current tests do not run a standards-compliant Draft 2020-12 validator.
 
-### 3.4 UI and journey boundary
+### 3.4 Existing currency and pricing evidence packages
 
+The branch also contains prior bounded audits and design contracts that should be reused rather than recreated:
+- `docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md`;
+- `docs/CURRENCY-PRECISION-PRODUCT-ORDER-ALLOCATION-TRACE.md`;
+- `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`;
+- `docs/CURRENCY-PRECISION-READ-MODEL-PRESENTATION-AUDIT.md`;
+- `docs/CURRENCY-PRECISION-RETRY-REPLAY-REVERSAL-AUDIT.md`;
+- `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md`;
+- `docs/PDSE-COMMISSION-PIPELINE-LINEAGE-AND-RETROACTIVITY-GAP-20261111.md`.
+
+Several currency audits record earlier branch/head baselines in their own headers. Treat them as historical evidence until their paths and claims are revalidated against the active PDSE branch; do not silently transfer their source-branch assertions to this branch.
+
+The current pricing/commission policy is `docs/commerce/universal-pricing-multi-currency-policy.md`. Its earlier 1% / 50-40-10 and gold-fallback wording was superseded on this branch. The current document states 2.5%, 50/20/20/10, buyer-paid separate commission, retroactive reconciliation requirements, and USD↔EGP display-only conversion constraints.
+
+### 3.5 UI and journey boundary
 - `schemas/pdse-ui-surface-contract.json` declares screen routes, roles, evidence labels, domain-to-surface mappings, and journey mappings.
 - The analyzer consumes this file independently of ordinary manifest contracts.
 - Route implementations, UI journeys, shared styling, and test contracts must be traced from the declared paths; no additional surface/journey relationship is inferred from a domain name.
