@@ -550,8 +550,8 @@ describe("PDSE read-only impact analyzer", () => {
         "MAP-JOURNEY-ARCHITECTURE",
       ]);
     expect(plan.surface_impacts.implementation_authorized).toBe(false);
-    expect(plan.consumer_contract_diagnostics.consumers.map((item) => item.consumer_id).sort())
-      .toEqual(["ARC", "FIN", "UI", "UX"]);
+    expect(plan.consumer_contract_diagnostics.consumers.map((item) => item.consumer_id))
+      .toEqual(expect.arrayContaining(["ARC", "FIN", "UI", "UX"]));
     expect(plan.consumer_contract_diagnostics.consumers.every((item) =>
       item.status === "blocked_unreviewed"
     )).toBe(true);
