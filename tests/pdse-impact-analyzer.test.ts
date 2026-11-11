@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { describe, expect, test } from "bun:test";
-import { buildImpactPlan, buildWorkPackageLayers, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
@@ -1154,5 +1154,54 @@ describe("PDSE legacy contract-gate compatibility parity", () => {
     expect(resolverBlocked).toEqual(expectedBlocked);
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
+  });
+});
+
+
+describe("PDSE review-only batch integrity", () => {
+  const batches = [
+    { parallel: false, workstreams: [{ id: "UX" }] },
+    { parallel: false, workstreams: [{ id: "UI" }] },
+  ];
+
+  test("assigns every review task exactly once and preserves dependency layer order", () => {
+    const result = buildReviewOnlyBatches(batches, [
+      { task_id: "UX-JOURNEY", workstream: "UX" },
+      { task_id: "UI-SCREEN", workstream: "UI" },
+    ]);
+    expect(result.integrity.status).toBe("complete");
+    expect(result.batches.map((batch) => batch.tasks.map((task) => task.task_id)))
+      .toEqual([["UX-JOURNEY"], ["UI-SCREEN"]]);
+    expect(result.batches.every((batch) =>
+      batch.mode === "review-only" && batch.implementation_authorized === false
+    )).toBe(true);
+    expect(result.integrity.implementation_authorized).toBe(false);
+  });
+
+  test("reports tasks whose workstream has no dependency-graph node", () => {
+    const result = buildReviewOnlyBatches(batches, [
+      { task_id: "UNKNOWN-TASK", workstream: "UNKNOWN" },
+    ]);
+    expect(result.integrity.status).toBe("integrity_error");
+    expect(result.integrity.unassigned_task_ids).toEqual(["UNKNOWN-TASK"]);
+    expect(result.batches).toEqual([]);
+  });
+
+  test("rejects duplicate task identifiers instead of silently double-assigning", () => {
+    const result = buildReviewOnlyBatches(batches, [
+      { task_id: "DUPLICATE", workstream: "UX" },
+      { task_id: "DUPLICATE", workstream: "UI" },
+    ]);
+    expect(result.integrity.status).toBe("integrity_error");
+    expect(result.integrity.duplicate_task_ids).toEqual(["DUPLICATE"]);
+    expect(result.integrity.unassigned_task_ids).toEqual(["DUPLICATE", "DUPLICATE"]);
+  });
+
+  test("reports missing task identifiers", () => {
+    const result = buildReviewOnlyBatches(batches, [
+      { workstream: "UX" },
+    ]);
+    expect(result.integrity.status).toBe("integrity_error");
+    expect(result.integrity.missing_task_ids).toEqual(["<task-index-0>"]);
   });
 });
