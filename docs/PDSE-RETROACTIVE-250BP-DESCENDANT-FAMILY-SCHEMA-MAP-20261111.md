@@ -38,15 +38,13 @@ Status: repository schema review; no production scan, no SQL adapter execution, 
 | `tahawy_aggregation_book_entries` | `0072_tahawy_aggregation_book.sql` | `tahawy_aggregation_entries` | No allocation_id; join via source entitlement type/id to Association or referral-tree source |
 | `commission_component_accruals` | `0068_exact_tahawy_component_accrual_ledger.sql` | `tahawy_component_accruals` | Direct allocation |
 | `budget_surplus_entries` | `0063_budget_surplus_unearned_commission.sql` | `referral_budget_surplus_entries`, `association_surplus_entries`, `other_budget_surplus_entries` | Disjoint exact bucket partitions; preserve distinct reasons after migration 0121 |
-| `exchange_rate_snapshots` | `0018_currency_conversion_snapshots.sql` | physical FX rate evidence, not yet an allocation-scoped family | Table exists; allocation lineage must be established through a conversion reference |
-| `currency_conversions` | `0018_currency_conversion_snapshots.sql` | physical FX conversion evidence, not yet an allocation-scoped family | Table exists; `reference_type/reference_id` mapping to commission allocation is not yet proven |
+| `exchange_rate_snapshots` | `0018_currency_conversion_snapshots.sql` | `fx_rate_snapshots` | Parent join through `currency_conversions.rate_snapshot_id`, then `reference_type='order'` and `reference_id=orders.id` to `commission_allocations.order_id` |
+| `currency_conversions` | `0018_currency_conversion_snapshots.sql` | `fx_conversion_records` | Parent join: `reference_type='order'`, `reference_id=orders.id`, then `commission_allocations.order_id=orders.id` |
 
 ## Explicitly blocked logical families
 
 | Family ID | Reason | Safe handling |
 |---|---|---|
-| `fx_rate_snapshots` | Physical table exists, but no approved and tested allocation-scoped path from root commission allocation to the snapshot | Keep `not_verified`; do not report queried zero rows |
-| `fx_conversion_records` | Physical table exists, but accepted `reference_type/reference_id` values and their mapping to allocation IDs are not yet proven | Keep `not_verified`; do not infer references |
 | `external_payment_liability_evidence` | No provider capture/refund/dispute/chargeback/withdrawal/payout evidence table or connector-backed source established in reviewed migrations | Keep `not_verified`; financial reconciliation remains blocked |
 
 The older product-level route table `stockout_referral_routes` is a separate legacy route ledger. It is not substituted for the order-scoped `stockout_route_order_intents`; the latter is directly declared in migration 0120 and has a verified fulfillment-evidence parent path.
@@ -57,9 +55,9 @@ The older product-level route table `stockout_referral_routes` is a separate leg
 2. New route-chain path: root allocation → `stockout_route_order_fulfillment_evidence` → `stockout_route_order_snapshots` → `stockout_route_order_snapshot_hops` → `stockout_route_hops` and `stockout_route_chains`; legacy-hop links join through chain/hop identity.
 3. Never infer allocation ownership from product, merchant, or timestamps. Preserve all foreign-key identities and ordered hop sequence.
 
-## FX allocation lineage blocker
+## FX allocation lineage
 
-Migration 0018 establishes immutable `exchange_rate_snapshots` and `currency_conversions`, including rate snapshot identity, source/target currencies, amount precision, rounding rule, purpose, reference type and reference ID. Migrations 0018, 0021, 0022, 0073, 0168 and 0170 add timestamp, identity, immutability and precision constraints. However, table existence does not establish that any `reference_type/reference_id` pair points to a commission allocation or order in the historical population. Until writer call sites and exact reference-type contracts are reviewed, both FX families remain blocked from the scan.
+Migration 0018 establishes immutable `exchange_rate_snapshots` and `currency_conversions`. The authenticated server writer in `src/lib/api/commerce.functions.ts` (`createOrderReportingConversion`) derives the source amount/currency from a fulfilled merchant-owned order and calls `persistCurrencyConversion` with the exact `referenceType: 'order'` and `referenceId: order.id`. The allocation join is therefore `currency_conversions.reference_type='order'` → `currency_conversions.reference_id=orders.id` → `commission_allocations.order_id=orders.id`; rate snapshots join through `currency_conversions.rate_snapshot_id`. The writer is reporting-only; this is evidence, not settlement. Migration 0018 plus 0021, 0022, 0073, 0168 and 0170 enforce matching snapshots, identity, immutability and timestamp precision.
 
 ## Shared-ledger partition rules
 
