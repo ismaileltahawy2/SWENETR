@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { evaluateConsumerGateMigration, resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const registryEntry = (consumer_id, review_state, required_contracts = []) => ({
@@ -20,6 +21,37 @@ const observed = (contract_id, version = "1.0.0", state = "frozen") => ({
 const registry = (...consumers) => ({ registry_id: "PDSE-CONTRACT-CONSUMER-MAP", version: "1.0.0", status: "inventory_pending", consumers });
 const resolve = (consumerId, entries, observedContracts = []) =>
   resolveConsumerContracts({ consumerId, registry: registry(...entries), observedContracts });
+
+
+const expectedConsumerIds = [
+  "GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT",
+];
+
+describe("PDSE checked-in consumer registry integrity", () => {
+  test("registry data and schema declare the same exact consumer inventory", () => {
+    const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-contract-consumer-map.schema.json", import.meta.url), "utf8"));
+    const checkedInRegistry = JSON.parse(readFileSync(new URL("../schemas/pdse-contract-consumer-map.json", import.meta.url), "utf8"));
+    const schemaConsumerIds = schema.properties.consumers.items.properties.consumer_id.enum;
+    const registryConsumerIds = checkedInRegistry.consumers.map((entry) => entry.consumer_id);
+
+    expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+    expect(schema.properties.consumers.minItems).toBe(expectedConsumerIds.length);
+    expect(schema.properties.consumers.maxItems).toBe(expectedConsumerIds.length);
+    expect(schemaConsumerIds).toEqual(expectedConsumerIds);
+    expect(registryConsumerIds).toEqual(expectedConsumerIds);
+    expect(new Set(registryConsumerIds).size).toBe(expectedConsumerIds.length);
+  });
+
+  test("checked-in registry remains explicitly pending with no implied approvals", () => {
+    const checkedInRegistry = JSON.parse(readFileSync(new URL("../schemas/pdse-contract-consumer-map.json", import.meta.url), "utf8"));
+    expect(checkedInRegistry.registry_id).toBe("PDSE-CONTRACT-CONSUMER-MAP");
+    expect(checkedInRegistry.status).toBe("inventory_pending");
+    expect(checkedInRegistry.consumers.every((entry) =>
+      entry.review_state === "unreviewed" && entry.required_contracts.length === 0 &&
+      !("reviewed_by" in entry) && !("reviewed_at" in entry) && !("review_reference" in entry)
+    )).toBe(true);
+  });
+});
 
 describe("PDSE consumer-scoped contract resolver", () => {
   test("an unrelated frozen contract cannot satisfy a required contract", () => {
