@@ -136,3 +136,53 @@ Migration 0050 validates only the three-letter uppercase shape of commerce curre
 - Identify the exact creation and subsequent mutation lineage of `commission_referral_reserve_balances` and any separate Association reserve projection.
 - Complete a table-by-table orphan/foreign-key policy matrix, including legacy records that may predate the current triggers.
 - This crosswalk is still a repository schema review. It does not prove all historical records satisfy the current guards and does not establish production row counts.
+
+
+## Reserve-balance projection and Association conservation
+
+Migration 0123 defines `commission_referral_reserve_balances` as a view over every referral reserve. It exposes:
+- `gross_minor`: original reserve amount;
+- `consumed_minor`: all reserve reclassification rows;
+- `pending_minor`: reclassified amount whose exact destination row is not yet present.
+
+This is a projection, not a separate financial source table. For a complete scan, read the underlying `commission_reserves` and `commission_reserve_reclassifications` rows, then independently recompute the view's result and compare it with the view. Do not count the view and its underlying rows as separate money.
+
+Association minor-unit conservation is spread across three distinct destination families:
+1. `association_pool_rewards`;
+2. `commission_reserves` where `bucket_key='association'`;
+3. `budget_surplus_entries` where `bucket_key='association'`.
+
+Migration 0102 explicitly includes all three in the Association cap. Migration 0057 adds the reserve-update cap. Therefore the scanner must calculate the three-way sum per allocation and compare it with `association_pool_minor`. It must not use only the Association reward table.
+
+## Route-chain evidence required for horizontal referral completeness
+
+Migration 0146 introduces six durable route-evidence tables:
+- `stockout_route_chains`;
+- `stockout_route_hops`;
+- `stockout_route_legacy_hop_links`;
+- `stockout_route_order_snapshots`;
+- `stockout_route_order_snapshot_hops`;
+- `stockout_route_order_fulfillment_evidence`.
+
+Migration 0150's `transaction_referral_reward_route_participants` rows are valid only when tied to the exact order snapshot, chain, fulfillment evidence, hop, source merchant, receiving merchant and route snapshot. The table records both `source` and `receiver` roles, with a unique identity per reward/order snapshot/hop/role. Migration 0162 prevents replacement of these route-role evidence identities.
+
+Migration 0155 constrains the horizontal beneficiary cohort to the distinct source merchants in the verified route participants; the terminal executor remains route evidence and is excluded from horizontal reward beneficiaries. Preserve both the full route and the narrower beneficiary cohort.
+
+Important legacy boundary: migration 0146 explicitly does not backfill old product-level route attempts into sequential chains because they do not prove source-to-previous-receiver lineage. A legacy route without an explicit `stockout_route_legacy_hop_links` record cannot be silently promoted to a verified sequential route. It must be marked as missing route-chain proof or unresolved, as appropriate to the source facts.
+
+The complete horizontal attribution scan therefore needs the legacy route table, chain/hop tables, compatibility links, order-specific snapshots and snapshot hops, fulfillment evidence, route participants, transaction reward aggregates, referral settlement snapshot and reserve reclassification. Missing descendants or route evidence must be surfaced as integrity exceptions, not treated as an empty route.
+
+## Revised scan-family inventory
+
+The descendant-family inventory now explicitly includes:
+- allocation and order snapshots;
+- reserve rows, reserve reclassifications and recomputed reserve-balance view;
+- settlement headers and actor audit events;
+- vertical referral reward aggregates and every path contribution;
+- horizontal referral reward aggregates and both route-role participants per hop;
+- legacy stockout routes, sequential route chains/hops, legacy links, order snapshots, snapshot hops and fulfillment evidence;
+- Association minor-unit rewards, Association reserves and Association Budget Surplus;
+- TAHAWY component accruals, Association TAHAWY rewards, TAHAWY aggregation claims/reversals and TAHAWY Budget Surplus;
+- exchange-rate snapshots/conversions only where they are direct evidence for a specific historical conversion—not as a substitute for source-time currency precision.
+
+The inventory still does not prove provider payment capture, external payouts, refunds, returns, disputes or chargebacks. Those remain separate unmapped liability/evidence families.
