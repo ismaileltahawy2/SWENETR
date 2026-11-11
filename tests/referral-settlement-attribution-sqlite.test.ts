@@ -505,8 +505,10 @@ test("replans a real losing settlement after competing rewards consume both thir
     if (!before.ok) throw new Error("Expected both source merchants to be eligible before contention.");
 
     let competingCommitCount = 0;
+    let writerAttributionReadCount = 0;
     const adapter = {
       prepare(sql: string) {
+        if (sql.includes("existing_horizontal_entitlements")) writerAttributionReadCount += 1;
         let values: unknown[] = [];
         return {
           bind(...next: unknown[]) { values = next; return this; },
@@ -552,6 +554,7 @@ test("replans a real losing settlement after competing rewards consume both thir
       loser.allocationId,
     );
     expect(competingCommitCount).toBe(1);
+    expect(writerAttributionReadCount).toBe(2);
     expect(settled).toMatchObject({
       ok: true,
       repeated: false,
@@ -576,6 +579,12 @@ test("replans a real losing settlement after competing rewards consume both thir
     expect(db.query(
       "SELECT COUNT(*) AS count FROM commission_referral_settlement_audit_events WHERE allocation_id=?",
     ).get(loser.allocationId)).toEqual({ count: 1 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id=?",
+    ).get(loser.allocationId)).toEqual({ count: 2 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id=?",
+    ).get(loser.allocationId)).toEqual({ count: 0 });
     expect(db.query(
       "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='race-loser-reserve'",
     ).get()).toEqual({ gross_minor: 100, consumed_minor: 100, pending_minor: 0 });
