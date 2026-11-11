@@ -43,6 +43,7 @@ export type DescendantFamilyCoverage =
       pages: readonly DescendantFamilyPage[];
       unresolvedReasonCodes: readonly string[];
       mismatchReasonCodes: readonly string[];
+      cursorColumns: readonly string[];
       appliedDiscriminator?: DescendantFamilyDiscriminatorProof;
     }
   | {
@@ -87,6 +88,12 @@ function assertReasonCodes(value: unknown, label: string): asserts value is read
   if (!Array.isArray(value) || value.some((reason) => typeof reason !== "string" || !reason.trim())) {
     throw new DescendantCoverageError(`${label}_invalid`);
   }
+}
+
+function matchesCursorColumns(actual: unknown, expected: readonly string[]): boolean {
+  return Array.isArray(actual) &&
+    actual.length === expected.length &&
+    actual.every((column, index) => typeof column === "string" && column === expected[index]);
 }
 
 function matchesDiscriminator(
@@ -226,6 +233,9 @@ export function validateRetroactiveDescendantCoverage(input: {
     const schemaMapping = RETROACTIVE_DESCENDANT_FAMILY_MAP[family.familyId];
     if (family.status === "queried" && schemaMapping.status === "not_verified") {
       throw new DescendantCoverageError("descendant_family_schema_not_verified");
+    }
+    if (family.status === "queried" && !matchesCursorColumns(family.cursorColumns, schemaMapping.cursor)) {
+      throw new DescendantCoverageError("descendant_family_cursor_columns_missing_or_mismatched");
     }
     if (family.status === "queried" &&
         !matchesDiscriminator(family.appliedDiscriminator, "discriminator" in schemaMapping ? schemaMapping.discriminator : undefined)) {
