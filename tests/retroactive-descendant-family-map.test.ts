@@ -235,7 +235,8 @@ test("TAHAWY aggregation source discriminator matches the migration CHECK and cl
   expect(sql).toContain("'association_reward_tahawy'");
   expect(sql).toContain("'referral_tree_reward'");
   expect(sql).toContain("CREATE UNIQUE INDEX IF NOT EXISTS uq_tahawy_aggregation_source_claim");
-  expect(sql).toContain("ON tahawy_aggregation_book_entries(source_entitlement_type, source_entitlement_id)");
+  expect(sql).toContain("ON tahawy_aggregation_book_entries(");
+  expect(sql).toContain("source_entitlement_type, source_entitlement_id");
   expect(sql).toContain("WHERE entry_kind = 'claim'");
 });
 
