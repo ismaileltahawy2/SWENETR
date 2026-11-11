@@ -197,6 +197,29 @@ test("preserves original and receiving merchant roles for every fulfilled route 
 });
 
 
+
+test("horizontal beneficiaries at the three-entitlement restock-epoch cap are excluded", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, existing_horizontal_entitlements: 3 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2, existing_horizontal_entitlements: 2 },
+    ],
+  }), "allocation-1");
+  expect(result.ok).toBe(true);
+  if (result.ok) expect(result.eligibleMerchantIds).toEqual(["merchant-b"]);
+});
+
+test("all exhausted horizontal beneficiaries leave no merchant entitlement cohort", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1, existing_horizontal_entitlements: 3 },
+      { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2, existing_horizontal_entitlements: 3 },
+    ],
+  }), "allocation-1");
+  expect(result.ok).toBe(true);
+  if (result.ok) expect(result.eligibleMerchantIds).toEqual([]);
+});
+
 test("fails closed when a route hop has fewer than three confirmed fulfilled sales", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
     participants: [
