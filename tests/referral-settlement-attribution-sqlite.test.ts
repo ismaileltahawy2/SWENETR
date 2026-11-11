@@ -511,7 +511,7 @@ test("replans a real losing settlement after competing rewards consume both thir
         return {
           bind(...next: unknown[]) { values = next; return this; },
           async first<T>() { return (db.query(sql).get(...(values as never[])) as T | undefined) ?? null; },
-          async all<T>() { return { results: db.query(sql).all(...(values as never[]) as never[]) as T[] }; },
+          async all<T>() { return { results: db.query(sql).all(...(values as never[])) as T[] }; },
           runSync() { return db.query(sql).run(...(values as never[])); },
         };
       },
