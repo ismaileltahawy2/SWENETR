@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/schemas/pdse-contract-consumer-map.schema.json",
+  "title": "PDSE Contract Consumer Map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "registry_id",
+    "version",
+    "status",
+    "consumers"
+  ],
+  "properties": {
+    "registry_id": {
+      "const": "PDSE-CONTRACT-CONSUMER-MAP"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "status": {
+      "enum": [
+        "inventory_pending",
+        "reviewed"
+      ]
+    },
+    "consumers": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "consumer_id",
+          "review_state",
+          "required_contracts"
+        ],
+        "properties": {
+          "consumer_id": {
+            "enum": [
+              "GOV",
+              "ARC",
+              "FIN",
+              "DB",
+              "BE",
+              "API",
+              "DSN",
+              "UX",
+              "UI",
+              "SEC",
+              "EXT",
+              "QA",
+              "DOC",
+              "REL",
+              "INT"
+            ]
+          },
+          "review_state": {
+            "enum": [
+              "unreviewed",
+              "reviewed_none",
+              "reviewed_requirements"
+            ]
+          },
+          "required_contracts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "contract_id",
+                "version"
+              ],
+              "properties": {
+                "contract_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+                }
+              }
+            }
+          },
+          "reviewed_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "review_reference": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "review_state": {
+                  "const": "unreviewed"
+                }
+              },
+              "required": [
+                "review_state"
+              ]
+            },
+            "then": {
+              "properties": {
+                "required_contracts": {
+                  "maxItems": 0
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "reviewed_by"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "reviewed_at"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "review_reference"
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "review_state": {
+                  "const": "reviewed_none"
+                }
+              },
+              "required": [
+                "review_state"
+              ]
+            },
+            "then": {
+              "properties": {
+                "required_contracts": {
+                  "maxItems": 0
+                }
+              },
+              "required": [
+                "reviewed_by",
+                "reviewed_at",
+                "review_reference"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "review_state": {
+                  "const": "reviewed_requirements"
+                }
+              },
+              "required": [
+                "review_state"
+              ]
+            },
+            "then": {
+              "properties": {
+                "required_contracts": {
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "reviewed_by",
+                "reviewed_at",
+                "review_reference"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
