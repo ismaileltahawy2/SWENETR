@@ -173,6 +173,14 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(resolve("DB", [validEntry]).status).toBe("clear_for_independent_review");
     expect(resolve("DB", [{
       ...validEntry,
+      reviewed_at: "2026-11-11T15:00:00+05:30",
+    }]).status).toBe("clear_for_independent_review");
+    expect(resolve("DB", [{
+      ...validEntry,
+      reviewed_at: "2026-11-11T15:00:00-04:00",
+    }]).status).toBe("clear_for_independent_review");
+    expect(resolve("DB", [{
+      ...validEntry,
       reviewed_at: "2026-02-30T15:00:00Z",
     }]).status).toBe("configuration_error");
     expect(resolve("DB", [{
