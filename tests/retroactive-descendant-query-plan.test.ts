@@ -56,3 +56,25 @@ test("derived reserve balance view is planned as a read-only view", () => {
     },
   });
 });
+
+
+test("order-scoped stockout intents are planned only through their allocation-bearing fulfilled evidence", () => {
+  expect(buildRetroactiveDescendantQueryPlan("stockout_route_intents")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "stockout_route_order_intents" },
+      allocationScope: "parent_join_required",
+      cursor: ["allocation_id", "route_intent_id"],
+      readOnly: true,
+    },
+  });
+  expect(buildRetroactiveDescendantQueryPlan("stockout_legacy_fulfilled_evidence")).toMatchObject({
+    status: "ready",
+    plan: {
+      source: { kind: "table", name: "stockout_route_fulfilled_evidence" },
+      allocationScope: "direct",
+      cursor: ["allocation_id"],
+      readOnly: true,
+    },
+  });
+});
