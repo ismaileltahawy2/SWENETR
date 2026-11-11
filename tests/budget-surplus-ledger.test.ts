@@ -16,11 +16,11 @@ function migratedDatabase() {
   db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
     .run("surplus-canonical", "Fixture", "Surplus Product", "new", "fixture:surplus-product:new");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
-    .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10, "surplus-canonical");
+    .run("surplus-product", "surplus-merchant", "Surplus Fixture", 40_000, 10, "surplus-canonical");
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?)")
-    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP", "surplus-canonical");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 1_000, 500, 400, 100);
+    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 40_000, 40_000, 40_000, "EGP", "surplus-canonical");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 40_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
   return db;
 }
@@ -98,13 +98,13 @@ test("Budget Surplus allocations block later reserves and Association rewards fr
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("surplus-association-merchant", "Association Recipient", "surplus-association@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
-      .run("surplus-association-product", "surplus-association-merchant", "Matching Surplus Fixture", 100_000, 10, "surplus-canonical");
+      .run("surplus-association-product", "surplus-association-merchant", "Matching Surplus Fixture", 40_000, 10, "surplus-canonical");
     for (let index = 1; index <= 3; index += 1) {
       const saleOrderId = `surplus-association-sale-${index}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?)")
-        .run(saleOrderId, "surplus-association-product", "surplus-association-merchant", `Customer ${index}`, "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP", "surplus-canonical");
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run(`surplus-association-allocation-${index}`, saleOrderId, `commission:surplus-association:${index}`, "EGP", 100_000, 1_000, 500, 400, 100);
+        .run(saleOrderId, "surplus-association-product", "surplus-association-merchant", `Customer ${index}`, "0000000000", "Test fixture address", 1, 40_000, 40_000, 40_000, "EGP", "surplus-canonical");
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(`surplus-association-allocation-${index}`, saleOrderId, `commission:surplus-association:${index}`, "EGP", 40_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10", 250, "commission-rate-v2-250bp");
       db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(saleOrderId);
     }
     const surplus = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
@@ -193,17 +193,25 @@ test("0164 rejects INSERT OR REPLACE for commission allocation, reserve, and Bud
 
     expect(() => db.query(`INSERT OR REPLACE INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-       project_share_minor,referral_share_minor,association_pool_minor)
+       project_share_minor,referral_share_minor,association_pool_minor,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_rate_basis_points,commission_rate_version)
       SELECT 'allocation-replacement',order_id,idempotency_key,currency,gross_minor,
-             commission_minor,project_share_minor,referral_share_minor,association_pool_minor
+             commission_minor,project_share_minor,referral_share_minor,association_pool_minor,
+             referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+             commission_rate_basis_points,commission_rate_version
       FROM commission_allocations WHERE id='surplus-allocation'`).run())
       .toThrow(/commission allocation identities cannot be replaced/);
 
     expect(() => db.query(`INSERT OR REPLACE INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-       project_share_minor,referral_share_minor,association_pool_minor)
+       project_share_minor,referral_share_minor,association_pool_minor,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+       commission_rate_basis_points,commission_rate_version)
       SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,
-             project_share_minor,referral_share_minor,association_pool_minor
+             project_share_minor,referral_share_minor,association_pool_minor,
+             referral_tree_share_minor,transaction_referral_share_minor,rule_version,
+             commission_rate_basis_points,commission_rate_version
       FROM commission_allocations WHERE id='surplus-allocation'`).run())
       .toThrow(/commission allocation identities cannot be replaced/);
 
@@ -234,7 +242,7 @@ test("0164 rejects INSERT OR REPLACE for commission allocation, reserve, and Bud
       .toThrow(/Budget Surplus identities cannot be replaced/);
 
     expect(db.query("SELECT id,gross_minor FROM commission_allocations WHERE id='surplus-allocation'").get())
-      .toEqual({ id: "surplus-allocation", gross_minor: 100_000 });
+      .toEqual({ id: "surplus-allocation", gross_minor: 40_000 });
     expect(db.query("SELECT id,amount_minor FROM commission_reserves WHERE id='replace-reserve'").get())
       .toEqual({ id: "replace-reserve", amount_minor: 100 });
     expect(db.query("SELECT id,amount_minor FROM budget_surplus_entries WHERE id='replace-surplus'").get())
