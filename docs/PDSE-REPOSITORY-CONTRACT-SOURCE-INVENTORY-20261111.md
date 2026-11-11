@@ -58,6 +58,16 @@ A direct source scan of `src/lib/api/commerce.functions.ts` at blob `8466f381fe7
 
 The file imports dedicated commerce modules for commission allocation, TAHAWY commission, referral distribution, Budget Surplus access, canonical product identity, currency minor units, merchant-listed pricing, order idempotency, currency-conversion writing/arithmetic, TAHAWY aggregation, D1 batch readback, referral settlement writing, and fulfillment-batch recovery. These are candidate contract/writer boundaries to trace separately. A function name or imported helper does not prove a workstream binding.
 
+Input-boundary inspection also found 15 operations with explicit Zod `.validator(...)` input validation and 11 operations without an input validator (read-only/no-input operations or session-derived commands). The validated operations are:
+
+- Account: `registerAccount`, `loginAccount`.
+- Product/order: `createProduct`, `deleteMerchantProduct`, `placeOrder`, `updateOrderStatus`.
+- Finance/currency: `createOrderReportingConversion`, `updateOwnerProjectShareException`, `recordMyTahawyAggregationChoice`, `settleMyFulfilledReferralReserve`.
+- Identity/public communication: `reviewCanonicalProductIdentity`, `submitPublicMessage`.
+- Stockout/referral/notifications: `createStockoutReferral`, `listStockoutReferralCandidates`, `markMyNotificationRead`.
+
+The 11 operations without an explicit input validator are `logoutAccount`, `getAccount`, `listProducts`, `listPublicStockoutRouteOptions`, `listPublicMerchants`, `getMerchantDashboard`, `getPublicStats`, `getOwnerBudgetSurplusLedger`, `getMyTahawyAggregationLedgerStatus`, `listMyStockoutReferrals`, and `listMyNotifications`. This classification describes the visible server-function declaration only; it is not an authorization audit.
+
 ### 3.2 Persistence and database invariants
 
 The inspected tree contains **174** numbered SQL migration files under `migrations/`, through `0170_fx_timestamp_precision.sql`. Their names cover, among other areas:
