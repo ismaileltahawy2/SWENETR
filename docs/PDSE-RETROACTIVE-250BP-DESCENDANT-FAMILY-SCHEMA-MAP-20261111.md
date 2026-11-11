@@ -41,11 +41,14 @@ Status: repository schema review; no production scan, no SQL adapter execution, 
 | `budget_surplus_entries` | `0063_budget_surplus_unearned_commission.sql` | `referral_budget_surplus_entries`, `association_surplus_entries`, `other_budget_surplus_entries` | Disjoint exact bucket partitions; preserve distinct reasons after migration 0121 |
 | `exchange_rate_snapshots` | `0018_currency_conversion_snapshots.sql` | `fx_rate_snapshots` | Parent join through `currency_conversions.rate_snapshot_id`, then `reference_type='order'` and `reference_id=orders.id` to `commission_allocations.order_id` |
 | `currency_conversions` | `0018_currency_conversion_snapshots.sql` | `fx_conversion_records` | Parent join: `reference_type='order'`, `reference_id=orders.id`, then `commission_allocations.order_id=orders.id` |
+| `gold_reference_price_snapshots` | `0019_gold_reference_fx_fallback.sql` | `gold_reference_price_snapshots` | Physical legacy table; no current allocation-linked writer identified |
+| `gold_reference_conversions` | `0019_gold_reference_fx_fallback.sql` | `gold_reference_conversion_records` | Physical legacy table; no current allocation-linked writer identified |
 
 ## Explicitly blocked logical families
 
 | Family ID | Reason | Safe handling |
 |---|---|---|
+| `gold_reference_price_snapshots` / `gold_reference_conversion_records` | Legacy physical tables exist in migration 0019, but no current production writer/call site persists these records or establishes an allocation reference | Keep both `not_verified`; do not treat the legacy gold bridge as current FX evidence |
 | `external_payment_liability_evidence` | No provider capture/refund/dispute/chargeback/withdrawal/payout evidence table or connector-backed source established in reviewed migrations | Keep `not_verified`; financial reconciliation remains blocked |
 
 The older product-level route table `stockout_referral_routes` is a separate legacy route ledger. It is not substituted for the order-scoped `stockout_route_order_intents`; the latter is directly declared in migration 0120 and has a verified fulfillment-evidence parent path.
@@ -72,7 +75,7 @@ Never include an unfiltered physical-table scan alongside its logical projection
 
 ## Executable registry and query-plan contract
 
-The canonical inventory contains 29 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, explicit parent lineage path where required, and any required discriminator. The FX conversion family specifically requires `reference_type='order'`; comparison/other reference types are outside this order-to-allocation scan. The registry and query-plan descriptor carry an explicit lineage path for every `parent_join_required` family; a test fails if any such family lacks a path. The coverage validator rejects:
+The canonical inventory contains 31 logical family IDs in `src/lib/commerce/retroactive-descendant-family-ids.ts`. `retroactive-descendant-family-map.ts` maps each family to a physical table/view, migration provenance, allocation scope, candidate cursor tuple, explicit parent lineage path where required, and any required discriminator. The FX conversion family specifically requires `reference_type='order'`; comparison/other reference types are outside this order-to-allocation scan. The registry and query-plan descriptor carry an explicit lineage path for every `parent_join_required` family; a test fails if any such family lacks a path. The coverage validator rejects:
 - queried evidence for an unverified family;
 - an unverified disposition for a migration-backed family;
 - missing or altered projection discriminators;
@@ -93,6 +96,7 @@ The canonical inventory contains 29 logical family IDs in `src/lib/commerce/retr
 ## Source migrations reviewed
 
 - `0018_currency_conversion_snapshots.sql`
+- `0019_gold_reference_fx_fallback.sql`
 - `0021_currency_snapshot_timestamp_integrity.sql`
 - `0022_currency_conversion_idempotency_payload.sql`
 - `0073_currency_conversion_canonical_identity.sql`
