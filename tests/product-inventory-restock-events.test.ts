@@ -1,0 +1,98 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+  db.query(`INSERT INTO users
+    (id,full_name,email,password_hash,password_salt,role)
+    VALUES ('merchant-a','Merchant A','merchant-a@example.invalid','hash','salt','merchant')`).run();
+  db.query(`INSERT INTO canonical_product_identities
+    (id,brand,model,condition,canonical_key,verification_status,verified_at)
+    VALUES ('canonical-a','Brand','Model','new',
+      '["brand","model","2025","","","","","new","",""]','verified',datetime('now'))`).run();
+  db.query(`INSERT INTO products
+    (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+    VALUES ('product-a','merchant-a','Product A',100,0,'active','canonical-a')`).run();
+  return db;
+}
+
+function appendRestock(db: Database, input: {
+  id: string; key: string; previous: number; added: number; epoch: number;
+  kind: "inventory_replenished" | "restock_epoch_started";
+}) {
+  return db.query(`
+    INSERT INTO product_inventory_restock_events
+      (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+       previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+    VALUES (?,'product-a','merchant-a','merchant-a','canonical-a',?,?,?,?,?,?)
+  `).run(input.id,input.previous,input.added,input.previous+input.added,input.kind,input.epoch,input.key);
+}
+
+test("zero-to-positive replenishment creates the first immutable restock epoch and applies stock", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
+    expect(db.query("SELECT event_kind,restock_epoch,previous_stock,resulting_stock FROM product_inventory_restock_events WHERE id='event-1'").get())
+      .toEqual({event_kind:"restock_epoch_started",restock_epoch:1,previous_stock:0,resulting_stock:5});
+  } finally { db.close(); }
+});
+
+test("additional stock while already positive does not start a new restock epoch", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    appendRestock(db,{id:"event-2",key:"restock-key-2",previous:5,added:3,epoch:1,kind:"inventory_replenished"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:8});
+    expect(db.query("SELECT MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE product_id='product-a'").get())
+      .toEqual({epoch:1});
+  } finally { db.close(); }
+});
+
+test("a later zero-to-positive transition increments the restock epoch", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    db.query("UPDATE products SET stock=0 WHERE id='product-a'").run();
+    appendRestock(db,{id:"event-2",key:"restock-key-2",previous:0,added:4,epoch:2,kind:"restock_epoch_started"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:4});
+    expect(db.query("SELECT COUNT(DISTINCT restock_epoch) AS count FROM product_inventory_restock_events WHERE product_id='product-a'").get())
+      .toEqual({count:2});
+  } finally { db.close(); }
+});
+
+test("caller cannot forge the previous stock or skip the next epoch", () => {
+  const db = createDatabase();
+  try {
+    expect(() => appendRestock(db,{id:"event-bad-stock",key:"bad-stock",previous:4,added:2,epoch:1,kind:"restock_epoch_started"})).toThrow(/next restock epoch/);
+    expect(() => appendRestock(db,{id:"event-bad-epoch",key:"bad-epoch",previous:0,added:2,epoch:4,kind:"restock_epoch_started"})).toThrow(/next restock epoch/);
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:0});
+  } finally { db.close(); }
+});
+
+test("positive-stock additions cannot be misclassified as a restock epoch", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    expect(() => appendRestock(db,{id:"event-bad",key:"bad-kind",previous:5,added:2,epoch:2,kind:"restock_epoch_started"})).toThrow();
+  } finally { db.close(); }
+});
+
+test("inventory restock events cannot be updated or deleted", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    expect(() => db.query("UPDATE product_inventory_restock_events SET quantity_added=9 WHERE id='event-1'").run()).toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM product_inventory_restock_events WHERE id='event-1'").run()).toThrow(/append-only/);
+  } finally { db.close(); }
+});
