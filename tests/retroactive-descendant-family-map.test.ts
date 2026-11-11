@@ -326,3 +326,33 @@ test("horizontal referral route participants retain allocation and exact hop-rol
   expect(audit).toContain("allocation_id TEXT NOT NULL REFERENCES commission_allocations(id)");
   expect(audit).toContain("settlement_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_settlements(id)");
 });
+
+
+test("referral tree path evidence reconciles exactly to aggregate rewards before settlement commit", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  const paths = readFileSync(join(migrationsDirectory, "0148_referral_tree_path_contributions.sql"), "utf8");
+  const settlement = readFileSync(join(migrationsDirectory, "0122_referral_reserve_reclassification_ledger.sql"), "utf8");
+
+  expect(getRetroactiveDescendantFamilyMapping("referral_tree_path_contributions")).toMatchObject({
+    status: "verified_table",
+    table: "referral_tree_reward_path_contributions",
+    migration: "migrations/0148_referral_tree_path_contributions.sql",
+    allocationScope: "direct",
+    cursor: ["id"],
+  });
+  expect(paths).toContain("allocation_id TEXT NOT NULL REFERENCES commission_allocations(id)");
+  expect(paths).toContain("aggregate_reward_id TEXT NOT NULL REFERENCES referral_tree_rewards(id)");
+  expect(paths).toContain("UNIQUE (allocation_id,beneficiary_user_id,path_kind,subject_path_key)");
+  expect(paths).toContain("weight_numerator=(1 << depth_from_root)");
+  expect(paths).toContain("NEW.amount_minor<=reward.amount_minor");
+  expect(paths).toContain("CREATE TRIGGER trg_commission_referral_settlement_path_contributions_commit_guard");
+  expect(paths).toContain("SUM(path.amount_minor)");
+  expect(paths).toContain(")<>reward.amount_minor");
+  expect(paths).toContain("referral settlement requires exact aggregate-to-path contribution equality");
+
+  expect(settlement).toContain("CREATE TRIGGER trg_commission_referral_settlement_commit_guard");
+  expect(settlement).toContain("referral settlement requires complete conserved held destinations");
+  expect(settlement).toContain("a.referral_tree_share_minor");
+  expect(settlement).toContain("a.transaction_referral_share_minor");
+  expect(settlement).toContain("r.amount_minor");
+});
