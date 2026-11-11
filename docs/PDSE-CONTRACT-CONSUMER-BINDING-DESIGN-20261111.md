@@ -1,6 +1,6 @@
 # PDSE Contract-to-Consumer Binding Design
 **Date:** 2026-11-11  
-**Status:** Proposed architecture; not implemented; owner review required  
+**Status:** Registry, schema, resolver, and diagnostic analyzer integration implemented; production mappings remain unreviewed; verification in progress  
 **Scope:** Replace the legacy global contract gate with explicit, consumer-scoped prerequisites  
 **Related:** PR #74; `SWN-20261110-PDSE-001`; S0 legacy characterization baseline
 
@@ -25,7 +25,7 @@ This is a scope defect, not merely a status-label defect. Contract readiness mus
 
 Introduce a versioned registry, tentatively `schemas/pdse-contract-consumer-map.json`. It must enumerate all 15 source-defined workstream IDs: `GOV`, `ARC`, `FIN`, `DB`, `BE`, `API`, `DSN`, `UX`, `UI`, `SEC`, `EXT`, `QA`, `DOC`, `REL`, and `INT`.
 
-Each consumer entry must carry a review state:
+Each consumer entry carries a review state and a `required_contracts` array. Each requirement currently records one exact `contract_id` and one exact semantic `version` (not an `accepted_versions` range). Review evidence is required for either reviewed state. The checked-in registry currently remains `inventory_pending`, with all 15 entries `unreviewed`. Each consumer entry carries a review state:
 - `unreviewed`: no dependency conclusion is available; never treat this as an empty/no-prerequisite mapping.
 - `reviewed_none`: an authorized review explicitly confirmed that no contract prerequisite applies.
 - `reviewed_requirements`: an authorized review recorded one or more exact contract IDs and accepted versions.
@@ -53,15 +53,15 @@ Illustrative shape only:
 
 The empty arrays above are placeholders under `unreviewed`, not a statement that DB or DOC has no prerequisites. The exact contract inventory and consumer mappings have not yet been established. Existing fixture IDs such as `ORDER-API` and `UI-API` do not prove a complete production contract catalogue. The separate UI surface contract is confirmed as an existing analyzer input, but its final consumer set must be reviewed before replacing the special-case gate.
 
-The registry is the only source of required-consumer relationships. Manifest contract records continue to provide current state/version evidence.
+The registry is the only source of required-consumer relationships. The analyzer supplies observed state/version evidence from manifest contract records and, separately, the dedicated UI surface-contract input. The resolver matches only exact contract IDs declared for the selected consumer.
 ## 4. Evaluation algorithm
 
 For each impacted workstream:
 
 1. Resolve the exact registry consumer entry by `consumer_id`.
-2. For every resolved entry, find the matching manifest contract by exact `contract_id`.
-3. Require exactly one matching record, a state of `frozen`, and a version in `accepted_versions`.
-4. If the contract is absent, duplicated, non-frozen, or version-incompatible, mark only that consumer as `blocked_until_contract_freeze` and emit a structured diagnostic containing the contract ID, expected versions, observed state/version, and consumer ID.
+2. Read each exact `contract_id` and `version` from that consumer's `required_contracts` list.
+3. Resolve it against observed contract evidence by exact ID; require exactly one record, an exact version match, and state `frozen`.
+4. If the contract is absent, duplicated, non-frozen, or version-mismatched, return a consumer-scoped blocked result or configuration error. The resolver reports expected and observed versions/states; it does not authorize implementation.
 5. A consumer with `review_state: reviewed_none` and an empty `required_contracts` array has no contract prerequisite. An `unreviewed` consumer remains unresolved and must not be treated as clear. A missing or duplicated consumer entry is a configuration error and is blocked locally.
 6. Aggregate gate status is derived from the per-consumer results. It is diagnostic only and must never be used to re-block unrelated consumers.
 
@@ -73,17 +73,17 @@ A work package's domain is already mapped to a workstream. Its contract readines
 
 ## 6. Diagnostics and report shape (proposal)
 
-Add a deterministic per-consumer result, for example:
+The current resolver returns a deterministic per-consumer result with:
 
 - `consumer_id`
-- `required_contracts`
-- `satisfied_contracts`
-- `unresolved_contracts`
-- `execution_status`
+- `status` (`blocked_unreviewed`, `blocked_prerequisites`, `clear_for_independent_review`, or `configuration_error`)
+- `unresolved_contracts` (required and observed version/state)
+- `errors`
+- `implementation_authorized: false`
 
-Each unresolved contract diagnostic should include `reason`: `missing`, `not_frozen`, `deprecated`, `version_mismatch`, `duplicate_manifest_record`, or `unregistered_consumer`.
+The current resolver distinguishes missing prerequisites, version/state mismatch, duplicate observed records, and malformed evidence. Fine-grained `reason` codes and a richer `satisfied_contracts` report remain future refinements.
 
-Keep the existing aggregate `contract_gate` temporarily as a compatibility summary, but derive it from per-consumer results. Do not allow the aggregate status to drive consumer blocking. Remove the old global fallback only after characterization tests and consumer-scoped tests both pass.
+The analyzer currently exposes `consumer_contract_diagnostics` and `consumer_gate_migration` as diagnostic-only outputs. The legacy `contract_gate` remains authoritative and still controls scheduling. The migration evaluator compares the selected consumers' blocked set with the legacy blocked set, but it cannot authorize replacement; registry review and exact parity are still prerequisites.
 
 ## 7. Required regression matrix
 
@@ -116,12 +116,15 @@ S0-004 and S0-005 remain legacy characterization tests. Their current broad-bloc
 
 ## 9. Safety and approval boundary
 
-This document proposes an architecture and test strategy only. It does not approve a new contract inventory, alter financial rules, freeze any contract, authorize implementation, enable writes, merge PR #74, or deploy anything. No analyzer, schema, manifest, or runtime source file is changed by this proposal.
+This document records architecture and implementation boundaries. It does not approve a production contract inventory, alter financial rules, freeze any contract, authorize implementation, enable writes, merge PR #74, or deploy anything.
 
 ## 10. Current evidence status
 
-- Confirmed: current analyzer uses a global contract gate for `DB`, `BE`, `UI`, and `EXT`, plus a separate UI surface-contract check.
-- Confirmed: manifest contract records currently contain only `contract_id`, `version`, and `state`; they do not declare consumers.
-- Confirmed: the analyzer hard-codes execution and write authorization to false.
-- Proposed: the registry and evaluation algorithm in this document.
-- Not yet done: repository-wide contract inventory, registry implementation, resolver tests, local Bun test execution, and CI verification.
+- Implemented: versioned consumer-map schema and checked-in registry enumerate the 15 analyzer workstreams.
+- Implemented: all checked-in consumer entries remain `unreviewed`; registry lifecycle remains `inventory_pending`; no production dependency mapping has been approved.
+- Implemented: pure consumer-scoped resolver validates review evidence, exact semantic versions, frozen state, duplicate/malformed required evidence, and local configuration failures.
+- Implemented: analyzer imports the registry and resolver and emits diagnostic-only consumer results plus a legacy-parity evaluation. The legacy global gate remains authoritative.
+- Tested in source: resolver unit cases, registry/schema inventory consistency, migration parity cases, malformed inventory inputs, and consumer isolation cases.
+- Not yet established: exhaustive repository-wide contract inventory and owner-reviewed consumer mappings.
+- Not performed: local Bun test execution.
+- CI: latest verification for commit `b95fd9683aefaac3698462be79983f931ebf72cc` was pending at the last status check; do not treat it as passed until a completed status is observed.
