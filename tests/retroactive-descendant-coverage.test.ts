@@ -13,6 +13,7 @@ function emptyFamily(familyId: RetroactiveDescendantFamilyId): DescendantFamilyC
   const appliedDiscriminator = "discriminator" in mapping ? mapping.discriminator : undefined;
   return {
     ...(appliedDiscriminator ? { appliedDiscriminator } : {}),
+    cursorColumns: mapping.status === "not_verified" ? [] : mapping.cursor,
     familyId,
     status: "queried",
     snapshotId: "snapshot-1",
@@ -310,4 +311,18 @@ test("projection query evidence must carry the exact schema discriminator", () =
       },
     }),
   })).toThrow(/descendant_family_projection_filter_missing_or_mismatched/);
+});
+
+
+test("coverage proof must use the registered cursor column tuple", () => {
+  expect(() => validateRetroactiveDescendantCoverage({
+    snapshotId: "snapshot-1",
+    allocationIds: ["allocation-1"],
+    families: fullInventory({
+      stockout_route_hops: {
+        ...emptyFamily("stockout_route_hops"),
+        cursorColumns: ["id"],
+      },
+    }),
+  })).toThrow(/descendant_family_cursor_columns_missing_or_mismatched/);
 });
