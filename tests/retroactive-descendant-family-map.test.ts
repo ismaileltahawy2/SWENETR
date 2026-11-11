@@ -294,3 +294,36 @@ test("stockout descendant cursors are unique across allocation-to-snapshot-to-ch
   expect(sql).toContain("FOREIGN KEY (snapshot_id, order_id, chain_id)");
   expect(sql).toContain("FOREIGN KEY (chain_id, hop_id)");
 });
+
+
+test("horizontal referral route participants retain allocation and exact hop-role identity", () => {
+  const migrationsDirectory = join(import.meta.dir, "../migrations");
+  const referral = readFileSync(join(migrationsDirectory, "0150_transaction_referral_target_and_route_roles.sql"), "utf8");
+  const settlement = readFileSync(join(migrationsDirectory, "0122_referral_reserve_reclassification_ledger.sql"), "utf8");
+  const audit = readFileSync(join(migrationsDirectory, "0143_referral_settlement_actor_audit_ledger.sql"), "utf8");
+
+  expect(getRetroactiveDescendantFamilyMapping("transaction_referral_route_participants")).toMatchObject({
+    status: "verified_table",
+    table: "transaction_referral_reward_route_participants",
+    migration: "migrations/0150_transaction_referral_target_and_route_roles.sql",
+    allocationScope: "direct",
+    cursor: ["id"],
+  });
+
+  expect(referral).toContain("allocation_id TEXT NOT NULL REFERENCES commission_allocations(id)");
+  expect(referral).toContain("fulfillment_evidence_id TEXT NOT NULL");
+  expect(referral).toContain("order_snapshot_id TEXT NOT NULL");
+  expect(referral).toContain("hop_id TEXT NOT NULL");
+  expect(referral).toContain("participant_role TEXT NOT NULL CHECK (participant_role IN ('source','receiver'))");
+  expect(referral).toContain("UNIQUE (reward_id,order_snapshot_id,hop_id,participant_role)");
+  expect(referral).toContain("UNIQUE (reward_id,order_snapshot_id,hop_id,participant_role,beneficiary_merchant_id)");
+  expect(referral).toContain("e.allocation_id=NEW.allocation_id");
+  expect(referral).toContain("sh.hop_id=NEW.hop_id AND sh.sequence_no=NEW.sequence_no");
+  expect(referral).toContain("h.source_merchant_id=NEW.source_merchant_id");
+  expect(referral).toContain("h.receiving_merchant_id=NEW.receiving_merchant_id");
+
+  expect(settlement).toContain("allocation_id TEXT NOT NULL REFERENCES commission_allocations(id)");
+  expect(settlement).toContain("reserve_id TEXT NOT NULL REFERENCES commission_reserves(id)");
+  expect(audit).toContain("allocation_id TEXT NOT NULL REFERENCES commission_allocations(id)");
+  expect(audit).toContain("settlement_id TEXT NOT NULL UNIQUE REFERENCES commission_referral_settlements(id)");
+});
