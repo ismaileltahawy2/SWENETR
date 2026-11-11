@@ -103,6 +103,7 @@ function dbReader(options: {
                     confirmed_fulfilled_sales: participant.confirmed_fulfilled_sales ?? 3,
                     actual_fulfilled_sales: participant.actual_fulfilled_sales ?? 3,
                     source_restock_epoch: participant.source_restock_epoch ?? 0,
+                    existing_horizontal_entitlements: participant.existing_horizontal_entitlements ?? 0,
                   };
                 }) as T[] };
               }
