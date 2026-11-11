@@ -264,3 +264,13 @@ arrays, null row entries, duplicate root IDs, and non-string root IDs.
 This remains validation of caller-supplied evidence, not proof that the query
 adapter or database generated it truthfully. Database-backed count and snapshot
 attestation remain unimplemented.
+
+### Horizontal referral restock epochs and entitlement ledger — migrations 0172–0175
+
+- Migration 0172 creates `product_inventory_restock_events`, an append-only ledger. It records the prior stock, replenishment quantity, resulting stock, merchant, actor, canonical product snapshot, idempotency key, event kind and restock epoch. Its trigger applies stock from the immutable event and rejects forged prior stock, ownership, actor, identity or epoch values.
+- Restock epochs are scoped to merchant + canonical product identity, including duplicate listings of that identity. A zero-to-positive transition increments the epoch; replenishment while stock is positive remains in the same epoch. Order cancellation restoration is not an inventory replenishment event.
+- Migration 0173 adds nullable `source_restock_epoch` snapshots to stockout hops and legacy route records. New inserts must match the current durable epoch, and a compatibility link must match both snapshots. Existing rows remain NULL; no historical epoch is inferred.
+- Migration 0174 creates `stockout_horizontal_entitlements`. A new transaction-referral reward marked as requiring horizontal entitlement proof must resolve to exactly one source hop and atomically append one entitlement row. Database guards cap each merchant + canonical product + restock epoch at three committed entitlements. The ledger is append-only.
+- The attribution resolver excludes source merchants already at three entitlements while retaining their route-role evidence. Migration 0175 changes the settlement snapshot guard so beneficiaries must be a unique subset of source merchants rather than every source merchant. If no eligible source remains, the existing settlement plan sends the transaction-referral component to Budget Surplus under `no_referral_attribution`.
+- Historical reward rows are not backfilled into the new entitlement ledger because source restock epoch provenance is unavailable. Old route hops without an epoch are non-attributable for new horizontal settlements.
+- These are repository schema and application changes only. They do not establish production migration application, production stock state, actual payment, or external liability closure.
