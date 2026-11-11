@@ -110,6 +110,18 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
   const manifestHash = sha256(JSON.stringify(canonicalize(manifest)));
   const contractHash = sha256(SURFACE_CONTRACT_BYTES);
   const consumerMapHash = sha256(CONSUMER_MAP_BYTES);
+  const enginePaths = [
+    "scripts/pdse-impact-analyzer.mjs",
+    "scripts/pdse-contract-consumer-resolver.mjs",
+    "scripts/pdse-semver.mjs",
+    "schemas/change-manifest.schema.json",
+    "schemas/pdse-contract-consumer-map.schema.json",
+  ];
+  const engineFiles = enginePaths.map((relativePath) => ({
+    path: relativePath,
+    sha256: sha256(readFileSync(resolve(REPOSITORY_ROOT, relativePath))),
+  }));
+  const engineHash = sha256(JSON.stringify(engineFiles));
   const referencedPaths = [
     ...surfaceImpacts.screens.map((screen) => screen.path),
     ...surfaceImpacts.journeys.flatMap((journey) => SURFACE_CONTRACT.journey_sources?.[journey.id] ?? []),
@@ -131,6 +143,8 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     manifest_sha256: manifestHash,
     surface_contract_sha256: contractHash,
     consumer_map_sha256: consumerMapHash,
+    engine_sha256: engineHash,
+    engine_files: engineFiles,
     source_files: sourceFiles,
   };
   return {
