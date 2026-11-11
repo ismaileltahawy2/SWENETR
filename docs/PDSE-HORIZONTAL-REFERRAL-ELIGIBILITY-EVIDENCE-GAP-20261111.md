@@ -173,3 +173,11 @@ The v2 sequential A-to-B-to-C SQLite fixture now marks its horizontal rewards as
 Commit: `3f2874cf037f56704b592647105bd1362e52404c`.
 
 **Verification:** CircleCI `ci/circleci: verify` reported success for this commit. No local test run is claimed. This is SQLite migration-trigger coverage for qualifying reward insertion; it is not the required two-allocation contention test. The classification remains: **bounded retry logic present; real cross-allocation contention behavior unproven**.
+
+## Cross-allocation cap-scope regression guard — 2026-11-11
+
+The migration-family test now extracts the entitlement-cap trigger body and asserts that its count predicate is scoped by beneficiary merchant, canonical product, and restock epoch, while explicitly rejecting an allocation-scoped count predicate. This protects the key cross-allocation invariant against a future regression that would incorrectly reset the three-slot cap for each order/allocation.
+
+Commit: 81d017ca7ac9277b51c0fad25b7248da6249be31.
+
+**Verification:** CircleCI ci/circleci: verify reported success. This is a static migration-contract regression guard, not a substitute for the still-required runtime two-allocation race test. The status remains: **bounded retry logic present; real cross-allocation contention behavior unproven**.
