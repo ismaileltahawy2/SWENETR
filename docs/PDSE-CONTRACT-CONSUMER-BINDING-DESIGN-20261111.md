@@ -23,7 +23,14 @@ This is a scope defect, not merely a status-label defect. Contract readiness mus
 
 ## 3. Proposed source of truth
 
-Introduce a versioned registry, tentatively `schemas/pdse-contract-consumer-map.json`, with a stable schema version and explicit requirement entries. Illustrative shape:
+Introduce a versioned registry, tentatively `schemas/pdse-contract-consumer-map.json`. It must enumerate all 15 source-defined workstream IDs: `GOV`, `ARC`, `FIN`, `DB`, `BE`, `API`, `DSN`, `UX`, `UI`, `SEC`, `EXT`, `QA`, `DOC`, `REL`, and `INT`.
+
+Each consumer entry must carry a review state:
+- `unreviewed`: no dependency conclusion is available; never treat this as an empty/no-prerequisite mapping.
+- `reviewed_none`: an authorized review explicitly confirmed that no contract prerequisite applies.
+- `reviewed_requirements`: an authorized review recorded one or more exact contract IDs and accepted versions.
+
+Illustrative shape only:
 
 ```json
 {
@@ -32,39 +39,21 @@ Introduce a versioned registry, tentatively `schemas/pdse-contract-consumer-map.
   "consumers": [
     {
       "consumer_id": "DB",
-      "required_contracts": [
-        { "contract_id": "ORDER-PERSISTENCE-CONTRACT", "accepted_versions": ["1.0.0"] }
-      ]
+      "review_state": "unreviewed",
+      "required_contracts": []
     },
     {
-      "consumer_id": "BE",
-      "required_contracts": [
-        { "contract_id": "ORDER-PERSISTENCE-CONTRACT", "accepted_versions": ["1.0.0"] },
-        { "contract_id": "ORDER-API-CONTRACT", "accepted_versions": ["1.0.0"] }
-      ]
-    },
-    {
-      "consumer_id": "UI",
-      "required_contracts": [
-        { "contract_id": "ORDER-API-CONTRACT", "accepted_versions": ["1.0.0"] },
-        { "contract_id": "PDSE-UI-SURFACE-CONTRACT", "accepted_versions": ["1.1.0"] }
-      ]
-    },
-    {
-      "consumer_id": "UX",
-      "required_contracts": [
-        { "contract_id": "PDSE-UI-SURFACE-CONTRACT", "accepted_versions": ["1.1.0"] }
-      ]
-    },
-    { "consumer_id": "DOC", "required_contracts": [] }
+      "consumer_id": "DOC",
+      "review_state": "unreviewed",
+      "required_contracts": []
+    }
   ]
 }
 ```
 
-The entries above are illustrative only. They are not asserted as the project's approved contract inventory. The actual IDs, versions, and consumer sets must be derived from repository contracts and reviewed before activation.
+The empty arrays above are placeholders under `unreviewed`, not a statement that DB or DOC has no prerequisites. The exact contract inventory and consumer mappings have not yet been established. Existing fixture IDs such as `ORDER-API` and `UI-API` do not prove a complete production contract catalogue. The separate UI surface contract is confirmed as an existing analyzer input, but its final consumer set must be reviewed before replacing the special-case gate.
 
-The registry is consumer-oriented and must enumerate every supported workstream exactly once, including consumers with an intentionally empty `required_contracts` array. An absent consumer entry is a registry configuration error; an empty array is an explicit declaration that no contract prerequisite applies. Manifest contract records continue to provide the state/version evidence for the current change. The UI surface contract should be represented through the same registry path instead of a separate hard-coded gate once parity tests are in place.
-
+The registry is the only source of required-consumer relationships. Manifest contract records continue to provide current state/version evidence.
 ## 4. Evaluation algorithm
 
 For each impacted workstream:
@@ -73,7 +62,7 @@ For each impacted workstream:
 2. For every resolved entry, find the matching manifest contract by exact `contract_id`.
 3. Require exactly one matching record, a state of `frozen`, and a version in `accepted_versions`.
 4. If the contract is absent, duplicated, non-frozen, or version-incompatible, mark only that consumer as `blocked_until_contract_freeze` and emit a structured diagnostic containing the contract ID, expected versions, observed state/version, and consumer ID.
-5. An explicit consumer entry with an empty `required_contracts` array has no contract prerequisite. A missing consumer entry is a configuration error and is blocked locally.
+5. A consumer with `review_state: reviewed_none` and an empty `required_contracts` array has no contract prerequisite. An `unreviewed` consumer remains unresolved and must not be treated as clear. A missing or duplicated consumer entry is a configuration error and is blocked locally.
 6. Aggregate gate status is derived from the per-consumer results. It is diagnostic only and must never be used to re-block unrelated consumers.
 
 The required contract set is read only from the exact consumer entry in the registry, never inferred from the contracts supplied in the manifest. This is the key safeguard against a frozen unrelated contract falsely satisfying a missing prerequisite.
@@ -116,8 +105,8 @@ S0-004 and S0-005 remain legacy characterization tests. Their current broad-bloc
 
 ## 8. Migration and rollout
 
-1. Inventory existing contract IDs and versions from checked-in schemas, manifests, API definitions, and tests.
-2. Build the registry from evidence; label inferred mappings as proposed until reviewed.
+1. Complete the repository-wide contract ID/version inventory from checked-in schemas, manifests, API definitions, and tests.
+2. Populate all 15 consumer entries as `unreviewed`; promote an entry only when exact evidence and authorized review support the mapping.
 3. Add schema validation and positive/negative fixtures for the registry.
 4. Implement a pure resolver that returns per-consumer contract results without changing scheduling.
 5. Add resolver unit tests for every row in the regression matrix.
