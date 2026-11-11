@@ -1,6 +1,6 @@
 # PDSE S0 Source Reconciliation and Test-Implementation Blueprint
 **Date:** 2026-11-11  
-**Status:** Source-reconciled design artifact; test code not yet implemented or executed  
+**Status:** Source-reconciled design artifact; 11 characterization tests and four fixtures are now present; execution remains unverified  
 **PR:** #74 — `docs/parallel-development-engine-20261110`
 
 ## 1. Exact source baseline
@@ -58,15 +58,15 @@ Therefore S0 must not blindly duplicate those assertions. Its incremental value 
 S0-004 and S0-005 are essential regression sentinels for the known false-positive/false-negative scope defect. Their expected outputs must not be copied into V2 expected outputs.
 
 ## 5. Proposed implementation location and shape
-Recommended new test file: `tests/pdse-s0-legacy-baseline.test.ts`.
+Implemented test file: `tests/pdse-s0-legacy-baseline.test.ts` (11 top-level test declarations).
 
 Recommended fixtures:
-- `tests/fixtures/pdse-s0/legacy-base-manifest.json`
+- `tests/fixtures/pdse-s0/legacy-no-contracts.json`
 - `tests/fixtures/pdse-s0/legacy-unrelated-draft-contract.json`
 - `tests/fixtures/pdse-s0/legacy-unrelated-frozen-contract.json`
 - `tests/fixtures/pdse-s0/legacy-ui-surface-unresolved.json`
 
-The test should import `buildImpactPlan` and `validateChangeManifest`, build a minimal stable manifest per fixture, and assert only the documented legacy signature. Avoid snapshots of the entire report because evidence hashes depend on referenced source contents and can create noisy, unrelated churn.
+The implemented test imports `buildImpactPlan`, loads the four checked-in fixtures, and asserts the documented legacy signature plus deterministic evidence/source mapping, missing mapping diagnostics, security surface mapping, and fingerprint sensitivity. The fixture set is `legacy-no-contracts.json`, `legacy-unrelated-draft-contract.json`, `legacy-unrelated-frozen-contract.json`, and `legacy-ui-surface-unresolved.json`. Avoid snapshots of the entire report because evidence hashes depend on referenced source contents and can create noisy, unrelated churn.
 
 A normalization helper may select:
 - `contract_gate.status`;
@@ -79,12 +79,12 @@ A normalization helper may select:
 Do not normalize away diagnostic order, gate status, blocked IDs, or authorization flags.
 
 ## 6. Implementation safety gates
-Before writing these tests:
-1. Re-fetch the same source files and confirm the PR head has not moved.
+For any further S0 changes:
+1. Re-fetch the target-branch source and confirm the current branch head before writing.
 2. Inspect the complete analyzer return shape and fixture validation requirements.
 3. Verify the proposed fixture domains produce no unrelated UI surface path dependencies unless the case specifically tests UI.
 4. Confirm no fixture implies owner approval beyond its test-only synthetic context.
-5. Add tests only; do not modify analyzer, schema, surface contract, or real change manifests in S0.
+5. Add only demonstrably uncovered characterization tests; do not modify analyzer, schema, surface contract, or real change manifests under the legacy S0 baseline.
 6. Run the focused Bun test file, then the repository test command if runtime access is available.
 7. Report exact commit and exact-head CI status. If no local runtime is available, state that tests are unexecuted.
 
@@ -92,10 +92,10 @@ Before writing these tests:
 | Deliverable | Status |
 |---|---|
 | S0 specification | Documented |
-| Source re-fetch and blob identity | Completed for this blueprint |
-| Existing test inventory | Reconciled: 35 top-level tests |
-| Incremental S0 assertions | Designed, not implemented |
-| Fixture files | Not created |
+| Source re-fetch and blob identity | Confirmed again on the target branch; blob SHAs recorded in the implementation reconciliation note |
+| Existing test inventory | Reconciled: 35 top-level tests in the main analyzer suite; 11 additional top-level S0 characterization tests |
+| Incremental S0 assertions | Implemented: 11 test declarations in `tests/pdse-s0-legacy-baseline.test.ts` |
+| Fixture files | Present: four fixtures under `tests/fixtures/pdse-s0/` |
 | Local tests | Not run |
 | Analyzer/schema/runtime changes | None |
 | V2 consumer-binding approval | Still required |
