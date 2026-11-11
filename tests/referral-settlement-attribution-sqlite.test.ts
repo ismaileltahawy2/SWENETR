@@ -378,6 +378,17 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       ).run(id, ownerId, id, stock);
     }
 
+    // The database entitlement trigger independently verifies three real
+    // fulfilled sales for every source merchant, including an intermediate hop.
+    for (let index = 1; index <= 3; index += 1) {
+      insertOrder(db, {
+        id: `merchant-b-sale-${index}`,
+        productId: "receiver-product-b",
+        merchantId: "merchant-b",
+      });
+      fulfillOrder(db, `merchant-b-sale-${index}`);
+    }
+
     db.query(`
       INSERT INTO stockout_route_chains
         (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
@@ -597,7 +608,10 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
         `reclass-key-${reward.id}`,
       );
     }
-    const eligibilitySnapshot = JSON.stringify(snapshot);
+    const eligibilitySnapshot = JSON.stringify({
+      ...snapshot,
+      horizontalEntitlementRequired: true,
+    });
     expect(() => insertReward.run(
       "reward-a", "allocation-a-b-c", "order-a-b-c", "merchant-a",
       "merchant-c", 7, "EGP", "commission-split-v2-50-20-20-10", eligibilitySnapshot,
@@ -618,6 +632,25 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b-c' AND beneficiary_merchant_id='merchant-c'",
     ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      `SELECT beneficiary_merchant_id,canonical_product_id,restock_epoch,source_product_id
+       FROM stockout_horizontal_entitlements
+       WHERE allocation_id='allocation-a-b-c'
+       ORDER BY beneficiary_merchant_id`,
+    ).all()).toEqual([
+      {
+        beneficiary_merchant_id: "merchant-a",
+        canonical_product_id: "canonical-1",
+        restock_epoch: 0,
+        source_product_id: "origin-product",
+      },
+      {
+        beneficiary_merchant_id: "merchant-b",
+        canonical_product_id: "canonical-1",
+        restock_epoch: 0,
+        source_product_id: "receiver-product-b",
+      },
+    ]);
 
     const insertRouteRole = db.query(
       `INSERT INTO transaction_referral_reward_route_participants
