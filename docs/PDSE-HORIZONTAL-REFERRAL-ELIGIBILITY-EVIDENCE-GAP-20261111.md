@@ -314,3 +314,15 @@ Added a database-trigger regression for two independently prepared replenishment
 - Test commit: `4e8165cf1bea872612053c0d02027a88a0ddf01c`.
 - This is deterministic sequential stale-snapshot admission coverage in SQLite. It validates the database guard that serializes the conflicting state transition, but does not establish simultaneous Cloudflare D1 request scheduling or lock behavior.
 - No production database or financial records were changed.
+
+
+## Duplicate cancellation and last-unit reservation guards — 2026-11-11
+
+Added two additional SQLite regressions around the order stock state machine:
+
+1. Duplicate cancellation: the first pending-to-cancelled transition restores the reserved quantity; a repeated cancellation sees zero eligible state transitions and restores nothing. The stock returns to its original amount and the restock epoch ledger remains unchanged.
+2. Last-unit reservation: two sequential reservation attempts contend for one remaining unit. The conditional stock decrement admits one order only; the second attempt creates no order and stock never becomes negative.
+
+- Test commit: `716807f1e412aac2a885a51ae0cdef5545f8c7d8`.
+- These tests exercise the conditional SQL/state-transition behavior deterministically in SQLite; they are not a simultaneous D1 worker test. CI was pending at documentation time.
+- No production database or financial records were changed.
