@@ -101,3 +101,49 @@ Existing 0151, 0065, 0083 and 0164 guards should remain in force. The new trigge
 ## CI observation after commit
 
 The exact documentation commit `0eee26d7b1edac77228b1a32ba1f135458caa8fb` reports `ci/circleci: verify = failure` in the GitHub combined commit status. The available status response does not include the failing step or log output, so the failure cause is unknown and is not attributed to this documentation change. No passing CI result is claimed.
+
+
+## 2026-11-11 fixture-refactor execution update
+
+The first current-policy fixture refactor batch has now been committed. These are test-fixture changes only; no production financial records, balances, rates, or migration history were rewritten.
+
+### Current-policy fixture files updated
+
+1. `tests/referral-settlement-writer-sqlite.test.ts`
+   - Commit: `dd1d5f3fcf924f0820861b0f197e5a7631cb5fa4`.
+   - The settlement order/product fixture now uses gross 40,000 and fee 1,000, so the fee is exactly 250bp. The split remains project 500 / referral 400 / Association 100, with tree and transaction components 200 each; explicit rate and split versions are supplied. This deliberately preserves downstream reserve/reward assertions while making the fixture arithmetic current-policy correct.
+   - Exact-commit CircleCI status: success.
+
+2. `tests/commission-reserve-terminal-states.test.ts`
+   - Commits: `312f466989252581021b5db039bcc65140774014` and `4c3f345929002bb33e7823a5e9f5dc89170a3055`.
+   - The baseline allocation now uses gross 400 / fee 10, with 250bp, v2 split metadata, and tree/transaction subcomponents.
+   - The separate Association eligibility fixture and its three qualifying fulfilled sales now explicitly carry the v2 split, component values, 250bp rate and rate version.
+   - Commit `312f466...` CircleCI status: success. Latest follow-up commit `4c3f345...`: CI pending at last check.
+
+3. `tests/referral-reserve-reclassification-migration.test.ts`
+   - Commit: `bd2fe81931dc491f34c13e68a592956d0c482755`.
+   - Four current v2 allocation fixtures were moved from gross 100,000 / fee 1,000 to gross 40,000 / fee 1,000, preserving the reserve/reward amounts while making the fee 250bp. They now include explicit rate metadata.
+   - The intentional `legacy-v1` allocation fixture was left unchanged.
+   - Exact-commit CircleCI status: success.
+
+4. `tests/association-tahawy-pool-guard.test.ts`
+   - Commit: `3fb19bcc99efae17808c9f061ed8e612d78e17ca`.
+   - The main sale and qualifying completed-sale fixtures now use gross 4,000 / fee 100, with project 50 / referral 40 / Association 10, tree 20 / transaction 20, and explicit v2/rate metadata.
+   - Exact-commit CircleCI status: success.
+
+5. `tests/stockout-referral-routes-migration.test.ts`
+   - Commits: `f5bbc41f38709c4474416a4368a8df0dfc2bd736`, `707f712259acd6bd1377a31a09b2670b303b03b2`, and `a567cefccea4fb5cf59dc436708ba707aae8c4ee`.
+   - Seven route-evidence/reserve/terminal/snapshot fixtures that had v2 labels but 1% amounts were changed to gross 4,000 / fee 100 with explicit v2 split components and 250bp metadata. Their order price snapshots were aligned to gross 4,000.
+   - Two existing current 250bp helper fixtures now also declare the v2 split and tree/transaction components.
+   - The small legacy `allocation-intent-replace` fixture remains unchanged as route-history/no-replace test evidence.
+   - Latest exact-commit CircleCI status for `a567cefc...`: success.
+
+### Updated execution status
+
+- Current-policy fixture refactor: **partially implemented** across the five files above.
+- Historical compatibility rows: preserved where explicitly identified; full pre-0171 isolation is still outstanding.
+- Remaining files requiring focused review/refactor include `tests/commission-basis-invariants.test.ts`, `tests/transaction-referral-target-migration.test.ts`, and `tests/referral-settlement-attribution-sqlite.test.ts`, plus a final repository-wide direct-writer/seed scan.
+- Strict migration `0171_commission_allocation_current_policy_admission.sql`: **not implemented**.
+- Local Bun and real Worker/D1 integration tests: **not run**.
+- Exact CI state is commit-specific; the latest observed statuses above are recorded per commit and must not be generalized to untested or later commits.
+- No production financial data or balances were changed.
