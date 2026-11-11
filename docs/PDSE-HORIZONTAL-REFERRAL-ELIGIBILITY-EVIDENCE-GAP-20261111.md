@@ -25,7 +25,7 @@ This is a settlement evidence gap, not proof that the ordinary API route-creatio
 
 The current chain schema caps a route chain at three sequential hops and prevents a receiving merchant from recurring within the same chain. That is not, by itself, proof of the owner's separate rule that each merchant may earn at most three horizontal entitlements for the exact product before restock, with eligibility resuming after restock.
 
-Before implementing that counter, the durable definition of a restock epoch must be explicit: a trusted inventory transition from zero to positive stock for the exact source product, with immutable event identity and timestamp. The entitlement ledger/counter must be scoped to merchant + canonical product identity + restock epoch, must count only committed qualifying entitlements, and must be concurrency-safe. It must not be inferred from route attempt number or current stock alone. Existing chain-level three-hop limit remains a separate rule.
+Before implementing that counter, the durable definition of a restock epoch must be explicit: a trusted inventory transition from zero to positive stock for the exact source product, with immutable event identity and timestamp. The entitlement ledger/counter must be scoped to merchant + canonical product identity + restock epoch, must count only committed qualifying entitlements, and must be concurrency-safe. It must not be inferred from route attempt number or current stock alone. Existing chain-level three-hop limit remains a separate rule. The existing route status `restock_notified` is a notification-completion state (both merchants have been notified); it is not evidence that inventory was replenished. Do not use that status as a restock reset event.
 
 ## Safety boundary
 
