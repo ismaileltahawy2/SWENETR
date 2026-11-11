@@ -23,6 +23,9 @@ function createDatabase() {
   db.query(`INSERT INTO products
     (id,owner_id,title,price_minor,stock,status,canonical_product_id)
     VALUES ('product-a','merchant-a','Product A',100,0,'active','canonical-a')`).run();
+  db.query(`INSERT INTO products
+    (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+    VALUES ('product-b','merchant-a','Product B',100,0,'active','canonical-a')`).run();
   return db;
 }
 
@@ -68,6 +71,24 @@ test("a later zero-to-positive transition increments the restock epoch", () => {
     expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:4});
     expect(db.query("SELECT COUNT(DISTINCT restock_epoch) AS count FROM product_inventory_restock_events WHERE product_id='product-a'").get())
       .toEqual({count:2});
+  } finally { db.close(); }
+});
+
+
+test("restock epoch is shared across a merchant's duplicate listings of the same canonical product", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-a-1",key:"restock-a-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
+    db.query(`
+      INSERT INTO product_inventory_restock_events
+        (id,product_id,merchant_id,actor_user_id,canonical_product_id,
+         previous_stock,quantity_added,resulting_stock,event_kind,restock_epoch,idempotency_key)
+      VALUES ('event-b-1','product-b','merchant-a','merchant-a','canonical-a',
+              0,4,4,'restock_epoch_started',2,'restock-b-1')
+    `).run();
+    expect(db.query("SELECT stock FROM products WHERE id='product-b'").get()).toEqual({stock:4});
+    expect(db.query("SELECT MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
+      .toEqual({epoch:2});
   } finally { db.close(); }
 });
 
