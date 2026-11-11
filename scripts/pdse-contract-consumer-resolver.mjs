@@ -1,6 +1,7 @@
 const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirements"]);
+import { isSemanticVersion } from "./pdse-semver.mjs";
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
 
 function isReviewTimestamp(value) {
   const match = typeof value === "string"
@@ -54,7 +55,7 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
     });
   }
   if (registry.registry_id !== "PDSE-CONTRACT-CONSUMER-MAP" ||
-      typeof registry.version !== "string" || !SEMVER.test(registry.version) ||
+      typeof registry.version !== "string" || !isSemanticVersion(registry.version) ||
       !["inventory_pending", "reviewed"].includes(registry.status)) {
     return result("configuration_error", {
       consumer_id: consumerId,
@@ -116,7 +117,7 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
       errors: ["Required contract IDs must be non-empty and unique for this consumer"],
     });
   }
-  if (requirements.some((item) => typeof item.version !== "string" || !SEMVER.test(item.version))) {
+  if (requirements.some((item) => typeof item.version !== "string" || !isSemanticVersion(item.version))) {
     return result("configuration_error", {
       consumer_id: consumerId,
       errors: ["Every required contract must declare a semantic version"],
@@ -180,7 +181,7 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
   const malformedObserved = requirements.flatMap((required) => {
     const actual = observedForRequired.find((item) => item.contract_id === required.contract_id);
     if (!actual) return [];
-    if (typeof actual.version !== "string" || !SEMVER.test(actual.version) ||
+    if (typeof actual.version !== "string" || !isSemanticVersion(actual.version) ||
         !CONTRACT_STATES.has(actual.state)) {
       return [required.contract_id];
     }
