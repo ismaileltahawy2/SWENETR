@@ -557,6 +557,25 @@ describe("PDSE read-only impact analyzer", () => {
       .toBe("blocked_until_contract_freeze");
     expect(scheduledWorkstreams.find((workstream) => workstream.id === "UX").execution_status)
       .toBe("planning_only");
+
+    const reviewBatches = plan.surface_impacts.review_batches;
+    const batchedTaskIds = reviewBatches.flatMap((batch) => batch.tasks.map((task) => task.task_id));
+    expect([...batchedTaskIds].sort()).toEqual(
+      plan.surface_impacts.review_tasks.map((task) => task.task_id).sort(),
+    );
+    expect(reviewBatches.every((batch) =>
+      batch.tasks.every((task) => batch.workstreams.includes(task.workstream)) &&
+      batch.implementation_authorized === false &&
+      batch.mode === "review-only"
+    )).toBe(true);
+    const uxReviewBatch = reviewBatches.find((batch) =>
+      batch.tasks.some((task) => task.task_type === "journey_review")
+    );
+    const uiReviewBatch = reviewBatches.find((batch) =>
+      batch.tasks.some((task) => task.task_type === "screen_review")
+    );
+    expect(uxReviewBatch.batch).toBeLessThan(uiReviewBatch.batch);
+
     expect(plan.consumer_contract_diagnostics.consumers.map((item) => item.consumer_id))
       .toEqual(expect.arrayContaining(["ARC", "FIN", "UI", "UX"]));
     expect(plan.consumer_contract_diagnostics.consumers.every((item) =>
