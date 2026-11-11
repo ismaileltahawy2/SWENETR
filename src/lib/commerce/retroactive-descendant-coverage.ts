@@ -92,21 +92,38 @@ function assertCount(value: number, label: string): void {
   }
 }
 
+function assertString(value: unknown, label: string, allowEmpty = false): asserts value is string {
+  if (typeof value !== "string" || (!allowEmpty && value.trim().length === 0)) {
+    throw new DescendantCoverageError(`${label}_invalid`);
+  }
+}
+
+function assertReasonCodes(value: unknown, label: string): asserts value is readonly string[] {
+  if (!Array.isArray(value) || value.some((reason) => typeof reason !== "string" || !reason.trim())) {
+    throw new DescendantCoverageError(`${label}_invalid`);
+  }
+}
+
 function validateQueriedFamily(
   family: Extract<DescendantFamilyCoverage, { status: "queried" }>,
   snapshotId: string,
   allocationIds: ReadonlySet<string>,
 ): string[] {
+  assertString(family.snapshotId, "descendant_snapshot_id");
   if (family.snapshotId !== snapshotId) {
     throw new DescendantCoverageError("descendant_snapshot_mismatch");
   }
-  if (!family.complete) throw new DescendantCoverageError("descendant_family_scan_incomplete");
+  if (family.complete !== true) throw new DescendantCoverageError("descendant_family_scan_incomplete");
   assertCount(family.expectedRowCount, "descendant_expected_count");
   assertCount(family.scannedRowCount, "descendant_scanned_count");
   assertCount(family.pageCount, "descendant_page_count");
-  if (family.pageCount < 1 || family.pageCount !== family.pages.length) {
+  assertReasonCodes(family.unresolvedReasonCodes, "descendant_unresolved_reason_codes");
+  assertReasonCodes(family.mismatchReasonCodes, "descendant_mismatch_reason_codes");
+  if (!Array.isArray(family.pages) || family.pageCount < 1 || family.pageCount !== family.pages.length) {
     throw new DescendantCoverageError("descendant_page_count_mismatch");
   }
+  assertString(family.firstCursor, "descendant_first_cursor", true);
+  assertString(family.lastCursor, "descendant_last_cursor", true);
 
   const identities = new Set<string>();
   const cursors = new Set<string>();
@@ -114,7 +131,10 @@ function validateQueriedFamily(
   let scanned = 0;
   for (let index = 0; index < family.pages.length; index += 1) {
     const page = family.pages[index];
-    if (page.pageNumber !== index || page.cursorBefore !== previousCursor) {
+    if (!page || !Number.isSafeInteger(page.pageNumber) || page.pageNumber !== index ||
+        !(page.cursorBefore === null || typeof page.cursorBefore === "string") ||
+        !(page.cursorAfter === null || typeof page.cursorAfter === "string") ||
+        !Array.isArray(page.rows) || page.cursorBefore !== previousCursor) {
       throw new DescendantCoverageError("descendant_page_sequence_or_cursor_gap");
     }
     if (page.rows.length === 0 && (family.pages.length !== 1 || family.expectedRowCount !== 0)) {
@@ -122,9 +142,12 @@ function validateQueriedFamily(
     }
     let pageCursor = page.cursorBefore;
     for (const row of page.rows) {
-      if (!row.id.trim() || !row.allocationId.trim() || !row.cursor.trim()) {
+      if (!row || typeof row !== "object") {
         throw new DescendantCoverageError("descendant_row_identity_missing");
       }
+      assertString(row.id, "descendant_row_id");
+      assertString(row.allocationId, "descendant_row_allocation_id");
+      assertString(row.cursor, "descendant_row_cursor");
       if (!allocationIds.has(row.allocationId)) {
         throw new DescendantCoverageError("descendant_orphan_or_out_of_scope_allocation");
       }
@@ -168,8 +191,12 @@ export function validateRetroactiveDescendantCoverage(input: {
   families: readonly DescendantFamilyCoverage[];
 }): DescendantCoverageReport {
   if (!input.snapshotId.trim()) throw new DescendantCoverageError("descendant_snapshot_identity_missing");
+  if (!Array.isArray(input.allocationIds) || !Array.isArray(input.families)) {
+    throw new DescendantCoverageError("descendant_coverage_input_invalid");
+  }
+  input.allocationIds.forEach((id) => assertString(id, "root_allocation_id"));
   const allocationIds = new Set(input.allocationIds);
-  if (allocationIds.size !== input.allocationIds.length || input.allocationIds.some((id) => !id.trim())) {
+  if (allocationIds.size !== input.allocationIds.length) {
     throw new DescendantCoverageError("root_allocation_identity_invalid_or_duplicate");
   }
   const expected = new Set<string>(RETROACTIVE_DESCENDANT_FAMILIES);
