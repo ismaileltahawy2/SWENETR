@@ -299,7 +299,6 @@ export function validateChangeManifest(manifest) {
         if (typeof contract.version === "string" && !SEMVER.test(contract.version)) {
           errors.push(`${path}.version must be a semantic version in MAJOR.MINOR.PATCH form without leading zeroes`);
         }
-        }
         if (!CONTRACT_STATES.has(contract.state)) errors.push(`${path}.state is unsupported`);
       });
     }
