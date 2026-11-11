@@ -48,6 +48,9 @@ export type ReferralSettlementAttributionSnapshot = {
       allocationId: string;
       originalMerchantId: string;
       receivingMerchantId: string;
+      sourceProductId: string;
+      canonicalProductId: string;
+      sourceRestockEpoch: number;
       attemptNo: number;
     }>;
   };
@@ -157,7 +160,12 @@ export function buildReferralSettlementAttributionSnapshot(
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
       receivingMerchantId: participant.receivingMerchantId,
+      sourceProductId: participant.sourceProductId,
+      canonicalProductId: participant.canonicalProductId,
     })) assertIdentity(value, `transactionReferral.routeParticipants.${key}`);
+    if (!Number.isSafeInteger(participant.sourceRestockEpoch) || participant.sourceRestockEpoch < 0) {
+      throw new RangeError("route participant sourceRestockEpoch must be a non-negative safe integer");
+    }
     if (!Number.isSafeInteger(participant.sequenceNo) || participant.sequenceNo < 1 || participant.sequenceNo > 3
       || participant.hopId !== participant.routeId) {
       throw new RangeError("route participant sequence and hop compatibility fields must agree");
@@ -183,6 +191,9 @@ export function buildReferralSettlementAttributionSnapshot(
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
       receivingMerchantId: participant.receivingMerchantId,
+      sourceProductId: participant.sourceProductId,
+      canonicalProductId: participant.canonicalProductId,
+      sourceRestockEpoch: participant.sourceRestockEpoch,
       attemptNo: participant.attemptNo,
     };
   });
@@ -201,7 +212,7 @@ export function buildReferralSettlementAttributionSnapshot(
   // The horizontal pool rewards only merchants that referred the sale onward.
   // The final receiving/executing merchant remains in the route and ancestry evidence,
   // but is excluded from the beneficiary cohort unless it sourced an earlier hop.
-  const beneficiaryMerchantIds = [...new Set(routeParticipants.map((participant) => participant.originalMerchantId))].sort();
+  const sourceMerchantIds = [...new Set(routeParticipants.map((participant) => participant.originalMerchantId))].sort();
   const eligibleMerchantIds = copyDistinctIdentities(
     attribution.eligibleMerchantIds,
     "transactionReferral.beneficiaryMerchantIds",
@@ -220,9 +231,10 @@ export function buildReferralSettlementAttributionSnapshot(
     && !routeMerchantIds.includes(attribution.sellerMerchantId)) {
     throw new RangeError("fulfilled seller must appear in the verified route merchant cohort");
   }
-  if (JSON.stringify(eligibleMerchantIds) !== JSON.stringify(beneficiaryMerchantIds)) {
-    throw new RangeError("transaction-referral beneficiaries must equal distinct source merchants in verified route evidence, excluding the terminal executor");
+  if (eligibleMerchantIds.some((merchantId) => !sourceMerchantIds.includes(merchantId))) {
+    throw new RangeError("transaction-referral beneficiaries must be a subset of verified source merchants, excluding the terminal executor");
   }
+  const beneficiaryMerchantIds = eligibleMerchantIds;
   if (attribution.hasTransactionAttribution !== (beneficiaryMerchantIds.length > 0)) {
     throw new RangeError("transaction-attribution flag must match the verified route beneficiary snapshot");
   }
