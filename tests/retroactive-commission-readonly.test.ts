@@ -218,3 +218,48 @@ test("invalid allocation timestamps cannot enter the stable cursor proof", () =>
   expect(() => report([row({ allocationCreatedAt: "not-a-date" })]))
     .toThrow(/allocation_timestamp_invalid/);
 });
+
+
+test("unknown currency provenance remains unverifiable when descendant evidence is also incomplete", () => {
+  const result = report([row({
+    currencyProvenance: { status: "legacy_unknown", reasonCode: "currency_release_unknown" },
+    evidence: {
+      complete: false,
+      unresolvedReasonCodes: ["destination_rows_not_fully_scanned"],
+      mismatchReasonCodes: [],
+    },
+  })]);
+  expect(result.counts.unverifiable).toBe(1);
+  expect(result.population[0].reasonCodes).toContain("destination_rows_not_fully_scanned");
+});
+
+test("a proven conservation mismatch takes precedence over unknown provenance", () => {
+  const result = report([row({
+    currencyProvenance: { status: "legacy_unknown", reasonCode: "currency_release_unknown" },
+    evidence: {
+      complete: true,
+      unresolvedReasonCodes: [],
+      mismatchReasonCodes: ["source_destination_amount_mismatch"],
+    },
+  })]);
+  expect(result.counts.mismatch).toBe(1);
+  expect(result.population[0].reasonCodes).toContain("currency_release_unknown");
+});
+
+test("an incomplete scan proof never returns a partial report as complete", () => {
+  const item = row();
+  const cursor = `${item.allocationCreatedAt}\\u0000${item.allocationId}`;
+  expect(() => analyzeRetroactiveCommissionPopulation({
+    pages: [{ pageNumber: 0, cursorBefore: null, cursorAfter: cursor, rows: [item] }],
+    proof: {
+      snapshotId: "snapshot",
+      snapshotAt: "2026-01-01T00:01:00.000Z",
+      complete: false,
+      expectedRowCount: 1,
+      scannedRowCount: 1,
+      pageCount: 1,
+      firstCursor: cursor,
+      lastCursor: cursor,
+    },
+  })).toThrow(/scan_not_complete/);
+});
