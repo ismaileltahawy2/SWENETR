@@ -69,7 +69,13 @@ The allocation writer stores the referral aggregate as the sum of tree and trans
 - `migrations/0122_association_requires_three_fulfilled_sales.sql` independently enforces the three fulfilled sales of the exact canonical product for both minor-unit and TAHAWY reward ledgers.
 - `tests/association-tahawy-pool-guard.test.ts` covers three-sale eligibility, exact pool caps, decimal arithmetic, remainder handling, paired reversal controls, and no-replace evidence protection.
 
-## 4. Explicit gap: retroactive 2.5% policy
+## 4. Policy-document reconciliation
+
+The previously approved `docs/commerce/universal-pricing-multi-currency-policy.md` contained stale 1% and 50/40/10 language and an outdated gold-reference FX fallback. It has now been superseded in place with the current 2.5% / 50-20-20-10 policy, the buyer-paid separate-fee rule, the retroactive adjustment requirement, and the USD↔EGP display-only FX boundary. The revised policy explicitly records that retroactive reconciliation and buyer-fee collection are not yet implemented.
+
+The updated policy preserves original order/allocation facts and requires separate compensating entries for any retroactive delta. It does not authorize a financial write or payment collection.
+
+## 5. Explicit gap: retroactive 2.5% policy
 
 | Dimension | Current source behavior | Owner policy requirement | Result |
 |---|---|---|---|
@@ -82,7 +88,7 @@ The allocation writer stores the referral aggregate as the sum of tree and trans
 
 The owner instruction “retroactive” is not equivalent to changing only the rate applied to new orders. Conversely, rewriting historical financial facts in place would destroy the audit trail and conflict with the current immutability model. The source evidence supports treating this as a **blocked policy migration gap**, not as a completed 2.5%-retroactive implementation.
 
-## 5. Required follow-up before any retroactive financial action
+## 6. Required follow-up before any retroactive financial action
 
 1. Enumerate all persisted allocation rows with 100 bp / `commission-rate-v1-100bp`, including status, order status, currency, gross basis snapshot, historical split version, prior reversals, reserves, payouts and ledger destinations.
 2. Distinguish completed/settled, pending/reserved, cancelled, reversed, refunded, disputed and unpaid transactions. Do not assume every historical row is eligible for the same adjustment.
@@ -94,7 +100,7 @@ The owner instruction “retroactive” is not equivalent to changing only the r
 
 Until these steps are completed, the safe implementation state is: new accruals use 2.5%; historical records retain their original 1% snapshots; retroactive adjustment is not implemented and must not be claimed as done.
 
-## 6. Candidate PDSE source relationships — not approved mappings
+## 7. Candidate PDSE source relationships — not approved mappings
 
 | Candidate consumer | Direct evidence in this trace | Mapping status |
 |---|---|---|
@@ -108,7 +114,7 @@ Until these steps are completed, the safe implementation state is: new accruals 
 
 Do not update `schemas/pdse-contract-consumer-map.json` from this table. The registry remains `inventory_pending`; all 15 consumers remain `unreviewed`; the legacy gate remains authoritative; implementation authorization remains false.
 
-## 7. Verification
+## 8. Verification
 
 - Branch HEAD inspected: `bab2790133c1ea82a30987f234d5862e94583ec7`.
 - Source blobs and migration/test paths are recorded above.
