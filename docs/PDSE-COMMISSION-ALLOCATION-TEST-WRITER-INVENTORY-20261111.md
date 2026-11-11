@@ -72,3 +72,20 @@ The status above is the original read-only inventory checkpoint. The following i
 - Strict migration `0171_commission_allocation_current_policy_admission.sql` has not been created.
 - No local Bun or real Worker/D1 test execution is claimed.
 - The audit follow-up document `docs/PDSE-STRICT-COMMISSION-WRITER-AUDIT-FOLLOWUP-20261111.md` is the current consolidated execution record.
+
+
+## Expanded scan delta — 2026-11-11
+
+Additional adjacent test suites were inspected after the initial inventory update:
+
+- `tests/budget-surplus-ledger.test.ts`: converted to 250bp/v2 current-policy allocations; no-replace tests now select and resubmit all required current allocation fields. Commit `2cd34472858a62b647e1ef870676b6b5a21468c2`; exact-commit CI success.
+- `tests/commerce-ledger-sqlite.test.ts`: direct 1% fixtures retained as legacy order/ledger lifecycle evidence; setup excludes future 0171. Commit `0b484995bea44bc6557a2d3473c1fa82b92b2e15`; exact-commit CI success.
+- `tests/order-fulfillment-idempotency.test.ts`: direct 1% fixtures retained as legacy fulfillment/idempotency evidence; setup excludes future 0171. Commit `23fb3e28303eae95075024804c5167b833819d98`; exact-commit CI success.
+- `tests/included-price-commission-basis-migration.test.ts`: current writer helper already uses the current 250bp calculator and explicit v2 metadata; historical row is seeded before the relevant migration boundary.
+- `tests/referral-tree-path-contributions-migration.test.ts` and `tests/tahawy-aggregation-book.test.ts`: inspected allocations already use explicit 250bp/v2 metadata.
+- `tests/migration-historical-backfill.test.ts`: allocations are deliberately seeded before later migration tails; preserve their historical source amounts and versions.
+- `tests/commerce-security.test.ts` contains source assertions, not direct allocation fixture writes; `tests/referral-settlement-attribution.test.ts` contains a read query; `tests/tahawy-claim-source-context.integration.test.ts` uses a purpose-built isolated schema rather than the numbered migration chain.
+
+The scan covered selected financial/order/referral/stockout test families and the recursive repository tree checkpoint. It is not yet a proof that all dynamic SQL, indirect helper writes, non-test scripts, or all repository paths are exhausted. The consolidated audit remains `docs/PDSE-STRICT-COMMISSION-WRITER-AUDIT-FOLLOWUP-20261111.md`.
+
+**Current disposition:** strict 0171 admission migration remains unimplemented; do not mark legacy 1% insertion paths closed.
