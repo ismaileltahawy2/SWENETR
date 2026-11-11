@@ -214,6 +214,21 @@ test("every parent-joined family has an explicit allocation lineage path", () =>
 });
 
 
+test("TAHAWY aggregation source lineage is restricted to the two declared entitlement types", () => {
+  expect(getRetroactiveDescendantFamilyMapping("tahawy_aggregation_entries")).toMatchObject({
+    status: "verified_table",
+    allocationScope: "parent_join_required",
+    discriminator: {
+      column: "source_entitlement_type",
+      oneOf: ["association_reward_tahawy", "referral_tree_reward"],
+    },
+  });
+  const sql = readFileSync(join(import.meta.dir, "../migrations/0072_tahawy_aggregation_book.sql"), "utf8");
+  expect(sql).toContain("'association_reward_tahawy'");
+  expect(sql).toContain("'referral_tree_reward'");
+  expect(sql).toContain("uq_tahawy_aggregation_source_claim");
+});
+
 test("TAHAWY Budget Surplus is a separate allocation-scoped ledger", () => {
   expect(getRetroactiveDescendantFamilyMapping("tahawy_budget_surplus_entries")).toMatchObject({
     status: "verified_table",
