@@ -314,9 +314,14 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   });
   const restockMigration = readFileSync(join(import.meta.dir, "../migrations/0172_product_inventory_restock_events.sql"), "utf8");
   const entitlementMigration = readFileSync(join(import.meta.dir, "../migrations/0174_stockout_horizontal_entitlement_epoch_cap.sql"), "utf8");
+  const exactSalesGuard = readFileSync(join(import.meta.dir, "../migrations/0176_horizontal_entitlement_exact_sales_guard.sql"), "utf8");
+  const beneficiarySubsetGuard = readFileSync(join(import.meta.dir, "../migrations/0177_horizontal_beneficiary_source_subset_guard.sql"), "utf8");
   expect(restockMigration).toContain("CREATE TABLE IF NOT EXISTS product_inventory_restock_events");
   expect(entitlementMigration).toContain("CREATE TABLE IF NOT EXISTS stockout_horizontal_entitlements");
   expect(entitlementMigration).toContain(">= 3");
+  expect(exactSalesGuard).toContain("confirmed_fulfilled_sales<=");
+  expect(exactSalesGuard).toContain("completed.status='fulfilled'");
+  expect(beneficiarySubsetGuard).toContain("unique subset of verified source merchants");
 });
 
 test("horizontal referral route participants retain allocation and exact hop-role identity", () => {
