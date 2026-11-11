@@ -87,7 +87,7 @@ The canonical inventory contains 31 logical family IDs in `src/lib/commerce/retr
 
 1. Review all writer call sites and reference contracts for FX conversions to prove or reject allocation lineage.
 2. Review final DDL/FKs and indexes after the complete migration sequence, including duplicate migration-number files.
-3. Verify production D1 migration ceiling and schema hash.
+3. Verify production D1 migration ceiling and schema hash. The repository has six duplicate numeric migration prefixes (0116, 0117, 0118, 0119, 0122, 0123); use exact filenames and verify every file is applied. See `docs/PDSE-RETROACTIVE-250BP-MIGRATION-PREFIX-COLLISION-REVIEW-20261111.md`.
 4. Prove uniqueness and stable ordering of every cursor tuple against the actual allocation-scoped joins and query plan.
 5. Prove one consistent read snapshot spans root allocations and all descendant queries.
 6. Find an authoritative provider source for capture, refunds, returns, disputes, chargebacks, withdrawals and payouts, or keep that liability family explicitly unverified.
