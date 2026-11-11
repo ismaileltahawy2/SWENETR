@@ -602,6 +602,64 @@ export function buildWorkPackageLayers(workPackages) {
   }));
 }
 
+export function buildReviewOnlyBatches(workstreamBatches, reviewTasks) {
+  if (!Array.isArray(workstreamBatches) || !Array.isArray(reviewTasks)) {
+    return {
+      batches: [],
+      integrity: {
+        status: "configuration_error",
+        missing_task_ids: [],
+        duplicate_task_ids: [],
+        unassigned_task_ids: [],
+        implementation_authorized: false,
+      },
+    };
+  }
+
+  const taskIds = reviewTasks.map((task) => task?.task_id);
+  const duplicateTaskIds = [...new Set(taskIds.filter((id, index) =>
+    typeof id !== "string" || taskIds.indexOf(id) !== index
+  ))].sort();
+  const batches = workstreamBatches.map((batch, index) => ({
+    batch: index + 1,
+    parallel: batch.parallel,
+    workstreams: batch.workstreams.map((workstream) => workstream.id),
+    tasks: reviewTasks.filter((task) =>
+      batch.workstreams.some((workstream) => workstream.id === task?.workstream)
+    ),
+    mode: "review-only",
+    implementation_authorized: false,
+  })).filter((batch) => batch.tasks.length > 0);
+
+  const assignmentCounts = new Map(reviewTasks.map((task) => [task?.task_id, 0]));
+  for (const batch of batches) {
+    for (const task of batch.tasks) {
+      assignmentCounts.set(task.task_id, (assignmentCounts.get(task.task_id) ?? 0) + 1);
+    }
+  }
+  const missingTaskIds = reviewTasks
+    .filter((task) => typeof task?.task_id !== "string" || !task.task_id.trim())
+    .map((task, index) => task?.task_id ?? `<task-index-${index}>`);
+  const unassignedTaskIds = reviewTasks
+    .filter((task) => assignmentCounts.get(task?.task_id) !== 1)
+    .map((task) => task?.task_id ?? "<missing-task-id>")
+    .sort();
+  const status = missingTaskIds.length > 0 || duplicateTaskIds.length > 0 ||
+    unassignedTaskIds.length > 0
+    ? "integrity_error"
+    : "complete";
+  return {
+    batches,
+    integrity: {
+      status,
+      missing_task_ids: missingTaskIds,
+      duplicate_task_ids: duplicateTaskIds,
+      unassigned_task_ids: unassignedTaskIds,
+      implementation_authorized: false,
+    },
+  };
+}
+
 export function buildImpactPlan(manifest) {
   const errors = validateChangeManifest(manifest);
   if (errors.length > 0) throw new Error(`Invalid change manifest:\n- ${errors.join("\n- ")}`);
@@ -637,18 +695,11 @@ export function buildImpactPlan(manifest) {
   }
   if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
   const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
-  // Place review-only UI/UX tasks into the same deterministic dependency layers
-  // as their owning workstreams. This is a plan only; it does not execute tasks.
-  surfaceImpacts.review_batches = batches.map((batch, index) => ({
-    batch: index + 1,
-    parallel: batch.parallel,
-    workstreams: batch.workstreams.map((workstream) => workstream.id),
-    tasks: surfaceImpacts.review_tasks.filter((task) =>
-      batch.workstreams.some((workstream) => workstream.id === task.workstream)
-    ),
-    mode: "review-only",
-    implementation_authorized: false,
-  })).filter((batch) => batch.tasks.length > 0);
+  // Place every review-only task into exactly one deterministic dependency
+  // layer. Missing or multiply assigned tasks are surfaced as integrity errors.
+  const reviewBatchPlan = buildReviewOnlyBatches(batches, surfaceImpacts.review_tasks);
+  surfaceImpacts.review_batches = reviewBatchPlan.batches;
+  surfaceImpacts.review_batch_integrity = reviewBatchPlan.integrity;
 
   // Include cross-cutting UI/UX consumers created by surface and journey review
   // tasks, not only workstreams directly selected by the manifest domains.
