@@ -254,8 +254,9 @@ export function evaluateConsumerGateMigration({
     };
   }
 
+  const registryConsumers = Array.isArray(registry?.consumers) ? registry.consumers : [];
   const unreviewedConsumers = requiredConsumerIds.filter((id) => {
-    const entry = registry?.consumers?.filter((item) => item?.consumer_id === id) ?? [];
+    const entry = registryConsumers.filter((item) => item?.consumer_id === id);
     return entry.length !== 1 || entry[0].review_state === "unreviewed";
   });
   const allResolutions = requiredConsumerIds.map((consumerId) =>
@@ -267,6 +268,16 @@ export function evaluateConsumerGateMigration({
   const configurationErrors = allResolutions
     .filter((item) => item.status === "configuration_error")
     .flatMap((item) => item.errors.map((error) => `${item.consumer_id}: ${error}`));
+  if (!Array.isArray(registry?.consumers)) {
+    configurationErrors.push("Registry consumers must be an array");
+  } else {
+    const unknownConsumers = registryConsumers
+      .filter((entry) => !requiredConsumerIds.includes(entry?.consumer_id))
+      .map((entry) => entry?.consumer_id ?? "<missing consumer_id>");
+    if (registryConsumers.length !== requiredConsumerIds.length || unknownConsumers.length > 0) {
+      configurationErrors.push("Registry consumer inventory must exactly match the required consumer IDs");
+    }
+  }
   const unresolvedConsumers = allResolutions
     .filter((item) => !["clear_for_independent_review", "blocked_prerequisites"].includes(item.status))
     .map((item) => item.consumer_id);
