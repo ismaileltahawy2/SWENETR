@@ -87,6 +87,36 @@ describe("PDSE consumer-scoped contract resolver", () => {
       .toBe("blocked_prerequisites");
   });
 
+
+  test("validates observed evidence even when the consumer has no prerequisites", () => {
+    const result = resolveConsumerContracts({
+      consumerId: "DOC",
+      registry: registry(registryEntry("DOC", "reviewed_none")),
+      observedContracts: null,
+    });
+    expect(result.status).toBe("configuration_error");
+    expect(result.errors.join(" ")).toContain("observedContracts must be an array");
+  });
+
+  test("rejects review evidence attached to an unreviewed consumer", () => {
+    const entry = {
+      consumer_id: "DB",
+      review_state: "unreviewed",
+      required_contracts: [],
+      reviewed_by: "someone",
+    };
+    expect(resolve("DB", [entry]).status).toBe("configuration_error");
+  });
+
+  test("rejects reviewed consumers without auditable review metadata", () => {
+    const entry = {
+      consumer_id: "DB",
+      review_state: "reviewed_none",
+      required_contracts: [],
+    };
+    expect(resolve("DB", [entry]).status).toBe("configuration_error");
+  });
+
   test("a frozen exact-version prerequisite clears only the contract gate", () => {
     const result = resolve("DB", [
       registryEntry("DB", "reviewed_requirements", [requirement()]),
