@@ -268,3 +268,20 @@ The strict new-allocation gate is now implemented as an additive migration.
 - Historical 1% fixtures: **preserved and explicitly pre-admission or seeded before migration tails**, as documented per test suite.
 - Production financial records/balances: **unchanged**.
 - Remaining caution: keep the direct-writer inventory attached to future changes; any newly added allocation writer must use the exact current rate/split contract and be covered by the admission test.
+
+
+## 2026-11-11 final fixture-boundary refinements
+
+The final pre-admission review found and closed three additional boundary cases:
+
+- `tests/referral-reserve-reclassification-migration.test.ts`: the one test that deliberately inserts a historical `legacy-v1` allocation after its normal setup now opts into a database without 0171. Other current-policy tests in that file retain the strict migration. Commit `cd0797ac12126c03b7f56dd3433cecb91c6dba00`.
+- `tests/stockout-referral-routes-migration.test.ts`: the old route-evidence/no-replace fixture was not a historical commission entitlement; it is now a valid 250bp allocation (gross 400 / fee 10) with explicit v2 split/rate metadata. Commit `4bc26ab14948707c84efe4c4e632fc94fb0309eb`; exact-commit CI success.
+- `tests/schema.test.ts`: the broad historical schema suite retains the full migration filename/order inventory but excludes 0171 from its generic 1% fixture setup; the dedicated admission test owns direct 0171 application. Commit `4aeefeb19ffbca1969d338542d6a42b25e036ae8`.
+- `tests/commerce-ledger-sqlite.test.ts` and `tests/order-fulfillment-idempotency.test.ts`: legacy 1% lifecycle fixtures explicitly exclude future/current 0171 admission, with current-policy admission covered separately. Their exact-commit CircleCI checks are green.
+- `tests/budget-surplus-ledger.test.ts`: converted to current 250bp/v2 values and full replacement-field payloads. Commit `2cd34472858a62b647e1ef870676b6b5a21468c2`; exact-commit CI success.
+
+The dedicated admission suite was then strengthened:
+- Commit `c6916159b7ce74089467da177061c3253b94d63e` adds SQL-vs-BigInt half-unit rounding boundary checks at gross minor units 20, 21, 60, and 61.
+- Commit `3dba1155db8605e4d0c8942ae22bf2f2009d5bd2` changes the historical preservation case to seed a 1% allocation before migration 0151, apply migrations 0151–0170 in order, then apply 0171 and assert the original 1% row remains unchanged. Its combined CI status was not yet available at the last read.
+
+The last confirmed green exact-head CI remains `17c8a65c...`; the latest follow-up commits `c691615...` and `3dba115...` require refreshed CI status before claiming the strengthened tests are green.
