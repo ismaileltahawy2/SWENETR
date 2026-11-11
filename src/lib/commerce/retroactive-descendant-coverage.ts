@@ -3,34 +3,11 @@
  * commission read-only scan. This validates coverage metadata only; it does
  * not execute SQL, prove database snapshot isolation, or authorize finance.
  */
-export const RETROACTIVE_DESCENDANT_FAMILIES = [
-  "commission_reserves",
-  "commission_reserve_reclassifications",
-  "referral_settlement_headers",
-  "referral_settlement_audit_events",
-  "referral_tree_rewards",
-  "referral_tree_path_contributions",
-  "transaction_referral_rewards",
-  "transaction_referral_route_participants",
-  "stockout_route_intents",
-  "stockout_route_chains",
-  "stockout_route_hops",
-  "stockout_route_legacy_hop_links",
-  "stockout_order_snapshots",
-  "stockout_order_snapshot_hops",
-  "stockout_fulfillment_evidence",
-  "association_pool_rewards",
-  "association_reserves",
-  "association_surplus_entries",
-  "association_tahawy_rewards",
-  "tahawy_aggregation_entries",
-  "tahawy_component_accruals",
-  "referral_budget_surplus_entries",
-  "fx_conversion_evidence",
-  "external_payment_liability_evidence",
-] as const;
+import { RETROACTIVE_DESCENDANT_FAMILIES, type RetroactiveDescendantFamilyId } from "./retroactive-descendant-family-ids";
+import { RETROACTIVE_DESCENDANT_FAMILY_MAP } from "./retroactive-descendant-family-map";
 
-export type RetroactiveDescendantFamilyId = typeof RETROACTIVE_DESCENDANT_FAMILIES[number];
+export { RETROACTIVE_DESCENDANT_FAMILIES } from "./retroactive-descendant-family-ids";
+export type { RetroactiveDescendantFamilyId } from "./retroactive-descendant-family-ids";
 
 export type DescendantFamilyRow = {
   id: string;
@@ -215,6 +192,13 @@ export function validateRetroactiveDescendantCoverage(input: {
     }
     if (family.status !== "queried" && family.status !== "not_integrated_or_not_verified") {
       throw new DescendantCoverageError("descendant_family_status_invalid");
+    }
+    const schemaMapping = RETROACTIVE_DESCENDANT_FAMILY_MAP[family.familyId];
+    if (family.status === "queried" && schemaMapping.status === "not_verified") {
+      throw new DescendantCoverageError("descendant_family_schema_not_verified");
+    }
+    if (family.status === "not_integrated_or_not_verified" && schemaMapping.status !== "not_verified") {
+      throw new DescendantCoverageError("descendant_family_unverified_disposition_conflicts_with_schema");
     }
     seen.add(family.familyId);
     if (family.status === "not_integrated_or_not_verified") {
