@@ -43,6 +43,21 @@ A family is marked **verified table** only when a checked-in migration on this b
 | `fx_conversion_evidence` | No matching dedicated table established in the reviewed migration declarations | Explicitly unverified; no synthetic evidence |
 | `external_payment_liability_evidence` | No provider capture/refund/chargeback/payout evidence table established in the reviewed migration declarations | Explicitly unverified; payment liability reconciliation remains a blocker |
 
+
+## Allocation lineage for stockout families without a direct allocation key
+
+The migration declarations establish that several stockout tables do not carry `allocation_id`. They cannot be queried as if they were direct allocation children.
+
+- `stockout_route_order_fulfillment_evidence` is the allocation-bearing anchor: it contains `allocation_id`, `order_id`, `snapshot_id`, and `chain_id`.
+- `stockout_route_order_snapshots` joins from the evidence row through `snapshot_id`; it also carries `order_id` and `chain_id`.
+- `stockout_route_order_snapshot_hops` joins through `snapshot_id`, `order_id`, and `chain_id`; it identifies the exact `hop_id` and `sequence_no`.
+- `stockout_route_chains` joins through the snapshot's `chain_id`.
+- `stockout_route_hops` joins through `chain_id`; preserve `sequence_no`, parent hop, source merchant and receiving merchant.
+- `stockout_route_legacy_hop_links` joins the legacy route identity to `chain_id` and `hop_id`; retain both legacy route and canonical hop identities.
+- The legacy `stockout_referral_routes` table has route-attempt fields but is not yet approved as semantically identical to the logical `stockout_route_intents` family.
+
+The read adapter must begin with fulfillment evidence scoped to the root allocation set, then traverse outward using the exact foreign-key tuple. It must not use a broad unscoped scan of all chains/hops and later infer allocation ownership from product or merchant identity. A deterministic composite cursor for each joined family still requires a separate review against the complete DDL and uniqueness constraints; this map intentionally does not invent cursor columns.
+
 ## Required adapter contract before implementation
 
 1. Bind the adapter to this branch's migration set and record the exact migration ceiling/hash used for the scan.
