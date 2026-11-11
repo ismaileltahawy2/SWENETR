@@ -17,7 +17,7 @@ const requirement = (contract_id = "ORDER-PERSISTENCE", version = "1.0.0") => ({
 const observed = (contract_id, version = "1.0.0", state = "frozen") => ({
   contract_id, version, state,
 });
-const registry = (...consumers) => ({ registry_id: "PDSE-CONTRACT-CONSUMER-MAP", consumers });
+const registry = (...consumers) => ({ registry_id: "PDSE-CONTRACT-CONSUMER-MAP", version: "1.0.0", status: "inventory_pending", consumers });
 const resolve = (consumerId, entries, observedContracts = []) =>
   resolveConsumerContracts({ consumerId, registry: registry(...entries), observedContracts });
 
