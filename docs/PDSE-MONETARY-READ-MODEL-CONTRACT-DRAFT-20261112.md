@@ -301,3 +301,15 @@ The current branch HEAD `0a5f577a31c92a7e36fd9b33c99a1ead2a1dc26e` reported comb
 - The endpoint therefore cannot provide a valid context under the current strict helper contract: the query does not supply the required release identity, and the persisted table has no such field. This is a source-level contract mismatch, not a reason to invent a release ID or infer one from current runtime currency metadata.
 
 **Disposition:** keep the shared monetary DTO and release-provenance policy as drafts. Before implementation, owner review must decide whether a nullable/unknown release context is valid for this ledger, whether a separate immutable source-definition identity is required, and how legacy rows are represented. Do not silently add a schema field, fabricate a release ID, or weaken strict context validation without that decision.
+
+## 21. Referral reserve, settlement header and reclassification parent-chain validation — 2026-11-12
+
+**Evidence checkpoint:** migration review at `a5212b5abf0529b1554d81ad373a22aa4b18a5c8`; no runtime changes.
+
+- `commission_reserves` identity is bound to its allocation by migration 0033; its allocation and bucket cannot be reassigned. Reserve rows do not need a duplicated currency precision if the allocation → order chain is verified.
+- Migration 0122 creates `commission_referral_settlements` with unique allocation, order and reserve IDs plus currency. Its source guard requires the settlement's order to equal the allocation's order, the reserve to belong to that allocation, the order to be fulfilled, and the allocation/settlement currencies to match.
+- Migration 0122 also installs `trg_commission_referral_settlement_facts_immutable`: after insertion, the only permitted header update is the preparing → committed transition, while ID, allocation, order, reserve, idempotency key, currency, attribution snapshot and creation timestamp remain unchanged. Settlement headers cannot be deleted. Migration 0163 additionally blocks replacement inserts.
+- `commission_reserve_reclassifications` carries settlement ID, allocation ID and currency. Its insert guard requires the exact preparing settlement/allocation/reserve relationship and currency match to the allocation; rows are immutable and append-only. Migration 0163 blocks replacement inserts.
+- Migration 0130 constrains changes to referral reward amount/allocation/order/currency to the preparing settlement's exact reclassification; the destination rows are then protected by their immutable financial-fact guards.
+
+**Conclusion:** for referral reserve reclassifications, the exact immutable chain is child reclassification → immutable settlement header → immutable allocation → immutable order precision snapshot. Precision is derivable when every join, currency equality and order precision check succeeds. Missing parents, mismatched IDs/currency, or NULL/invalid order precision must produce unknown/fail-closed provenance. No release identity is supplied by this chain.
