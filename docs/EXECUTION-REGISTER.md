@@ -125,3 +125,12 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Re-inspected exact source projections for `listProducts`, merchant inventory/order history in `getMerchantDashboard`, and `listStockoutReferralCandidates`.
 - Extended the authorization packet with the current query/type gaps, explicit SQL text-cast requirements, release-aware legacy provenance mapping, preserved authorization/filter/limit constraints, and a focused acceptance matrix.
 - This is documentation/design only. Slice B remains unauthorized; no API or production source was changed.
+
+### Slice A provenance-reason invariant hardening — 2026-11-12
+
+- Static review found that a single-field legacy reason could be accepted while both precision and release identity were absent. This was weaker than the explicit reason taxonomy and could misstate which source fact was missing.
+- Tightened the exact mapping: `legacy_missing_precision` requires precision absent and release identity present; `legacy_missing_release` requires release identity absent and precision present; `legacy_missing_precision_and_release` requires both absent. `invalid_source_context` remains the explicit bucket for malformed/conflicting source evidence, subject to field validation.
+- Added regression cases for both mismatched single-reason/both-fields-missing combinations.
+- Updated files: `src/lib/commerce/money-amount.ts`, `tests/money-amount.test.ts`.
+- Changes are committed on the current branch. No local Bun tests were run; no test pass is claimed. Exact resulting commit status is checked separately below.
+- No production imports, DB/API/UI/writer/schema/migration or financial-policy changes were made.
