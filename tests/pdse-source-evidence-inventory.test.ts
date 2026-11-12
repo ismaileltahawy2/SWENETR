@@ -246,6 +246,9 @@ describe("PDSE read-only source evidence inventory", () => {
   test("resolves only path aliases explicitly declared by tsconfig", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
+    mkdirSync(join(temporaryRoot, "src", "real"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "real", "target.ts"), "export const target = true;");
+    symlinkSync(join(temporaryRoot, "src", "real"), join(temporaryRoot, "src", "linked"), "dir");
     writeFileSync(join(temporaryRoot, "tsconfig.json"), JSON.stringify({
       compilerOptions: {
         module: "ESNext",
@@ -254,7 +257,10 @@ describe("PDSE read-only source evidence inventory", () => {
       },
     }));
     writeFileSync(join(temporaryRoot, "src", "contracts", "policy.ts"), 'export const contract_id = "ALIASED-CONTRACT";');
-    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), 'import { contract_id } from "@/contracts/policy";');
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
+      'import { contract_id } from "@/contracts/policy";',
+      'import { target } from "@/linked/target";',
+    ].join("\n"));
 
     const result = collectSourceEvidence({
       repositoryRoot: temporaryRoot,
@@ -262,13 +268,22 @@ describe("PDSE read-only source evidence inventory", () => {
     });
     const consumer = result.files.find((file) => file.path === "src/consumer.ts");
 
-    expect(consumer.module_references).toEqual([{
-      specifier: "@/contracts/policy",
-      line: 1,
-      column: 29,
-      resolution: "resolved",
-      target_path: "src/contracts/policy.ts",
-    }]);
+    expect(consumer.module_references).toEqual([
+      {
+        specifier: "@/contracts/policy",
+        line: 1,
+        column: 29,
+        resolution: "resolved",
+        target_path: "src/contracts/policy.ts",
+      },
+      {
+        specifier: "@/linked/target",
+        line: 2,
+        column: 22,
+        resolution: "relative_specifier_unresolved",
+        target_path: null,
+      },
+    ]);
     expect(consumer.reachable_identifier_candidates).toEqual([{
       source_path: "src/contracts/policy.ts",
       field: "contract_id",
