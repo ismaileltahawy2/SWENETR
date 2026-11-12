@@ -125,3 +125,8 @@ Consequently, a read model may derive numeric precision from the immutable order
 Historical EGP orders may provide a recoverable numeric precision because 0184 backfills EGP/2 under the documented historical writer contract. Historical non-EGP rows with NULL order precision remain unknown. No descendant chain establishes an immutable currency-definition release ID, so release provenance remains unresolved.
 
 The full evidence and proposed migrated-DB test matrix are recorded in docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md, section 16. This remains a design refinement only; no runtime code, schema, migration or financial data was changed.
+
+
+## Referral Tree precision persistence correction — CI verified
+
+The Referral Tree settlement writer previously constructed expected `source_minor_digits` from the immutable order and included it in readback comparison, but omitted the field from its fixed bulk-insert contract and insert column list. The correction adds the field to both lists and asserts persisted EGP precision in the SQLite settlement integration test. Combined CircleCI status for exact commit `616c6311adaed2b9748855324128979d398af363` is `success`. This closes the identified write-path omission for newly settled Referral Tree rewards; it does not backfill older rows or establish currency-definition release identity.
