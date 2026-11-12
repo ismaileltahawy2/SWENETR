@@ -86,6 +86,32 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("requires source amount, currency, and precision to match the fulfilled order snapshot", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceAmountMinor: 1001n,
+      })).rejects.toThrow(/does not match its fulfilled order snapshot/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceCurrency: "USD",
+      })).rejects.toThrow(/does not match its fulfilled order snapshot/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceMinorDigits: 3,
+      })).rejects.toThrow(/does not match its fulfilled order snapshot/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        referenceType: "invoice",
+      })).rejects.toThrow(/requires an order source snapshot/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("concurrent exact retries converge on one immutable row", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
@@ -109,8 +135,8 @@ describe("persistCurrencyConversion", () => {
         persistCurrencyConversion(db, request),
         persistCurrencyConversion(db, {
           ...request,
-          sourceAmountMinor: 1001n,
-          targetAmountMinor: 50050n,
+          sourceAmountMinor: 1000n,
+          targetAmountMinor: 21n,
         }),
       ]);
 
@@ -120,10 +146,7 @@ describe("persistCurrencyConversion", () => {
         "SELECT CAST(source_amount_minor AS TEXT) AS source_amount_minor, CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions",
       ).all<{ source_amount_minor: string; target_amount_minor: string }>();
       expect(stored).toHaveLength(1);
-      expect(
-        stored[0].source_amount_minor === "1000" && stored[0].target_amount_minor === "50000" ||
-        stored[0].source_amount_minor === "1001" && stored[0].target_amount_minor === "50050",
-      ).toBe(true);
+      expect(stored).toEqual([{ source_amount_minor: "1000", target_amount_minor: "20" }]);
     } finally {
       sqlite.close();
     }
