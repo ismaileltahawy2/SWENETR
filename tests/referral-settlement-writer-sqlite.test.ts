@@ -427,3 +427,48 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
     sqlite.close();
   }
 });
+
+
+test("commits a full 53-beneficiary merchant ancestry through loader, planner, snapshot, materializer, and SQLite guards", async () => {
+  const sqlite = createDatabase();
+  try {
+    for (let index = 0; index < 53; index += 1) {
+      const parentId = `settlement-referrer-${index}`;
+      const childId = index === 52 ? "settlement-merchant" : `settlement-referrer-${index + 1}`;
+      sqlite.query(
+        "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+      ).run(parentId, `Settlement Referrer ${index}`, `settlement-referrer-${index}@example.invalid`, "hash", "salt", "merchant");
+      sqlite.query(`INSERT INTO referral_tree_edges
+        (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+        VALUES (?,?,?,?,'verified','tree-v1')`).run(
+        `merchant-registration-edge-${index}`,
+        parentId,
+        childId,
+        `merchant-referral-code-${index}`,
+      );
+    }
+
+    const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
+    expect(result).toMatchObject({ ok: true, repeated: false });
+    const paths = sqlite.query(
+      "SELECT depth_from_root,weight_numerator,amount_minor,beneficiary_user_id FROM referral_tree_reward_path_contributions WHERE allocation_id=? ORDER BY depth_from_root",
+    ).all(allocationId) as Array<{
+      depth_from_root: number;
+      weight_numerator: number;
+      amount_minor: number;
+      beneficiary_user_id: string;
+    }>;
+    expect(paths.length).toBeGreaterThan(0);
+    expect(Math.max(...paths.map((path) => path.depth_from_root))).toBe(52);
+    expect(paths.find((path) => path.depth_from_root === 52)).toMatchObject({
+      weight_numerator: 4503599627370496,
+      beneficiary_user_id: "settlement-referrer-52",
+    });
+    expect(paths.every((path) => path.amount_minor > 0)).toBe(true);
+    expect(sqlite.query(
+      "SELECT status FROM commission_referral_settlements WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ status: "committed" });
+  } finally {
+    sqlite.close();
+  }
+});
