@@ -2115,6 +2115,25 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       WHERE order_id='order-terminal-c'
     `).get()).toEqual({ count: 2 });
 
+    // Simulate persisted corruption below the normal append-only/insert guards:
+    // the child rows still cover sequences 1..2, but point to the opposite hop IDs.
+    // Replay evidence must validate hop identity against its own sequence, not counts alone.
+    db.exec("DROP TRIGGER trg_stockout_route_snapshot_hop_no_delete");
+    db.exec("DROP TRIGGER trg_stockout_route_snapshot_hop_valid_insert");
+    db.query("DELETE FROM stockout_route_order_snapshot_hops WHERE order_id='order-terminal-c'").run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-terminal-c',1,'snapshot-c','chain-a','hop-b-c')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-terminal-c',2,'snapshot-c','chain-a','hop-a-b')
+    `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-c'`).get())
+      .toEqual({ complete: 0 });
+
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b'").run();
     db.query(`
       INSERT INTO commission_allocations
