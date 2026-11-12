@@ -362,6 +362,17 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
       "SELECT status FROM referral_tree_rewards WHERE allocation_id=?",
     ).get(allocationId)).toEqual({ status: "held" });
 
+    // Tree rewards must remain held until an independently approved payout
+    // workflow and reconciliation evidence exist.
+    for (const payoutStatus of ["eligible", "payable", "paid"]) {
+      expect(() => sqlite.query(
+        "UPDATE referral_tree_rewards SET status=? WHERE allocation_id=?",
+      ).run(payoutStatus, allocationId)).toThrow(/payout is disabled/);
+    }
+    expect(sqlite.query(
+      "SELECT status FROM referral_tree_rewards WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ status: "held" });
+
     sqlite.exec("DROP TRIGGER trg_referral_tree_reward_reversal_requires_compensation_workflow");
     sqlite.query(
       "UPDATE referral_tree_rewards SET status='reversed' WHERE allocation_id=?",
