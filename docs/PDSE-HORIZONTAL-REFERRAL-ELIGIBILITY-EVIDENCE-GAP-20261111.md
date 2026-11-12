@@ -346,3 +346,19 @@ Added a production-shaped failure injection: a SQLite trigger suppresses the pro
 - Test commit: `9a792a5f2628db590da6728ec8aca8034ae9133e`.
 - CI status was not yet reported at documentation time.
 - SQLite failure-injection coverage only; no live D1 concurrency or production data mutation.
+
+
+## Atomic order-creation batch: stock, order, and event — 2026-11-12
+
+Added migration-backed SQLite tests mirroring the core production order-creation batch:
+- Conditional stock decrement requires active/non-deleted product, sufficient quantity, merchant ownership, unchanged price/currency, and canonical identity.
+- Order insertion is conditional on the preceding stock update affecting one row.
+- The creation event is conditional on the order existing.
+- A NOT NULL sentinel rejects the batch if the exact order and creation event cannot both be observed.
+
+The success case commits stock decrement, pending order, and exactly one creation event. The injected failure case aborts creation-event insertion and verifies the entire transaction restores stock, removes the order, and leaves no event or restock-epoch mutation.
+
+- Test commit: `414325d9048f3578f351eed266152b73ecdc7568`.
+- CI status had not yet been published at documentation time.
+- This is SQLite transaction/trigger coverage, not simultaneous Cloudflare D1 request-scheduling proof. Production reconciliation by stable idempotency key and exact payload remains separately implemented and requires its own failure-window tests.
+- No production database or financial records were changed.
