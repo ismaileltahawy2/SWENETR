@@ -83,3 +83,13 @@ The vertical payout guard runtime fixture was expanded to test INSERT as well as
 ### Correction to payout-gate gap assessment — 2026-11-12
 
 Migration 0066 already contained the vertical insert/update payout gates. The earlier statement that the vertical reward family lacked an equivalent gate was incorrect because the initial review did not inspect the full earlier migration history. Migration 0180 is now documented as a replay-safe replacement of the existing trigger definitions, not a new policy capability. The new schema regression applies the entire sorted migration history and asserts exactly one final trigger for each vertical payout gate.
+
+## Existing reversal primitives and remaining boundaries — 2026-11-12
+
+The repository already contains `src/lib/commerce/partial-ledger-reversal.ts` and `tests/partial-ledger-reversal.test.ts`. This is a pure BigInt validation helper for canonical decimal amounts, source currency/precision/release identity, and cumulative partial/full reversal caps. Its own contract explicitly says it does not persist, authorize, or settle reversals; no production writer is supplied by this helper.
+
+There is also an isolated SQLite prototype in `tests/partial-ledger-reversal-sqlite-prototype.test.ts`. It demonstrates source-scoped idempotency, immutable partial reversal facts, cumulative cap enforcement, and separation from legacy full-reversal evidence, but it uses prototype-only tables and triggers. It is not an integrated commerce/referral compensation ledger and does not prove provider evidence or payout recovery.
+
+Existing migrations `0079_tahawy_source_reversal_requires_compensation.sql` and `0157_association_tahawy_reversal_requires_paired_controls.sql` protect claimed TAHAWY aggregation and paired Association projections. These are source-specific controls; they do not supply a general referral reward refund/chargeback writer. Migration `0179` remains stricter for referral rewards and blocks status-only terminal transitions.
+
+The full-history replay test in `tests/schema.test.ts` now checks the final payout gates across referral tree, transaction referral, commission allocation, and Association reward families, including unique trigger names. Migration correction `4019313` and replay test `1327225` passed CircleCI; expanded payout-family inventory test `917f6c0` is pending at this update.
