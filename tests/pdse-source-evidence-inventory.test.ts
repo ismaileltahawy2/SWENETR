@@ -238,6 +238,18 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("treats absent optional scan roots as empty instead of symlinks", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["schemas", "migrations", "drizzle"],
+    });
+
+    expect(result.files).toEqual([]);
+    expect(result.files_scanned_with_evidence).toBe(0);
+  });
+
   test("rejects scan roots that traverse symbolic-link directories", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     const target = join(temporaryRoot, "outside-target");
