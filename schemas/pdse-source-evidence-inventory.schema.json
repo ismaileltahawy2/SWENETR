@@ -16,7 +16,10 @@
     "files",
     "files_scanned_with_evidence",
     "consumer_markers_found",
-    "consumer_marker_summary"
+    "consumer_marker_summary",
+    "module_references_found",
+    "resolved_module_references",
+    "unresolved_module_references"
   ],
   "properties": {
     "inventory_id": {
@@ -243,6 +246,18 @@
           }
         }
       }
+    },
+    "module_references_found": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "resolved_module_references": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unresolved_module_references": {
+      "type": "integer",
+      "minimum": 0
     }
   }
 }
