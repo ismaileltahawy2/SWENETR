@@ -2,7 +2,7 @@
 
 **Prepared:** 2026-11-12  
 **Branch:** `docs/parallel-development-engine-20261110`  
-**Status:** Proposed implementation authorization; NOT approved or executed  
+**Status:** Slice A explicitly owner-authorized on 2026-11-12 and implemented; Slices B–E remain unauthorized (Slice D additionally design-blocked)  
 **Approved baseline:** `PDSE-MONETARY-READ-MODEL@1.0.0` (semantic baseline only)
 
 ## 1. Why a separate authorization is required
@@ -102,8 +102,14 @@ The owner approved the monetary semantic baseline (D4), not runtime implementati
 - No claim of hosted D1/browser verification from local SQLite or local Worker tests.
 - No merge, deployment or public publication.
 
-## 4. Required decision for implementation to begin
+## 4. Authorization and execution record
 
-The recommended first authorization is **Slice A only**. It creates a tested, unused pure utility foundation and cannot alter current application behavior. Slices B, C and E should be separately reviewed after Slice A passes; Slice D remains blocked until its snapshot/aggregation design is resolved.
+On 2026-11-12, the owner explicitly approved the recommendation to begin **Slice A only**. The authorization covers only the two files listed in §2 and the acceptance criteria in that section. It does not authorize Slices B–E or any additional production-path integration.
 
-This packet is a proposal. No implementation is authorized by its creation.
+Implementation created:
+- `src/lib/commerce/money-amount.ts`
+- `tests/money-amount.test.ts`
+
+The helper is intentionally unused by production paths. No DB, API, route, CSS, migration, writer, financial-policy or persisted-data changes were made. No local test command was run. Hosted CI verification is tracked separately in `docs/EXECUTION-REGISTER.md`.
+
+Slices B, C and E require separate review/authorization after Slice A verification. Slice D remains blocked until its consistent-snapshot and exact-aggregation design is resolved.
