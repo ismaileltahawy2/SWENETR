@@ -92,3 +92,20 @@ test("TAHAWY claim replay requires the source and its paired Association minor-u
   expect(endpoint).toContain('source.paired_status !== "held"');
   expect(endpoint).toContain("p.status AS paired_status");
 });
+
+test("concurrent retry readback selects every field required by the exact-evidence predicate", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+  const retryStart = endpoint.indexOf("const retry = await db.prepare(");
+  const retryEnd = endpoint.indexOf("if (retry &&", retryStart);
+  const retryBlock = endpoint.slice(retryStart, retryEnd);
+
+  expect(retryBlock).toContain("entry_kind");
+  expect(retryBlock).toContain("source_amount_minor");
+  expect(retryBlock).toContain("source_currency");
+  expect(retryBlock).toContain("source_minor_digits");
+  expect(retryBlock).toContain("idempotency_key");
+  expect(endpoint.slice(retryEnd, endpoint.indexOf("const savedClaim", retryEnd)))
+    .toContain("source_amount_minor: source.amount_minor");
+});
