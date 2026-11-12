@@ -12,6 +12,7 @@ const stored: StoredOrderPlacementIdentity = {
   referral_code: "REF-1",
   customer_user_id: "customer-1",
   stockout_route_id: "route-1",
+  currency_minor_digits: 2,
 };
 
 const request: OrderPlacementRequestIdentity = {
@@ -67,6 +68,19 @@ test("a lost acknowledgement can replay only with exact identity and complete cr
     matchesRequest: true,
     complete: true,
   });
+});
+
+test("order replay requires a valid persisted currency precision snapshot", () => {
+  for (const currency_minor_digits of [null, -1, 5, 2.5]) {
+    expect(assessOrderPlacementReplay(
+      { ...completeReplay, currency_minor_digits },
+      request,
+    )).toEqual({ matchesRequest: true, complete: false });
+  }
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, currency_minor_digits: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: true });
 });
 
 test("an order row without its creation event is not a successful replay", () => {
