@@ -993,3 +993,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Commit `11d8d8a` is awaiting CircleCI verification at this report update.
 - Earlier TAHAWY arithmetic/version contract test commit `b376943` passed CircleCI.
 - No consumer mappings were approved by inference; no financial policy, production data, migration, merge, or deployment was changed.
+
+
+
+### Follow-up implementation — API contract to user-journey propagation — 2026-11-12
+
+- Converted the API-contract domain's previously detected journey gap into explicit evidence-backed mappings to the five existing journeys whose source routes are already mapped to API-affected surfaces: customer browse/order, customer checkout, merchant order management, merchant inventory/fulfillment, and owner accounting review.
+- Versioned `PDSE-UI-SURFACE-CONTRACT` from `1.1.0` to `1.2.0` for the mapping change. Architecture remains intentionally unmapped pending a source-backed decision; the analyzer continues to emit explicit UI and UX mapping-gap review tasks for it rather than guessing.
+- Added regression assertions that API changes produce all five journey impacts, architecture remains an explicit mapping gap, review tasks are assigned exactly once, and no implementation/write authorization is inferred.
+- Implementation commits: `56499c5` (mapping), `8f5b6e5` (contract version), `2458c66` (version and impact tests). CircleCI was pending for the latest test commit at this report update; do not treat this as verified until the check completes.
+- PDSE mapping-gap enforcement test commit `11d8d8a` passed CircleCI; this verifies explicit review-task propagation, not execution of UI/UX changes.
+- No automatic code generation, financial policy change, production migration, merge, or deployment occurred.
