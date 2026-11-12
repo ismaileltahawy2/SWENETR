@@ -8,7 +8,7 @@ export function verifyPdseDomainDependencyGraph(graph) {
     return ["dependency graph must be an object"];
   }
   if (graph.graph_id !== "SWENETR-PDSE-DOMAIN-DEPENDENCY-GRAPH") errors.push("graph identity is invalid");
-  if (typeof graph.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(graph.version)) errors.push("graph version must be semantic");
+  if (typeof graph.version !== "string" || !/^\d+\.\d+\.\d+$/.test(graph.version)) errors.push("graph version must be semantic");
   if (!Array.isArray(graph.layers) || graph.layers.length === 0) return [...errors, "graph layers must be a non-empty array"];
   if (!Array.isArray(graph.edges)) return [...errors, "graph edges must be an array"];
   if (graph.policy?.execution_authorized !== false ||
@@ -24,7 +24,7 @@ export function verifyPdseDomainDependencyGraph(graph) {
       errors.push(`layer ${index + 1} must be an object`);
       continue;
     }
-    if (typeof layer.id !== "string" || !/^L\\d+$/.test(layer.id) || layerById.has(layer.id)) {
+    if (typeof layer.id !== "string" || !/^L\d+$/.test(layer.id) || layerById.has(layer.id)) {
       errors.push(`layer ${index + 1} has a missing or duplicate identity`);
       continue;
     }
