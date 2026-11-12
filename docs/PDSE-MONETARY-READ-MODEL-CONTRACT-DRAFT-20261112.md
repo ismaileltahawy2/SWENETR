@@ -716,3 +716,16 @@ The current branch source was rechecked against the proposed read inventory:
 - The invalid state is distinct from `legacy_unknown`. Malformed/conflicting source context must be rejected or represented as `invalid`; `invalid_source_context` is not a legacy-unknown reason.
 
 This section is source reconciliation/design evidence only. It does not authorize API, UI, writer, schema, migration, or financial behavior changes.
+
+## 7. Exact-head UI consumer reconciliation — 2026-11-12
+
+A targeted source review of the three primary route consumers confirms:
+
+- `src/routes/index.tsx`: the public `Product` type has no precision/provenance fields. Its `money()` helper divides every amount by 100 and fixes maximum fraction digits at 2. Product price rendering uses this helper.
+- `src/routes/dashboard.tsx`: the merchant `money()` helper has the same fixed `minor / 100` behavior. It is used for the fulfilled-sales KPI, inventory prices, and order totals. The KPI currently receives the unpartitioned API `salesMinor` scalar.
+- `src/routes/developer.tsx`: `formatMinor()` derives scaling digits from the current runtime `Intl` currency metadata and divides a numeric amount by that scale. Budget Surplus totals/details currently lack persisted precision and release provenance in their API payloads.
+- The merchant order-history SQL wildcard includes persisted `currency_minor_digits`, but this does not resolve the UI defect: the current formatter ignores it and the local `Order` type's optionality is not a substitute for an explicit shared DTO.
+
+Therefore, the coordinated read-model implementation inventory must include the public catalogue, merchant inventory, merchant order history, merchant grouped KPI, owner Budget Surplus totals/details, and stockout referral candidates. These consumers must migrate together to the shared formatter/DTO; no per-view default-two workaround is acceptable.
+
+This is a source inventory only. No UI, API, styling, schema, writer, migration or financial behavior was changed.
