@@ -12,6 +12,7 @@ const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "
 const MAX_FILE_BYTES = 1_000_000;
 const CONSUMER_IDS = new Set(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
 const BUILTIN_MODULES = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name.replace(/^node:/, "")}`)]);
+const MODULE_REFERENCE_KINDS = ["import", "import_type", "export", "export_type", "import_type_query", "import_equals", "require_call", "dynamic_import"];
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -409,6 +410,11 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     sum + file.module_references.filter((reference) => reference.resolution === "external_package_unresolved").length, 0);
   const builtinModuleReferenceCount = files.reduce((sum, file) =>
     sum + file.module_references.filter((reference) => reference.resolution === "builtin_module").length, 0);
+  const moduleReferenceKindSummary = MODULE_REFERENCE_KINDS.map((kind) => ({
+    kind,
+    references: files.reduce((sum, file) =>
+      sum + file.module_references.filter((reference) => reference.kind === kind).length, 0),
+  }));
   collectReachableIdentifierCandidates(files);
   const consumerMarkerSummary = [...CONSUMER_IDS].sort().map((consumer_id) => ({
     consumer_id,
@@ -417,7 +423,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   }));
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
-    version: "1.5.0",
+    version: "1.6.0",
     mode: "read_only_discovery",
     consumer_assignment: "not_performed",
     review_state: "evidence_pending_owner_review",
@@ -432,6 +438,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     unresolved_module_references: unresolvedModuleReferenceCount,
     external_module_references: externalModuleReferenceCount,
     builtin_module_references: builtinModuleReferenceCount,
+    module_reference_kind_summary: moduleReferenceKindSummary,
     files,
   };
 }
