@@ -753,3 +753,12 @@ The read-model design must therefore separate (a) exact textual read projections
 - TAHAWY remains a separate text-integer ledger. Its current exact-string projection is directionally correct; do not route it through live-currency precision formatting or SQLite `SUM`.
 
 No runtime changes were made. Any future owner-ledger read migration requires explicit authorization and dedicated aggregate-overflow/partition tests.
+
+## 10. Merchant dashboard aggregation and replay response — 2026-11-12
+
+- `getMerchantDashboard` computes `salesMinor` with one `SUM(orders.total_minor)` for all fulfilled orders owned by a merchant, without grouping by currency, precision, or definition release. This is not a valid monetary total when orders can have different currency contexts. It is also subject to aggregate overflow even if each order amount is individually within the safe-integer range.
+- The public product list projection omits `currency_minor_digits`; the merchant product projection also omits it. The merchant order projection uses `orders.*` (so the persisted precision column is present in SQL), but the DTO still treats amounts as numbers and the UI formatter ignores the snapshot.
+- The order placement success/replay response paths return `totalMinor` and currency without `currency_minor_digits` or definition provenance. This is an API response-contract gap, but changing it intersects idempotency replay compatibility and remains outside the read-only migration authorization.
+- A merchant sales KPI must become context-partitioned totals (or explicitly non-monetary counts) rather than a single scalar. It must never sum different currencies or precision/release contexts together.
+
+No runtime changes were made.
