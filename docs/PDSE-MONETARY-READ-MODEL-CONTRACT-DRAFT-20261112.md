@@ -458,3 +458,27 @@ Review of `src/lib/commerce/currency-conversion-writer.ts` and migrations `0018`
 **Purpose boundary:** the current writer permits `reporting` and `comparison`; settlement is explicitly rejected. The migration's table-level purpose enum includes `settlement`, but this writer does not authorize it. No settlement behavior is inferred or enabled by this finding.
 
 **Disposition:** static writer/schema review only; no FX conversion, source/target precision, rounding, settlement, migration or financial data changed. No hosted D1 verification is claimed.
+
+
+## 29. Existing precision/FX tests versus release-provenance acceptance — 2026-11-12
+
+Current test-source inspection distinguishes covered invariants from missing release-aware cases:
+
+- `tests/currency-minor-units.test.ts` verifies runtime Intl precision for EGP/USD/JPY/KWD and malformed/unsupported codes. It does not pin a registry artifact, release ID, parser version or licensing-reviewed source record.
+- `tests/order-placement-idempotency.test.ts` verifies that replay requires a valid persisted order precision (including zero digits) and rejects NULL, negative, fractional and out-of-range precision. It does not prove migration 0184 against a complete populated D1 database or release-ID propagation.
+- `tests/currency-conversion-writer.test.ts` uses an in-memory SQLite database with the repository migration set and verifies exact source amount/currency/precision against a fulfilled order, target precision mismatch rejection, immutable idempotent reuse, concurrent exact retries and conflicting payload rejection. It does not test source/target release-ID mismatch because neither schema nor writer stores those IDs.
+- `tests/currency-conversion.test.ts` covers integer conversion, differing exponents, rounding modes, same-currency identity and safe-integer boundaries. It is arithmetic-unit coverage, not currency-definition governance or registry lineage.
+- `tests/tahawy-aggregation-book.test.ts` exercises claim/reversal/source reservation and exact source tuple constraints against its local SQLite migration harness, but explicitly skips migration `0160_fail_closed_referral_tree_terminal_transitions.sql`. The schema has no currency-definition release ID, so it cannot establish release-aware claims or reversals.
+
+**Required release-aware regression matrix after owner approval:**
+
+1. Product create: registry release resolved server-side; exact currency row belongs to that release; product stores immutable release ID and precision; unsupported, inactive or mismatched release is rejected.
+2. Order create/replay: order inherits the exact product release and precision; caller cannot override either; replay compares both; product edit/new release does not rewrite historical order.
+3. Allocation and descendants: allocation/commission writer joins exact order and captures or validates the same release; every minor-unit child either stores the inherited release or has a rigorously enforced immutable parent bridge; TAHAWY-domain strings remain separate from minor-unit formatting.
+4. Association and Referral Tree claims: source release matches order/allocation; Association paired minor projection has the same release and precision; NULL legacy precision/release is rejected for new claims.
+5. Aggregation book/reversal: claim stores the resolved source release; idempotent replay, race recovery and post-write readback compare it; reversal must match the exact claim release; same currency+precision but different release cannot net.
+6. FX conversion: source release matches the order; target release is resolved from the approved registry; both IDs are persisted and compared on retry/readback alongside the rate snapshot; release changes cannot rewrite historical conversion.
+7. Read models: known totals group by currency+minorDigits+release ID; unknown provenance remains a separate unknown bucket; no Intl fallback or unsafe Number/SQLite REAL coercion.
+8. Migration validation: empty and populated SQLite/D1 databases, historical EGP/2 precision without release provenance, historical non-EGP NULL precision, immutability, reversals, concurrency and rollback are tested independently; hosted D1 evidence remains a separate gate.
+
+**Disposition:** test-source inventory and acceptance criteria only. No test command was run; this section does not claim passing tests or authorize registry/schema/runtime changes.
