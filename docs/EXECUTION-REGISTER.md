@@ -185,3 +185,10 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Public and merchant product projections omit persisted precision. Merchant order SQL includes the precision column via `orders.*`, but numeric DTOs and current UI formatting still discard its semantic effect.
 - Order creation/replay success responses omit precision/provenance and require a separate idempotency compatibility review.
 - Recorded in the contract; no API/UI runtime changes or financial writes.
+
+### Commission allocation arithmetic boundary review — 2026-11-12
+
+- Reviewed commission allocation helpers: non-negative safe-integer guards precede BigInt percentage/weight arithmetic; conversion back to number is bounded by validated commission amounts; allocation conservation is checked.
+- Association distribution uses distinct sorted recipients and floor division; distributed amount cannot mathematically exceed the validated pool.
+- No helper-level defect found within the current safe-integer input contract. This does not resolve SQL aggregate overflow, numeric API DTOs, currency precision, or provenance gaps.
+- Documentation-only change; no commission rules, runtime, or financial writes changed.
