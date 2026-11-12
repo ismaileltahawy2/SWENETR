@@ -1711,3 +1711,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added an API source-contract regression and a SQLite integration regression using the actual migration-backed TAHAWY book schema to prove the compensating row is detected.
 - Implementation commit: `ce8554ec5deaadea57d052e6ab040791ea89dd6b`; test commits: `7980e4a9319d89f541e9fffd1fcaecd6fe7c9def`, `429d109323612d3aa7b3d5deeeaba19493dcd655`. CI for the latest integration-test commit was pending at report authoring; do not treat this work as CI-verified until the check completes.
 - This prevents replay acknowledgement of an already-compensated claim. It does not implement a serialized claim/reversal transaction, a production compensation writer, or any payout/settlement. No production writes, migration deployment, merge, or public release.
+
+### TAHAWY ambiguous-insert retry source revalidation — 2026-11-12
+
+- Audit found that the claim endpoint's ambiguous-insert retry path verified the existing claim row and absence of a compensating reversal, but reused the pre-insert source snapshot. Unlike the normal idempotent replay path, it did not re-read the entitlement's beneficiary/status/order status or the paired Association ledger state.
+- Updated the retry path to re-read the source from the first-primary session after an ambiguous insert failure. It now requires the same authenticated beneficiary, a still-held source, a fulfilled order, and (for Association) a still-held paired minor-unit reward before exact claim evidence can acknowledge the retry. Currency precision and source minor amount are derived again from the fresh source row.
+- Added a regression contract test covering the fresh source read and each fail-closed condition.
+- Implementation commit: `a089a2de6fcd5b3931dbb475aeaac33c9c2f23aa`; test commit: `cb3919d29737ecef690dfab12ea25c687898e1ae`. CircleCI verify was pending when this report entry was authored; do not treat these commits as CI-verified until their checks complete.
+- This closes stale-source acknowledgement in the ambiguous-insert retry path. It does not serialize claim creation against a concurrent reversal transaction, add a production compensation writer, or enable payouts/settlement. No production writes, migration deployment, merge, or public release.
