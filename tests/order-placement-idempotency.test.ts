@@ -57,7 +57,7 @@ const completeReplay: OrderPlacementReplayEvidence = {
   ...stored,
   merchant_id: "merchant-1",
   has_created_event: 1,
-  has_route_snapshot: 1,
+  has_complete_route_snapshot: 1,
 };
 
 test("a lost acknowledgement can replay only with exact identity and complete creation evidence", () => {
@@ -76,7 +76,7 @@ test("an order row without its creation event is not a successful replay", () =>
 
 test("a routed order without its immutable route snapshot is not a successful replay", () => {
   expect(assessOrderPlacementReplay(
-    { ...completeReplay, has_route_snapshot: 0 },
+    { ...completeReplay, has_complete_route_snapshot: 0 },
     request,
   )).toEqual({ matchesRequest: true, complete: false });
 });
@@ -92,7 +92,7 @@ test("a non-routed order does not require a route snapshot for replay", () => {
   const nonRouted = {
     ...completeReplay,
     stockout_route_id: null,
-    has_route_snapshot: 0,
+    has_complete_route_snapshot: 0,
   };
   expect(assessOrderPlacementReplay(
     nonRouted,
@@ -118,7 +118,7 @@ test("order placement reconciles a committed order after the batch acknowledgeme
         ...stored,
         merchant_id: "merchant-1",
         has_created_event: 1,
-        has_route_snapshot: 1,
+        has_complete_route_snapshot: 1,
       };
       throw new Error("D1 acknowledgement lost after durable order commit");
     },
@@ -153,4 +153,19 @@ test("order placement fails closed when acknowledgement and primary readback are
     async () => { throw new Error("primary readback unavailable"); },
   );
   expect(outcome).toEqual({ kind: "unavailable" });
+});
+
+
+test("a route snapshot with a missing intermediate hop is not complete replay evidence", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, has_complete_route_snapshot: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
+
+test("a route snapshot without its terminal hop identity is not complete replay evidence", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, has_complete_route_snapshot: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
 });
