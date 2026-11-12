@@ -1196,3 +1196,10 @@ The CLI integration test continues to verify complete evidence-record shape and 
 
 - Added the repository's `packages` workspace tree to default inventory roots, based on the root package manifest's `packages/*` workspace declaration.
 - CLI integration coverage asserts the workspace root is included; absent workspace roots remain safely skippable.
+
+
+### Module-edge kind classification — 2026-11-12
+
+- Bumped the source-evidence payload and schema to `1.1.0` for an explicit module-edge `kind` field.
+- Classified ordinary imports, type-only imports, re-exports, type-only re-exports, and type-level `import(...).Type` references separately.
+- Regression coverage verifies classification and deterministic ordering. CircleCI passed implementation `01b84cc24df0a9d3c2fb95f627155c15a6fd15c0`, schema `b2652958e2e4bfb9ea912f685e2dcc6d5a8639f7`, version `49ed168f83fed7d6fefcbdd75694733c8a66edc1`, tests `73749497ae2038eec83145c0cf9fad202f354fc0`, and kind coverage `4fa5864e975e44e58c4214932f40cf0ec25cb3a5`. Final deterministic-sort commit is awaiting CI.
