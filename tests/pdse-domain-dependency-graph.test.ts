@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { buildPdseDomainDependencyBatches, verifyPdseDomainDependencyGraph } from "../scripts/verify-pdse-domain-dependency-graph.mjs";
+import { buildImpactPlan } from "../scripts/pdse-impact-analyzer.mjs";
 
 const graph = JSON.parse(readFileSync(new URL("../schemas/pdse-domain-dependency-graph.json", import.meta.url), "utf8"));
 
@@ -21,6 +22,37 @@ describe("PDSE machine-readable domain dependency architecture", () => {
     expect(first[0].layers).toEqual(["L0"]);
     expect(first.some((batch) => batch.parallel && batch.layers.includes("L3") && batch.layers.includes("L5"))).toBe(true);
     expect(first.at(-1).layers).toEqual(["L12"]);
+  });
+
+  test("binds the graph version and hash into generated impact plans", () => {
+    const plan = buildImpactPlan({
+      change_id: "SWN-20261112-PDSE-ARCH",
+      title: "Bind architecture graph into impact planning",
+      source: { kind: "owner_request", reference: "architecture integration" },
+      approval: {
+        status: "owner_approved",
+        approved_by: "project-owner",
+        approved_at: "2026-11-12T20:00:00Z",
+      },
+      created_at: "2026-11-12T20:00:00Z",
+      scope: { in_scope: ["PDSE domain dependency graph"], out_of_scope: ["execution", "writes"] },
+      domains: ["documentation"],
+      risk_tier: "R1",
+      dependencies: [],
+      acceptance: ["Impact plans are fingerprint-bound to the domain dependency graph"],
+      sensitive_actions: [],
+    });
+    expect(plan.architecture_dependency_graph).toMatchObject({
+      graph_id: graph.graph_id,
+      version: graph.version,
+      execution_authorized: false,
+      writes_authorized: false,
+      release_authorized: false,
+    });
+    expect(plan.architecture_dependency_graph.sha256)
+      .toBe(plan.evidence_hashes.domain_dependency_graph_sha256);
+    expect(plan.architecture_dependency_graph.layer_batches)
+      .toEqual(buildPdseDomainDependencyBatches(graph));
   });
 
   test("rejects missing evidence and duplicate dependency edges", () => {
