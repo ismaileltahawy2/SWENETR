@@ -1281,14 +1281,18 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
 
     const existing = await db.prepare(
-      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+      "SELECT e.id,e.account_user_id,e.entry_kind,e.route_choice,e.source_entitlement_type,e.source_entitlement_id,e.amount_tahawy,e.source_amount_minor,e.source_currency,e.source_minor_digits,e.idempotency_key,EXISTS(SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=e.id) AS has_reversal FROM tahawy_aggregation_book_entries e WHERE e.idempotency_key=? AND e.entry_kind='claim' LIMIT 1"
     ).bind(data.idempotencyKey).first<{
       id:string; account_user_id:string; entry_kind:string; route_choice:string; source_entitlement_type:string;
       source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
-      source_minor_digits:number; idempotency_key:string;
+      source_minor_digits:number; idempotency_key:string; has_reversal:number;
     }>();
 
     if (existing) {
+      // A compensating book row permanently retires the original claim for replay purposes.
+      if (existing.has_reversal !== 0) {
+        return { ok: false as const, message: "تم تعويض قيد الاختيار السابق؛ لا يمكن إعادة تأكيد مطالبة معكوسة." };
+      }
       const sameRequest = existing.account_user_id === actor.id
         && existing.route_choice === data.routeChoice
         && existing.source_entitlement_type === data.sourceEntitlementType
@@ -1375,13 +1379,13 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     } catch {
       // A concurrent request may have won either the idempotency key or source claim.
       const retry = await db.prepare(
-        "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+        "SELECT e.id,e.account_user_id,e.entry_kind,e.route_choice,e.source_entitlement_type,e.source_entitlement_id,e.amount_tahawy,e.source_amount_minor,e.source_currency,e.source_minor_digits,e.idempotency_key,EXISTS(SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=e.id) AS has_reversal FROM tahawy_aggregation_book_entries e WHERE e.idempotency_key=? AND e.entry_kind='claim' LIMIT 1"
       ).bind(data.idempotencyKey).first<{
         id:string; account_user_id:string; entry_kind:string; route_choice:string; source_entitlement_type:string;
         source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
-        source_minor_digits:number; idempotency_key:string;
+        source_minor_digits:number; idempotency_key:string; has_reversal:number;
       }>();
-      if (retry && isExactTahawyAggregationClaimReadback(retry, {
+      if (retry && retry.has_reversal === 0 && isExactTahawyAggregationClaimReadback(retry, {
         id: retry.id,
         account_user_id: actor.id,
         route_choice: data.routeChoice,
@@ -1402,13 +1406,13 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
 
     const savedClaim = await db.prepare(
-      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE id=? AND idempotency_key=? LIMIT 1"
+      "SELECT e.id,e.account_user_id,e.entry_kind,e.route_choice,e.source_entitlement_type,e.source_entitlement_id,e.amount_tahawy,e.source_amount_minor,e.source_currency,e.source_minor_digits,e.idempotency_key,EXISTS(SELECT 1 FROM tahawy_aggregation_book_entries reversal WHERE reversal.entry_kind='reversal' AND reversal.compensates_entry_id=e.id) AS has_reversal FROM tahawy_aggregation_book_entries e WHERE e.id=? AND e.idempotency_key=? LIMIT 1"
     ).bind(entryId,data.idempotencyKey).first<{
       id:string; account_user_id:string; entry_kind:string; route_choice:string;
       source_entitlement_type:string; source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string;
-      source_currency:string; source_minor_digits:number; idempotency_key:string;
+      source_currency:string; source_minor_digits:number; idempotency_key:string; has_reversal:number;
     }>();
-    if (!isExactTahawyAggregationClaimReadback(savedClaim, {
+    if (savedClaim?.has_reversal !== 0 || !isExactTahawyAggregationClaimReadback(savedClaim, {
       id: entryId,
       account_user_id: actor.id,
       route_choice: data.routeChoice,
