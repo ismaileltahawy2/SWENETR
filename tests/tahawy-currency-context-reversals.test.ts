@@ -74,6 +74,7 @@ describe("TAHAWY currency-context reversal isolation", () => {
         amount_tahawy: "300000000",
         source_currency: "EGP",
         source_minor_digits: 2,
+        source_currency_definition_release_id: "test-egp-release-1",
       },
       {
         entry_kind: "reversal",
@@ -81,6 +82,7 @@ describe("TAHAWY currency-context reversal isolation", () => {
         amount_tahawy: "100000000",
         source_currency: "EGP",
         source_minor_digits: 2,
+        source_currency_definition_release_id: "test-egp-release-1",
       },
     ]);
 
