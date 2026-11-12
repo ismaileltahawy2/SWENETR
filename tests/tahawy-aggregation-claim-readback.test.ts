@@ -206,3 +206,45 @@ test("Association source and paired minor-unit ledgers carry the same precision 
   expect(associationMinorInsert).toContain("currency,source_minor_digits,status");
   expect(associationMinorInsert).toContain("getCurrencyMinorDigits(order.currency)");
 });
+
+
+const workerFaultAdapterSource = readText(
+  new URL("../src/lib/bindings.worker-fault-test.ts", import.meta.url),
+  "utf8",
+);
+const httpRpcHarnessSource = readText(
+  new URL("../scripts/test-http-rpc-security.mjs", import.meta.url),
+  "utf8",
+);
+
+test("TAHAWY reversal-before-readback fault is local-only, post-commit, and one-shot", () => {
+  const wrapperStart = workerFaultAdapterSource.indexOf("function wrapTahawyClaimStatement");
+  const wrapperEnd = workerFaultAdapterSource.indexOf("function wrapBatchTarget", wrapperStart);
+  const wrapper = workerFaultAdapterSource.slice(wrapperStart, wrapperEnd);
+
+  expect(wrapper).toContain('"commit-then-throw-local-only"');
+  expect(wrapper).toContain('faultMode === "reverse-before-final-readback"');
+  expect(wrapper).toContain("!injectedTahawyClaimReverseBeforeReadback");
+  expect(wrapper).toContain("await Reflect.apply(value, target, args)");
+  expect(wrapper).toContain("if (!boundClaimId)");
+  expect(wrapper).toContain("WHERE id=? AND entry_kind='claim' LIMIT 1");
+  expect(wrapper).toContain("r.compensates_entry_id");
+  expect(wrapper).toContain('"test-reversal:" + claim.id');
+  expect(wrapper).toContain('"test:reversal:" + claim.id');
+  expect(wrapper).toContain("injectedTahawyClaimReverseBeforeReadback = true");
+  expect(wrapper).not.toMatch(/UPDATE\\s+(?:referral_tree_rewards|association_pool_rewards|association_reward_tahawy)/i);
+});
+
+test("HTTP/D1 race harness proves the reversed claim pair remains immutable and replay stays rejected", () => {
+  const raceStart = httpRpcHarnessSource.indexOf("const reversalRaceSourceOutput");
+  const raceEnd = httpRpcHarnessSource.indexOf("const repeatedAggregationChoice", raceStart);
+  const race = httpRpcHarnessSource.slice(raceStart, raceEnd);
+
+  expect(race).toContain("r.status='held'");
+  expect(race).toContain("o.status='fulfilled'");
+  expect(race).toContain("r.source_minor_digits IS NOT NULL");
+  expect(race).toContain('d1StatementFault: "reverse-before-final-readback"');
+  expect(race).toContain('reversalRaceState.includes("1|1|held|1")');
+  expect(race).toContain('reversalReplayState.includes("1|1")');
+  expect(race).toContain("reversedClaimReplay.okValue?.s !== 3");
+});
