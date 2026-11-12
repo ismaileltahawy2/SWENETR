@@ -240,7 +240,7 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
       recordModuleSpecifier(node.argument.literal, "import_type_query");
     } else if (ts.isCallExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments.length === 1) {
+      node.arguments.length >= 1) {
       recordModuleSpecifier(node.arguments[0], "dynamic_import");
     } else if (ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
