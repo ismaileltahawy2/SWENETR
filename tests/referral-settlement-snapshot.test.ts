@@ -248,6 +248,15 @@ test("rejects unsafe or non-conserving source component amounts", () => {
 });
 
 
+test("rejects merchant ancestry snapshots beyond the persisted 53-position depth ceiling", () => {
+  const userIds = Array.from({ length: 54 }, (_, index) => `ancestor-${index}`);
+  const edgeIds = Array.from({ length: 54 }, (_, index) => `edge-${index}`);
+  const ruleVersions = Array.from({ length: 54 }, () => "tree-v1");
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    merchantAncestries: [{ merchantId: "merchant-c", rootToLeafUserIds: userIds, edgeIdsRootToLeaf: edgeIds, ruleVersions }],
+  }))).toThrow("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
+});
+
 test("rejects merchant ancestry snapshots whose arrays or attribution flag disagree", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     merchantAncestries: [{ merchantId: "merchant-c", rootToLeafUserIds: ["seller-root"], edgeIdsRootToLeaf: [], ruleVersions: ["tree-v1"] }],
