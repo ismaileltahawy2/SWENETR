@@ -140,3 +140,9 @@ The top-level inventory also reports total, resolved, and unresolved relative mo
 The resolver checks exact relative paths, common source extensions (including `.mts`, `.cts`, `.jsx`, `.cjs`, and declaration files), and conventional `index.*` candidates. It canonicalizes the repository root, rejects candidates whose real path escapes that root, and refuses candidates reached through symlink ancestors. Missing or unsafe targets remain unresolved rather than being guessed.
 
 This remains a deliberately bounded resolver, not a TypeScript compiler module-resolution implementation. It does not resolve `tsconfig` path aliases, package `exports`/conditional exports, package `main` fields, bundler aliases, or runtime-computed imports. The regex-based extractor may miss uncommon syntax and should not be treated as a complete AST parse.
+
+### Transitive identifier reachability evidence — 2026-11-12
+
+Each inventoried file now receives a `reachable_identifier_candidates` list derived from resolved relative module edges. The scanner performs deterministic breadth-first traversal, guards cycles with a visited set, and records the identifier-bearing file plus the module path chain that led to it. Only exact identifiers already extracted from reached files are emitted.
+
+This is a static source-level candidate relationship. It does not establish runtime loading, semantic use, contract ownership, consumer assignment, or approval. Unresolved edges are not traversed, and files outside the bounded inventory are not inferred.
