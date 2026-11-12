@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
     expect(schema.properties.implementation_authorized.const).toBe(false);
-    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers"]);
+    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers"]);\n    expect(schema.properties.consumer_markers_found.type).toBe("integer");\n    expect(schema.properties.files.items.properties.consumer_markers.items.properties.consumer_id.enum)\n      .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
       .toEqual(["field", "value", "line", "column"]);
   });
@@ -29,7 +29,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const source = JSON.stringify({
       $id: "urn:swenetr:contract:order-persistence:1.0.0",
       contract_id: "ORDER-PERSISTENCE",
-      registry_id: "PDSE-ORDER-REGISTRY",
+      registry_id: "PDSE-ORDER-REGISTRY",\n      consumer_id: "DB",
     });
     writeFileSync(sourcePath, source);
 
@@ -42,10 +42,10 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.review_state).toBe("evidence_pending_owner_review");
     expect(result.implementation_authorized).toBe(false);
-    expect(result.files_scanned_with_identifiers).toBe(1);
+    expect(result.files_scanned_with_evidence).toBe(1);\n    expect(result.consumer_markers_found).toBe(1);
     expect(result.identifiers_found).toBe(3);
     expect(result.files[0].path).toBe("schemas/order.json");
-    expect(result.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);\n    expect(result.files[0].consumer_markers).toEqual([{ consumer_id: "DB", line: 5, column: 7 }]);
     expect(result.files[0].identifiers.map(({ field, value }) => ({ field, value }))).toEqual([
       { field: "$id", value: "urn:swenetr:contract:order-persistence:1.0.0" },
       { field: "contract_id", value: "ORDER-PERSISTENCE" },
