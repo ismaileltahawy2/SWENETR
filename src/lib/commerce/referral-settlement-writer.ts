@@ -168,6 +168,7 @@ async function buildExpectedSettlement(
       depth_from_root: primary.depth_from_root,
       amount_minor: aggregate.totalAmountMinor,
       currency: attribution.currency,
+      source_minor_digits: getCurrencyMinorDigits(attribution.currency),
       rule_version: TREE_RULE_VERSION,
       ancestry_snapshot: JSON.stringify({
         schemaVersion: 1,
@@ -398,7 +399,7 @@ async function exactReadback(
         ).bind(expected.settlement.id).all<Record<string, unknown>>(),
         db.prepare(
           `SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
-                  amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status
+                  amount_minor,currency,source_minor_digits,rule_version,ancestry_snapshot,attribution_evidence,status
            FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`,
         ).bind(expected.settlement.allocation_id).all<Record<string, unknown>>(),
         db.prepare(
@@ -462,7 +463,7 @@ async function exactReadback(
 
     const keys = {
       reclasses: ["id","settlement_id","allocation_id","reserve_id","component_key","destination_kind","destination_id","amount_minor","currency","idempotency_key"],
-      treeRewards: ["id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root","amount_minor","currency","rule_version","ancestry_snapshot","attribution_evidence","status"],
+      treeRewards: ["id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root","amount_minor","currency","source_minor_digits","rule_version","ancestry_snapshot","attribution_evidence","status"],
       treePaths: ["id","settlement_id","allocation_id","order_id","aggregate_reward_id","beneficiary_user_id","path_kind","subject_merchant_id","subject_path_key","child_user_id","depth_from_root","weight_numerator","amount_minor","currency","rule_version","ordered_edge_ids_json","ordered_rule_versions_json","path_snapshot_json","path_identity","idempotency_key"],
       transactionRewards: ["id","allocation_id","order_id","beneficiary_merchant_id","referred_to_merchant_id","amount_minor","currency","rule_version","eligibility_snapshot","status"],
       horizontalEntitlements: ["id","reward_id","allocation_id","order_id","beneficiary_merchant_id","source_product_id","canonical_product_id","restock_epoch","route_id","chain_id","hop_id","order_snapshot_id","fulfillment_evidence_id"],
