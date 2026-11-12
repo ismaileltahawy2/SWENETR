@@ -37,6 +37,7 @@ WHEN OLD.status='preparing'
                 JOIN stockout_route_hops hop
                   ON hop.id=snapshot_hop.hop_id
                  AND hop.chain_id=snapshot_hop.chain_id
+                 AND hop.sequence_no=snapshot_hop.sequence_no
                 JOIN stockout_route_legacy_hop_links legacy_link
                   ON legacy_link.chain_id=hop.chain_id
                  AND legacy_link.hop_id=hop.id
