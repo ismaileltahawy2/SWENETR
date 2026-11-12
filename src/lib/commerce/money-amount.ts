@@ -23,9 +23,9 @@ export type VerifiedMoneyContext = {
 
 export type LegacyUnknownMoneyContext = {
   state: "legacy_unknown";
-  currency?: string | null;
-  minorDigits?: number | null;
-  definitionReleaseId?: string | null;
+  currency: string | null;
+  minorDigits: number | null;
+  definitionReleaseId: string | null;
   reason: LegacyMoneyReason;
 };
 
@@ -150,30 +150,26 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
       throw new TypeError("legacy_unknown context requires a recognized reason");
     }
 
+    if (
+      !Object.prototype.hasOwnProperty.call(context, "currency") ||
+      !Object.prototype.hasOwnProperty.call(context, "minorDigits") ||
+      !Object.prototype.hasOwnProperty.call(context, "definitionReleaseId")
+    ) {
+      throw new TypeError("legacy_unknown context must preserve all provenance fields explicitly");
+    }
+
     const result: LegacyUnknownMoneyContext = {
       state: "legacy_unknown",
+      currency: context.currency as string | null,
+      minorDigits: context.minorDigits as number | null,
+      definitionReleaseId: context.definitionReleaseId as string | null,
       reason: context.reason as LegacyMoneyReason,
     };
 
-    if (context.currency !== undefined && context.currency !== null) {
-      assertCurrency(context.currency);
-      result.currency = context.currency;
-    } else if (context.currency === null) {
-      result.currency = null;
-    }
-
-    if (context.minorDigits !== undefined && context.minorDigits !== null) {
-      assertMinorDigits(context.minorDigits);
-      result.minorDigits = context.minorDigits;
-    } else if (context.minorDigits === null) {
-      result.minorDigits = null;
-    }
-
-    if (context.definitionReleaseId !== undefined && context.definitionReleaseId !== null) {
-      assertNonEmptyString(context.definitionReleaseId, "definitionReleaseId");
-      result.definitionReleaseId = context.definitionReleaseId;
-    } else if (context.definitionReleaseId === null) {
-      result.definitionReleaseId = null;
+    if (result.currency !== null) assertCurrency(result.currency);
+    if (result.minorDigits !== null) assertMinorDigits(result.minorDigits);
+    if (result.definitionReleaseId !== null) {
+      assertNonEmptyString(result.definitionReleaseId, "definitionReleaseId");
     }
 
     // The reason must agree with the actual missing fields. Contradictory
