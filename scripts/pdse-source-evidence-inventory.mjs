@@ -120,7 +120,52 @@ function loadCompilerOptions(repositoryRoot) {
   if (parsed.errors.length > 0) {
     throw new Error(parsed.errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, "\\n")).join("\\n"));
   }
-  return parsed.options;
+  return addWorkspacePackageExportPaths(repositoryRoot, parsed.options);
+}
+
+function addWorkspacePackageExportPaths(repositoryRoot, compilerOptions) {
+  const packagesRoot = resolve(repositoryRoot, "packages");
+  if (!existsSync(packagesRoot) || lstatSync(packagesRoot).isSymbolicLink()) return compilerOptions;
+  const paths = { ...(compilerOptions.paths ?? {}) };
+  const baseDirectory = compilerOptions.baseUrl ?? repositoryRoot;
+
+  for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+    const packageDirectory = resolve(packagesRoot, entry.name);
+    if (lstatSync(packageDirectory).isSymbolicLink()) continue;
+    const manifestPath = resolve(packageDirectory, "package.json");
+    if (!existsSync(manifestPath) || lstatSync(manifestPath).isSymbolicLink()) continue;
+
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    } catch {
+      continue;
+    }
+    if (typeof manifest.name !== "string" || !manifest.name.trim() || !manifest.exports) continue;
+
+    const exportEntries = typeof manifest.exports === "string"
+      ? [[".", manifest.exports]]
+      : Object.entries(manifest.exports).filter(([key, target]) =>
+          key.startsWith(".") && typeof target === "string");
+    for (const [exportKey, exportTarget] of exportEntries) {
+      if (!exportTarget.startsWith("./")) continue;
+      const absoluteTarget = resolve(packageDirectory, exportTarget);
+      if (absoluteTarget !== packageDirectory && !absoluteTarget.startsWith(packageDirectory + sep)) continue;
+      const aliasKey = exportKey === "."
+        ? manifest.name
+        : exportKey === "./*"
+          ? `${manifest.name}/*`
+          : exportKey.startsWith("./")
+            ? `${manifest.name}/${exportKey.slice(2)}`
+            : null;
+      if (!aliasKey || Object.hasOwn(paths, aliasKey)) continue;
+      const targetPattern = toPosixPath(relative(baseDirectory, absoluteTarget));
+      paths[aliasKey] = [targetPattern];
+    }
+  }
+
+  return { ...compilerOptions, paths };
 }
 
 function matchesPathAlias(specifier, compilerOptions) {
