@@ -504,3 +504,13 @@ This preserves the full lineage:
 - Corrected terminal-hop source binding: `d410d7856176f08b3c68da45d09ff61b8e449a20` (CircleCI success).
 - The migration-backed two-hop test asserts the snapshot is incomplete after only the first child hop and complete only after the exact second/terminal child is added.
 - No production database or financial record was modified.
+
+
+### Route snapshot idempotency key is bound to its order — 2026-11-12
+
+The shared route-snapshot predicate now also requires the snapshot's own idempotency key to equal the deterministic key derived from its order: `order-route-snapshot:` + `orders.idempotency_key`. This prevents a structurally valid snapshot from being attached to the wrong order-attempt identity.
+
+- Predicate update: `1375a51d66079bbdad823d0428306a8164c67112` (CircleCI success).
+- Test fixtures now use the production key derivation: `b62f3aee149dcbe236875ec417287b530e6cb84e` (CircleCI success).
+- SQL comparison parenthesized explicitly: `fd53b99e2f8e02815c4d8ea9a496602a9676d9cb` (CircleCI success).
+- Added a migration-backed case with otherwise valid order intent, legacy hop link, snapshot and child hop but a mismatched snapshot key; it must be rejected: `15e528c82fde0087892dac20ab61e0ca7cca20d5` (CI pending at documentation time).
