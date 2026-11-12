@@ -44,6 +44,7 @@ export type ReferralSettlementAttributionSnapshot = {
       hopId: string;
       sequenceNo: number;
       routeId: string;
+      legacyRouteId: string;
       orderId: string;
       allocationId: string;
       originalMerchantId: string;
@@ -156,6 +157,7 @@ export function buildReferralSettlementAttributionSnapshot(
       chainId: participant.chainId,
       hopId: participant.hopId,
       routeId: participant.routeId,
+      legacyRouteId: participant.legacyRouteId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
@@ -187,6 +189,7 @@ export function buildReferralSettlementAttributionSnapshot(
       hopId: participant.hopId,
       sequenceNo: participant.sequenceNo,
       routeId: participant.routeId,
+      legacyRouteId: participant.legacyRouteId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
