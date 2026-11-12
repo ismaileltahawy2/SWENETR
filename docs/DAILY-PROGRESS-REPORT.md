@@ -1226,3 +1226,11 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - The resolver skips symlinked package directories/manifests and rejects export targets that escape their package directory.
 - Synthetic coverage verifies root/subpath/wildcard exports and an attempted parent traversal target.
 - CircleCI passed workspace resolver implementation `e82c241b18b4a2f74a4e4ad76461d5c25f579b4f`, no-tsconfig fallback `f8d2342b788f4c61a3773fd2a1d029325b1b2439`, workspace test `174f224309a148ebbffdb603b575260aebbc8b1a`, and newline fixture correction `d6f713e9263843f86a4edbd57e58b53cc51ad4d8`. Package-export traversal rejection test `50c2a13e24ad7f710ec9643a61081f70a2fa6969` is awaiting CI.
+
+
+### Workspace resolver repository-level verification — 2026-11-12
+
+- Added full-repository CLI assertions for actual `@higgsfield/fnf/media` and `@higgsfield/quanta/avatar` imports; both must resolve to workspace source paths.
+- CircleCI passed the repository-level assertions: `1611d143bfb6a1d8fff0aefdce01ce2ea1506e80`.
+- Workspace export path traversal rejection test passed: `50c2a13e24ad7f710ec9643a61081f70a2fa6969`.
+- Current implementation covers direct string export targets only. Conditional export objects, external package imports, and Vite-only runtime resolution remain outside scope.
