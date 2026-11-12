@@ -1,0 +1,81 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterEach, describe, expect, test } from "bun:test";
+import { collectSourceEvidence } from "../scripts/pdse-source-evidence-inventory.mjs";
+
+let temporaryRoot;
+afterEach(() => {
+  if (temporaryRoot) rmSync(temporaryRoot, { recursive: true, force: true });
+  temporaryRoot = undefined;
+});
+
+describe("PDSE read-only source evidence inventory", () => {
+  test("collects exact contract and registry identifiers with source hashes", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "schemas"), { recursive: true });
+    const sourcePath = join(temporaryRoot, "schemas", "order.json");
+    const source = JSON.stringify({
+      $id: "urn:swenetr:contract:order-persistence:1.0.0",
+      contract_id: "ORDER-PERSISTENCE",
+      registry_id: "PDSE-ORDER-REGISTRY",
+    });
+    writeFileSync(sourcePath, source);
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["schemas"],
+    });
+
+    expect(result.mode).toBe("read_only_discovery");
+    expect(result.consumer_assignment).toBe("not_performed");
+    expect(result.review_state).toBe("evidence_pending_owner_review");
+    expect(result.implementation_authorized).toBe(false);
+    expect(result.files_scanned_with_identifiers).toBe(1);
+    expect(result.identifiers_found).toBe(3);
+    expect(result.files[0].path).toBe("schemas/order.json");
+    expect(result.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(result.files[0].identifiers).toEqual([
+      { field: "$id", value: "urn:swenetr:contract:order-persistence:1.0.0" },
+      { field: "contract_id", value: "ORDER-PERSISTENCE" },
+      { field: "registry_id", value: "PDSE-ORDER-REGISTRY" },
+    ]);
+    expect(readFileSync(sourcePath, "utf8")).toBe(source);
+  });
+
+  test("ignores excluded directories and files without exact identifier fields", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "schemas"), { recursive: true });
+    mkdirSync(join(temporaryRoot, "schemas", "node_modules"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "schemas", "plain.md"), "mentions ORDER-PERSISTENCE only in prose");
+    writeFileSync(join(temporaryRoot, "schemas", "node_modules", "ignored.json"), '{"contract_id":"IGNORE"}');
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["schemas"],
+    });
+
+    expect(result.files).toEqual([]);
+    expect(result.identifiers_found).toBe(0);
+  });
+
+  test("rejects scan roots that escape the repository", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    expect(() => collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["../outside"],
+    })).toThrow("Scan root escapes repository root");
+  });
+
+  test("returns deterministic evidence ordering", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "schemas"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "schemas", "z.json"), '{"contract_id":"Z-CONTRACT"}');
+    writeFileSync(join(temporaryRoot, "schemas", "a.json"), '{"contract_id":"A-CONTRACT"}');
+
+    const first = collectSourceEvidence({ repositoryRoot: temporaryRoot, roots: ["schemas"] });
+    const second = collectSourceEvidence({ repositoryRoot: temporaryRoot, roots: ["schemas"] });
+    expect(first).toEqual(second);
+    expect(first.files.map((file) => file.path)).toEqual(["schemas/a.json", "schemas/z.json"]);
+  });
+});
