@@ -17,7 +17,7 @@ export function verifyPdsePlanArtifact(plan) {
       if (architecture.graph_id !== "SWENETR-PDSE-DOMAIN-DEPENDENCY-GRAPH") {
         errors.push("architecture dependency graph identity is invalid");
       }
-      if (typeof architecture.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(architecture.version)) {
+      if (typeof architecture.version !== "string" || !/^\d+\.\d+\.\d+$/.test(architecture.version)) {
         errors.push("architecture dependency graph version is invalid");
       }
       if (!/^[a-f0-9]{64}$/.test(architecture.sha256 ?? "") ||
