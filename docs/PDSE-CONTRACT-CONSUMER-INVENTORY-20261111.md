@@ -130,3 +130,5 @@ A relative module reference is only a source-level edge candidate. It does not p
 The scanner now attempts deterministic local resolution for relative import/re-export specifiers. It checks the exact path, common TypeScript/JavaScript/JSON extensions, and conventional index files. A successful result records a repository-relative `target_path`; unresolved references retain a null target and the `relative_specifier_unresolved` state.
 
 Resolution rejects paths outside the repository and ignores symlink targets. It does not implement TypeScript path aliases, package exports, conditional exports, bundler-specific resolution, or runtime reachability. A resolved source path is evidence of a static module edge only, not proof of a contract dependency or consumer approval.
+
+The resolver also compares the candidate's real filesystem path with its repository-relative lexical path and refuses symlinked files or symlinked parent paths. This keeps static edge evidence from silently traversing linked content.
