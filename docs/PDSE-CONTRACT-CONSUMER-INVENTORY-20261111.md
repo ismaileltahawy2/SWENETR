@@ -224,3 +224,7 @@ For each origin file, the breadth-first traversal records one deterministic shor
 ### Reachable identifier summary — inventory 1.7.0
 
 The top-level output now reports `reachable_identifier_candidates_found` and `files_with_reachable_identifiers`. These counters reconcile directly with the per-file candidate arrays, allowing impact-review triage without changing the non-authorizing evidence model.
+
+### TypeScript config symlink guard — 2026-11-12
+
+The inventory refuses a symlinked root `tsconfig.json` before reading compiler options. This prevents config discovery from following a repository entry to an external file. A regression test verifies the rejection; ordinary in-repository config parsing and the no-config workspace fallback remain unchanged.
