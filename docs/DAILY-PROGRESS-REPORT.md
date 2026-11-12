@@ -1776,3 +1776,9 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Updated `PDSE-TAHAWY-CLAIM-REVERSAL-LINEARIZATION-CONTRACT-20261112.md` to reflect these exact guarantees. The current one-statement claim INSERT relies on database BEFORE INSERT guards for atomic source validation; the later readback defines whether the claim or a concurrent reversal is first in the observed event order.
 - Future multi-ledger compensation must use a single D1 `batch()` for all dependent writes, then exact primary/session-consistent readback. Hosted D1 testing remains required before implementing or releasing that writer.
 - Contract update commit `86ef59203a66d9294c49cf280d47517328fb4baa` was pending CircleCI at report authoring.
+
+### Order/source lifecycle cross-check — 2026-11-12
+
+- Extended the linearization contract with the verified order lifecycle guards: 0010 makes `fulfilled` terminal, and 0012 blocks cancellation once a commission allocation exists. Since a TAHAWY claim requires a fulfilled allocated order, the order cannot later be cancelled through the database state machine.
+- The contract now maps the full DB boundary: 0010/0012 order lifecycle; 0077/0117/0152 source eligibility; 0079/0160 source terminal-state protection; 0181 exact Association paired-projection claim and lock; 0182 exact Referral Tree source snapshot.
+- Contract update commit `31802f0a1b90ce9af20161761ff33394571f5ea3` had no CI status returned at report authoring; status is unverified, not treated as success.
