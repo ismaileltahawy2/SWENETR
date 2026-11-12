@@ -18,7 +18,13 @@ WHERE currency='EGP' AND currency_minor_digits IS NULL;
 
 UPDATE orders
 SET currency_minor_digits=2
-WHERE currency='EGP' AND currency_minor_digits IS NULL;
+WHERE currency='EGP'
+  AND currency_minor_digits IS NULL
+  AND EXISTS (
+    SELECT 1 FROM products p
+    WHERE p.id=orders.product_id AND p.currency='EGP'
+      AND p.currency_minor_digits=2
+  );
 
 -- Keep compatibility for existing EGP-only SQL fixtures and legacy insert
 -- callers. This is not a generic fallback: no other currency is assigned digits.
