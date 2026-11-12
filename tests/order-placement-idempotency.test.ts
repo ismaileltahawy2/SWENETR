@@ -191,3 +191,10 @@ test("a routed order must bind its snapshot to the exact legacy route intent", (
     request,
   )).toEqual({ matchesRequest: true, complete: false });
 });
+
+test("duplicate creation audit events make replay evidence ambiguous and are rejected", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, has_created_event: 2 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
