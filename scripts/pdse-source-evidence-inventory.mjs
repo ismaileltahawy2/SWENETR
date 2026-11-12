@@ -70,6 +70,13 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
     if (!stat.isFile() || stat.isSymbolicLink()) continue;
     const target = resolve(candidate);
     if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) continue;
+    let actualTarget;
+    try {
+      actualTarget = realpathSync(target);
+    } catch {
+      continue;
+    }
+    if (actualTarget !== repositoryRoot && !actualTarget.startsWith(repositoryRoot + sep)) continue;
     return {
       resolution: "resolved",
       target_path: toPosixPath(relative(repositoryRoot, target)),
@@ -139,7 +146,7 @@ function walk(directory, repositoryRoot, files) {
  * prerequisites or review approvals automatically.
  */
 export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS }) {
-  const root = resolve(repositoryRoot);
+  const root = realpathSync(resolve(repositoryRoot));
   const files = [];
   for (const candidate of roots) {
     if (typeof candidate !== "string" || !candidate.trim()) {
@@ -174,7 +181,10 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     files_scanned_with_evidence: files.length,
     identifiers_found: identifierCount,
     consumer_markers_found: consumerMarkerCount,
-    consumer_marker_summary: consumerMarkerSummary,\n    module_references_found: moduleReferenceCount,\n    resolved_module_references: resolvedModuleReferenceCount,\n    unresolved_module_references: unresolvedModuleReferenceCount,
+    consumer_marker_summary: consumerMarkerSummary,
+    module_references_found: moduleReferenceCount,
+    resolved_module_references: resolvedModuleReferenceCount,
+    unresolved_module_references: unresolvedModuleReferenceCount,
     files,
   };
 }
