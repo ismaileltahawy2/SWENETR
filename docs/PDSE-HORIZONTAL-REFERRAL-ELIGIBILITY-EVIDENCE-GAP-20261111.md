@@ -687,6 +687,9 @@ The detailed design-only contract is now recorded in `docs/PDSE-REFERRAL-REWARD-
 
 ## Vertical referral payout-state guard gap closed — 2026-11-12
 
-Review found that migration 0150 already blocks `eligible`, `payable`, and `paid` states for horizontal transaction rewards, but the original vertical `referral_tree_rewards` schema did not have equivalent insert/update guards. Migration `0180_referral_tree_reward_payout_disabled.sql` now blocks all three states for vertical rewards on both insert and update. Runtime coverage attempts all three transitions and confirms the reward remains `held`. Commits `b1c1e26` and `a41c1b8` passed CircleCI; static coverage `4595c57` was pending at this update.
+A full-history correction found that migration 0066 already installed insert/update guards for both vertical `referral_tree_rewards` and horizontal `transaction_referral_rewards`, blocking `eligible`, `payable`, and `paid`. The initial assessment overlooked the earlier vertical gate. Migration 0180 reused the existing vertical trigger names and its first draft therefore needed a replay-safety correction. Commit `4019313` now explicitly drops and recreates those triggers; it does not add a new payout policy. Runtime coverage attempts all three vertical payout states on both UPDATE and INSERT. Commits `a41c1b8` and `a2308df` passed CircleCI; full-history replay regression `1327225` is pending.
 
 This is a payout safety guard, not payout implementation. The compensation design and unresolved payout evidence remain documented in `docs/PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md`.
+
+
+Correction: payout protection for vertical rewards predates migration 0180 and was present in migration 0066. Treat 0180 as a replay-safe trigger refresh after commit 4019313, not as closure of a previously unguarded payout path.
