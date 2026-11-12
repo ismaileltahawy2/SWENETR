@@ -1959,6 +1959,32 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
     expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-b'`).get())
       .toEqual({ complete: 1 });
 
+    // Even a structurally complete snapshot is not replay evidence unless it is
+    // bound to the exact immutable route intent and legacy-hop compatibility link.
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES ('order-orphan-route','receiver-product','merchant-b','Orphan Customer',
+              '01000000003','Orphan Address',1,4000,4000,4000,'EGP',
+              'canonical-1','order-orphan-route-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-orphan-route','order-orphan-route','chain-a','hop-a-b',1,
+              'origin-product','merchant-a','canonical-1','2025','snapshot-orphan-route-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-orphan-route',1,'snapshot-orphan-route','chain-a','hop-a-b')
+    `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-orphan-route'`).get())
+      .toEqual({ complete: 0 });
+
     // A header without its exact ordered child-hop set must not pass replay readback.
     db.query(`
       INSERT INTO orders
