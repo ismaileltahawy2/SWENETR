@@ -913,3 +913,88 @@ describe("Association reserve reverse-direction pool guards", () => {
       .toEqual({ amount_minor: 1 });
   });
 });
+
+
+describe("Association minor-unit equal split and remainder settlement evidence", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  function addEligibleMerchant(merchantId: string, productId: string, prefix: string) {
+    insertUser(merchantId, "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES (?, ?, 'Exact canonical match', 4000, 'EGP', 10, 'canonical-product')
+    `).run(productId, merchantId);
+    seedCompletedSalesForMerchant(merchantId, productId, prefix);
+  }
+
+  test("conserves an odd minor-unit pool across equal merchant awards and its exact remainder", () => {
+    addEligibleMerchant("association-equal-two", "association-equal-product-two", "association-equal-two");
+    addEligibleMerchant("association-equal-three", "association-equal-product-three", "association-equal-three");
+
+    for (const [merchantId, productId, amount] of [
+      ["association-merchant", "association-product", 3],
+      ["association-equal-two", "association-equal-product-two", 3],
+      ["association-equal-three", "association-equal-product-three", 3],
+    ] as const) {
+      db.query(`
+        INSERT INTO association_pool_rewards (
+          id, allocation_id, order_id, merchant_id, matched_product_id,
+          amount_minor, currency, status, eligibility_snapshot
+        ) VALUES (?, 'association-allocation', 'association-order', ?, ?, ?, 'EGP',
+          'held', 'verified-product-and-membership')
+      `).run(`equal-share-${merchantId}`, merchantId, productId, amount);
+    }
+
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason, idempotency_key
+      ) VALUES (
+        'association-equal-remainder', 'association-allocation', 'association',
+        1, 'EGP', 'fractional_minor_unit_remainder', 'association-equal-remainder-key'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='association-allocation') AS rewards,
+        (SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id='association-allocation' AND bucket_key='association') AS surplus,
+        (SELECT COUNT(DISTINCT merchant_id) FROM association_pool_rewards WHERE allocation_id='association-allocation') AS merchants
+    `).get()).toEqual({ rewards: 9, surplus: 1, merchants: 3 });
+
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-equal-overflow', 'association-allocation', 'association-order',
+        'association-equal-two', 'association-equal-product-two', 1, 'EGP',
+        'held', 'verified-product-and-membership'
+      )
+    `).run()).toThrow(/association reward exceeds remaining association pool/);
+  });
+
+  test("allows the complete Association pool in Budget Surplus when there are no eligible recipients", () => {
+    db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
+
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-recipient-surplus', 'association-allocation', 'association',
+        10, 'EGP', 'no_eligible_merchants', 'association-no-recipient-key'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT COALESCE(SUM(amount_minor),0) FROM association_pool_rewards WHERE allocation_id='association-allocation') AS rewards,
+        (SELECT COALESCE(SUM(amount_minor),0) FROM commission_reserves WHERE allocation_id='association-allocation' AND bucket_key='association') AS reserves,
+        (SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id='association-allocation' AND bucket_key='association') AS surplus
+    `).get()).toEqual({ rewards: 0, reserves: 0, surplus: 10 });
+
+    expect(() => db.query(`
+      INSERT INTO commission_reserves (id, allocation_id, bucket_key, amount_minor, reason)
+      VALUES ('association-no-recipient-overflow', 'association-allocation', 'association', 1, 'held_for_review')
+    `).run()).toThrow(/association reserve exceeds remaining association pool/);
+  });
+});
