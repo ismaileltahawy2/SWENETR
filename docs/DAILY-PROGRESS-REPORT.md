@@ -1883,3 +1883,9 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 
 - Extended the local HTTP/RPC Worker suite to place a routed order through the actual `placeOrder` endpoint and query the persisted product/order pair. The test requires `products.currency_minor_digits=2` and `orders.currency_minor_digits=2` for the EGP fixture, proving the endpoint copies the product snapshot rather than relying only on the migration trigger.
 - CircleCI `verify` passed on `09163536c945524061898dc8bb3ff09caac01e39`; this includes the migration suite, order placement integration, local D1 migration smoke checks, TAHAWY lost-ack/reversal ordering scenarios, and conversion writer source-snapshot tests.
+
+### Precision backfill scope tightened — 2026-11-12
+
+- Narrowed migration 0184's legacy order backfill: an EGP order receives precision 2 only when its linked product is also EGP and has the matching product precision snapshot. Historical non-EGP products/orders remain NULL; mismatched EGP order/product lineage also remains NULL.
+- Added populated-migration coverage for a legacy USD product/order pair, proving both remain precision-unknown after migration, alongside the existing fail-closed test for new orders against unknown-currency products.
+- CircleCI `verify` passed on `849f57063353479fdc47a6c92dcfb1e8f7b4a9ab`.
