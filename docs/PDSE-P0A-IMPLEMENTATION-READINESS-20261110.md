@@ -205,3 +205,31 @@ Every term must be allocation/component scoped, canonical non-negative decimal t
 5. Only after all four source families have exact, allocation-scoped equations may unified owner/user read models be treated as reconciled. Keep cash settlement, payout and SWENETR issuance disabled unless separately approved.
 
 **Evidence boundary:** static source/schema/test audit at PR head; no tests executed and no production/runtime/schema/ledger/financial state changed. This is a readiness matrix, not implementation authorization.
+
+
+## 7. Evidence checkpoint — 2026-11-12
+
+This checkpoint extends the existing readiness index; it does not approve a registry release, schema, migration, runtime writer, read model, UI, or financial operation.
+
+### P0-A source and descendant lineage
+- Product creation is currently EGP-only and writes the runtime-resolved EGP numeric precision. Product/order migration 0184 preserves EGP/2 precision where the historical writer contract proves it, leaves unsupported/unknown precision NULL, and enforces product→order tuple matching/immutability. Neither root persists a currency-definition release ID.
+- Commission allocation is immutably bound to the accepted order's amount/currency and exact order ID. It does not store precision or release ID; the immutable order is the only valid precision parent for descendants that do not carry a direct source precision field.
+- TAHAWY component accruals and TAHAWY Budget Surplus store exact TAHAWY strings and exact allocation/order/currency/rule linkage. They are a distinct unit domain, not live-currency minor-unit amounts.
+- Minor-unit Budget Surplus, Transaction Referral and Referral Tree path contribution records lack direct precision columns but have exact allocation/order/reward parent links. A read model may recover numeric precision only through a fully validated immutable parent chain; no release identity can be recovered.
+- Association and Referral Tree source entitlements have immutable nullable source precision from migration 0183. A valid non-NULL value is source-time numeric precision evidence; historical NULL remains unknown. Association claims also preserve exact held paired-projection amount/currency/precision equality.
+- TAHAWY aggregation claim, replay, concurrent recovery, readback, reversal and account reader do not carry currency-definition release identity. Non-empty legacy account books explicitly fail closed; do not synthesize release IDs.
+- Reporting/comparison FX conversion validates source amount/currency/precision against the fulfilled order and uses an immutable FX rate snapshot. Target precision is runtime Intl-derived; neither FX nor conversion records store source/target currency-definition release IDs. Settlement remains rejected by the current writer.
+
+### P0-A official source evidence
+The official SIX page was rechecked and confirms the Maintenance Agency role, current List One XLS/XML links and free online availability. The XML response could not be captured as bytes in this pass, so no official-origin SHA-256 or byte-level parser verification is claimed. General availability does not settle redistribution/commercial-use rights. Artifact capture and legal/use review remain open; no registry release or seed is authorized.
+
+### P0-A test evidence boundary
+Existing tests cover runtime Intl precision, order precision replay, currency conversion arithmetic/writer idempotency, and TAHAWY source tuple/claim/reversal controls. They do not test release-aware roots, descendants, FX endpoints, claims, reversals or read models because the persisted release fields do not yet exist. Local SQLite fixtures and exact-head CircleCI are not hosted D1 proof. The detailed additive release-aware regression matrix is in `PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md` section 29.
+
+### P0-A current exit gates
+1. Complete exact-byte official SIX artifact capture and source/use-rights review; obtain explicit owner approval of the exact initial release proposal.
+2. Freeze the canonical immutable registry/release/event schema and trusted server lookup, including one persisted unknown-legacy state and lifecycle/suspension semantics.
+3. Obtain owner approval of the shared monetary DTO/aggregation/formatting contract before implementation.
+4. Only then plan a coordinated root→order→allocation→descendant→FX/TAHAWY→read-model→API/UI rollout with complete tuple equality, replay/readback and migration tests.
+
+**No operational changes:** this checkpoint changes documentation only. It does not authorize currency widening, registry seeding/activation, historical backfill, FX/TAHAWY behavior, settlement, payout, reserve release, production D1 writes, merge or deployment.
