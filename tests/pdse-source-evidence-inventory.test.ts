@@ -36,6 +36,17 @@ describe("PDSE read-only source evidence inventory", () => {
       .toMatch(/\\.\\./);
     expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.module_chain.items.pattern)
       .toMatch(/\\.\\./);
+    for (const pathPattern of [
+      schema.properties.files.items.properties.module_references.items.properties.target_path.pattern,
+      schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.source_path.pattern,
+      schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.module_chain.items.pattern,
+    ]) {
+      const expression = new RegExp(pathPattern);
+      expect(expression.test("src/contracts/policy.ts")).toBe(true);
+      expect(expression.test("../outside.ts")).toBe(false);
+      expect(expression.test("src/../../outside.ts")).toBe(false);
+      expect(expression.test("/absolute/outside.ts")).toBe(false);
+    }
     expect(schema.properties.files.items.properties.consumer_markers.items.properties.consumer_id.enum)
       .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
