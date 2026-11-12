@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(schema.properties.version.const).toBe("1.1.0");
+    expect(schema.properties.version.const).toBe("1.2.0");
     expect(schema.properties.files.items.properties.module_references.items.required)
       .toEqual(["specifier", "kind", "line", "column", "resolution", "target_path"]);
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
@@ -62,7 +62,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(result.version).toBe("1.1.0");
+    expect(result.version).toBe("1.2.0");
     expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
@@ -290,6 +290,43 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("captures TypeScript import-equals and inline type-only named imports", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
+    writeFileSync(join(temporaryRoot, "src", "legacy.ts"), "export const legacy = true;");
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
+      'import { type Shape } from "./types";',
+      'import legacy = require("./legacy");',
+    ].join("\\n"));
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+    const consumer = result.files.find((file) => file.path === "src/consumer.ts");
+
+    expect(consumer.module_references.map((reference) => ({
+      specifier: reference.specifier,
+      kind: reference.kind,
+      resolution: reference.resolution,
+      target_path: reference.target_path,
+    }))).toEqual([
+      {
+        specifier: "./types",
+        kind: "import_type",
+        resolution: "resolved",
+        target_path: "src/types.ts",
+      },
+      {
+        specifier: "./legacy",
+        kind: "import_equals",
+        resolution: "resolved",
+        target_path: "src/legacy.ts",
+      },
+    ]);
   });
 
   test("resolves modern ESM and CommonJS TypeScript declaration extensions", () => {
