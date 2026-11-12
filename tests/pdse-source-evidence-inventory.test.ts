@@ -147,6 +147,7 @@ describe("PDSE read-only source evidence inventory", () => {
     mkdirSync(join(temporaryRoot, "src", "real-feature"), { recursive: true });
     mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
     writeFileSync(join(temporaryRoot, "src", "helper.ts"), 'import "./contracts/policy.json"; export const helper = true;');
+    writeFileSync(join(temporaryRoot, "src", "loop.ts"), 'import "./consumer"; export const loop = true;');
     writeFileSync(join(temporaryRoot, "src", "contracts", "policy.json"), '{"contract_id":"POLICY-CONTRACT"}');
     writeFileSync(join(temporaryRoot, "contracts", "order.ts"), "export const contract = true;");
     writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
@@ -169,6 +170,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { widget } from "./widget";',
       'import type { Ambient } from "./ambient";',
       'import { escape } from "../../../outside";',
+      'import "./loop";',
       'const lazyModule = import("./lazy");',
       '// import { commented } from "./commented";',
     ].join("\n");
@@ -194,6 +196,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./widget", resolution: "resolved" },
       { specifier: "./ambient", resolution: "resolved" },
       { specifier: "../../../outside", resolution: "relative_specifier_unresolved" },
+      { specifier: "./loop", resolution: "resolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
@@ -207,10 +210,11 @@ describe("PDSE read-only source evidence inventory", () => {
       "src/widget.jsx",
       "src/ambient.d.ts",
       null,
+      "src/loop.ts",
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    expect(result.module_references_found).toBe(12);
-    expect(result.resolved_module_references).toBe(8);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(result.module_references_found).toBe(14);
+    expect(result.resolved_module_references).toBe(10);
     expect(result.unresolved_module_references).toBe(4);
     expect(consumerFile.reachable_identifier_candidates).toEqual([{
       source_path: "src/contracts/policy.json",
