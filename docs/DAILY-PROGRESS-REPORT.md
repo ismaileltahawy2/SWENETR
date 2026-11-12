@@ -1294,3 +1294,10 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Added a pre-read symlink guard for root `tsconfig.json`; external config files cannot be pulled into resolver setup through a symlinked repository entry.
 - Added regression coverage for a symlink pointing to a config file outside the repository.
 - CircleCI passed scanner guard `e6d95331795dd0ca8aea3cf31c649921e9b743a5` and regression test `db269297eb4bff17d571d720dcba5e5f8575d6bc`.
+
+
+### Module-resolution summary — 2026-11-12
+
+- Bumped the source-evidence contract to `1.8.0` and added a six-outcome resolution summary, including zero-count outcomes.
+- Added schema and CLI assertions that all resolution outcomes appear in deterministic order and their counts sum to the total module-reference count.
+- CircleCI passed scanner implementation `1a7fa96c78b29e063a3b7e59da7c3bb1d2b2d302`, schema `3915b4a69919cd68057669fee9aeced80e3ec1d9`, and regression tests `cfa86967b2f002904f71f05819354cb9b4bc1da6`.
