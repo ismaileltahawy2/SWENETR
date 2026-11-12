@@ -1860,3 +1860,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Association reward creation and Referral Tree settlement resolve precision from current runtime `Intl` metadata at fulfillment/settlement time. Migration 0183 makes that observed reward-time exponent immutable, but it cannot prove the exponent used when the product price or order was first recorded.
 - Added the product-to-order lineage gap and required additive migration sequence to `docs/CURRENCY-PRECISION-CONTRACT.md`. No schema or financial data was changed in this checkpoint; no legacy backfill was performed.
 - Next implementation slice: add a nullable numeric precision snapshot to products and orders, preserve it from product creation through order placement, and make fulfillment/settlement writers consume the order snapshot. Keep non-EGP or otherwise unproven historical rows NULL and fail closed. A versioned currency-definition release ID remains a separate required layer; the SIX mirror is not an activated source.
+
+### Product → order numeric currency precision snapshots — 2026-11-12
+
+- Added migration `0184_product_order_currency_precision_snapshot.sql`: nullable `currency_minor_digits` on products and orders; EGP-only historical backfill to 2; non-EGP remains NULL; immutable product/order precision guards; order creation must inherit a known matching product precision; product currency cannot change after precision is snapshotted.
+- Updated `createProduct` to persist the server-resolved EGP exponent and use it for major-to-minor conversion. Updated `placeOrder` to require the product precision snapshot, recheck it in the stock decrement predicate, and copy it into the immutable order row.
+- Updated fulfillment Association reward creation and Referral Tree settlement to consume `orders.currency_minor_digits` rather than re-resolve current runtime metadata at fulfillment time. Complete order replay now requires a valid persisted precision snapshot.
+- Added populated migration coverage for legacy EGP product/order backfill, new EGP product/order insertion, unknown USD precision remaining NULL, rejection of an order against that unknown currency, and rejection of precision/currency mutation.
+- Extended local D1 smoke checks for product/order precision columns and immutability/matching triggers.
+- CircleCI `verify` passed on the complete code/test commit chain through `f7cf17a8a6c8ac9ab08cc2076170d364f7bc55ee`.
+- Remaining provenance limitation: EGP digits are still resolved from runtime `Intl` at product creation; no versioned currency-definition release ID is stored. Reporting/comparison FX conversion precision also remains runtime-derived. No non-EGP precision is guessed, and no currency registry release was activated.
