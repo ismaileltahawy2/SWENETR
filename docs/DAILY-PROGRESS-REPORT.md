@@ -1827,3 +1827,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - CI verify passed on the final script commit `66f5167eb1bc7bf5df1b7a53dc25ad1760c6f138`. Intermediate smoke-check commits `b474ebf` and `cef0a1c` also passed.
 - A proposed extension to the separate HTTP/RPC harness was reverted because its CI result was failure and its assertion was not sufficiently isolated from the already-claimed-source unique constraint. The revert commit `036ac0e9bfe9e9d57aa61194e5c79ff3aaeca912` passed CI. No unverified HTTP/RPC harness change remains.
 - The current D1 test gap remains deterministic claim-readback vs compensation ordering and single-statement claim acknowledgement loss. Existing local Worker tests cover claim authorization/idempotency but do not establish that race; no production-hosted D1 test is claimed.
+
+### TAHAWY claim single-statement D1 lost-ack recovery — 2026-11-12
+
+- Extended the test-only Worker binding adapter to inject a one-shot acknowledgement loss **after** the real `INSERT INTO tahawy_aggregation_book_entries` statement commits. The fault requires both the local-only Wrangler environment variable and an explicit test request header; production bindings are not aliased to this adapter.
+- Extended the HTTP/RPC integration test to submit the beneficiary's TAHAWY claim through that injected fault, require the Worker log marker, and require the endpoint's primary-readback retry to return success for the exact durable claim.
+- Added `docs/parallel-development-engine-20261110` to the CircleCI Cloudflare fault-test allowlist. This causes the branch's CI to build the test Worker, run server-transport checks, and execute the HTTP/RPC suite against disposable local D1.
+- CircleCI verify passed on `15ba6af82feba048a0c4d90278b36dc986f6e91c`, after the worker adapter, script, and CI allowlist changes were all present. This is evidence for the local Worker/D1 claim statement lost-ack case, not hosted production D1.
+- The separate compensation-before-final-readback race remains unimplemented. The current test adapter does not synthesize compensation or add a production writer; no live D1, payout, or settlement behavior was introduced.
+- The local migration smoke additions for nullable precision columns and immutability triggers passed on `66f5167eb1bc7bf5df1b7a53dc25ad1760c6f138`. The release-aware pure aggregation helper and its distinct-release tests passed on `cc57afa` and `8ca13c9`.
