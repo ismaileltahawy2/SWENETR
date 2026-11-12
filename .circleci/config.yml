@@ -51,6 +51,12 @@ jobs:
       - run:
           name: Verify generated PDSE work-package plan
           command: node scripts/verify-pdse-plan-artifact.mjs pdse-generated-plan.json
+      - run:
+          name: Generate dependency-aware PDSE human review readiness
+          command: bun run pdse:dispatch-readiness pdse-generated-plan.json > pdse-dispatch-readiness.json
+      - store_artifacts:
+          path: pdse-dispatch-readiness.json
+          destination: pdse/pdse-dispatch-readiness.json
       - store_artifacts:
           path: artifacts/pdse/plans/SWN-20261110-PDSE-001.plan.json
           destination: pdse/plans/SWN-20261110-PDSE-001.plan.json
