@@ -75,11 +75,31 @@ for COLUMN in referral_tree_share_minor transaction_referral_share_minor commiss
   }
 done
 
-for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries association_reward_tahawy; do
+for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries association_reward_tahawy association_pool_rewards; do
   TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$TABLE_CHECK"
   printf '%s' "$TABLE_CHECK" | grep -Fq "$TABLE" || {
     echo "D1 smoke check failed: required commission table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+# Source-time precision columns are nullable for historical compatibility; new claim
+# eligibility is enforced by the source/claim triggers and application readback.
+for TABLE in association_pool_rewards association_reward_tahawy referral_tree_rewards; do
+  PRECISION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='source_minor_digits' AND notnull=0;")"
+  printf '%s\\n' "$PRECISION_COLUMN_CHECK"
+  printf '%s' "$PRECISION_COLUMN_CHECK" | grep -Fq 'source_minor_digits' || {
+    echo "D1 smoke check failed: $TABLE.source_minor_digits is missing or not legacy-nullable" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_association_pool_reward_precision_immutable trg_association_reward_tahawy_precision_immutable trg_referral_tree_reward_precision_immutable; do
+  PRECISION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$PRECISION_TRIGGER_CHECK"
+  printf '%s' "$PRECISION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: source precision immutability trigger $TRIGGER is missing" >&2
     exit 1
   }
 done
