@@ -385,3 +385,19 @@ A focused re-read of the claim and paired-source migrations refines the earlier 
 **Next acceptance additions after registry approval:** for both source families, assert claim rejection when the release identity differs from the immutable source; assert exact same-release compensation succeeds and changed-release compensation fails; preserve the Association paired-projection equality and reservation checks; retain NULL legacy rows as unknown and unclaimable where precision-dependent interpretation is required. These are design requirements only, not migration authorization.
 
 **Disposition:** static migration/test-source reconciliation only. No code, schema, migration, claim, reversal, balance, payout or production data changed.
+
+
+## 25. API claim replay and readback also omit release identity — 2026-11-12
+
+A line-level review of `src/lib/api/commerce.functions.ts` confirms that the missing release identity is not limited to the table schema or initial INSERT:
+
+- Lines 1278–1284 accept only source entitlement type/ID, route choice and idempotency key. No client release ID is accepted, which is correct: callers must not choose provenance.
+- Lines 1319–1325 and 1352–1359 load the held source entitlement and, for Association, its paired minor-unit projection. The selected fields include currency and `source_minor_digits`, but no release identity.
+- Lines 1362–1381 validate beneficiary, positive exact amount, currency syntax, fulfilled order, held status, Association paired status/precision, and a non-NULL precision in the allowed range. This is a fail-closed numeric-precision gate, not a release-resolution gate.
+- Lines 1383–1392 insert the source amount, currency and precision into the aggregation book. No release ID is resolved from an immutable parent or stored.
+- Lines 1299–1347 (idempotent replay), 1394–1435 (concurrent retry recovery), and 1440–1458 (post-insert readback) compare the existing claim to the same source fields, but cannot compare a release ID.
+- Lines 1229–1245 in the account reader explicitly reject any non-empty book because the strict summarizer needs release identity that migration 0072 does not persist.
+
+**Result:** the initial claim, duplicate replay, race recovery, primary readback, database reversal equality and account summary all currently share the same incomplete `(currency, minor_digits)` provenance boundary. The system correctly refuses client-supplied identity and refuses NULL precision, but it has no trusted server-side release resolver to replace that missing input. A complete future change must add release resolution from an approved immutable registry/source chain and carry the resolved ID through every write, retry comparison, readback, reversal predicate and account DTO in one coordinated rollout.
+
+**Disposition:** static source inspection only; no code/test/schema change. No local test execution or hosted D1 verification is claimed.
