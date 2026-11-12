@@ -607,3 +607,17 @@ This keeps hop identity and legacy route-record identity distinct. No historical
 
 
 The commit barrier was tightened once more so the JSON participant that proves the entitlement must also carry the exact reward `order_id` and `allocation_id`; matching merchant/product/epoch/hop facts from a different order or allocation cannot satisfy the guard. Migration commit `b485051` and static regression commit `1e577c5` were pending CircleCI at documentation time.
+
+
+## Legacy route ↔ hop cardinality and guard cleanup — 2026-11-12
+
+The source migration 0146 defines `stockout_route_legacy_hop_links.route_id` as the primary key and `hop_id` as unique. Therefore the compatibility relation is one-to-one: a legacy route row cannot be rebound, and a hop cannot resolve to multiple legacy route rows. The resolver joins through this table and verifies the legacy route's merchant/product/canonical/year/restock-epoch evidence before emitting `legacyRouteId`.
+
+A source review of migration 0178 also found a duplicated identical `EXISTS` predicate for the same chain/hop/route link. It was redundant rather than a behavior change; it has been removed. A static regression now asserts the guard contains exactly one such route-link predicate and that migration 0146 retains the one-to-one primary/unique constraints.
+
+- Migration cleanup `280a663`: CircleCI passed.
+- Duplicate-predicate regression `c3c24ca`: CircleCI passed.
+- One-to-one schema assertions `c6ae610`: CircleCI passed.
+- Corrected test-path commit `39ad637`: CircleCI pending at documentation time.
+
+No production data or financial rows were changed.
