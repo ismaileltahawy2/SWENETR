@@ -77,7 +77,7 @@ describe("PDSE read-only source evidence inventory", () => {
       result.unresolved_module_references +
       result.builtin_module_references
     );
-    expect(result.external_module_references).toBeLessThanOrEqual(result.unresolved_module_references);
+    expect(result.external_module_references <= result.unresolved_module_references).toBe(true);
     expect(result.resolved_module_references).toBeGreaterThan(0);
     expect(result.files.length).toBeGreaterThan(0);
     expect(result.files.flatMap((file) => file.module_references).every((reference) =>
