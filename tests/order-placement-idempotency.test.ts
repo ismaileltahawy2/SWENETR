@@ -58,6 +58,7 @@ const completeReplay: OrderPlacementReplayEvidence = {
   merchant_id: "merchant-1",
   has_created_event: 1,
   has_complete_route_snapshot: 1,
+  has_any_route_snapshot: 1,
 };
 
 test("a lost acknowledgement can replay only with exact identity and complete creation evidence", () => {
@@ -93,6 +94,7 @@ test("a non-routed order does not require a route snapshot for replay", () => {
     ...completeReplay,
     stockout_route_id: null,
     has_complete_route_snapshot: 0,
+    has_any_route_snapshot: 0,
   };
   expect(assessOrderPlacementReplay(
     nonRouted,
@@ -119,6 +121,7 @@ test("order placement reconciles a committed order after the batch acknowledgeme
         merchant_id: "merchant-1",
         has_created_event: 1,
         has_complete_route_snapshot: 1,
+        has_any_route_snapshot: 1,
       };
       throw new Error("D1 acknowledgement lost after durable order commit");
     },
@@ -164,6 +167,25 @@ test("a route snapshot with a missing intermediate hop is not complete replay ev
 });
 
 test("a route snapshot without its terminal hop identity is not complete replay evidence", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, has_complete_route_snapshot: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
+
+test("an orphan route snapshot without a route intent is not accepted as a non-routed order", () => {
+  expect(assessOrderPlacementReplay(
+    {
+      ...completeReplay,
+      stockout_route_id: null,
+      has_complete_route_snapshot: 0,
+      has_any_route_snapshot: 1,
+    },
+    { ...request, stockoutRouteId: null },
+  )).toEqual({ matchesRequest: true, complete: false });
+});
+
+test("a routed order must bind its snapshot to the exact legacy route intent", () => {
   expect(assessOrderPlacementReplay(
     { ...completeReplay, has_complete_route_snapshot: 0 },
     request,
