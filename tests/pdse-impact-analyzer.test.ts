@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -1629,6 +1630,32 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const tampered = structuredClone(ledger);
     tampered.events[0].payload.evidence_ref = "commit:tampered";
     expect(verifyPdseSynchronizationLedger(tampered)).toContain("event 1 hash does not match its payload");
+
+    const inconsistentMetadata = structuredClone(ledger);
+    inconsistentMetadata.events[0].package_id = "forged-package-id";
+    let previousHash = "0".repeat(64);
+    const canonicalJson = (value: unknown): string => {
+      if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+      if (value && typeof value === "object") {
+        return `{${Object.keys(value).sort().map((key) =>
+          `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`
+        ).join(",")}}`;
+      }
+      return JSON.stringify(value);
+    };
+    for (const event of inconsistentMetadata.events) {
+      event.previous_hash = previousHash;
+      const entry = { ...event };
+      delete entry.event_hash;
+      event.event_hash = createHash("sha256").update(canonicalJson(entry)).digest("hex");
+      previousHash = event.event_hash;
+    }
+    inconsistentMetadata.chain_head = previousHash;
+    expect(verifyPdseSynchronizationLedger(inconsistentMetadata, plan))
+      .toContain("event 1 package_id does not match its payload");
+
+    expect(verifyPdseSynchronizationLedger(ledger, { engine: "invalid" }))
+      .toContain("source plan is invalid");
     const alteredSnapshot = structuredClone(ledger);
     alteredSnapshot.packages[alteredSnapshot.packages.length - 1].state = "accepted";
     expect(verifyPdseSynchronizationLedger(alteredSnapshot, plan))
