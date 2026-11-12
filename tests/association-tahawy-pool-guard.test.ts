@@ -753,3 +753,33 @@ test("0167 rejects INSERT OR REPLACE for Association membership and canonical id
     "SELECT COUNT(*) AS count FROM canonical_product_identities WHERE id='replacement-canonical-id'",
   ).get()).toEqual({ count: 0 });
 });
+
+
+describe("Association in-stock guard rejects invalid listing ownership and state", () => {
+  test.each([
+    ["inactive listing", "UPDATE products SET status = 'inactive' WHERE id = 'association-product'"],
+    ["soft-deleted listing", "UPDATE products SET deleted_at = '2026-11-12T00:00:00Z' WHERE id = 'association-product'"],
+    ["listing owned by another merchant", "UPDATE products SET owner_id = 'other-merchant' WHERE id = 'association-product'"],
+  ])("rejects both ledgers for an otherwise eligible merchant with a %s", (_label, updateSql) => {
+    if (updateSql.includes("other-merchant")) insertUser("other-merchant", "merchant");
+    db.query(updateSql).run();
+
+    expect(() => insertAssociationReward("100", "invalid-listing-tahawy-reward")).toThrow(
+      /TAHAWY Association reward requires an active in-stock matching product/,
+    );
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'invalid-listing-minor-reward', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    `).run()).toThrow(/Association reward requires an active in-stock matching product/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+  });
+});
