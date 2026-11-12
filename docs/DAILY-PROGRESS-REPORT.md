@@ -1032,3 +1032,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The latest source-evidence test commit `9a0ea4cc9c5b96163f12074403cc37220043530c` and final inventory documentation commits also report success.
 - Scanner implementation, command registration, regression tests, output schema, and documentation are present on `docs/parallel-development-engine-20261110`.
 - Runtime evidence remains CI-only; no claim is made that the inventory command was run locally against the repository to generate and inspect its full output.
+
+
+### Explicit consumer marker evidence — 2026-11-12
+
+- Extended the read-only source inventory to capture exact `consumer_id` field sightings limited to the registry's 15 allowed IDs, with source line and column.
+- Consumer marker sightings are reported separately from contract identifiers. The scanner does not infer a consumer-to-contract relationship from co-occurrence in the same file.
+- Updated the output schema to support evidence-only files, marker counts, and location records while preserving `consumer_assignment: not_performed` and `implementation_authorized: false`.
+- Added regression coverage for marker-only files and unknown consumer IDs; all relevant scanner/schema/test commits report CircleCI success. The final documentation update is awaiting CI.
+- This improves evidence collection but does not complete review of any of the 15 consumers or authorize consumer-scoped gate migration.
