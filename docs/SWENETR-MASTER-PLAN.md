@@ -852,3 +852,7 @@ Literal CommonJS `require("...")` calls are now captured alongside ESM import/ex
 ### Static module evidence extension — inventory 1.5.0
 
 The source inventory records literal dynamic imports and both direct `require()` and `module.require()` calls. It intentionally excludes nonliteral dynamic import expressions. Import attributes do not prevent recording the literal first argument. These remain candidate source edges only; no consumer-to-contract relationship is auto-approved.
+
+### PDSE source evidence inventory 1.6.0
+
+The inventory emits a deterministic eight-kind module-reference summary with zero-count kinds preserved. Its counters reconcile to the total module-reference count. This provides a compact evidence overview for review while retaining the scanner's read-only, non-authorizing boundary.
