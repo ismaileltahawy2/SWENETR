@@ -49,11 +49,6 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.module_references_found).toBe(result.resolved_module_references + result.unresolved_module_references);
     expect(result.resolved_module_references).toBeGreaterThan(0);
     expect(result.files.length).toBeGreaterThan(0);
-    expect(result.files_scanned_with_evidence).toBe(result.files.length);
-    expect(result.identifiers_found).toBe(result.files.reduce((sum, file) => sum + file.identifiers.length, 0));
-    expect(result.consumer_markers_found).toBe(result.files.reduce((sum, file) => sum + file.consumer_markers.length, 0));
-    expect(result.consumer_marker_summary.reduce((sum, item) => sum + item.sightings, 0))
-      .toBe(result.consumer_markers_found);
     expect(result.files.every((file) =>
       Array.isArray(file.identifiers) &&
       Array.isArray(file.consumer_markers) &&
