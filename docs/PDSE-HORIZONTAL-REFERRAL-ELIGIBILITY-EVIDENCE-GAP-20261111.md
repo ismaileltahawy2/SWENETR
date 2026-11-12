@@ -678,3 +678,8 @@ The reversal guard was extended to freeze any already-`cancelled` or `reversed` 
 
 
 Terminal-state runtime tests were added for both reward families. Each fixture simulates a legacy row already marked `reversed` (by temporarily removing only the transition guard), then verifies that the terminal-state trigger rejects reopening it to `held`. The horizontal case also confirms its consumed entitlement remains present. Commits `386163b` passed CircleCI; `84d9205` was pending at documentation time.
+
+
+## Compensation architecture contract recorded — 2026-11-12
+
+The detailed design-only contract is now recorded in `docs/PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md`. It preserves original settlement/reward/audit/route facts, requires append-only compensation evidence and balanced accounting legs, defines idempotent atomic processing and exact readback, and explicitly blocks implementation until payout evidence, refund allocation, held-versus-paid treatment, chargeback outcomes, and legal/finance decisions are resolved. It authorizes no financial mutation.
