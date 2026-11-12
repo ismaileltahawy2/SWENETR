@@ -93,9 +93,9 @@ function seedReferralEntitlement(
   db.query(`
     INSERT INTO referral_tree_rewards (
       id, allocation_id, order_id, beneficiary_user_id, child_user_id,
-      depth_from_root, amount_minor, currency, rule_version, ancestry_snapshot,
+      depth_from_root, amount_minor, currency, source_minor_digits, rule_version, ancestry_snapshot,
       attribution_evidence, status, amount_tahawy
-    ) VALUES (?, ?, ?, ?, ?, 1, 1000, ?, 'referral-tree-v1-parent-half-child',
+    ) VALUES (?, ?, ?, ?, ?, 1, 1000, ?, 2, 'referral-tree-v1-parent-half-child',
       'test-ancestry', 'test-attribution', 'held', ?)
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 }
@@ -174,9 +174,9 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
   db.query(`
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
-      amount_tahawy, currency, rule_version, eligibility_snapshot, status
+      amount_tahawy, currency, source_minor_digits, rule_version, eligibility_snapshot, status
     ) VALUES (?, 'association-source-allocation', 'association-source-order',
-      ?, 'association-match-product', '1000', 'EGP',
+      ?, 'association-match-product', '1000', 'EGP', 2,
       'commission-split-v2-50-20-20-10', 'verified-product-and-membership', 'held')
   `).run(sourceId, beneficiaryUserId);
 }
