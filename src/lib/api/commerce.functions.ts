@@ -1385,13 +1385,13 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       }>();
       const retrySource = data.sourceEntitlementType === "referral_tree_reward"
         ? await db.prepare(
-          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,o.status AS order_status,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,o.status AS order_status,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
         ).bind(data.sourceEntitlementId).first<{
           id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;
           order_status:string;amount_minor:string;
         }>()
         : await db.prepare(
-          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,o.status AS order_status,p.status AS paired_status,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,o.status AS order_status,p.status AS paired_status,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
         ).bind(data.sourceEntitlementId).first<{
           id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;
           order_status:string;paired_status:string;amount_minor:string;
