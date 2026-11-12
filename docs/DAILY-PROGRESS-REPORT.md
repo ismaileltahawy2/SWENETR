@@ -946,3 +946,15 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added an explicit supersession note to the master plan: the 2026-10-20 1% / 50-40-10 text is historical only; current policy is 2.5% / 50-20-20-10, buyer-paid separately. Retroactive policy approval does not mean historical rows were rewritten; production recalculation remains blocked pending its separate reviewed adjustment contract and release gates. Commit `5c008f8` is pending CircleCI.
 - No code or schema changes in this checkpoint; no production DB access, payout, refund, live wallet movement, historical financial mutation, merge, or deployment.
 - **Next:** verify the latest master-plan correction CI, then continue checking whether any read model/export or UI presents held referral rewards as spendable/paid. Correct any semantic status leakage with focused tests.
+
+
+## 2026-11-12 — held reward read-model and TAHAWY choice audit
+
+- Reviewed every current route with financial copy. Merchant dashboard and storefront show the current 2.5% buyer-paid separate commission and 50/20/20/10 split; storefront states no electronic payment is collected now. Existing `tests/commission-policy-ui-copy.test.ts` protects the wording.
+- Reviewed the only production reward-specific read path in `commerce.functions.ts`: the account-scoped TAHAWY aggregation status read returns planning-only figures, forces `choiceThresholdReached=false`, and keeps issuance, live-currency settlement and market trading disabled.
+- Reviewed `recordMyTahawyAggregationChoice`: source identity, beneficiary, amount, currency, precision and order state are derived server-side; source must be beneficiary-owned, order fulfilled, and reward still `held`. `direct_live_currency` is rejected before any record is created. The accepted threshold-path choice is bookkeeping only and does not mutate the held reward, issue SWENETR, credit a cash wallet, or settle currency.
+- Existing integration tests assert exact held-source checks, reject already eligible/reversed/cancelled sources, and verify payout states remain blocked. Developer wallets/integrations UI explicitly says disabled/no transfers; Budget Surplus UI warns against spending/settlement pending verification and reconciliation.
+- Added the evidence and limits to `PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md` in commit `8fb0848`; CircleCI pending at this update.
+- Master-plan historical interpretation commit `ab19221` and current 2.5% policy supersession commit `5c008f8` both passed CircleCI. Daily report update `4b39fef` also passed.
+- No source code change, financial write, production DB access, payout, live-currency transfer, merge, or deployment.
+- **Next:** check CI for the new read-model audit, then continue tracing any exports/reports and direct SQL consumers that could mislabel held or planning-only balances.
