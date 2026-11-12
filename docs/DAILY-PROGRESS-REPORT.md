@@ -1734,3 +1734,9 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - The contract requires all future compensation legs, paired Association projections, permitted source transition, authorization/audit evidence, and conservation controls to share one atomic write unit, followed by exact primary readback. It also defines deterministic ordering, duplicate/conflicting replay, over-compensation, partial Association, and lost-ack test cases.
 - Documentation commit: `0152a2282f3d9f16943cd8e846ab14d9bcc22013`.
 - This is not a production concurrency fix and does not claim hosted D1 race verification. A compensation writer remains blocked pending owner-approved accounting/authorization decisions, source-time currency provenance, and a hosted D1 execution-model test. No migration, endpoint, ledger mutation, payout, deployment, merge, or public release was made.
+
+### Deterministic claim-then-compensation history regression — 2026-11-12
+
+- Extended the migration-backed TAHAWY source-context integration suite with a deterministic ordered-event fixture: a claim is initially active; an exact later reversal retires it for current-active queries; both immutable rows remain present and linked in history.
+- This tests event ordering and historical preservation in SQLite only. It is not a simultaneous D1 race test, does not prove Worker transaction isolation, and does not implement a compensation writer.
+- Test commit: `59b2d64062ebf113913da8744397a9c679546e6c`. CircleCI status is pending at report authoring; verification is not claimed until the check completes.
