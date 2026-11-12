@@ -32,6 +32,10 @@ export function buildPdseDispatchReadiness(plan) {
       });
       const blockedUpstream = upstream.filter((dependency) =>
         dependency.execution_status !== "planning_only" ||
+        dependency.readiness === "blocked_by_execution_gate" ||
+        dependency.readiness === "blocked_by_upstream_gate"
+      );
+      const unacceptedUpstream = upstream.filter((dependency) =>
         dependency.state !== "accepted"
       );
       const gateBlocked = workPackage.execution_status !== "planning_only" ||
@@ -39,13 +43,17 @@ export function buildPdseDispatchReadiness(plan) {
       const readiness = gateBlocked
         ? "blocked_by_execution_gate"
         : blockedUpstream.length > 0
-          ? "waiting_for_upstream_acceptance"
-          : "awaiting_human_review";
+          ? "blocked_by_upstream_gate"
+          : unacceptedUpstream.length > 0
+            ? "waiting_for_upstream_acceptance"
+            : "awaiting_human_review";
       const nextAction = readiness === "blocked_by_execution_gate"
         ? "resolve_declared_gate_with_required_human_approval"
-        : readiness === "waiting_for_upstream_acceptance"
-          ? "wait_for_all_upstream_packages_to_be_accepted"
-          : "human_review_of_root_work_package";
+        : readiness === "blocked_by_upstream_gate"
+          ? "resolve_upstream_execution_gate_before_review"
+          : readiness === "waiting_for_upstream_acceptance"
+            ? "wait_for_all_upstream_packages_to_be_accepted"
+            : "human_review_of_root_work_package";
       const projection = {
         package_id: workPackage.package_id,
         workstream: workPackage.workstream,
