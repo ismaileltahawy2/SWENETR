@@ -79,3 +79,14 @@ The current approved scope is architecture and evidence design, plus the specifi
 - No application source, migration, test, schema, consumer registry, manifest, API or UI implementation was changed. No tests were run.
 
 **Latest change commits in this slice:** `658aba8e739d73b55325323a9e47fcaadb37a312`, `8dbcb980e0fbfcbf9c5a1e9e0740bc3799c71bdb`, `fdb7848d28ced5bf04341e4d460c8c35dd3b1429`, `07ce1b4df7c33addee78675968c0710080129a71`.
+
+
+## File-level monetary implementation blueprint — 2026-11-12
+
+- Added canonical wire DTO shapes and strict provenance states to the approved monetary contract.
+- Added SQL text-cast requirements before JavaScript driver materialization, plus a documented SQLite SUM overflow defect and separate consistency gates for immutable Budget Surplus vs mutable fulfilled-order KPI aggregation.
+- Added file-by-file API/read-model and UI implementation blueprint, test additions, exclusions and pre-authorization gates.
+- Distinguished persisted product/order/ledger amounts from the merchant dashboard's non-persisted scenario calculator; the latter requires explicit scenario currency/precision and cannot claim source provenance.
+- No source code, test, schema, migration, consumer map, manifest or UI was changed. This remains documentation-only and does not authorize runtime implementation.
+
+**Latest documentation commits:** `47d9ec32a67e0c110d53352a5f6e58ea57c01aeb`, `5e152e53a8af8cdb8afc2ca9f1c82cc479c3dc35`.
