@@ -1065,3 +1065,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Each retained file now includes its `module_references` array, including an empty array where applicable; this matches the JSON Schema contract.
 - Tightened regression assertions to verify line coordinates for import, re-export, and type-only import records, and to verify that module-only evidence does not create consumer or contract assignments.
 - This correction closes an integration gap between the extraction helper and the inventory output. CI is the verification gate; no local Bun execution is claimed.
+
+
+### Conservative relative-module resolution — 2026-11-12
+
+- Added deterministic resolution for relative imports/re-exports using exact paths, common source extensions, and conventional index files.
+- Resolved edges record repository-relative target paths; unresolved edges remain explicit with null targets.
+- Resolution is constrained to repository paths and excludes symlink targets. Aliases, package exports, bundler-specific rules, and runtime reachability remain outside scope.
+- Added fixtures covering resolved imports, re-exports, type-only imports, and an unresolved reference. No consumer assignment or implementation authorization is inferred.
