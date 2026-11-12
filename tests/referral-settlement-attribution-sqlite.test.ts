@@ -1514,6 +1514,22 @@ test("refuses to commit a horizontal reward when its entitlement materialization
       "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE allocation_id='allocation-a-b'",
     ).get()).toEqual({ count: 1 });
 
+    // A reward status alone is not a compensating financial event. Until the
+    // approved reversal writer exists, direct cancellation/reversal is blocked,
+    // and the already-consumed restock-epoch entitlement remains immutable.
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='reversed' WHERE allocation_id='allocation-a-b'",
+    ).run()).toThrow(/compensating workflow/);
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='cancelled' WHERE allocation_id='allocation-a-b'",
+    ).run()).toThrow(/compensating workflow/);
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b'",
+    ).get()).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE allocation_id='allocation-a-b'",
+    ).get()).toEqual({ count: 1 });
+
     // Simulate a partially applied/drifted migration: reward admission still
     // validates the route, but its AFTER INSERT entitlement writer is missing.
     db.exec("DROP TRIGGER trg_transaction_referral_reward_record_horizontal_entitlement");
