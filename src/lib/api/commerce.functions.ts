@@ -899,23 +899,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                                             AND o.product_id=terminal.receiving_product_id
                                             AND o.merchant_id=terminal.receiving_merchant_id
                                             AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL})))
-          THEN 1 ELSE 0 END AS complete
-          FROM orders o JOIN commission_allocations a
-            ON a.order_id=o.id AND a.id=?
-          WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
-          .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-          ,(SELECT json_group_array(amount_tahawy) FROM (
+          THEN 1 ELSE 0 END AS complete,
+          (SELECT json_group_array(amount_tahawy) FROM (
              SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id=a.id
              UNION ALL
              SELECT amount_tahawy FROM budget_surplus_tahawy_entries
               WHERE allocation_id=a.id AND component_key='association'
            )) AS association_tahawy_amounts,
-           CAST(a.association_share_tahawy AS TEXT) AS association_share_tahawy
+          CAST(a.association_share_tahawy AS TEXT) AS association_share_tahawy
           FROM orders o JOIN commission_allocations a
             ON a.order_id=o.id AND a.id=?
           WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
-          .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-          .first<{complete:number;allocation_id:string;referral_share_minor:number;association_share_tahawy:string;association_tahawy_amounts:string}>(),
+          .bind(commissionEventId,user.id,allocationId,order.id,user.id).first<{complete:number;allocation_id:string;referral_share_minor:number;association_share_tahawy:string;association_tahawy_amounts:string}>(),
         (committed) => committed.complete === 1
           && hasExactAssociationTahawyConservation(committed.association_share_tahawy, committed.association_tahawy_amounts),
         (committed) => committed.referral_share_minor > 0,
