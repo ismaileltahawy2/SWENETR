@@ -1489,3 +1489,6 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 
 - The first CI run after the owner-surface contract bump reported failure on regression commit `fac42e9d20c0e9f301643ada13971365d2412428`. Source review found two remaining assertions in `tests/pdse-impact-analyzer.test.ts` still pinned to `1.4.0`; the contract had already advanced to `1.5.0`.
 - Updated both stale assertions to `1.5.0` in `d40e0cd5ed44ec055646e63f15780628e2f26a3a`. This is the identified source-level mismatch behind the version bump regression; the corrected commit still requires its own CI result before the suite is considered green.
+
+
+- Extended the authentication regression one step further to compare the login surface's customer/merchant/supplier role set with the server-side `registerAccount` Zod enum and `UserRole` union. This guards against future UI/API role drift; commit `035bc5af1fa89c99546aeb6fad4a32a176652b9f` awaits exact-commit CI.
