@@ -3,6 +3,10 @@ import { verifyPdsePlanArtifact } from "./verify-pdse-plan-artifact.mjs";
 
 const BLOCKED_GATE_PREFIX = "blocked_";
 const TERMINAL_PACKAGE_STATES = new Set(["blocked", "superseded", "rejected"]);
+const KNOWN_PACKAGE_STATES = new Set([
+  "proposed", "awaiting_output", "awaiting_human_decision", "accepted",
+  ...TERMINAL_PACKAGE_STATES,
+]);
 
 export function buildPdseDispatchReadiness(plan) {
   const validationErrors = verifyPdsePlanArtifact(plan);
@@ -16,6 +20,11 @@ export function buildPdseDispatchReadiness(plan) {
       batch: batch.batch,
     }))
   );
+  for (const workPackage of packages) {
+    if (!KNOWN_PACKAGE_STATES.has(workPackage.state)) {
+      throw new TypeError(`Cannot project dispatch readiness for package ${workPackage.package_id}: unsupported package state ${String(workPackage.state)}`);
+    }
+  }
   const packageById = new Map(packages.map((workPackage) => [workPackage.package_id, workPackage]));
   const readinessById = new Map();
   const projectedBatches = plan.generated_work_package_batches.map((batch) => ({
