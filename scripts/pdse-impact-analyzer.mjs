@@ -593,7 +593,55 @@ function deriveSurfaceImpacts(manifest, terminalApproval = false) {
   };
 }
 
-export function buildWorkPackageLayers(workPackages) {
+export const WORKSTREAM_OUTPUTS = {
+  GOV: ["decision record with source, approval, effective date, and supersession"],
+  ARC: ["versioned domain contract and dependency boundary"],
+  FIN: ["financial invariants and approval-gated change boundary"],
+  DB: ["schema impact and migration compatibility plan"],
+  BE: ["backend implementation and persistence changes within frozen contracts"],
+  API: ["typed API and event contract changes"],
+  DSN: ["design tokens and reusable component impact"],
+  UX: ["role-based journey and interaction-state changes"],
+  UI: ["screen implementation aligned with approved design and API contracts"],
+  SEC: ["threat and authorization review with fail-closed cases"],
+  EXT: ["integration adapter changes and provider failure handling"],
+  QA: ["automated regression coverage and exact verification evidence"],
+  DOC: ["synchronized architecture, roadmap, and execution records"],
+  REL: ["release readiness evidence; no release action"],
+  INT: ["cross-workstream drift and acceptance decision"],
+};
+const WORKSTREAM_DOMAINS = {
+  GOV: "governance", ARC: "architecture", FIN: "finance", DB: "data_schema",
+  BE: "commerce_backend", API: "api_contracts", DSN: "design_system",
+  UX: "ux_journeys", UI: "ui", SEC: "security", EXT: "integrations",
+  QA: "testing", DOC: "documentation", REL: "release", INT: "testing",
+};
+
+function buildGeneratedWorkPackageBatches(manifest, workstreamBatches) {
+  return workstreamBatches.map((batch) => ({
+    batch: batch.batch,
+    parallel: batch.parallel,
+    work_packages: batch.workstreams.map((workstream) => ({
+      package_id: `${manifest.change_id}-${workstream.id}`,
+      workstream: workstream.id,
+      title: workstream.title,
+      domain: WORKSTREAM_DOMAINS[workstream.id],
+      risk_tier: workstream.risk,
+      depends_on: workstream.dependencies.map((dependency) => `${manifest.change_id}-${dependency}`),
+      required_outputs: WORKSTREAM_OUTPUTS[workstream.id],
+      acceptance: [
+        `Deliver the ${workstream.id} output without exceeding the declared change scope.`,
+        "Preserve upstream contract versions and record any detected drift as a blocker.",
+        "Do not perform merge, deployment, production-data, or other separately gated actions.",
+      ],
+      state: "proposed",
+      planning_only: true,
+      execution_authorized: false,
+    })),
+  }));
+}
+
+function buildWorkPackageLayers(workPackages) {
   const nodes = new Map(workPackages.map((workPackage) => [
     workPackage.package_id,
     {
@@ -851,6 +899,7 @@ export function buildImpactPlan(manifest) {
   }
 
   const evidenceHashes = computeEvidenceHashes(manifest, surfaceImpacts);
+  const generatedWorkPackageBatches = buildGeneratedWorkPackageBatches(manifest, batches);
 
   return {
     engine: "SWENETR-PDSE",
@@ -907,6 +956,10 @@ export function buildImpactPlan(manifest) {
           };
         }),
       })),
+    generated_work_package_batches: generatedWorkPackageBatches,
+    generated_work_package_count: generatedWorkPackageBatches.reduce(
+      (count, batch) => count + batch.work_packages.length, 0,
+    ),
     parallel_batches: batches.map((batch) => ({
       ...batch,
       workstreams: batch.workstreams.map((workstream) => ({
