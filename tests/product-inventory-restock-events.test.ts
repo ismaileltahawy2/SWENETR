@@ -272,3 +272,59 @@ test("production cancellation batch rolls back the order transition if stock res
     expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get()).toEqual({count:1,epoch:1});
   } finally { db.close(); }
 });
+
+
+test("production order-creation batch commits stock, order, and creation event as one unit", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:2,epoch:1,kind:"restock_epoch_started"});
+    const createOrderLikeProduction = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?")
+        .run(2,"product-a",2,"merchant-a",100,"EGP","canonical-a");
+      db.query(`INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+         unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,
+         commission_status,canonical_product_id,idempotency_key)
+        SELECT 'order-created','product-a','merchant-a','Customer','000','Address',2,
+          100,200,200,'EGP','pending',NULL,'not_applicable','canonical-a','order-created-key'
+        WHERE changes()=1`).run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT 'created-event','order-created','created','created' WHERE EXISTS (SELECT 1 FROM orders WHERE id='order-created')")
+        .run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT 'creation-guard',NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='created-event' AND e.event_type='created' WHERE o.id='order-created' AND o.merchant_id='merchant-a')")
+        .run();
+    });
+    expect(() => createOrderLikeProduction()).not.toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:0});
+    expect(db.query("SELECT status,quantity FROM orders WHERE id='order-created'").get()).toEqual({status:"pending",quantity:2});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-created' AND event_type='created'").get()).toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE event_type='order_creation_guard'").get()).toEqual({count:0});
+  } finally { db.close(); }
+});
+
+test("production order-creation batch rolls back stock when the creation event cannot persist", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:2,epoch:1,kind:"restock_epoch_started"});
+    db.exec("CREATE TRIGGER reject_order_created_event BEFORE INSERT ON order_events WHEN NEW.event_type='created' BEGIN SELECT RAISE(ABORT,'injected creation-event failure'); END");
+    const createOrderLikeProduction = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?")
+        .run(2,"product-a",2,"merchant-a",100,"EGP","canonical-a");
+      db.query(`INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+         unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,
+         commission_status,canonical_product_id,idempotency_key)
+        SELECT 'order-rollback-create','product-a','merchant-a','Customer','000','Address',2,
+          100,200,200,'EGP','pending',NULL,'not_applicable','canonical-a','order-rollback-create-key'
+        WHERE changes()=1`).run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT 'created-event-fail','order-rollback-create','created','created' WHERE EXISTS (SELECT 1 FROM orders WHERE id='order-rollback-create')")
+        .run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT 'creation-guard-fail',NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='created-event-fail' AND e.event_type='created' WHERE o.id='order-rollback-create' AND o.merchant_id='merchant-a')")
+        .run();
+    });
+    expect(() => createOrderLikeProduction()).toThrow(/injected creation-event failure/);
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:2});
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-rollback-create'").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-rollback-create'").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get()).toEqual({count:1,epoch:1});
+  } finally { db.close(); }
+});
