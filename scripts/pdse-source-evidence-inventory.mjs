@@ -112,6 +112,11 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   files.sort((a, b) => a.path.localeCompare(b.path));
   const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
   const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
+  const consumerMarkerSummary = [...CONSUMER_IDS].sort().map((consumer_id) => ({
+    consumer_id,
+    sightings: files.reduce((sum, file) =>
+      sum + file.consumer_markers.filter((marker) => marker.consumer_id === consumer_id).length, 0),
+  }));
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
     version: "1.0.0",
