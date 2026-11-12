@@ -236,3 +236,17 @@ A deterministic six-outcome `module_reference_resolution_summary` now reports co
 ### Canonical scan-root handling
 
 Caller-supplied scan roots are now normalized to repository-relative POSIX paths, duplicate aliases such as `./schemas` and `schemas` are collapsed, and descendant roots are removed when an ancestor is already scanned. Explicit roots under excluded directories (for example `node_modules`) are skipped, so callers cannot bypass the scanner's exclusion policy by naming a nested path directly.
+
+## 9. Runtime registry strictness — 2026-11-12
+
+The consumer resolver now rejects unsupported properties at three selected-record boundaries:
+
+- Registry root: only `registry_id`, `version`, `status`, and `consumers` are accepted.
+- Selected consumer entry: only the declared identity, review state, prerequisite list, and review-evidence fields are accepted.
+- Each prerequisite record: only exact `contract_id` and `version` fields are accepted.
+
+This mirrors the schema's `additionalProperties: false` behavior at the runtime resolver boundary, so unrecognized metadata cannot silently influence a selected consumer's result. Validation remains consumer-scoped for unrelated entries while the migration-parity evaluator retains its separate whole-registry integrity check.
+
+**Regression coverage added:** unsupported root, consumer-entry, and prerequisite-record fields all produce `configuration_error`; `implementation_authorized` remains false.
+
+**Verification:** resolver implementation commit `6617d08127769b1f10b274afc5786a845e528222` — CircleCI passed. Regression-test commit `6db9f89396396c1cc43454d003e6ce7c4b07483f` — CircleCI pending at report time. The tests are not marked CI-verified until that run completes.
