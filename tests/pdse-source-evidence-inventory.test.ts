@@ -279,7 +279,7 @@ describe("PDSE read-only source evidence inventory", () => {
       {
         specifier: "@/linked/target",
         line: 2,
-        column: 22,
+        column: 24,
         resolution: "relative_specifier_unresolved",
         target_path: null,
       },
