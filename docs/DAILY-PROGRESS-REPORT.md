@@ -1210,3 +1210,11 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Restricted AST import parsing to TypeScript/JavaScript source extensions; Markdown, SQL, and JSON files remain eligible for identifier evidence but cannot emit module edges.
 - Added resolver support and regression coverage for `.d.mts` and `.d.cts` declaration modules.
 - CircleCI verified green for source-extension restriction `907f90bde038373df4d92020847261d510632cdd`, documentation/SQL negative fixture `4a9d4d1d8387b2b8e1263e7ad8974e167d2600c4`, declaration resolver `ccb84f653ca4deee284f0f1450aa20ec111d22bb`, and declaration tests `75b2e21e7e1958985ee63bc2d6d07066c2482a81`.
+
+
+### Inventory schema 1.2.0 and path-pattern correction — 2026-11-12
+
+- Corrected JSON Schema path patterns so runtime regex evaluation rejects absolute paths and parent-directory traversal segments; regression tests now execute each pattern against valid and invalid examples.
+- Bumped inventory schema and payload to `1.2.0` to add the `import_equals` module-reference kind.
+- Added AST classification for TypeScript external-module import assignments and inline all-type named imports.
+- CircleCI passed schema correction `d5c7be21406bf1e7d3062fe6028afae9f610e5e8`, executable path-pattern assertions `ba68412900d4a3d15264fd9641142495c8b6ceee`, import parser `4fe048761f13843dc3dc1c7bb991410389207fc3`, schema version `21d256304ddcc4ce5f934d4e51de3ceb3f78f97d`, and import-kind fixture `e257362fbe02b4e696e63a87e78db2b457c43c17`. The fixture newline correction `b3dd44567c23f92ced6937605ce46d22d0a30fee` is awaiting CI.
