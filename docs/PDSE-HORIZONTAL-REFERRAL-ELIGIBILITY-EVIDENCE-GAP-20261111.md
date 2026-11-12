@@ -480,3 +480,10 @@ The initial post-batch readback now projects the same immutable order identity, 
 - Readback row type narrowing: `7d49369deb82f6e650e18fdf0eb723c177edb2ad` (CircleCI success).
 - Regression test that initial success and later replay require the same evidence: `1be1e35d8a3d2c5c2e7c99f2efd694f065883787` (CI pending at documentation time).
 - No production database was accessed or changed. This validates application-level readback logic through CI, not real D1 simultaneous request scheduling.
+
+
+The atomic order-creation batch's route-snapshot sentinel was strengthened as well. It now requires the exact generated snapshot ID to exist for the same order/idempotency key **and** requires the shared full route predicate to pass, including immutable route intent and legacy-hop link lineage. Previously the sentinel checked only snapshot child-hop count, which was weaker than the post-batch readback contract.
+
+- Atomic batch guard: `fc1e4c32258d2cb5a3fe5339b58348f8dfd6ec95` (CircleCI success).
+- The same shared SQL predicate is exercised against migration-created SQLite route fixtures, including orphan snapshot rejection.
+- No production data or financial records were changed.
