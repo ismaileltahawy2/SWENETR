@@ -356,6 +356,7 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(entitlementCommitGuard).toContain("$.orderId");
   expect(entitlementCommitGuard).toContain("$.allocationId");
   expect(entitlementCommitGuard).toContain("stockout_route_legacy_hop_links");
+  expect(entitlementCommitGuard.match(/FROM stockout_route_legacy_hop_links legacy_link/g) ?? []).toHaveLength(1);
 });
 
 test("horizontal referral route participants retain allocation and exact hop-role identity", () => {
