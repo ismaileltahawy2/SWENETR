@@ -9,6 +9,35 @@ export function verifyPdsePlanArtifact(plan) {
   if (plan.mode !== "read-only-dry-run") errors.push("plan mode must be read-only-dry-run");
   if (plan.execution_authorized !== false) errors.push("plan must not authorize execution");
   if (plan.write_operations !== false) errors.push("plan must not enable write operations");
+  if (plan.architecture_dependency_graph !== undefined) {
+    const architecture = plan.architecture_dependency_graph;
+    if (!architecture || typeof architecture !== "object" || Array.isArray(architecture)) {
+      errors.push("architecture dependency graph metadata must be an object");
+    } else {
+      if (architecture.graph_id !== "SWENETR-PDSE-DOMAIN-DEPENDENCY-GRAPH") {
+        errors.push("architecture dependency graph identity is invalid");
+      }
+      if (typeof architecture.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(architecture.version)) {
+        errors.push("architecture dependency graph version is invalid");
+      }
+      if (!/^[a-f0-9]{64}$/.test(architecture.sha256 ?? "") ||
+          architecture.sha256 !== plan.evidence_hashes?.domain_dependency_graph_sha256) {
+        errors.push("architecture dependency graph hash does not match plan evidence");
+      }
+      if (!Array.isArray(architecture.layer_batches) ||
+          architecture.layer_batches.some((batch, index) =>
+            !batch || batch.batch !== index + 1 || !Array.isArray(batch.layers) ||
+            batch.layers.length === 0 || batch.parallel !== (batch.layers.length > 1)
+          )) {
+        errors.push("architecture dependency graph batches are invalid");
+      }
+      if (architecture.execution_authorized !== false ||
+          architecture.writes_authorized !== false ||
+          architecture.release_authorized !== false) {
+        errors.push("architecture dependency graph must preserve no-execution guards");
+      }
+    }
+  }
   if (!/^[a-f0-9]{64}$/.test(plan.evidence_hashes?.impact_fingerprint ?? "")) {
     errors.push("plan must contain a SHA-256 impact fingerprint");
   }
