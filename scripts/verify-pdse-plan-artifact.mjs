@@ -70,7 +70,7 @@ export function verifyPdsePlanArtifact(plan) {
 function main() {
   const filePath = process.argv[2];
   if (!filePath) {
-    process.stderr.write("Usage: node scripts/verify-pdse-plan-artifact.mjs <plan.json>\\n");
+    process.stderr.write("Usage: node scripts/verify-pdse-plan-artifact.mjs <plan.json>\n");
     process.exitCode = 2;
     return;
   }
@@ -78,13 +78,13 @@ function main() {
     const plan = JSON.parse(readFileSync(filePath, "utf8"));
     const errors = verifyPdsePlanArtifact(plan);
     if (errors.length) {
-      process.stderr.write(`Invalid PDSE plan artifact:\\n- ${errors.join("\\n- ")}\\n`);
+      process.stderr.write(`Invalid PDSE plan artifact:\n- ${errors.join("\n- ")}\n`);
       process.exitCode = 1;
       return;
     }
-    process.stdout.write("PDSE plan artifact verified\\n");
+    process.stdout.write("PDSE plan artifact verified\n");
   } catch (error) {
-    process.stderr.write(`Unable to verify PDSE plan artifact: ${error.message}\\n`);
+    process.stderr.write(`Unable to verify PDSE plan artifact: ${error.message}\n`);
     process.exitCode = 1;
   }
 }
