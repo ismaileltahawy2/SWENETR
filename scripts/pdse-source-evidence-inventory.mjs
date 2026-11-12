@@ -379,11 +379,8 @@ function collectReachableIdentifierCandidates(files) {
 export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS }) {
   const root = realpathSync(resolve(repositoryRoot));
   if (!Array.isArray(roots)) throw new TypeError("Scan roots must be an array");
-  const scanRoots = [...new Set(roots)];
-  const files = [];
-  const seenPaths = new Set();
-  const compilerOptions = loadCompilerOptions(root);
-  for (const candidate of scanRoots) {
+  const rootCandidates = new Map();
+  for (const candidate of roots) {
     if (typeof candidate !== "string" || !candidate.trim()) {
       throw new TypeError("Every scan root must be a non-empty relative path");
     }
@@ -404,7 +401,23 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     if (actualDirectory !== root && !actualDirectory.startsWith(root + sep)) {
       throw new Error(`Scan root resolves outside repository root: ${candidate}`);
     }
-    walk(directory, root, files, compilerOptions, seenPaths);
+    const normalizedPath = toPosixPath(relative(root, directory)) || ".";
+    if (normalizedPath !== "." && normalizedPath.split("/").some((part) => EXCLUDED_DIRECTORIES.has(part))) {
+      continue;
+    }
+    rootCandidates.set(normalizedPath, directory);
+  }
+  const orderedRootPaths = [...rootCandidates.keys()].sort((a, b) => a.localeCompare(b));
+  const scanRoots = orderedRootPaths.filter((candidate) =>
+    !orderedRootPaths.some((parent) =>
+      parent !== candidate && (parent === "." || candidate.startsWith(parent + "/"))
+    )
+  );
+  const files = [];
+  const seenPaths = new Set();
+  const compilerOptions = loadCompilerOptions(root);
+  for (const candidate of scanRoots) {
+    walk(rootCandidates.get(candidate), root, files, compilerOptions, seenPaths);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
   const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
