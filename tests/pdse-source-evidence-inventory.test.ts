@@ -362,6 +362,8 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { type Shape } from "./types";',
       'import legacy = require("./legacy");',
       'void import("./dynamic", { with: { type: "json" } });',
+      'void require("./legacy");',
+      'void module.require("./legacy");',
       'const dynamicName = "./dynamic";',
       'void import(dynamicName);',
     ].join("\n"));
@@ -387,6 +389,24 @@ describe("PDSE read-only source evidence inventory", () => {
       {
         specifier: "./legacy",
         kind: "import_equals",
+        resolution: "resolved",
+        target_path: "src/legacy.ts",
+      },
+      {
+        specifier: "./dynamic",
+        kind: "dynamic_import",
+        resolution: "resolved",
+        target_path: "src/dynamic.ts",
+      },
+      {
+        specifier: "./legacy",
+        kind: "require_call",
+        resolution: "resolved",
+        target_path: "src/legacy.ts",
+      },
+      {
+        specifier: "./legacy",
+        kind: "require_call",
         resolution: "resolved",
         target_path: "src/legacy.ts",
       },
