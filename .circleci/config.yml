@@ -46,6 +46,15 @@ jobs:
           path: pdse-source-evidence-inventory.json
           destination: pdse/pdse-source-evidence-inventory.json
       - run:
+          name: Generate immutable PDSE work-package plan
+          command: bun run pdse:plan changes/SWN-20261110-PDSE-001.json > pdse-generated-plan.json
+      - store_artifacts:
+          path: artifacts/pdse/plans/SWN-20261110-PDSE-001.plan.json
+          destination: pdse/plans/SWN-20261110-PDSE-001.plan.json
+      - store_artifacts:
+          path: pdse-generated-plan.json
+          destination: pdse/pdse-generated-plan.json
+      - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
