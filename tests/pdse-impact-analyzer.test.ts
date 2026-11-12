@@ -1622,7 +1622,10 @@ describe("PDSE human acceptance synchronization ledger", () => {
     expect(ledger.chain_head).toMatch(/^[a-f0-9]{64}$/);
     expect(ledger.events[0].previous_hash).toBe("0".repeat(64));
     expect(ledger.events[1].previous_hash).toBe(ledger.events[0].event_hash);
-    expect(verifyPdseSynchronizationLedger(ledger)).toEqual([]);
+    expect(verifyPdseSynchronizationLedger(ledger, plan)).toEqual([]);
+    const mismatchedPlan = buildImpactPlan({ ...baseManifest, title: "Changed source plan" });
+    expect(verifyPdseSynchronizationLedger(ledger, mismatchedPlan))
+      .toContain("ledger fingerprint does not match source plan");
     const tampered = structuredClone(ledger);
     tampered.events[0].payload.evidence_ref = "commit:tampered";
     expect(verifyPdseSynchronizationLedger(tampered)).toContain("event 1 hash does not match its payload");
