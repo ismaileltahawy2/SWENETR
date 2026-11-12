@@ -47,6 +47,7 @@ type RouteParticipantRow = {
   snapshot_id: string;
   chain_id: string;
   hop_id: string;
+  parent_hop_id: string | null;
   sequence_no: number;
   route_id: string;
   route_record_id: string;
@@ -412,6 +413,7 @@ export async function loadVerifiedReferralSettlementAttribution(
          s.id AS snapshot_id,
          s.chain_id AS chain_id,
          h.id AS hop_id,
+         h.parent_hop_id AS parent_hop_id,
          sh.sequence_no AS sequence_no,
          h.id AS route_id,
          legacy_route.id AS route_record_id,
@@ -581,14 +583,16 @@ export async function loadVerifiedReferralSettlementAttribution(
     const rawParticipant = participantRows[index] as unknown as RouteParticipantRow;
     if (index === 0) {
       if (rawParticipant.source_product_id !== current.original_product_id
-        || participant.originalMerchantId !== current.original_merchant_id) {
+        || participant.originalMerchantId !== current.original_merchant_id
+        || rawParticipant.parent_hop_id !== null) {
         return fail("invalid_route_evidence");
       }
     } else {
       const previous = routeParticipants[index - 1];
       const previousRaw = participantRows[index - 1] as unknown as RouteParticipantRow;
       if (rawParticipant.source_product_id !== previousRaw.receiving_product_id
-        || participant.originalMerchantId !== previous.receivingMerchantId) {
+        || participant.originalMerchantId !== previous.receivingMerchantId
+        || rawParticipant.parent_hop_id !== previous.hopId) {
         return fail("invalid_route_evidence");
       }
     }
