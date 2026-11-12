@@ -128,3 +128,14 @@ This document records architecture and implementation boundaries. It does not ap
 - Not yet established: exhaustive repository-wide contract inventory and owner-reviewed consumer mappings.
 - Not performed: local Bun test execution.
 - CI: latest verification for commit `b95fd9683aefaac3698462be79983f931ebf72cc` was pending at the last status check; do not treat it as passed until a completed status is observed.
+
+
+## 11. Follow-up — API journey evidence and current boundary — 2026-11-12
+
+The dedicated `PDSE-UI-SURFACE-CONTRACT` is now version `1.2.0`. Its `api_contracts` domain maps to five existing, route-backed journeys: customer browse/order and checkout (`src/routes/index.tsx`); merchant order management and inventory/fulfillment (`src/routes/dashboard.tsx`); and owner accounting review (`src/routes/developer.tsx`). These are explicit UI/UX impact targets, not entries in `required_contracts` for the API consumer or any other workstream.
+
+The architecture domain remains intentionally without a journey mapping. The impact analyzer emits explicit UI/UX mapping-gap review tasks for architecture; it does not infer an architecture journey.
+
+CircleCI verification is confirmed successful for the mapping, contract-version, regression-test, and inventory-documentation commits. The consumer registry remains `inventory_pending`; all 15 consumer entries remain `unreviewed`. The legacy global contract gate remains authoritative, consumer-scoped diagnostics remain non-authoritative, and implementation authorization remains false.
+
+No exhaustive repository-wide contract catalogue, owner-reviewed consumer mapping, local Bun test execution, finance mutation, production migration, merge, or deployment is claimed.
