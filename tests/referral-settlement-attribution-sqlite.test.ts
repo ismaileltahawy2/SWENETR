@@ -1526,6 +1526,19 @@ test("refuses to commit a horizontal reward when its entitlement materialization
     expect(db.query(
       "SELECT status FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b'",
     ).get()).toEqual({ status: "held" });
+
+    // Simulate a pre-existing legacy terminal state, then verify that it
+    // cannot be reopened by a status-only update.
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_reversal_requires_compensation_workflow");
+    db.query(
+      "UPDATE transaction_referral_rewards SET status='reversed' WHERE allocation_id='allocation-a-b'",
+    ).run();
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='held' WHERE allocation_id='allocation-a-b'",
+    ).run()).toThrow(/terminal and immutable/);
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b'",
+    ).get()).toEqual({ status: "reversed" });
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE allocation_id='allocation-a-b'",
     ).get()).toEqual({ count: 1 });
