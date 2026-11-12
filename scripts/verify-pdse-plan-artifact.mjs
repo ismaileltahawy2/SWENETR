@@ -85,8 +85,10 @@ export function verifyPdsePlanArtifact(plan) {
     }
   }
   for (const [index, batch] of batches.entries()) {
-    for (const item of batch?.work_packages ?? []) {
-      for (const dependency of item?.depends_on ?? []) {
+    if (!Array.isArray(batch?.work_packages)) continue;
+    for (const item of batch.work_packages) {
+      if (!item || typeof item !== "object" || Array.isArray(item) || !Array.isArray(item.depends_on)) continue;
+      for (const dependency of item.depends_on) {
         const dependencyBatch = batchById.get(dependency);
         if (dependencyBatch === undefined) {
           errors.push(`package ${item.package_id} references unknown dependency ${dependency}`);
