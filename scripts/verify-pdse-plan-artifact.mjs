@@ -46,6 +46,13 @@ export function verifyPdsePlanArtifact(plan) {
       }
       if (!Array.isArray(item?.required_outputs) || item.required_outputs.length === 0) {
         errors.push(`package ${item?.package_id ?? "<unknown>"} has no required outputs`);
+      } else {
+        if (item.required_outputs.some((output) => typeof output !== "string" || !output.trim())) {
+          errors.push(`package ${item?.package_id ?? "<unknown>"} required outputs must contain only non-empty strings`);
+        }
+        if (new Set(item.required_outputs).size !== item.required_outputs.length) {
+          errors.push(`package ${item?.package_id ?? "<unknown>"} required outputs must be unique`);
+        }
       }
       if (!Array.isArray(item?.acceptance) || item.acceptance.length === 0) {
         errors.push(`package ${item?.package_id ?? "<unknown>"} has no acceptance criteria`);
