@@ -468,3 +468,15 @@ The creation-event cardinality expression is now centralized as `ORDER_PLACEMENT
 - Shared SQL predicate: `05309ca0c880bcb29ed0542a5be62fa5f11b6ece`.
 - API reuse: `7f730600666b8d5f1972dfa5cffd735e99c4e962`.
 - Migration-backed cardinality test: `ddc821673b535fc14f6ad790b2f6ac066309603c`.
+
+
+### Initial order-creation success uses the replay evidence contract — 2026-11-12
+
+A review of the successful first-attempt path found it was weaker than the idempotent replay paths: after the atomic batch, it previously confirmed only the exact creation-event ID and merchant-owned order row before returning success. That did not independently evaluate the full route snapshot/intent lineage predicate used by retry readback.
+
+The initial post-batch readback now projects the same immutable order identity, route intent ID, complete route snapshot predicate, orphan-snapshot indicator, and exact-one creation-event cardinality. It passes that evidence through `assessOrderPlacementReplay` before returning success. Incomplete or mismatched evidence fails closed and tells the user not to resubmit before reviewing the order.
+
+- Initial success path evidence enforcement: `b04edfff0d0f261ddf488bc6441698ea1124a2c5` (CircleCI success).
+- Readback row type narrowing: `7d49369deb82f6e650e18fdf0eb723c177edb2ad` (CircleCI success).
+- Regression test that initial success and later replay require the same evidence: `1be1e35d8a3d2c5c2e7c99f2efd694f065883787` (CI pending at documentation time).
+- No production database was accessed or changed. This validates application-level readback logic through CI, not real D1 simultaneous request scheduling.
