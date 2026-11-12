@@ -92,3 +92,21 @@ Before implementation can be considered, test at least:
 **Not authorized:** registry tables/migrations, seed/import, release creation or activation, product/order writer changes, FX/gold/TAHAWY changes, UI/API implementation, financial writes, backfill, merge, or deployment.
 
 This is a documentation-only audit. It does not change commission policy, entitlements, ledger balances, reserves, payouts, or production behavior.
+
+
+## Owner decision reconciliation — 2026-11-12
+
+The owner approved the lifecycle event vocabulary and append-only event-sourced model on 2026-11-12: `review`, `approval`, `activation`, `suspension`, `reinstatement`, `supersession`, and `revocation`. The canonical event store name is `currency_definition_release_events`; release identity remains `currency_definition_release_id`.
+
+This approval closes the event-vocabulary choice, not every transition's operational semantics. The following remain explicit technical/policy design gates and must not be inferred from the vocabulary alone:
+
+- suspension scope and whether it can target a release, definition, purpose, or narrower cohort;
+- immediate versus scheduled effective time and authoritative clock/sequence behavior;
+- reinstatement authority, required evidence and exact eligibility effect;
+- revocation's distinction from suspension, including whether it blocks only future orders or has another legally required effect;
+- canonical purpose taxonomy and whether more than one release may be active per purpose;
+- approval/activation capability separation, event payload, idempotency and concurrency representation.
+
+The already owner-approved listing-pinned rule remains binding: supersession alone does not suspend a pinned listing; only an explicit effective suspension blocks future orders; historical orders and descendants remain unchanged. Until each remaining gate is specified and reviewed, no lifecycle transition is executable.
+
+The separate immutable `currency_source_artifacts` record and canonical release entity `currency_definition_releases` are also owner-approved design choices. This remains documentation/design only; no schema, migration, source import, seed, release or activation is authorized.
