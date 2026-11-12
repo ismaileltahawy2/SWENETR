@@ -509,7 +509,7 @@ describe("PDSE read-only source evidence inventory", () => {
         kind: "import",
         line: 2,
         column: 24,
-        resolution: "relative_specifier_unresolved",
+        resolution: "path_alias_unresolved",
         target_path: null,
       },
     ]);
