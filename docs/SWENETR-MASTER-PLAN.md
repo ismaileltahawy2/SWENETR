@@ -813,3 +813,9 @@ The scanner rejects scan roots that traverse symbolic-link path components, incl
 ### tsconfig path-alias evidence
 
 The source inventory resolves relative module references and literal specifiers matching `compilerOptions.paths` from the repository tsconfig, using the TypeScript compiler API. Alias targets remain subject to repository-root containment and symlink checks. Bare package imports and Vite-only aliases not represented in tsconfig are not inferred.
+
+### Workspace and configured-alias evidence extension — 2026-11-12
+
+The source inventory now includes the declared `packages/*` workspace tree and resolves relative module specifiers plus literal imports matching `tsconfig.json` `compilerOptions.paths`. Alias resolution is delegated to the TypeScript compiler API and is subject to the same repository-root and symlink protections as relative imports. It does not infer Vite-only aliases absent from tsconfig or bare package dependencies.
+
+**CircleCI verified green:** workspace-root scanner change `9294219ac3b80798184954f59988482edb50c151`; CLI assertion for workspace inclusion `a55d1b6f7f45172c3cff738f869555f0f3b6602c`; inventory documentation `35385a7e75f73a0ac1b0337ccce257d3cd523e7c`. The latest daily-report update is still awaiting its exact-head status.
