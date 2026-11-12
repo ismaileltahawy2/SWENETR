@@ -104,6 +104,18 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     expect(projection.write_operations).toBe(false);
   });
 
+  test("rejects a forged accepted package snapshot before projecting readiness", () => {
+    const plan = buildImpactPlan(manifest);
+    const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const downstream = packages.find((item) => item.depends_on.length > 0);
+    const ledger = buildPdseSynchronizationLedger(plan);
+
+    ledger.packages.find((item) => item.package_id === downstream.package_id).state = "accepted";
+
+    expect(() => buildPdseDispatchReadiness(plan, ledger))
+      .toThrow("Cannot project dispatch readiness from an invalid synchronization ledger");
+  });
+
   test("fails closed for missing or unknown package lifecycle states", () => {
     for (const invalidState of ["", "completed_without_acceptance"]) {
       const plan = buildImpactPlan(manifest);
