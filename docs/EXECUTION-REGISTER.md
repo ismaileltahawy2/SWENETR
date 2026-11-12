@@ -170,3 +170,11 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Identified owner Budget Surplus detail and totals as numeric amount projections; totals currently group only by currency and bucket. TAHAWY amount strings are already exact and must remain a separate unit domain.
 - Identified order-placement success/replay payloads that return numeric `totalMinor` without precision metadata in some branches. This is a separate idempotency/replay compatibility issue, not silently in scope for the read-only consumer migration.
 - Findings were added to the monetary read-model contract. No runtime/API/schema/writer/ledger/financial behavior changes were made.
+
+### Owner Budget Surplus aggregate/display audit — 2026-11-12
+
+- Confirmed owner detail rows expose `amount_minor:number`; grouped totals use SQLite `SUM(amount_minor)` by currency and bucket only.
+- Individual entry safe-integer guards do not establish aggregate safety. Aggregate overflow and JavaScript safe-integer transport are untested and must fail closed.
+- Owner display derives precision from current `Intl` metadata and numeric division, not persisted source precision. Exact text projection and provenance-aware grouping remain required.
+- Existing tests cover individual unsafe-entry rejection and ledger invariants, but not aggregate overflow, precision partitioning, or owner endpoint exact-text projection.
+- TAHAWY exact text path remains separate. No runtime or financial behavior changed; future owner-ledger migration requires explicit authorization.
