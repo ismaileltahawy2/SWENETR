@@ -210,3 +210,14 @@ Commission allocation insertion is constrained to the accepted order's exact gro
 **Audit conclusion:** numeric precision has a defensible EGP product→order lineage and selected descendants preserve it. Release provenance is absent at product/order/allocation and remains absent in the TAHAWY claim/book/reversal/read path. Do not infer release identity from EGP/2 or runtime Intl. This is source review only; no runtime or financial behavior changed.
 
 **Verification:** this documentation update does not constitute test execution. The latest branch commit's CircleCI status must be checked independently; hosted D1 verification remains open.
+
+
+## 25. FX conversion release-provenance boundary — 2026-11-12
+
+The reporting/comparison conversion writer validates source amount, currency and precision against the fulfilled order's immutable snapshot. The FX rate snapshot itself is immutable and binds currency pair, scaled rate, source/reference and timestamps. The conversion record persists both currencies and numeric precisions, rounding rule and arithmetic-rule version.
+
+However, target precision is still resolved at write time through runtime Intl/ICU metadata, and neither the conversion nor the FX snapshot stores source/target currency-definition release IDs. Existing database guards protect pair matching, timestamps, immutability, idempotency and arithmetic-rule version, but do not supply definition provenance. The writer explicitly rejects settlement purpose; the table's settlement enum is not authorization to settle.
+
+**UI/read-model consequence:** conversion amounts must remain tied to the persisted conversion record and exact source order; do not reformat historical target values using current Intl metadata or treat an FX snapshot ID as a currency-definition release. Future registry adoption must pin both source and target releases and include them in exact replay/readback checks.
+
+**Classification:** static writer/schema review only; no FX or settlement behavior changed and no hosted D1 validation is claimed.
