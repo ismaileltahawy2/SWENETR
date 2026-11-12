@@ -88,3 +88,11 @@ The current Cloudflare Workers D1 documentation clarifies the execution model re
 - Source and paired-projection state transitions are constrained by the source-family guards; the Association minor-unit projection remains locked even after a TAHAWY-only reversal because that reversal is not the missing paired compensation workflow.
 
 This official execution model supports the intended ordering argument for D1's single database. It does **not** constitute a hosted production-D1 concurrency test, prove that an unreviewed future writer is correct, or authorize financial changes. Any future multi-row/multi-ledger compensation writer must use one D1 `batch()` with all dependent writes and guards in the same atomic batch, then perform exact first-primary/session-consistent readback. The hosted integration test remains a required release gate for that future writer.
+
+
+### Additional database invariants supporting the event order
+
+- Migration `0010_order_state_machine.sql` makes `fulfilled` terminal. Migration `0012_allocated_order_cannot_be_cancelled.sql` independently blocks cancellation after a commission allocation exists. A TAHAWY claim requires a fulfilled order and the source order already has its allocation, so the order cannot subsequently be cancelled through the database state machine.
+- Referral Tree and Association TAHAWY source facts are immutable; their source status transitions are separately guarded. Migration 0181 also prevents the paired Association minor-unit row from leaving `held` after any TAHAWY claim, including after a TAHAWY-book reversal, until a reviewed paired workflow exists.
+- Migration 0182 binds Referral Tree claims to the exact held source amount, minor-unit amount, currency, and beneficiary. Migration 0181 binds Association claims to the exact held TAHAWY source and paired minor-unit amount/currency/allocation/order/merchant context.
+- Therefore the initial API source reads are advisory/authorization context; the insert-time triggers enforce the mutable eligibility predicates at the database statement boundary. The post-insert first-primary/session-consistent readback resolves whether a compensating book event was ordered before or after claim acknowledgement.
