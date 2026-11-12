@@ -1740,3 +1740,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Extended the migration-backed TAHAWY source-context integration suite with a deterministic ordered-event fixture: a claim is initially active; an exact later reversal retires it for current-active queries; both immutable rows remain present and linked in history.
 - This tests event ordering and historical preservation in SQLite only. It is not a simultaneous D1 race test, does not prove Worker transaction isolation, and does not implement a compensation writer.
 - Test commit: `59b2d64062ebf113913da8744397a9c679546e6c`. CircleCI status is pending at report authoring; verification is not claimed until the check completes.
+
+### Association TAHAWY paired-projection claim lock — 2026-11-12
+
+- Added migration `0181_tahawy_association_claim_locks_paired_projection.sql`.
+- The database now rejects a new Association TAHAWY aggregation claim unless the exact matching minor-unit reward exists and is held, with matching allocation/order/merchant/currency and exact source minor amount; the TAHAWY source amount/currency must also match the claim.
+- While an active TAHAWY claim exists, the paired Association minor-unit reward cannot transition away from `held`. This closes the paired-ledger read-then-insert/status-change gap at the SQL boundary; it does not authorize paired reversal or payout.
+- Added migration-backed regression cases for valid exact pairing, attempted paired status transition after claim, non-held pair before claim, and mismatched amounts.
+- Migration commit `208f9da0c96203f640d2d1d13d789d44d2202acc` — CircleCI verify passed.
+- Test commit `32fe789816adbfb851bdf4bffbcf36edbe4c619c` — CircleCI verify pending at report authoring. No test success is claimed yet.
+- This guard does not solve missing source-time currency-definition release provenance, and does not prove hosted D1 concurrent execution. No compensation writer, live financial mutation, payout, migration deployment, merge, or public release was performed.
