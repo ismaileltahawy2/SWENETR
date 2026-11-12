@@ -86,6 +86,7 @@ function walk(directory, repositoryRoot, files) {
       sha256: sha256(bytes),
       bytes: stat.size,
       identifiers,
+      consumer_markers,
     });
   }
 }
@@ -109,7 +110,8 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     walk(directory, root, files);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
-  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
+  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
+  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
     version: "1.0.0",
@@ -118,8 +120,9 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     review_state: "evidence_pending_owner_review",
     implementation_authorized: false,
     scanned_roots: [...roots],
-    files_scanned_with_identifiers: files.length,
+    files_scanned_with_evidence: files.length,
     identifiers_found: identifierCount,
+    consumer_markers_found: consumerMarkerCount,
     files,
   };
 }
