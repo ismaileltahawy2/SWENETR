@@ -486,5 +486,5 @@ test("fulfillment recovery readbacks require exact route snapshot and terminal e
   expect(count("AND terminal.sequence_no=s.hop_count")).toBe(3);
   expect(count("AND o.product_id=terminal.receiving_product_id")).toBe(3);
   expect(count("AND o.merchant_id=terminal.receiving_merchant_id")).toBe(3);
-  expect(count("AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}")).toBe(3);
+  expect(count("AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}")).toBe(4);
 });
