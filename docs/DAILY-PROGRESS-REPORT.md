@@ -1332,3 +1332,13 @@ The daily-report documentation commit `24eeb7e93dae9ee0880e34f498ad7b837fd10b76`
 - **Documentation:** source reconciliation blueprint updated in `b3a9ac7145af72f6448fa3f7e2c45e74aab30060`; its CI state was not yet checked when recorded.
 - **Limit:** this guards resolved evidence paths; it is not a claim of complete filesystem sandboxing or race-free access.
 - **Authorization:** analyzer remains read-only; consumer mappings remain unreviewed; no implementation, migration, financial mutation, merge, or deployment was authorized.
+
+
+## 2026-11-12 — change-manifest timestamp schema parity
+
+- **Finding:** the manifest schema declares RFC 3339 date-time values, while the runtime validator imposed an additional ISO-8601 offset ceiling of 14:00. RFC 3339 numeric offsets permit hour values through 23 and minute values through 59; this created a schema/runtime acceptance mismatch.
+- **Correction:** runtime offset validation now accepts offsets through 23:59 and continues rejecting out-of-range hour/minute values.
+- **Regression coverage:** valid +23:59 and -23:59 timestamps are checked across created_at and approval.approved_at; invalid +24:00 and +23:60 values are rejected.
+- **Commits:** implementation cf1d759c72647e217e67e11ef5d26d338765912e; tests 3670d143e47bbf87324915c19fcef0c1f7f956a1.
+- **Verification:** CircleCI status for these two new commits has not yet been checked; no local Bun execution was performed. Do not mark the regression verified until exact-head CI completes.
+- **Scope:** no change to approval semantics, sensitive-action gates, execution authorization, financial behavior, or production data. The analyzer remains read-only.
