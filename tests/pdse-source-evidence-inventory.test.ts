@@ -113,7 +113,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { helper } from "./helper";',
       'export { contract } from "../contracts/order";',
       'import type { Shape } from "./types";',
-    ].join("\\n");
+    ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
     const result = collectSourceEvidence({
