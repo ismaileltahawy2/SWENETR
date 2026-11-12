@@ -56,6 +56,18 @@ File: `src/lib/api/commerce.functions.ts`
 
 This proves a numeric snapshot is available in the order write path. It does not prove release provenance, complete descendant propagation, or read-model/UI correctness.
 
+### 5. Public product catalogue and merchant inventory (additional finding)
+
+Exact-head inspection of `listProducts` and the public home route found another consumer omitted from the initial three-surface audit:
+
+- `src/lib/api/commerce.functions.ts`, `listProducts`: SQL projects `price_minor,currency` but omits `currency_minor_digits`, although the backend Product type permits it.
+- `src/routes/index.tsx`: local Product type omits precision and `money()` divides by 100 with a two-digit maximum.
+- `src/routes/dashboard.tsx`: inventory product rows use the same two-digit formatter; the merchant product query also does not project precision.
+
+This expands the known migration surface to the public catalogue and merchant inventory. It reinforces that a shared contract is required before route-local changes.
+
+The proposed shared DTO, exact amount serialization, provenance handling, aggregate semantics and ordered migration plan are recorded separately in `docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md`. That document is explicitly a draft, not an approved runtime contract.
+
 ## Dependency and implementation order
 
 1. Freeze a shared money-display/read-model DTO contract with explicit `known` vs `unknown` provenance and exact amount serialization.
