@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
+import { ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL } from "../src/lib/commerce/order-placement-idempotency";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -1937,6 +1938,29 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
         (order_id,sequence_no,snapshot_id,chain_id,hop_id)
       VALUES ('order-terminal-b',1,'snapshot-b','chain-a','hop-a-b')
     `).run();
+
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-b'`).get())
+      .toEqual({ complete: 1 });
+
+    // A header without its exact ordered child-hop set must not pass replay readback.
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES ('order-incomplete-snapshot','receiver-product','merchant-b','Third Customer',
+              '01000000002','Third Address',1,4000,4000,4000,'EGP',
+              'canonical-1','order-incomplete-snapshot-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-incomplete','order-incomplete-snapshot','chain-a','hop-a-b',1,
+              'origin-product','merchant-a','canonical-1','2025','snapshot-incomplete-key')
+    `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-incomplete-snapshot'`).get())
+      .toEqual({ complete: 0 });
 
     // The receiving merchant B now has no stock and may append the next hop.
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
