@@ -183,7 +183,9 @@
             ]
           }
         }
-      }
+      },
+      "description": "Contract IDs must be unique across this array. Runtime manifest validation enforces uniqueness by contract_id; uniqueItems also rejects identical duplicate records.",
+      "uniqueItems": true
     },
     "work_packages": {
       "type": "array",
