@@ -1870,3 +1870,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Extended local D1 smoke checks for product/order precision columns and immutability/matching triggers.
 - CircleCI `verify` passed on the complete code/test commit chain through `f7cf17a8a6c8ac9ab08cc2076170d364f7bc55ee`.
 - Remaining provenance limitation: EGP digits are still resolved from runtime `Intl` at product creation; no versioned currency-definition release ID is stored. Reporting/comparison FX conversion precision also remains runtime-derived. No non-EGP precision is guessed, and no currency registry release was activated.
+
+### Order-bound reporting FX conversion precision — 2026-11-12
+
+- Updated `createOrderReportingConversion` to load the fulfilled order's persisted `currency_minor_digits`, reject missing/invalid precision, and use that exact source exponent for conversion arithmetic.
+- Hardened `persistCurrencyConversion`: it currently accepts only order references, re-reads the fulfilled order, and verifies exact source amount, currency, and precision against the persisted order snapshot before inserting a conversion. Caller-supplied source precision is no longer accepted as the source of truth.
+- Target precision remains runtime `Intl`/ICU-derived and must match the requested target digits. Neither source nor target currency-definition release IDs are yet stored on `currency_conversions`; this remains a registry-provenance gap. Settlement conversions remain blocked.
+- Updated writer integration tests to use a migrated EGP order and reject changed source amount/currency/precision, unsupported reference types, and target precision mismatch.
+- CircleCI `verify` passed on code/test commit `35cda6b38c1e4feb447f000c18481ae00e8721a3`.
