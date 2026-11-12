@@ -1640,3 +1640,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Both cases assert the over-cap write is rejected and the pre-existing ledger facts remain unchanged.
 - Test commit: `e45c3b06acf416cc5c1f76e160cf2bda276d4771`. CI must be checked separately; the prior report-only commit `bdd9e90` had a failing CircleCI status, while the underlying test commit `e2d319e` was green.
 - No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### Association equal-split and no-recipient pool conservation — 2026-11-12
+
+- Added SQLite migration-history coverage for a three-merchant Association allocation: equal held awards of 3 minor units each plus the exact 1-unit indivisible remainder in the Association Budget Surplus ledger.
+- The test verifies three distinct recipient merchants, exact 9 + 1 conservation against the 10-unit allocation pool, and rejection of any additional reward after the pool is fully accounted for.
+- Added the no-eligible-recipient case: the complete 10-unit Association pool is recorded in the Association Budget Surplus bucket, with zero reward/reserve balance; a subsequent reserve overrun is rejected.
+- Test commit: `c89b50e64152c95548c7d5d8e520496f83d31275`. CI status must be confirmed separately.
+- This validates the SQLite migration constraints and ledger arithmetic, not the live D1 fulfillment handler or production settlement. No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
