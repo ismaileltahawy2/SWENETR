@@ -581,10 +581,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 (SELECT COUNT(*) FROM order_events e
                  WHERE e.order_id=o.id AND e.event_type='cancelled') AS cancellation_event_count,
                 EXISTS (SELECT 1 FROM order_events e
-                        WHERE e.order_id=o.id AND e.id=?
+                        WHERE e.order_id=o.id
                           AND e.event_type='cancelled' AND e.actor_user_id=?) AS has_exact_cancellation_event
          FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
-      ).bind(cancellationEventId,user.id,data.orderId,user.id).first<{
+      ).bind(user.id,data.orderId,user.id).first<{
         status:string; cancellation_event_count:number; has_exact_cancellation_event:number;
       }>(),
     );
