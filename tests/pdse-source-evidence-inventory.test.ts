@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
     expect(schema.properties.implementation_authorized.const).toBe(false);
-    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers"]);
+    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers", "module_references"]);
     expect(schema.properties.consumer_markers_found.type).toBe("integer");
     expect(schema.properties.consumer_marker_summary.minItems).toBe(15);
     expect(schema.properties.consumer_marker_summary.maxItems).toBe(15);
@@ -102,6 +102,38 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.consumer_marker_summary.find((item) => item.consumer_id === "FIN").sightings).toBe(1);
     expect(result.files[0].identifiers).toEqual([]);
     expect(result.files[0].consumer_markers).toEqual([{ consumer_id: "FIN", line: 1, column: 24 }]);
+    expect(result.consumer_assignment).toBe("not_performed");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("captures relative static import and re-export specifiers as unresolved evidence", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    const source = [
+      'import { helper } from "./helper";',
+      'export { contract } from "../contracts/order";',
+      'import type { Shape } from "./types";',
+    ].join("\\n");
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+
+    expect(result.files).toHaveLength(1);
+    expect(result.files[0].module_references.map(({ specifier, resolution }) => ({
+      specifier,
+      resolution,
+    }))).toEqual([
+      { specifier: "./helper", resolution: "relative_specifier_unresolved" },
+      { specifier: "../contracts/order", resolution: "relative_specifier_unresolved" },
+      { specifier: "./types", resolution: "relative_specifier_unresolved" },
+    ]);
+    expect(result.files[0].module_references.every((item) =>
+      Number.isInteger(item.line) && item.line > 0 &&
+      Number.isInteger(item.column) && item.column > 0
+    )).toBe(true);
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
   });
