@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -155,6 +155,42 @@ describe("PDSE read-only impact analyzer", () => {
         expect(existsSync(new URL(`../${sourcePath}`, import.meta.url))).toBe(true);
       }
     }
+  });
+
+  test("keeps every file-based route classified in the versioned route inventory", () => {
+    const routesDirectory = new URL("../src/routes/", import.meta.url);
+    const actualRouteFiles = readdirSync(routesDirectory, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\\.(?:tsx|ts)$/.test(entry.name))
+      .map((entry) => `src/routes/${entry.name}`)
+      .sort();
+    const inventory = surfaceContract.route_inventory;
+    const inventoriedRouteFiles = inventory.map((route) => route.path).sort();
+
+    expect(surfaceContract.version).toBe("1.3.0");
+    expect(new Set(inventory.map((route) => route.route)).size).toBe(inventory.length);
+    expect(new Set(inventory.map((route) => route.path)).size).toBe(inventory.length);
+    expect(inventoriedRouteFiles).toEqual(actualRouteFiles);
+
+    for (const route of inventory) {
+      expect(existsSync(new URL(`../${route.path}`, import.meta.url))).toBe(true);
+      if (route.kind === "ui") {
+        expect(surfaceContract.screens).toHaveProperty(route.surface);
+        expect(surfaceContract.screens[route.surface].path).toBe(route.path);
+      } else if (route.kind === "redirect") {
+        expect(route.target).toBe("/dashboard");
+        expect(route.note).toContain("no independent application screen");
+      } else {
+        expect(["machine_endpoint", "root_shell"]).toContain(route.kind);
+      }
+    }
+
+    expect(inventory.find((route) => route.route === "/developer")?.kind).toBe("ui");
+    expect(inventory.find((route) => route.route === "/app")).toMatchObject({
+      kind: "redirect",
+      target: "/dashboard",
+    });
+    expect(inventory.filter((route) => route.kind === "machine_endpoint").map((route) => route.route))
+      .toEqual(["/robots.txt", "/sitemap.xml"]);
   });
 
   test("promotes architecture and API journey mapping gaps into explicit parallel review work", () => {
