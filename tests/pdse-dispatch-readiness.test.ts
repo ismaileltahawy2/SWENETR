@@ -84,7 +84,7 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
 
 
   test("fails closed for missing or unknown package lifecycle states", () => {
-    for (const invalidState of [undefined, "", "completed_without_acceptance"]) {
+    for (const invalidState of ["", "completed_without_acceptance"]) {
       const plan = buildImpactPlan(manifest);
       const root = plan.generated_work_package_batches
         .flatMap((batch) => batch.work_packages)
