@@ -362,3 +362,22 @@ The success case commits stock decrement, pending order, and exactly one creatio
 - CI status had not yet been published at documentation time.
 - This is SQLite transaction/trigger coverage, not simultaneous Cloudflare D1 request-scheduling proof. Production reconciliation by stable idempotency key and exact payload remains separately implemented and requires its own failure-window tests.
 - No production database or financial records were changed.
+
+
+## Order-placement lost-ack replay evidence contract — 2026-11-12
+
+Extracted the order replay decision into `assessOrderPlacementReplay` and wired both the early existing-key path and the post-batch concurrent-key reconciliation path to the same contract.
+
+A replay is confirmed only when:
+- The immutable request identity matches every persisted request field (product, customer name/phone/address, quantity, referral code, customer account, route ID).
+- The order is attached to a merchant.
+- The exact creation audit event is present.
+- A stockout-routed order has its route snapshot; non-routed orders do not require one.
+
+The test suite now covers the successful lost-ack replay case, absent creation event, absent route snapshot, missing merchant ownership, non-routed replay, and mismatched payload. This reduces drift between initial retry and concurrent-key reconciliation paths.
+
+- Contract commit: `ebd3128dbb8ab40318a548590962558b38773592`.
+- API integration commit: `35bd9a730b3c59016612cd9ea9f1d10c7c7a9c7b`.
+- Regression test commit: `02138f77a70fa53df849ad155c1857e454f1dd06`.
+- This validates replay-decision logic and static API wiring; it does not simulate a real D1 lost-ack network boundary or simultaneous sessions.
+- No production database or financial records were changed.
