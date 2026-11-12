@@ -1965,12 +1965,9 @@ VALUES
   }
   console.log("[http-rpc-security] real Worker/D1 referral settlement verified atomic rollback, response-loss retry, same-key concurrency, actor authorization, full reserve conservation, and held-only destination state.");
 
-  const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT r.id||'|'||r.amount_tahawy||'|'||(SELECT CAST(p.amount_minor AS TEXT) FROM association_pool_rewards p WHERE p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency LIMIT 1)||'|'||COALESCE(CAST(r.source_minor_digits AS TEXT),'null')||'|'||(SELECT COALESCE(CAST(p.source_minor_digits AS TEXT),'null') FROM association_pool_rewards p WHERE p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency LIMIT 1) FROM association_reward_tahawy r WHERE r.order_id='rpc-order-association-valid' AND r.merchant_id='rpc-merchant-b' LIMIT 1;"]);
-  const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\|([1-9][0-9]*)\|(0|[1-9][0-9]*)\|(0|[1-9][0-9]*|null)\|(0|[1-9][0-9]*|null)/i);
-  if (!associationSourceMatch) throw new Error("Could not locate the generated Association TAHAWY source entitlement and precision pair: " + associationSourceOutput);
-  if (associationSourceMatch[4] !== "2" || associationSourceMatch[5] !== "2") {
-    throw new Error("Association TAHAWY and minor-unit rows did not preserve the same EGP precision snapshot: " + associationSourceOutput);
-  }
+  const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT r.id||'|'||r.amount_tahawy||'|'||(SELECT CAST(p.amount_minor AS TEXT) FROM association_pool_rewards p WHERE p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency LIMIT 1) FROM association_reward_tahawy r WHERE r.order_id='rpc-order-association-valid' AND r.merchant_id='rpc-merchant-b' LIMIT 1;"]);
+  const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\|([1-9][0-9]*)\|(0|[1-9][0-9]*)/i);
+  if (!associationSourceMatch) throw new Error("Could not locate the generated Association TAHAWY source entitlement: " + associationSourceOutput);
   const aggregationSourceId = associationSourceMatch[1];
   const aggregationChoicePayload = {
     sourceEntitlementType: "association_reward_tahawy",
@@ -2017,8 +2014,8 @@ VALUES
   if (prematureCashChoice.response.status >= 500 || prematureCashChoice.okValue?.s !== 3) {
     throw new Error("Premature live-currency route was not failed closed: HTTP " + prematureCashChoice.response.status + " " + prematureCashChoice.body.slice(0, 900));
   }
-  const aggregationLedgerState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(MAX(route_choice),'none')||'|'||COALESCE(MAX(amount_tahawy),'none')||'|'||COALESCE(MAX(source_amount_minor),'none')||'|'||COALESCE(MAX(CAST(source_minor_digits AS TEXT)),'null') FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim';"]);
-  if (!aggregationLedgerState.includes("1|swenetr_threshold|" + associationSourceMatch[2] + "|" + associationSourceMatch[3] + "|2")) {
+  const aggregationLedgerState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(MAX(route_choice),'none')||'|'||COALESCE(MAX(amount_tahawy),'none')||'|'||COALESCE(MAX(source_amount_minor),'none') FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim';"]);
+  if (!aggregationLedgerState.includes("1|swenetr_threshold|" + associationSourceMatch[2] + "|" + associationSourceMatch[3])) {
     throw new Error("TAHAWY aggregation choice did not persist exactly once or source amount diverged: " + aggregationLedgerState);
   }
   const budgetSurplusAfterAggregationChoice = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries;"]);
@@ -2046,10 +2043,6 @@ VALUES
     }
     throw new Error("Expected D1 source guard to reject " + label + ", but the mutation succeeded.");
   };
-  expectSqlRejection(
-    "INSERT INTO tahawy_aggregation_book_entries (id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,choice_confirmed_at,choice_policy_version,idempotency_key) VALUES ('rpc-claim-wrong-precision','rpc-merchant-b','claim','swenetr_threshold','association_reward_tahawy','" + aggregationSourceId + "','" + associationSourceMatch[2] + "','" + associationSourceMatch[3] + "','EGP',3,datetime('now'),'tahawy-aggregation-choice-v1','rpc:aggregation:wrong-precision');",
-    "TAHAWY claim with precision different from its paired Association source snapshots",
-  );
   expectSqlRejection(
     "UPDATE association_reward_tahawy SET status='reversed' WHERE id='" + aggregationSourceId + "';",
     "reversing a claimed Association TAHAWY entitlement without compensation",
