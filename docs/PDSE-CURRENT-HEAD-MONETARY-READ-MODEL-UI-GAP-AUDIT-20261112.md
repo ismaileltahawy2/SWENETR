@@ -92,3 +92,12 @@ The proposed shared DTO, exact amount serialization, provenance handling, aggreg
 ## Non-claims and safety boundary
 
 This audit does not claim the complete repository-wide read-model/export inventory is finished. It does not authorize a formatter, API change, migration, registry seed, historical backfill, currency expansion, settlement, payout, production write, merge or deployment. No code or test was changed. This is static source evidence only.
+
+
+## Precision-snapshot migration reconciliation
+
+Review of `migrations/0183_tahawy_source_currency_precision_snapshot.sql` and `migrations/0184_product_order_currency_precision_snapshot.sql` confirms that numeric precision provenance is already persisted for the supported EGP product/order path. Migration 0184 backfills EGP/2 based on the documented historical writer contract, leaves other currencies unknown, enforces product/order precision immutability and requires the order precision to match the exact product snapshot. `placeOrder` rejects missing precision and includes it in its stock/price CAS and order insert.
+
+Migration 0183 adds nullable source precision to Association/referral reward descendants and deliberately leaves historical rows NULL where creation-time precision was not captured. The read-model remediation must preserve these unknown states. Do not confuse the remaining missing currency-definition release identity with the already-implemented numeric precision snapshot.
+
+The current gaps are therefore projection/consumption gaps, not absence of the entire product/order precision writer contract. No writer/migration change is authorized by this audit.
