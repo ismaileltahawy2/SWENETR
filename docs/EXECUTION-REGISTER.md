@@ -49,3 +49,12 @@
 ## 5. Authorization boundary
 
 The current approved scope is architecture and evidence design, plus the specific SIX/ISO legal-use review and source-capture attempts. Registry schema/migrations, data import, seed, release creation/activation, trusted runtime lookup, writer changes, API/UI runtime implementation, historical backfill, financial behavior, production D1 writes, merge and deployment remain unauthorized pending their separate gates and explicit approval.
+
+
+## CI observation — 2026-11-12
+
+- Exact checked commit: `d14ff33255382b0dbc57ed0a70d7dcbc4f0da37c`
+- Combined status: `ci/circleci: verify = failure`
+- Run/job: https://app.circleci.com/workflow/abef2816-6b35-44b1-b4d4-b7fb1283f021/job/a6c41036-1972-4787-aede-cf29cebdd211
+- The GitHub status endpoint exposes the failed state and target URL, but the job detail/logs are not accessible through the available authenticated GitHub read path or public page retrieval. The failure cause is therefore **unknown**, not attributed to the documentation changes.
+- No retry was initiated; no source changes were made to address an unobserved failure. The next code/test change must be evidence-driven, and the resulting exact HEAD must be checked once.
