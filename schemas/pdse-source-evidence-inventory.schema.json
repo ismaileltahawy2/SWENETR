@@ -194,7 +194,8 @@
                     "string",
                     "null"
                   ],
-                  "minLength": 1
+                  "minLength": 1,
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+"
                 }
               }
             }
@@ -213,7 +214,8 @@
               "properties": {
                 "source_path": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+"
                 },
                 "field": {
                   "enum": [
@@ -232,7 +234,8 @@
                   "minItems": 1,
                   "items": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "pattern": "^(?!/)(?!.*(?:^|/)\\\\.\\\\.(?:/|$)).+"
                   }
                 }
               }
