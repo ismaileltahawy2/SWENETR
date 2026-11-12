@@ -10,7 +10,8 @@ function main() {
   }
   try {
     const ledger = JSON.parse(readFileSync(filePath, "utf8"));
-    const errors = verifyPdseSynchronizationLedger(ledger);
+    const plan = JSON.parse(readFileSync(planPath, "utf8"));
+    const errors = verifyPdseSynchronizationLedger(ledger, plan);
     if (errors.length) {
       process.stderr.write(`Invalid PDSE synchronization ledger:\n- ${errors.join("\n- ")}\n`);
       process.exitCode = 1;
