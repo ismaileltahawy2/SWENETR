@@ -220,3 +220,7 @@ The top-level inventory now emits a deterministic `module_reference_kind_summary
 ### Reachability chain semantics
 
 For each origin file, the breadth-first traversal records one deterministic shortest discovered module chain to each reachable evidence-bearing file. It does not enumerate every alternate route. This keeps cyclic graphs bounded and output stable while preserving a traceable representative path; the chain remains candidate evidence only.
+
+### Reachable identifier summary — inventory 1.7.0
+
+The top-level output now reports `reachable_identifier_candidates_found` and `files_with_reachable_identifiers`. These counters reconcile directly with the per-file candidate arrays, allowing impact-review triage without changing the non-authorizing evidence model.
