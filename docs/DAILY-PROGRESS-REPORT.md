@@ -1081,3 +1081,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The test also requires at least one resolved relative module edge in the repository scan, proving that the full CLI path is exercised rather than only the collector helper.
 - Output is captured in test memory and is not committed or uploaded as an artifact. The scan remains read-only.
 - The CLI regression is awaiting CI; local Bun execution is not claimed.
+
+
+### Resolver path-safety and full CLI CI evidence — 2026-11-12
+
+- Hardened relative resolution to reject candidates whose real path differs from their lexical repository path, including symlinked parent paths.
+- Added a regression fixture requiring a symlink import to remain unresolved.
+- The full repository CLI execution regression passed CircleCI at commit `44fec403031d2d0adf22d797138288a441113433`; the later symlink-specific test is awaiting CI.
+- The inventory output is validated in CI memory only and is not stored as a repository artifact.
