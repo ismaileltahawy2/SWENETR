@@ -8,6 +8,7 @@ const expected: ExpectedTahawyAggregationClaim = {
   source_entitlement_type: "association_reward_tahawy",
   source_entitlement_id: "reward-1",
   amount_tahawy: "100000000000000000001",
+  source_amount_minor: "12345678901234567890",
   source_currency: "EGP",
   source_minor_digits: 2,
   idempotency_key: "aggregate:reward-1",
@@ -36,6 +37,7 @@ describe("TAHAWY aggregation claim primary readback", () => {
       { source_entitlement_type: "referral_tree_reward" },
       { source_entitlement_id: "other-source" },
       { amount_tahawy: "100000000000000000002" },
+      { source_amount_minor: "12345678901234567891" },
       { source_currency: "USD" },
       { source_minor_digits: 3 },
       { idempotency_key: "other-key" },
@@ -62,6 +64,7 @@ test("the claim endpoint reads back the exact inserted primary-ledger row before
   expect(endpoint).toContain("WHERE id=? AND idempotency_key=? LIMIT 1");
   expect(endpoint).toContain("isExactTahawyAggregationClaimReadback(savedClaim");
   expect(endpoint).toContain("amount_tahawy: source.amount_tahawy");
+  expect(endpoint).toContain("source_amount_minor: source.amount_minor");
   expect(endpoint).toContain("source_minor_digits: sourceMinorDigits");
   expect(endpoint).toContain("return { ok: true as const, repeated: false as const, entryId");
 });
@@ -75,4 +78,5 @@ test("idempotent and concurrent retry paths also require exact claim/source evid
   expect(endpoint).toContain("isExactTahawyAggregationClaimReadback(existing");
   expect(endpoint).toContain("isExactTahawyAggregationClaimReadback(retry");
   expect(endpoint).toContain("source_minor_digits: replayMinorDigits");
+  expect(endpoint).toContain("source_amount_minor: replaySource.amount_minor");
 });
