@@ -108,6 +108,13 @@
       "authentication_and_session",
       "role_gated_merchant_controls",
       "owner_only_accounting_access"
+    ],
+    "api_contracts": [
+      "customer_browse_and_order",
+      "customer_checkout",
+      "merchant_order_management",
+      "merchant_inventory_and_fulfillment",
+      "owner_accounting_review"
     ]
   },
   "journey_review_checks": {
