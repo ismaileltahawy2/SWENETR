@@ -280,6 +280,7 @@ async function buildExpectedSettlement(
       source_product_id: participant.sourceProductId,
       canonical_product_id: participant.canonicalProductId,
       restock_epoch: participant.sourceRestockEpoch,
+      route_id: participant.legacyRouteId,
       chain_id: participant.chainId,
       hop_id: participant.hopId,
       order_snapshot_id: participant.orderSnapshotId,
@@ -421,7 +422,7 @@ async function exactReadback(
         ).bind(expected.settlement.id).all<Record<string, unknown>>(),
         db.prepare(
           `SELECT id,reward_id,allocation_id,order_id,beneficiary_merchant_id,
-                  source_product_id,canonical_product_id,restock_epoch,chain_id,hop_id,
+                  source_product_id,canonical_product_id,restock_epoch,route_id,chain_id,hop_id,
                   order_snapshot_id,fulfillment_evidence_id
            FROM stockout_horizontal_entitlements WHERE allocation_id=? ORDER BY id`,
         ).bind(expected.settlement.allocation_id).all<Record<string, unknown>>(),
