@@ -532,3 +532,16 @@ This is deterministic SQLite evidence against malformed persisted lineage. It do
 The same corruption fixture now also advances the affected test order to fulfilled, creates its allocation, and attempts to append fulfillment evidence. Migration 0146's independent `trg_stockout_route_order_fulfillment_evidence_valid` trigger rejects that evidence because the child hop IDs no longer match their declared sequence numbers. This verifies that both replay admission and fulfillment evidence admission independently fail closed on the malformed route snapshot.
 
 Additional regression commit: `173ab45`. CircleCI status is pending until the workflow completes.
+
+
+## Route snapshot parent-hop continuity — 2026-11-12
+
+The replay predicate now independently verifies parent lineage for every snapshot hop: sequence 1 must have no parent, and every later hop's `parent_hop_id` must equal the immediately preceding snapshot hop ID. This closes the remaining reliance on the original hop-insert trigger when evaluating a persisted snapshot after an out-of-band corruption scenario.
+
+The SQLite regression fixture first proves that the fulfillment-evidence trigger rejects reversed child-hop IDs. It then restores child ordering, deliberately changes the terminal hop's parent pointer to itself after dropping the normal immutable trigger in the isolated fixture, and confirms that the shared replay predicate rejects the resulting cycle.
+
+Commits:
+- Replay predicate: `fc0ec1d`
+- Parent-cycle regression: `848123e`
+
+The test remains a deterministic SQLite adversarial fixture, not a Cloudflare D1 concurrency or production-corruption test. No production or financial data was modified.
