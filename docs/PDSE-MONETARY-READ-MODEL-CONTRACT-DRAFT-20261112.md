@@ -525,3 +525,105 @@ The repository test/CI source was reviewed against the approved semantic contrac
 - The inspected workflows do not currently establish browser-level monetary rendering, responsive/RTL, visual-regression or end-to-end journey coverage.
 
 No new monetary tests were implemented or run as part of this source reconciliation. The contract's acceptance matrix remains prospective until a separate implementation authorization.
+
+
+## 31. Source-reconciled DTO and exact-integer boundary — 2026-11-12
+
+This section supersedes the earlier illustrative TypeScript union in §2.1 wherever it conflicts. The canonical provenance rules are the owner-approved clarification above; this section makes their wire representation explicit.
+
+### 31.1 Canonical wire shape
+
+```ts
+type VerifiedMoneyContext = {
+  state: "verified";
+  currency: string;                 // canonical uppercase code
+  minorDigits: number;              // persisted source-time value; current DB range 0..4
+  definitionReleaseId: string;      // required, non-empty immutable release identity
+};
+
+type LegacyUnknownMoneyContext = {
+  state: "legacy_unknown";
+  currency: string | null;          // retain only if independently present/valid
+  minorDigits: number | null;       // retain a valid persisted partial value; never infer
+  definitionReleaseId: string | null;
+  reason:
+    | "legacy_missing_precision"
+    | "legacy_missing_release"
+    | "legacy_missing_precision_and_release"
+    | "invalid_source_context";
+};
+
+type InvalidMoneyContext = {
+  state: "invalid";
+  reason:
+    | "malformed_amount"
+    | "invalid_currency"
+    | "invalid_precision"
+    | "conflicting_parent_context"
+    | "missing_or_ambiguous_parent"
+    | "unsupported_source_context";
+};
+
+type MoneyAmountDTO = {
+  amountMinor: string;              // canonical base-10 integer string
+  context: VerifiedMoneyContext | LegacyUnknownMoneyContext | InvalidMoneyContext;
+};
+
+type MoneyTotalDTO = {
+  context: VerifiedMoneyContext;    // totals are emitted only for complete verified groups
+  amountMinor: string;              // exact base-10 sum
+  sourceCount: number;               // bounded/safe count, never a monetary value
+  bucket: string;                    // domain grouping dimension, e.g. ledger component
+};
+
+type UnknownMoneySummaryDTO = {
+  state: "legacy_unknown";
+  rowCount: number;
+  reasonCounts: Record<string, number>;
+  // Deliberately no amountMinor: unlike unknown rows are not safely summable.
+};
+```
+
+Normative rules:
+- `verified` requires all three context fields: currency, integer precision in the currently supported persisted range, and non-empty release ID. No nullable release ID in this state.
+- `legacy_unknown` is the sole canonical legacy persisted/API state. Preserve valid partial source facts, but missing fields remain null and reason metadata explains exactly what is missing.
+- `invalid` is not a legacy state. Contradictory, malformed or unresolvable context fails closed and must not be silently downgraded to `legacy_unknown`.
+- The amount string must be canonical decimal integer syntax. No exponent notation, separators, whitespace, leading plus, or leading zeroes except the value `0`. Signed values are permitted only where the source domain permits compensating/negative entries; domain constraints still govern each endpoint.
+- The current database precision constraint is 0..4. This is a current SWENETR storage capability, not a statement that ISO 4217 can never define a currency with another exponent.
+- Currency label alone never proves precision, release identity or arithmetic compatibility.
+
+### 31.2 Exact row projection
+
+Every amount-bearing read projection must cast SQLite integer amounts to text before the Worker/JavaScript driver boundary. This applies to at least:
+- `products.price_minor`;
+- `orders.unit_price_minor` and `orders.total_minor`;
+- `budget_surplus_entries.amount_minor`;
+- any amount-bearing descendant returned by an API, report or export.
+
+The current owner ledger selects `amount_minor` as a JavaScript `number`, and the merchant/order models similarly type several minor-unit fields as `number`. Those boundaries can lose integer precision before UI formatting even begins. Applying `BigInt` after an unsafe number has already been materialized cannot recover the original value. The SQL projection must use `CAST(column AS TEXT)`, validate canonical integer syntax, and only then parse to `BigInt` for exact server-side arithmetic.
+
+### 31.3 Grouping and unknown handling
+
+- A verified group key is the complete tuple `(currency, minorDigits, definitionReleaseId, bucket)`. All dimensions must match exactly.
+- Do not collapse release IDs merely because currency and precision match.
+- Legacy-unknown rows remain individually inspectable with their partial context. The API may return a count and reason breakdown, but must not emit a summed monetary total for mixed/unknown contexts.
+- Invalid rows are excluded from arithmetic and cause an explicit integrity status; they must not be silently hidden as ordinary unknown history.
+- TAHAWY remains a separate decimal-integer-string domain and is not grouped or added to live-currency minor-unit totals.
+
+### 31.4 SQLite aggregate safety
+
+The current owner Budget Surplus query uses `SUM(amount_minor)` and returns a JavaScript number. SQLite integer SUM can overflow signed 64-bit range; casting the result after SUM does not prevent the overflow, and `total()` would introduce floating-point arithmetic. Neither is acceptable.
+
+For append-only immutable ledgers such as `budget_surplus_entries`, a candidate exact read strategy is: establish a stable high-water row identifier, page immutable rows up to that boundary, cast each amount to text, validate, and accumulate with `BigInt`; abort the entire total deterministically if a row is invalid, a page is incomplete, or a configured resource bound is exceeded. This is a design candidate, not yet proven against the production D1 API limits and query consistency guarantees.
+
+For mutable-state aggregates such as fulfilled-order KPIs, multi-page scans require a separately proven consistent-snapshot strategy because order status can change while pages are read. Until such a strategy is demonstrated, do not replace the current scalar with a superficially grouped SQL `SUM`. Candidate future approaches (transactionally consistent snapshot, exact server-side bounded row scan, or a separately authorized immutable rollup maintained atomically with fulfillment) require comparative design and explicit authorization. A cap/overflow/unavailable state is preferable to a fabricated or lossy total.
+
+### 31.5 Current source findings added to the acceptance baseline
+
+- `getOwnerBudgetSurplusLedger` currently selects `amount_minor` as `number`, uses SQL `SUM(amount_minor)`, and groups only by currency/bucket. Detail list is limited to 500 while totals cover the full ledger.
+- The owner UI formats with current `Intl` digits and divides a JavaScript number; it has no precision/provenance display.
+- `budget_surplus_entries` is append-only and immutable by migration 0063, which makes a high-water scan a candidate for this ledger only; it does not solve mutable order KPI snapshots.
+- The merchant KPI currently sums fulfilled order totals across products into one scalar. It needs both context partitioning and an exact, consistent aggregation strategy.
+- The existing TAHAWY detail path correctly retains exact text amounts, but the TAHAWY count projection omits source precision/release context. The aggregation-book release-identity read mismatch remains separately fail-closed as documented above.
+
+No source code, SQL query, migration, test, API or UI was changed by this specification update.
