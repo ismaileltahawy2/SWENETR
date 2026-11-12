@@ -7,6 +7,7 @@ const DEFAULT_ROOTS = ["schemas", "src", "scripts", "migrations", "drizzle", "te
 const INCLUDED_EXTENSIONS = new Set([".json", ".ts", ".tsx", ".js", ".mjs", ".sql", ".md"]);
 const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "coverage", "vendor"]);
 const MAX_FILE_BYTES = 1_000_000;
+const CONSUMER_IDS = new Set(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -36,6 +37,21 @@ function extractIdentifiers(content) {
   }
   found.sort((a, b) => a.offset - b.offset || a.field.localeCompare(b.field) || a.value.localeCompare(b.value));
   return found.map(({ field, value, line, column }) => ({ field, value, line, column }));
+}
+
+function extractConsumerMarkers(content) {
+  const expression = /["']consumer_id["']\\s*:\\s*["']([^"'\\s]+)["']/g;
+  const found = [];
+  for (const match of content.matchAll(expression)) {
+    if (!CONSUMER_IDS.has(match[1])) continue;
+    const prefix = content.slice(0, match.index);
+    found.push({
+      consumer_id: match[1],
+      line: prefix.split("\\n").length,
+      column: match.index - prefix.lastIndexOf("\\n"),
+    });
+  }
+  return found;
 }
 
 function walk(directory, repositoryRoot, files) {
@@ -92,7 +108,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     walk(directory, root, files);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
-  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
+  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
     version: "1.0.0",
