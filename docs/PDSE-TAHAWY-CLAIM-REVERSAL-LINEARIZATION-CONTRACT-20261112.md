@@ -74,3 +74,17 @@ Tests must cover deterministic event ordering and failure injection. SQLite test
 ## Acceptance gate
 
 Implementation remains blocked until the owner-approved accounting and authorization decisions exist, the atomic write/readback design is reviewed against the actual Cloudflare D1 execution model, the full race matrix is covered, and hosted D1 evidence demonstrates the required ordering and lost-ack behavior.
+
+
+## Cloudflare D1 execution semantics cross-check — 2026-11-12
+
+The current Cloudflare Workers D1 documentation clarifies the execution model relevant to this contract:
+
+- Each individual D1 database is single-threaded and processes queries one at a time (Cloudflare D1 FAQ: https://developers.cloudflare.com/d1/reference/faq/).
+- The Workers Binding API documents that `D1Database.batch()` executes its statements sequentially and non-concurrently as one SQL transaction; a statement failure aborts/rolls back the batch (https://developers.cloudflare.com/d1/worker-api/d1-database/#batch).
+- `withSession("first-primary")` directs the first session query to the primary instance; subsequent queries in that session are sequentially consistent, but this is not a transaction spanning the whole session (same D1 Database API page, `withSession()` section).
+- The claim endpoint currently inserts the claim in one SQL statement. The BEFORE INSERT guards in 0117, 0152, 0181, and 0182 evaluate source/order/paired-projection eligibility in that same statement. The API's earlier reads are not relied upon as the final concurrency guard.
+- The claim insert and final readback are separate operations. Their event order is therefore interpreted as follows: if a reversal is committed before the final readback, the readback must not acknowledge an active claim; if it is committed after the readback, the claim was accepted first and is subsequently retired. This preserves temporal truth without requiring the claim and its future reversal to be one transaction.
+- Source and paired-projection state transitions are constrained by the source-family guards; the Association minor-unit projection remains locked even after a TAHAWY-only reversal because that reversal is not the missing paired compensation workflow.
+
+This official execution model supports the intended ordering argument for D1's single database. It does **not** constitute a hosted production-D1 concurrency test, prove that an unreviewed future writer is correct, or authorize financial changes. Any future multi-row/multi-ledger compensation writer must use one D1 `batch()` with all dependent writes and guards in the same atomic batch, then perform exact first-primary/session-consistent readback. The hosted integration test remains a required release gate for that future writer.
