@@ -173,3 +173,8 @@ The reviewed commerce API does not expose a beneficiary-facing cash/payout balan
 The route UI inventory shows the developer wallets/integrations panel is explicitly marked not enabled and says no transfers are made from that interface. The owner Budget Surplus view labels its data as private ledger facts and says spending/settlement is not permitted until verification and reconciliation. Merchant dashboard copy states commission is buyer-paid separately, while storefront copy explicitly says no electronic payment is collected now.
 
 Conclusion: the reviewed UI/read model does not represent a held referral reward or planned TAHAWY accumulation as spendable cash. This is a scoped source and test review, not a complete browser accessibility/e2e acceptance; all payout paths remain disabled.
+
+
+### Merchant and owner reporting boundary
+
+The merchant dashboard server read model returns owned products, order rows and gross fulfilled-sales statistics; it does not query or expose referral reward amounts, reserve balances, or a spendable commission total. The owner dashboard's wallet/integration entry is a disabled placeholder and explicitly states that it does not make transfers. Its Budget Surplus surface is a protected ledger-inspection view, not a withdrawal or payout control. No dedicated commission/reward export or download route was found in the current route/API inventory. This is a source-scope result; it does not replace a full browser/e2e review.
