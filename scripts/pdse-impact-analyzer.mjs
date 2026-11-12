@@ -617,7 +617,7 @@ const WORKSTREAM_DOMAINS = {
   QA: "testing", DOC: "documentation", REL: "release", INT: "testing",
 };
 
-function buildGeneratedWorkPackageBatches(manifest, workstreamBatches) {
+function buildGeneratedWorkPackageBatches(manifest, workstreamBatches, gates) {
   return workstreamBatches.map((batch) => ({
     batch: batch.batch,
     parallel: batch.parallel,
@@ -635,6 +635,15 @@ function buildGeneratedWorkPackageBatches(manifest, workstreamBatches) {
         "Do not perform merge, deployment, production-data, or other separately gated actions.",
       ],
       state: "proposed",
+      execution_status: gates.reviewBatchIntegrityBlocked
+        ? "blocked_review_batch_integrity"
+        : gates.changeDependenciesBlocked
+          ? "blocked_until_change_dependencies_resolved"
+          : gates.authorizationBlockStatus
+            ? gates.authorizationBlockStatus
+            : gates.blockedImplementationWorkstreams.includes(workstream.id)
+              ? "blocked_until_contract_freeze"
+              : "planning_only",
       planning_only: true,
       execution_authorized: false,
     })),
@@ -899,7 +908,12 @@ export function buildImpactPlan(manifest) {
   }
 
   const evidenceHashes = computeEvidenceHashes(manifest, surfaceImpacts);
-  const generatedWorkPackageBatches = buildGeneratedWorkPackageBatches(manifest, batches);
+  const generatedWorkPackageBatches = buildGeneratedWorkPackageBatches(manifest, batches, {
+    reviewBatchIntegrityBlocked,
+    changeDependenciesBlocked,
+    authorizationBlockStatus,
+    blockedImplementationWorkstreams: [...blockedImplementationWorkstreams],
+  });
 
   return {
     engine: "SWENETR-PDSE",
