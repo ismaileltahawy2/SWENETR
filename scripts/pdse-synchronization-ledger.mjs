@@ -193,8 +193,24 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
       if (!["awaiting_output", "rejected"].includes(state.state)) {
         throw new TypeError(`package ${event.package_id} cannot submit output from state ${state.state}`);
       }
-      if (typeof event.evidence_ref !== "string" || !event.evidence_ref.trim()) {
-        throw new TypeError(`event ${event.event_id} requires an evidence_ref`);
+      const requiredOutputs = packageById.get(event.package_id).required_outputs;
+      if (!Array.isArray(requiredOutputs) || requiredOutputs.length === 0 ||
+          requiredOutputs.some((output) => typeof output !== "string" || !output.trim())) {
+        throw new TypeError(`package ${event.package_id} has no valid required outputs to evidence`);
+      }
+      if (!event.evidence_ref || typeof event.evidence_ref !== "object" || Array.isArray(event.evidence_ref)) {
+        throw new TypeError(`event ${event.event_id} requires an output-to-evidence reference map`);
+      }
+      const evidenceOutputs = Object.keys(event.evidence_ref).sort();
+      const expectedOutputs = [...requiredOutputs].sort();
+      if (JSON.stringify(evidenceOutputs) !== JSON.stringify(expectedOutputs)) {
+        throw new TypeError(`event ${event.event_id} evidence must cover every required output exactly once`);
+      }
+      for (const output of requiredOutputs) {
+        const reference = event.evidence_ref[output];
+        if (typeof reference !== "string" || !reference.trim()) {
+          throw new TypeError(`event ${event.event_id} requires a non-empty evidence reference for output: ${output}`);
+        }
       }
       state.state = "awaiting_human_decision";
       state.submitted_event_id = event.event_id;
