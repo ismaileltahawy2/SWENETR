@@ -998,3 +998,47 @@ describe("Association minor-unit equal split and remainder settlement evidence",
     `).run()).toThrow(/association reserve exceeds remaining association pool/);
   });
 });
+
+
+describe("Association TAHAWY no-recipient surplus conservation", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  test("records the complete TAHAWY Association component in its separate surplus ledger when no merchant is eligible", () => {
+    db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='association-merchant'").run();
+
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-recipient-tahawy-surplus', 'association-allocation',
+        'association', '1000', 'EGP', 'no_eligible_merchants',
+        'budget-surplus-tahawy:association-allocation:association-no-eligible-merchants'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT COALESCE(SUM(CAST(amount_tahawy AS INTEGER)),0)
+          FROM association_reward_tahawy WHERE allocation_id='association-allocation') AS rewards,
+        (SELECT amount_tahawy FROM budget_surplus_tahawy_entries
+          WHERE id='association-no-recipient-tahawy-surplus') AS surplus,
+        (SELECT COUNT(*) FROM budget_surplus_tahawy_entries
+          WHERE allocation_id='association-allocation' AND component_key='association') AS surplus_entries
+    `).get()).toEqual({ rewards: 0, surplus: "1000", surplus_entries: 1 });
+
+    expect(() => db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-no-recipient-tahawy-overflow', 'association-allocation',
+        'association', '1', 'EGP', 'no_eligible_merchants',
+        'budget-surplus-tahawy:association-allocation:association-no-eligible-merchants-overflow'
+      )
+    `).run()).toThrow(/TAHAWY Association rewards and surplus exceed the allocation pool/);
+
+    expect(db.query(`
+      SELECT amount_tahawy FROM budget_surplus_tahawy_entries
+      WHERE id='association-no-recipient-tahawy-surplus'
+    `).get()).toEqual({ amount_tahawy: "1000" });
+  });
+});
