@@ -169,6 +169,8 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { widget } from "./widget";',
       'import type { Ambient } from "./ambient";',
       'import { escape } from "../../../outside";',
+      'const lazyModule = import("./lazy");',
+      '// import { commented } from "./commented";',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
