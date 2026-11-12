@@ -1032,7 +1032,7 @@ function main() {
   const fingerprintFlagIndex = args.indexOf("--expect-fingerprint");
   const expectedFingerprint = fingerprintFlagIndex >= 0 ? args[fingerprintFlagIndex + 1] : null;
   if (!manifestArg) {
-    process.stderr.write("Usage: node scripts/pdse-impact-analyzer.mjs <change-manifest.json> [--expect-fingerprint <sha256>]\n");
+    process.stderr.write("Usage: node scripts/pdse-impact-analyzer.mjs <change-manifest.json> [--expect-fingerprint <sha256>] [--save-plan]\n");
     process.exitCode = 2;
     return;
   }
