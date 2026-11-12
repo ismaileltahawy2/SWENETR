@@ -1022,5 +1022,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Scan is bounded to known source/documentation roots; it skips symlinks, dependency/build/cache directories, and files over 1 MB, and rejects roots outside the repository.
 - Added tests for identifier extraction, line/column evidence, deterministic ordering, ignored paths, root containment, and source immutability.
 - CircleCI `ci/circleci: verify` passed for the scanner, test, regex correction, package command registration, documentation, and coordinate implementation commits. The latest assertion update and final report refresh are awaiting their own CI result at this entry's creation.
-- The inventory is evidence discovery only: no automatic consumer-to-contract assignment, approval, requirement promotion, or gate migration. All 15 consumers remain unreviewed; implementation authorization remains false.
+- The inventory output schema is now committed at `schemas/pdse-source-evidence-inventory.schema.json`. CI passed for the schema and schema-boundary test, and the final documentation commit also reports success. The inventory is evidence discovery only: no automatic consumer-to-contract assignment, approval, requirement promotion, or gate migration. All 15 consumers remain unreviewed; implementation authorization remains false.
 - No finance mutation, production database access, migration, payout, merge, or deployment was performed.
+
+
+### Final CI confirmation — source evidence inventory — 2026-11-12
+
+- `ci/circleci: verify` is confirmed successful for the inventory schema commit `51142ff02aa90df24d46455d8ef631c998ca7ba7`, schema-boundary test commit `5f9406cb90fb5fc352f19374924f577c8ca6b72d`, and documentation commit `67e675ec4f25f87259774c1294cb774acd6fca84`.
+- The latest source-evidence test commit `9a0ea4cc9c5b96163f12074403cc37220043530c` and final inventory documentation commits also report success.
+- Scanner implementation, command registration, regression tests, output schema, and documentation are present on `docs/parallel-development-engine-20261110`.
+- Runtime evidence remains CI-only; no claim is made that the inventory command was run locally against the repository to generate and inspect its full output.
