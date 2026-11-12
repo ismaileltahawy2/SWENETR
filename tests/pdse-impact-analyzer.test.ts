@@ -1526,9 +1526,8 @@ describe("PDSE generated plan artifact verifier", () => {
   test("rejects a generated plan that loses its non-execution guard", () => {
     const plan = buildImpactPlan(baseManifest);
     plan.generated_work_package_batches[0].work_packages[0].execution_authorized = true;
-    expect(verifyPdsePlanArtifact(plan)).toContain(
-      expect.stringContaining("is not planning-only"),
-    );
+    expect(verifyPdsePlanArtifact(plan).some((error) => error.includes("is not planning-only")))
+      .toBe(true);
     expect(verifyPdsePlanArtifact({ ...plan, write_operations: true }))
       .toContain("plan must not enable write operations");
   });
