@@ -140,6 +140,19 @@ function extractModuleReferences(content, sourcePath, repositoryRoot) {
   return found;
 }
 
+function pathTraversesSymlink(candidatePath, repositoryRoot) {
+  let current = resolve(candidatePath);
+  while (current !== repositoryRoot && current.startsWith(repositoryRoot + sep)) {
+    try {
+      if (lstatSync(current).isSymbolicLink()) return true;
+    } catch {
+      return true;
+    }
+    current = resolve(current, "..");
+  }
+  return false;
+}
+
 function walk(directory, repositoryRoot, files) {
   let entries;
   try {
@@ -241,6 +254,19 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     const directory = resolve(root, candidate);
     if (directory !== root && !directory.startsWith(root + sep)) {
       throw new Error(`Scan root escapes repository root: ${candidate}`);
+    }
+    if (pathTraversesSymlink(directory, root)) {
+      throw new Error(`Scan root traverses a symbolic link: ${candidate}`);
+    }
+    let actualDirectory;
+    try {
+      actualDirectory = realpathSync(directory);
+    } catch (error) {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") continue;
+      throw error;
+    }
+    if (actualDirectory !== root && !actualDirectory.startsWith(root + sep)) {
+      throw new Error(`Scan root resolves outside repository root: ${candidate}`);
     }
     walk(directory, root, files);
   }
