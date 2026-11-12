@@ -53,8 +53,12 @@ describe("PDSE UI journey navigation and server authorization evidence", () => {
     expect(login).toContain('search.role === "merchant"');
     expect(login).toContain('search.role === "supplier"');
     expect(login).toContain('search.role === "customer"');
-    expect(contract.version).toBe("1.4.0");
+    expect(contract.version).toBe("1.5.0");
     expect(contract.screens.login.roles).toEqual(["customer", "merchant", "supplier"]);
+    expect(contract.screens.owner_developer_dashboard.roles).toEqual(["configured_owner"]);
+    expect(contract.screens.owner_developer_dashboard.label).toBe("Owner-only accounting controls");
+    expect(api).toContain("const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim()");
+    expect(api).toContain("actor.id !== configuredAdminId");
     expect(login).toContain('result.user.role === "merchant" ? "/dashboard" : "/"');
     expect(login).toContain('getAccount()');
     expect(contract.journey_sources.authentication_and_session).toContain("src/routes/login.tsx");
