@@ -472,3 +472,42 @@ test("commits a full 53-beneficiary merchant ancestry through loader, planner, s
     sqlite.close();
   }
 });
+
+
+test("rejects a 54-beneficiary merchant ancestry before creating any settlement facts", async () => {
+  const sqlite = createDatabase();
+  try {
+    for (let index = 0; index < 54; index += 1) {
+      const parentId = `over-limit-referrer-${index}`;
+      const childId = index === 53 ? "settlement-merchant" : `over-limit-referrer-${index + 1}`;
+      sqlite.query(
+        "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+      ).run(parentId, `Over Limit Referrer ${index}`, `over-limit-referrer-${index}@example.invalid`, "hash", "salt", "merchant");
+      sqlite.query(`INSERT INTO referral_tree_edges
+        (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+        VALUES (?,?,?,?,'verified','tree-v1')`).run(
+        `over-limit-registration-edge-${index}`,
+        parentId,
+        childId,
+        `over-limit-referral-code-${index}`,
+      );
+    }
+
+    const result = await settleHeldReferralReserve(createD1Adapter(sqlite), actor, allocationId);
+    expect(result).toEqual({ ok: false, reason: "source_not_eligible" });
+    for (const table of [
+      "commission_referral_settlements",
+      "commission_reserve_reclassifications",
+      "referral_tree_rewards",
+      "referral_tree_reward_path_contributions",
+      "commission_referral_settlement_audit_events",
+    ]) {
+      expect(sqlite.query(`SELECT COUNT(*) AS count FROM ${table}`).get()).toEqual({ count: 0 });
+    }
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
