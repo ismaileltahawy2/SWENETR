@@ -664,24 +664,40 @@ test("FX snapshot timestamp guard rejects precision finer than milliseconds", ()
 });
 
 
-test("full migration replay replaces the pre-existing vertical referral payout gates without duplicate trigger names", () => {
-  const payoutTriggers = db.query<{ name: string; sql: string }, []>(`
-    SELECT name,sql FROM sqlite_master
-    WHERE type='trigger'
-      AND name IN (
-        'trg_referral_tree_reward_no_payout_insert',
-        'trg_referral_tree_reward_no_payout_update'
-      )
-    ORDER BY name
-  `).all();
-
-  expect(payoutTriggers.map((trigger) => trigger.name)).toEqual([
+test("full migration replay preserves unique fail-closed payout gates across all commission reward families", () => {
+  const expectedGuards = [
     "trg_referral_tree_reward_no_payout_insert",
     "trg_referral_tree_reward_no_payout_update",
-  ]);
+    "trg_transaction_referral_reward_no_payout_insert",
+    "trg_transaction_referral_reward_no_payout_update",
+    "trg_commission_allocations_no_direct_payout_insert",
+    "trg_commission_allocations_no_unreviewed_payout",
+    "trg_commission_allocations_legacy_payout_status_immutable",
+    "trg_association_rewards_no_direct_payout_insert",
+    "trg_association_rewards_no_unreviewed_payout",
+    "trg_association_rewards_legacy_payout_status_immutable",
+    "trg_association_rewards_no_direct_released_insert",
+    "trg_association_rewards_no_unreviewed_release",
+  ];
+  const payoutTriggers = db.query<{ name: string; sql: string }, string[]>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger' AND name IN (?,?,?,?,?,?,?,?,?,?,?,?)
+    ORDER BY name
+  `).all(...expectedGuards);
+
+  expect(payoutTriggers.map((trigger) => trigger.name).sort()).toEqual([...expectedGuards].sort());
   for (const trigger of payoutTriggers) {
-    expect(trigger.sql).toContain("NEW.status IN ('eligible','payable','paid')");
-    expect(trigger.sql).toContain("payout is disabled");
+    expect(trigger.sql.trim().length).toBeGreaterThan(0);
+  }
+  for (const name of [
+    "trg_referral_tree_reward_no_payout_insert",
+    "trg_referral_tree_reward_no_payout_update",
+    "trg_transaction_referral_reward_no_payout_insert",
+    "trg_transaction_referral_reward_no_payout_update",
+  ]) {
+    const trigger = payoutTriggers.find((item) => item.name === name);
+    expect(trigger?.sql).toContain("NEW.status IN ('eligible','payable','paid')");
+    expect(trigger?.sql).toContain("payout is disabled");
   }
 
   const triggerNames = db.query<{ name: string }, []>(
