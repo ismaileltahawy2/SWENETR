@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { assessOrderPlacementReplay, matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type OrderPlacementReplayEvidence, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
+import { executeD1BatchWithReadback } from "../src/lib/commerce/d1-batch-readback";
 
 const stored: StoredOrderPlacementIdentity = {
   product_id: "product-1",
@@ -104,4 +105,52 @@ test("a competing request with a different payload is not accepted as a replay",
     completeReplay,
     { ...request, quantity: 3 },
   )).toEqual({ matchesRequest: false, complete: true });
+});
+
+
+test("order placement reconciles a committed order after the batch acknowledgement is lost", async () => {
+  let stock = 3;
+  let persisted: OrderPlacementReplayEvidence | null = null;
+  const outcome = await executeD1BatchWithReadback(
+    async () => {
+      stock -= request.quantity;
+      persisted = {
+        ...stored,
+        merchant_id: "merchant-1",
+        has_created_event: 1,
+        has_route_snapshot: 1,
+      };
+      throw new Error("D1 acknowledgement lost after durable order commit");
+    },
+    async () => persisted,
+  );
+
+  expect(outcome.kind).toBe("readback");
+  if (outcome.kind !== "readback" || !outcome.value) throw new Error("Expected durable order readback");
+  expect(assessOrderPlacementReplay(outcome.value, request)).toEqual({
+    matchesRequest: true,
+    complete: true,
+  });
+  expect(stock).toBe(1);
+});
+
+test("order placement does not report success when batch rejection has no committed order", async () => {
+  let stock = 3;
+  let persisted: OrderPlacementReplayEvidence | null = null;
+  const outcome = await executeD1BatchWithReadback(
+    async () => { throw new Error("D1 rejected before commit"); },
+    async () => persisted,
+  );
+
+  expect(outcome).toEqual({ kind: "readback", value: null });
+  expect(stock).toBe(3);
+  expect(persisted).toBeNull();
+});
+
+test("order placement fails closed when acknowledgement and primary readback are both unavailable", async () => {
+  const outcome = await executeD1BatchWithReadback(
+    async () => { throw new Error("D1 batch transport failure"); },
+    async () => { throw new Error("primary readback unavailable"); },
+  );
+  expect(outcome).toEqual({ kind: "unavailable" });
 });
