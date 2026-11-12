@@ -36,6 +36,9 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.required).toContain("module_reference_kind_summary");
     expect(schema.properties.module_reference_kind_summary.minItems).toBe(8);
     expect(schema.properties.module_reference_kind_summary.maxItems).toBe(8);
+    expect(schema.properties.module_reference_kind_summary.uniqueItems).toBe(true);
+    expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.module_chain.description)
+      .toContain("one representative chain");
     expect(schema.properties.files.items.properties.module_references.items.properties.resolution.enum)
       .toEqual(["resolved", "relative_specifier_unresolved", "path_alias_unresolved", "runtime_alias_unresolved", "external_package_unresolved", "builtin_module"]);
     expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.required).toEqual(["source_path", "field", "value", "module_chain"]);
