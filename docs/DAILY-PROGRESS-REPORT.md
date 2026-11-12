@@ -1415,3 +1415,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - This was a test-coverage expansion; no manifest policy, schema, gate behavior, or authorization rule changed.
 - Full local Bun suite remains unrun. CI status is the available automated evidence for this commit.
 - The consumer registry remains inventory_pending with all 15 consumers unreviewed; consumer migration remains diagnostic-only and implementation authorization remains false.
+
+
+### PDSE contract-version fingerprint regression — 2026-11-12
+
+- **Review finding:** change-manifest contract entries are pinned by exact contract ID and semantic version in the consumer resolver; a different observed version does not satisfy a consumer's required version. The impact fingerprint includes the canonical manifest hash, so changing a declared contract version changes the fingerprint.
+- **Regression test:** added paired ORDER-API@1.0.0 and ORDER-API@2.0.0 plans and asserted that both manifest SHA-256 and impact fingerprint differ. The frozen state does not authorize execution; execution_authorized and write_operations remain false.
+- **Commit:** [dcb2e1e3bf44c655685cdea7ac2b8b6bbc6b815b](https://github.com/ismaileltahawy2/SWENETR/commit/dcb2e1e3bf44c655685cdea7ac2b8b6bbc6b815b) — CircleCI ci/circleci: verify subsequently reported success for this exact commit.
+- **Related CI follow-up:** consumer prerequisite duplicate-ID regression a56405627dee3977185273a9033d14435693ef9e also subsequently reported CircleCI success.
+- **Limits:** this is version/fingerprint regression coverage, not a historical-plan database, automatic invalidation service, or complete JSON Schema validation. Local Bun suite was not run.
+- **Authorization:** no consumer mapping was approved; the registry remains inventory_pending; no implementation, migration, financial mutation, merge, or deployment was authorized.
