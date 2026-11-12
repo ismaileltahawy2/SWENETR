@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.7.0",
+  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.8.0",
   "title": "PDSE Source Evidence Inventory",
   "type": "object",
   "additionalProperties": false,
@@ -24,14 +24,15 @@
     "builtin_module_references",
     "module_reference_kind_summary",
     "reachable_identifier_candidates_found",
-    "files_with_reachable_identifiers"
+    "files_with_reachable_identifiers",
+    "module_reference_resolution_summary"
   ],
   "properties": {
     "inventory_id": {
       "const": "PDSE-SOURCE-EVIDENCE-INVENTORY"
     },
     "version": {
-      "const": "1.7.0"
+      "const": "1.8.0"
     },
     "mode": {
       "const": "read_only_discovery"
@@ -376,6 +377,37 @@
     "files_with_reachable_identifiers": {
       "type": "integer",
       "minimum": 0
+    },
+    "module_reference_resolution_summary": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "description": "Deterministic count for each module resolution outcome, including zero-count outcomes. Counts reconcile to module_references_found.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "resolution",
+          "references"
+        ],
+        "properties": {
+          "resolution": {
+            "enum": [
+              "resolved",
+              "relative_specifier_unresolved",
+              "path_alias_unresolved",
+              "runtime_alias_unresolved",
+              "external_package_unresolved",
+              "builtin_module"
+            ]
+          },
+          "references": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   }
 }
