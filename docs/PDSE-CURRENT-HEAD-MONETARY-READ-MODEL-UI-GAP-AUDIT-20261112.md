@@ -130,3 +130,7 @@ The full evidence and proposed migrated-DB test matrix are recorded in docs/PDSE
 ## Referral Tree precision persistence correction — CI verified
 
 The Referral Tree settlement writer previously constructed expected `source_minor_digits` from the immutable order and included it in readback comparison, but omitted the field from its fixed bulk-insert contract and insert column list. The correction adds the field to both lists and asserts persisted EGP precision in the SQLite settlement integration test. Combined CircleCI status for exact commit `616c6311adaed2b9748855324128979d398af363` is `success`. This closes the identified write-path omission for newly settled Referral Tree rewards; it does not backfill older rows or establish currency-definition release identity.
+
+## Association precision writer reconciliation — CI/status recheck
+
+The current Association fulfillment path already includes `source_minor_digits` in both `association_pool_rewards` and `association_reward_tahawy` INSERT statements, binding the validated immutable `order.currency_minor_digits`. The TAHAWY claim path also compares the Association TAHAWY source precision against the paired minor-unit reward precision. No duplicate code change was warranted. This is static source evidence, not a new runtime test; historical NULL rows and downstream read-model projection gaps remain open. Exact branch HEAD `0a5f577a31c92a7e36fd9b33c99a1ead2a1dc26e` reports combined CircleCI status `success`.
