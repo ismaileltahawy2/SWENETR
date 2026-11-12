@@ -199,3 +199,14 @@ The verification note in section 22 was accurate when written: the new commit's 
 A further static re-read of migrations 0075, 0152, 0181, 0182 and 0183 confirms that the TAHAWY claim guards already enforce beneficiary/source identity, held state, source amount, currency and numeric precision; Association additionally matches and reserves its paired minor-unit projection. The unresolved gap is specifically currency-definition release identity: none of these source/claim guards can compare a release ID, and migration 0072 cannot include it in exact reversal equality. This strengthens the source-tuple evidence but does not close release provenance or restore non-empty account-ledger reads.
 
 **Verification boundary:** exact-head CircleCI status only; source/migration review only for the additional guard findings. No local Bun run, hosted D1 test, artifact download/inspection, schema change or financial write is claimed.
+
+
+## 24. Upstream product/order precision lineage reviewed — 2026-11-12
+
+The current product writer is EGP-only: it validates entered price using two digits, resolves EGP precision through the runtime Intl helper, and persists the resulting precision on the product. Migration 0184 backfills only historically supported EGP rows to precision 2, leaves other currencies NULL, and enforces product/order precision matching and immutability. The order writer then reads that exact product snapshot, rejects unknown precision, includes precision in the stock compare-and-decrement condition, and copies it to the immutable order.
+
+Commission allocation insertion is constrained to the accepted order's exact gross amount and currency, and allocation financial facts are immutable. However, the allocation row itself has no precision or currency-definition release identity. The order is therefore the authoritative precision parent for descendants that can join it exactly; it is not a source of a historical currency-definition release ID. Referral Tree and Association TAHAWY source rows now capture numeric precision through migration 0183, but still have no release identity.
+
+**Audit conclusion:** numeric precision has a defensible EGP product→order lineage and selected descendants preserve it. Release provenance is absent at product/order/allocation and remains absent in the TAHAWY claim/book/reversal/read path. Do not infer release identity from EGP/2 or runtime Intl. This is source review only; no runtime or financial behavior changed.
+
+**Verification:** this documentation update does not constitute test execution. The latest branch commit's CircleCI status must be checked independently; hosted D1 verification remains open.
