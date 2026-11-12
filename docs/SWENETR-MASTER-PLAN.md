@@ -795,3 +795,12 @@ The `packages/fnf` profile wallet/credits API is a separate FNF service billing 
 ## Commission policy supersession — 2026-11-12
 
 For current implementation, architecture, UI, reports, and new-order calculations, use only the 2.5% gross-sale commission and 50/20/20/10 allocation documented above and in the PDSE commission contracts. The dated 2026-10-20 1% / 50-40-10 material is retained solely as historical context. Retroactive approval is a policy decision, not proof that old rows have been rewritten: historical financial adjustment remains unimplemented and unauthorized for production execution until the separate retroactive adjustment acceptance and release gates pass.
+
+
+## 2026-11-12 — PDSE source-evidence and module-reachability stage
+
+- **Delivered tooling:** the read-only source inventory now captures exact contract/registry identifiers, approved consumer-marker sightings, relative static import/type-import/re-export candidates, conservative repository-local path resolution, and transitive identifier reachability with module-chain evidence.
+- **Safety boundary:** resolver candidates must remain inside the canonical repository root and may not traverse symlink ancestors. Dynamic imports, aliases, package exports/main, bundler resolution, and runtime reachability remain outside the current extractor scope.
+- **Authority boundary:** a reachable identifier is only a static source candidate. It does not create a consumer-to-contract mapping, freeze a contract, authorize implementation, or approve financial/production changes.
+- **Verification:** focused CircleCI checks are green for the resolver, schema, CLI integration, and reachability commits recorded in the 2026-11-12 progress report. The latest documentation/test refinements remain subject to their own exact-head CI status; local Bun execution and a manually inspected full inventory output are not claimed.
+- **Next sequence:** complete exact-head CI verification → inspect full CLI inventory and schema conformity in CI → review source reachability candidates against exact contract versions with owner evidence → record approved mappings separately → only then freeze affected contracts and generate dependency-ready work packages.
