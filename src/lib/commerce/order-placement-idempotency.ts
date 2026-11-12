@@ -73,3 +73,22 @@ export const ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL = `EXISTS(SELECT 1 FROM
 /** SQL expression evaluated against an outer orders alias named `o`. */
 export const ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL =
   "CASE WHEN (SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id AND e.event_type='created')=1 THEN 1 ELSE 0 END";
+
+export type OrderCancellationReadbackEvidence = {
+  status: string;
+  cancellation_event_count: number;
+  has_exact_cancellation_event: number;
+};
+
+/**
+ * A cancelled order is replay-confirmed only when its single cancellation
+ * audit event is durable and belongs to the exact merchant cancellation.
+ * The caller obtains this evidence from the first-primary session.
+ */
+export function isCompleteOrderCancellationReadback(
+  evidence: OrderCancellationReadbackEvidence | null | undefined,
+): boolean {
+  return evidence?.status === "cancelled"
+    && evidence.cancellation_event_count === 1
+    && evidence.has_exact_cancellation_event === 1;
+}
