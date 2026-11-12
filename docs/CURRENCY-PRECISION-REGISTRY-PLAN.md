@@ -367,3 +367,19 @@ The official-source review is recorded in detail in `CURRENCY-PRECISION-MIGRATIO
 - A third-party mirror's own PDDL licence applies to that maintainer's transformation, not automatically to the SIX/ISO source dataset.
 
 **Current disposition:** retain the user-supplied XML privately as an internal parser/schema fixture. Do not vendor the full file, seed the registry, or publish a derived full table. A narrowly scoped factual supported-currency proposal may be prepared for legal review, but no production release or activation follows from this checkpoint. P0-A1 remains open until the exact intended use is reviewed and the initial release is separately approved.
+
+
+## Official-source page recheck — 2026-11-12
+
+The current official SIX Financial Data Standards page was re-opened during the P0-A1 evidence pass:
+
+- Official page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- SIX identifies itself as the official ISO 4217 Maintenance Agency/Secretariat and states that it maintains the currency code lists and makes them available online free of charge.
+- The page links the current Currency & Funds List One as XLS and XML, and separately links the historical List Three formats. It also displays an amendment effective 2026-01-01 for Bulgaria's EUR/BGN transition, confirming that the page carries dated change context.
+- The official List One XML target exposed by the page is `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`.
+
+**Acquisition limitation:** the browser retrieval endpoint rejected the XML response because it is `application/xml`, and a direct binary download attempt in the current working environment failed. No official-origin XML bytes were captured in this pass; no SHA-256, response headers, retrieval timestamp tied to those bytes, or byte-for-byte parser comparison is claimed.
+
+**Rights limitation:** SIX's statement that its lists are available online free of charge establishes availability, not by itself a blanket redistribution, mirroring, commercial reuse, or derivative-dataset licence. The ISO page separately states that ISO 4217 currency-code facts may be used free of charge, but that statement does not establish a general right to reproduce the complete SIX XML or its presentation/content. Legal/use review remains open for the exact proposed internal storage, derivation, display and redistribution scope.
+
+**Disposition:** source authority and official download target reconfirmed from the official SIX page; artifact integrity and use-rights gates remain open. Do not vendor, seed, publish, or activate a registry release from this page-only evidence. No code, schema, source artifact, release, currency row, or production data changed.
