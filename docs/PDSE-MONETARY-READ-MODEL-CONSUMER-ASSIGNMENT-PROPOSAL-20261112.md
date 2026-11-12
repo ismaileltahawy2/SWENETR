@@ -58,3 +58,16 @@ For each direct candidate:
 ## 5. Non-authorization
 
 This proposal does not change the consumer map, manifest, analyzer, resolver, schema, API, route, database, test suite, financial writer, or deployment. No consumer is marked reviewed. `execution_authorized=false` and `write_operations=false` remain binding.
+
+
+## 6. Exact source-path evidence update — 2026-11-12
+
+The candidate FIN/BE/API/UI relationships above are supported by the following concrete read boundaries:
+- `src/lib/api/commerce.functions.ts`: `listProducts` projection; `getMerchantDashboard` inventory/orders/KPI projections; `listStockoutReferralCandidates`; `getOwnerBudgetSurplusLedger`.
+- `src/routes/index.tsx`: public product type/formatter and catalogue price rendering.
+- `src/routes/dashboard.tsx`: merchant product/order/stockout price rendering and KPI presentation.
+- `src/routes/developer.tsx`: owner Budget Surplus totals/details and runtime-Intl minor-unit formatter.
+- `migrations/0063_budget_surplus_unearned_commission.sql`: Budget Surplus append-only immutable entry facts.
+- `migrations/0184_product_order_currency_precision_snapshot.sql`: nullable product/order source precision snapshots and immutable source precision rules.
+
+A critical additional constraint is now explicit: minor-unit integers must be cast to decimal text in SQL before the Worker driver boundary. The current owner ledger and merchant/order models use JavaScript `number` fields, and owner totals use SQLite `SUM`; both can lose exactness or overflow. Merchant KPI also needs a consistent snapshot because fulfillment status is mutable. These details strengthen the direct consumer candidates but do not yet justify consumer-registry promotion.
