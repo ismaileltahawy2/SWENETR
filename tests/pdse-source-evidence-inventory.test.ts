@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,12 +141,14 @@ describe("PDSE read-only source evidence inventory", () => {
     writeFileSync(join(temporaryRoot, "contracts", "order.ts"), "export const contract = true;");
     writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
     writeFileSync(join(temporaryRoot, "src", "features", "index.ts"), "export const feature = true;");
+    symlinkSync(join(temporaryRoot, "src", "helper.ts"), join(temporaryRoot, "src", "linked.ts"));
     const source = [
       'import { helper } from "./helper";',
       'export { contract } from "../contracts/order";',
       'import type { Shape } from "./types";',
       'import { missing } from "./missing";',
       'import { feature } from "./features";',
+      'import { linked } from "./linked";',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
@@ -164,6 +166,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./types", resolution: "resolved" },
       { specifier: "./missing", resolution: "relative_specifier_unresolved" },
       { specifier: "./features", resolution: "resolved" },
+      { specifier: "./linked", resolution: "relative_specifier_unresolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
@@ -171,8 +174,9 @@ describe("PDSE read-only source evidence inventory", () => {
       "src/types.ts",
       null,
       "src/features/index.ts",
+      null,
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5]);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(consumerFile.identifiers).toEqual([]);
     expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
