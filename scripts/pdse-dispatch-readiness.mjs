@@ -21,7 +21,7 @@ export function buildPdseDispatchReadiness(plan) {
     }))
   );
   for (const workPackage of packages) {
-    if (!KNOWN_PACKAGE_STATES.has(workPackage.state)) {
+    if (workPackage.state != null && !KNOWN_PACKAGE_STATES.has(workPackage.state)) {
       throw new TypeError(`Cannot project dispatch readiness for package ${workPackage.package_id}: unsupported package state ${String(workPackage.state)}`);
     }
   }
