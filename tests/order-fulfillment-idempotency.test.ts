@@ -473,3 +473,17 @@ test("missing commission allocation audit event aborts the entire fulfillment tr
   }
 });
 
+test("fulfillment recovery readbacks require exact route snapshot and terminal evidence", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const count = (needle: string) => source.split(needle).length - 1;
+
+  // The completed-order retry, pre-commit guard, and ambiguous-batch recovery
+  // must all apply the same complete route-evidence boundary.
+  expect(count("AND fe.chain_id=s.chain_id")).toBe(3);
+  expect(count("AND fe.terminal_hop_id=s.terminal_hop_id")).toBe(3);
+  expect(count("AND fe.hop_count=s.hop_count")).toBe(3);
+  expect(count("WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id")).toBe(3);
+  expect(count("AND terminal.sequence_no=s.hop_count")).toBe(3);
+  expect(count("AND o.product_id=terminal.receiving_product_id")).toBe(3);
+  expect(count("AND o.merchant_id=terminal.receiving_merchant_id")).toBe(3);
+});
