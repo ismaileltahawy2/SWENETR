@@ -669,3 +669,6 @@ The vertical referral settlement fixture now also attempts both forbidden status
 
 
 A second bypass was closed in migration `0179`: the same `cancelled`/`reversed` statuses are now blocked on INSERT as well as UPDATE for both reward families. This prevents a caller from creating a reward already marked reversed without a compensating workflow. Static assertions now require all four insert/update guards. Commits `2f21bd7` and `aa2b753` were pending CircleCI at this update.
+
+
+Runtime coverage now also attempts to INSERT already-`reversed` reward rows by selecting the exact facts from existing committed held rewards. Both vertical and horizontal reward families must reject these inserts through migration 0179, proving that the guard covers creation as well as later status mutation. Commits `98ff0c4` (vertical) and `509ac5c` (horizontal) were pending CircleCI when recorded.
