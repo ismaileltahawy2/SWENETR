@@ -7,7 +7,7 @@ import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolv
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 import { verifyPdsePlanArtifact } from "../scripts/verify-pdse-plan-artifact.mjs";
 import { buildPdseDispatchReadiness } from "../scripts/pdse-dispatch-readiness.mjs";
-import { buildPdseSynchronizationLedger } from "../scripts/pdse-synchronization-ledger.mjs";
+import { buildPdseSynchronizationLedger, verifyPdseSynchronizationLedger } from "../scripts/pdse-synchronization-ledger.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
 const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
@@ -1622,6 +1622,10 @@ describe("PDSE human acceptance synchronization ledger", () => {
     expect(ledger.chain_head).toMatch(/^[a-f0-9]{64}$/);
     expect(ledger.events[0].previous_hash).toBe("0".repeat(64));
     expect(ledger.events[1].previous_hash).toBe(ledger.events[0].event_hash);
+    expect(verifyPdseSynchronizationLedger(ledger)).toEqual([]);
+    const tampered = structuredClone(ledger);
+    tampered.events[0].payload.evidence_ref = "commit:tampered";
+    expect(verifyPdseSynchronizationLedger(tampered)).toContain("event 1 hash does not match its payload");
     expect(ledger.packages.find((item) => item.package_id === root.package_id).state).toBe("accepted");
     expect(ledger.packages.find((item) => item.package_id === dependent.package_id).state).toBe("accepted");
     expect(ledger.packages.every((item) => item.dispatch_allowed === false)).toBe(true);
@@ -1641,6 +1645,20 @@ describe("PDSE human acceptance synchronization ledger", () => {
     ];
     expect(() => buildPdseSynchronizationLedger(plan, events))
       .toThrow("cannot be accepted before dependencies");
+  });
+
+  test("refuses human acceptance while the package plan gate remains blocked", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
+      .find((item) => item.depends_on.length === 0);
+    root.execution_status = "blocked_until_contract_freeze";
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const events = [
+      { sequence: 1, event_id: "evt-submit-blocked", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:blocked" },
+      { sequence: 2, event_id: "evt-accept-blocked", event_type: "human_accepted", package_id: root.package_id, occurred_at: "2026-11-12T17:01:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-submit-blocked", reviewer: "project-owner" },
+    ];
+    expect(() => buildPdseSynchronizationLedger(plan, events))
+      .toThrow("cannot be accepted while its plan execution gate is blocked");
   });
 
   test("rejects stale fingerprints, duplicate event identities, and malformed event order", () => {
