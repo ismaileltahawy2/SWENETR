@@ -369,6 +369,20 @@ describe("PDSE consumer-gate migration evaluator", () => {
     expect(result.consumer_blocked_workstreams).toEqual(["DB"]);
   });
 
+  test("compares legacy parity only within the explicitly selected consumer scope", () => {
+    const result = evaluate(
+      reviewedRegistry(["DB", "UI"]),
+      ["DB", "UI"],
+      ["DB"],
+    );
+    expect(result.status).toBe("parity_confirmed");
+    expect(result.legacy_blocked_workstreams).toEqual(["DB", "UI"]);
+    expect(result.consumer_blocked_workstreams).toEqual(["DB"]);
+    expect(result.missing_from_consumer_gate).toEqual([]);
+    expect(result.extra_in_consumer_gate).toEqual([]);
+    expect(result.implementation_authorized).toBe(false);
+  });
+
   test("rejects extra or malformed registry inventory instead of silently ignoring it", () => {
     const extra = reviewedRegistry(["DB"]);
     extra.consumers.push({
