@@ -341,3 +341,19 @@ A direct comparison of the pure helper and its focused test file found a second 
 - The same file's intended assertions remain valuable and should be preserved. Once release identity is backed by an approved persisted source contract, fixtures should use explicit distinct release IDs and add a same-code/same-precision/different-release isolation case. Do not add arbitrary fake IDs merely to make the tests pass while production readers cannot resolve real IDs.
 
 **Disposition:** test-contract mismatch confirmed by static source comparison. No test command was run in this review. Keep this as a P0A-3 acceptance blocker; repair fixtures and add release-isolation coverage only alongside the approved source schema/read-path implementation. This finding does not authorize relaxing the helper or creating synthetic release identities.
+
+## 22. Aggregation claim/reversal persistence does not preserve definition release identity — 2026-11-12
+
+The source-side trace confirms that the release-context gap spans the entire append-only book, not only its account reader:
+
+- Migration `0072_tahawy_aggregation_book.sql` persists `source_currency` and `source_minor_digits`, but has no `source_currency_definition_release_id` column.
+- Its `trg_tahawy_aggregation_reversal_matches_claim` compares account, route, source entitlement identity, TAHAWY amount, source minor amount, currency, precision, FX snapshot fields and policy version. It cannot compare definition release identity because the column is absent.
+- The claim insertion path in `src/lib/api/commerce.functions.ts` reads source currency and precision from the held entitlement and inserts those fields into the book; it does not resolve or persist a definition release identity.
+- The account read path likewise selects only currency and precision, while the pure summarizer requires currency, precision and release identity.
+- Focused source-context integration fixtures apply the real 0072 and subsequent guard migrations, but their source schema and claim/reversal fixtures model the same currency-plus-precision contract; they do not test release-identity equality.
+
+This establishes a complete missing-data chain: source entitlement -> aggregation claim -> compensating reversal -> account read -> context summarizer. A reader-only patch cannot repair it, and adding a nullable field without source-time resolution and exact reversal equality would leave the invariant incomplete.
+
+**Required coordinated acceptance scope (not yet approved):** immutable currency-definition release registry; release identity captured on eligible source entitlements; aggregation-book claim/reversal column and exact-match trigger; writer/readback/replay comparisons; account read projection; helper fixtures and cross-release reversal tests; additive migration compatibility and historical NULL treatment. Existing historical rows must remain unknown unless a separately reviewed evidence bridge proves their original release.
+
+**Safety boundary:** no schema or runtime change made. The release ID must not be inferred from currency code, precision, current ISO metadata or current date. The test-only IDs added to the pure helper unit fixtures are synthetic unit-test contexts only; they are not production identifiers or historical evidence.
