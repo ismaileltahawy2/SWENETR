@@ -362,6 +362,17 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
       "SELECT status FROM referral_tree_rewards WHERE allocation_id=?",
     ).get(allocationId)).toEqual({ status: "held" });
 
+    sqlite.exec("DROP TRIGGER trg_referral_tree_reward_reversal_requires_compensation_workflow");
+    sqlite.query(
+      "UPDATE referral_tree_rewards SET status='reversed' WHERE allocation_id=?",
+    ).run(allocationId);
+    expect(() => sqlite.query(
+      "UPDATE referral_tree_rewards SET status='held' WHERE allocation_id=?",
+    ).run(allocationId)).toThrow(/terminal and immutable/);
+    expect(sqlite.query(
+      "SELECT status FROM referral_tree_rewards WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ status: "reversed" });
+
     expect(() => sqlite.query(`
       INSERT INTO referral_tree_rewards
         (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
