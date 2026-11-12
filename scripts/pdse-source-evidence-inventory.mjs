@@ -155,6 +155,45 @@ function walk(directory, repositoryRoot, files) {
   }
 }
 
+function collectReachableIdentifierCandidates(files) {
+  const byPath = new Map(files.map((file) => [file.path, file]));
+  for (const origin of files) {
+    const queue = origin.module_references
+      .filter((reference) => reference.resolution === "resolved" && reference.target_path)
+      .map((reference) => ({ path: reference.target_path, chain: [reference.target_path] }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const visited = new Set([origin.path]);
+    const candidates = [];
+    for (let cursor = 0; cursor < queue.length; cursor += 1) {
+      const current = queue[cursor];
+      if (visited.has(current.path)) continue;
+      visited.add(current.path);
+      const target = byPath.get(current.path);
+      if (!target) continue;
+      for (const identifier of target.identifiers) {
+        candidates.push({
+          source_path: target.path,
+          field: identifier.field,
+          value: identifier.value,
+          module_chain: current.chain,
+        });
+      }
+      const next = target.module_references
+        .filter((reference) => reference.resolution === "resolved" && reference.target_path)
+        .map((reference) => ({ path: reference.target_path, chain: [...current.chain, reference.target_path] }))
+        .sort((a, b) => a.path.localeCompare(b.path));
+      queue.push(...next);
+    }
+    candidates.sort((a, b) =>
+      a.source_path.localeCompare(b.source_path) ||
+      a.field.localeCompare(b.field) ||
+      a.value.localeCompare(b.value) ||
+      a.module_chain.join("\\0").localeCompare(b.module_chain.join("\\0"))
+    );
+    origin.reachable_identifier_candidates = candidates;
+  }
+}
+
 /**
  * Read-only discovery of exact contract/registry identifiers present in source.
  * Results are evidence candidates only and must never be promoted to consumer
@@ -180,6 +219,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   const resolvedModuleReferenceCount = files.reduce((sum, file) =>
     sum + file.module_references.filter((reference) => reference.resolution === "resolved").length, 0);
   const unresolvedModuleReferenceCount = moduleReferenceCount - resolvedModuleReferenceCount;
+  collectReachableIdentifierCandidates(files);
   const consumerMarkerSummary = [...CONSUMER_IDS].sort().map((consumer_id) => ({
     consumer_id,
     sightings: files.reduce((sum, file) =>
