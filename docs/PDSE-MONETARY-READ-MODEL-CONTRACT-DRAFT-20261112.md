@@ -795,3 +795,14 @@ A deeper source trace refined the earlier ancestry-boundary note:
 - Existing loader tests cover exactly 64 and reject 65; path-contribution tests cover malformed depth but do not establish compatibility at the loader's 64-edge boundary.
 - Required resolution before expanding this route: choose one canonical maximum and enforce it consistently in loader, planner, snapshot validation, and path-contribution materialization, with integration tests at max and max+1. Do not simply raise the path builder limit without reviewing the numeric `weight_numerator` persistence/SQL schema and downstream consumers.
 - No runtime code, eligibility, payout, or ledger behavior changed.
+
+### 13.1 Persisted schema confirms the 52-edge settlement ceiling
+
+Further inspection of migration `0148_referral_tree_path_contributions.sql` confirms that the 52-level materialization ceiling is deliberate and persisted:
+
+- `depth_from_root` is constrained to 0–52.
+- `weight_numerator` is constrained to 1–4,503,599,627,370,496 and must equal `1 << depth_from_root`.
+- The TypeScript materializer mirrors the same depth and safe-integer weight ceiling.
+- The production ancestry loader's 64-edge acceptance therefore exceeds both the TypeScript materializer and database schema's accepted range. A 53–64-edge chain can pass attribution resolution and snapshot construction but cannot be persisted as path-contribution evidence.
+- The safe architectural correction is to align the production loader and snapshot boundary to the existing 53-node maximum (depth index 0–52), unless a separately approved schema evolution is justified. Raising the database ceiling is not a harmless code-only change and is not authorized here.
+- The next implementation authorization should include boundary tests for 52 accepted edges and 53 rejected edges at loader, snapshot, materializer, and SQLite migration/trigger layers.
