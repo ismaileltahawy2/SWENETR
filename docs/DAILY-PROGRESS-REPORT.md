@@ -967,3 +967,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The developer interface's wallet/integrations placeholder is explicitly disabled; its description says no financial transfers are made. The Budget Surplus read model is owner-only and is described as ledger inspection, not a spending interface.
 - No commission/reward export or download route was found in the current route/API inventory. This conclusion is scoped to the inspected route files and current server-function modules.
 - No new implementation was needed: current read models do not expose held referral reward rows as spendable funds. Continue to keep beneficiary payout and refund/dispute workflows disabled.
+
+
+### Follow-up evidence — commerce API classification — 2026-11-12
+
+- CircleCI passed for merchant/owner reporting-boundary documentation commit `c2bb556` after an initial transient failure/pending transition.
+- Classified all 27 exported functions in `commerce.functions.ts`. The money-adjacent functions are fulfillment/allocation, held-referral reserve reclassification, owner Budget Surplus read, owner project-share policy metadata, TAHAWY planning/choice bookkeeping, and FX reporting conversion. No beneficiary payout/release, withdrawal, or general referral refund/chargeback writer was found in this API surface.
+- Clarified that `createOrderReportingConversion` writes an FX reporting record from a saved rate snapshot; it explicitly uses `purpose: "reporting"` and does not settle or transfer money.
+- Added this classification to the compensation design in commit `0d64b80`; CircleCI pending at this update.
