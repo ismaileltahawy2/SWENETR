@@ -118,3 +118,10 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Added focused tests for contradictory reason/field combinations and omitted nullable fields.
 - The CircleCI failure observed on the prior exact HEAD `3b6692c8fd3391514162aa06a03e9fa9f0f701e3` has no accessible job log through the current read path; cause remains unknown. The follow-up changes create a new HEAD and therefore a new CI run; its result must be checked separately.
 - No local tests were run. No production integration or financial behavior was changed.
+
+
+### Slice B read-projection design preparation — 2026-11-12
+
+- Re-inspected exact source projections for `listProducts`, merchant inventory/order history in `getMerchantDashboard`, and `listStockoutReferralCandidates`.
+- Extended the authorization packet with the current query/type gaps, explicit SQL text-cast requirements, release-aware legacy provenance mapping, preserved authorization/filter/limit constraints, and a focused acceptance matrix.
+- This is documentation/design only. Slice B remains unauthorized; no API or production source was changed.
