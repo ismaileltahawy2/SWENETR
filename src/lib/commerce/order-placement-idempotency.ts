@@ -18,6 +18,7 @@ export type StoredOrderPlacementIdentity = {
   referral_code: string | null;
   customer_user_id: string | null;
   stockout_route_id: string | null;
+  currency_minor_digits: number | null;
 };
 
 /**
@@ -58,6 +59,10 @@ export function assessOrderPlacementReplay(
 ): { matchesRequest: boolean; complete: boolean } {
   const matchesRequest = matchesOrderPlacementRequest(stored, request);
   const complete = Boolean(stored.merchant_id)
+    && typeof stored.currency_minor_digits === "number"
+    && Number.isInteger(stored.currency_minor_digits)
+    && stored.currency_minor_digits >= 0
+    && stored.currency_minor_digits <= 4
     && stored.has_created_event === 1
     && (stored.stockout_route_id === null
       ? stored.has_any_route_snapshot === 0
