@@ -121,3 +121,21 @@ test("claim replay, ambiguous retry, and initial readback all reject a claim wit
   expect(endpoint).toContain("savedClaim?.has_reversal !== 0");
   expect(endpoint).toContain("reversal.compensates_entry_id=e.id");
 });
+
+
+test("ambiguous claim retry re-reads and revalidates active source and paired Association evidence", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+  const catchStart = endpoint.indexOf("const retry = await db.prepare(");
+  const savedStart = endpoint.indexOf("const savedClaim", catchStart);
+  const retryBlock = endpoint.slice(catchStart, savedStart);
+
+  expect(retryBlock).toContain("const retrySource = data.sourceEntitlementType");
+  expect(retryBlock).toContain('retrySource.status === "held"');
+  expect(retryBlock).toContain('retrySource.order_status === "fulfilled"');
+  expect(retryBlock).toContain('retrySource.paired_status === "held"');
+  expect(retryBlock).toContain("retrySource.beneficiary_user_id === actor.id");
+  expect(retryBlock).toContain("source_amount_minor: retrySource.amount_minor");
+  expect(retryBlock).toContain("source_minor_digits: retryMinorDigits");
+});
