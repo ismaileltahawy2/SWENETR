@@ -268,3 +268,36 @@ A follow-up source review checked the two Association descendants added by migra
 This means the earlier Referral Tree omission was not duplicated in the two Association INSERT paths. No code change was made for Association. Historical rows remain subject to the migration's nullable/unknown rule; this review does not backfill them, prove a currency-definition release ID, or establish that all downstream read models consume the direct snapshot correctly. Existing source review is static; no new test was run for this reconciliation.
 
 The current branch HEAD `0a5f577a31c92a7e36fd9b33c99a1ead2a1dc26e` reported combined CircleCI status `success` at the time of this review. This status applies to that exact commit only.
+
+## 20. Descendant-ledger source precision and TAHAWY context readback — 2026-11-12
+
+**Evidence checkpoint:** source inspected at `ad06c9a088e37f0b17e3ff40047a9d70bee67f2c`. This section records static source/migration evidence only; no runtime contract approval or code change.
+
+### 20.1 Transaction-referral reward precision is derivable through its immutable parent chain
+
+- `migrations/0064_fixed_commission_components_and_referral_ledgers.sql` defines `transaction_referral_rewards` with `allocation_id`, `order_id`, and `currency`; it has no direct `source_minor_digits` column.
+- The same migration makes reward `allocation_id`, `order_id`, `currency`, and financial facts immutable and rejects deletion. Its insert guard requires reward currency to match the allocation.
+- `migrations/0034_commission_allocation_financial_facts_immutable.sql` makes allocation `order_id` and `currency` immutable.
+- `migrations/0030_allocated_order_attribution_immutable.sql` protects the allocated order's currency snapshot. `migrations/0184_product_order_currency_precision_snapshot.sql` adds the order's immutable `currency_minor_digits` snapshot.
+- The settlement writer reads the exact fulfilled order through allocation ID and rejects missing/out-of-range precision before materializing transaction-referral rewards. The child row's exact order/allocation pair and currency can therefore support a known precision tuple only when the full join chain is revalidated. Do not add a redundant child precision field solely to make the read model easier.
+
+### 20.2 Budget Surplus descendants
+
+- `budget_surplus_entries` has `allocation_id` and `currency`, but no direct precision field. Migration 0063 enforces currency equality with the allocation and makes entries immutable/no-delete.
+- `budget_surplus_tahawy_entries` likewise carries `allocation_id` and `currency`, not a direct precision field; migration 0068 enforces allocation currency and append-only immutability. Migration 0165 additionally blocks replacement writes.
+- The allocation's immutable `order_id` and currency, joined to the order's persisted precision snapshot, are a candidate source chain for these rows. The read model must still fail closed on missing/mismatched parent, currency disagreement, or NULL order precision. No source-definition release ID is currently established by these descendants.
+
+### 20.3 Commission component accruals
+
+- Migration 0068 defines `commission_component_accruals` with both `allocation_id` and `order_id`, plus currency and exact TAHAWY text.
+- Its insert trigger requires the exact allocation/order/currency/rule-version and component amount to match the immutable allocation snapshot. Financial identity is immutable and deletion is rejected; migration 0165 blocks replacement.
+- The production fulfillment writer inserts all four component rows using the same allocation and order IDs. Source precision can be derived only through that exact order parent; the accrual table itself does not persist precision or currency-definition release identity.
+
+### 20.4 Confirmed read-model contract mismatch — TAHAWY aggregation book
+
+- `migrations/0072_tahawy_aggregation_book.sql` defines `source_currency` and `source_minor_digits`, but no `source_currency_definition_release_id`.
+- `src/lib/commerce/tahawy-aggregation.ts` now requires a non-empty `source_currency_definition_release_id` for every `TahawyCurrencyContextEntry` and rejects missing values.
+- `src/lib/api/commerce.functions.ts` lines 1230–1237 selects and types only `entry_kind`, `route_choice`, `amount_tahawy`, `source_currency`, and `source_minor_digits`; lines 1241–1245 passes those rows to the strict summarizer and converts any rejection into a fail-closed error response.
+- The endpoint therefore cannot provide a valid context under the current strict helper contract: the query does not supply the required release identity, and the persisted table has no such field. This is a source-level contract mismatch, not a reason to invent a release ID or infer one from current runtime currency metadata.
+
+**Disposition:** keep the shared monetary DTO and release-provenance policy as drafts. Before implementation, owner review must decide whether a nullable/unknown release context is valid for this ledger, whether a separate immutable source-definition identity is required, and how legacy rows are represented. Do not silently add a schema field, fabricate a release ID, or weaken strict context validation without that decision.
