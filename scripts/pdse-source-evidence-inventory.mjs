@@ -105,12 +105,12 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
 function loadCompilerOptions(repositoryRoot) {
   const configPath = resolve(repositoryRoot, "tsconfig.json");
   if (!existsSync(configPath)) {
-    return {
+    return addWorkspacePackageExportPaths(repositoryRoot, {
       moduleResolution: ts.ModuleResolutionKind.Bundler,
       allowImportingTsExtensions: true,
       resolveJsonModule: true,
       allowJs: true,
-    };
+    });
   }
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
   if (configFile.error) {
@@ -127,7 +127,7 @@ function addWorkspacePackageExportPaths(repositoryRoot, compilerOptions) {
   const packagesRoot = resolve(repositoryRoot, "packages");
   if (!existsSync(packagesRoot) || lstatSync(packagesRoot).isSymbolicLink()) return compilerOptions;
   const paths = { ...(compilerOptions.paths ?? {}) };
-  const baseDirectory = compilerOptions.baseUrl ?? repositoryRoot;
+  const baseDirectory = compilerOptions.baseUrl ? resolve(repositoryRoot, compilerOptions.baseUrl) : repositoryRoot;
 
   for (const entry of readdirSync(packagesRoot, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
