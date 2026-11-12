@@ -609,6 +609,11 @@ VALUES
   if (orderBPlaced.response.status >= 500 || orderBPlaced.okValue?.s !== 2) {
     throw new Error("Order terminating at hop B did not persist its route snapshot: " + orderBPlaced.body.slice(0, 900));
   }
+  const orderBPrecisionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT o.currency_minor_digits||'|'||p.currency_minor_digits FROM orders o JOIN products p ON p.id=o.product_id WHERE o.idempotency_key='20000000-0000-4000-8000-000000000004';"]);
+  if (!orderBPrecisionState.includes("2|2")) {
+    throw new Error("Order placement did not copy the exact EGP precision snapshot from its product: " + orderBPrecisionState);
+  }
   const orderBIdForFulfillment = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT id FROM orders WHERE idempotency_key='20000000-0000-4000-8000-000000000004';"]).match(/[0-9a-f-]{36}/i)?.[0];
   if (!orderBIdForFulfillment) throw new Error("Could not read the order terminating at hop 1 before fulfillment.");
