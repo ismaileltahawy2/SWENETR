@@ -6,6 +6,7 @@ export type TahawyAggregationClaimEvidence = {
   source_entitlement_type: string;
   source_entitlement_id: string;
   amount_tahawy: string;
+  source_amount_minor: string;
   source_currency: string;
   source_minor_digits: number;
   idempotency_key: string;
@@ -26,6 +27,7 @@ export function isExactTahawyAggregationClaimReadback(
     && actual.source_entitlement_type === expected.source_entitlement_type
     && actual.source_entitlement_id === expected.source_entitlement_id
     && actual.amount_tahawy === expected.amount_tahawy
+    && actual.source_amount_minor === expected.source_amount_minor
     && actual.source_currency === expected.source_currency
     && actual.source_minor_digits === expected.source_minor_digits
     && actual.idempotency_key === expected.idempotency_key);
