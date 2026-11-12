@@ -1281,9 +1281,9 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
 
     const existing = await db.prepare(
-      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
     ).bind(data.idempotencyKey).first<{
-      id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
+      id:string; account_user_id:string; entry_kind:string; route_choice:string; source_entitlement_type:string;
       source_entitlement_id:string; amount_tahawy:string; source_currency:string;
       source_minor_digits:number; idempotency_key:string;
     }>();
