@@ -85,3 +85,15 @@ A further schema/writer cross-check confirms the same missing release identity e
 - Migration `0052_currency_conversion_settlement_fail_closed.sql` blocks settlement-purpose conversion rows, and the current writer accepts only reporting/comparison. No settlement capability is introduced here.
 
 Thus TAHAWY source rows and reporting/comparison conversion rows preserve numeric precision snapshots, but neither yet persists a verified currency-definition release identity. Do not infer a release from the FX rate snapshot ID or conversion-rule version; those identify different evidence domains. A future registry migration must cover both source-entitlement precision and conversion source/target precision, while preserving existing conversion rows as provenance-unknown rather than backfilling from current runtime metadata.
+
+### Product-to-order precision lineage gap — 2026-11-12
+
+The writer inventory identified an earlier point in the price lifecycle that still lacks a precision snapshot:
+
+- `products` stores `price_minor` and `currency`, but no `currency_minor_digits` or currency-definition release ID.
+- The current `createProduct` endpoint is EGP-only: it inserts currency `EGP` and calls `majorToMinorUnits(data.price, 2)`. The two-decimal input policy is present in application code, not persisted as product metadata.
+- `placeOrder` copies the product's integer price and currency into the order, but `orders` likewise has no minor-unit exponent or definition-release identity. Its immutable monetary snapshot is therefore amount + currency, not amount + currency + precision provenance.
+- Association reward creation and Referral Tree settlement currently resolve `getCurrencyMinorDigits(order.currency)` / `getCurrencyMinorDigits(attribution.currency)` at fulfillment/settlement time. Migration 0183 then freezes that observed number on reward rows. This is a source-reward-time snapshot, not proof of the precision used when the product price or order was originally created.
+- The current product creation path only writes EGP, but database schemas permit other three-letter currencies. Do not generalize the EGP two-digit application path to non-EGP products or backfill unknown non-EGP rows.
+
+The next additive lineage change should snapshot the exponent at product creation, copy it into each new order, and have fulfillment/settlement source writers consume the order snapshot rather than re-resolve current runtime metadata. A later registry migration must add the corresponding versioned release identity. Existing EGP rows may be considered for a narrowly evidence-backed migration only after the historical writer inventory and populated-database tests prove the old EGP price conversion contract; all other unresolved currencies must remain NULL and fail closed. No such migration or backfill was made in this checkpoint.
