@@ -236,3 +236,103 @@ The source recheck identified a boundary that must be addressed before any coord
 5. Unknown monetary rows remain individually inspectable; no aggregate total may combine unlike unknown contexts. TAHAWY remains its separate exact-string domain.
 
 These constraints apply to design and API/UI contract work only. No implementation or consumer binding is authorized by this entry.
+
+
+## 14. Cross-layer architecture propagation — integrated graph contract
+
+**Purpose:** make the approved PDSE target architecture operate on one evidence-linked change graph rather than separate, disconnected architecture, API, UI and test checklists. This section extends the design contract; it does not authorize an executor, runtime code generation, schema mutation, financial writes, or UI implementation.
+
+### 14.1 Canonical architecture layers
+
+Every change is resolved across these ordered layers. The layers describe dependency direction, not a requirement that every change touch every layer.
+
+| Layer | Canonical concern | Required impact evidence |
+|---|---|---|
+| A0 | Owner decision, business policy and effective version | Decision/ADR ID, approval state, effective date, supersession link |
+| A1 | Domain model and invariants | Domain/aggregate identity, state transitions, ownership and invariants |
+| A2 | Persistence contract | Table/column/index/constraint/trigger and migration identity |
+| A3 | Write model and domain events | Exact writer/helper, event identity, idempotency, replay and reversal behavior |
+| A4 | Ledger and read model | Source lineage, grouping, provenance, reconciliation and unknown-state behavior |
+| A5 | API and DTO contract | Endpoint/function, request/response schema, authorization scope and contract version |
+| A6 | Design system and UI surface | Component/token ownership, route, role, loading/empty/error/blocked states |
+| A7 | User journey and interaction | Entry point, ordered steps, consent, recovery, notification and terminal outcomes |
+| A8 | Verification and assurance | Unit/contract/migration/Worker-D1/security/accessibility/browser tests and exact evidence |
+| A9 | Release and operations | Build, migration readiness, monitoring, rollback, legal/security approval and owner release decision |
+
+### 14.2 Evidence-bearing graph edges
+
+The impact graph must distinguish edge types rather than treating all co-occurrence as dependency:
+
+- `governed_by`: an implementation or contract is controlled by an owner decision/policy.
+- `persists_as`: a domain fact is stored by a specific schema object.
+- `written_by`: a persisted fact is created/changed by an exact writer.
+- `derived_from`: a ledger/read-model value traces to exact immutable source facts.
+- `exposed_by`: an API/DTO exposes a defined source projection.
+- `rendered_by`: a UI surface consumes a named API/DTO contract.
+- `experienced_through`: a user journey traverses a surface/state.
+- `verified_by`: an invariant or behavior is covered by a named test/evidence artifact.
+- `released_through`: an accepted change passes a defined release gate.
+
+Each edge must carry an evidence reference, source revision/hash, and confidence of `confirmed`, `partial`, or `unknown`. File co-occurrence, naming similarity, import presence, and visual resemblance are candidate evidence only; they cannot create a required dependency. Unknown edges create explicit mapping work and must not be silently traversed as confirmed dependencies.
+
+### 14.3 Change propagation algorithm
+
+For each accepted change manifest:
+
+1. Resolve the exact owner decision and policy versions; reject ambiguous or superseded authority.
+2. Resolve declared domain and aggregate identifiers against canonical registries.
+3. Traverse confirmed/partial graph edges from the changed source nodes; retain confidence and evidence at every hop.
+4. Resolve persistence, writer, ledger/read-model, API/DTO, UI surface, journey, and verification consumers independently.
+5. Union duplicate affected nodes by stable canonical identity while retaining every distinct evidence edge.
+6. Emit a work package for each independently reviewable deliverable, with exact owned files, input/output contract pins, dependency IDs, acceptance criteria and required evidence.
+7. Mark unknown or partial edges as impact-review packages; do not invent routes, APIs, financial states, or test coverage.
+8. Calculate the impact fingerprint from the canonical manifest, pinned contract/registry versions and all traversed source hashes.
+9. Re-run impact analysis when any pinned source or contract hash changes; stale packages become review-required and cannot inherit prior acceptance.
+10. Keep all output advisory until a separate human acceptance and authorization process is satisfied.
+
+### 14.4 Parallel design/build synchronization
+
+Parallelism is based on stable interfaces, not on department labels:
+
+- Architecture/policy and domain-contract work is upstream and sequential when it changes business meaning.
+- Database schema, writers, ledger/read models and API DTOs follow the approved domain contract. Shared financial invariants and migrations are serialized.
+- Design and journey work may proceed concurrently with backend implementation only against the same frozen, version-pinned DTO/state/authorization contract or explicitly labeled non-production mock.
+- UI implementation may begin only after the API/DTO, role, state, monetary provenance and surface mappings required by that route are frozen and evidenced.
+- Independent route-level design/accessibility work may run in parallel when file ownership is disjoint. Shared tokens, global styles, navigation and typography are serialized integration resources.
+- Tests are derived from the same graph: source invariants, schema/migration, API contract, authorization, UI states, journeys and integration evidence. A test plan cannot substitute for implementation or runtime evidence.
+- Integration is a join gate: all dependent packages must reference the same contract versions and compatible source fingerprints before the combined change can be accepted.
+
+### 14.5 Independent readiness dimensions
+
+A package/report must never collapse these dimensions into one generic `ready` flag:
+
+1. structural validity;
+2. source-evidence completeness;
+3. domain/contract readiness;
+4. persistence and writer readiness;
+5. read-model/API readiness;
+6. UI surface/journey readiness;
+7. dependency readiness;
+8. owner approval and authenticated approval evidence;
+9. security/risk authorization;
+10. test/integration evidence;
+11. release authorization.
+
+A package may be ready for architecture review while blocked for implementation. A frozen UI surface map cannot satisfy a functional API contract. A passing unit test cannot satisfy hosted D1 or browser acceptance. CI cannot authorize a financial writer or release.
+
+### 14.6 Required graph-level acceptance
+
+Before this integrated model can replace the current bounded impact logic:
+
+- Every traversed edge resolves to an exact source reference and pinned source revision/hash.
+- Confirmed, partial and unknown edges remain distinguishable in serialized output.
+- Input order does not change canonical node/edge ordering or the impact fingerprint.
+- One changed upstream contract marks all and only its evidenced descendants as affected.
+- Unrelated consumers remain unaffected; missing bindings fail closed for the bounded implementation package.
+- API/DTO changes produce review impacts for every evidenced route and journey consumer.
+- UI surface and functional contract gates remain independent.
+- Shared-file ownership and financial-writer serialization are represented in the dependency graph.
+- A changed source fingerprint invalidates downstream review evidence.
+- All dry-run output retains `execution_authorized: false`, `implementation_authorized: false`, `dispatch_allowed: false`, and `write_operations: false`.
+
+**Adoption boundary:** this is the integrated target model for architecture review. It does not approve the currently proposed manifest-v2 binding fields, populate the 15-consumer registry, freeze the UI surface contract, or authorize implementation/cutover. Those remain separate, explicit gates.
