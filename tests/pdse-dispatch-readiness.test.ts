@@ -82,4 +82,17 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     expect(inconsistentProjection.write_operations).toBe(false);
   });
 
+
+  test("fails closed for missing or unknown package lifecycle states", () => {
+    for (const invalidState of [undefined, "", "completed_without_acceptance"]) {
+      const plan = buildImpactPlan(manifest);
+      const root = plan.generated_work_package_batches
+        .flatMap((batch) => batch.work_packages)
+        .find((item) => item.depends_on.length === 0);
+      root.state = invalidState;
+      expect(() => buildPdseDispatchReadiness(plan))
+        .toThrow(/unsupported package state/);
+    }
+  });
+
 });
