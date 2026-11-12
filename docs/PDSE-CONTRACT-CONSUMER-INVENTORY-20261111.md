@@ -43,7 +43,7 @@ The current branch provides the following evidence-backed identifiers:
 | Contract ID | Version | State | Evidence | Classification |
 |---|---:|---|---|---|
 | `PDSE-CHANGE-MANIFEST` | `1.0.0` | `draft` | `changes/SWN-20261110-PDSE-001.json` | Declared by the active PDSE change manifest |
-| `PDSE-UI-SURFACE-CONTRACT` | `1.1.0` | `draft` | `schemas/pdse-ui-surface-contract.json` | Dedicated UI impact-mapping input imported by the analyzer |
+| `PDSE-UI-SURFACE-CONTRACT` | `1.2.0` | `draft` | `schemas/pdse-ui-surface-contract.json` | Dedicated UI impact-mapping input imported by the analyzer; version 1.2.0 includes the source-backed API-contract journey mappings recorded below |
 
 The test suite also uses `ORDER-API` and `UI-API` in synthetic contract-gate cases. These are test data, not evidence of separately checked-in production contract definitions. They must not be added to the approved contract catalogue on that basis.
 
@@ -84,3 +84,24 @@ The registry itself is proposed architecture only. Its consumer entries remain u
 - Confirmed tests: `tests/pdse-impact-analyzer.test.ts`.
 - Not performed: exhaustive repository-wide contract search, implementation, test execution, or CI validation.
 - No production contract, finance rule, approval state, or execution permission is changed by this inventory.
+
+
+## 8. Follow-up verification — 2026-11-12
+
+The UI surface contract has since advanced from `1.1.0` to `1.2.0`. The `api_contracts` domain now explicitly maps to these five journeys, each of which has a corresponding source route in `journey_sources`:
+
+| Journey | Route evidence |
+|---|---|
+| `customer_browse_and_order` | `src/routes/index.tsx` |
+| `customer_checkout` | `src/routes/index.tsx` |
+| `merchant_order_management` | `src/routes/dashboard.tsx` |
+| `merchant_inventory_and_fulfillment` | `src/routes/dashboard.tsx` |
+| `owner_accounting_review` | `src/routes/developer.tsx` |
+
+This is a domain-to-journey impact mapping, not a consumer-to-contract prerequisite assignment. It does not approve any of the 15 consumer registry entries. The architecture domain remains intentionally without a journey mapping; the analyzer emits explicit UI/UX mapping-gap review tasks rather than inferring one.
+
+Regression coverage now asserts the five API journey mappings, the remaining architecture mapping gap, review-task assignment integrity, and the hard-false execution/write authorization boundary.
+
+**Verification:** CircleCI `ci/circleci: verify` passed for mapping commit `56499c5e8325801da4248b73c1eece13f6fb1ee0`, surface-contract version commit `8f5b6e5e3bf0d3fee9afdf1a0ebc5726a776ba67`, regression-test commit `2458c66f979bf033e7ee7c41d9c0ccf5052e5eb4`, and daily-report commit `804e71da419f284b87f0e4e331aa77d475f2f971`.
+
+The inventory remains intentionally incomplete: no exhaustive repository-wide contract catalogue or owner-reviewed consumer-to-contract mapping is claimed.
