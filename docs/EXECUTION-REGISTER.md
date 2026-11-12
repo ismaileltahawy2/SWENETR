@@ -198,3 +198,10 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Audited referral tree/equal distribution and TAHAWY tree distribution. Inputs are safe-integer/bigint guarded; exact weighted arithmetic and conservation checks are present.
 - Canonical ancestry validation caps paths at 32 nodes, but the exported distribution helper and settlement-plan builder do not independently enforce that cap. This is recorded as an implicit internal trust boundary and a future guard/type requirement, not changed without implementation authorization.
 - No commission/referral runtime or ledger behavior changed.
+
+### Confirmed referral ancestry depth mismatch — 2026-11-12
+
+- Production loader accepts exactly 64 verified edges and rejects 65; the settlement path-contribution builder rejects depth indices greater than 52. The planner's BigInt weighting can calculate these deeper levels, so a loader-approved 53–64-edge path can fail later at path materialization. This is fail-closed/liveness inconsistency, not a demonstrated wrong payout.
+- The separate legacy resolver's 32-depth limit is not the production loader's active limit. Earlier single-limit interpretation is corrected.
+- Resolution requires one canonical bound across loader/planner/snapshot/path materializer and integration tests at max/max+1. Do not raise 52 blindly without checking persisted weight_numerator and consumers.
+- Documentation-only; no runtime changes.
