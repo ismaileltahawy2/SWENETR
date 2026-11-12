@@ -1280,3 +1280,10 @@ The CLI integration test continues to verify complete evidence-record shape and 
 
 - Documented that transitive identifier reachability stores one deterministic shortest discovered module chain per reachable evidence-bearing file, rather than enumerating every possible route.
 - Schema uniqueness and representative-chain semantics are regression-tested. CircleCI passed schema clarification `5af87b149185fac8a56f1696e5a38af2880a7218` and test `ac2e80fe0de060920f92201c40dd0b1ed586e79d`.
+
+
+### Reachable identifier summary — 2026-11-12
+
+- Bumped the inventory contract to `1.7.0` with top-level counts for reachable identifier candidates and files containing at least one candidate.
+- Added schema and repository CLI assertions that both counters reconcile exactly with per-file evidence arrays.
+- CircleCI passed scanner implementation `4aa66ed7ccabef97067fb3d1c9054e22402aad0c`, schema `0dbbb43af7ebd1816ae07e1dfeb8ebd0bb3ac8b5`, and CLI regression tests `c327f0f0e2c589844aa5d45f84b2c50e108c8d34`.
