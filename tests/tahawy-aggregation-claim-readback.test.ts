@@ -80,3 +80,15 @@ test("idempotent and concurrent retry paths also require exact claim/source evid
   expect(endpoint).toContain("source_minor_digits: replayMinorDigits");
   expect(endpoint).toContain("source_amount_minor: replaySource.amount_minor");
 });
+
+test("TAHAWY claim replay requires the source and its paired Association minor-unit row to remain active", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+
+  expect(endpoint).toContain('replaySource.status !== "held"');
+  expect(endpoint).toContain('replaySource.order_status !== "fulfilled"');
+  expect(endpoint).toContain('replaySource.paired_status !== "held"');
+  expect(endpoint).toContain('source.paired_status !== "held"');
+  expect(endpoint).toContain("p.status AS paired_status");
+});
