@@ -243,3 +243,32 @@ test("two reservations cannot both consume the same last stock unit", () => {
     expect(db.query("SELECT MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE product_id='product-a'").get()).toEqual({epoch:1});
   } finally { db.close(); }
 });
+
+
+test("production cancellation batch rolls back the order transition if stock restoration is suppressed", () => {
+  const db = createDatabase();
+  try {
+    appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:4,epoch:1,kind:"restock_epoch_started"});
+    db.query("UPDATE products SET stock=stock-2 WHERE id='product-a' AND stock>=2").run();
+    db.query(`INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+       unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+       canonical_product_id,idempotency_key)
+      VALUES ('order-rollback','product-a','merchant-a','Customer','000','Address',2,
+       100,200,200,'EGP','pending','not_applicable','canonical-a','order-rollback-key')`).run();
+    db.exec("CREATE TRIGGER suppress_cancel_stock_restore BEFORE UPDATE OF stock ON products WHEN OLD.id='product-a' BEGIN SELECT RAISE(IGNORE); END");
+
+    const cancelLikeProduction = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id='order-rollback' AND merchant_id='merchant-a' AND status IN ('pending','accepted')").run();
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id='order-rollback' AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id='order-rollback' AND status='cancelled') AND changes()=1").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'cancel-event','order-rollback','cancelled','cancelled','merchant-a' WHERE changes()=1").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'cancel-guard',NULL,'cancellation_guard','','merchant-a' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='cancel-event' AND e.event_type='cancelled' WHERE o.id='order-rollback' AND o.merchant_id='merchant-a' AND o.status='cancelled')").run();
+    });
+
+    expect(() => cancelLikeProduction()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
+    expect(db.query("SELECT status FROM orders WHERE id='order-rollback'").get()).toEqual({status:"pending"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:2});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-rollback' AND event_type='cancelled'").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get()).toEqual({count:1,epoch:1});
+  } finally { db.close(); }
+});
