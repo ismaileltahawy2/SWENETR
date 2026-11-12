@@ -154,3 +154,7 @@ The extractor now uses the repository's TypeScript compiler API to parse static 
 ### Reachability traversal boundedness — 2026-11-12
 
 The breadth-first traversal now de-duplicates targets at enqueue time. This bounds queue growth for repeated edges and cycles while preserving deterministic shortest discovered module chains. A cycle regression fixture verifies that cyclic imports do not recurse indefinitely.
+
+### Scan-root symbolic-link boundary — 2026-11-12
+
+Caller-supplied scan roots are checked component-by-component for symbolic links before traversal. Roots that traverse a symbolic link are rejected, even when the link resolves inside the repository; roots resolving outside the canonical repository root are also rejected.
