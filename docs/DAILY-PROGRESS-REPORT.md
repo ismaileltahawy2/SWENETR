@@ -1323,3 +1323,12 @@ The CLI integration test continues to verify complete evidence-record shape and 
 ### CI status correction — 2026-11-12
 
 The daily-report documentation commit `24eeb7e93dae9ee0880e34f498ad7b837fd10b76` subsequently completed with **CircleCI failure**, not success. The connector exposes only the failed status and job URL; the failure log is not available in this session, so its cause is unclassified. The preceding resolver implementation, resolver regression-test, and consumer-inventory documentation commits each have observed CircleCI success. Do not infer that the daily-report commit failure invalidates those earlier green commits, and do not label the overall branch green.
+
+## 2026-11-12 — impact evidence realpath containment
+
+- **Implementation:** impact analyzer now canonicalizes referenced evidence files with filesystem real paths and rejects symlink targets outside the repository root.
+- **Regression:** added a temporary-directory symlink escape test plus an in-root positive control.
+- **CI evidence:** `3a8a49403634b02d236007333829a579a5605044`, `eec0b9acf604be1d0e024551c94192bca8578650`, and `9a992bdabf7e4a054d1a9f14b60c88ca66d8b44e` each returned CircleCI `success`.
+- **Documentation:** source reconciliation blueprint updated in `b3a9ac7145af72f6448fa3f7e2c45e74aab30060`; its CI state was not yet checked when recorded.
+- **Limit:** this guards resolved evidence paths; it is not a claim of complete filesystem sandboxing or race-free access.
+- **Authorization:** analyzer remains read-only; consumer mappings remain unreviewed; no implementation, migration, financial mutation, merge, or deployment was authorized.
