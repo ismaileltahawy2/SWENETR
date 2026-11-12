@@ -382,6 +382,7 @@ describe("PDSE read-only source evidence inventory", () => {
         ".": "./src/index.ts",
         "./feature": "./src/feature.ts",
         "./components/*": "./src/components/*/index.ts",
+        "./escape": "../../../outside.ts",
       },
     }));
     writeFileSync(join(temporaryRoot, "packages", "sample", "src", "index.ts"), "export const root = true;");
@@ -391,6 +392,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { root } from "@sample/ui";',
       'import { feature } from "@sample/ui/feature";',
       'import { button } from "@sample/ui/components/button";',
+      'import { escape } from "@sample/ui/escape";',
     ].join("\n"));
 
     const result = collectSourceEvidence({
