@@ -1393,3 +1393,14 @@ A deeper source-to-test review found that the consumer resolver's timestamp rege
 - Targeted Node runtime probe passed for +05:30, -04:00, +23:59, -23:59, lowercase t/z, and rejected +24:00, +23:60, impossible calendar date, and missing timezone.
 - The earlier green status on the test-only commit b64f3fc8ba4f05c1c67e6a25969e074803502bb8 did not reconcile with the source behavior observed during this review. The reason is not established; do not treat that earlier status alone as proof that those numeric-offset assertions executed against the defective source.
 - Full local Bun suite was not run. Consumer mappings remain unreviewed and no implementation authorization was granted.
+
+
+
+### Consumer-gate migration evaluator hardening — 2026-11-12
+
+Source review found a vacuous-parity edge case: an empty parity scope and an empty legacy blocked set could previously compare equal and return `parity_confirmed`. The evaluator now rejects an empty parity scope. A second validation hardening rejects whitespace-padded required consumer IDs and legacy blocked IDs so identifier normalization cannot be silently assumed.
+
+- Empty parity-scope guard: implementation `ea8949e20bc417e0196b99eed9a91426dd62224a` and regression test `a4e4fe969ff0971ed8f7cdc2df047a7cc00adb4a`; both exact commits report CircleCI verify success.
+- Canonical identifier guard: implementation `2084a38a4f99c7860df743c550546d2c5e2877a2` and regression test `773646c895720c8bb1a329735196d4f7eeacd9d8`; both exact commits report CircleCI verify success. The test commit had an earlier transient failure/pending observation before the latest status poll reported success.
+- These are evaluator input-validation safeguards only. The checked-in 15-consumer registry remains `inventory_pending` with all entries `unreviewed`; no contract mappings were created and implementation authorization remains false.
+- The legacy global contract gate remains authoritative. No merge, migration, deployment, or production write was performed.
