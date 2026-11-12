@@ -156,3 +156,17 @@ Follow-up migration scan confirms that referral reserve lineage is stronger than
 - Migration 0130 constrains referral reward fact updates to the matching preparing reclassification. Reward financial facts are otherwise immutable.
 
 **Precision disposition:** reclassification and reserve descendants can derive precision through the verified chain child → settlement → allocation → order. This is safe only after checking all exact identities and currency matches, then reading a non-NULL valid `orders.currency_minor_digits`. It does not establish a currency-definition release ID. No code or migration changed.
+
+
+## TAHAWY aggregation read-path release-context mismatch — 2026-11-12
+
+Exact source trace:
+
+- The pure summarizer requires a non-empty `source_currency_definition_release_id` on every entry.
+- The API reader selects only `entry_kind, route_choice, amount_tahawy, source_currency, source_minor_digits` from `tahawy_aggregation_book_entries`; its row type omits release identity.
+- Migration 0072 creates that book without a release-identity column. Migration 0182's Referral Tree claim guard verifies amount, source currency and source precision only; it cannot establish a release identity.
+- The API passes the selected rows into the strict summarizer and catches validation errors by returning a ledger-verification failure response.
+
+For non-empty ledger results, the current reader therefore cannot provide a required summarizer field and fails closed. This is a confirmed read availability defect. Do not fix it by relaxing the helper or fabricating release IDs. A durable correction requires approved immutable currency-definition release governance and coordinated schema/source/claim/reversal equality changes. Empty ledgers are not affected in the same way.
+
+**Classification:** static source/schema evidence only; no test executed and no runtime/schema/financial change made.
