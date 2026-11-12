@@ -74,6 +74,7 @@ export type VerifiedRouteParticipantEvidence = {
   hopId: string;
   sequenceNo: number;
   routeId: string;
+  legacyRouteId: string;
   orderId: string;
   allocationId: string;
   originalMerchantId: string;
@@ -564,6 +565,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       hopId: raw.hop_id,
       sequenceNo: raw.sequence_no,
       routeId: raw.route_id,
+      legacyRouteId: raw.route_record_id,
       orderId: raw.order_id,
       allocationId: raw.allocation_id,
       originalMerchantId: raw.original_merchant_id,
