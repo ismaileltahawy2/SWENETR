@@ -58,3 +58,12 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Run/job: https://app.circleci.com/workflow/abef2816-6b35-44b1-b4d4-b7fb1283f021/job/a6c41036-1972-4787-aede-cf29cebdd211
 - The GitHub status endpoint exposes the failed state and target URL, but the job detail/logs are not accessible through the available authenticated GitHub read path or public page retrieval. The failure cause is therefore **unknown**, not attributed to the documentation changes.
 - No retry was initiated; no source changes were made to address an unobserved failure. The next code/test change must be evidence-driven, and the resulting exact HEAD must be checked once.
+
+
+## Consumer and coordinated-design follow-through — 2026-11-12
+
+- Assigned proposed stable identity `PDSE-MONETARY-READ-MODEL@1.0.0` to the owner-approved semantic baseline. It is not yet a frozen implementation contract.
+- Added `docs/PDSE-MONETARY-READ-MODEL-CONSUMER-ASSIGNMENT-PROPOSAL-20261112.md` with evidence-backed direct-consumer candidates (FIN, BE, API, UI), conditional DB/QA candidates, and design-impact-only lanes. The consumer registry remains untouched; no consumer is marked reviewed.
+- Added the owner-approved monetary impact record to `PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md`, linking storefront, merchant dashboard and owner dashboard to their source-backed journeys and dependency-ordered design packages.
+- Added P0A-5 verification-layer reconciliation to the readiness and monetary contract documents. It distinguishes unit/writer tests, migrated SQLite, local D1, built Worker/local RPC, hosted D1 and browser/UI verification.
+- Exact branch head at this checkpoint: `dba0d085aca84e8ec976732630da29d987823238`. Combined status lookup returned no status records for this SHA at lookup time. The prior observed failure on `7531d9acb9c9882898010e4830e846e87eb1b468` remains recorded above; no cause is known.
