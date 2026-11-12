@@ -132,3 +132,5 @@ The scanner now attempts deterministic local resolution for relative import/re-e
 Resolution rejects paths outside the repository and ignores symlink targets. It does not implement TypeScript path aliases, package exports, conditional exports, bundler-specific resolution, or runtime reachability. A resolved source path is evidence of a static module edge only, not proof of a contract dependency or consumer approval.
 
 The resolver also compares the candidate's real filesystem path with its repository-relative lexical path and refuses symlinked files or symlinked parent paths. This keeps static edge evidence from silently traversing linked content.
+
+The top-level inventory also reports total, resolved, and unresolved relative module-reference counts. These counters summarize static source edges only and do not represent runtime-loaded modules or approved contract dependencies.
