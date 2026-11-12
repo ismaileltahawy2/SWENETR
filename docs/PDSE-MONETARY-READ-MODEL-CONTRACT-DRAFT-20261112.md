@@ -188,3 +188,48 @@ This is a separate descendant-provenance inventory gap. It is not permission to 
 ## 15. Explicit non-authorization
 
 This draft does not approve a currency registry, release identity scheme, currency additions, currency-definition changes, migration, historical backfill, commission rule changes, ledger writes, settlements, payouts, FX conversions, production writes, merge or deployment. Existing legacy behavior remains in place until the contract and implementation are reviewed and tested.
+
+
+## 16. Immutable parent-chain precision trace — 2026-11-12
+
+A focused migration trace establishes a potentially usable precision lineage for several descendant ledgers. This narrows, but does not eliminate, the earlier concern that every descendant without a direct precision column must remain unknown.
+
+### 16.1 Proven chain controls
+
+1. \`migrations/0008_commission_order_consistency.sql\` requires a new commission allocation to match an accepted order on exact \`order_id\`, \`gross_minor = orders.total_minor\` and \`currency\`.
+2. \`migrations/0034_commission_allocation_financial_facts_immutable.sql\` makes allocation \`order_id\`, \`currency\` and financial facts immutable and prevents deletion. \`0035\` adds corresponding identity/created-at protection.
+3. \`migrations/0030_allocated_order_attribution_immutable.sql\` and \`0062_order_snapshot_immutable.sql\` protect the allocated order's currency, product, amount and attribution facts.
+4. \`migrations/0184_product_order_currency_precision_snapshot.sql\` adds order precision, requires it to match the exact purchased product precision, and prevents later precision/currency/product snapshot rewrites. The only NULL-to-known exception is a one-time fill from that same product snapshot.
+5. \`migrations/0063_budget_surplus_unearned_commission.sql\` requires Budget Surplus currency to match its allocation and makes the entry immutable.
+6. \`migrations/0064_fixed_commission_components_and_referral_ledgers.sql\` creates referral descendants with allocation/order identity and guards their currency against the allocation; their financial facts are immutable. \`0068\` establishes equivalent allocation/order/currency matching for component accruals and TAHAWY surplus descendants.
+
+### 16.2 Read-model derivation rule
+
+For a descendant row, precision may be classified as known from its parent order only when the read-model join proves the entire chain:
+
+- Descendant \`allocation_id\` resolves to exactly one immutable allocation.
+- Allocation \`order_id\` resolves to exactly one immutable order.
+- The descendant's own \`order_id\`, when present, equals that allocation order.
+- Descendant currency equals allocation currency, and allocation currency equals order currency.
+- Order \`currency_minor_digits\` is non-NULL and passes the supported range validation.
+
+If any check fails, the DTO must expose unknown provenance. A missing child precision column is not by itself a reason to discard a proven parent tuple, but the derivation must remain explicit and testable. Do not infer a release ID: none of these migrations establishes an immutable currency-definition release identity.
+
+### 16.3 Descendant coverage implications
+
+| Descendant | Parent evidence | Precision treatment |
+|---|---|---|
+| \`budget_surplus_entries\` | Allocation ID + currency match; allocation has immutable order ID; order precision is immutable | Derivable from order only after exact join and currency checks |
+| \`transaction_referral_rewards\` | Allocation ID + order ID + currency match; immutable financial facts | Derivable from order only after order-ID equality and currency checks |
+| \`commission_component_accruals\` | Allocation ID + order ID + currency match; amount matches immutable allocation TAHAWY snapshot | Derivable from order only after order-ID equality and currency checks |
+| \`budget_surplus_tahawy_entries\` | Allocation ID + currency match; immutable entry; allocation links immutable order | Derivable from order only after exact join and currency checks |
+| \`association_pool_rewards\` / \`referral_tree_rewards\` | Direct source precision field exists from migration 0183; allocation/order lineage also exists | Prefer direct non-NULL source snapshot; if NULL, parent derivation requires the same strict checks and must be distinguished as derived |
+| \`association_reward_tahawy\` | Direct nullable source precision plus allocation/order lineage | Prefer direct non-NULL source snapshot; derived fallback only with strict parent checks |
+
+### 16.4 Historical limits and next verification
+
+Migration \`0184\` backfills only EGP/2 where the historical product writer contract is documented. Therefore an old descendant can potentially obtain a proven numeric precision through its immutable order chain when that exact order has the backfilled EGP snapshot and all equality checks pass. Non-EGP orders whose precision remains NULL stay unknown. This does not establish the missing currency-definition release ID.
+
+Before implementing the derivation, add migrated-database tests covering: (a) matching EGP child/allocation/order chain, (b) NULL order precision, (c) child/allocation currency mismatch, (d) child order ID differing from allocation order, (e) missing parent row, and (f) direct child precision conflicting with parent precision. Conflicts must fail closed; do not silently prefer one value.
+
+This is a source-backed design refinement only. No runtime query, schema, migration, backfill, or financial writer was changed.
