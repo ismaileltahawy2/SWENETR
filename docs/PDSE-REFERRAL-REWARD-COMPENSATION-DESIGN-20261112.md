@@ -1,0 +1,65 @@
+# PDSE Referral Reward Compensation Design — 2026-11-12
+
+## Status
+
+**Design-only contract.** No migration, payout, refund, chargeback, reserve mutation, reward mutation, or financial writer is authorized by this document. Implementation remains blocked until the unresolved accounting and legal decisions below are approved.
+
+## Source evidence reviewed
+
+1. `migrations/0122_referral_reserve_reclassification_ledger.sql` creates an immutable settlement header and append-only reserve-reclassification rows. The commit guard requires complete, conserved held destinations across tree rewards, transaction rewards, and referral Budget Surplus. It does not define a post-commit reversal or payout mechanism.
+2. `migrations/0143_referral_settlement_actor_audit_ledger.sql` records only the authenticated actor/action for the `preparing -> committed` transition. It is immutable and append-only; it is not a general-purpose refund or reversal ledger.
+3. `src/lib/commerce/referral-settlement-writer.ts` constructs reward destinations with `status: "held"`, materializes the reserve reclassifications and audit event in one atomic batch, and verifies exact primary-session readback. It does not release funds or implement reward refund/chargeback/reversal.
+4. `migrations/0179_block_unverified_referral_reward_reversals.sql` now rejects status-only insertion or transition into `cancelled`/`reversed` for both `referral_tree_rewards` and `transaction_referral_rewards`, and makes those terminal states immutable if legacy rows already have them.
+5. Horizontal entitlement rows are append-only and represent consumed per-merchant / canonical-product / restock-epoch slots. Financial reversal must not delete, decrement, or reopen this history.
+
+## Core invariants
+
+- Original settlement, reward, path contribution, route-role evidence, reserve-reclassification, audit, and horizontal-entitlement facts remain immutable.
+- A compensation is a new, append-only financial fact linked to the exact original reward and settlement. It is never represented by rewriting the original reward amount, status, attribution snapshot, beneficiary, currency, or lineage.
+- Every compensation has a unique idempotency identity and is safe under duplicate provider webhooks, retries, and out-of-order delivery.
+- Partial and full compensation are represented as cumulative immutable entries. The cumulative compensated amount must never exceed the original reward amount, in the original transaction currency and minor-unit precision.
+- Compensation must retain the original allocation, order, reserve, settlement, reward, beneficiary, reward family (vertical tree or horizontal transaction), and rule-version lineage.
+- Evidence must distinguish a customer refund, payment-provider chargeback/dispute, merchant correction, administrative correction, and duplicate/erroneous reward. These are not interchangeable event types.
+- A compensation record must carry actor or provider identity, provider event/reference where applicable, evidence reference or evidence digest, event time, recorded time, reason code, and idempotency key.
+- A financial compensation never restores a horizontal entitlement. Only a genuine zero-to-positive restock event creates a new restock epoch and new eligibility capacity.
+- No payout or beneficiary wallet balance may be inferred from a held reward record. Payout state requires its own independently verified ledger and evidence.
+
+## Required processing model (not yet implemented)
+
+1. **Resolve source:** authenticate the initiating actor or provider; locate one original reward by immutable reward ID and confirm its committed settlement, allocation, order, beneficiary, currency, and amount.
+2. **Verify cause:** bind the request to an authoritative refund/chargeback/dispute/correction event. A caller-supplied status or amount alone is insufficient.
+3. **Idempotency:** identify the provider event or administrative request using a stable, unique key. Exact retries return the existing compensation; conflicting reuse fails closed.
+4. **Bound amount:** calculate cumulative prior compensation from immutable compensation entries. Reject negative, zero, malformed, wrong-currency, or over-compensation amounts; preserve integer minor-unit arithmetic.
+5. **Resolve financial destination:** determine whether the original reward is still held, has been paid, or has been partly paid using a verified payout ledger. This is currently a blocker because no payout/release writer or authoritative payout ledger was established in the reviewed source paths.
+6. **Append atomically:** insert the compensation evidence and corresponding balanced accounting legs in one transaction/batch, with database guards that prove source lineage, amount limits, currency identity, and exact debit/credit conservation.
+7. **Read back:** perform primary/session-consistent exact readback of every compensation and accounting leg. Ambiguous commit or unavailable readback fails closed; retry only after primary evidence proves no commit.
+8. **Reconcile:** emit an immutable actor audit event and reconcile original reward, cumulative compensation, payout liability/receivable, reserve or surplus destination, and currency totals. No silent netting or direct mutation of old entries.
+9. **Preserve entitlement:** do not touch `stockout_horizontal_entitlements`, restock events, route snapshots, or fulfillment evidence.
+
+## Explicitly unresolved decisions / implementation blockers
+
+- Whether a customer refund should reverse the referral reward proportionally to the refunded sale amount, by exact component allocation, or only when the underlying commission allocation is formally adjusted.
+- Treatment of partial refunds, multiple refunds, full refunds after partial refund, and chargeback reversals/wins.
+- Whether a chargeback is provisional (hold/freeze) before final adjudication, and how provisional states differ from final compensation.
+- Whether a reward that remains held is offset against an unpaid beneficiary liability, transferred to Budget Surplus, or handled by another approved destination.
+- How to recover money already paid to a beneficiary: receivable/debt, future-earnings offset, wallet debit, or write-off; each requires explicit legal and product approval.
+- Whether the project, association, tree, transaction-referral, and Budget Surplus portions of the 2.5% commission are adjusted together or independently when an order is partially refunded. Existing reserve settlement covers only the referral reserve portion.
+- Which source is authoritative for payment capture, refunds, disputes, chargeback outcomes, and payout completion. No verified provider ledger/source was established in this audit.
+- Who may initiate administrative corrections, dual-control requirements, evidence retention, appeal windows, and jurisdiction-specific legal treatment.
+- Exact rounding and remainder policy for partial refund allocation across commission components.
+- Whether and how a compensation changes order, commission allocation, or customer-facing reporting snapshots without rewriting historical snapshots.
+
+## Acceptance criteria before implementation
+
+- Approved accounting decision table for every cause and reward/payout state.
+- Authenticated source evidence and provider-event identity contract.
+- Append-only compensation ledger schema with balanced accounting legs and database-level source/amount/currency guards.
+- Separate payout ledger and verified paid/unpaid state, or a documented decision that payout is out of scope.
+- Idempotent writer with atomic batch, ambiguous-commit readback, conflict behavior, and concurrency tests.
+- Tests for vertical and horizontal rewards, partial/full compensation, duplicate and out-of-order events, competing compensation attempts, wrong currency, over-compensation, missing payout evidence, provider dispute reversal, and exact reserve/surplus conservation.
+- Explicit regression proving no compensation path mutates horizontal entitlement history or restock epoch.
+- Legal/finance approval before any balance, reserve, wallet, payout, or historical financial mutation.
+
+## Current safety posture
+
+Migration 0179 is a fail-closed barrier, not a completed reversal feature. Reward records remain in their existing state; the compensation writer is absent; payout state is not proven. No historical financial records, live balances, production database, or external payment provider were modified or queried by this design work.
