@@ -228,7 +228,7 @@ test("TAHAWY reversal-before-readback fault is local-only, post-commit, and one-
   expect(wrapper).toContain("await Reflect.apply(value, target, args)");
   expect(wrapper).toContain("if (!boundClaimId)");
   expect(wrapper).toContain("WHERE id=? AND entry_kind='claim' LIMIT 1");
-  expect(wrapper).toContain("r.compensates_entry_id");
+  expect(wrapper).toContain("compensates_entry_id");
   expect(wrapper).toContain('"test-reversal:" + claim.id');
   expect(wrapper).toContain('"test:reversal:" + claim.id');
   expect(wrapper).toContain("injectedTahawyClaimReverseBeforeReadback = true");
