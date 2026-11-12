@@ -195,6 +195,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'const lazyModule = import("./lazy");',
       '// import { commented } from "./commented";',
       'type LazyShape = import("./types").Shape;',
+      'export type { Shape } from "./types";',
       'import {',
       '  helper as multilineHelper,',
       '} from "./helper"',
@@ -225,6 +226,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "../../../outside", kind: "import", resolution: "relative_specifier_unresolved" },
       { specifier: "./loop", kind: "import", resolution: "resolved" },
       { specifier: "./types", kind: "import_type_query", resolution: "resolved" },
+      { specifier: "./types", kind: "export_type", resolution: "resolved" },
       { specifier: "./helper", kind: "import", resolution: "resolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
@@ -241,11 +243,12 @@ describe("PDSE read-only source evidence inventory", () => {
       null,
       "src/loop.ts",
       "src/types.ts",
+      "src/types.ts",
       "src/helper.ts",
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18]);
-    expect(result.module_references_found).toBe(16);
-    expect(result.resolved_module_references).toBe(12);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 19]);
+    expect(result.module_references_found).toBe(17);
+    expect(result.resolved_module_references).toBe(13);
     expect(result.unresolved_module_references).toBe(4);
     expect(consumerFile.reachable_identifier_candidates).toEqual([{
       source_path: "src/contracts/policy.json",
