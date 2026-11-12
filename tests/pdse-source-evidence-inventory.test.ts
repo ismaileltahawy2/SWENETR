@@ -58,6 +58,11 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.files.some((file) =>
       file.module_references.some((reference) => reference.resolution === "resolved")
     )).toBe(true);
+    const configuredAliasReferences = result.files.flatMap((file) => file.module_references)
+      .filter((reference) => reference.specifier.startsWith("@/") ||
+        reference.specifier.startsWith("@higgsfield-ai/icons/"));
+    expect(configuredAliasReferences.length).toBeGreaterThan(0);
+    expect(configuredAliasReferences.some((reference) => reference.resolution === "resolved")).toBe(true);
   });
 
   test("collects exact contract and registry identifiers with source hashes", () => {
