@@ -26,8 +26,16 @@ WHEN OLD.status='preparing'
               AND entitlement.beneficiary_merchant_id=reward.beneficiary_merchant_id
               AND EXISTS (
                 SELECT 1
+                FROM stockout_route_legacy_hop_links legacy_link
+                WHERE legacy_link.chain_id=entitlement.chain_id
+                  AND legacy_link.hop_id=entitlement.hop_id
+                  AND legacy_link.route_id=entitlement.route_id
+              )
+              AND EXISTS (
+                SELECT 1
                 FROM json_each(reward.eligibility_snapshot,'$.routeParticipants') participant
                 WHERE json_extract(participant.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
+                  AND json_extract(participant.value,'$.legacyRouteId')=entitlement.route_id
                   AND json_extract(participant.value,'$.sourceProductId')=entitlement.source_product_id
                   AND json_extract(participant.value,'$.canonicalProductId')=entitlement.canonical_product_id
                   AND json_extract(participant.value,'$.sourceRestockEpoch')=entitlement.restock_epoch
