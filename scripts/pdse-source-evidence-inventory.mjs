@@ -63,8 +63,8 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
   }
   const candidates = [
     base,
-    ...[".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".jsx", ".mjs", ".cjs", ".json"].map((extension) => base + extension),
-    ...["index.ts", "index.tsx", "index.mts", "index.cts", "index.d.ts", "index.js", "index.jsx", "index.mjs", "index.cjs", "index.json"].map((name) => resolve(base, name)),
+    ...[".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs", ".json"].map((extension) => base + extension),
+    ...["index.ts", "index.tsx", "index.mts", "index.cts", "index.d.ts", "index.d.mts", "index.d.cts", "index.js", "index.jsx", "index.mjs", "index.cjs", "index.json"].map((name) => resolve(base, name)),
   ];
   for (const candidate of candidates) {
     if (!existsSync(candidate)) continue;
