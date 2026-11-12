@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.5.0",
+  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.6.0",
   "title": "PDSE Source Evidence Inventory",
   "type": "object",
   "additionalProperties": false,
@@ -21,14 +21,15 @@
     "resolved_module_references",
     "unresolved_module_references",
     "external_module_references",
-    "builtin_module_references"
+    "builtin_module_references",
+    "module_reference_kind_summary"
   ],
   "properties": {
     "inventory_id": {
       "const": "PDSE-SOURCE-EVIDENCE-INVENTORY"
     },
     "version": {
-      "const": "1.5.0"
+      "const": "1.6.0"
     },
     "mode": {
       "const": "read_only_discovery"
@@ -331,6 +332,37 @@
     "builtin_module_references": {
       "type": "integer",
       "minimum": 0
+    },
+    "module_reference_kind_summary": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "references"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "import",
+              "import_type",
+              "export",
+              "export_type",
+              "import_type_query",
+              "import_equals",
+              "require_call",
+              "dynamic_import"
+            ]
+          },
+          "references": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   }
 }
