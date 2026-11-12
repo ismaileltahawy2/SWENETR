@@ -173,6 +173,18 @@ This means the source-time product/order precision foundation is already impleme
 
 The existing product/order migration behavior must be preserved. This workstream must not weaken the EGP-only insert guard, backfill non-EGP rows, assign release IDs, or change the order CAS/writer without a separate source-backed review.
 
-## 13. Explicit non-authorization
+
+## 14. Descendant ledger precision coverage — additional migration finding
+
+The migration review of the ledger table definitions narrows the descendant coverage further:
+
+- `0183` adds `source_minor_digits` to `association_pool_rewards`, `association_reward_tahawy` and `referral_tree_rewards`, with immutable source-time precision.
+- The reviewed migration definitions for `budget_surplus_entries`, `budget_surplus_tahawy_entries` and `transaction_referral_rewards` do not add a corresponding source precision column. Their current table facts include amount and currency (TAHAWY amounts remain exact text), but this is not sufficient to reconstruct a historical source-time exponent if the parent linkage cannot be relied upon as a fully immutable source tuple.
+- `commission_component_accruals` and `association_reward_tahawy` preserve TAHAWY amount strings and currency; the inspected DDL does not establish a currency-definition release ID for these records.
+- Budget Surplus is allocation-linked and its insert guard verifies currency matches the allocation, but the detail read model currently selects only amount/currency. Do not assume allocation linkage alone proves a source-time precision/release tuple without inspecting the allocation schema, immutability guarantees and historical rows.
+
+This is a separate descendant-provenance inventory gap. It is not permission to add columns or backfill. The next design task is to trace each descendant to its immutable parent allocation/order snapshot and decide whether direct tuple capture is required for independent auditability; preserve NULL/unknown wherever that chain cannot be proven.
+
+## 15. Explicit non-authorization
 
 This draft does not approve a currency registry, release identity scheme, currency additions, currency-definition changes, migration, historical backfill, commission rule changes, ledger writes, settlements, payouts, FX conversions, production writes, merge or deployment. Existing legacy behavior remains in place until the contract and implementation are reviewed and tested.
