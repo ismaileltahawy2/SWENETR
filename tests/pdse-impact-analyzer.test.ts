@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolveContainedEvidencePath, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
@@ -71,6 +71,10 @@ describe("PDSE read-only impact analyzer", () => {
       writeFileSync(join(outside, "secret.ts"), "not repository evidence");
       symlinkSync(outside, join(root, "linked"), "dir");
       expect(() => resolveContainedEvidencePath(root, "linked/secret.ts"))
+        .toThrow("Impact source path escapes repository root");
+      expect(() => resolveContainedEvidencePath(root, relative(root, join(outside, "secret.ts"))))
+        .toThrow("Impact source path escapes repository root");
+      expect(() => resolveContainedEvidencePath(root, join(outside, "secret.ts")))
         .toThrow("Impact source path escapes repository root");
       writeFileSync(join(root, "inside.ts"), "valid repository evidence");
       expect(resolveContainedEvidencePath(root, "inside.ts")).toBe(join(root, "inside.ts"));
