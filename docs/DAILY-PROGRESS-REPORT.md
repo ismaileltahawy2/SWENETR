@@ -1253,3 +1253,9 @@ The CLI integration test continues to verify complete evidence-record shape and 
 
 
 **CI follow-up:** external/builtin module fixture passed at `7ea749f7db4fb52122719763ad3a04a4a560b664`; configured-alias symlink fixture updated to the explicit `path_alias_unresolved` state and passed at `aa4d2f22e5c0b8d9c2064bc01622d57f32235b4b`.
+
+### CommonJS require evidence — schema 1.4.0
+
+- Added literal one-argument `require("specifier")` extraction as `require_call`, including local relative modules, external packages, and Node built-ins.
+- Dynamic `import()` remains excluded; non-literal `require(variable)` is not inferred.
+- Bumped inventory payload/schema to `1.4.0`. CircleCI passed extractor `68b1c9c99ac4396214bd6bc719c6ad7a0e6496a6` and schema `90e9634a9e2762cb534a8d4a42ba9e6232e5c87b`. The combined require/external/builtin fixture `202023fc105c1cc33cc70f62e2ee86c3a405d78d` is awaiting CI.
