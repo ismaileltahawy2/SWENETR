@@ -232,3 +232,7 @@ The inventory refuses a symlinked root `tsconfig.json` before reading compiler o
 ### Module-resolution outcome summary — inventory 1.8.0
 
 A deterministic six-outcome `module_reference_resolution_summary` now reports counts for resolved, relative-unresolved, path-alias-unresolved, runtime-alias-unresolved, external-package-unresolved, and built-in module references. All six outcomes are present, including zero-count entries, and their counters reconcile to `module_references_found`.
+
+### Canonical scan-root handling
+
+Caller-supplied scan roots are now normalized to repository-relative POSIX paths, duplicate aliases such as `./schemas` and `schemas` are collapsed, and descendant roots are removed when an ancestor is already scanned. Explicit roots under excluded directories (for example `node_modules`) are skipped, so callers cannot bypass the scanner's exclusion policy by naming a nested path directly.
