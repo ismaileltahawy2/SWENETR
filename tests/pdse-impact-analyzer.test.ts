@@ -7,6 +7,7 @@ import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolv
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 import { verifyPdsePlanArtifact } from "../scripts/verify-pdse-plan-artifact.mjs";
 import { buildPdseDispatchReadiness } from "../scripts/pdse-dispatch-readiness.mjs";
+import { buildPdseSynchronizationLedger } from "../scripts/pdse-synchronization-ledger.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
 const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
@@ -1599,5 +1600,59 @@ describe("PDSE dependency-aware human review readiness projection", () => {
   test("rejects malformed plans rather than deriving a misleading readiness queue", () => {
     expect(() => buildPdseDispatchReadiness({ engine: "SWENETR-PDSE" }))
       .toThrow("Cannot project dispatch readiness from an invalid plan");
+  });
+});
+
+
+describe("PDSE human acceptance synchronization ledger", () => {
+  test("records submitted evidence and dependency-ordered human acceptance in a hash chain", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const root = packages.find((item) => item.depends_on.length === 0);
+    const dependent = packages.find((item) => item.depends_on.includes(root.package_id));
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const events = [
+      { sequence: 1, event_id: "evt-root-submit", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:abc123" },
+      { sequence: 2, event_id: "evt-root-accept", event_type: "human_accepted", package_id: root.package_id, occurred_at: "2026-11-12T17:01:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-root-submit", reviewer: "project-owner" },
+      { sequence: 3, event_id: "evt-dependent-submit", event_type: "output_submitted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:02:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:def456" },
+      { sequence: 4, event_id: "evt-dependent-accept", event_type: "human_accepted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:03:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-dependent-submit", reviewer: "project-owner" },
+    ];
+    const ledger = buildPdseSynchronizationLedger(plan, events);
+    expect(ledger.event_count).toBe(4);
+    expect(ledger.chain_head).toMatch(/^[a-f0-9]{64}$/);
+    expect(ledger.events[0].previous_hash).toBe("0".repeat(64));
+    expect(ledger.events[1].previous_hash).toBe(ledger.events[0].event_hash);
+    expect(ledger.packages.find((item) => item.package_id === root.package_id).state).toBe("accepted");
+    expect(ledger.packages.find((item) => item.package_id === dependent.package_id).state).toBe("accepted");
+    expect(ledger.packages.every((item) => item.dispatch_allowed === false)).toBe(true);
+    expect(ledger.execution_authorized).toBe(false);
+    expect(ledger.implementation_authorized).toBe(false);
+    expect(ledger.write_operations).toBe(false);
+  });
+
+  test("rejects acceptance before all upstream packages are accepted", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const dependent = packages.find((item) => item.depends_on.length > 0);
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const events = [
+      { sequence: 1, event_id: "evt-submit", event_type: "output_submitted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:xyz" },
+      { sequence: 2, event_id: "evt-accept", event_type: "human_accepted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:01:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-submit", reviewer: "project-owner" },
+    ];
+    expect(() => buildPdseSynchronizationLedger(plan, events))
+      .toThrow("cannot be accepted before dependencies");
+  });
+
+  test("rejects stale fingerprints, duplicate event identities, and malformed event order", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
+      .find((item) => item.depends_on.length === 0);
+    const base = { sequence: 1, event_id: "evt-1", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint, evidence_ref: "commit:abc" };
+    expect(() => buildPdseSynchronizationLedger(plan, [{ ...base, source_impact_fingerprint: "0".repeat(64) }]))
+      .toThrow("stale impact fingerprint");
+    expect(() => buildPdseSynchronizationLedger(plan, [base, { ...base, sequence: 2 }]))
+      .toThrow("duplicate event_id");
+    expect(() => buildPdseSynchronizationLedger(plan, [{ ...base, sequence: 2 }]))
+      .toThrow("invalid sequence");
   });
 });
