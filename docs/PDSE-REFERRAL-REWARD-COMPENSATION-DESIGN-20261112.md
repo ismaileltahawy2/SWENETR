@@ -160,3 +160,16 @@ Before payout design can become implementation, identify the actual provider/ban
 ### Adjacent FNF wallet API is not a SWENETR payout path
 
 The repository-wide package audit found `packages/fnf/src/profile` exposes a workspace billing wallet with subscription, purchased-credit and on-demand-credit balances. Its types and documentation identify these as FNF backend credit-cents, with display normalization for service usage. It is a distinct product/service-credit abstraction and has no established linkage to SWENETR orders, commission allocations, referral rewards, TAHAWY, merchant/customer cash wallets, or external payout rails. It must not be reused or cited as a SWENETR payout implementation.
+
+
+## Read-model and user-visible reward-state audit — 2026-11-12
+
+The reviewed commerce API does not expose a beneficiary-facing cash/payout balance for referral rewards. The reward-specific source reads found in `commerce.functions.ts` are used by the TAHAWY aggregation-choice workflow:
+
+- `getMyTahawyAggregationLedgerStatus` is account-scoped and read-only. It returns per-currency-context planning totals, labels the calculation `planningOnly`, forces `choiceThresholdReached=false`, and returns `issuanceEnabled=false`, `liveCurrencySettlementEnabled=false`, and `marketTradingEnabled=false`.
+- `recordMyTahawyAggregationChoice` accepts only a source entitlement type and ID, route choice, and idempotency key. It derives beneficiary, source amount, currency, precision and order state from first-primary D1. It accepts only an exact beneficiary-owned source whose order is fulfilled and whose reward status is still `held`. It rejects `direct_live_currency` before recording any choice. The recorded `swenetr_threshold` choice is a source-claim bookkeeping event only; it does not change the reward status, create a cash wallet credit, issue SWENETR, or settle live currency.
+- The SQLite integration coverage verifies held source state, exact beneficiary/amount/currency, fulfilled-order requirement, and rejection of non-held/terminal/eligible sources. It also asserts payout status transitions remain blocked.
+
+The route UI inventory shows the developer wallets/integrations panel is explicitly marked not enabled and says no transfers are made from that interface. The owner Budget Surplus view labels its data as private ledger facts and says spending/settlement is not permitted until verification and reconciliation. Merchant dashboard copy states commission is buyer-paid separately, while storefront copy explicitly says no electronic payment is collected now.
+
+Conclusion: the reviewed UI/read model does not represent a held referral reward or planned TAHAWY accumulation as spendable cash. This is a scoped source and test review, not a complete browser accessibility/e2e acceptance; all payout paths remain disabled.
