@@ -1000,6 +1000,10 @@ export function buildImpactPlan(manifest) {
 }
 
 export function writeImmutablePlanArtifact(root, plan) {
+  if (!isRecord(plan) || typeof plan.change_id !== "string" ||
+      !/^SWN-[0-9]{8}-[A-Z0-9-]{3,32}$/.test(plan.change_id)) {
+    throw new TypeError("plan artifact requires a valid SWENETR change id");
+  }
   const planDirectory = resolve(root, "artifacts/pdse/plans");
   const planPath = resolve(planDirectory, `${plan.change_id}.plan.json`);
   mkdirSync(planDirectory, { recursive: true });
