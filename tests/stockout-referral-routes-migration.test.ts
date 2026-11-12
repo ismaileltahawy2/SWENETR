@@ -1914,6 +1914,16 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
               'receiver-product','merchant-b','canonical-1','2025',
               'merchant-a','manual','hop-key-a-b',0)
     `).run();
+    insertRoute(db, {
+      id: "legacy-route-b",
+      idempotencyKey: "legacy-route-b-key",
+    });
+    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='legacy-route-b'").run();
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('legacy-route-b','chain-a','hop-a-b')
+    `).run();
+    insertFulfilledSales(db, "merchant-b", "receiver-product", "receiver-b-sales");
 
     db.query(`
       INSERT INTO orders
@@ -1923,6 +1933,13 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       VALUES ('order-terminal-b','receiver-product','merchant-b','Test Customer',
               '0400000000','Test Address',1,4000,4000,4000,'EGP',
               'canonical-1','order-terminal-b-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+      VALUES ('intent-b','legacy-route-b','order-terminal-b','order-terminal-b-key',
+              'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')
     `).run();
 
     db.query(`
@@ -1964,12 +1981,25 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
 
     // The receiving merchant B now has no stock and may append the next hop.
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    insertRoute(db, {
+      id: "legacy-route-c",
+      originalProductId: "receiver-product",
+      originalMerchantId: "merchant-b",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      idempotencyKey: "legacy-route-c-key",
+    });
+    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='legacy-route-c'").run();
     db.query(`
       INSERT INTO stockout_route_hops (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
          manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch) VALUES ('hop-b-c','chain-a',2,'hop-a-b','receiver-product','merchant-b',
               'receiver-product-c','merchant-c','canonical-1','2025',
               'merchant-b','system_recommended','hop-key-b-c',0)
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('legacy-route-c','chain-a','hop-b-c')
     `).run();
 
     expect(db.query(`
@@ -1986,6 +2016,13 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       VALUES ('order-terminal-c','receiver-product-c','merchant-c','Second Customer',
               '01000000001','Second Address',1,10000,10000,10000,'EGP',
               'canonical-1','order-terminal-c-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+      VALUES ('intent-c','legacy-route-c','order-terminal-c','order-terminal-c-key',
+              'receiver-product','merchant-b','receiver-product-c','merchant-c','canonical-1','2025')
     `).run();
     db.query(`
       INSERT INTO stockout_route_order_snapshots
