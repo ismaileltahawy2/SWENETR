@@ -52,7 +52,8 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.files.every((file) =>
       Array.isArray(file.identifiers) &&
       Array.isArray(file.consumer_markers) &&
-      Array.isArray(file.module_references)
+      Array.isArray(file.module_references) &&
+      Array.isArray(file.reachable_identifier_candidates)
     )).toBe(true);
     expect(result.files.some((file) =>
       file.module_references.some((reference) => reference.resolution === "resolved")
