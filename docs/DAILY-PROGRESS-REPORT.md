@@ -1552,3 +1552,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Extended the fulfillment source-contract regression test to require the shared predicate at the placement path and all three fulfillment paths, in addition to the individual chain/terminal assertions.
 - Commits: implementation `76a87e9d8121dca0442db610ac9f6f81e66c8bc7`; regression test `a645aa62ca03c96caf441b650856b9b9f832e5ee` (assertion count corrected in `a72d66ad952506a40159672c66072f2a08331f24`). At report preparation, CircleCI `verify` for `a72d66a` was pending; earlier implementation commit `76a87e9` had `verify` success. Do not mark the final test commit successful until its status is polled.
 - No local Bun run, production D1 write, financial payout, migration deployment, merge, or public release occurred.
+
+### Fulfillment recovery settlement-predicate fail-closed guard — 2026-11-12
+
+- Audited `executeFulfillmentBatchWithRecovery` and its caller. The helper already failed closed for missing/incomplete primary readback and retained a pending state when settlement execution failed.
+- Found one uncovered exception boundary: `needsSettlement(readback)` was evaluated outside a guard. If the settlement-eligibility predicate itself failed, the exception escaped the recovery outcome instead of returning a controlled unverified state. Treating that failure as “no settlement required” would be unsafe; the helper now returns `unverified` and does not call settlement.
+- Added a regression test asserting predicate failure cannot claim successful recovery or invoke settlement.
+- Commit `c202b2cfaa344069ee8444c5283f3f85e055282b` contains the helper guard; `f71408cda1a78844a440c3749fcf7bdca1b2b1e8` contains the regression test. CircleCI `verify` for `f71408c`: success.
+- This is helper-level failure-path coverage; it does not claim a new production D1 or browser E2E run. No local Bun execution, production write, payout, migration deployment, merge, or public release occurred.
