@@ -675,3 +675,6 @@ Runtime coverage now also attempts to INSERT already-`reversed` reward rows by s
 
 
 The reversal guard was extended to freeze any already-`cancelled` or `reversed` reward as a terminal state, preventing a later status-only reset from reopening it. Migration commit `c9fc9b1` and static trigger coverage `09123dd` both passed CircleCI. Runtime insert rejection tests also passed: `98ff0c4` and `509ac5c`.
+
+
+Terminal-state runtime tests were added for both reward families. Each fixture simulates a legacy row already marked `reversed` (by temporarily removing only the transition guard), then verifies that the terminal-state trigger rejects reopening it to `held`. The horizontal case also confirms its consumed entitlement remains present. Commits `386163b` passed CircleCI; `84d9205` was pending at documentation time.
