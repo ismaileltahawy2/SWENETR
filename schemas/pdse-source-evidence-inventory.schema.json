@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.6.0",
+  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.7.0",
   "title": "PDSE Source Evidence Inventory",
   "type": "object",
   "additionalProperties": false,
@@ -22,14 +22,16 @@
     "unresolved_module_references",
     "external_module_references",
     "builtin_module_references",
-    "module_reference_kind_summary"
+    "module_reference_kind_summary",
+    "reachable_identifier_candidates_found",
+    "files_with_reachable_identifiers"
   ],
   "properties": {
     "inventory_id": {
       "const": "PDSE-SOURCE-EVIDENCE-INVENTORY"
     },
     "version": {
-      "const": "1.6.0"
+      "const": "1.7.0"
     },
     "mode": {
       "const": "read_only_discovery"
@@ -366,6 +368,14 @@
       },
       "description": "Deterministic count for each supported module-reference syntax kind, including kinds with zero references. Counts reconcile to module_references_found.",
       "uniqueItems": true
+    },
+    "reachable_identifier_candidates_found": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "files_with_reachable_identifiers": {
+      "type": "integer",
+      "minimum": 0
     }
   }
 }
