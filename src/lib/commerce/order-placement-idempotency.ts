@@ -44,6 +44,7 @@ export type OrderPlacementReplayEvidence = StoredOrderPlacementIdentity & {
   merchant_id: string | null;
   has_created_event: number;
   has_complete_route_snapshot: number;
+  has_any_route_snapshot: number;
 };
 
 /**
@@ -58,7 +59,9 @@ export function assessOrderPlacementReplay(
   const matchesRequest = matchesOrderPlacementRequest(stored, request);
   const complete = Boolean(stored.merchant_id)
     && stored.has_created_event === 1
-    && (stored.stockout_route_id === null || stored.has_complete_route_snapshot === 1);
+    && (stored.stockout_route_id === null
+      ? stored.has_any_route_snapshot === 0
+      : stored.has_complete_route_snapshot === 1);
   return { matchesRequest, complete };
 }
 
