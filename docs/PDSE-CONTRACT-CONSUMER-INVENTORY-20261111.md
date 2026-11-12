@@ -158,3 +158,7 @@ The breadth-first traversal now de-duplicates targets at enqueue time. This boun
 ### Scan-root symbolic-link boundary — 2026-11-12
 
 Caller-supplied scan roots are checked component-by-component for symbolic links before traversal. Roots that traverse a symbolic link are rejected, even when the link resolves inside the repository; roots resolving outside the canonical repository root are also rejected.
+
+### Optional scan roots — 2026-11-12
+
+Configured roots that do not exist are skipped, preserving the scanner's prior optional-root behavior. Missing path components are not mistaken for symbolic links; existing path components are still checked for symbolic links before traversal.
