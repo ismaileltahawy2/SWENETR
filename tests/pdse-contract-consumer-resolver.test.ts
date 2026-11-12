@@ -347,13 +347,51 @@ describe("PDSE consumer-gate migration evaluator", () => {
     expect(result.extra_in_consumer_gate).toEqual(["UI"]);
   });
 
-  test("fails closed on missing, duplicate, or malformed consumer records", () => {
+  test("fails closed on missing consumer records", () => {
     const registry = reviewedRegistry(["DB"]);
     registry.consumers = registry.consumers.filter((entry) => entry.consumer_id !== "UI");
     const result = evaluate(registry, ["DB"]);
     expect(result.status).toBe("not_ready");
     expect(result.unreviewed_consumers).toContain("UI");
     expect(result.unresolved_consumers).toContain("UI");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("fails closed on duplicate consumer records even when inventory length is unchanged", () => {
+    const registry = reviewedRegistry(["DB"]);
+    registry.consumers = registry.consumers.filter((entry) => entry.consumer_id !== "UI");
+    registry.consumers.push({
+      consumer_id: "DB",
+      review_state: "reviewed_none",
+      required_contracts: [],
+      reviewed_by: "test-reviewer",
+      reviewed_at: "2026-11-11T17:00:00Z",
+      review_reference: "duplicate test entry",
+    });
+
+    const result = evaluate(registry, ["DB"]);
+    expect(result.status).toBe("not_ready");
+    expect(result.unreviewed_consumers).toContain("DB");
+    expect(result.unreviewed_consumers).toContain("UI");
+    expect(result.configuration_errors.some((error) => error.startsWith("DB:"))).toBe(true);
+    expect(result.unresolved_consumers).toContain("DB");
+    expect(result.unresolved_consumers).toContain("UI");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("fails closed on malformed consumer records", () => {
+    const registry = reviewedRegistry(["DB"]);
+    registry.consumers = registry.consumers.map((entry) =>
+      entry.consumer_id === "UI"
+        ? { ...entry, review_state: "approved_without_evidence" }
+        : entry
+    );
+
+    const result = evaluate(registry, ["DB"]);
+    expect(result.status).toBe("not_ready");
+    expect(result.configuration_errors.some((error) => error.startsWith("UI:"))).toBe(true);
+    expect(result.unresolved_consumers).toContain("UI");
+    expect(result.implementation_authorized).toBe(false);
   });
 
   test("requires auditable review evidence for consumers outside the current change scope", () => {
