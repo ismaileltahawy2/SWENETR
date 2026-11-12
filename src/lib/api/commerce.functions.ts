@@ -393,7 +393,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "هوية المنتج المرتبط بالمسار تحتاج إلى تحقق؛ لم يتم حجز المخزون." };
     }
   }
-  if (!Number.isInteger(product.currency_minor_digits) || product.currency_minor_digits === null
+  if (typeof product.currency_minor_digits !== "number" || !Number.isInteger(product.currency_minor_digits)
     || product.currency_minor_digits < 0 || product.currency_minor_digits > 4) {
     return { ok: false as const, message: "لا توجد دقة عملة موثقة لسعر المنتج؛ لم يتم إنشاء الطلب." };
   }
@@ -702,7 +702,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مسجل كمكتمل، لكن تعذر إثبات اكتمال دفتر العمولة وأدلة الإحالة؛ لم نعتبر إعادة المحاولة نجاحًا." };
       }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      if (!Number.isInteger(order.currency_minor_digits) || order.currency_minor_digits === null
+      if (typeof order.currency_minor_digits !== "number" || !Number.isInteger(order.currency_minor_digits)
         || order.currency_minor_digits < 0 || order.currency_minor_digits > 4) {
         return { ok: false as const, message: "تعذر إثبات دقة عملة الطلب من لقطة المنتج الأصلية؛ لم يتم تسجيل دفتر العمولة." };
       }
