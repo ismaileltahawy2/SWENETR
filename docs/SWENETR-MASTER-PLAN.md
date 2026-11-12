@@ -832,3 +832,7 @@ The inventory schema now uses version `1.2.0` and distinguishes TypeScript exter
 ### Local workspace package import evidence
 
 The source inventory augments TypeScript resolution with direct string `exports` targets from non-symlink local workspace package manifests. Package root, named subpath, and single-wildcard exports are represented. Export target traversal outside the package is rejected. Conditional export objects and arbitrary third-party package imports remain unmodeled; these edges remain evidence only and do not approve consumer-to-contract relationships.
+
+### Workspace resolver evidence and repository integration
+
+The CLI integration test now proves resolution of the repository's real `@higgsfield/fnf/media` and `@higgsfield/quanta/avatar` imports. Workspace export target mappings are restricted to local package directories, and regression coverage rejects parent-traversal targets. Conditional exports and third-party package imports remain unresolved by design.
