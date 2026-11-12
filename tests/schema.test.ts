@@ -706,6 +706,33 @@ test("full migration replay preserves unique fail-closed payout gates across all
   expect(new Set(triggerNames).size).toBe(triggerNames.length);
 });
 
+test("full migration replay retains reserve and TAHAWY paired-reversal barriers", () => {
+  const expectedGuards = [
+    "trg_commission_reserves_no_unreviewed_release",
+    "trg_commission_reserves_no_unreviewed_reversal",
+    "trg_referral_tahawy_claim_requires_compensation",
+    "trg_association_tahawy_claim_requires_compensation",
+    "trg_association_tahawy_no_unpaired_reversal",
+  ];
+  const triggers = db.query<{ name: string; sql: string }, string[]>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger' AND name IN (?,?,?,?,?)
+    ORDER BY name
+  `).all(...expectedGuards);
+
+  expect(triggers.map((trigger) => trigger.name).sort()).toEqual([...expectedGuards].sort());
+  expect(triggers.find((trigger) => trigger.name === "trg_commission_reserves_no_unreviewed_release")?.sql)
+    .toContain("NEW.status = 'released'");
+  expect(triggers.find((trigger) => trigger.name === "trg_commission_reserves_no_unreviewed_reversal")?.sql)
+    .toContain("NEW.status = 'reversed'");
+  expect(triggers.find((trigger) => trigger.name === "trg_association_tahawy_no_unpaired_reversal")?.sql)
+    .toContain("paired minor-unit and TAHAWY");
+  const triggerNames = db.query<{ name: string }, []>(
+    "SELECT name FROM sqlite_master WHERE type='trigger'",
+  ).all().map((trigger) => trigger.name);
+  expect(new Set(triggerNames).size).toBe(triggerNames.length);
+});
+
 test("full migration replay installs all referral reward compensation guards exactly once", () => {
   const expectedGuards = [
     "trg_referral_tree_reward_reversal_requires_compensation_workflow",
