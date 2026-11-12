@@ -1148,3 +1148,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added component-wise symbolic-link checks for caller-supplied scan roots before directory traversal.
 - Added regression coverage for a scan root that is itself a symlink; the scanner rejects it rather than following it.
 - Source extraction uses the TypeScript compiler API AST for static imports, exports, and literal import types; executable dynamic imports remain excluded.
+
+
+### Optional-root regression — 2026-11-12
+
+- Corrected the scan-root symlink guard so missing optional roots remain skippable instead of being misclassified as symbolic links.
+- Added regression coverage for absent `schemas`, `migrations`, and `drizzle` roots.
