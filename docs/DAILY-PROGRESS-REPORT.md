@@ -1474,3 +1474,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Corrected the supplier CTA to `/login?role=supplier`, matching the login route's validated role query and supplier radio selection.
 - Added a regression assertion to `tests/pdse-ui-journey-navigation.test.ts` that the storefront exposes the supplier-specific registration URL. The exact test commit is `21cc5a506dc55129e79fdfec9fd9959dc51e3207`; CircleCI was pending at the time of this report entry and must be polled before claiming it passed.
 - This is a narrow navigation correction. It does not create supplier-specific operational tools or grant merchant dashboard permissions to suppliers.
+
+
+### Owner-surface authorization identity correction — 2026-11-12
+
+- The source audit confirmed that the application account role union is customer/merchant/supplier. Owner ledger access is not granted by a generic `developer` role: it requires an authenticated user whose ID exactly matches `SWENETR_OWNER_USER_ID`, and missing configuration fails closed. Canonical-product identity review is a separate privileged action requiring the authenticated ID to match `SWENETR_ADMIN_USER_ID`.
+- Corrected `PDSE-UI-SURFACE-CONTRACT` to version `1.5.0`; the owner accounting surface is now explicitly labelled “Owner-only accounting controls”, with the evidence describing the configured owner-ID binding and the role marker `configured_owner`. This avoids implying that a generic developer account role exists or can access owner accounting.
+- Extended the journey regression test to pin the configured-owner surface marker and separately assert the admin-ID boundary for canonical identity review.
+- Contract commit: `c925ad1f9b4543afe49305c2f0adab4757fd1a28`; regression update: `fac42e9d20c0e9f301643ada13971365d2412428`. CI for these latest commits is pending at report preparation; poll the exact commits before marking them successful.
+- The supplier CTA correction remains separately covered by commit `21cc5a506dc55129e79fdfec9fd9959dc51e3207`, whose CircleCI `verify` status reported success. No owner/admin authorization logic was changed.
