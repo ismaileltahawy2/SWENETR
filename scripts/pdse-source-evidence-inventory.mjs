@@ -154,6 +154,10 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   files.sort((a, b) => a.path.localeCompare(b.path));
   const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
   const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
+  const moduleReferenceCount = files.reduce((sum, file) => sum + file.module_references.length, 0);
+  const resolvedModuleReferenceCount = files.reduce((sum, file) =>
+    sum + file.module_references.filter((reference) => reference.resolution === "resolved").length, 0);
+  const unresolvedModuleReferenceCount = moduleReferenceCount - resolvedModuleReferenceCount;
   const consumerMarkerSummary = [...CONSUMER_IDS].sort().map((consumer_id) => ({
     consumer_id,
     sightings: files.reduce((sum, file) =>
@@ -170,7 +174,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     files_scanned_with_evidence: files.length,
     identifiers_found: identifierCount,
     consumer_markers_found: consumerMarkerCount,
-    consumer_marker_summary: consumerMarkerSummary,
+    consumer_marker_summary: consumerMarkerSummary,\n    module_references_found: moduleReferenceCount,\n    resolved_module_references: resolvedModuleReferenceCount,\n    unresolved_module_references: unresolvedModuleReferenceCount,
     files,
   };
 }
