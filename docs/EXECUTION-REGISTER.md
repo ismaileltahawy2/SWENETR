@@ -156,3 +156,9 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Corrected the draft DTO terminology to match the approved canonical states: `verified`, `legacy_unknown`, and `invalid`. Legacy reason metadata is limited to the three explicit missing-precision/release combinations; invalid source context is not a legacy reason.
 - Recorded the additional stockout-candidate projection gap and confirmed the merchant KPI currently emits one unpartitioned fulfilled-sales SUM. Dashboard order history uses `orders.*`, which includes persisted precision at SQL level, but client DTO/view consumption remains a separate review item.
 - No API/UI runtime files, database schema, writers, migrations, financial rules or ledgers were changed. This remains design-only and does not authorize Slice B.
+
+### Monetary UI consumer source review — 2026-11-12
+
+- Reviewed `src/routes/index.tsx`, `src/routes/dashboard.tsx`, and `src/routes/developer.tsx` against the shared read contract.
+- Confirmed the public and merchant views divide minor amounts by 100 with fixed two-digit formatting; the owner Budget Surplus view derives precision from current `Intl` metadata. All three are incompatible with immutable source-time precision and the approved provenance contract.
+- Added the exact UI consumer findings to the monetary read-model contract draft. No UI/API runtime code was changed and no implementation authorization is inferred.
