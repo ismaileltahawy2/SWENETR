@@ -1287,3 +1287,10 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Bumped the inventory contract to `1.7.0` with top-level counts for reachable identifier candidates and files containing at least one candidate.
 - Added schema and repository CLI assertions that both counters reconcile exactly with per-file evidence arrays.
 - CircleCI passed scanner implementation `4aa66ed7ccabef97067fb3d1c9054e22402aad0c`, schema `0dbbb43af7ebd1816ae07e1dfeb8ebd0bb3ac8b5`, and CLI regression tests `c327f0f0e2c589844aa5d45f84b2c50e108c8d34`.
+
+
+### Config-file boundary hardening — 2026-11-12
+
+- Added a pre-read symlink guard for root `tsconfig.json`; external config files cannot be pulled into resolver setup through a symlinked repository entry.
+- Added regression coverage for a symlink pointing to a config file outside the repository.
+- CircleCI passed scanner guard `e6d95331795dd0ca8aea3cf31c649921e9b743a5` and regression test `db269297eb4bff17d571d720dcba5e5f8575d6bc`.
