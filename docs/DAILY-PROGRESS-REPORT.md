@@ -1766,3 +1766,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added regression coverage that inserts an exact TAHAWY claim and its exact book reversal, then proves the paired minor-unit row remains held and cannot transition independently.
 - Correction commit `ff2a2b6a1fd5c7fa8653d27176135b882769f10a`; regression commit `d656c46836fb7da82bb3a5333300f9ed5e599d02`. CI was pending/not yet reported when this note was written.
 - The prior report-only commit `be0a9f7c4626616ec5f8bd3a1ce0cb03976c0eda` has a failed CircleCI verify status; its commit changes only this report file. The available GitHub status response does not expose the failure reason. The preceding code/test commit `685fa1835190e8cd5cb31f9a99bff0fca79f9d2a` passed. Do not treat the failed report commit as code verification.
+
+### D1 execution-model evidence and contract refinement — 2026-11-12
+
+- Cross-checked the TAHAWY ordering contract against Cloudflare's current official D1 documentation:
+  - D1 FAQ states each individual D1 database is single-threaded and processes queries one at a time: https://developers.cloudflare.com/d1/reference/faq/
+  - Workers Binding API states `batch()` statements execute sequentially/non-concurrently as one SQL transaction and a failed statement rolls back the batch: https://developers.cloudflare.com/d1/worker-api/d1-database/#batch
+  - `withSession("first-primary")` directs the first query to primary and subsequent session queries are sequentially consistent; it is not a transaction over the entire session.
+- Updated `PDSE-TAHAWY-CLAIM-REVERSAL-LINEARIZATION-CONTRACT-20261112.md` to reflect these exact guarantees. The current one-statement claim INSERT relies on database BEFORE INSERT guards for atomic source validation; the later readback defines whether the claim or a concurrent reversal is first in the observed event order.
+- Future multi-ledger compensation must use a single D1 `batch()` for all dependent writes, then exact primary/session-consistent readback. Hosted D1 testing remains required before implementing or releasing that writer.
+- Contract update commit `86ef59203a66d9294c49cf280d47517328fb4baa` was pending CircleCI at report authoring.
