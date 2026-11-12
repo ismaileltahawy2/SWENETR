@@ -187,3 +187,21 @@ test("migration 0183 keeps historical unknown precision fail-closed and snapshot
   expect(migration).toContain("Existing rows remain NULL");
   expect(migration).toContain("source-time currency precision is immutable");
 });
+
+
+test("Association source and paired minor-unit ledgers carry the same precision snapshot", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+  expect(endpoint).toContain("p.source_minor_digits AS paired_minor_digits");
+  expect(endpoint).toContain("replaySource.paired_minor_digits !== replaySource.source_minor_digits");
+  expect(endpoint).toContain("source.paired_minor_digits !== source.source_minor_digits");
+  expect(endpoint).toContain("retrySource.paired_minor_digits === retrySource.source_minor_digits");
+
+  const associationMinorInsert = commerceSource.slice(
+    commerceSource.indexOf("INSERT INTO association_pool_rewards"),
+    commerceSource.indexOf("INSERT INTO association_pool_rewards") + 2200,
+  );
+  expect(associationMinorInsert).toContain("currency,source_minor_digits,status");
+  expect(associationMinorInsert).toContain("getCurrencyMinorDigits(order.currency)");
+});
