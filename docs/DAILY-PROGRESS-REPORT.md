@@ -1596,3 +1596,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Confirmed migration 0072 is an immutable claim/compensation evidence book with one source claim and one full matching reversal; 0116/0152 enforce held-source reservation and exact beneficiary matching; 0164 blocks replacement semantics. These controls do not mint SWENETR, pay live currency, or enable conversion.
 - Important architecture boundary: the helper's 100,000,000 TAHAWY-per-planned-SWENETR-unit ratio is explicitly provisional and must not be treated as the approved TAHAWY denomination. The approved precision rule is 100,000,000 TAHAWY per smallest live-currency unit; any future SWENETR-unit denomination/threshold remains disabled pending separate legal and accounting approval. No cross-currency pooling or FX conversion is authorized.
 - No live aggregation workflow, payout, minting, conversion, production mutation, migration deployment, merge, or public release was performed. No local Bun execution was performed.
+
+### Association stock-availability eligibility guard — 2026-11-12
+
+- The fulfillment-time Association candidate query and its guarded reward insert previously required an active, verified, exact-canonical-product listing and three fulfilled sales, but did not require current positive stock. The database context guards likewise did not reject a matching product whose stock had reached zero.
+- Updated candidate discovery and the guarded insert predicate to require `p.stock > 0`, so an out-of-stock matching listing is not counted as an eligible Association recipient.
+- Added migration 0180 with independent insert-time guards for both the minor-unit Association ledger and the TAHAWY Association ledger. This prevents future/direct write paths from bypassing the availability rule.
+- Added SQLite regression coverage proving both reward ledgers reject an otherwise eligible merchant when the exact matching product is out of stock, with no reward row persisted.
+- This change implements the existing rule that an out-of-stock merchant does not receive an Association share; it does not alter the separate transaction-referral path or the commission percentages.
+- CI status is pending at report authoring time. No local Bun run, production migration deployment, financial payout, merge, or public release occurred.
