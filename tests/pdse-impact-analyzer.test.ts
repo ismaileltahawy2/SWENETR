@@ -1641,12 +1641,11 @@ describe("PDSE human acceptance synchronization ledger", () => {
           `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`
         ).join(",")}}`;
       }
-      return JSON.stringify(value);
+      return JSON.stringify(value) ?? "null";
     };
     for (const event of inconsistentMetadata.events) {
       event.previous_hash = previousHash;
-      const entry = { ...event };
-      delete entry.event_hash;
+      const entry = Object.fromEntries(Object.entries(event).filter(([key]) => key !== "event_hash"));
       event.event_hash = createHash("sha256").update(canonicalJson(entry)).digest("hex");
       previousHash = event.event_hash;
     }
