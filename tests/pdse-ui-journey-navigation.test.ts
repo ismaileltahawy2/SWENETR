@@ -52,6 +52,8 @@ describe("PDSE UI journey navigation and server authorization evidence", () => {
     expect(login).toContain('search.role === "merchant"');
     expect(login).toContain('search.role === "supplier"');
     expect(login).toContain('search.role === "customer"');
+    expect(contract.version).toBe("1.4.0");
+    expect(contract.screens.login.roles).toEqual(["customer", "merchant", "supplier"]);
     expect(login).toContain('result.user.role === "merchant" ? "/dashboard" : "/"');
     expect(login).toContain('getAccount()');
     expect(contract.journey_sources.authentication_and_session).toContain("src/routes/login.tsx");
