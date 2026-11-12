@@ -235,37 +235,22 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(resolve("DB", [entry]).status).toBe("configuration_error");
   });
 
-  test("requires review timestamps to be timezone-qualified date-time values", () => {
+  test("validates review timestamps using RFC 3339 date-time syntax and offset bounds", () => {
     const validEntry = registryEntry("DB", "reviewed_none");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-11-11",
-    }]).status).toBe("configuration_error");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-11-11T15:00:00",
-    }]).status).toBe("configuration_error");
-    expect(resolve("DB", [validEntry]).status).toBe("clear_for_independent_review");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-11-11T15:00:00+05:30",
-    }]).status).toBe("clear_for_independent_review");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-11-11T15:00:00-04:00",
-    }]).status).toBe("clear_for_independent_review");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-02-30T15:00:00Z",
-    }]).status).toBe("configuration_error");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-11-11T15:00:00+14:01",
-    }]).status).toBe("configuration_error");
-    expect(resolve("DB", [{
-      ...validEntry,
-      reviewed_at: "2026-11-11T25:00:00Z",
-    }]).status).toBe("configuration_error");
+    const withTimestamp = (reviewed_at) => resolve("DB", [{ ...validEntry, reviewed_at }]).status;
+
+    expect(withTimestamp("2026-11-11")).toBe("configuration_error");
+    expect(withTimestamp("2026-11-11T15:00:00")).toBe("configuration_error");
+    expect(withTimestamp("2026-11-11T15:00:00+05:30")).toBe("clear_for_independent_review");
+    expect(withTimestamp("2026-11-11T15:00:00-04:00")).toBe("clear_for_independent_review");
+    expect(withTimestamp("2026-11-11T15:00:00+14:01")).toBe("clear_for_independent_review");
+    expect(withTimestamp("2026-11-11T15:00:00+23:59")).toBe("clear_for_independent_review");
+    expect(withTimestamp("2026-11-11T15:00:00-23:59")).toBe("clear_for_independent_review");
+    expect(withTimestamp("2026-11-11t15:00:00z")).toBe("clear_for_independent_review");
+    expect(withTimestamp("2026-02-30T15:00:00Z")).toBe("configuration_error");
+    expect(withTimestamp("2026-11-11T15:00:00+24:00")).toBe("configuration_error");
+    expect(withTimestamp("2026-11-11T15:00:00+23:60")).toBe("configuration_error");
+    expect(withTimestamp("2026-11-11T25:00:00Z")).toBe("configuration_error");
   });
 
   test("rejects reviewed consumers without auditable review metadata", () => {
