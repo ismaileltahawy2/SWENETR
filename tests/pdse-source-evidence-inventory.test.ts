@@ -362,6 +362,8 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { type Shape } from "./types";',
       'import legacy = require("./legacy");',
       'void import("./dynamic");',
+      'const dynamicName = "./dynamic";',
+      'void import(dynamicName);',
     ].join("\n"));
 
     const result = collectSourceEvidence({
