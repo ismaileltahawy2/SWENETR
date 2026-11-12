@@ -1,7 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
-import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolveContainedEvidencePath, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
@@ -60,6 +62,22 @@ describe("PDSE read-only impact analyzer", () => {
     ]);
     expect(plan.execution_authorized).toBe(false);
     expect(plan.write_operations).toBe(false);
+  });
+
+  test("rejects evidence paths whose symlink target escapes the repository root", () => {
+    const root = mkdtempSync(join(tmpdir(), "pdse-evidence-root-"));
+    const outside = mkdtempSync(join(tmpdir(), "pdse-evidence-outside-"));
+    try {
+      writeFileSync(join(outside, "secret.ts"), "not repository evidence");
+      symlinkSync(outside, join(root, "linked"), "dir");
+      expect(() => resolveContainedEvidencePath(root, "linked/secret.ts"))
+        .toThrow("Impact source path escapes repository root");
+      writeFileSync(join(root, "inside.ts"), "valid repository evidence");
+      expect(resolveContainedEvidencePath(root, "inside.ts")).toBe(join(root, "inside.ts"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   test("pins deterministic manifest, surface-contract and affected-source SHA-256 evidence", () => {
