@@ -28,11 +28,11 @@ function extractIdentifiers(content) {
     for (const match of content.matchAll(expression)) {
       const value = match[1];
       if (field === "$id" && !/(contract|pdse|swenetr)/i.test(value)) continue;
-      found.push({ field, value, offset: match.index });
+      const prefix = content.slice(0, match.index);\n      const line = prefix.split("\\n").length;\n      const column = match.index - prefix.lastIndexOf("\\n");\n      found.push({ field, value, offset: match.index, line, column });
     }
   }
   found.sort((a, b) => a.offset - b.offset || a.field.localeCompare(b.field) || a.value.localeCompare(b.value));
-  return found.map(({ field, value }) => ({ field, value }));
+  return found.map(({ field, value, line, column }) => ({ field, value, line, column }));
 }
 
 function walk(directory, repositoryRoot, files) {
