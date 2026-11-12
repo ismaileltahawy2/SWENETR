@@ -1382,3 +1382,14 @@ The corrected impact-analyzer regex commit 96ce839dae548bcd09356e3cba240e17639b7
 ### Documentation CI exception — 2026-11-12
 
 The blueprint-only update 43f0006c38a9fc59de515e145705a3b8f88b3b7a returned CircleCI failure. Its diff is limited to the nine-line consumer timestamp-parity note; the job details were not accessible, so the failure cause remains unknown. This is recorded as a documentation-check failure, not as evidence that the resolver implementation or its regression tests failed. The implementation and test commits listed above independently report CircleCI success.
+
+
+
+### Consumer timestamp capture correction — 2026-11-12
+
+A deeper source-to-test review found that the consumer resolver's timestamp regex retained an outer timezone capture and a sign capture, while its destructuring skipped one capture too many. As a result, the numeric offset minute was assigned as the offset hour and the minute became undefined; valid numeric-offset review timestamps were rejected despite the existing regression cases. The resolver now uses non-capturing timezone/sign syntax and captures only the numeric offset hour and minute.
+
+- Fix: 36742f97e70ccd227bf0c5b0fb3eafa9169d8734 — exact commit reports CircleCI verify success.
+- Targeted Node runtime probe passed for +05:30, -04:00, +23:59, -23:59, lowercase t/z, and rejected +24:00, +23:60, impossible calendar date, and missing timezone.
+- The earlier green status on the test-only commit b64f3fc8ba4f05c1c67e6a25969e074803502bb8 did not reconcile with the source behavior observed during this review. The reason is not established; do not treat that earlier status alone as proof that those numeric-offset assertions executed against the defective source.
+- Full local Bun suite was not run. Consumer mappings remain unreviewed and no implementation authorization was granted.
