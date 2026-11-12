@@ -1203,3 +1203,10 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Bumped the source-evidence payload and schema to `1.1.0` for an explicit module-edge `kind` field.
 - Classified ordinary imports, type-only imports, re-exports, type-only re-exports, and type-level `import(...).Type` references separately.
 - Regression coverage verifies classification and deterministic ordering. CircleCI passed implementation `01b84cc24df0a9d3c2fb95f627155c15a6fd15c0`, schema `b2652958e2e4bfb9ea912f685e2dcc6d5a8639f7`, version `49ed168f83fed7d6fefcbdd75694733c8a66edc1`, tests `73749497ae2038eec83145c0cf9fad202f354fc0`, and kind coverage `4fa5864e975e44e58c4214932f40cf0ec25cb3a5`. Final deterministic-sort commit is awaiting CI.
+
+
+### Module parser input and declaration coverage — 2026-11-12
+
+- Restricted AST import parsing to TypeScript/JavaScript source extensions; Markdown, SQL, and JSON files remain eligible for identifier evidence but cannot emit module edges.
+- Added resolver support and regression coverage for `.d.mts` and `.d.cts` declaration modules.
+- CircleCI verified green for source-extension restriction `907f90bde038373df4d92020847261d510632cdd`, documentation/SQL negative fixture `4a9d4d1d8387b2b8e1263e7ad8974e167d2600c4`, declaration resolver `ccb84f653ca4deee284f0f1450aa20ec111d22bb`, and declaration tests `75b2e21e7e1958985ee63bc2d6d07066c2482a81`.
