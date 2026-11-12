@@ -1319,3 +1319,7 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - **Safety:** no consumer mapping was approved, no contract prerequisite was inferred, `implementation_authorized` remains false, and no migration, payout, production write, merge, or deployment was performed.
 - **Completion reporting:** overall SWENETR percentage remains **Baseline pending audit**; this narrow PDSE change is not a defensible basis for a project-wide completion percentage.
 - **Next:** poll the exact CI run for the regression-test commit, then continue targeted resolver/analyzer regression review.
+
+### CI status correction — 2026-11-12
+
+The daily-report documentation commit `24eeb7e93dae9ee0880e34f498ad7b837fd10b76` subsequently completed with **CircleCI failure**, not success. The connector exposes only the failed status and job URL; the failure log is not available in this session, so its cause is unclassified. The preceding resolver implementation, resolver regression-test, and consumer-inventory documentation commits each have observed CircleCI success. Do not infer that the daily-report commit failure invalidates those earlier green commits, and do not label the overall branch green.
