@@ -169,3 +169,14 @@ The owner directed that architecture review and dependency priority must precede
 Immediate order is: (1) reconcile stale branch/commit pointers in active governance records; (2) prepare the PDSE package-to-functional-contract consumer model for owner review before changing analyzer semantics; (3) continue the evidence-backed monetary source/writer/ledger/read-model/API/export/UI/test matrix; (4) reconcile/freeze evidence-backed UI surfaces and journeys; (5) complete security, migration-chain and disposable Worker/D1 acceptance inventory; (6) resume the already-defined TAHAWY race matrix only after P0 architecture prerequisites are closed.
 
 The PDSE remains advisory: no executor, task dispatch, autonomous writes, or UI code generation is authorized. The UI surface contract remains draft. The currency-definition release provenance and exhaustive consumer matrix remain open. Further TAHAWY race-test expansion is deferred, not cancelled. No policy, financial writer, migration, payout, production data, branch protection, merge or deployment is authorized by this review.
+
+
+## 2026-11-12 — PDSE artifact reconciliation correction
+
+The architecture review reconciliation is recorded in `docs/PDSE-ARCHITECTURE-REVIEW-RECONCILIATION-20261112.md`. The earlier simplified package-only consumer proposal is superseded; the existing registry/schema/resolver and the richer manifest-v2 migration design remain the canonical basis.
+
+Important distinction: the 15-workstream consumer registry and its pure resolver exist, but all registry consumers remain unreviewed. That resolver does not implement the manifest-v2 exact consumer binding model. The current manifest schema/analyzer remain legacy. Do not infer assignments or exemptions, and do not cut over the global legacy gate until explicit owner adoption, versioned schema/validator, parity and migration acceptance are complete.
+
+Next P0 work is to reconcile exact source hashes and current branch pointers, review consumer evidence individually, resolve existing v2 migration decisions, and continue the source-backed monetary writer/read-model/export/UI lineage inventory. The 3,299-line currency writer inventory is explicitly partial and carries a historical branch/checkpoint header; its size must not be treated as completeness or current-head verification. The 0184 numeric precision snapshot does not establish currency-definition release provenance.
+
+No runtime behavior, financial policy, migration, manifest, test, production data, merge, or deployment was changed by this documentation reconciliation.
