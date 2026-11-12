@@ -1259,3 +1259,11 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Added literal one-argument `require("specifier")` extraction as `require_call`, including local relative modules, external packages, and Node built-ins.
 - Dynamic `import()` remains excluded; non-literal `require(variable)` is not inferred.
 - Bumped inventory payload/schema to `1.4.0`. CircleCI passed extractor `68b1c9c99ac4396214bd6bc719c6ad7a0e6496a6` and schema `90e9634a9e2762cb534a8d4a42ba9e6232e5c87b`. The combined require/external/builtin fixture `202023fc105c1cc33cc70f62e2ee86c3a405d78d` is awaiting CI.
+
+
+### Static module edge coverage — inventory 1.5.0
+
+- Added literal dynamic import detection, including import calls with attributes; nonliteral dynamic import expressions remain excluded.
+- Extended CommonJS evidence to both direct `require()` and `module.require()` calls.
+- Added regression coverage for dynamic imports, import attributes, nonliteral expressions, and both CommonJS call forms.
+- CircleCI passed the literal dynamic-import parser and schema contract: `0be233f30a9b058f4078f011dc2eef0ec2e7bbf2`, `95ac421655940a6fe264cde7f0fd3cdeb846ee29`, `2397793dcdfbf1fdeccebeeee57ed5461a6021d7`, `45ec127aa59b4653c03928787d79cbaceea799bc`, and `cd32ed8b17e0e51c514bfc21503d216932d39c0e`. CommonJS visitor/test corrections and final schema description update are awaiting exact-head CI.
