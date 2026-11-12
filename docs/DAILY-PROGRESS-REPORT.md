@@ -1103,7 +1103,7 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Expanded candidate extensions to modern TypeScript/JavaScript modules and declaration files.
 - Canonical-path containment checks now reject targets outside the repository and imports traversing symlink ancestors.
 - Regression fixtures cover extensionless `.mts`, `.jsx`, and `.d.ts` resolution, missing modules, direct symlinks, and symlink-directory traversal.
-- Resolver remains bounded and regex-based; aliases, package exports/main, bundler rules, and runtime-computed imports are not resolved. This is source evidence, not an authoritative dependency graph.
+- Resolution remains bounded and does not implement TypeScript path aliases, package exports/main, bundler rules, or runtime-computed imports. This is source evidence, not an authoritative dependency graph.
 
 
 ### Transitive identifier reachability evidence — 2026-11-12
@@ -1116,9 +1116,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 ### Static import scope clarification — 2026-11-12
 
-- Restricted module-reference extraction to line-oriented static imports, type-only imports, and re-exports.
-- Dynamic `import()` and computed/runtime imports are explicitly excluded; regression coverage confirms they do not enter the static evidence list.
-- This reduces false confidence from partial dynamic-import parsing; full AST/module-resolution coverage remains unimplemented.
+- Replaced regex extraction with the installed TypeScript compiler API for static imports, type-only imports, re-exports, and type-level `import("./module").Type` references.
+- Executable dynamic `import()` calls and computed/runtime imports remain explicitly excluded; regression coverage confirms they do not enter the static evidence list.
+- AST parsing improves syntax fidelity; TypeScript path aliases and full TypeScript/bundler resolution remain unimplemented.
 
 ### Reachability traversal boundedness — 2026-11-12
 
@@ -1140,4 +1140,4 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - No local Bun execution was performed in this session.
 - The full inventory JSON is exercised and parsed in CI memory; no generated inventory artifact has been persisted or manually reviewed.
 - Consumer-to-contract mappings remain unreviewed and unapproved; no contract freeze or implementation authorization follows from source reachability.
-- TypeScript path aliases, package exports/main, bundler resolution, AST-complete extraction, dynamic imports, and runtime reachability remain out of scope.
+- TypeScript path aliases, package exports/main, bundler resolution, dynamic imports and runtime reachability remain out of scope; TypeScript AST parsing is used for the supported static forms.
