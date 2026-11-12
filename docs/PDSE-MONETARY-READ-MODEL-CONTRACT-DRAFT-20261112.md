@@ -783,3 +783,15 @@ Reviewed `referral-distribution.ts`, `referral-settlement-plan.ts`, and the ance
 - The canonical ancestry validator enforces `MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH = 32`. However, the exported distribution helper and settlement-plan builder accept caller-supplied ancestry arrays without independently enforcing that same maximum. Current server resolution is expected to supply verified, bounded paths, but this is an implicit trust boundary. A future implementation slice should either validate the 32-node cap at the settlement-plan boundary or encode a validated ancestry type so unbounded arrays cannot reach the exponential-weight helper.
 - No evidence in this review establishes a money arithmetic overflow defect in the bounded referral paths. SQL aggregate and read-model risks documented elsewhere remain open.
 - No runtime code, referral eligibility, commission percentages, ledgers, or payout behavior changed.
+
+## 13. Referral ancestry depth compatibility — confirmed cross-module mismatch — 2026-11-12
+
+A deeper source trace refined the earlier ancestry-boundary note:
+
+- The production ancestry loader `loadVerifiedReferralAncestry` independently caps a chain at 64 edges and explicitly accepts an exactly 64-edge chain after reading the terminal root cursor.
+- The referral settlement path-contribution builder rejects any `depthFromRoot > 52`.
+- The settlement planner's geometric weighting helper can calculate the 53rd–64th levels using `BigInt`, and the loader can return those paths as verified. The path-contribution builder then rejects depth indices 53–63. Therefore an ancestry accepted by the loader and planner can fail later during settlement path materialization. This is a liveness/consistency defect at the module boundary, not evidence of an incorrect payout; the path builder fails closed.
+- The 32-edge cap in the separate legacy `referral-ancestry.ts` resolver is not the production loader's active bound; the production loader imports `referral-ancestry-resolver.ts` and uses its own 64-edge cap. Earlier documentation implying a single shared 32-edge cap is superseded by this exact trace.
+- Existing loader tests cover exactly 64 and reject 65; path-contribution tests cover malformed depth but do not establish compatibility at the loader's 64-edge boundary.
+- Required resolution before expanding this route: choose one canonical maximum and enforce it consistently in loader, planner, snapshot validation, and path-contribution materialization, with integration tests at max and max+1. Do not simply raise the path builder limit without reviewing the numeric `weight_numerator` persistence/SQL schema and downstream consumers.
+- No runtime code, eligibility, payout, or ledger behavior changed.
