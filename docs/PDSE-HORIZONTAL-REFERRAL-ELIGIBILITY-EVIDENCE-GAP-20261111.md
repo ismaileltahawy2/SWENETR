@@ -452,3 +452,12 @@ A final fail-closed refinement distinguishes a truly non-routed order from an or
 - Evaluator regression tests: `b67f266504288fc0648ce78d6378d114690d297b`.
 - Migration-backed orphan snapshot regression: `4dc5d3bec91c690008d918627a72c00d25b2a8b5`.
 - Concurrent readback type completion: `0a7eb049345e8e8d7f50c7b45c6697922902402f`.
+
+
+### Exact creation-event cardinality — 2026-11-12
+
+Order replay readback no longer treats any single matching `created` event as sufficient when duplicate creation events exist. The SQL projection now reports valid creation evidence only when exactly one `order_events` row has `event_type='created'` for the order. The replay evaluator rejects zero, duplicate, or otherwise non-exact event evidence.
+
+- API projection commit: `4e6192ef6cb1516a853afb4a075e85e5e5a97346`.
+- Duplicate-event evaluator regression: `56b8fb78b83da8f5cd32b72fe7cd2dcdeae14bc7`.
+- This is an evidence-cardinality check; it does not mutate or repair duplicate historical events.
