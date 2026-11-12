@@ -134,3 +134,9 @@ Resolution rejects paths outside the repository and ignores symlink targets. It 
 The resolver also compares the candidate's real filesystem path with its repository-relative lexical path and refuses symlinked files or symlinked parent paths. This keeps static edge evidence from silently traversing linked content.
 
 The top-level inventory also reports total, resolved, and unresolved relative module-reference counts. These counters summarize static source edges only and do not represent runtime-loaded modules or approved contract dependencies.
+
+### Resolver coverage and safety boundary — 2026-11-12
+
+The resolver checks exact relative paths, common source extensions (including `.mts`, `.cts`, `.jsx`, `.cjs`, and declaration files), and conventional `index.*` candidates. It canonicalizes the repository root, rejects candidates whose real path escapes that root, and refuses candidates reached through symlink ancestors. Missing or unsafe targets remain unresolved rather than being guessed.
+
+This remains a deliberately bounded resolver, not a TypeScript compiler module-resolution implementation. It does not resolve `tsconfig` path aliases, package `exports`/conditional exports, package `main` fields, bundler aliases, or runtime-computed imports. The regex-based extractor may miss uncommon syntax and should not be treated as a complete AST parse.
