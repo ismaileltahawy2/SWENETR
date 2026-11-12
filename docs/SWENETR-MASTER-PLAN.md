@@ -41,8 +41,8 @@
 
 ### Not shipped / must not be represented as live
 
-- No card/mobile-wallet payments, escrow, payouts or real commission settlement.
-- No verified referral attribution engine, fraud scoring, multi-hop attribution, or enforced partner commission contracts. The optional referral code is recorded as text only; commission status is bookkeeping metadata, not a payable amount.
+- No card/mobile-wallet payment processing, escrow, beneficiary payouts, external payout-provider integration, or live-money refund/dispute settlement. The codebase now contains a verified referral attribution and reserve-to-held-destination reclassification path with exact D1 readback and SQLite/CI evidence; this is not a beneficiary payout, production release, or externally reconciled money movement. Referral reward rows remain `held`, and payout/reversal status transitions remain database-blocked pending separately reviewed payout and compensation workflows.
+- Fraud scoring and legally enforceable partner commission contracts are not shipped. Registration referral ancestry and horizontal transaction-route evidence are implemented at code/schema level, but they must not be described as live production service until deployment, production database compatibility, end-to-end acceptance, and legal review are complete.
 - No real external e-commerce/social/job/service/investment platform connectors, no automated ad publishing, no official supplier verification, and no live shipping-company API.
 - No generated scroll-scrub video. The first release uses CSS-led visual motion because image/video generation is unavailable under the current account state without changing plan. A full video journey remains planned, not shipped.
 - No production email verification, password reset, MFA, CAPTCHA, dispute workflow, comprehensive admin moderation, formal privacy/terms pages, independent security audit or complete live transaction acceptance test. Login/registration attempt limits were added in release `12243d2`; the trusted edge-IP header and end-to-end behavior still need verification.
