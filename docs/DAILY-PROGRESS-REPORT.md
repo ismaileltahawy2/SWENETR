@@ -1141,3 +1141,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The full inventory JSON is exercised and parsed in CI memory; no generated inventory artifact has been persisted or manually reviewed.
 - Consumer-to-contract mappings remain unreviewed and unapproved; no contract freeze or implementation authorization follows from source reachability.
 - TypeScript path aliases, package exports/main, bundler resolution, dynamic imports and runtime reachability remain out of scope; TypeScript AST parsing is used for the supported static forms.
+
+
+### Scan-root symbolic-link hardening — 2026-11-12
+
+- Added component-wise symbolic-link checks for caller-supplied scan roots before directory traversal.
+- Added regression coverage for a scan root that is itself a symlink; the scanner rejects it rather than following it.
+- Source extraction uses the TypeScript compiler API AST for static imports, exports, and literal import types; executable dynamic imports remain excluded.
