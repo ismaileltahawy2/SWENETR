@@ -41,7 +41,9 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
-    expect(result.consumer_marker_summary).toHaveLength(15);\n    expect(result.module_references_found).toBe(result.resolved_module_references + result.unresolved_module_references);\n    expect(result.resolved_module_references).toBeGreaterThan(0);
+    expect(result.consumer_marker_summary).toHaveLength(15);
+    expect(result.module_references_found).toBe(result.resolved_module_references + result.unresolved_module_references);
+    expect(result.resolved_module_references).toBeGreaterThan(0);
     expect(result.files.length).toBeGreaterThan(0);
     expect(result.files.every((file) =>
       Array.isArray(file.identifiers) &&
