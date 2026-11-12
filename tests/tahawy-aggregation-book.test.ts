@@ -167,9 +167,9 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
   db.query(`
     INSERT INTO association_pool_rewards (
       id, allocation_id, order_id, merchant_id, matched_product_id,
-      amount_minor, currency, status, eligibility_snapshot
+      amount_minor, currency, source_minor_digits, status, eligibility_snapshot
     ) VALUES (?, 'association-source-allocation', 'association-source-order',
-      ?, 'association-match-product', 1000, 'EGP', 'held', 'verified-product-and-membership')
+      ?, 'association-match-product', 1000, 'EGP', 2, 'held', 'verified-product-and-membership')
   `).run("association-legacy-reward-" + sourceId, beneficiaryUserId);
   db.query(`
     INSERT INTO association_reward_tahawy (
