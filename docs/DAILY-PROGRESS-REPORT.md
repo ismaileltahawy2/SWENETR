@@ -1057,3 +1057,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - References are deliberately left unresolved and labeled `relative_specifier_unresolved`; aliases, package exports, runtime loading, and transitive reachability are not inferred.
 - Updated the JSON Schema, regression tests, and consumer inventory documentation.
 - No consumer-to-contract assignment, authorization, migration, or runtime behavior changed.
+
+
+### Module-reference output integration correction — 2026-11-12
+
+- Corrected the scanner traversal so files containing only relative import/re-export references are retained in the evidence output.
+- Each retained file now includes its `module_references` array, including an empty array where applicable; this matches the JSON Schema contract.
+- Tightened regression assertions to verify line coordinates for import, re-export, and type-only import records, and to verify that module-only evidence does not create consumer or contract assignments.
+- This correction closes an integration gap between the extraction helper and the inventory output. CI is the verification gate; no local Bun execution is claimed.
