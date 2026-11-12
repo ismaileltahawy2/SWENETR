@@ -96,3 +96,12 @@ The additional review distinguishes direct source snapshots from descendants tha
 - Referral Tree path contributions: `0148_referral_tree_path_contributions.sql` guards exact reward/allocation/order/settlement ancestry and stores currency, but no direct precision; resolve only through the immutable order parent.
 
 **FIN status remains source-reviewed, not consumer-approved.** No required contracts were assigned and the consumer map remains unchanged. Read-model implementation still awaits owner approval of the shared monetary contract.
+
+
+### FIN follow-up — FX conversion provenance — 2026-11-12
+
+Additional bounded source slice: `src/lib/commerce/currency-conversion-writer.ts`; migrations `0018_currency_conversion_snapshots.sql`, `0021_currency_snapshot_timestamp_integrity.sql`, `0022_currency_conversion_idempotency_payload.sql`, `0023_currency_conversion_rule_version.sql`, and `0073_currency_conversion_canonical_identity.sql`.
+
+The writer validates the source amount/currency/precision against the exact fulfilled order and uses an immutable exchange-rate snapshot for the source/target pair. The conversion record persists source/target numeric precision, rounding rule and conversion-rule version. Target precision is still runtime Intl/ICU-derived. Neither the FX snapshot nor conversion stores source/target currency-definition release IDs. Database guards cover pair identity, timestamps, immutability, idempotency and arithmetic rule version, not currency-definition release provenance. The writer explicitly rejects settlement purpose; no settlement capability is inferred from the table enum.
+
+**FIN disposition:** FX source numeric precision has an immutable order parent; target numeric precision is captured at conversion time but lacks an immutable registry-release parent. Both release IDs are absent. No finance consumer prerequisite assignment is made.
