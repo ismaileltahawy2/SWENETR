@@ -2154,6 +2154,24 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
               'allocation-terminal-c','chain-a','hop-b-c',2)
     `).run()).toThrow(/exact complete order route snapshot and allocation/);
 
+    // Restore the exact child order, then corrupt the immutable hop's parent
+    // pointer beneath its normal trigger. Replay must independently reject a cycle.
+    db.query("DELETE FROM stockout_route_order_snapshot_hops WHERE order_id='order-terminal-c'").run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-terminal-c',1,'snapshot-c','chain-a','hop-a-b')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-terminal-c',2,'snapshot-c','chain-a','hop-b-c')
+    `).run();
+    db.exec("DROP TRIGGER trg_stockout_route_hop_immutable");
+    db.query("UPDATE stockout_route_hops SET parent_hop_id='hop-b-c' WHERE id='hop-b-c'").run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-c'`).get())
+      .toEqual({ complete: 0 });
+
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b'").run();
     db.query(`
       INSERT INTO commission_allocations
