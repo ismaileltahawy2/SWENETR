@@ -1298,14 +1298,16 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       }
       const replaySource = data.sourceEntitlementType === "referral_tree_reward"
         ? await db.prepare(
-          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r WHERE r.id=? LIMIT 1"
-        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;amount_minor:string}>()
+          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,o.status AS order_status,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;order_status:string;amount_minor:string}>()
         : await db.prepare(
-          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency WHERE r.id=? LIMIT 1"
-        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;amount_minor:string}>();
+          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,o.status AS order_status,p.status AS paired_status,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;order_status:string;paired_status:string;amount_minor:string}>();
       let replayMinorDigits = -1;
       try { if (replaySource) replayMinorDigits = getCurrencyMinorDigits(replaySource.currency); } catch { /* fail closed below */ }
       if (!replaySource || replaySource.beneficiary_user_id !== actor.id
+        || replaySource.status !== "held" || replaySource.order_status !== "fulfilled"
+        || (data.sourceEntitlementType === "association_reward_tahawy" && replaySource.paired_status !== "held")
         || !isExactTahawyAggregationClaimReadback(existing, {
           id: existing.id,
           account_user_id: actor.id,
@@ -1326,7 +1328,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
     }
 
-    type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; status:string; amount_minor:string; order_status:string };
+    type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; status:string; amount_minor:string; order_status:string; paired_status?:string };
     let source: Source | null;
     if (data.sourceEntitlementType === "referral_tree_reward") {
       source = await db.prepare(
@@ -1334,7 +1336,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       ).bind(data.sourceEntitlementId).first<Source>();
     } else {
       source = await db.prepare(
-        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(p.amount_minor AS TEXT) AS amount_minor,o.status AS order_status,p.status AS paired_status FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     }
 
@@ -1348,8 +1350,9 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     if (source.order_status !== "fulfilled") {
       return { ok: false as const, message: "لا يمكن اختيار مسار قبل اكتمال البيع وتأكيد الطلب؛ لم يُسجل أي اختيار." };
     }
-    if (source.status !== "held") {
-      return { ok: false as const, message: "لا يمكن تجميع الاستحقاق إلا وهو محجوز وغير مصروف؛ لم يُسجل أي اختيار." };
+    if (source.status !== "held"
+      || (data.sourceEntitlementType === "association_reward_tahawy" && source.paired_status !== "held")) {
+      return { ok: false as const, message: "لا يمكن تجميع الاستحقاق إلا إذا كان قيد TAHAWY والقيد المقابل بالعملة الأصلية محجوزين؛ لم يُسجل أي اختيار." };
     }
 
     let sourceMinorDigits: number;
