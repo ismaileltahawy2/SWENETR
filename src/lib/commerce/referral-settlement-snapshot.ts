@@ -128,6 +128,9 @@ export function buildReferralSettlementAttributionSnapshot(
     if (userIds.length !== edgeIds.length || userIds.length !== ruleVersions.length) {
       throw new RangeError("each merchant ancestry snapshot must have aligned user, edge, and rule-version arrays");
     }
+    if (userIds.length > 53) {
+      throw new RangeError("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
+    }
     return { merchantId: ancestry.merchantId, userIds, edgeIds, ruleVersions };
   });
   const sellerAncestry = attribution.sellerMerchantId === null
