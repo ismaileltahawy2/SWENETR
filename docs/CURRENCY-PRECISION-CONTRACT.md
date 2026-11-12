@@ -75,3 +75,13 @@ No official response body was captured as a binary artifact in this work session
 - keep legal/reuse review, official-byte capture, parser validation, and explicit owner activation as separate release gates.
 
 This source reconnaissance narrows the acquisition path but does not close the provenance or licensing gate.
+
+### Conversion-record provenance gap — 2026-11-12
+
+A further schema/writer cross-check confirms the same missing release identity exists in the FX conversion ledger:
+
+- Migration `0018_currency_conversion_snapshots.sql` stores `source_minor_digits` and `target_minor_digits` on immutable `currency_conversions` rows, but neither field references a currency-definition release. `exchange_rate_snapshots` stores rate source and timestamps, not the ISO currency-definition edition used for the two exponents.
+- `src/lib/commerce/currency-conversion-writer.ts` resolves both exponents from the current runtime `Intl`/ICU metadata and compares them to caller-provided numeric values before writing. This correctly avoids trusting caller precision, but it does not make the metadata edition reproducible.
+- Migration `0052_currency_conversion_settlement_fail_closed.sql` blocks settlement-purpose conversion rows, and the current writer accepts only reporting/comparison. No settlement capability is introduced here.
+
+Thus TAHAWY source rows and reporting/comparison conversion rows preserve numeric precision snapshots, but neither yet persists a verified currency-definition release identity. Do not infer a release from the FX rate snapshot ID or conversion-rule version; those identify different evidence domains. A future registry migration must cover both source-entitlement precision and conversion source/target precision, while preserving existing conversion rows as provenance-unknown rather than backfilling from current runtime metadata.
