@@ -99,3 +99,12 @@ For any further S0 changes:
 | Local tests | Not run |
 | Analyzer/schema/runtime changes | None |
 | V2 consumer-binding approval | Still required |
+
+## 2026-11-12 — filesystem-boundary regression
+
+Impact evidence hashing now resolves each referenced source file through the filesystem before reading it. The analyzer rejects a source whose symlink target resolves outside the canonical repository root; ordinary in-root source files remain accepted. This closes a gap that lexical `resolve()` plus string-prefix containment alone could not detect.
+
+- Implementation commits: `3a8a49403634b02d236007333829a579a5605044` and `eec0b9acf604be1d0e024551c94192bca8578650`; both observed CircleCI success.
+- Regression test commit: `9a992bdabf7e4a054d1a9f14b60c88ca66d8b44e`; observed CircleCI success.
+- The test creates temporary in-root and out-of-root directories, points an in-root symlink to the external directory, asserts rejection, and confirms an ordinary in-root file resolves.
+- This protects impact-evidence file reads only; it does not claim a complete sandbox or remove all filesystem race conditions.
