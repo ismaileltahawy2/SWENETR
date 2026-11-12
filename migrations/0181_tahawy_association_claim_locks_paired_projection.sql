@@ -18,6 +18,7 @@ WHEN NEW.entry_kind = 'claim'
      AND tahawy.status = 'held'
      AND tahawy.amount_tahawy = NEW.amount_tahawy
      AND tahawy.currency = NEW.source_currency
+     AND tahawy.source_minor_digits = NEW.source_minor_digits
      AND minor.status = 'held'
      AND minor.currency = NEW.source_currency
      AND CAST(minor.amount_minor AS TEXT) = NEW.source_amount_minor
