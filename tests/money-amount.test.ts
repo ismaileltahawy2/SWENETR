@@ -129,6 +129,55 @@ describe("validateMoneyAmountContext", () => {
     ).toThrow();
   });
 
+
+  test("rejects legacy reason codes that contradict the retained partial facts", () => {
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: "release-1",
+        reason: "legacy_missing_precision",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: "release-1",
+        reason: "legacy_missing_release",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: null,
+        reason: "legacy_missing_precision_and_release",
+      }),
+    ).toThrow();
+  });
+
+  test("allows legacy_missing_precision while retaining independently proven release identity", () => {
+    expect(
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: null,
+        definitionReleaseId: "release-1",
+        reason: "legacy_missing_precision",
+      }),
+    ).toEqual({
+      state: "legacy_unknown",
+      currency: "EGP",
+      minorDigits: null,
+      definitionReleaseId: "release-1",
+      reason: "legacy_missing_precision",
+    });
+  });
+
   test("retains explicit invalid provenance as a distinct state", () => {
     expect(
       validateMoneyAmountContext({ state: "invalid", reason: "currency_precision_conflict" }),
