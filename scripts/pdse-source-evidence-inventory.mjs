@@ -28,7 +28,10 @@ function extractIdentifiers(content) {
     for (const match of content.matchAll(expression)) {
       const value = match[1];
       if (field === "$id" && !/(contract|pdse|swenetr)/i.test(value)) continue;
-      const prefix = content.slice(0, match.index);\n      const line = prefix.split("\\n").length;\n      const column = match.index - prefix.lastIndexOf("\\n");\n      found.push({ field, value, offset: match.index, line, column });
+      const prefix = content.slice(0, match.index);
+      const line = prefix.split("\n").length;
+      const column = match.index - prefix.lastIndexOf("\n");
+      found.push({ field, value, offset: match.index, line, column });
     }
   }
   found.sort((a, b) => a.offset - b.offset || a.field.localeCompare(b.field) || a.value.localeCompare(b.value));
