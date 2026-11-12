@@ -1658,3 +1658,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added SQLite migration-history coverage proving the full pool is recorded in the separate TAHAWY surplus ledger and that a further amount above the pool is rejected by the exact-arithmetic database guard.
 - Implementation commit: `76928da3d577c1cc5e1c8144e7ff8097378ea0cf`; test commit: `c2d85fd8816c3ffe1949b37a3d2c972f5ba9d3fe`. CI status to be checked.
 - The test validates ledger constraints and arithmetic, not a live D1 fulfillment batch. No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### Association TAHAWY primary-readback conservation — 2026-11-12
+
+- Extended the ambiguous-fulfillment primary readback to retrieve every Association TAHAWY reward amount and every Association TAHAWY Budget Surplus amount alongside the immutable allocation component.
+- Added an arbitrary-precision BigInt validator. It rejects malformed rows and any projected total above the Association component. It deliberately permits a lower projected total: amounts not yet awarded or moved to surplus remain held in the component accrual while eligibility is unresolved or integer-floor allocation produces no positive reward.
+- Added focused tests for exact conservation, a held/unprojected balance, over-allocation, values beyond signed 64-bit range, malformed values, and source-contract wiring from the fulfillment readback to both ledgers.
+- This readback runs on the recovery path after an ambiguous/rejected fulfillment batch; it does not establish an independent post-acknowledgement audit of every successful batch. Database triggers remain the write-time cap. No claim of end-to-end TAHAWY claim settlement is made.
+- Implementation/helper commits: `49f032a9463a61aa0d2ba7a55e6b01cb08caa662`, `90232ee39dadcb83eb074eb413f8b8ead2c1b6a4`, `4d2da1e845bf41986407824a60d03fdaaf455bfc`, `3adab9c58effa4e877e99e0442f1e10183d1a887`. Test commits: `084201ea597a6199ba7a1c163459e27164be2ffe`, `a1ac2d62e9f940382686c39b3f9f8d06c8571a5d`, `2ba395c4d0bacbc83437631ac5255f98bffc837f`. CI status checked separately per commit.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
