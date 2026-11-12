@@ -1623,3 +1623,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added `tests/association-fulfillment-stock-contract.test.ts` to lock the candidate, minor-unit snapshot/recheck, and TAHAWY recheck predicates together.
 - Implementation commit: `f7372268a9bbfd227b5ef77ca4693cc4a95e58c8`; source-contract test commit: `6e044c90fde9bbc1fe837df910deabaae0c54be6`. CI status must be checked on the latest report commit before this work is called verified.
 - No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
+
+
+### Association minor-unit reserve/surplus conservation regression coverage — 2026-11-12
+
+- Reviewed migration 0063 and confirmed the Association minor-unit INSERT caps include existing Association rewards, commission reserves, and Budget Surplus entries; migration 0102 separately keeps the UPDATE reward cap aligned with Budget Surplus.
+- Added SQLite migration-history tests proving a new minor-unit Association reward is rejected when an existing Association Budget Surplus entry or Association reserve would cause the shared allocation pool to be exceeded.
+- The tests assert the attempted reward leaves no row and the pre-existing reserve/surplus fact remains unchanged.
+- Test commit: `e2d319e02a1c63c3725dd184ddfce2c14d9f75a5`. CI status is pending until confirmed by the provider.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
