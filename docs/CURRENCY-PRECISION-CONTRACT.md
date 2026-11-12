@@ -45,3 +45,11 @@
 - Migration `0119_tahawy_aggregation_source_amount_required.sql` enforces source amount/currency matching for new claims.
 - The current aggregation book persists `source_minor_digits`, but not a registry/policy version that can reproduce its provenance.
 - The exact approved initial registry data source and evidence-backed treatment of historical rows remain open. Do not bypass these gates by using an invented ICU version.
+
+## 2026-11-12 implementation checkpoint — partial numeric snapshot only
+
+The repository now contains migration 0183 and source-writer/API changes that preserve `source_minor_digits` on newly created Association minor-unit rewards, Association TAHAWY rewards, and Referral Tree rewards. The exponent is immutable on those source rows; TAHAWY claim validation, replay, and ambiguous retry use the stored exponent. Existing rows remain NULL and fail closed for new precision-dependent claims. These changes passed CircleCI on the exact commits recorded in `docs/DAILY-PROGRESS-REPORT.md`.
+
+The pure TAHAWY aggregation helper now requires and partitions by `source_currency_definition_release_id`, and returns that release identity in each context. This prevents same-code/same-exponent entries from different releases from being combined by the helper. The helper does not resolve IDs; callers must supply them from trusted persisted source evidence.
+
+**This checkpoint does not satisfy the versioned registry contract in this document.** The current source writers still obtain the numeric exponent from runtime `Intl`/ICU and do not persist a release ID. Migration 0183 stores only a number, not the release that justified it. The source-to-order-to-allocation chain remains incomplete, and no persisted read model can yet supply the new helper's release identity. The SIX raw-byte artifact, SHA-256, parser validation, reuse/licensing review, registry schema, reviewed EGP release, and explicit activation remain open. No legacy backfill or financial activation is authorized.
