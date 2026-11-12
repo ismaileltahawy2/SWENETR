@@ -198,3 +198,7 @@ The repository CLI integration test now asserts that real imports `@higgsfield/f
 ### TypeScript module resolution and overlapping roots — 2026-11-12
 
 Relative imports and configured/workspace aliases now use the TypeScript compiler's module resolver, with JavaScript resolution enabled for inventory discovery and symlink preservation enabled so repository-boundary checks can reject symlink traversal. Caller-supplied repeated roots are normalized, and overlapping roots no longer duplicate file evidence. The resolver remains constrained to the repository root and retains unresolved records when resolution fails.
+
+### External and built-in module reference inventory — schema 1.3.0
+
+The inventory now records all literal static import/export specifiers, not only relative paths and configured aliases. The payload/schema version is `1.3.0`. Resolution states distinguish repository files, unresolved relative paths, unresolved configured path aliases, unresolved runtime aliases (`@/`, `~/`), external package specifiers, and Node built-ins. External package and built-in edges have null `target_path`; they are evidence records, not resolved source files. Executable dynamic imports remain intentionally excluded.
