@@ -82,3 +82,17 @@ This addendum extends the bounded FIN evidence slice; it does not promote the FI
 **FIN disposition:** source precision and source pairing controls are materially present and should be preserved. The unresolved gap is specifically immutable currency-definition release provenance across product/order/allocation/source entitlement/claim/reversal/readback. The monetary read-model contract remains a draft; no consumer prerequisite assignment is made. This is static source evidence only.
 
 **Registry boundary:** `schemas/pdse-contract-consumer-map.json` remains unchanged; all consumer entries remain `unreviewed` and `required_contracts` remains empty pending explicit owner review.
+
+
+### FIN follow-up — immutable monetary parent-chain classification — 2026-11-12
+
+The additional review distinguishes direct source snapshots from descendants that must recover precision through an immutable parent:
+
+- Product→order: `createProduct` in `src/lib/api/commerce.functions.ts` is EGP-only and writes the runtime-resolved EGP precision; `placeOrder` copies the exact product precision and rejects unknown/out-of-range values. Migration `0184_product_order_currency_precision_snapshot.sql` enforces matching and immutability. No release ID is captured.
+- Allocation: `0008_commission_order_consistency.sql` binds the allocation to accepted order amount/currency; `0034_commission_allocation_financial_facts_immutable.sql` protects allocation facts. Allocation has no direct precision or release ID, so its exact `order_id` is the precision parent.
+- TAHAWY component accruals and TAHAWY Budget Surplus: migration `0068_exact_tahawy_component_accrual_ledger.sql` binds exact TAHAWY amounts to allocation/order/currency/rule. These are TAHAWY-domain strings, not minor-unit display amounts; they must not be passed to a live-currency formatter.
+- Minor-unit Budget Surplus and transaction referral: migrations `0063` and `0064` persist allocation/order linkage and currency guards, but no direct precision. A read model must validate the exact allocation→order parent chain.
+- Referral Tree and Association source entitlements: `0183_tahawy_source_currency_precision_snapshot.sql` adds immutable nullable source precision. Non-NULL valid values are direct source-time precision evidence; historical NULL stays unknown. Release identity remains absent.
+- Referral Tree path contributions: `0148_referral_tree_path_contributions.sql` guards exact reward/allocation/order/settlement ancestry and stores currency, but no direct precision; resolve only through the immutable order parent.
+
+**FIN status remains source-reviewed, not consumer-approved.** No required contracts were assigned and the consumer map remains unchanged. Read-model implementation still awaits owner approval of the shared monetary contract.
