@@ -1473,6 +1473,8 @@ describe("PDSE generated work-package execution plan", () => {
       `${baseManifest.change_id}-DSN`,
       `${baseManifest.change_id}-UX`,
     ]));
+    expect(uiPackage.execution_status).toBe("blocked_until_contract_freeze");
+    expect(uiPackage.execution_authorized).toBe(false);
     expect(packages.find((item) => item.workstream === "INT").depends_on)
       .toEqual(expect.arrayContaining(packages
         .filter((item) => item.workstream !== "INT")
