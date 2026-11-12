@@ -93,3 +93,15 @@ There is also an isolated SQLite prototype in `tests/partial-ledger-reversal-sql
 Existing migrations `0079_tahawy_source_reversal_requires_compensation.sql` and `0157_association_tahawy_reversal_requires_paired_controls.sql` protect claimed TAHAWY aggregation and paired Association projections. These are source-specific controls; they do not supply a general referral reward refund/chargeback writer. Migration `0179` remains stricter for referral rewards and blocks status-only terminal transitions.
 
 The full-history replay test in `tests/schema.test.ts` now checks the final payout gates across referral tree, transaction referral, commission allocation, and Association reward families, including unique trigger names. Migration correction `4019313` and replay test `1327225` passed CircleCI; expanded payout-family inventory test `917f6c0` is pending at this update.
+
+
+### Full-history verification results — 2026-11-12
+
+The replay-safe migration correction and full-history tests are now green:
+- `4019313` — migration 0180 drops/recreates the payout triggers already installed by 0066; CircleCI passed.
+- `1327225` — full sorted migration replay confirms the final vertical payout trigger definitions and unique trigger names; CircleCI passed.
+- `917f6c0` — full-history payout gate inventory across vertical, horizontal, commission allocation, and Association reward families; CircleCI passed.
+- `0013c97` — separate full-history inventory confirms all six referral reward compensation guards are present exactly once; CircleCI passed.
+- `46f2195` and `59ed7f5` — compensation and historical payout-gap documentation corrections; CircleCI passed.
+
+The initial combined 18-trigger inventory test in commit `d8121fb` failed. It was split into two focused full-history tests in `0013c97`, which passed. The failed test is not counted as verification evidence.
