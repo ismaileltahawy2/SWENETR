@@ -1404,3 +1404,14 @@ Source review found a vacuous-parity edge case: an empty parity scope and an emp
 - Canonical identifier guard: implementation `2084a38a4f99c7860df743c550546d2c5e2877a2` and regression test `773646c895720c8bb1a329735196d4f7eeacd9d8`; both exact commits report CircleCI verify success. The test commit had an earlier transient failure/pending observation before the latest status poll reported success.
 - These are evaluator input-validation safeguards only. The checked-in 15-consumer registry remains `inventory_pending` with all entries `unreviewed`; no contract mappings were created and implementation authorization remains false.
 - The legacy global contract gate remains authoritative. No merge, migration, deployment, or production write was performed.
+
+
+
+### Manifest RFC 3339 boundary regression coverage — 2026-11-12
+
+Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's timestamp behavior at RFC 3339 offset boundaries: accepts +23:59 and -23:59, accepts lowercase `t/z` UTC designators for both `created_at` and `approval.approved_at`, and rejects ±24:00 and ±23:60. Existing leap-day, invalid-calendar-date, invalid-clock, and ordinary offset assertions remain.
+
+- Regression-test commit: 087c2d8af2e33e3b4c6935cbe044cc1cd62da78e — CircleCI `verify` success.
+- This was a test-coverage expansion; no manifest policy, schema, gate behavior, or authorization rule changed.
+- Full local Bun suite remains unrun. CI status is the available automated evidence for this commit.
+- The consumer registry remains inventory_pending with all 15 consumers unreviewed; consumer migration remains diagnostic-only and implementation authorization remains false.
