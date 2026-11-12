@@ -281,6 +281,43 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("resolves modern ESM and CommonJS TypeScript declaration extensions", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "esm-types.d.mts"), "export type EsmType = string;");
+    writeFileSync(join(temporaryRoot, "src", "common-types.d.cts"), "export type CommonType = string;");
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
+      'import type { EsmType } from "./esm-types";',
+      'import type { CommonType } from "./common-types";',
+    ].join("\n"));
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+    const consumer = result.files.find((file) => file.path === "src/consumer.ts");
+
+    expect(consumer.module_references.map((reference) => ({
+      specifier: reference.specifier,
+      kind: reference.kind,
+      resolution: reference.resolution,
+      target_path: reference.target_path,
+    }))).toEqual([
+      {
+        specifier: "./esm-types",
+        kind: "import_type",
+        resolution: "resolved",
+        target_path: "src/esm-types.d.mts",
+      },
+      {
+        specifier: "./common-types",
+        kind: "import_type",
+        resolution: "resolved",
+        target_path: "src/common-types.d.cts",
+      },
+    ]);
+  });
+
   test("resolves only path aliases explicitly declared by tsconfig", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
