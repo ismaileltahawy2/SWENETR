@@ -1342,3 +1342,8 @@ The daily-report documentation commit `24eeb7e93dae9ee0880e34f498ad7b837fd10b76`
 - **Commits:** implementation cf1d759c72647e217e67e11ef5d26d338765912e; tests 3670d143e47bbf87324915c19fcef0c1f7f956a1.
 - **Verification:** CircleCI status for these two new commits has not yet been checked; no local Bun execution was performed. Do not mark the regression verified until exact-head CI completes.
 - **Scope:** no change to approval semantics, sensitive-action gates, execution authorization, financial behavior, or production data. The analyzer remains read-only.
+
+
+### CI status correction — 2026-11-12 (timestamp-parity documentation)
+
+The documentation-only blueprint commit 558d64e12ab7318b4bf402653b50f37a72f58160 returned CircleCI failure. Its diff contains only the ten-line timestamp-parity note; the CircleCI job details were not accessible in this session, so the failure cause is unclassified. The separate daily-report documentation commit ac8d66652671fbd6444143dd09f438a32bf45119 subsequently returned CircleCI success. The runtime and test commits cf1d759c72647e217e67e11ef5d26d338765912e and 3670d143e47bbf87324915c19fcef0c1f7f956a1 each returned CircleCI success. Do not treat the failed documentation check as a code-test failure, and do not infer an overall branch-green state from the individual successful commits.
