@@ -1335,7 +1335,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     let source: Source | null;
     if (data.sourceEntitlementType === "referral_tree_reward") {
       source = await db.prepare(
-        "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.source_minor_digits,r.status,CAST(r.amount_minor AS TEXT) AS amount_minor,o.status AS order_status FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
       ).bind(data.sourceEntitlementId).first<Source>();
     } else {
       source = await db.prepare(
