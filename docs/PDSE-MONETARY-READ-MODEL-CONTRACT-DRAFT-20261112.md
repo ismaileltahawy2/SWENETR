@@ -357,3 +357,11 @@ This establishes a complete missing-data chain: source entitlement -> aggregatio
 **Required coordinated acceptance scope (not yet approved):** immutable currency-definition release registry; release identity captured on eligible source entitlements; aggregation-book claim/reversal column and exact-match trigger; writer/readback/replay comparisons; account read projection; helper fixtures and cross-release reversal tests; additive migration compatibility and historical NULL treatment. Existing historical rows must remain unknown unless a separately reviewed evidence bridge proves their original release.
 
 **Safety boundary:** no schema or runtime change made. The release ID must not be inferred from currency code, precision, current ISO metadata or current date. The test-only IDs added to the pure helper unit fixtures are synthetic unit-test contexts only; they are not production identifiers or historical evidence.
+
+## 23. Explicit fail-closed boundary for legacy TAHAWY aggregation reads — 2026-11-12
+
+The account read model previously selected only `entry_kind`, `route_choice`, `amount_tahawy`, `source_currency`, and `source_minor_digits`, then passed those rows to a helper whose input contract also requires a trusted `source_currency_definition_release_id`. Migration 0072 has no such column. The TypeScript row declaration therefore overstated the available database evidence, while the helper correctly rejected non-empty rows at runtime.
+
+The reader now makes the existing fail-closed behavior explicit: any non-empty legacy aggregation book returns the existing ledger-verification error before calling the release-aware summarizer. An empty book is passed as an empty array and remains a valid empty result. No release identity is cast, inferred, or synthesized.
+
+This is a narrow read-path safety correction, not a release-registry implementation. It does not make non-empty TAHAWY aggregation readable and does not change claims, reversals, balances, payouts, or settlement. A coordinated additive registry/source/book migration remains blocked on the shared currency-release governance decision.
