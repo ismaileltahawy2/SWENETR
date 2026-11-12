@@ -326,3 +326,14 @@ Added two additional SQLite regressions around the order stock state machine:
 - Test commit: `716807f1e412aac2a885a51ae0cdef5545f8c7d8`.
 - These tests exercise the conditional SQL/state-transition behavior deterministically in SQLite; they are not a simultaneous D1 worker test. CI was pending at documentation time.
 - No production database or financial records were changed.
+
+
+## Production-shaped cancellation batch replay semantics — 2026-11-12
+
+Refined the cancellation regression to execute the same four-statement transaction shape as `updateOrderStatus`: guarded order transition, stock restoration gated by the preceding `changes()=1`, cancellation event gated by the stock update, and a NOT NULL sentinel when the expected event is absent.
+
+The test now establishes the precise replay contract: the first cancellation commits and restores stock exactly once; a duplicate cancellation is rejected by the sentinel and rolls back without a second stock restoration or duplicate cancellation event. This is not a successful idempotent replay response; the API currently reports the duplicate transition as a failed cancellation attempt. The inventory/restock epoch ledger remains unchanged.
+
+- Test commit: `18c4aaaf098a0aa4715d86e8e3571e1106bb4527`.
+- SQLite migration-backed regression; not proof of simultaneous Cloudflare D1 execution.
+- No production database or financial records were changed.
