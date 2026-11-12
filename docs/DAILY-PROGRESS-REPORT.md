@@ -1073,3 +1073,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Resolved edges record repository-relative target paths; unresolved edges remain explicit with null targets.
 - Resolution is constrained to repository paths and excludes symlink targets. Aliases, package exports, bundler-specific rules, and runtime reachability remain outside scope.
 - Added fixtures covering resolved imports, re-exports, type-only imports, and an unresolved reference. No consumer assignment or implementation authorization is inferred.
+
+
+### Full inventory CLI execution regression — 2026-11-12
+
+- Added a CI test that invokes the real repository inventory CLI, parses its JSON output, and checks the non-authorizing boundary and complete per-file evidence arrays.
+- The test also requires at least one resolved relative module edge in the repository scan, proving that the full CLI path is exercised rather than only the collector helper.
+- Output is captured in test memory and is not committed or uploaded as an artifact. The scan remains read-only.
+- The CLI regression is awaiting CI; local Bun execution is not claimed.
