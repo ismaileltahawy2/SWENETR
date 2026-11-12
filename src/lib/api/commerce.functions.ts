@@ -470,7 +470,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,
       ${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event
       FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created'
-      WHERE o.id=? AND o.merchant_id=?`).bind(creationEventId,orderId,product.owner_id).first<typeof created>();
+      WHERE o.id=? AND o.merchant_id=?`).bind(creationEventId,orderId,product.owner_id).first<NonNullable<typeof created>>();
   } catch {
     // If reconciliation itself is unavailable, the commit outcome is unknown.
     // Do not encourage an immediate retry that could create a duplicate order.
