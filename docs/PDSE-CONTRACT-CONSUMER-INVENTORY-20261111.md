@@ -174,3 +174,7 @@ The tsconfig-alias regression fixture now verifies that an alias resolving throu
 ### Workspace package coverage — 2026-11-12
 
 The default scan roots now include `packages`, matching the repository's declared Bun/npm workspace glob `packages/*`. This ensures local workspace package source is included in identifier and static module-reference evidence. The root remains optional and is safely skipped if absent.
+
+### Module-edge kind classification — schema 1.1.0
+
+The inventory schema and emitted payload are now versioned at `1.1.0`. Every module-reference record carries a `kind`: `import`, `import_type`, `export`, `export_type`, or `import_type_query`. This distinguishes runtime import candidates from type-only and re-export edges without treating any edge as an approved contract dependency.
