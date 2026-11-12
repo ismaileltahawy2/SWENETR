@@ -160,3 +160,12 @@ The initial branch/PR metadata inventory and evidence-linked domain dependency m
 - docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md
 
 This coordination work is additive. It does not reorder Phase 0/P0-A currency provenance, alter the financial backlog, or authorize any financial writer, migration, payout, reserve release, merge, or deployment. All 53 open PRs were found to be Draft/unmerged at the snapshot. Major stacks are documented; full SHA/patch reconciliation remains open.
+
+
+## 2026-11-12 — Owner-directed architecture review before test expansion
+
+The owner directed that architecture review and dependency priority must precede further test expansion. The review is recorded in `docs/ARCHITECTURE-REVIEW-PRIORITY-RESET-20261112.md` against exact HEAD `fb4ed156dede87ac85b367034b82b1461e0885af` on `docs/parallel-development-engine-20261110`; CircleCI `ci/circleci: verify` was success at review time.
+
+Immediate order is: (1) reconcile stale branch/commit pointers in active governance records; (2) prepare the PDSE package-to-functional-contract consumer model for owner review before changing analyzer semantics; (3) continue the evidence-backed monetary source/writer/ledger/read-model/API/export/UI/test matrix; (4) reconcile/freeze evidence-backed UI surfaces and journeys; (5) complete security, migration-chain and disposable Worker/D1 acceptance inventory; (6) resume the already-defined TAHAWY race matrix only after P0 architecture prerequisites are closed.
+
+The PDSE remains advisory: no executor, task dispatch, autonomous writes, or UI code generation is authorized. The UI surface contract remains draft. The currency-definition release provenance and exhaustive consumer matrix remain open. Further TAHAWY race-test expansion is deferred, not cancelled. No policy, financial writer, migration, payout, production data, branch protection, merge or deployment is authorized by this review.
