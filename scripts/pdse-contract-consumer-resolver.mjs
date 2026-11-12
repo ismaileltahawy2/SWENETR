@@ -308,9 +308,13 @@ export function evaluateConsumerGateMigration({
     .filter((item) => item.status === "blocked_prerequisites")
     .map((item) => item.consumer_id)
     .sort();
+  // Compare only the legacy blockers inside the explicitly selected parity scope.
+  // Blockers outside that scope remain visible in the full legacy list, but cannot
+  // create a false mismatch for a comparison that did not select those consumers.
   const legacyBlocked = [...legacyBlockedWorkstreams].sort();
-  const missingFromConsumer = legacyBlocked.filter((id) => !consumerBlocked.includes(id));
-  const extraInConsumer = consumerBlocked.filter((id) => !legacyBlocked.includes(id));
+  const legacyBlockedInParityScope = legacyBlocked.filter((id) => parityConsumerIds.includes(id));
+  const missingFromConsumer = legacyBlockedInParityScope.filter((id) => !consumerBlocked.includes(id));
+  const extraInConsumer = consumerBlocked.filter((id) => !legacyBlockedInParityScope.includes(id));
   const registryReviewed = registry?.status === "reviewed";
   const reviewComplete = registryReviewed &&
     unreviewedConsumers.length === 0 &&
