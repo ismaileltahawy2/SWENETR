@@ -21,6 +21,24 @@ import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-e
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+
+/** Exact arbitrary-precision reconciliation of the Association TAHAWY component. */
+function hasExactAssociationTahawyConservation(allocationShare: string, serializedAmounts: string): boolean {
+  if (!/^(0|[1-9][0-9]*)$/.test(allocationShare)) return false;
+  try {
+    const amounts: unknown = JSON.parse(serializedAmounts);
+    if (!Array.isArray(amounts)) return false;
+    let total = 0n;
+    for (const amount of amounts) {
+      if (typeof amount !== "string" || !/^[1-9][0-9]*$/.test(amount)) return false;
+      total += BigInt(amount);
+    }
+    return total === BigInt(allocationShare);
+  } catch {
+    return false;
+  }
+}
+
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 type StockoutReferralReadback = {
@@ -886,8 +904,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             ON a.order_id=o.id AND a.id=?
           WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
           .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-          .first<{complete:number;allocation_id:string;referral_share_minor:number}>(),
-        (committed) => committed.complete === 1,
+          ,(SELECT json_group_array(amount_tahawy) FROM (
+             SELECT amount_tahawy FROM association_reward_tahawy WHERE allocation_id=a.id
+             UNION ALL
+             SELECT amount_tahawy FROM budget_surplus_tahawy_entries
+              WHERE allocation_id=a.id AND component_key='association'
+           )) AS association_tahawy_amounts,
+           CAST(a.association_share_tahawy AS TEXT) AS association_share_tahawy
+          FROM orders o JOIN commission_allocations a
+            ON a.order_id=o.id AND a.id=?
+          WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
+          .bind(commissionEventId,user.id,allocationId,order.id,user.id)
+          .first<{complete:number;allocation_id:string;referral_share_minor:number;association_share_tahawy:string;association_tahawy_amounts:string}>(),
+        (committed) => committed.complete === 1
+          && hasExactAssociationTahawyConservation(committed.association_share_tahawy, committed.association_tahawy_amounts),
         (committed) => committed.referral_share_minor > 0,
         (committed) => settleHeldReferralReserve(db,user,committed.allocation_id),
       );
