@@ -22,6 +22,20 @@ WHERE currency='EGP' AND currency_minor_digits IS NULL;
 
 -- Keep compatibility for existing EGP-only SQL fixtures and legacy insert
 -- callers. This is not a generic fallback: no other currency is assigned digits.
+CREATE TRIGGER IF NOT EXISTS trg_product_currency_precision_supported_on_insert
+BEFORE INSERT ON products
+WHEN (
+  NEW.currency='EGP'
+  AND NEW.currency_minor_digits IS NOT NULL
+  AND NEW.currency_minor_digits<>2
+) OR (
+  NEW.currency<>'EGP'
+  AND NEW.currency_minor_digits IS NOT NULL
+)
+BEGIN
+  SELECT RAISE(ABORT, 'new product precision must match the current reviewed EGP-only creation path');
+END;
+
 CREATE TRIGGER IF NOT EXISTS trg_product_egp_precision_snapshot_on_insert
 AFTER INSERT ON products
 WHEN NEW.currency='EGP' AND NEW.currency_minor_digits IS NULL
