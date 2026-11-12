@@ -166,3 +166,7 @@ Configured roots that do not exist are skipped, preserving the scanner's prior o
 ### tsconfig path-alias evidence — 2026-11-12
 
 The resolver now reads the repository's `tsconfig.json` with the TypeScript compiler API and resolves relative literal imports plus specifiers matching declared `compilerOptions.paths`. Alias resolution is constrained to the canonical repository root and rejects symlink-traversing targets. This covers the checked-in `@/*` and `@higgsfield-ai/icons/*` mappings. Bare package imports, Vite-only aliases not mirrored in `paths`, and package/runtime resolution are not inferred.
+
+### Alias and serialized-path safety regression — 2026-11-12
+
+The tsconfig-alias regression fixture now verifies that an alias resolving through a symlink directory remains unresolved. The JSON Schema also constrains module targets, reachable identifier source paths, and every module-chain entry to repository-relative paths without parent-directory traversal.
