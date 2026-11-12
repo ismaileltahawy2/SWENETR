@@ -442,12 +442,12 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     db.prepare(`INSERT INTO order_events (id,order_id,event_type,note)
       SELECT ?,NULL,'route_snapshot_guard',''
       WHERE ? IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM stockout_route_order_snapshots s
-        WHERE s.id=? AND s.order_id=?
-          AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops h
-               WHERE h.snapshot_id=s.id AND h.order_id=s.order_id
-                 AND h.chain_id=s.chain_id)=s.hop_count
-      )`).bind(uuid(),routeSnapshotId,routeSnapshotId,orderId)
+        SELECT 1 FROM orders o
+        WHERE o.id=? AND o.idempotency_key=?
+          AND EXISTS (SELECT 1 FROM stockout_route_order_snapshots s
+                      WHERE s.id=? AND s.order_id=o.id)
+          AND ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL}
+      )`).bind(uuid(),routeSnapshotId,orderId,data.idempotencyKey,routeSnapshotId)
     ]);
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
