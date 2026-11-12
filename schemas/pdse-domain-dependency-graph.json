@@ -1,0 +1,303 @@
+{
+  "graph_id": "SWENETR-PDSE-DOMAIN-DEPENDENCY-GRAPH",
+  "version": "1.0.0",
+  "status": "evidence_linked_initial",
+  "source_document": "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md",
+  "policy": {
+    "execution_authorized": false,
+    "writes_authorized": false,
+    "release_authorized": false,
+    "note": "Planning dependencies only; this graph does not authorize implementation, financial actions, database writes, merge, deployment or publication."
+  },
+  "layers": [
+    {
+      "id": "L0",
+      "domain": "owner_policy",
+      "label": "Owner decisions and versioned policy"
+    },
+    {
+      "id": "L1",
+      "domain": "identity_authorization",
+      "label": "Identity, session, role and scoped authorization"
+    },
+    {
+      "id": "L2",
+      "domain": "commerce_core",
+      "label": "Product identity, price, stock and immutable order"
+    },
+    {
+      "id": "L3",
+      "domain": "currency_provenance",
+      "label": "Currency precision and immutable source provenance"
+    },
+    {
+      "id": "L4",
+      "domain": "commission_allocation",
+      "label": "Commission basis and allocation"
+    },
+    {
+      "id": "L5",
+      "domain": "referral_attribution",
+      "label": "Referral ancestry and transaction-route attribution"
+    },
+    {
+      "id": "L6",
+      "domain": "financial_ledger",
+      "label": "Ledger, reserve, compensation and reversal controls"
+    },
+    {
+      "id": "L7",
+      "domain": "tahawy_association",
+      "label": "TAHAWY aggregation and Association"
+    },
+    {
+      "id": "L8",
+      "domain": "fx_gold_reference",
+      "label": "FX and gold reference snapshots"
+    },
+    {
+      "id": "L9",
+      "domain": "read_models_api",
+      "label": "Read models and API contracts"
+    },
+    {
+      "id": "L10",
+      "domain": "design_ui_ux",
+      "label": "Design system, UI and user journeys"
+    },
+    {
+      "id": "L11",
+      "domain": "verification",
+      "label": "Test, security and integration evidence"
+    },
+    {
+      "id": "L12",
+      "domain": "release",
+      "label": "Release and publication gate"
+    }
+  ],
+  "edges": [
+    {
+      "from": "L0",
+      "to": "L1",
+      "kind": "authorization_prerequisite",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers",
+        "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#authority-hierarchy"
+      ]
+    },
+    {
+      "from": "L0",
+      "to": "L2",
+      "kind": "policy_prerequisite",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#product-order-commission-lineage"
+      ]
+    },
+    {
+      "from": "L1",
+      "to": "L2",
+      "kind": "scoped-commerce-access",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"
+      ]
+    },
+    {
+      "from": "L2",
+      "to": "L3",
+      "kind": "monetary-source-provenance",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c",
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#currency-and-fx"
+      ]
+    },
+    {
+      "from": "L3",
+      "to": "L4",
+      "kind": "commission-amount-context",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-d",
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#product-order-commission-lineage"
+      ]
+    },
+    {
+      "from": "L2",
+      "to": "L5",
+      "kind": "order-and-route-attribution",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#registration-referral-and-transaction-referral"
+      ]
+    },
+    {
+      "from": "L4",
+      "to": "L6",
+      "kind": "allocation-to-ledger",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"
+      ]
+    },
+    {
+      "from": "L5",
+      "to": "L6",
+      "kind": "attribution-to-reserve",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#registration-referral-and-transaction-referral"
+      ]
+    },
+    {
+      "from": "L3",
+      "to": "L6",
+      "kind": "ledger-provenance",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-d"
+      ]
+    },
+    {
+      "from": "L6",
+      "to": "L7",
+      "kind": "source-entitlement-aggregation",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-e",
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#association"
+      ]
+    },
+    {
+      "from": "L3",
+      "to": "L8",
+      "kind": "quote-currency-provenance",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-e",
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#currency-and-fx"
+      ]
+    },
+    {
+      "from": "L2",
+      "to": "L9",
+      "kind": "commerce-read-projection",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#api-projection-migration-inventory"
+      ]
+    },
+    {
+      "from": "L3",
+      "to": "L9",
+      "kind": "exact-money-read-contract",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#canonical-dtos"
+      ]
+    },
+    {
+      "from": "L4",
+      "to": "L9",
+      "kind": "commission-read-projection",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"
+      ]
+    },
+    {
+      "from": "L5",
+      "to": "L9",
+      "kind": "referral-read-projection",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#registration-referral-and-transaction-referral"
+      ]
+    },
+    {
+      "from": "L6",
+      "to": "L9",
+      "kind": "ledger-read-projection",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#api-projection-migration-inventory"
+      ]
+    },
+    {
+      "from": "L7",
+      "to": "L9",
+      "kind": "tahawy-association-read-projection",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-f"
+      ]
+    },
+    {
+      "from": "L8",
+      "to": "L9",
+      "kind": "reporting-reference-projection",
+      "confidence": "partial",
+      "evidence_refs": [
+        "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-e"
+      ]
+    },
+    {
+      "from": "L1",
+      "to": "L10",
+      "kind": "role-gated-journeys",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#hard-gates-and-no-go-conditions"
+      ]
+    },
+    {
+      "from": "L9",
+      "to": "L10",
+      "kind": "api-to-ui-contract",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#authority-hierarchy"
+      ]
+    },
+    {
+      "from": "L10",
+      "to": "L11",
+      "kind": "ui-and-journey-verification",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#acceptance-tests-required-before-implementation"
+      ]
+    },
+    {
+      "from": "L9",
+      "to": "L11",
+      "kind": "api-and-read-model-verification",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md#required-test-matrix-before-route-migration"
+      ]
+    },
+    {
+      "from": "L1",
+      "to": "L11",
+      "kind": "security-verification",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers"
+      ]
+    },
+    {
+      "from": "L11",
+      "to": "L12",
+      "kind": "release-evidence-gate",
+      "confidence": "confirmed",
+      "evidence_refs": [
+        "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#parallelization-matrix",
+        "docs/SWENETR-MASTER-PLAN.md#zero-cash-roadmap-and-release-gates"
+      ]
+    }
+  ]
+}
