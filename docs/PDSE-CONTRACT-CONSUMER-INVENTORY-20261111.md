@@ -228,3 +228,7 @@ The top-level output now reports `reachable_identifier_candidates_found` and `fi
 ### TypeScript config symlink guard — 2026-11-12
 
 The inventory refuses a symlinked root `tsconfig.json` before reading compiler options. This prevents config discovery from following a repository entry to an external file. A regression test verifies the rejection; ordinary in-repository config parsing and the no-config workspace fallback remain unchanged.
+
+### Module-resolution outcome summary — inventory 1.8.0
+
+A deterministic six-outcome `module_reference_resolution_summary` now reports counts for resolved, relative-unresolved, path-alias-unresolved, runtime-alias-unresolved, external-package-unresolved, and built-in module references. All six outcomes are present, including zero-count entries, and their counters reconcile to `module_references_found`.
