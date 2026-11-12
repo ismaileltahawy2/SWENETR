@@ -1629,6 +1629,10 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const tampered = structuredClone(ledger);
     tampered.events[0].payload.evidence_ref = "commit:tampered";
     expect(verifyPdseSynchronizationLedger(tampered)).toContain("event 1 hash does not match its payload");
+    const alteredSnapshot = structuredClone(ledger);
+    alteredSnapshot.packages[alteredSnapshot.packages.length - 1].state = "accepted";
+    expect(verifyPdseSynchronizationLedger(alteredSnapshot, plan))
+      .toContain("ledger package snapshot does not match replayed acceptance events");
     expect(ledger.packages.find((item) => item.package_id === root.package_id).state).toBe("accepted");
     expect(ledger.packages.find((item) => item.package_id === dependent.package_id).state).toBe("accepted");
     expect(ledger.packages.every((item) => item.dispatch_allowed === false)).toBe(true);
