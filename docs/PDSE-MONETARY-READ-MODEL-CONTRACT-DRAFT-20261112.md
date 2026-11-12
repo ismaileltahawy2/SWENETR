@@ -482,3 +482,30 @@ Current test-source inspection distinguishes covered invariants from missing rel
 8. Migration validation: empty and populated SQLite/D1 databases, historical EGP/2 precision without release provenance, historical non-EGP NULL precision, immutability, reversals, concurrency and rollback are tested independently; hosted D1 evidence remains a separate gate.
 
 **Disposition:** test-source inventory and acceptance criteria only. No test command was run; this section does not claim passing tests or authorize registry/schema/runtime changes.
+
+
+## Owner-approved provenance and aggregation clarification — 2026-11-12
+
+The owner approved this document's shared monetary semantics as the architecture/contract baseline on 2026-11-12. This addendum resolves the representation details needed to avoid interpreting a partial tuple as fully verified.
+
+### Canonical API provenance states
+
+- `verified`: the complete tuple is present and validated: non-empty currency, valid persisted `minorDigits`, and non-empty immutable `definitionReleaseId`.
+- `legacy_unknown`: historical/source provenance is incomplete because precision or release identity cannot be proven. Preserve any independently proven partial fields (for example, a known stored `minorDigits`) and the currency label, but include a reason such as `legacy_missing_precision`, `legacy_missing_release`, or `invalid_source_context`. Do not invent missing fields or describe the tuple as verified.
+- `invalid`: malformed or contradictory source context encountered during validation. Fail closed; do not reinterpret it as legacy data or silently repair it.
+
+The canonical persisted/API legacy state is `legacy_unknown`, not `legacy_unverified`. The earlier illustrative `known` state with a nullable release ID is superseded: a record missing release identity is not fully verified. This is a semantic clarification, not a deployed enum or DTO.
+
+### Aggregation boundary
+
+1. Verified minor-unit amounts may aggregate only when the complete tuple `(currency, minorDigits, definitionReleaseId)` and the applicable ledger bucket/component are identical.
+2. `legacy_unknown` records must never join a verified total. Unknown rows may be shown with exact raw amount and available partial context.
+3. Do not sum multiple unknown rows into one monetary total unless an independently validated immutable parent/source relationship proves that their complete monetary contexts are homogeneous. Without that proof, preserve them as separate rows and expose a non-monetary count/status summary only.
+4. `invalid` rows are excluded from arithmetic and surfaced as a deterministic integrity error/status.
+5. TAHAWY remains a separate exact string/BigInt domain; it is not a minor-unit grouping bucket.
+
+### Consequence for API and UI design
+
+The future DTO must represent provenance state and reason explicitly, with a nullable release ID only when the state is `legacy_unknown`; a `verified` DTO must require a non-null release ID. A partial precision snapshot may be retained for audit/display context, but it cannot authorize precision-dependent arithmetic, claim, conversion or settlement.
+
+This clarification is part of the approved semantic baseline. It does not authorize implementation. The detailed DTO schema, exact aggregate SQL strategy and formatter algorithm must be prepared and reviewed before a separate implementation authorization is requested.
