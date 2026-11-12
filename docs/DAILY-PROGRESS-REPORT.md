@@ -1013,3 +1013,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Architecture remains unmapped pending a source-backed owner decision; UI/UX mapping-gap review tasks remain the explicit fallback. The 15 consumer entries remain unreviewed, and consumer-scoped gate migration remains diagnostic-only.
 - No local Bun execution, finance mutation, production DB access, migration, payout, merge, or deployment occurred.
 - **Next:** build a read-only source-evidence inventory for the 15 consumer workstreams, recording only exact repository paths and contract identifiers found in source; do not promote any consumer to reviewed without explicit owner review.
+
+
+### PDSE source evidence inventory — 2026-11-12
+
+- Added `scripts/pdse-source-evidence-inventory.mjs` and command `bun run pdse:inventory`. The command emits deterministic read-only JSON to stdout; it does not write repository files.
+- Discovery captures exact `contract_id`, `contractId`, `registry_id`, and qualifying schema `$id` values with source-relative path, line/column, byte count, and SHA-256.
+- Scan is bounded to known source/documentation roots; it skips symlinks, dependency/build/cache directories, and files over 1 MB, and rejects roots outside the repository.
+- Added tests for identifier extraction, line/column evidence, deterministic ordering, ignored paths, root containment, and source immutability.
+- CircleCI `ci/circleci: verify` passed for the scanner, test, regex correction, package command registration, documentation, and coordinate implementation commits. The latest assertion update and final report refresh are awaiting their own CI result at this entry's creation.
+- The inventory is evidence discovery only: no automatic consumer-to-contract assignment, approval, requirement promotion, or gate migration. All 15 consumers remain unreviewed; implementation authorization remains false.
+- No finance mutation, production database access, migration, payout, merge, or deployment was performed.
