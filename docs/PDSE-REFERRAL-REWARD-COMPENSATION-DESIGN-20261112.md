@@ -76,3 +76,5 @@ Regression coverage:
 Commits: `b1c1e26` migration — CircleCI passed; `a41c1b8` runtime test — CircleCI passed; `4595c57` static guard test — CircleCI pending at this update.
 
 This closes the schema-level status transition gap; it does not establish a payout ledger, payout writer, or prove that any external payout path exists. Those remain unverified and payout remains disabled.
+
+The vertical payout guard runtime fixture was expanded to test INSERT as well as UPDATE for each of the three blocked states (`eligible`, `payable`, and `paid`). The expanded test commit `a2308df` is pending CircleCI at this update.
