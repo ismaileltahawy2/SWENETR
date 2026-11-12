@@ -514,6 +514,21 @@ describe("PDSE read-only source evidence inventory", () => {
     })).toThrow("Scan root escapes repository root");
   });
 
+  test("deduplicates repeated and overlapping scan roots", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "schemas", "nested"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "schemas", "nested", "contract.json"), '{"contract_id":"NESTED-CONTRACT"}');
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["schemas", "schemas/nested", "schemas"],
+    });
+
+    expect(result.scanned_roots).toEqual(["schemas", "schemas/nested"]);
+    expect(result.files.map((file) => file.path)).toEqual(["schemas/nested/contract.json"]);
+    expect(result.identifiers_found).toBe(1);
+  });
+
   test("returns deterministic evidence ordering", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "schemas"), { recursive: true });
