@@ -170,3 +170,10 @@ Exact source trace:
 For non-empty ledger results, the current reader therefore cannot provide a required summarizer field and fails closed. This is a confirmed read availability defect. Do not fix it by relaxing the helper or fabricating release IDs. A durable correction requires approved immutable currency-definition release governance and coordinated schema/source/claim/reversal equality changes. Empty ledgers are not affected in the same way.
 
 **Classification:** static source/schema evidence only; no test executed and no runtime/schema/financial change made.
+
+
+## TAHAWY currency-context test/helper contract mismatch — 2026-11-12
+
+The helper requires a non-empty `source_currency_definition_release_id` before grouping. The focused test file `tests/tahawy-currency-context-reversals.test.ts` omits this field from every fixture, including the nominal success case. Static comparison therefore shows that these tests currently stop at release-identity validation and do not reach their intended reversal-isolation assertions. The test scenarios should be retained but updated only when persisted release identity is approved and supplied by source evidence; arbitrary fixture IDs would mask the unresolved production read path.
+
+**Classification:** static source/test comparison only; tests not executed; no code changed.
