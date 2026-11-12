@@ -1242,3 +1242,11 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Enabled JavaScript module resolution for inventory evidence and preserved symlink paths for safety checks.
 - Deduplicated repeated and overlapping caller-supplied scan roots and added a regression test to prevent duplicate file/hash/evidence records.
 - CircleCI passed the TypeScript resolver refactor `75635fdc6a72f4fa3de8552126c7953e7513008b` and scan-root deduplication implementation `fd47dc5bc8ce08d68ee65c89faaaa3e59c0f654a`. Overlapping-root regression `51a40f4a4d0e1c5aaab00b98557f2e0b7765255f` is awaiting CI.
+
+
+### External and built-in module evidence — schema 1.3.0
+
+- Expanded static module extraction to retain bare external package specifiers and Node built-ins rather than silently dropping them.
+- Added distinct resolution states for unresolved tsconfig aliases, runtime aliases, external packages, and built-in modules; all non-file references retain `target_path: null`.
+- Added separate external and builtin aggregate counters; unresolved count now counts only statuses ending in `_unresolved`, so built-ins are not misreported as unresolved.
+- Bumped payload/schema to `1.3.0`. CircleCI passed extractor `5c28f0ae1aa2080c779b0f44eff428848632d299`, schema `392a852a3f3da703c6d87a2e11ab2965702d2609`, and alias-state correction `7aeeaf047ff55af8435656c8747a299a72c9d03c`. The new external/builtin fixture `7ea749f7db4fb52122719763ad3a04a4a560b664` is awaiting CI.
