@@ -717,4 +717,36 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
       db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-held'").get(),
     ).toEqual({ status: "held" });
   });
+
+
+  test("a compensating book reversal is visible to the claim replay retirement predicate", () => {
+    insertClaim({
+      id: "claim-replay-retired",
+      sourceId: "referral-held",
+    });
+    db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id,account_user_id,entry_kind,route_choice,source_entitlement_type,
+        source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,
+        source_minor_digits,choice_confirmed_at,choice_policy_version,
+        idempotency_key,compensates_entry_id
+      ) VALUES (
+        'reversal-claim-replay-retired','beneficiary-1','reversal','swenetr_threshold',
+        'referral_tree_reward','referral-held','100000','100','EGP',2,
+        '2026-11-06T00:00:00Z','tahawy-aggregation-choice-v1',
+        'reversal-claim-replay-retired-key','claim-replay-retired'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT EXISTS(
+        SELECT 1 FROM tahawy_aggregation_book_entries reversal
+        WHERE reversal.entry_kind='reversal'
+          AND reversal.compensates_entry_id=claim.id
+      ) AS has_reversal
+      FROM tahawy_aggregation_book_entries claim
+      WHERE claim.id='claim-replay-retired' AND claim.entry_kind='claim'
+    `).get()).toEqual({ has_reversal: 1 });
+  });
+
 });
