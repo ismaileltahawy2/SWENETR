@@ -117,6 +117,22 @@ describe("PDSE read-only impact analyzer", () => {
     const changedManifest = buildImpactPlan({ ...manifest, title: "A materially different approved change" });
     expect(changedManifest.evidence_hashes.impact_fingerprint)
       .not.toBe(first.evidence_hashes.impact_fingerprint);
+
+    const changedContractVersion = buildImpactPlan({
+      ...manifest,
+      contracts: [{ contract_id: "ORDER-API", version: "2.0.0", state: "frozen" }],
+    });
+    const originalContractVersion = buildImpactPlan({
+      ...manifest,
+      contracts: [{ contract_id: "ORDER-API", version: "1.0.0", state: "frozen" }],
+    });
+    expect(changedContractVersion.evidence_hashes.manifest_sha256)
+      .not.toBe(originalContractVersion.evidence_hashes.manifest_sha256);
+    expect(changedContractVersion.evidence_hashes.impact_fingerprint)
+      .not.toBe(originalContractVersion.evidence_hashes.impact_fingerprint);
+    expect(changedContractVersion.contract_gate.unresolved_contracts).toEqual([]);
+    expect(changedContractVersion.execution_authorized).toBe(false);
+    expect(changedContractVersion.write_operations).toBe(false);
   });
 
   test("validates all UI surface and journey references in the versioned contract", () => {
