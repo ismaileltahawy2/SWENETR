@@ -1537,6 +1537,30 @@ describe("PDSE generated plan artifact verifier", () => {
 });
 
 
+describe("PDSE plan required-output contract", () => {
+  test("rejects empty, non-string, and duplicate required output declarations", () => {
+    const empty = buildImpactPlan(baseManifest);
+    empty.generated_work_package_batches[0].work_packages[0].required_outputs = [""];
+    expect(verifyPdsePlanArtifact(empty).some((error) =>
+      error.includes("required outputs must contain only non-empty strings")
+    )).toBe(true);
+
+    const nonString = buildImpactPlan(baseManifest);
+    nonString.generated_work_package_batches[0].work_packages[0].required_outputs = [42];
+    expect(verifyPdsePlanArtifact(nonString).some((error) =>
+      error.includes("required outputs must contain only non-empty strings")
+    )).toBe(true);
+
+    const duplicate = buildImpactPlan(baseManifest);
+    const outputs = duplicate.generated_work_package_batches[0].work_packages[0].required_outputs;
+    duplicate.generated_work_package_batches[0].work_packages[0].required_outputs = [outputs[0], outputs[0]];
+    expect(verifyPdsePlanArtifact(duplicate).some((error) =>
+      error.includes("required outputs must be unique")
+    )).toBe(true);
+  });
+});
+
+
 describe("PDSE dependency-aware human review readiness projection", () => {
   test("exposes only root packages for human review and holds downstream packages for acceptance", () => {
     const plan = buildImpactPlan(baseManifest);
