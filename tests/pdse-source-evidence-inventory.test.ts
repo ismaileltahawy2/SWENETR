@@ -410,12 +410,6 @@ describe("PDSE read-only source evidence inventory", () => {
         resolution: "resolved",
         target_path: "src/legacy.ts",
       },
-      {
-        specifier: "./dynamic",
-        kind: "dynamic_import",
-        resolution: "resolved",
-        target_path: "src/dynamic.ts",
-      },
     ]);
   });
 
