@@ -60,6 +60,7 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
   if (ledger.ledger !== "human-acceptance-synchronization") errors.push("ledger type is invalid");
   if (ledger.mode !== "read-only-dry-run") errors.push("ledger mode must be read-only-dry-run");
   if (!Array.isArray(ledger.events)) return [...errors, "ledger events must be an array"];
+  const packageIds = new Set();
   if (!Array.isArray(ledger.packages)) errors.push("ledger packages must be an array");
   else {
     for (const [index, item] of ledger.packages.entries()) {
@@ -69,6 +70,33 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
       }
       if (!hasOnlyKeys(item, PACKAGE_SNAPSHOT_FIELDS)) {
         errors.push(`package snapshot ${index + 1} contains unsupported fields`);
+      }
+      if (typeof item.package_id !== "string" || !item.package_id.trim() || packageIds.has(item.package_id)) {
+        errors.push(`package snapshot ${index + 1} has a missing or duplicate package identity`);
+      } else {
+        packageIds.add(item.package_id);
+      }
+      if (!["awaiting_output", "awaiting_human_decision", "accepted", "rejected"].includes(item.state)) {
+        errors.push(`package snapshot ${index + 1} has an unsupported lifecycle state`);
+      }
+      for (const field of ["submitted_event_id", "decision_event_id", "reviewer"]) {
+        if (item[field] !== null && (typeof item[field] !== "string" || !item[field].trim())) {
+          errors.push(`package snapshot ${index + 1} has an invalid ${field}`);
+        }
+      }
+      if (item.evidence_ref !== null && (!item.evidence_ref || typeof item.evidence_ref !== "object" || Array.isArray(item.evidence_ref))) {
+        errors.push(`package snapshot ${index + 1} has an invalid evidence reference map`);
+      }
+      if (!Array.isArray(item.unresolved_dependencies) ||
+          item.unresolved_dependencies.some((dependency) => typeof dependency !== "string" || !dependency.trim()) ||
+          new Set(item.unresolved_dependencies).size !== item.unresolved_dependencies.length) {
+        errors.push(`package snapshot ${index + 1} has invalid unresolved dependencies`);
+      }
+      if (!["blocked_by_plan_gate", "accepted", "rejected_requires_revision", "waiting_for_dependencies", "awaiting_output", "awaiting_human_decision"].includes(item.synchronization_status)) {
+        errors.push(`package snapshot ${index + 1} has an unsupported synchronization status`);
+      }
+      if (item.implementation_authorized !== false || item.dispatch_allowed !== false) {
+        errors.push(`package snapshot ${index + 1} must preserve non-execution guards`);
       }
     }
   }
@@ -82,6 +110,7 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
       errors.push(`event ${index + 1} contains unsupported ledger fields`);
     }
     if (event.sequence !== index + 1) errors.push(`event ${index + 1} has an invalid sequence`);
+    if (typeof event.package_id !== "string" || !packageIds.has(event.package_id)) errors.push(`event ${index + 1} references an unknown package snapshot`);
     if (event.previous_hash !== previousHash) errors.push(`event ${index + 1} has a broken previous-hash link`);
     const entry = { ...event };
     delete entry.event_hash;
