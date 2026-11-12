@@ -45,3 +45,23 @@ describe("TAHAWY aggregation claim primary readback", () => {
     }
   });
 });
+
+import { readFileSync } from "node:fs";
+
+const commerceSource = readFileSync(
+  new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+  "utf8",
+);
+
+test("the claim endpoint reads back the exact inserted primary-ledger row before returning success", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+
+  expect(endpoint).toContain('withSession("first-primary")');
+  expect(endpoint).toContain("WHERE id=? AND idempotency_key=? LIMIT 1");
+  expect(endpoint).toContain("isExactTahawyAggregationClaimReadback(savedClaim");
+  expect(endpoint).toContain("amount_tahawy: source.amount_tahawy");
+  expect(endpoint).toContain("source_minor_digits: sourceMinorDigits");
+  expect(endpoint).toContain("return { ok: true as const, repeated: false as const, entryId");
+});
