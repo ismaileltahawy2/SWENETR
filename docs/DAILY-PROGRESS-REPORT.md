@@ -1649,3 +1649,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added the no-eligible-recipient case: the complete 10-unit Association pool is recorded in the Association Budget Surplus bucket, with zero reward/reserve balance; a subsequent reserve overrun is rejected.
 - Test commit: `c89b50e64152c95548c7d5d8e520496f83d31275`. CI status must be confirmed separately.
 - This validates the SQLite migration constraints and ledger arithmetic, not the live D1 fulfillment handler or production settlement. No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### TAHAWY Association full-pool no-recipient routing — 2026-11-12
+
+- Found a concrete asymmetry in the fulfillment allocation path: the live-currency Association pool already routes the full amount to its Association Budget Surplus bucket when there are no eligible merchants, but the parallel TAHAWY allocation path only recorded floor-division remainder when eligible rewards existed. With zero eligible merchants, the TAHAWY component had no corresponding recipient or TAHAWY-surplus entry.
+- Updated the fulfillment batch builder to add the entire positive TAHAWY Association component to `budget_surplus_tahawy_entries` with reason `no_eligible_merchants`, guarded by the allocation identity, absence of Association TAHAWY rewards, absence of an existing Association TAHAWY surplus entry, and a stable allocation-scoped idempotency key.
+- Added SQLite migration-history coverage proving the full pool is recorded in the separate TAHAWY surplus ledger and that a further amount above the pool is rejected by the exact-arithmetic database guard.
+- Implementation commit: `76928da3d577c1cc5e1c8144e7ff8097378ea0cf`; test commit: `c2d85fd8816c3ffe1949b37a3d2c972f5ba9d3fe`. CI status to be checked.
+- The test validates ledger constraints and arithmetic, not a live D1 fulfillment batch. No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
