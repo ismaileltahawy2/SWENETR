@@ -1947,7 +1947,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
         (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
          root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
       VALUES ('snapshot-b','order-terminal-b','chain-a','hop-a-b',1,
-              'origin-product','merchant-a','canonical-1','2025','snapshot-b-key')
+              'origin-product','merchant-a','canonical-1','2025','order-route-snapshot:order-terminal-b-key')
     `).run();
 
     db.query(`
@@ -1975,7 +1975,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
         (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
          root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
       VALUES ('snapshot-orphan-route','order-orphan-route','chain-a','hop-a-b',1,
-              'origin-product','merchant-a','canonical-1','2025','snapshot-orphan-route-key')
+              'origin-product','merchant-a','canonical-1','2025','order-route-snapshot:order-orphan-route-key')
     `).run();
     db.query(`
       INSERT INTO stockout_route_order_snapshot_hops
@@ -2000,7 +2000,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
         (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
          root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
       VALUES ('snapshot-incomplete','order-incomplete-snapshot','chain-a','hop-a-b',1,
-              'origin-product','merchant-a','canonical-1','2025','snapshot-incomplete-key')
+              'origin-product','merchant-a','canonical-1','2025','order-route-snapshot:order-incomplete-snapshot-key')
     `).run();
     expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-incomplete-snapshot'`).get())
       .toEqual({ complete: 0 });
@@ -2055,7 +2055,7 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
         (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
          root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
       VALUES ('snapshot-c','order-terminal-c','chain-a','hop-b-c',2,
-              'origin-product','merchant-a','canonical-1','2025','snapshot-c-key')
+              'origin-product','merchant-a','canonical-1','2025','order-route-snapshot:order-terminal-c-key')
     `).run();
     db.query(`
       INSERT INTO stockout_route_order_snapshot_hops
