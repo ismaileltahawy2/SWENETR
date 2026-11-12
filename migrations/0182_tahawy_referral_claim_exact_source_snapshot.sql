@@ -14,6 +14,7 @@ WHEN NEW.entry_kind = 'claim'
      AND source.amount_tahawy = NEW.amount_tahawy
      AND CAST(source.amount_minor AS TEXT) = NEW.source_amount_minor
      AND source.currency = NEW.source_currency
+     AND source.source_minor_digits = NEW.source_minor_digits
  )
 BEGIN
   SELECT RAISE(ABORT, 'Referral Tree TAHAWY aggregation claim must match its exact held source snapshot');
