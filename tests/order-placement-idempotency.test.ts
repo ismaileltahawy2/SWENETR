@@ -198,3 +198,20 @@ test("duplicate creation audit events make replay evidence ambiguous and are rej
     request,
   )).toEqual({ matchesRequest: true, complete: false });
 });
+
+test("initial order success requires the same complete evidence as a later idempotent replay", () => {
+  const committed = {
+    ...completeReplay,
+    has_created_event: 1,
+    has_complete_route_snapshot: 1,
+    has_any_route_snapshot: 1,
+  };
+  expect(assessOrderPlacementReplay(committed, request)).toEqual({
+    matchesRequest: true,
+    complete: true,
+  });
+  expect(assessOrderPlacementReplay(
+    { ...committed, has_complete_route_snapshot: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
