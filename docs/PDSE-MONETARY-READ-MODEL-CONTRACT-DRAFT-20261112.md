@@ -329,3 +329,15 @@ Therefore, for any non-empty ledger result, the current read path cannot satisfy
 **Disposition:** do not weaken the summarizer by making release identity optional and do not synthesize an ID from currency code/precision/current Intl data. The correct remedy depends on the separately approved immutable currency-definition release registry and a coordinated additive source/claim/reversal schema contract. Until that governance decision exists, retain fail-closed behavior and record the account read as unavailable for non-empty entries. Add a regression proving the current missing-context failure and, after registry approval, tests for exact claim/reversal release matching and same-code/same-precision cross-release isolation.
 
 **Verification:** static source/schema trace only; no runtime test was run and no runtime code, migration, claim, ledger row or financial state was changed.
+
+
+## 21. TAHAWY context tests are behind the required release-identity contract — 2026-11-12
+
+A direct comparison of the pure helper and its focused test file found a second concrete consistency defect:
+
+- `summarizeTahawyAggregationByCurrencyContext` requires every entry to carry a non-empty, trimmed `source_currency_definition_release_id`; validation occurs before grouping or net-balance evaluation.
+- `tests/tahawy-currency-context-reversals.test.ts` supplies entries with only `source_currency` and `source_minor_digits`. All three test cases omit the required release ID, including the case intended to produce a successful summary.
+- Consequently, these tests currently exercise the release-identity validation error rather than their stated cross-currency / cross-precision reversal assertions; the nominal success case cannot reach its expected summary. The existing test expectations are therefore stale relative to the helper's current type/runtime contract.
+- The same file's intended assertions remain valuable and should be preserved. Once release identity is backed by an approved persisted source contract, fixtures should use explicit distinct release IDs and add a same-code/same-precision/different-release isolation case. Do not add arbitrary fake IDs merely to make the tests pass while production readers cannot resolve real IDs.
+
+**Disposition:** test-contract mismatch confirmed by static source comparison. No test command was run in this review. Keep this as a P0A-3 acceptance blocker; repair fixtures and add release-isolation coverage only alongside the approved source schema/read-path implementation. This finding does not authorize relaxing the helper or creating synthetic release identities.
