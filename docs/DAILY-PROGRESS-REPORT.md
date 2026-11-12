@@ -1889,3 +1889,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Narrowed migration 0184's legacy order backfill: an EGP order receives precision 2 only when its linked product is also EGP and has the matching product precision snapshot. Historical non-EGP products/orders remain NULL; mismatched EGP order/product lineage also remains NULL.
 - Added populated-migration coverage for a legacy USD product/order pair, proving both remain precision-unknown after migration, alongside the existing fail-closed test for new orders against unknown-currency products.
 - CircleCI `verify` passed on `849f57063353479fdc47a6c92dcfb1e8f7b4a9ab`.
+
+
+### Architecture-first continuation — 2026-11-12
+
+- Rechecked the exact branch head before continuing: `13bc68d064f1194df8fcf06813ff6a893e1836f5` had CircleCI `ci/circleci: verify = success`.
+- Reconciled the PDSE consumer architecture against existing repository artifacts. Confirmed that the 15-workstream consumer registry and its pure advisory resolver already exist, but all registry entries remain `unreviewed`; the registry resolver is not the manifest-v2 package/workstream/domain binding resolver. The existing v2 field map, migration gate, dual-evaluation matrix, resolver architecture and I/O contracts remain the canonical design basis.
+- Marked the simplified package-only proposal created during the initial review as superseded. Added `docs/PDSE-ARCHITECTURE-REVIEW-RECONCILIATION-20261112.md` and aligned the architecture governance queue to prevent duplicate or conflicting consumer models.
+- Performed a current-head static read-model/UI audit. Confirmed: merchant sales KPI remains a cross-currency scalar sum; merchant order display still divides by 100 and fixes two digits despite the persisted order precision field; owner Budget Surplus API aggregates omit precision/release identity and owner UI derives scaling from runtime Intl. Recorded exact source paths and line ranges in `docs/PDSE-CURRENT-HEAD-MONETARY-READ-MODEL-UI-GAP-AUDIT-20261112.md`.
+- These findings establish that numeric product/order snapshots are not yet propagated through read models and UI. The next safe design task is a shared DTO/formatter contract with explicit unknown provenance and exact aggregate semantics; no route-local formatter should be implemented ahead of that contract.
+- Documentation-only changes in this continuation: no runtime source, manifest, schema, test, migration, financial policy, production data, payout, merge or deployment changed. No local Bun/D1 or hosted D1 result is claimed. Exact-head CircleCI for the newest documentation commit is pending at report authoring; recheck before claiming success.
