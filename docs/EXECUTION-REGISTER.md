@@ -99,3 +99,13 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Later read-only DTO slices are separated from owner-ledger details and the unresolved merchant KPI consistent-snapshot design. UI integration is coordinated across storefront, merchant and owner surfaces only after the API contract is proven.
 - This is a proposal only. The owner has not yet authorized runtime implementation; no code or tests were changed/run.
 - Latest packet commit: `17dc8ccbe8360f2533574b8db4cb74fd13954d7a`.
+
+
+## Slice A — owner authorization and implementation — 2026-11-12
+
+- The owner explicitly approved the recommendation to execute Slice A only.
+- Added `src/lib/commerce/money-amount.ts`: presentation-neutral exact minor-unit string validation/scaling, strict verified/legacy_unknown/invalid context validation, and deterministic grouping keys over the complete verified tuple plus bucket. Negative amounts require an explicit domain option. TAHAWY is excluded.
+- Added `tests/money-amount.test.ts`: canonical integer syntax, values beyond JavaScript's safe integer range, explicit signed values, 0–4 precision, invalid precision, complete and partial provenance, invalid/conflicting context, and stable/separated grouping keys.
+- The helper has no production imports. No DB/API/route/UI/CSS/migration/writer/policy/ledger/payout/FX/TAHAWY changes were made.
+- No local tests were run. CI status is to be checked once against the exact resulting branch HEAD; a missing status is not a passing result.
+- Slices B, C and E remain unauthorized pending separate review. Slice D remains blocked on consistent-snapshot design.
