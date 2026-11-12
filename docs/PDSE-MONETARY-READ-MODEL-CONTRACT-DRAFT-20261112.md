@@ -742,3 +742,14 @@ Reviewed `migrations/0184_product_order_currency_precision_snapshot.sql` and the
 - API order placement replay payloads currently return numeric `totalMinor` without precision metadata in some success branches. This is a separate write/replay response contract concern and must not be silently folded into the read-only migration slice; it requires its own idempotency/replay compatibility review before any change.
 
 The read-model design must therefore separate (a) exact textual read projections, (b) immutable source-time precision, (c) absent release provenance, and (d) existing numeric writer/replay contracts. No runtime behavior is authorized by this reconciliation.
+
+## 9. Owner Budget Surplus aggregation and display audit — 2026-11-12
+
+- `getOwnerBudgetSurplusLedger` returns up to 500 detail rows with `amount_minor` typed as a JavaScript number. Its totals query uses SQLite `SUM(amount_minor)`, grouped only by `currency,bucket_key`; neither precision nor currency-definition release provenance participates in the grouping.
+- Existing ledger guards reject fractional and individually unsafe minor-unit entries. This does not prove that the sum of multiple individually safe entries remains within SQLite's signed-integer range or JavaScript's safe-integer range. Aggregate overflow must fail closed; do not assume entry-level constraints make `SUM` safe.
+- Detail rows and totals must use exact textual amount transport and context-aware partitioning. A totals implementation must detect overflow and refuse to emit a rounded/coerced number. Until the currency context is verified, totals must remain partitioned as legacy-unknown by the facts actually available; never merge them with verified groups.
+- The owner UI currently formats `amount_minor` by deriving precision from the current runtime `Intl` registry and dividing a number by `10 ** digits`. This is not a historical precision source and is not acceptable for immutable ledger display.
+- The existing Budget Surplus tests prove rejection of unsafe individual entries, duplicate/immutable entry behavior, allocation caps, and reserve interaction. They do not currently prove aggregate-overflow behavior, multi-precision partitioning, or exact text projection from the owner read endpoint.
+- TAHAWY remains a separate text-integer ledger. Its current exact-string projection is directionally correct; do not route it through live-currency precision formatting or SQLite `SUM`.
+
+No runtime changes were made. Any future owner-ledger read migration requires explicit authorization and dedicated aggregate-overflow/partition tests.
