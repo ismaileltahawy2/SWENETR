@@ -79,3 +79,25 @@ Consolidate the specific owner decisions that block the next operational impleme
 ## Safety boundary
 
 No decision is implied by the existence of this packet. No registry release, currency row, schema, migration, runtime writer, DTO, UI, historical backfill, FX settlement, TAHAWY issuance, cash conversion, payout, reserve release, production D1 write, merge or deployment has been authorized or performed.
+
+## Owner decision record — 2026-11-12 16:28 UTC
+
+**Decision:** The owner explicitly approved all five recommendations D1–D5 as the baseline for the next phase, with the safeguards and separation below.
+
+| Decision | Owner disposition | Scope and boundary |
+|---|---|---|
+| D1 — legacy provenance | **APPROVED** | Use `legacy_unknown` as the single canonical persisted/API state for unprovable historical provenance. Keep the specific missing-evidence reason as separate metadata. |
+| D2 — source artifact evidence | **APPROVED** | Design a separate immutable `currency_source_artifacts` evidence record referenced by a release. Raw bytes remain outside the application repository until retention and rights are cleared. |
+| D3 — release lifecycle | **APPROVED** | Use immutable release facts and append-only review/approval/activation/suspension/reinstatement/supersession/revocation events with attributable evidence. Preserve listing-pinned semantics: supersession alone does not suspend; only explicit effective suspension blocks future orders; historical facts remain unchanged. |
+| D4 — shared monetary read contract | **APPROVED AS THE ARCHITECTURE/CONTRACT BASELINE** | Adopt the exact-string amount, explicit known/unknown provenance, complete-context grouping, no unsafe Number/REAL conversion, TAHAWY separation, and shared API/UI/report formatting rules. This approval freezes the semantic baseline for detailed design; it does not by itself authorize production DTO/API/UI code, migrations, backfills, or financial writes. |
+| D5 — SIX source-use work | **AUTHORIZED TO PROCEED** | Continue legal/use review and attempt fresh byte-preserving official SIX List One capture with retrieval metadata and SHA-256. This is not a finding that reuse rights are cleared and does not authorize bundling, redistribution, seeding, or activation. |
+
+### Explicitly retained gates
+
+1. Legal/use review remains **OPEN** until written evidence resolves the intended internal storage, transformation, display, commercial-use and redistribution scope.
+2. Official-origin byte capture, integrity hash, parser validation and publication-context verification remain **OPEN** until evidenced. A text extraction or third-party mirror is not a substitute.
+3. No currency registry release, currency row, seed, migration, trusted runtime lookup, EGP release, or currency activation is authorized by this decision.
+4. No DTO/API/UI runtime implementation, historical backfill, commission/settlement/payout/wallet/FX behavior change, TAHAWY issuance, cash conversion, production D1 write, merge or deployment is authorized by this decision.
+5. The first release still requires a separate, explicit owner approval after the legal and technical gates are closed. No release is implicitly approved here.
+
+**Next permitted work:** continue P0A in order with documentation/design reconciliation, source-evidence completion, test-matrix preparation, and the authorized SIX evidence/legal-review work. Present any later operational implementation slice for explicit authorization after its dependencies are evidenced.
