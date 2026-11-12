@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "bun:test";
-import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolveContainedEvidencePath, topologicalLayers, validateChangeManifest } from "../scripts/pdse-impact-analyzer.mjs";
+import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolveContainedEvidencePath, topologicalLayers, validateChangeManifest, writeImmutablePlanArtifact } from "../scripts/pdse-impact-analyzer.mjs";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
@@ -1488,5 +1488,25 @@ describe("PDSE generated work-package execution plan", () => {
       domains: [...baseManifest.domains].reverse(),
     });
     expect(first.generated_work_package_batches).toEqual(reordered.generated_work_package_batches);
+  });
+});
+
+
+describe("PDSE immutable planning artifacts", () => {
+  test("persists the generated plan under its change id and refuses overwrite", () => {
+    const root = mkdtempSync(join(tmpdir(), "pdse-plan-artifact-"));
+    const plan = { change_id: "SWN-20261112-PLAN-001", execution_authorized: false, batches: [1, 2] };
+    try {
+      const relativePath = writeImmutablePlanArtifact(root, plan);
+      const absolutePath = join(root, relativePath);
+      const saved = readFileSync(absolutePath, "utf8");
+      expect(JSON.parse(saved)).toEqual(plan);
+      expect(relativePath).toBe("artifacts/pdse/plans/SWN-20261112-PLAN-001.plan.json");
+      expect(() => writeImmutablePlanArtifact(root, { ...plan, batches: [9] }))
+        .toThrow();
+      expect(readFileSync(absolutePath, "utf8")).toBe(saved);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
