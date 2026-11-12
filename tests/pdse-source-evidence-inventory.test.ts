@@ -142,10 +142,13 @@ describe("PDSE read-only source evidence inventory", () => {
     mkdirSync(join(temporaryRoot, "src"), { recursive: true });
     mkdirSync(join(temporaryRoot, "contracts"), { recursive: true });
     mkdirSync(join(temporaryRoot, "src", "features"), { recursive: true });
+    mkdirSync(join(temporaryRoot, "src", "real-feature"), { recursive: true });
     writeFileSync(join(temporaryRoot, "src", "helper.ts"), "export const helper = true;");
     writeFileSync(join(temporaryRoot, "contracts", "order.ts"), "export const contract = true;");
     writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
     writeFileSync(join(temporaryRoot, "src", "features", "index.ts"), "export const feature = true;");
+    writeFileSync(join(temporaryRoot, "src", "real-feature", "target.ts"), "export const target = true;");
+    symlinkSync(join(temporaryRoot, "src", "real-feature"), join(temporaryRoot, "src", "feature-alias"));
     symlinkSync(join(temporaryRoot, "src", "helper.ts"), join(temporaryRoot, "src", "linked.ts"));
     const source = [
       'import { helper } from "./helper";',
@@ -154,6 +157,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { missing } from "./missing";',
       'import { feature } from "./features";',
       'import { linked } from "./linked";',
+      'import { target } from "./feature-alias/target";',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
@@ -172,6 +176,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./missing", resolution: "relative_specifier_unresolved" },
       { specifier: "./features", resolution: "resolved" },
       { specifier: "./linked", resolution: "relative_specifier_unresolved" },
+      { specifier: "./feature-alias/target", resolution: "relative_specifier_unresolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
@@ -180,8 +185,9 @@ describe("PDSE read-only source evidence inventory", () => {
       null,
       "src/features/index.ts",
       null,
+      null,
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(consumerFile.identifiers).toEqual([]);
     expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
