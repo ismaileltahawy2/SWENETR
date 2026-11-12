@@ -186,3 +186,7 @@ AST module parsing is restricted to TypeScript/JavaScript source extensions; Mar
 ### Module-reference classification contract 1.2.0 — 2026-11-12
 
 The inventory payload and schema are now versioned at `1.2.0`. Static module-reference kinds include `import_equals` for TypeScript external-module import assignments. Inline type-only named imports such as `import { type T } from "..."` are classified as `import_type` when all imported specifiers are type-only; mixed value/type imports remain `import`. The parser still excludes executable dynamic imports and bare package specifiers.
+
+### Local workspace package export resolution — 2026-11-12
+
+The resolver now reads direct string targets from each non-symlink `packages/*/package.json` `exports` map and adds package-root, named-subpath, and single-wildcard mappings to the TypeScript resolver. Export targets are constrained to remain inside their package directory. Conditional export objects, non-string export targets, package imports outside the local workspace, and Vite runtime-only resolution remain outside this evidence resolver.
