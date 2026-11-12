@@ -106,3 +106,22 @@ The current gaps are therefore projection/consumption gaps, not absence of the e
 ## Descendant-ledger provenance coverage
 
 The migration review confirms `0183` adds immutable source precision to Association pool rewards, Association TAHAWY rewards and referral-tree rewards. The inspected DDL for `budget_surplus_entries`, `budget_surplus_tahawy_entries` and `transaction_referral_rewards` does not add the same direct source-precision field. Their source tuple must be traced through immutable allocation/order relationships before any read model treats the precision as known. No source-time currency-definition release ID was established in these inspected ledger definitions. Preserve unknown state when the parent chain cannot prove the exact tuple; no schema changes or historical backfill are authorized.
+
+
+## Immutable parent-chain precision trace — 2026-11-12
+
+The descendant-ledger review now has a more precise result than “no direct precision column means unknown”:
+
+- Migration 0008 requires each commission allocation to match an accepted order by order ID, gross amount and currency.
+- Migrations 0034/0035 make allocation identity, order ID, currency and financial facts immutable and prevent deletion.
+- Migrations 0030/0062 protect the allocated order's commercial and currency snapshot.
+- Migration 0184 makes the order's numeric precision snapshot immutable, with only a one-time NULL-to-product-snapshot fill.
+- Budget Surplus entries are allocation-linked, must match allocation currency, and are immutable (0063).
+- Transaction referral rewards carry allocation/order identity, match allocation currency and have immutable financial facts (0064).
+- Commission component accruals and TAHAWY Budget Surplus entries are allocation/order-linked, currency-matched and immutable (0068).
+
+Consequently, a read model may derive numeric precision from the immutable order chain only when allocation-to-order identity is exact, any descendant order ID agrees, every currency value agrees, and order precision is non-NULL and valid. Missing parent rows, mismatches, or NULL precision remain unknown/fail-closed. For descendants that already have a direct source_minor_digits, prefer that direct source snapshot when present and detect any conflict with the parent chain.
+
+Historical EGP orders may provide a recoverable numeric precision because 0184 backfills EGP/2 under the documented historical writer contract. Historical non-EGP rows with NULL order precision remain unknown. No descendant chain establishes an immutable currency-definition release ID, so release provenance remains unresolved.
+
+The full evidence and proposed migrated-DB test matrix are recorded in docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md, section 16. This remains a design refinement only; no runtime code, schema, migration or financial data was changed.
