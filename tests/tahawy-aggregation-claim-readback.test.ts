@@ -65,3 +65,14 @@ test("the claim endpoint reads back the exact inserted primary-ledger row before
   expect(endpoint).toContain("source_minor_digits: sourceMinorDigits");
   expect(endpoint).toContain("return { ok: true as const, repeated: false as const, entryId");
 });
+
+test("idempotent and concurrent retry paths also require exact claim/source evidence", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+
+  expect(endpoint).toContain("const replaySource = data.sourceEntitlementType");
+  expect(endpoint).toContain("isExactTahawyAggregationClaimReadback(existing");
+  expect(endpoint).toContain("isExactTahawyAggregationClaimReadback(retry");
+  expect(endpoint).toContain("source_minor_digits: replayMinorDigits");
+});
