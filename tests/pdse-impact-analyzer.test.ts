@@ -160,7 +160,7 @@ describe("PDSE read-only impact analyzer", () => {
   test("keeps every file-based route classified in the versioned route inventory", () => {
     const routesDirectory = new URL("../src/routes/", import.meta.url);
     const actualRouteFiles = readdirSync(routesDirectory, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && /\\.(?:tsx|ts)$/.test(entry.name))
+      .filter((entry) => entry.isFile() && /\.(?:tsx|ts)$/.test(entry.name))
       .map((entry) => `src/routes/${entry.name}`)
       .sort();
     const inventory = surfaceContract.route_inventory;
