@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(schema.properties.version.const).toBe("1.3.0");
+    expect(schema.properties.version.const).toBe("1.4.0");
     expect(schema.properties.files.items.properties.module_references.items.required)
       .toEqual(["specifier", "kind", "line", "column", "resolution", "target_path"]);
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
@@ -66,7 +66,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(result.version).toBe("1.3.0");
+    expect(result.version).toBe("1.4.0");
     expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
@@ -202,6 +202,7 @@ describe("PDSE read-only source evidence inventory", () => {
   test("records external packages, runtime aliases, and builtin module specifiers", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "local.ts"), "export const local = true;");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
       'import React from "react";',
       'import { useQuery } from "@tanstack/react-query";',
@@ -210,6 +211,9 @@ describe("PDSE read-only source evidence inventory", () => {
       'import Icon from "@/icons/missing";',
       'import Legacy from "~/legacy/missing";',
       'const lazy = import("dynamic-package");',
+      'const local = require("./local");',
+      'const commonjs = require("commonjs-package");',
+      'const builtIn = require("node:path");',
     ].join("\n"));
 
     const result = collectSourceEvidence({
@@ -229,10 +233,13 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "path", resolution: "builtin_module", target_path: null },
       { specifier: "@/icons/missing", resolution: "runtime_alias_unresolved", target_path: null },
       { specifier: "~/legacy/missing", resolution: "runtime_alias_unresolved", target_path: null },
+      { specifier: "./local", resolution: "resolved", target_path: "src/local.ts" },
+      { specifier: "commonjs-package", resolution: "external_package_unresolved", target_path: null },
+      { specifier: "node:path", resolution: "builtin_module", target_path: null },
     ]);
-    expect(result.external_module_references).toBe(2);
-    expect(result.builtin_module_references).toBe(2);
-    expect(result.unresolved_module_references).toBe(4);
+    expect(result.external_module_references).toBe(3);
+    expect(result.builtin_module_references).toBe(3);
+    expect(result.unresolved_module_references).toBe(5);
   });
 
   test("resolves existing relative modules and preserves unresolved references", () => {
