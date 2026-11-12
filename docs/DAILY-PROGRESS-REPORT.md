@@ -1613,3 +1613,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Each scenario attempts both the minor-unit Association reward insert and the TAHAWY Association reward insert, then asserts that neither ledger persists a row. The fixtures retain the otherwise valid fulfilled order, exact canonical product, active membership, and three-sale eligibility context, isolating the listing-state guard.
 - Test commit: `1e2915572a2e126a1af586cba4a0166ff7b57e0f`. CircleCI `verify` was pending at report update time; do not treat this regression as passed until the check completes.
 - This is SQLite migration-history test coverage only. No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
+
+
+### Association fulfillment write-predicate alignment — 2026-11-12
+
+- The Association candidate query already selected only active, non-deleted, positive-stock exact-canonical listings. Migration 0180 also independently rejected out-of-stock rows in both Association ledgers.
+- The deeper fulfillment-handler review found two application-level recheck predicates that had not been updated with the stock condition: the minor-unit insert's second eligibility EXISTS clause and the TAHAWY reward insert's eligibility EXISTS clause. The minor-unit snapshot subquery already included positive stock; the missing second predicate could still cause a zero-row/trigger-rejected write under a stock change, and the TAHAWY predicate relied solely on the database trigger.
+- Added `p.stock>0` to both missing write-boundary predicates so candidate discovery, snapshot evidence, and both ledger insert predicates express the same availability rule. The database trigger remains the independent final guard.
+- Added `tests/association-fulfillment-stock-contract.test.ts` to lock the candidate, minor-unit snapshot/recheck, and TAHAWY recheck predicates together.
+- Implementation commit: `f7372268a9bbfd227b5ef77ca4693cc4a95e58c8`; source-contract test commit: `6e044c90fde9bbc1fe837df910deabaae0c54be6`. CI status must be checked on the latest report commit before this work is called verified.
+- No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
