@@ -672,3 +672,6 @@ A second bypass was closed in migration `0179`: the same `cancelled`/`reversed` 
 
 
 Runtime coverage now also attempts to INSERT already-`reversed` reward rows by selecting the exact facts from existing committed held rewards. Both vertical and horizontal reward families must reject these inserts through migration 0179, proving that the guard covers creation as well as later status mutation. Commits `98ff0c4` (vertical) and `509ac5c` (horizontal) were pending CircleCI when recorded.
+
+
+The reversal guard was extended to freeze any already-`cancelled` or `reversed` reward as a terminal state, preventing a later status-only reset from reopening it. Migration commit `c9fc9b1` and static trigger coverage `09123dd` both passed CircleCI. Runtime insert rejection tests also passed: `98ff0c4` and `509ac5c`.
