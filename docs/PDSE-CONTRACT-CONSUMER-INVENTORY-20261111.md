@@ -178,3 +178,7 @@ The default scan roots now include `packages`, matching the repository's declare
 ### Module-edge kind classification — schema 1.1.0
 
 The inventory schema and emitted payload are now versioned at `1.1.0`. Every module-reference record carries a `kind`: `import`, `import_type`, `export`, `export_type`, or `import_type_query`. This distinguishes runtime import candidates from type-only and re-export edges without treating any edge as an approved contract dependency.
+
+### Module parser input and declaration coverage — 2026-11-12
+
+AST module parsing is restricted to TypeScript/JavaScript source extensions; Markdown, SQL, and JSON text are not parsed as source modules, preventing code examples and prose from creating import edges. Relative resolution now includes `.d.mts` and `.d.cts` declarations and their conventional `index.*` forms.
