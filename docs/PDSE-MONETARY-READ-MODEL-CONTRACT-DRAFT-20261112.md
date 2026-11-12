@@ -313,3 +313,19 @@ The current branch HEAD `0a5f577a31c92a7e36fd9b33c99a1ead2a1dc26e` reported comb
 - Migration 0130 constrains changes to referral reward amount/allocation/order/currency to the preparing settlement's exact reclassification; the destination rows are then protected by their immutable financial-fact guards.
 
 **Conclusion:** for referral reserve reclassifications, the exact immutable chain is child reclassification → immutable settlement header → immutable allocation → immutable order precision snapshot. Precision is derivable when every join, currency equality and order precision check succeeds. Missing parents, mismatched IDs/currency, or NULL/invalid order precision must produce unknown/fail-closed provenance. No release identity is supplied by this chain.
+
+
+## 20. TAHAWY aggregation book: deterministic release-context fail-closed path — 2026-11-12
+
+A focused source-to-schema trace confirms a stronger operational consequence of the missing currency-definition release identity:
+
+- `src/lib/commerce/tahawy-aggregation.ts` defines `TahawyCurrencyContextEntry.source_currency_definition_release_id` as a required, non-empty string and rejects entries without it before grouping.
+- The account aggregation read in `src/lib/api/commerce.functions.ts` selects only `entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits` from `tahawy_aggregation_book_entries`; its declared row shape likewise contains no release identity. The caller passes those rows directly to the strict context summarizer and catches any validation error by returning `ok:false` with the ledger-verification failure message.
+- `migrations/0072_tahawy_aggregation_book.sql` defines the append-only aggregation book with source currency and precision but no currency-definition release ID. Its reversal equality trigger also has no release field to compare.
+- `migrations/0182_tahawy_referral_claim_exact_source_snapshot.sql` checks Referral Tree claim currency and precision against the held source, but cannot compare a release ID because neither side persists one. Association source claim matching must be assessed against its corresponding source guards; it does not repair the aggregation-book schema gap.
+
+Therefore, for any non-empty ledger result, the current read path cannot satisfy the summarizer's required release field from the selected persisted facts and deterministically enters its fail-closed catch. This is a confirmed read-path availability defect, not merely a theoretical grouping collision. Empty ledgers may still return an empty context list.
+
+**Disposition:** do not weaken the summarizer by making release identity optional and do not synthesize an ID from currency code/precision/current Intl data. The correct remedy depends on the separately approved immutable currency-definition release registry and a coordinated additive source/claim/reversal schema contract. Until that governance decision exists, retain fail-closed behavior and record the account read as unavailable for non-empty entries. Add a regression proving the current missing-context failure and, after registry approval, tests for exact claim/reversal release matching and same-code/same-precision cross-release isolation.
+
+**Verification:** static source/schema trace only; no runtime test was run and no runtime code, migration, claim, ledger row or financial state was changed.
