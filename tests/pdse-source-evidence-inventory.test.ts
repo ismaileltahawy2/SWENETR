@@ -361,7 +361,7 @@ describe("PDSE read-only source evidence inventory", () => {
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
       'import { type Shape } from "./types";',
       'import legacy = require("./legacy");',
-      'void import("./dynamic");',
+      'void import("./dynamic", { with: { type: "json" } });',
       'const dynamicName = "./dynamic";',
       'void import(dynamicName);',
     ].join("\n"));
