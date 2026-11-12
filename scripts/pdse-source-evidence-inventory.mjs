@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import ts from "typescript";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -101,18 +102,41 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
 }
 
 function extractModuleReferences(content, sourcePath, repositoryRoot) {
-  const expression = /(?:^|\n)\s*(?:import(?:\s+type)?\s+(?:[^;]*?\s+from\s+)?|export\s+[^;]*?\s+from\s+)(["'])(\.{1,2}\/[^"'\n]+)\1/gm;
+  const extension = sourcePath.slice(sourcePath.lastIndexOf(".")).toLowerCase();
+  const scriptKind = extension === ".tsx" || extension === ".jsx"
+    ? ts.ScriptKind.TSX
+    : extension === ".js" || extension === ".mjs" || extension === ".cjs"
+      ? ts.ScriptKind.JS
+      : ts.ScriptKind.TS;
+  const sourceFile = ts.createSourceFile(sourcePath, content, ts.ScriptTarget.Latest, true, scriptKind);
   const found = [];
-  for (const match of content.matchAll(expression)) {
-    const specifier = match[2];
-    const prefix = content.slice(0, match.index + match[0].indexOf(match[1]));
+
+  function recordModuleSpecifier(moduleSpecifier) {
+    if (!moduleSpecifier || !ts.isStringLiteralLike(moduleSpecifier)) return;
+    const specifier = moduleSpecifier.text;
+    if (!specifier.startsWith("./") && !specifier.startsWith("../")) return;
+    const position = sourceFile.getLineAndCharacterOfPosition(moduleSpecifier.getStart(sourceFile));
     found.push({
       specifier,
-      line: prefix.split("\n").length,
-      column: prefix.length - prefix.lastIndexOf("\n"),
+      line: position.line + 1,
+      column: position.character + 1,
       ...resolveRelativeModule(specifier, sourcePath, repositoryRoot),
     });
   }
+
+  function visit(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      recordModuleSpecifier(node.moduleSpecifier);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      recordModuleSpecifier(node.argument.literal);
+    }
+    ts.forEachChild(node, visit);
+  }
+
+  visit(sourceFile);
+  found.sort((a, b) =>
+    a.line - b.line || a.column - b.column || a.specifier.localeCompare(b.specifier)
+  );
   return found;
 }
 
