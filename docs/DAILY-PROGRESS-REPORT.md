@@ -1104,3 +1104,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Canonical-path containment checks now reject targets outside the repository and imports traversing symlink ancestors.
 - Regression fixtures cover extensionless `.mts`, `.jsx`, and `.d.ts` resolution, missing modules, direct symlinks, and symlink-directory traversal.
 - Resolver remains bounded and regex-based; aliases, package exports/main, bundler rules, and runtime-computed imports are not resolved. This is source evidence, not an authoritative dependency graph.
+
+
+### Transitive identifier reachability evidence — 2026-11-12
+
+- Added deterministic breadth-first traversal over resolved relative module references.
+- Each inventoried file now reports reachable exact identifier candidates with the identifier-bearing file and the source-module chain.
+- Cycle protection and sorted traversal keep output stable; unresolved and unsafe edges are excluded from reachability.
+- This remains static candidate evidence only. It does not authorize consumer-to-contract mappings or implementation.
