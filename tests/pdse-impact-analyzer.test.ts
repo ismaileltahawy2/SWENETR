@@ -1538,6 +1538,30 @@ describe("PDSE generated plan artifact verifier", () => {
 
 
 describe("PDSE plan required-output contract", () => {
+  test("rejects malformed batches, package entries, and dependency lists", () => {
+    const malformedBatch = buildImpactPlan(baseManifest);
+    malformedBatch.generated_work_package_batches[0].work_packages = null;
+    expect(verifyPdsePlanArtifact(malformedBatch)).toContain("batch 1 work_packages must be an array");
+
+    const malformedPackage = buildImpactPlan(baseManifest);
+    malformedPackage.generated_work_package_batches[0].work_packages[0] = null;
+    expect(verifyPdsePlanArtifact(malformedPackage)).toContain("batch 1 contains a non-object work package");
+
+    const malformedDependencies = buildImpactPlan(baseManifest);
+    malformedDependencies.generated_work_package_batches[0].work_packages[0].depends_on = "not-an-array";
+    expect(verifyPdsePlanArtifact(malformedDependencies).some((error) =>
+      error.includes("dependencies must be an array")
+    )).toBe(true);
+
+    const duplicateDependencies = buildImpactPlan(baseManifest);
+    const item = duplicateDependencies.generated_work_package_batches.flatMap((batch) => batch.work_packages)
+      .find((workPackage) => workPackage.depends_on.length > 0);
+    item.depends_on = [item.depends_on[0], item.depends_on[0]];
+    expect(verifyPdsePlanArtifact(duplicateDependencies).some((error) =>
+      error.includes("dependencies must be unique non-empty identifiers")
+    )).toBe(true);
+  });
+
   test("rejects empty, non-string, and duplicate acceptance criteria", () => {
     const empty = buildImpactPlan(baseManifest);
     empty.generated_work_package_batches[0].work_packages[0].acceptance = [" "];
