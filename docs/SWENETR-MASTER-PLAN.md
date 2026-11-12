@@ -840,3 +840,7 @@ The CLI integration test now proves resolution of the repository's real `@higgsf
 ### Evidence resolver and scan-root determinism
 
 Module specifier candidates now use the TypeScript compiler resolver rather than a hand-maintained extension/index list, while retaining explicit repository containment and symlink rejection. Scan roots are normalized to unique entries, and overlapping roots do not duplicate file evidence. These refinements improve evidence accuracy and determinism without promoting inferred edges to approved contract dependencies.
+
+### Module inventory coverage — schema 1.3.0
+
+The static evidence inventory now records bare external package specifiers and Node built-ins alongside relative, configured-alias, and local-workspace references. Distinct resolution states prevent external packages and runtime aliases from being confused with resolved repository files. Separate aggregate counters expose external package and built-in edges; executable dynamic imports remain excluded.
