@@ -24,8 +24,8 @@ import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggreg
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
 
-type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
-type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; currency_minor_digits?: number | null; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; currency_minor_digits?: number | null; status: string; referral_code: string | null; commission_status: string; created_at: string };
 type StockoutReferralReadback = {
   id: string;
   original_product_id: string;
@@ -219,7 +219,8 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
     const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
     canonicalProductId = identity?.id ?? null;
   }
-  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId).run();
+  const currencyMinorDigits = getCurrencyMinorDigits("EGP");
+  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, currencyMinorDigits),currencyMinorDigits,data.stock,canonicalProductId).run();
   return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
 });
 /**
@@ -329,7 +330,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare(`SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_any_route_snapshot:number;has_created_event:number}>();
+  const prior = await db.prepare(`SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.currency_minor_digits,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;currency_minor_digits:number|null;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_any_route_snapshot:number;has_created_event:number}>();
   if (prior) {
     const replay = assessOrderPlacementReplay(prior, {
       productId: data.productId,
@@ -351,7 +352,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
+  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,currency_minor_digits,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"currency_minor_digits"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
   // Seed/demo products have no merchant owner; never create an orphan order for them.
   if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
@@ -392,6 +393,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "هوية المنتج المرتبط بالمسار تحتاج إلى تحقق؛ لم يتم حجز المخزون." };
     }
   }
+  if (!Number.isInteger(product.currency_minor_digits) || product.currency_minor_digits === null
+    || product.currency_minor_digits < 0 || product.currency_minor_digits > 4) {
+    return { ok: false as const, message: "لا توجد دقة عملة موثقة لسعر المنتج؛ لم يتم إنشاء الطلب." };
+  }
   if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
     return { ok: false as const, message: "تعذر التحقق من سعر المنتج بشكل آمن. تواصل مع التاجر." };
   }
@@ -415,8 +420,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const routeSnapshotId = routeIntent ? uuid() : null;
   try {
     await db.batch([
-    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
+    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND currency_minor_digits=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.currency_minor_digits,product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,currency_minor_digits,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,product.currency_minor_digits,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     ...(routeIntent && routeSnapshotId ? [
       db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id),
@@ -607,7 +612,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
+      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,currency_minor_digits,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;currency_minor_digits:number|null;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
       if (order?.status === "fulfilled") {
         // A caller may lose the successful HTTP response after the Worker committed.
         // Treat a replay as success only when the complete immutable financial and
@@ -617,6 +622,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             EXISTS (SELECT 1 FROM order_events e
                     WHERE e.order_id=o.id AND e.event_type='commission_allocated'
                       AND e.actor_user_id=?)
+            AND o.currency_minor_digits BETWEEN 0 AND 4
             AND (SELECT COUNT(*) FROM commission_component_accruals ca
                  WHERE ca.allocation_id=a.id)=4
             AND EXISTS (SELECT 1 FROM commission_component_accruals ca
@@ -696,6 +702,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "الطلب مسجل كمكتمل، لكن تعذر إثبات اكتمال دفتر العمولة وأدلة الإحالة؛ لم نعتبر إعادة المحاولة نجاحًا." };
       }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!Number.isInteger(order.currency_minor_digits) || order.currency_minor_digits === null
+        || order.currency_minor_digits < 0 || order.currency_minor_digits > 4) {
+        return { ok: false as const, message: "تعذر إثبات دقة عملة الطلب من لقطة المنتج الأصلية؛ لم يتم تسجيل دفتر العمولة." };
+      }
       const allocationId = uuid();
       // The customer-facing merchant-listed total is unchanged. Snapshot the
       // owner-approved 2.5% fee separately, with exact minor-unit and TAHAWY arithmetic.
@@ -757,7 +767,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         if (reward.amountMinor <= 0 || !matchedProductId) continue;
         // Re-check eligibility at the write boundary. Candidate discovery above is advisory;
         // a membership suspension, product deletion, or identity review may race with fulfillment.
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,source_minor_digits,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,getCurrencyMinorDigits(order.currency),reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,source_minor_digits,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,order.currency_minor_digits,reward.merchantId,matchedProductId,order.canonical_product_id,user.id,allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
       }
       // Split the Association's exact TAHAWY pool equally across every verified distinct
       // same-product merchant. Any eligibility race remains held in the parent component pool.
@@ -779,7 +789,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // Zero-value rewards are forbidden by the schema. If the base is zero,
         // leave the pool held until a reviewed path can prove the full eligible set.
         if (amountTahawy <= 0n) continue;
-        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,source_minor_digits,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,getCurrencyMinorDigits(order.currency),allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,source_minor_digits,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND p.stock>0 AND c.verification_status='verified' AND m.merchant_id<>? AND (SELECT COUNT(*) FROM orders completed WHERE completed.merchant_id=m.merchant_id AND completed.status='fulfilled' AND completed.canonical_product_id=p.canonical_product_id)>=3)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,order.currency_minor_digits,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
       }
       // Send only a mathematically confirmed floor-division remainder to the
       // separate TAHAWY surplus ledger. If eligibility changes during the batch,
