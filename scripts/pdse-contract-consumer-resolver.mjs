@@ -1,6 +1,13 @@
 import { isSemanticVersion } from "./pdse-semver.mjs";
 const REVIEW_STATES = new Set(["unreviewed", "reviewed_none", "reviewed_requirements"]);
 const CONTRACT_STATES = new Set(["draft", "frozen", "deprecated"]);
+const REGISTRY_KEYS = new Set(["registry_id", "version", "status", "consumers"]);
+const CONSUMER_KEYS = new Set(["consumer_id", "review_state", "required_contracts", "reviewed_by", "reviewed_at", "review_reference"]);
+const REQUIREMENT_KEYS = new Set(["contract_id", "version"]);
+
+function hasOnlyKeys(value, allowed) {
+  return Object.keys(value).every((key) => allowed.has(key));
+}
 
 function isReviewTimestamp(value) {
   const match = typeof value === "string"
@@ -53,6 +60,12 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
       errors: ["registry.consumers must be an array"],
     });
   }
+  if (!hasOnlyKeys(registry, REGISTRY_KEYS)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Registry contains unsupported fields"],
+    });
+  }
   if (registry.registry_id !== "PDSE-CONTRACT-CONSUMER-MAP" ||
       typeof registry.version !== "string" || !isSemanticVersion(registry.version) ||
       !["inventory_pending", "reviewed"].includes(registry.status)) {
@@ -86,6 +99,12 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
   }
 
   const consumer = matches[0];
+  if (!hasOnlyKeys(consumer, CONSUMER_KEYS)) {
+    return result("configuration_error", {
+      consumer_id: consumerId,
+      errors: ["Consumer entry contains unsupported fields"],
+    });
+  }
   if (!REVIEW_STATES.has(consumer.review_state)) {
     return result("configuration_error", {
       consumer_id: consumerId,
@@ -101,7 +120,8 @@ export function resolveConsumerContracts({ consumerId, registry, observedContrac
 
   const requirements = consumer.required_contracts;
   if (requirements.some((item) =>
-    item === null || typeof item !== "object" || Array.isArray(item)
+    item === null || typeof item !== "object" || Array.isArray(item) ||
+    !hasOnlyKeys(item, REQUIREMENT_KEYS)
   )) {
     return result("configuration_error", {
       consumer_id: consumerId,
