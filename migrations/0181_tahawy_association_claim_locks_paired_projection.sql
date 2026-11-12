@@ -46,12 +46,7 @@ WHEN OLD.status = 'held'
      AND tahawy.merchant_id = OLD.merchant_id
      AND tahawy.currency = OLD.currency
      AND tahawy.status = 'held'
-     AND NOT EXISTS (
-       SELECT 1
-       FROM tahawy_aggregation_book_entries reversal
-       WHERE reversal.entry_kind = 'reversal'
-         AND reversal.compensates_entry_id = claim.id
-     )
+
  )
 BEGIN
   SELECT RAISE(ABORT, 'Association minor-unit reward is reserved by an active TAHAWY aggregation claim');
