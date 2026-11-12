@@ -872,3 +872,7 @@ The scanner rejects a symlinked root `tsconfig.json` before reading it, preservi
 ### PDSE source evidence inventory 1.8.0
 
 The inventory now emits deterministic summaries for both module-reference syntax kinds and module-resolution outcomes. The six resolution counters reconcile to the total edge count and preserve zero-count outcomes, improving review triage without changing authorization boundaries.
+
+### Scan-root canonicalization and exclusions
+
+The inventory canonicalizes root paths, removes redundant descendant roots, and applies excluded-directory policy even to explicit root arguments. This prevents duplicate traversal and avoids allowing an explicitly named nested path to bypass standard scan exclusions.
