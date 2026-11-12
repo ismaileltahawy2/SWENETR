@@ -334,6 +334,22 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
     ).all()).toEqual([
       { beneficiary_user_id: "settlement-referrer", amount_minor: 200, status: "held" },
     ]);
+
+    // A committed settlement consumes the reserve only by reclassifying it to
+    // held reward/surplus destinations; it is not a beneficiary payout.
+    expect(sqlite.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'",
+    ).get()).toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    expect(sqlite.query(`
+      SELECT
+        (SELECT COALESCE(SUM(amount_minor),0) FROM referral_tree_rewards WHERE allocation_id=?)
+        + (SELECT COALESCE(SUM(amount_minor),0) FROM transaction_referral_rewards WHERE allocation_id=?)
+        + (SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral')
+        AS held_destination_minor
+    `).get(allocationId,allocationId,allocationId)).toEqual({ held_destination_minor: 400 });
+    expect(sqlite.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE status IN ('eligible','payable','paid')",
+    ).get()).toEqual({ count: 0 });
     expect(sqlite.query(
       "SELECT DISTINCT path_kind FROM referral_tree_reward_path_contributions",
     ).all()).toEqual([{ path_kind: "merchant" }]);
