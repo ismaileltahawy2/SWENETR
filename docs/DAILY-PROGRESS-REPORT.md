@@ -1492,3 +1492,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 
 
 - Extended the authentication regression one step further to compare the login surface's customer/merchant/supplier role set with the server-side `registerAccount` Zod enum and `UserRole` union. This guards against future UI/API role drift; commit `035bc5af1fa89c99546aeb6fad4a32a176652b9f` awaits exact-commit CI.
+
+### Full commerce server-function authorization inventory — 2026-11-12
+
+- Enumerated all 27 exported `createServerFn` handlers in `src/lib/api/commerce.functions.ts` and traced their entry authorization, role checks, actor-scoped SQL predicates, and public/private data boundaries.
+- Confirmed merchant product creation, replenishment, deletion, dashboard reads, order transitions, reporting conversions, and stockout referral mutations require an authenticated merchant; product/order/referral operations bind records or route ownership to the authenticated actor. Order fulfillment transitions from accepted state and binds the order to the actor's merchant ID; commission allocation, order transition, route evidence, and conservation guards are written as one guarded batch with readback/recovery handling.
+- Confirmed the canonical-product review endpoint separately requires an authenticated actor matching configured `SWENETR_ADMIN_USER_ID`; owner Budget Surplus reads and project-share policy writes require the configured owner identity through the fail-closed owner access helper. TAHAWY aggregation reads/choices are account-scoped; notification reads and acknowledgements are scoped to the authenticated user.
+- Classified account registration/login/logout/session lookup, public product/merchant listings, public stockout route options, public contact/suggestion submission, and aggregate public counters as intentionally public or session-oriented entry points. Public message submission has an IP rate limit; registration/login also have rate limits. These classifications are source-review conclusions, not penetration-test results.
+- No confirmed authorization defect was established in this pass; no permission, financial rule, or runtime code was changed. This does not prove absence of vulnerabilities, validate every database constraint, or replace authenticated D1/browser end-to-end testing.
+- Exact CI follow-up: role-parity regression commit `035bc5af1fa89c99546aeb6fad4a32a176652b9f` and report commit `69322decc1fb1b0bfa090e58174cf1ae3d0ede07` both now report CircleCI `ci/circleci: verify` **success**. Branch comparison against baseline `5e4bc94b53bfe376f3fb6f6f86f24b5a7b4066a7`: 36 commits ahead, 0 behind.
+- Local Bun tests were not run. No merge, deployment, production write, or financial settlement was performed.
