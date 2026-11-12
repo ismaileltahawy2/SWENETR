@@ -120,12 +120,16 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
     }
     const state = packageStates.get(event.package_id);
     if (event.event_type === "output_submitted") {
-      if (state.state !== "awaiting_output") throw new TypeError(`package ${event.package_id} cannot submit output from state ${state.state}`);
+      if (!["awaiting_output", "rejected"].includes(state.state)) {
+        throw new TypeError(`package ${event.package_id} cannot submit output from state ${state.state}`);
+      }
       if (typeof event.evidence_ref !== "string" || !event.evidence_ref.trim()) {
         throw new TypeError(`event ${event.event_id} requires an evidence_ref`);
       }
       state.state = "awaiting_human_decision";
       state.submitted_event_id = event.event_id;
+      state.decision_event_id = null;
+      state.reviewer = null;
       state.evidence_ref = event.evidence_ref;
     } else {
       if (state.state !== "awaiting_human_decision") {
