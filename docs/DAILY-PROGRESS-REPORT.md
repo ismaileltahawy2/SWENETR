@@ -1794,3 +1794,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - CI verify passed for migration and code/test commits: `5ddbc96`, `e470cc9`, `26a1580`, `8602b7e`, `3365a65`, `d156262`, `cd26d81`, `b643c21`, `f3fde62`, `bfbe1c4`, `b94adf0`, and `f5fafff`.
 - Contract update commit `67bf24b443f5d90eb6d58cfa8f364ce6e9817668` records the new source-time evidence and explicitly retains the missing versioned ISO/ICU metadata provenance as a release gate. CI status was pending at report authoring.
 - No guessed backfill for legacy rows, no compensation writer, no live financial movement, no migration deployment, merge, or public release.
+
+### Paired Association precision snapshot extension — 2026-11-12
+
+- Extended migration 0183 to add immutable source-time precision to `association_pool_rewards` as well as `association_reward_tahawy` and `referral_tree_rewards`.
+- Association fulfillment now writes the same resolved exponent to both the minor-unit and TAHAWY projections. Migration 0181 requires both stored exponents to match the aggregation claim.
+- Claim initial validation, replay, and ambiguous retry now read and compare the paired minor-unit exponent against the TAHAWY source exponent; missing or divergent pair metadata fails closed.
+- Added regression coverage for mismatched paired precision and API/writer source contracts. CI verify passed for `5c1c476`, `f9b1e00`, `cd34a78`, `cd0e5a2`, `4987892`, and `29e8ec6`. Static contract test commit `bd9a4c2b7038d27562ec5d4f3c59ca6fb1a63211` was pending when this note was written.
+- Updated the linearization contract in `470d4ce5c113d1c4b3a95c532857795889ce8644`; no CI result was available at report authoring.
