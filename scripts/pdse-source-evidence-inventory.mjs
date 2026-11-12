@@ -78,7 +78,8 @@ function walk(directory, repositoryRoot, files) {
     const bytes = readFileSync(absolutePath);
     const content = bytes.toString("utf8");
     const identifiers = extractIdentifiers(content);
-    if (identifiers.length === 0) continue;
+    const consumer_markers = extractConsumerMarkers(content);
+    if (identifiers.length === 0 && consumer_markers.length === 0) continue;
     const path = toPosixPath(relative(repositoryRoot, absolutePath));
     files.push({
       path,
@@ -108,7 +109,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     walk(directory, root, files);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
-  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
+  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
     version: "1.0.0",
