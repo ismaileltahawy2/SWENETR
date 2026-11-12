@@ -42,6 +42,8 @@ WHEN OLD.status='preparing'
                 SELECT 1
                 FROM json_each(reward.eligibility_snapshot,'$.routeParticipants') participant
                 WHERE json_extract(participant.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
+                  AND json_extract(participant.value,'$.orderId')=reward.order_id
+                  AND json_extract(participant.value,'$.allocationId')=reward.allocation_id
                   AND json_extract(participant.value,'$.legacyRouteId')=entitlement.route_id
                   AND json_extract(participant.value,'$.sourceProductId')=entitlement.source_product_id
                   AND json_extract(participant.value,'$.canonicalProductId')=entitlement.canonical_product_id
