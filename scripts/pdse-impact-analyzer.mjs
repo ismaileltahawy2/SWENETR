@@ -184,7 +184,7 @@ function validateStringArray(value, path, errors, { nonEmpty = false, uniqueItem
 function isDateTime(value) {
   if (typeof value !== "string") return false;
   const match = value.match(
-    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/,
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$i,
   );
   if (!match) return false;
 
