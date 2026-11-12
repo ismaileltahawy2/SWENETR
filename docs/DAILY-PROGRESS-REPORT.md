@@ -1357,3 +1357,8 @@ The documentation-only blueprint commit 558d64e12ab7318b4bf402653b50f37a72f58160
 - **Verified CircleCI:** configuration/engine containment implementation 6c8da665c8582277986e0e35b6279e9ef92113a0; cleanup 932b70987d81112734d4104e9f5862002f77a5e7; lowercase timestamp implementation fceda06f71a4f83b5352427f01d57b90601b3377; lowercase timestamp tests a223ba255f2df38746f512cc6ca91469d5b31d8e.
 - **Pending exact-head CI:** absolute/traversal path regression 48eb35003d52c25493e7601c9c7dd47e98892dbd; final RFC 3339 legacy-case alignment 60af20863015bd382445cb33a297e7991facd3a1. No local Bun execution was performed.
 - **Safety:** analyzer remains read-only, execution_authorized and write_operations remain false, and no financial, migration, merge, deployment, or production action was performed.
+
+
+## 2026-11-12 — correction after source-level reinspection
+
+A subsequent direct source inspection found that the lowercase RFC 3339 regex edit had an incorrectly placed closing delimiter. This is a source defect regardless of the previously reported CI status on the earlier commits. The regex delimiter is corrected in commit 96ce839dae548bcd09356e3cba240e17639b7508. Exact-head CircleCI was pending at the time of this note; therefore the correction is not yet marked verified. Earlier CI-success statuses are retained as raw status observations, but are not treated as proof that the malformed source was valid. Local Bun tests were not run.
