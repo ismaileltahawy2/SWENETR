@@ -137,7 +137,7 @@ describe("PDSE read-only impact analyzer", () => {
 
   test("validates all UI surface and journey references in the versioned contract", () => {
     expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
-    expect(surfaceContract.version).toBe("1.2.0");
+    expect(surfaceContract.version).toBe("1.3.0");
     for (const screen of Object.values(surfaceContract.screens)) {
       expect(existsSync(new URL(`../${screen.path}`, import.meta.url))).toBe(true);
       expect(screen.evidence.length).toBeGreaterThan(0);
