@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   TAHAWY_PER_MINOR_UNIT,
   calculateCommissionTahawy,
@@ -64,4 +66,17 @@ describe("TAHAWY commission arithmetic", () => {
     expect(() => splitCommissionTahawy(-1n)).toThrow(RangeError);
     expect(() => settleTahawy(-1n)).toThrow(RangeError);
   });
+});
+
+
+test("current TAHAWY rate and split carry independently versioned 250bp and 50/20/20/10 rules", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/lib/commerce/commission-tahawy.ts"),
+    "utf8",
+  );
+  expect(source).toContain('CURRENT_TAHAWY_COMMISSION_RATE_VERSION = "commission-tahawy-v2-250bp"');
+  expect(source).toContain('TAHAWY_COMMISSION_RULE_VERSION = "commission-tahawy-v1-50-20-20-10"');
+  expect(source).toContain("CURRENT_COMMISSION_RATE_BASIS_POINTS_TAHAWY = 2_500_000n");
+  expect(source).toContain("TAHAWY_PER_MINOR_UNIT = 100_000_000n");
+  expect(source).toContain("return grossMinor * CURRENT_COMMISSION_RATE_BASIS_POINTS_TAHAWY");
 });
