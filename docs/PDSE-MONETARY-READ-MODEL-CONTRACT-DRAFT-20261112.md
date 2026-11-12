@@ -365,3 +365,23 @@ The account read model previously selected only `entry_kind`, `route_choice`, `a
 The reader now makes the existing fail-closed behavior explicit: any non-empty legacy aggregation book returns the existing ledger-verification error before calling the release-aware summarizer. An empty book is passed as an empty array and remains a valid empty result. No release identity is cast, inferred, or synthesized.
 
 This is a narrow read-path safety correction, not a release-registry implementation. It does not make non-empty TAHAWY aggregation readable and does not change claims, reversals, balances, payouts, or settlement. A coordinated additive registry/source/book migration remains blocked on the shared currency-release governance decision.
+
+
+## 24. Database claim guards preserve numeric precision but not currency-definition release identity — 2026-11-12
+
+A focused re-read of the claim and paired-source migrations refines the earlier end-to-end finding: the database already enforces stronger source matching than the release-provenance gap alone might suggest, but every relevant guard stops at currency code plus numeric precision.
+
+- `0075_tahawy_aggregation_source_owner_guard.sql` binds a claim to a beneficiary-owned Referral Tree or Association TAHAWY entitlement and checks the TAHAWY amount and currency. The Referral Tree branch also checks the source minor amount when supplied.
+- `0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql` requires the declared source family, exact beneficiary/account and `status='held'`; it is a state/ownership guard, not a currency-release resolver.
+- `0181_tahawy_association_claim_locks_paired_projection.sql` binds an Association TAHAWY claim to its exact held minor-unit projection using allocation, order, merchant, currency, amount, and matching `source_minor_digits`. It also blocks the paired minor-unit projection from leaving held while the TAHAWY claim reserves it.
+- `0182_tahawy_referral_claim_exact_source_snapshot.sql` checks Referral Tree beneficiary, held status, TAHAWY amount, exact minor amount, currency and `source_minor_digits`.
+- `0183_tahawy_source_currency_precision_snapshot.sql` adds nullable precision snapshots to the Association and Referral source rows and makes those fields immutable. Historical rows remain NULL where creation-time precision was not captured.
+- `0072_tahawy_aggregation_book.sql` makes claims/reversals append-only and compares all currently stored source context on compensation, including currency and precision, but no release identity can participate because the column does not exist.
+
+**Refined conclusion:** the Referral Tree and Association claim paths have database-level exactness for the currently persisted source tuple; Association additionally proves its paired minor-unit projection. This does not establish a currency-definition release ID. Same-code/same-precision entitlements created under different releases remain indistinguishable at the source, claim, reversal and read layers. Do not describe the current guards as release-aware, and do not weaken their existing ownership, held-state, pairing, amount or immutability conditions.
+
+**Test boundary:** `tests/tahawy-aggregation-book.test.ts` applies migrations in numeric order but explicitly skips `0160_fail_closed_referral_tree_terminal_transitions.sql` for its historical terminal-state fixtures. Its claim/reversal fixtures exercise the existing book schema and source tuple; they cannot exercise a release-ID equality predicate that the schema does not define. The focused integration test remains bounded to its selected migration chain and does not prove hosted D1 behavior. No test command was run in this review.
+
+**Next acceptance additions after registry approval:** for both source families, assert claim rejection when the release identity differs from the immutable source; assert exact same-release compensation succeeds and changed-release compensation fails; preserve the Association paired-projection equality and reservation checks; retain NULL legacy rows as unknown and unclaimable where precision-dependent interpretation is required. These are design requirements only, not migration authorization.
+
+**Disposition:** static migration/test-source reconciliation only. No code, schema, migration, claim, reversal, balance, payout or production data changed.
