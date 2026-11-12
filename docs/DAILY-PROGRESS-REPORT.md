@@ -1782,3 +1782,15 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Extended the linearization contract with the verified order lifecycle guards: 0010 makes `fulfilled` terminal, and 0012 blocks cancellation once a commission allocation exists. Since a TAHAWY claim requires a fulfilled allocated order, the order cannot later be cancelled through the database state machine.
 - The contract now maps the full DB boundary: 0010/0012 order lifecycle; 0077/0117/0152 source eligibility; 0079/0160 source terminal-state protection; 0181 exact Association paired-projection claim and lock; 0182 exact Referral Tree source snapshot.
 - Contract update commit `31802f0a1b90ce9af20161761ff33394571f5ea3` had no CI status returned at report authoring; status is unverified, not treated as success.
+
+### TAHAWY source-time currency precision snapshot — 2026-11-12
+
+- Added migration `0183_tahawy_source_currency_precision_snapshot.sql`: nullable, constrained `source_minor_digits` snapshots on `association_reward_tahawy` and `referral_tree_rewards`, immutable after insertion. Existing rows remain NULL because historical creation-time precision cannot be reconstructed safely from current runtime metadata.
+- Updated Association fulfillment reward creation to persist the resolved exponent with the source entitlement.
+- Updated Referral Tree settlement reward creation to persist the resolved exponent and include it in exact primary readback.
+- Updated TAHAWY claim initial read, idempotent replay, ambiguous-insert retry, and claim/source matching to use the stored source-time exponent instead of recalculating it from current Intl metadata.
+- Updated migrations 0181/0182 to require exact source precision equality at claim insertion. Legacy NULL precision sources fail closed for new claims.
+- Added tests for legacy unknown precision rejection, precision immutability, Referral Tree and Association precision mismatch rejection, and source writer/API contract coverage.
+- CI verify passed for migration and code/test commits: `5ddbc96`, `e470cc9`, `26a1580`, `8602b7e`, `3365a65`, `d156262`, `cd26d81`, `b643c21`, `f3fde62`, `bfbe1c4`, `b94adf0`, and `f5fafff`.
+- Contract update commit `67bf24b443f5d90eb6d58cfa8f364ce6e9817668` records the new source-time evidence and explicitly retains the missing versioned ISO/ICU metadata provenance as a release gate. CI status was pending at report authoring.
+- No guessed backfill for legacy rows, no compensation writer, no live financial movement, no migration deployment, merge, or public release.
