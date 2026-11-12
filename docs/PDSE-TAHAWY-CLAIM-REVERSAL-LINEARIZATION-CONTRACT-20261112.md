@@ -110,3 +110,15 @@ This closes the mutable-runtime precision gap for new source entitlements. It do
 
 
 The Association claim read path also verifies that the minor-unit projection's stored exponent equals the TAHAWY source exponent during initial validation, idempotent replay, and ambiguous-write retry. A missing or divergent precision snapshot fails closed; neither projection may silently borrow the current runtime's currency precision.
+
+## D1 runtime test-harness inventory — 2026-11-12
+
+A source review of `scripts/test-http-rpc-security.mjs`, `scripts/test-d1-local.sh`, and `.circleci/config.yml` establishes the current test boundary:
+
+- `test:d1:local` applies every migration twice to Wrangler's local-only D1 emulator, verifies the migration ledger, and smoke-checks selected tables/columns/triggers. It does not exercise claim/reversal event ordering.
+- `test:http-rpc-security` builds and starts the Cloudflare Worker against a disposable local D1 store, invokes the TAHAWY claim RPC, and checks authentication, beneficiary ownership, idempotent replay, duplicate-source rejection, conflicting idempotency payload, source amount readback, immutable claim history, and premature cash-route denial.
+- The Worker fault-injection path currently targets D1 batch acknowledgement loss and referral settlement/fulfillment batches. The TAHAWY claim insert is a single prepared statement, so the existing batch fault hook does not simulate a lost acknowledgement for that statement.
+- The HTTP/RPC Worker test is conditionally run only for the explicit Cloudflare/ledger branch allowlist in `.circleci/config.yml`; the current documentation branch is not in that list. Thus its presence in the repository is not evidence that this branch's latest commits executed it.
+- No current test deterministically races a TAHAWY claim's final primary readback against a separately committed compensating reversal. No production-hosted D1 concurrency test has been demonstrated.
+
+A safe next test implementation must use a disposable local Worker/D1 harness and deterministic test-only scheduling/fault controls around the single claim statement and final readback. It must prove both serial orders: claim readback before reversal (accepted then retired) and reversal visible before claim readback (no active success). Do not add production endpoints or a compensation writer merely to make the test possible. The harness must not point at remote/preview/production D1.
