@@ -1,10 +1,10 @@
 # Monetary Read-Model Contract Draft — 2026-11-12
 
-**Status:** Architecture draft; not approved as a runtime contract and not implemented.
+**Status:** Owner-approved architecture/semantic contract baseline (2026-11-12); runtime DTO/API/UI implementation is not authorized or implemented.
 **Branch:** `docs/parallel-development-engine-20261110`
 **Source head reviewed:** `c798b5798aa318f3ba78728c20e3f1f0c141b1e4`
 **Scope:** Read-only DTOs and display semantics for product prices, orders, merchant sales, Budget Surplus and TAHAWY summaries.
-**Safety:** No writer, commission, settlement, payout, migration, historical backfill, production data or currency policy is changed by this draft.
+**Approval boundary:** Owner approved the shared monetary semantics on 2026-11-12. This freezes the design baseline only; no writer, commission, settlement, payout, migration, historical backfill, production data or currency policy is changed, and no runtime implementation is authorized.
 
 ## 1. Newly confirmed source findings
 
