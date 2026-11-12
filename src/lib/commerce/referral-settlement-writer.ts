@@ -82,8 +82,8 @@ async function buildExpectedSettlement(
   }>();
   if (!order || order.status !== "fulfilled" || order.merchant_id !== actor.id
     || order.currency !== attribution.currency
+    || typeof order.currency_minor_digits !== "number"
     || !Number.isInteger(order.currency_minor_digits)
-    || order.currency_minor_digits === null
     || order.currency_minor_digits < 0
     || order.currency_minor_digits > 4
     || order.referral_share_minor !== attribution.allocationReferralShareMinor
