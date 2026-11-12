@@ -1999,11 +1999,18 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
         (order_id,sequence_no,snapshot_id,chain_id,hop_id)
       VALUES ('order-terminal-c',1,'snapshot-c','chain-a','hop-a-b')
     `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-c'`).get())
+      .toEqual({ complete: 0 });
+
+
     db.query(`
       INSERT INTO stockout_route_order_snapshot_hops
         (order_id,sequence_no,snapshot_id,chain_id,hop_id)
       VALUES ('order-terminal-c',2,'snapshot-c','chain-a','hop-b-c')
     `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-c'`).get())
+      .toEqual({ complete: 1 });
+
 
     expect(db.query(`
       SELECT COUNT(*) AS count FROM stockout_route_order_snapshot_hops
