@@ -1959,6 +1959,37 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
     expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-b'`).get())
       .toEqual({ complete: 1 });
 
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES ('order-wrong-snapshot-key','receiver-product','merchant-b','Wrong Key Customer',
+              '01000000004','Wrong Key Address',1,4000,4000,4000,'EGP',
+              'canonical-1','order-wrong-snapshot-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+      VALUES ('intent-wrong-snapshot-key','legacy-route-b','order-wrong-snapshot-key','order-wrong-snapshot-key',
+              'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-wrong-key','order-wrong-snapshot-key','chain-a','hop-a-b',1,
+              'origin-product','merchant-a','canonical-1','2025','wrong-snapshot-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-wrong-snapshot-key',1,'snapshot-wrong-key','chain-a','hop-a-b')
+    `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-wrong-snapshot-key'`).get())
+      .toEqual({ complete: 0 });
+
     // Even a structurally complete snapshot is not replay evidence unless it is
     // bound to the exact immutable route intent and legacy-hop compatibility link.
     db.query(`
