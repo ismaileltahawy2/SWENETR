@@ -1505,6 +1505,8 @@ describe("PDSE immutable planning artifacts", () => {
       expect(() => writeImmutablePlanArtifact(root, { ...plan, batches: [9] }))
         .toThrow();
       expect(readFileSync(absolutePath, "utf8")).toBe(saved);
+      expect(() => writeImmutablePlanArtifact(root, { change_id: "../escape" }))
+        .toThrow("plan artifact requires a valid SWENETR change id");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
