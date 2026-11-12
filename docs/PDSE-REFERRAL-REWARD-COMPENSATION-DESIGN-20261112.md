@@ -155,3 +155,8 @@ No verified beneficiary payout writer, provider payout receipt ledger, external 
 The retroactive descendant-family registry includes the logical name `external_payment_liability_evidence`, but the current migration history has no matching `CREATE TABLE` definition. Targeted source search also did not establish provider payout IDs, payment-provider references, payout-batch IDs, or bank-transfer references. Therefore this family is an inventory placeholder/unverified source, not a populated or queryable payout ledger. It cannot support a claim that a reward was transferred, received, refunded, or charged back.
 
 Before payout design can become implementation, identify the actual provider/bank source of truth (or approve an internal manual-transfer evidence workflow), then specify immutable provider event identity, beneficiary identity, currency/minor precision, amount, settlement batch, event state, timestamps, idempotency, evidence retention, reconciliation, and dispute/return handling. No such provider integration or manual transfer workflow is assumed by this design.
+
+
+### Adjacent FNF wallet API is not a SWENETR payout path
+
+The repository-wide package audit found `packages/fnf/src/profile` exposes a workspace billing wallet with subscription, purchased-credit and on-demand-credit balances. Its types and documentation identify these as FNF backend credit-cents, with display normalization for service usage. It is a distinct product/service-credit abstraction and has no established linkage to SWENETR orders, commission allocations, referral rewards, TAHAWY, merchant/customer cash wallets, or external payout rails. It must not be reused or cited as a SWENETR payout implementation.
