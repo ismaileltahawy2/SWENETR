@@ -164,6 +164,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { modern } from "./modern";',
       'import { widget } from "./widget";',
       'import type { Ambient } from "./ambient";',
+      'import { escape } from "../../../outside";',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
@@ -186,6 +187,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./modern", resolution: "resolved" },
       { specifier: "./widget", resolution: "resolved" },
       { specifier: "./ambient", resolution: "resolved" },
+      { specifier: "../../../outside", resolution: "relative_specifier_unresolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
@@ -198,8 +200,12 @@ describe("PDSE read-only source evidence inventory", () => {
       "src/modern.mts",
       "src/widget.jsx",
       "src/ambient.d.ts",
+      null,
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(result.module_references_found).toBe(11);
+    expect(result.resolved_module_references).toBe(7);
+    expect(result.unresolved_module_references).toBe(4);
     expect(consumerFile.identifiers).toEqual([]);
     expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
