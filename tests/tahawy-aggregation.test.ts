@@ -107,22 +107,23 @@ describe("currency-scoped TAHAWY aggregation", () => {
     expect(summaries[1].summary.plan.choiceThresholdReached).toBe(false);
   });
 
-  test("keeps a 500-unit mixed-currency example partitioned by original currency", () => {
+  test("does not pool threshold progress across different source currencies", () => {
     const summaries = summarizeTahawyAggregationByCurrencyContext([
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "125", source_currency: "USD", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "200", source_currency: "EUR", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "175", source_currency: "SAR", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "USD", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "EUR", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "SAR", source_minor_digits: 2 },
     ] as const);
 
     expect(summaries).toHaveLength(3);
     expect(summaries.map((item) => [item.sourceCurrency, item.summary.eligibleTahawyTotal])).toEqual([
-      ["EUR", 200n],
-      ["SAR", 175n],
-      ["USD", 125n],
+      ["EUR", 5_000_000_000n],
+      ["SAR", 5_000_000_000n],
+      ["USD", 5_000_000_000n],
     ]);
-    // The display/reporting layer must not mistake the 500 source-context units
-    // for one currency-denominated wallet balance or one SWENETR conversion base.
-    expect(summaries.reduce((total, item) => total + item.summary.eligibleTahawyTotal, 0n)).toBe(500n);
+    // Each original-currency context remains below its own threshold. A raw sum
+    // across currencies must never unlock a shared SWENETR choice.
+    expect(summaries.every((item) => item.summary.plan.plannedSwenetrUnits === 50n)).toBe(true);
+    expect(summaries.every((item) => item.summary.plan.choiceThresholdReached === false)).toBe(true);
   });
 
   test("keeps conflicting precision metadata in separate contexts", () => {
