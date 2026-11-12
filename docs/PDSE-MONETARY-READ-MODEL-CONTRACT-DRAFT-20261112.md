@@ -233,3 +233,20 @@ Migration \`0184\` backfills only EGP/2 where the historical product writer cont
 Before implementing the derivation, add migrated-database tests covering: (a) matching EGP child/allocation/order chain, (b) NULL order precision, (c) child/allocation currency mismatch, (d) child order ID differing from allocation order, (e) missing parent row, and (f) direct child precision conflicting with parent precision. Conflicts must fail closed; do not silently prefer one value.
 
 This is a source-backed design refinement only. No runtime query, schema, migration, backfill, or financial writer was changed.
+
+
+## 17. Referral Tree precision persistence defect — correction submitted
+
+A source-level review of the referral settlement writer found a concrete mismatch:
+
+- buildExpectedSettlement already copies the immutable order's currency_minor_digits into each expected Referral Tree reward as source_minor_digits.
+- The writer's readback comparison already includes source_minor_digits in the expected row key set.
+- However, the fixed bulk-insert allowlist in src/lib/commerce/referral-settlement-sql.ts and the actual addBulk("referral_tree_rewards", ...) column list in src/lib/commerce/referral-settlement-writer.ts omitted that field. The insert therefore left the migration-0183 column NULL even though the expected record carried a known value. This mismatch could cause the settlement readback to fail closed whenever a vertical reward was included.
+
+Correction submitted on this branch:
+- Added source_minor_digits to the fixed SQL allowlist.
+- Added source_minor_digits to the actual Referral Tree bulk-insert column order.
+- Updated tests/referral-settlement-sql.test.ts to require the expanded column contract.
+- Updated tests/referral-settlement-writer-sqlite.test.ts to assert that a new EGP Referral Tree reward persists source_minor_digits = 2.
+
+The change only persists the precision already loaded from the immutable order and already present in the expected readback model. It does not change reward amounts, attribution, allocation, eligibility, status, payout, or settlement policy. CI for the current branch head is pending; no test pass is claimed until that exact SHA reports success.
