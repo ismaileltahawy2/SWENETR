@@ -38,3 +38,26 @@ export function matchesOrderPlacementRequest(
     && stored.customer_user_id === request.customerUserId
     && stored.stockout_route_id === request.stockoutRouteId;
 }
+
+
+export type OrderPlacementReplayEvidence = StoredOrderPlacementIdentity & {
+  merchant_id: string | null;
+  has_created_event: number;
+  has_route_snapshot: number;
+};
+
+/**
+ * A committed order is replayable only when its immutable request identity
+ * matches and all required creation evidence is present. A routed order must
+ * also retain its route snapshot; an order row by itself is never proof.
+ */
+export function assessOrderPlacementReplay(
+  stored: OrderPlacementReplayEvidence,
+  request: OrderPlacementRequestIdentity,
+): { matchesRequest: boolean; complete: boolean } {
+  const matchesRequest = matchesOrderPlacementRequest(stored, request);
+  const complete = Boolean(stored.merchant_id)
+    && stored.has_created_event === 1
+    && (stored.stockout_route_id === null || stored.has_route_snapshot === 1);
+  return { matchesRequest, complete };
+}
