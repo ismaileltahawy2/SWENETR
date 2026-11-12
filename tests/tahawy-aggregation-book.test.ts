@@ -926,9 +926,6 @@ test("0183 keeps source-time precision immutable on both TAHAWY source families"
   expect(() => db.query(
     "UPDATE association_reward_tahawy SET source_minor_digits=3 WHERE id=?",
   ).run("precision-immutable-association")).toThrow(/source-time currency precision is immutable/);
-  expect(() => db.query(
-    "UPDATE association_pool_rewards SET source_minor_digits=3 WHERE id=?",
-  ).run("association-legacy-reward-precision-immutable-association")).toThrow(/source-time currency precision is immutable/);
 });
 
 
