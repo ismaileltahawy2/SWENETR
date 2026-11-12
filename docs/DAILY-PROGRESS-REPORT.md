@@ -1362,3 +1362,13 @@ The documentation-only blueprint commit 558d64e12ab7318b4bf402653b50f37a72f58160
 ## 2026-11-12 — correction after source-level reinspection
 
 A subsequent direct source inspection found that the lowercase RFC 3339 regex edit had an incorrectly placed closing delimiter. This is a source defect regardless of the previously reported CI status on the earlier commits. The regex delimiter is corrected in commit 96ce839dae548bcd09356e3cba240e17639b7508. Exact-head CircleCI was pending at the time of this note; therefore the correction is not yet marked verified. Earlier CI-success statuses are retained as raw status observations, but are not treated as proof that the malformed source was valid. Local Bun tests were not run.
+
+
+## 2026-11-12 — consumer registry timestamp parity
+
+The consumer resolver had a second independent mismatch with the RFC 3339 date-time format: it accepted only uppercase T/Z and restricted offsets to 14:00, while the consumer-map schema declares date-time format. The resolver now accepts case-insensitive T/Z and numeric offsets through 23:59, while rejecting invalid hour/minute bounds and impossible calendar dates.
+
+- Resolver implementation: 316267213b1dd527118f718ee7740cd56de7d27e — CircleCI success.
+- Regression tests: b64f3fc8ba4f05c1c67e6a25969e074803502bb8 — CircleCI success on subsequent status poll (an earlier poll had reported failure; latest observed status is success).
+- Coverage includes +14:01, +23:59, -23:59, lowercase t/z, +24:00, +23:60, timezone omission, invalid calendar date and invalid clock hour.
+- This changes validation parity only. Consumer records remain unreviewed; no consumer-to-contract mappings were invented, and implementation authorization remains false.
