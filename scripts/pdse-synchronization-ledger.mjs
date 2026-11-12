@@ -23,7 +23,10 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
   if (!ledger || typeof ledger !== "object" || Array.isArray(ledger)) {
     return ["ledger must be an object"];
   }
-  if (!Array.isArray(ledger.events)) return ["ledger events must be an array"];
+  if (ledger.engine !== "SWENETR-PDSE") errors.push("ledger engine is not SWENETR-PDSE");
+  if (ledger.ledger !== "human-acceptance-synchronization") errors.push("ledger type is invalid");
+  if (ledger.mode !== "read-only-dry-run") errors.push("ledger mode must be read-only-dry-run");
+  if (!Array.isArray(ledger.events)) return [...errors, "ledger events must be an array"];
   let previousHash = "0".repeat(64);
   for (const [index, event] of ledger.events.entries()) {
     if (!event || typeof event !== "object" || Array.isArray(event)) {
