@@ -161,7 +161,7 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
   const sourceFile = ts.createSourceFile(sourcePath, content, ts.ScriptTarget.Latest, true, scriptKind);
   const found = [];
 
-  function recordModuleSpecifier(moduleSpecifier) {
+  function recordModuleSpecifier(moduleSpecifier, kind) {
     if (!moduleSpecifier || !ts.isStringLiteralLike(moduleSpecifier)) return;
     const specifier = moduleSpecifier.text;
     const isRelative = specifier.startsWith("./") || specifier.startsWith("../");
@@ -170,6 +170,7 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
     const position = sourceFile.getLineAndCharacterOfPosition(moduleSpecifier.getStart(sourceFile));
     found.push({
       specifier,
+      kind,
       line: position.line + 1,
       column: position.character + 1,
       ...(isRelative
@@ -179,10 +180,12 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
   }
 
   function visit(node) {
-    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      recordModuleSpecifier(node.moduleSpecifier);
+    if (ts.isImportDeclaration(node)) {
+      recordModuleSpecifier(node.moduleSpecifier, node.importClause?.isTypeOnly ? "import_type" : "import");
+    } else if (ts.isExportDeclaration(node)) {
+      recordModuleSpecifier(node.moduleSpecifier, node.isTypeOnly ? "export_type" : "export");
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      recordModuleSpecifier(node.argument.literal);
+      recordModuleSpecifier(node.argument.literal, "import_type_query");
     }
     ts.forEachChild(node, visit);
   }
