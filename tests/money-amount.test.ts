@@ -1,0 +1,181 @@
+import { describe, expect, test } from "bun:test";
+import {
+  getVerifiedMoneyGroupKey,
+  minorAmountToExactDecimal,
+  validateCanonicalMinorAmount,
+  validateMoneyAmountContext,
+} from "../src/lib/commerce/money-amount";
+
+describe("validateCanonicalMinorAmount", () => {
+  test("accepts canonical non-negative integer strings, including zero", () => {
+    expect(validateCanonicalMinorAmount("0")).toBe("0");
+    expect(validateCanonicalMinorAmount("1")).toBe("1");
+    expect(validateCanonicalMinorAmount("90071992547409931234567890")).toBe(
+      "90071992547409931234567890",
+    );
+  });
+
+  test("rejects non-strings, signs by default, leading zeros, exponent notation and whitespace", () => {
+    for (const value of [0, 1, null, undefined, "-1", "+1", "00", "01", "1e3", " 1", "1 "]) {
+      expect(() => validateCanonicalMinorAmount(value)).toThrow();
+    }
+  });
+
+  test("allows signed canonical values only with an explicit domain option", () => {
+    expect(validateCanonicalMinorAmount("-12", { allowNegative: true })).toBe("-12");
+    expect(() => validateCanonicalMinorAmount("-12")).toThrow();
+    expect(() => validateCanonicalMinorAmount("-0", { allowNegative: true })).toThrow();
+  });
+});
+
+describe("minorAmountToExactDecimal", () => {
+  test("scales exact values at every supported precision", () => {
+    expect(minorAmountToExactDecimal("0", 0)).toBe("0");
+    expect(minorAmountToExactDecimal("123", 0)).toBe("123");
+    expect(minorAmountToExactDecimal("1", 1)).toBe("0.1");
+    expect(minorAmountToExactDecimal("123", 2)).toBe("1.23");
+    expect(minorAmountToExactDecimal("123", 3)).toBe("0.123");
+    expect(minorAmountToExactDecimal("123", 4)).toBe("0.0123");
+  });
+
+  test("preserves very large values without floating-point conversion", () => {
+    expect(minorAmountToExactDecimal("90071992547409931234567890", 2)).toBe(
+      "900719925474099312345678.90",
+    );
+  });
+
+  test("formats explicitly permitted negative values exactly", () => {
+    expect(minorAmountToExactDecimal("-123", 2, { allowNegative: true })).toBe("-1.23");
+    expect(() => minorAmountToExactDecimal("-123", 2)).toThrow();
+  });
+
+  test("rejects invalid precision", () => {
+    for (const digits of [-1, 5, 1.5, NaN, "2", null]) {
+      expect(() => minorAmountToExactDecimal("100", digits)).toThrow();
+    }
+  });
+});
+
+describe("validateMoneyAmountContext", () => {
+  test("requires the complete verified tuple", () => {
+    expect(
+      validateMoneyAmountContext({
+        state: "verified",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: "iso4217-release-2026-01",
+      }),
+    ).toEqual({
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "iso4217-release-2026-01",
+    });
+  });
+
+  test("rejects missing release identity and malformed verified precision", () => {
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "verified",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: "",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "verified",
+        currency: "EGP",
+        minorDigits: null,
+        definitionReleaseId: "release-1",
+      }),
+    ).toThrow();
+  });
+
+  test("preserves partial legacy context without upgrading it to verified", () => {
+    expect(
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: null,
+        reason: "legacy_missing_release",
+      }),
+    ).toEqual({
+      state: "legacy_unknown",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: null,
+      reason: "legacy_missing_release",
+    });
+  });
+
+  test("rejects conflicting or malformed legacy context instead of repairing it", () => {
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "egp",
+        minorDigits: 2,
+        reason: "legacy_missing_release",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: 7,
+        reason: "invalid_source_context",
+      }),
+    ).toThrow();
+  });
+
+  test("retains explicit invalid provenance as a distinct state", () => {
+    expect(
+      validateMoneyAmountContext({ state: "invalid", reason: "currency_precision_conflict" }),
+    ).toEqual({ state: "invalid", reason: "currency_precision_conflict" });
+  });
+
+  test("rejects unknown states and missing legacy reasons", () => {
+    expect(() => validateMoneyAmountContext({ state: "known" })).toThrow();
+    expect(() =>
+      validateMoneyAmountContext({ state: "legacy_unknown", currency: "EGP" }),
+    ).toThrow();
+  });
+});
+
+describe("getVerifiedMoneyGroupKey", () => {
+  const context = {
+    state: "verified",
+    currency: "EGP",
+    minorDigits: 2,
+    definitionReleaseId: "release-1",
+  } as const;
+
+  test("is stable for identical complete context and bucket", () => {
+    const first = getVerifiedMoneyGroupKey(context, "available");
+    expect(getVerifiedMoneyGroupKey({ ...context }, "available")).toBe(first);
+  });
+
+  test("separates every grouping dimension", () => {
+    const base = getVerifiedMoneyGroupKey(context, "available");
+    expect(getVerifiedMoneyGroupKey({ ...context, currency: "USD" }, "available")).not.toBe(base);
+    expect(getVerifiedMoneyGroupKey({ ...context, minorDigits: 3 }, "available")).not.toBe(base);
+    expect(
+      getVerifiedMoneyGroupKey({ ...context, definitionReleaseId: "release-2" }, "available"),
+    ).not.toBe(base);
+    expect(getVerifiedMoneyGroupKey(context, "reserved")).not.toBe(base);
+  });
+
+  test("refuses unknown, invalid and malformed grouping contexts", () => {
+    expect(() =>
+      getVerifiedMoneyGroupKey(
+        { state: "legacy_unknown", currency: "EGP", reason: "legacy_missing_precision" },
+        "available",
+      ),
+    ).toThrow();
+    expect(() =>
+      getVerifiedMoneyGroupKey({ state: "invalid", reason: "conflict" }, "available"),
+    ).toThrow();
+    expect(() => getVerifiedMoneyGroupKey(context, "")).toThrow();
+  });
+});
