@@ -79,6 +79,26 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.identifiers_found).toBe(0);
   });
 
+  test("records explicit consumer markers without inventing contract dependencies", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), 'export const scope = { consumer_id: "FIN" };');
+    writeFileSync(join(temporaryRoot, "src", "unknown.ts"), 'export const scope = { consumer_id: "OTHER" };');
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+
+    expect(result.files_scanned_with_evidence).toBe(1);
+    expect(result.identifiers_found).toBe(0);
+    expect(result.consumer_markers_found).toBe(1);
+    expect(result.files[0].identifiers).toEqual([]);
+    expect(result.files[0].consumer_markers).toEqual([{ consumer_id: "FIN", line: 1, column: 24 }]);
+    expect(result.consumer_assignment).toBe("not_performed");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
   test("rejects scan roots that escape the repository", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     expect(() => collectSourceEvidence({
