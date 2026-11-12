@@ -134,3 +134,10 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Updated files: `src/lib/commerce/money-amount.ts`, `tests/money-amount.test.ts`.
 - Changes are committed on the current branch. No local Bun tests were run; no test pass is claimed. Exact resulting commit status is checked separately below.
 - No production imports, DB/API/UI/writer/schema/migration or financial-policy changes were made.
+
+### Slice A invalid-versus-legacy state separation — 2026-11-12
+
+- Follow-up semantic review found `invalid_source_context` incorrectly listed as a `legacy_unknown` reason even though the approved DTO contract reserves malformed/contradictory source context for the distinct `invalid` state.
+- Removed that reason from the legacy reason union and validator. The same reason text remains usable as the explanatory reason on `state: "invalid"`.
+- Added regression coverage proving invalid source context is accepted only under the invalid discriminant, not as a legacy-unknown row.
+- No production integration or financial behavior changes. No local tests were run; CI status for the resulting exact HEAD is checked separately.
