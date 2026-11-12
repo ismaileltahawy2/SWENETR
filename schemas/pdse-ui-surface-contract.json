@@ -1,6 +1,6 @@
 {
   "contract_id": "PDSE-UI-SURFACE-CONTRACT",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "status": "draft",
   "purpose": "Evidence-bounded route and journey impact mapping for the read-only PDSE analyzer. This contract identifies review targets; it does not authorize UI implementation.",
   "screens": {
@@ -31,12 +31,12 @@
     },
     "login": {
       "path": "src/routes/login.tsx",
-      "label": "Authentication entry",
-      "evidence": "confirmed authentication surface",
+      "label": "Authentication and account registration entry",
+      "evidence": "confirmed authentication surface; account registration supports customer, merchant and supplier roles",
       "roles": [
-        "person",
         "customer",
-        "merchant"
+        "merchant",
+        "supplier"
       ]
     },
     "shared_design_system": {
