@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.1.0",
+  "$id": "urn:swenetr:pdse:schemas:source-evidence-inventory:1.2.0",
   "title": "PDSE Source Evidence Inventory",
   "type": "object",
   "additionalProperties": false,
@@ -26,7 +26,7 @@
       "const": "PDSE-SOURCE-EVIDENCE-INVENTORY"
     },
     "version": {
-      "const": "1.1.0"
+      "const": "1.2.0"
     },
     "mode": {
       "const": "read_only_discovery"
@@ -204,7 +204,8 @@
                     "import_type",
                     "export",
                     "export_type",
-                    "import_type_query"
+                    "import_type_query",
+                    "import_equals"
                   ]
                 }
               }
