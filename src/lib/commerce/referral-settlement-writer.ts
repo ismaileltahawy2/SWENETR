@@ -464,7 +464,7 @@ async function exactReadback(
       treeRewards: ["id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root","amount_minor","currency","rule_version","ancestry_snapshot","attribution_evidence","status"],
       treePaths: ["id","settlement_id","allocation_id","order_id","aggregate_reward_id","beneficiary_user_id","path_kind","subject_merchant_id","subject_path_key","child_user_id","depth_from_root","weight_numerator","amount_minor","currency","rule_version","ordered_edge_ids_json","ordered_rule_versions_json","path_snapshot_json","path_identity","idempotency_key"],
       transactionRewards: ["id","allocation_id","order_id","beneficiary_merchant_id","referred_to_merchant_id","amount_minor","currency","rule_version","eligibility_snapshot","status"],
-      horizontalEntitlements: ["id","reward_id","allocation_id","order_id","beneficiary_merchant_id","source_product_id","canonical_product_id","restock_epoch","chain_id","hop_id","order_snapshot_id","fulfillment_evidence_id"],
+      horizontalEntitlements: ["id","reward_id","allocation_id","order_id","beneficiary_merchant_id","source_product_id","canonical_product_id","restock_epoch","route_id","chain_id","hop_id","order_snapshot_id","fulfillment_evidence_id"],
       routeRoles: ["id","reward_id","settlement_id","allocation_id","order_id","beneficiary_merchant_id","order_snapshot_id","chain_id","fulfillment_evidence_id","hop_id","sequence_no","participant_role","source_merchant_id","receiving_merchant_id","rule_version","evidence_snapshot_json","path_identity","idempotency_key"],
       surplus: ["id","allocation_id","bucket_key","amount_minor","currency","reason","idempotency_key"],
     } as const;
