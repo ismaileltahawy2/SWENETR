@@ -780,3 +780,10 @@ This sequence is subordinate only to an active P0 security/migration/Worker-D1 r
 - **PDSE contract readiness control:** implementation-consuming workstreams are blocked when required contracts are missing or not frozen. Frozen contracts only make a lane contract-ready; all execution remains review/approval gated and the analyzer is read-only.
 
 - **Design synchronization prerequisite:** the current stylesheet combines Quanta/HF semantic tokens with a separate SWENETR brand-token layer and contains competing font/cascade declarations. See `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md`. Do not automate global CSS or typography changes until token/font ownership is explicitly frozen.
+
+
+## Historical checkpoint interpretation — 2026-11-12
+
+The dated 2026-10-20 implementation checkpoints above are preserved as historical records and must not be read as the current implementation status. The latest verified commerce state is documented in `PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md` and the 2026-11-12 entry in `DAILY-PROGRESS-REPORT.md`: fulfillment creates the current commission allocation; verified referral attribution and route evidence are used to reclassify the referral reserve into held destination records; the settlement batch is atomic and uses exact primary readback. Beneficiary referral rewards remain `held`. There is still no verified beneficiary payout, withdrawal, provider payout reconciliation, or general referral refund/chargeback writer. Historical statements in this section such as "no commission amount ledger" and "referral attribution remains unverified" describe the state on their dated checkpoint only and are superseded by the later evidence-linked audit.
+
+The `packages/fnf` profile wallet/credits API is a separate FNF service billing interface: its wallet fields are subscription balance, purchased credits and on-demand credits denominated in backend credit-cents, normalized for display. It is not a SWENETR customer/merchant live-currency wallet, commission ledger, referral reward wallet, or payout facility. Do not use its existence as evidence that SWENETR money movement exists.
