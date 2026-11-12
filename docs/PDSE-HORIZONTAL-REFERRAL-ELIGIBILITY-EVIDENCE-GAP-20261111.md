@@ -666,3 +666,6 @@ Important limitation: this is a fail-closed safety barrier, not a completed reve
 
 
 The vertical referral settlement fixture now also attempts both forbidden status-only transitions (`reversed` and `cancelled`) against a real held tree reward and verifies that it remains held. This complements the horizontal fixture and covers both reward families at runtime. Test commit: `2144bd9` — CircleCI pending at this documentation update.
+
+
+A second bypass was closed in migration `0179`: the same `cancelled`/`reversed` statuses are now blocked on INSERT as well as UPDATE for both reward families. This prevents a caller from creating a reward already marked reversed without a compensating workflow. Static assertions now require all four insert/update guards. Commits `2f21bd7` and `aa2b753` were pending CircleCI at this update.
