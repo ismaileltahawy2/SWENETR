@@ -204,3 +204,7 @@ Relative imports and configured/workspace aliases now use the TypeScript compile
 The inventory now records all literal static import/export specifiers, not only relative paths and configured aliases. The payload/schema version is `1.3.0`. Resolution states distinguish repository files, unresolved relative paths, unresolved configured path aliases, unresolved runtime aliases (`@/`, `~/`), external package specifiers, and Node built-ins. External package and built-in edges have null `target_path`; they are evidence records, not resolved source files. Executable dynamic imports remain intentionally excluded.
 
 The alias-symlink fixture now uses the dedicated `path_alias_unresolved` status rather than the relative-path status. External package and Node builtin reference classification is covered by synthetic tests, including explicit exclusion of executable dynamic imports.
+
+### CommonJS literal require edges — schema 1.4.0
+
+The inventory payload/schema version is now `1.4.0`. TypeScript/JavaScript AST traversal also captures one-argument literal `require("...")` calls as `require_call` references. Relative require targets use the TypeScript resolver; bare package and Node builtin specifiers use the same non-file classification as ESM imports. Non-literal require calls and executable dynamic `import()` calls remain excluded.
