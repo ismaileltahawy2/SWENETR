@@ -417,3 +417,25 @@ The route-snapshot SQL predicate was centralized as `ORDER_PLACEMENT_COMPLETE_RO
 - API reuse commit: `c9f74622da155b12c2b428ff1e26501bdc3651c7`.
 - Migration-backed SQL regression commit: `134c1feaa873dc201f1780260597e97967ea9d29`.
 - The SQLite regression checks the actual migration schema and shared predicate; it is not a live D1 session/concurrency test.
+
+
+### Route replay bound to the immutable legacy intent — 2026-11-12
+
+The complete-snapshot predicate now also requires an exact join from the order's immutable route intent to the legacy route-to-hop compatibility link:
+- The route intent belongs to the same order and carries the same order idempotency key.
+- Its original product/merchant match the snapshot root.
+- Its receiving product/merchant match the order terminal.
+- Canonical identity and manufacturing year agree across intent, snapshot, chain, and legacy route.
+- The legacy route link resolves to the exact snapshot chain and terminal hop.
+
+This closes a lineage gap where a structurally complete snapshot could otherwise be disconnected from the route ID actually selected by the order. The replay evaluator also rejects an orphan snapshot when no route intent exists, rather than treating a NULL route ID as proof that the order was non-routed.
+
+Regression coverage includes a valid one-hop intent/link/snapshot, a valid two-hop chain with a partial child set rejected until the terminal child is inserted, a structurally complete orphan snapshot rejected without intent/link, plus pure replay-evaluator tests for orphan and mismatched route evidence.
+
+- Route-intent/legacy-link fixture commit: `b670d84aa23ef82e5177882baf2493b0cedd3dea`.
+- Replay evaluator orphan guard: `6d52524275927e710df14512fb564159ed6800e4`.
+- API readback projection: `a4b7ce5a25a581f38521d4181c140b29780c9dac`.
+- Pure evaluator regressions: `b67f266504288fc0648ce78d6378d114690d297b`.
+- Migration-backed orphan-link regression: `4dc5d3bec91c690008d918627a72c00d25b2a8b5`.
+- The test proves the migration-backed SQLite lineage and shared predicate; it does not establish production D1 concurrency or inspect production rows.
+- No production or financial data was modified.
