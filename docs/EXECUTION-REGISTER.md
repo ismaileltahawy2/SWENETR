@@ -205,3 +205,7 @@ The current approved scope is architecture and evidence design, plus the specifi
 - The separate legacy resolver's 32-depth limit is not the production loader's active limit. Earlier single-limit interpretation is corrected.
 - Resolution requires one canonical bound across loader/planner/snapshot/path materializer and integration tests at max/max+1. Do not raise 52 blindly without checking persisted weight_numerator and consumers.
 - Documentation-only; no runtime changes.
+
+#### Persisted referral path schema ceiling — confirmed
+
+Migration 0148 constrains `depth_from_root` to 0–52 and `weight_numerator` to 1–2^52. The TypeScript materializer mirrors this. Production loader accepts 64 edges, so paths of 53–64 edges pass loading but fail later materialization/persistence. Recommended alignment is loader/snapshot max 53 nodes (depth 0–52), not raising schema limits without separate approval. Boundary tests required across loader, snapshot, materializer, and SQLite.
