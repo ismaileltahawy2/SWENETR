@@ -381,3 +381,14 @@ The test suite now covers the successful lost-ack replay case, absent creation e
 - Regression test commit: `02138f77a70fa53df849ad155c1857e454f1dd06`.
 - This validates replay-decision logic and static API wiring; it does not simulate a real D1 lost-ack network boundary or simultaneous sessions.
 - No production database or financial records were changed.
+
+
+### Lost-ack execution-window regressions — 2026-11-12
+
+Extended order idempotency tests to exercise the generic D1 batch/readback boundary with order-specific durable evidence:
+- Batch mutates durable order evidence and decrements stock, then throws to simulate acknowledgement loss after commit. Primary readback returns the stored order; the shared replay contract confirms the exact request and required evidence, while stock remains decremented once.
+- A pre-commit rejection with empty readback does not report success and leaves stock unchanged.
+- If both the batch and primary readback fail, the outcome is `unavailable` and the caller must fail closed.
+
+- Test commit: `2273760c8ebd0ae01954adb278be9f6ed8ede1df`.
+- This composes the existing generic batch/readback helper with order-specific replay evidence; it is still a deterministic fault-injection test, not an actual Cloudflare D1 network interruption or production session test.
