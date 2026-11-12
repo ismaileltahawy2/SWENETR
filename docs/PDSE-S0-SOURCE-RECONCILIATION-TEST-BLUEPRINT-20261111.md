@@ -118,3 +118,12 @@ The change-manifest schema declares RFC 3339 date-time values. Runtime validatio
 - Test commit: 3670d143e47bbf87324915c19fcef0c1f7f956a1.
 - Exact-head CI is pending verification; local Bun tests were not run.
 - This is a validation-parity correction only. It does not change execution authorization or the read-only status of the impact analyzer.
+
+
+## 2026-11-12 — RFC 3339 parity extended to consumer review evidence
+
+The consumer resolver reviewed_at parser is now aligned with the date-time format declared by the consumer registry schema: case-insensitive T/Z and offsets through 23:59 are accepted; out-of-range offsets, impossible calendar dates, invalid clock values, and timestamps without a timezone remain rejected.
+
+- Implementation commit: 316267213b1dd527118f718ee7740cd56de7d27e — CircleCI success.
+- Regression test commit: b64f3fc8ba4f05c1c67e6a25969e074803502bb8 — CircleCI success.
+- Consumer inventory remains 15 entries with all mappings unreviewed; no implementation authorization is implied.
