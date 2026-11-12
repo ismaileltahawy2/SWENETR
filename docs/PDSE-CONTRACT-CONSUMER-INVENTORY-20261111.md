@@ -105,3 +105,14 @@ Regression coverage now asserts the five API journey mappings, the remaining arc
 **Verification:** CircleCI `ci/circleci: verify` passed for mapping commit `56499c5e8325801da4248b73c1eece13f6fb1ee0`, surface-contract version commit `8f5b6e5e3bf0d3fee9afdf1a0ebc5726a776ba67`, regression-test commit `2458c66f979bf033e7ee7c41d9c0ccf5052e5eb4`, and daily-report commit `804e71da419f284b87f0e4e331aa77d475f2f971`.
 
 The inventory remains intentionally incomplete: no exhaustive repository-wide contract catalogue or owner-reviewed consumer-to-contract mapping is claimed.
+
+
+## 9. Read-only source evidence discovery — 2026-11-12
+
+Added `scripts/pdse-source-evidence-inventory.mjs`, exposed as `bun run pdse:inventory`. It walks the configured repository evidence roots (`schemas`, `src`, `scripts`, `migrations`, `drizzle`, `tests`, and `docs`) and emits deterministic JSON to stdout. It records only exact values found under `contract_id`, `contractId`, `registry_id`, and qualifying schema `$id` fields, alongside repository-relative paths, byte counts, and SHA-256 hashes.
+
+The scanner is intentionally bounded and non-mutating: it ignores dependency/build/cache directories and symbolic links, skips files larger than 1 MB, rejects roots outside the repository, and does not write an inventory file or alter source files. Its output is explicitly marked `consumer_assignment: not_performed`, `review_state: evidence_pending_owner_review`, and `implementation_authorized: false`.
+
+This is a source-evidence collection primitive, not a consumer map. An identifier appearing in a file does not establish that a workstream depends on it. No automatic consumer assignment, contract requirement, approval, or gate migration is performed. Owner review remains necessary before any evidence can be promoted into the 15-consumer registry.
+
+Regression tests cover exact identifier extraction, deterministic ordering, exclusion behavior, repository-root containment, and source immutability. CircleCI verification for the scanner and test additions passed; the package command registration is awaiting its own CI result at the time of this update.
