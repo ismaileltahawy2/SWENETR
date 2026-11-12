@@ -461,3 +461,10 @@ Order replay readback no longer treats any single matching `created` event as su
 - API projection commit: `4e6192ef6cb1516a853afb4a075e85e5e5a97346`.
 - Duplicate-event evaluator regression: `56b8fb78b83da8f5cd32b72fe7cd2dcdeae14bc7`.
 - This is an evidence-cardinality check; it does not mutate or repair duplicate historical events.
+
+
+The creation-event cardinality expression is now centralized as `ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL` and reused by both order replay readback queries. A migration-backed SQLite regression proves one creation event yields valid evidence while a duplicate creation event is rejected.
+
+- Shared SQL predicate: `05309ca0c880bcb29ed0542a5be62fa5f11b6ece`.
+- API reuse: `7f730600666b8d5f1972dfa5cffd735e99c4e962`.
+- Migration-backed cardinality test: `ddc821673b535fc14f6ad790b2f6ac066309603c`.
