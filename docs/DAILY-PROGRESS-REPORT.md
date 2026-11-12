@@ -1425,3 +1425,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - **Related CI follow-up:** consumer prerequisite duplicate-ID regression a56405627dee3977185273a9033d14435693ef9e also subsequently reported CircleCI success.
 - **Limits:** this is version/fingerprint regression coverage, not a historical-plan database, automatic invalidation service, or complete JSON Schema validation. Local Bun suite was not run.
 - **Authorization:** no consumer mapping was approved; the registry remains inventory_pending; no implementation, migration, financial mutation, merge, or deployment was authorized.
+
+
+### Consumer-to-contract evidence boundary audit — 2026-11-12
+
+- Re-read the checked-in consumer map, JSON Schema, consumer resolver, migration evaluator, source-evidence inventory, and impact analyzer.
+- The registry remains intentionally `inventory_pending`; all 15 consumers are `unreviewed` with empty prerequisite lists. No consumer-contract relationship can be inferred from that empty inventory.
+- Source inventory identifiers and reachable module-chain candidates are discovery evidence only. They are not semantic proof that a consumer depends on a contract, and must not be copied into `required_contracts` without a human-reviewed source and exact version.
+- The impact analyzer's current `observedContractEvidence` is assembled from the change manifest's declared contract records plus the UI surface contract. It is not an independent scan of canonical contract definitions. Accordingly, a consumer diagnostic marked `clear_for_independent_review` means only that the declared prerequisites matched the supplied manifest evidence; it does not establish repository-wide contract existence or authorize implementation.
+- The existing warnings and gates preserve this distinction: consumer diagnostics remain diagnostic-only, the legacy global contract gate remains authoritative, and both `execution_authorized` and `write_operations` remain false. No runtime defect was confirmed in this audit, so no speculative mapping or code change was made.
+- **Verification:** the preceding daily-report update `e4a9adde6f973da972d8755ebcac1869a3ea279b` now reports CircleCI `ci/circleci: verify` success. This new audit note is documentation-only and awaits its own exact-commit CI result.
