@@ -864,3 +864,7 @@ Transitive identifier candidates retain one deterministic shortest discovered mo
 ### PDSE source evidence inventory 1.7.0
 
 The inventory now reports aggregate reachable-identifier candidate and affected-origin-file counts. These are reconciled from the per-file evidence arrays and support review prioritization only; they do not authorize a consumer binding or implementation.
+
+### Source-evidence configuration boundary
+
+The scanner rejects a symlinked root `tsconfig.json` before reading it, preserving the repository boundary during TypeScript resolver setup. This complements the existing package-manifest, scan-root, and resolved-module symlink protections.
