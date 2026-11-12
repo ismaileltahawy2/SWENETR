@@ -128,6 +128,37 @@ A source-only test review found useful safeguards already present; these must be
 
 Not established by these tests: catalogue/dashboard DTO propagation, historical unknown-provenance display, grouped merchant KPI behavior, owner Budget Surplus grouping by persisted precision/release, exact serialization for unsafe JSON integers, or SQLite aggregate overflow behavior. These remain read-model acceptance gaps, not claims that the existing financial writer protections are absent.
 
-## 9. Explicit non-authorization
+
+## 10. Extended consumer inventory — exact-head source review
+
+The MRM-0 pass has now inspected all tracked TypeScript/TSX application files whose paths indicate API, route, dashboard, developer, report or export responsibilities. No dedicated report/export route or file was found in that source inventory; this is a bounded repository-path search, not proof that no future or external export surface exists.
+
+Additional concrete consumers and API projection points:
+
+- `getMerchantDashboard` product query selects `p.price_minor,p.currency` but not `p.currency_minor_digits`; the order query uses `orders.*`, which currently includes the persisted order precision field. The product projection must be corrected with the shared contract, not by inferring from currency.
+- `getMerchantDashboard` computes `salesMinor` as one SUM of fulfilled `orders.total_minor` over all merchant products, and returns it as a single scalar. The existing `tests/merchant-dashboard-attribution.test.ts` verifies merchant attribution filtering but contains only one currency and therefore does not test currency/precision partitioning.
+- `listStockoutReferralCandidates` projects `price_minor,currency,stock` only. `src/routes/dashboard.tsx` renders each candidate price through the same hard-coded 2-digit formatter. This is another merchant-facing product-price path.
+- `listProducts` projects public product prices without `currency_minor_digits`; `src/routes/index.tsx` defines a separate Product type and formatter with the same hard-coded 2-digit scaling.
+- `getOwnerBudgetSurplusLedger` selects raw amount details as SQLite numeric values and returns them typed as `number`; its grouped SUM is also typed as `number`. Precision is absent from both projections and grouping keys. The owner page consumes both via a runtime-`Intl` formatter.
+- TAHAWY owner ledger detail amounts are correctly returned as exact decimal strings. However, the counts omit source precision/release context, and the current Budget Surplus TAHAWY table displays currency but does not display source precision/release context. Do not change the existing exact string arithmetic.
+- Several unrelated SQL `SUM(amount_minor)` expressions in `commerce.functions.ts` are used inside fulfillment/commission integrity guards. They are not display read models and are outside this DTO migration; do not refactor those guards as part of MRM without a separate correctness review.
+
+### MRM-0 inventory status
+
+| Consumer | API / query | UI | Remaining evidence task |
+|---|---|---|---|
+| Public catalogue price | `listProducts` omits precision | `routes/index.tsx` assumes 2 digits | Add API + route assertions |
+| Merchant inventory price | `getMerchantDashboard` product projection omits precision | `routes/dashboard.tsx` assumes 2 digits | Add DTO + route assertions |
+| Merchant order history | `orders.*` includes persisted order precision | UI ignores it | Assert order snapshot reaches formatter unchanged |
+| Merchant fulfilled-sales KPI | Mixed-context scalar SUM | KPI renders scalar | Replace with grouped totals after contract approval |
+| Stockout receiver candidate price | Candidate projection omits precision | Dashboard assumes 2 digits | Add candidate DTO + route assertions |
+| Owner Budget Surplus details | Precision/release omitted; numeric amount | Runtime-`Intl` formatter | Exact-string projection and unknown-state tests |
+| Owner Budget Surplus totals | Group by currency + bucket only | Runtime-`Intl` formatter | Full-context grouping + overflow tests |
+| Owner TAHAWY details/counts | Exact amount string retained; count context incomplete | Raw amount shown; currency shown | Add context metadata without converting amount string |
+| Export/report files | No dedicated app source file found in bounded TS/TSX path scan | No dedicated export route found | Revisit if/when an export endpoint or connected reporting consumer is introduced |
+
+The contract remains a draft. No route/API source implementation has been changed in this pass.
+
+## 11. Explicit non-authorization
 
 This draft does not approve a currency registry, release identity scheme, currency additions, currency-definition changes, migration, historical backfill, commission rule changes, ledger writes, settlements, payouts, FX conversions, production writes, merge or deployment. Existing legacy behavior remains in place until the contract and implementation are reviewed and tested.
