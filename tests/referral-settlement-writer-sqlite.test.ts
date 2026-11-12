@@ -361,6 +361,16 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
     expect(sqlite.query(
       "SELECT status FROM referral_tree_rewards WHERE allocation_id=?",
     ).get(allocationId)).toEqual({ status: "held" });
+
+    expect(() => sqlite.query(`
+      INSERT INTO referral_tree_rewards
+        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
+      SELECT 'tree-reversal-insert',allocation_id,order_id,beneficiary_user_id,child_user_id,
+             depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,
+             attribution_evidence,'reversed'
+      FROM referral_tree_rewards WHERE allocation_id=?
+    `).run(allocationId)).toThrow(/compensating workflow/);
   } finally {
     sqlite.close();
   }
