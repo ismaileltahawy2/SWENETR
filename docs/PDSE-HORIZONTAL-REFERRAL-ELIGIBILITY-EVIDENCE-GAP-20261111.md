@@ -663,3 +663,6 @@ Commits:
 - Static guard coverage `9630f8b` — CircleCI pending at documentation time.
 
 Important limitation: this is a fail-closed safety barrier, not a completed reversal feature. A future design still needs the compensating entry semantics, partial/full reversal rules, actor/provider evidence, idempotency, reserve/destination accounting treatment, and legal review. Paid-out reward recovery remains outside this barrier. The horizontal entitlement slot remains consumed until genuine restock, regardless of any future financial reversal.
+
+
+The vertical referral settlement fixture now also attempts both forbidden status-only transitions (`reversed` and `cancelled`) against a real held tree reward and verifies that it remains held. This complements the horizontal fixture and covers both reward families at runtime. Test commit: `2144bd9` — CircleCI pending at this documentation update.
