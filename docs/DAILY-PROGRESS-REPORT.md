@@ -1632,3 +1632,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - The tests assert the attempted reward leaves no row and the pre-existing reserve/surplus fact remains unchanged.
 - Test commit: `e2d319e02a1c63c3725dd184ddfce2c14d9f75a5`. CI status is pending until confirmed by the provider.
 - No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### Association reserve reverse-direction conservation tests — 2026-11-12
+
+- Extended the Association minor-unit pool regression suite to test the opposite write direction: reserve insertion after an existing reward, and reserve amount update in the presence of both an existing reward and Budget Surplus.
+- Both cases assert the over-cap write is rejected and the pre-existing ledger facts remain unchanged.
+- Test commit: `e45c3b06acf416cc5c1f76e160cf2bda276d4771`. CI must be checked separately; the prior report-only commit `bdd9e90` had a failing CircleCI status, while the underlying test commit `e2d319e` was green.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
