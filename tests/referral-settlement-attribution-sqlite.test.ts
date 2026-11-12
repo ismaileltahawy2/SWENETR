@@ -1446,9 +1446,43 @@ test("refuses to commit a horizontal reward when its entitlement materialization
       VALUES ('reserve-a-b','allocation-a-b','referral',100,'held_for_review')
     `).run();
 
-    // Simulate a partially applied/drifted migration: reward admission still
-    // validates the route, but its AFTER INSERT entitlement writer is missing.
-    db.exec("DROP TRIGGER trg_transaction_referral_reward_record_horizontal_entitlement");
+    // Prepare a second order on the same immutable route so the first
+    // allocation proves the normal exact-readback path and the second exercises
+    // the missing-materializer commit barrier.
+    insertOrder(db, {
+      id: "order-a-b-missing",
+      productId: "receiver-product-b",
+      merchantId: "merchant-b",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-a-b-missing','order-a-b-missing','chain-a-b','hop-a-b',1,
+              'origin-product','origin-merchant','canonical-1','2025','snapshot-a-b-missing-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-missing',1,'snapshot-a-b-missing','chain-a-b','hop-a-b')
+    `).run();
+    insertAllocation(db, {
+      id: "allocation-a-b-missing",
+      orderId: "order-a-b-missing",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    fulfillOrder(db, "order-a-b-missing");
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-a-b-missing','snapshot-a-b-missing','order-a-b-missing',
+              'allocation-a-b-missing','chain-a-b','hop-a-b',1)
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-a-b-missing','allocation-a-b-missing','referral',100,'held_for_review')
+    `).run();
 
     const adapter = {
       prepare(sql: string) {
@@ -1466,22 +1500,43 @@ test("refuses to commit a horizontal reward when its entitlement materialization
       },
     } as unknown as D1Database;
 
-    const result = await settleHeldReferralReserve(
+    const successful = await settleHeldReferralReserve(
       adapter,
       { id: "merchant-b", role: "merchant" },
       "allocation-a-b",
     );
-    expect(result).toMatchObject({ ok: false });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get())
-      .toEqual({ count: 0 });
-    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards").get())
-      .toEqual({ count: 0 });
-    expect(db.query("SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements").get())
-      .toEqual({ count: 0 });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get())
-      .toEqual({ count: 0 });
+    expect(successful).toMatchObject({
+      ok: true,
+      repeated: false,
+      transactionRewardCount: 1,
+    });
     expect(db.query(
-      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-a-b'",
+      "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE allocation_id='allocation-a-b'",
+    ).get()).toEqual({ count: 1 });
+
+    // Simulate a partially applied/drifted migration: reward admission still
+    // validates the route, but its AFTER INSERT entitlement writer is missing.
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_record_horizontal_entitlement");
+    const result = await settleHeldReferralReserve(
+      adapter,
+      { id: "merchant-b", role: "merchant" },
+      "allocation-a-b-missing",
+    );
+    expect(result).toMatchObject({ ok: false });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-a-b-missing'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b-missing'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE allocation_id='allocation-a-b-missing'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE allocation_id='allocation-a-b-missing'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-a-b-missing'",
     ).get()).toEqual({ gross_minor: 100, consumed_minor: 0, pending_minor: 0 });
   } finally {
     db.close();
