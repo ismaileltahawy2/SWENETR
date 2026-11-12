@@ -178,3 +178,10 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Owner display derives precision from current `Intl` metadata and numeric division, not persisted source precision. Exact text projection and provenance-aware grouping remain required.
 - Existing tests cover individual unsafe-entry rejection and ledger invariants, but not aggregate overflow, precision partitioning, or owner endpoint exact-text projection.
 - TAHAWY exact text path remains separate. No runtime or financial behavior changed; future owner-ledger migration requires explicit authorization.
+
+### Merchant KPI and order replay audit — 2026-11-12
+
+- Confirmed merchant dashboard `salesMinor` is a single SUM over fulfilled orders with no currency/precision/release grouping; it can combine incompatible currencies and can overflow.
+- Public and merchant product projections omit persisted precision. Merchant order SQL includes the precision column via `orders.*`, but numeric DTOs and current UI formatting still discard its semantic effect.
+- Order creation/replay success responses omit precision/provenance and require a separate idempotency compatibility review.
+- Recorded in the contract; no API/UI runtime changes or financial writes.
