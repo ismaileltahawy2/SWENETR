@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolveContainedEvidencePath, topologicalLayers, validateChangeManifest, writeImmutablePlanArtifact } from "../scripts/pdse-impact-analyzer.mjs";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
+import { verifyPdsePlanArtifact } from "../scripts/verify-pdse-plan-artifact.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
 const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
@@ -1512,5 +1513,23 @@ describe("PDSE immutable planning artifacts", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+
+describe("PDSE generated plan artifact verifier", () => {
+  test("accepts a complete dependency-ordered read-only generated plan", () => {
+    const plan = buildImpactPlan(baseManifest);
+    expect(verifyPdsePlanArtifact(plan)).toEqual([]);
+  });
+
+  test("rejects a generated plan that loses its non-execution guard", () => {
+    const plan = buildImpactPlan(baseManifest);
+    plan.generated_work_package_batches[0].work_packages[0].execution_authorized = true;
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      expect.stringContaining("is not planning-only"),
+    );
+    expect(verifyPdsePlanArtifact({ ...plan, write_operations: true }))
+      .toContain("plan must not enable write operations");
   });
 });
