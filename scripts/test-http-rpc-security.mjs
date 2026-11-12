@@ -2006,12 +2006,13 @@ VALUES
   if (!reversalRaceSource) {
     throw new Error("Could not find a distinct, fulfilled, held, precision-snapshotted Referral Tree source for the TAHAWY reversal/readback ordering test: " + reversalRaceSourceOutput);
   }
-  const reversalRaceClaim = await postServerFunction(aggregationChoiceId, {
+  const reversalRacePayload = {
     sourceEntitlementType: "referral_tree_reward",
     sourceEntitlementId: reversalRaceSource[1],
     routeChoice: "swenetr_threshold",
     idempotencyKey: "rpc:aggregation:reverse-before-readback",
-  }, {
+  };
+  const reversalRaceClaim = await postServerFunction(aggregationChoiceId, reversalRacePayload, {
     cookie: "swenetr_session=rpc-session-merchant-d",
     d1StatementFault: "reverse-before-final-readback",
   });
@@ -2026,7 +2027,18 @@ VALUES
   if (!reversalRaceState.includes("1|1|held|1")) {
     throw new Error("The test-only reversal/readback ordering did not preserve one immutable claim, one exact compensating row, and the held source state: " + reversalRaceState);
   }
-  console.log("[http-rpc-security] TAHAWY claim was rejected as active when an exact compensating reversal committed before final primary readback.");
+  const reversedClaimReplay = await postServerFunction(aggregationChoiceId, reversalRacePayload, {
+    cookie: "swenetr_session=rpc-session-merchant-d",
+  });
+  if (reversedClaimReplay.response.status >= 500 || reversedClaimReplay.okValue?.s !== 3) {
+    throw new Error("An idempotent replay reactivated a TAHAWY claim after its compensating reversal: HTTP " + reversedClaimReplay.response.status + " " + reversedClaimReplay.body.slice(0, 900));
+  }
+  const reversalReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries c WHERE c.entry_kind='claim' AND c.source_entitlement_type='referral_tree_reward' AND c.source_entitlement_id='" + reversalRaceSource[1] + "')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries r JOIN tahawy_aggregation_book_entries c ON c.id=r.compensates_entry_id WHERE r.entry_kind='reversal' AND c.source_entitlement_type='referral_tree_reward' AND c.source_entitlement_id='" + reversalRaceSource[1] + "');"]);
+  if (!reversalReplayState.includes("1|1")) {
+    throw new Error("Replaying a reversed claim changed the immutable claim/reversal pair: " + reversalReplayState);
+  }
+  console.log("[http-rpc-security] TAHAWY claim was rejected when reversal preceded final readback, and replay could not reactivate it.");
 
   const repeatedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (repeatedAggregationChoice.response.status >= 500 || repeatedAggregationChoice.okValue?.s !== 2) {
