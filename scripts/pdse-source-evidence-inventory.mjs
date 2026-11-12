@@ -101,7 +101,7 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
 }
 
 function extractModuleReferences(content, sourcePath, repositoryRoot) {
-  const expression = /(?:^|\n)\s*(?:import(?:\s+type)?\s+(?:[^;]*?\s+from\s+)?|export\s+[^;]*?\s+from\s+|import\s*\()(["'])(\.{1,2}\/[^"'\n]+)\1/gm;
+  const expression = /(?:^|\n)\s*(?:import(?:\s+type)?\s+(?:[^;]*?\s+from\s+)?|export\s+[^;]*?\s+from\s+)(["'])(\.{1,2}\/[^"'\n]+)\1/gm;
   const found = [];
   for (const match of content.matchAll(expression)) {
     const specifier = match[2];
