@@ -41,6 +41,7 @@ function makeLedger(eventOverrides: Record<string, unknown> = {}, payloadOverrid
     mode: "read-only-dry-run",
     event_count: 1,
     chain_head: event_hash,
+    packages: [],
     events: [{ ...entry, event_hash }],
     execution_authorized: false,
     implementation_authorized: false,
@@ -61,6 +62,22 @@ describe("PDSE synchronization ledger closed event schema", () => {
     const ledger = makeLedger({}, { reviewer_override: "untrusted" });
     expect(verifyPdseSynchronizationLedger(ledger)).toContain(
       "event 1 payload contains unsupported or event-incompatible fields",
+    );
+  });
+  test("rejects unsupported top-level ledger fields", () => {
+    const ledger = { ...makeLedger(), unexpected_metadata: "untrusted" };
+    expect(verifyPdseSynchronizationLedger(ledger)).toContain(
+      "ledger contains unsupported top-level fields",
+    );
+  });
+
+  test("rejects unsupported package snapshot fields", () => {
+    const ledger = {
+      ...makeLedger(),
+      packages: [{ package_id: "PKG-1", unexpected_metadata: "untrusted" }],
+    };
+    expect(verifyPdseSynchronizationLedger(ledger)).toContain(
+      "package snapshot 1 contains unsupported fields",
     );
   });
 });
