@@ -817,3 +817,41 @@ test("0181 rejects Association claims when the paired minor-unit projection is n
     "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='claim'",
   ).get()).toEqual({ count: 0 });
 });
+
+
+test("0182 requires Referral Tree aggregation claims to match the exact held source snapshot", () => {
+  const source = claim({
+    id: "referral-exact-source-fixture",
+    source_entitlement_id: "referral-exact-source",
+    amount_tahawy: "200000",
+    source_amount_minor: "1000",
+    source_currency: "EGP",
+    idempotency_key: "aggregate:referral-exact-source-fixture",
+  });
+  seedReferralEntitlement(source);
+
+  const valid = {
+    ...source,
+    id: "referral-exact-source-valid-claim",
+    idempotency_key: "aggregate:referral-exact-source-valid-claim",
+  };
+  insertEntry(valid, false);
+
+  const mismatches = [
+    { amount_tahawy: "200001" },
+    { source_amount_minor: "1001" },
+    { source_currency: "USD" },
+  ] as const;
+  for (const [index, mutation] of mismatches.entries()) {
+    expect(() => insertEntry({
+      ...source,
+      ...mutation,
+      id: `referral-exact-source-invalid-${index}`,
+      idempotency_key: `aggregate:referral-exact-source-invalid-${index}`,
+    }, false)).toThrow(/must match its exact held source snapshot/);
+  }
+
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='referral-exact-source'",
+  ).get()).toEqual({ count: 1 });
+});
