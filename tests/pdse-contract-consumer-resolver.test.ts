@@ -120,6 +120,27 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("rejects duplicate prerequisite contract IDs even when versions differ", () => {
+    const entry = registryEntry("DB", "reviewed_requirements", [
+      { contract_id: "ORDER-PERSISTENCE", version: "1.0.0" },
+      { contract_id: "ORDER-PERSISTENCE", version: "2.0.0" },
+    ]);
+    const result = resolve("DB", [entry]);
+    expect(result.status).toBe("configuration_error");
+    expect(result.errors).toContain("Required contract IDs must be non-empty and unique for this consumer");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("declares duplicate prerequisite record rejection in the consumer-map schema", () => {
+    const registrySchema = JSON.parse(readFileSync(
+      new URL("../schemas/pdse-contract-consumer-map.schema.json", import.meta.url),
+      "utf8",
+    ));
+    expect(registrySchema.properties.consumers.items.properties.required_contracts.uniqueItems).toBe(true);
+    expect(registrySchema.properties.consumers.items.properties.required_contracts.description)
+      .toContain("uniqueness by contract_id");
+  });
+
   test("rejects unsupported fields on required contract records", () => {
     const entry = registryEntry("DB", "reviewed_requirements", [
       { ...requirement(), inferred_from_source: true },
