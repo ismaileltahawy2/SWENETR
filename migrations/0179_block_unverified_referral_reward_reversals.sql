@@ -31,3 +31,19 @@ WHEN NEW.status IN ('cancelled','reversed')
 BEGIN
   SELECT RAISE(ABORT, 'referral reward reversal requires an approved compensating workflow; status-only reversal is blocked');
 END;
+
+CREATE TRIGGER trg_referral_tree_reward_reversal_terminal_state_immutable
+BEFORE UPDATE OF status ON referral_tree_rewards
+WHEN OLD.status IN ('cancelled','reversed')
+  AND NEW.status IS NOT OLD.status
+BEGIN
+  SELECT RAISE(ABORT, 'cancelled or reversed referral reward states are terminal and immutable');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_reversal_terminal_state_immutable
+BEFORE UPDATE OF status ON transaction_referral_rewards
+WHEN OLD.status IN ('cancelled','reversed')
+  AND NEW.status IS NOT OLD.status
+BEGIN
+  SELECT RAISE(ABORT, 'cancelled or reversed referral reward states are terminal and immutable');
+END;
