@@ -177,6 +177,14 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
       throw new TypeError(`event ${index + 1} has a missing or duplicate event_id`);
     }
     eventIds.add(event.event_id);
+    const eventSnapshot = {
+      ...event,
+      ...(event.event_type === "output_submitted" &&
+          event.evidence_ref && typeof event.evidence_ref === "object" &&
+          !Array.isArray(event.evidence_ref)
+        ? { evidence_ref: { ...event.evidence_ref } }
+        : {}),
+    };
     if (!EVENT_TYPES.has(event.event_type)) throw new TypeError(`event ${event.event_id} has an unsupported event_type`);
     if (!hasOnlyKeys(event, EVENT_INPUT_FIELDS[event.event_type])) {
       throw new TypeError(`event ${event.event_id} contains unsupported or event-incompatible fields`);
@@ -216,7 +224,7 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
       state.submitted_event_id = event.event_id;
       state.decision_event_id = null;
       state.reviewer = null;
-      state.evidence_ref = event.evidence_ref;
+      state.evidence_ref = eventSnapshot.evidence_ref;
     } else {
       if (state.state !== "awaiting_human_decision") {
         throw new TypeError(`package ${event.package_id} has no submitted output awaiting a decision`);
@@ -252,7 +260,7 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
       occurred_at: event.occurred_at,
       source_impact_fingerprint: event.source_impact_fingerprint,
       previous_hash: previousHash,
-      payload: { ...event },
+      payload: eventSnapshot,
     };
     const eventHash = sha256(canonicalJson(entry));
     chain.push({ ...entry, event_hash: eventHash });
