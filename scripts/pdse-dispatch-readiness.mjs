@@ -83,6 +83,7 @@ export function buildPdseDispatchReadiness(plan) {
       awaiting_human_review: count("awaiting_human_review"),
       waiting_for_upstream_acceptance: count("waiting_for_upstream_acceptance"),
       blocked_by_execution_gate: count("blocked_by_execution_gate"),
+      blocked_by_upstream_gate: count("blocked_by_upstream_gate"),
     },
     batches: projectedBatches,
     execution_authorized: false,
