@@ -128,7 +128,14 @@ describe("PDSE read-only impact analyzer", () => {
     });
 
     expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["architecture"]);
-    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["api_contracts", "architecture"]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.journeys.map((journey) => journey.id)).toEqual([
+      "customer_browse_and_order",
+      "customer_checkout",
+      "merchant_inventory_and_fulfillment",
+      "merchant_order_management",
+      "owner_accounting_review",
+    ]);
     expect(plan.surface_impacts.review_tasks).toEqual(expect.arrayContaining([
       expect.objectContaining({
         task_id: "MAP-SURFACE-ARCHITECTURE",
