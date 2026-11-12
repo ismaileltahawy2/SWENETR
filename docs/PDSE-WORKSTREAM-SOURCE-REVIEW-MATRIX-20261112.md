@@ -105,3 +105,10 @@ Additional bounded source slice: `src/lib/commerce/currency-conversion-writer.ts
 The writer validates the source amount/currency/precision against the exact fulfilled order and uses an immutable exchange-rate snapshot for the source/target pair. The conversion record persists source/target numeric precision, rounding rule and conversion-rule version. Target precision is still runtime Intl/ICU-derived. Neither the FX snapshot nor conversion stores source/target currency-definition release IDs. Database guards cover pair identity, timestamps, immutability, idempotency and arithmetic rule version, not currency-definition release provenance. The writer explicitly rejects settlement purpose; no settlement capability is inferred from the table enum.
 
 **FIN disposition:** FX source numeric precision has an immutable order parent; target numeric precision is captured at conversion time but lacks an immutable registry-release parent. Both release IDs are absent. No finance consumer prerequisite assignment is made.
+
+
+### QA follow-up — historical Worker/D1 commission expectations — 2026-11-12
+
+`docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md` contains dated historical checkpoints that still mention 1% and 50/40/10. A documentation-only supersession notice has now been appended: those values are historical and are superseded by the current owner-approved 2.5% gross-sale commission and 50/20/20/10 component split. Future integration fixtures must derive expected values from the current versioned policy; historical CI evidence proves only the code/policy at its exact commit.
+
+This correction does not rewrite historical run evidence or change commission behavior. No consumer-map status or required-contract assignment is made.
