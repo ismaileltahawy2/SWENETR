@@ -37,6 +37,15 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
     if (event.previous_hash !== previousHash) errors.push(`event ${index + 1} has a broken previous-hash link`);
     const entry = { ...event };
     delete entry.event_hash;
+    if (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload)) {
+      errors.push(`event ${index + 1} payload must be an object`);
+    } else {
+      for (const field of ["sequence", "event_id", "event_type", "package_id", "occurred_at", "source_impact_fingerprint"]) {
+        if (event[field] !== event.payload[field]) {
+          errors.push(`event ${index + 1} ${field} does not match its payload`);
+        }
+      }
+    }
     const expectedHash = sha256(canonicalJson(entry));
     if (event.event_hash !== expectedHash) errors.push(`event ${index + 1} hash does not match its payload`);
     previousHash = event.event_hash;
@@ -49,7 +58,10 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
   }
   if (plan) {
     const planErrors = verifyPdsePlanArtifact(plan);
-    if (planErrors.length) errors.push("source plan is invalid");
+    if (planErrors.length) {
+      errors.push("source plan is invalid");
+      return errors;
+    }
     if (ledger.change_id !== plan.change_id) errors.push("ledger change id does not match source plan");
     if (ledger.source_impact_fingerprint !== plan.evidence_hashes?.impact_fingerprint) {
       errors.push("ledger fingerprint does not match source plan");
