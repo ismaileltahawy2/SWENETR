@@ -31,6 +31,7 @@ type ExpectedSettlement = {
   treeRewards: Array<Record<string, string | number | null>>;
   treePaths: Array<Record<string, string | number | null>>;
   transactionRewards: Array<Record<string, string | number | null>>;
+  horizontalEntitlements: Array<Record<string, string | number | null>>;
   routeRoles: Array<Record<string, string | number | null>>;
   surplusEntries: Array<Record<string, string | number | null>>;
   reclassifications: Array<Record<string, string | number | null>>;
@@ -259,6 +260,33 @@ async function buildExpectedSettlement(
     }
   }
 
+  // The entitlement ledger is the durable three-per-restock-epoch counter.
+  // Model its exact expected rows so a successful batch/readback cannot silently
+  // accept a reward whose AFTER INSERT entitlement trigger failed to materialize.
+  const horizontalEntitlements: Array<Record<string, string | number | null>> = [];
+  for (const reward of transactionRewards) {
+    const beneficiaryId = String(reward.beneficiary_merchant_id);
+    const sourceParticipants = attribution.routeParticipants.filter(
+      (participant) => participant.originalMerchantId === beneficiaryId,
+    );
+    if (sourceParticipants.length !== 1) return null;
+    const participant = sourceParticipants[0];
+    horizontalEntitlements.push({
+      id: `horizontal-entitlement:${String(reward.id)}`,
+      reward_id: String(reward.id),
+      allocation_id: allocationId,
+      order_id: attribution.orderId,
+      beneficiary_merchant_id: beneficiaryId,
+      source_product_id: participant.sourceProductId,
+      canonical_product_id: participant.canonicalProductId,
+      restock_epoch: participant.sourceRestockEpoch,
+      chain_id: participant.chainId,
+      hop_id: participant.hopId,
+      order_snapshot_id: participant.orderSnapshotId,
+      fulfillment_evidence_id: participant.fulfillmentEvidenceId,
+    });
+  }
+
   const surplusIds = new Map<string, string>();
   const surplusEntries: Array<Record<string, string | number | null>> = [];
   for (const item of plan.surplusByReason) {
@@ -322,6 +350,7 @@ async function buildExpectedSettlement(
     treeRewards,
     treePaths: resolvedTreePaths,
     transactionRewards,
+    horizontalEntitlements,
     routeRoles,
     surplusEntries,
     reclassifications,
@@ -359,7 +388,7 @@ async function exactReadback(
       || header.status !== "committed"
       || typeof header.committed_at !== "string") return false;
 
-    const [reclasses, treeRewards, treePaths, transactionRewards, routeRoles, surplus, audit, reserve, totals] =
+    const [reclasses, treeRewards, treePaths, transactionRewards, horizontalEntitlements, routeRoles, surplus, audit, reserve, totals] =
       await Promise.all([
         db.prepare(
           `SELECT id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
@@ -390,6 +419,12 @@ async function exactReadback(
                   evidence_snapshot_json,path_identity,idempotency_key
            FROM transaction_referral_reward_route_participants WHERE settlement_id=? ORDER BY id`,
         ).bind(expected.settlement.id).all<Record<string, unknown>>(),
+        db.prepare(
+          `SELECT id,reward_id,allocation_id,order_id,beneficiary_merchant_id,
+                  source_product_id,canonical_product_id,restock_epoch,chain_id,hop_id,
+                  order_snapshot_id,fulfillment_evidence_id
+           FROM stockout_horizontal_entitlements WHERE allocation_id=? ORDER BY id`,
+        ).bind(expected.settlement.allocation_id).all<Record<string, unknown>>(),
         db.prepare(
           `SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key
            FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral' ORDER BY id`,
@@ -429,6 +464,7 @@ async function exactReadback(
       treeRewards: ["id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root","amount_minor","currency","rule_version","ancestry_snapshot","attribution_evidence","status"],
       treePaths: ["id","settlement_id","allocation_id","order_id","aggregate_reward_id","beneficiary_user_id","path_kind","subject_merchant_id","subject_path_key","child_user_id","depth_from_root","weight_numerator","amount_minor","currency","rule_version","ordered_edge_ids_json","ordered_rule_versions_json","path_snapshot_json","path_identity","idempotency_key"],
       transactionRewards: ["id","allocation_id","order_id","beneficiary_merchant_id","referred_to_merchant_id","amount_minor","currency","rule_version","eligibility_snapshot","status"],
+      horizontalEntitlements: ["id","reward_id","allocation_id","order_id","beneficiary_merchant_id","source_product_id","canonical_product_id","restock_epoch","chain_id","hop_id","order_snapshot_id","fulfillment_evidence_id"],
       routeRoles: ["id","reward_id","settlement_id","allocation_id","order_id","beneficiary_merchant_id","order_snapshot_id","chain_id","fulfillment_evidence_id","hop_id","sequence_no","participant_role","source_merchant_id","receiving_merchant_id","rule_version","evidence_snapshot_json","path_identity","idempotency_key"],
       surplus: ["id","allocation_id","bucket_key","amount_minor","currency","reason","idempotency_key"],
     } as const;
@@ -436,6 +472,7 @@ async function exactReadback(
       || !sameRows(treeRewards.results ?? [], expected.treeRewards, keys.treeRewards)
       || !sameRows(treePaths.results ?? [], expected.treePaths, keys.treePaths)
       || !sameRows(transactionRewards.results ?? [], expected.transactionRewards, keys.transactionRewards)
+      || !sameRows(horizontalEntitlements.results ?? [], expected.horizontalEntitlements, keys.horizontalEntitlements)
       || !sameRows(routeRoles.results ?? [], expected.routeRoles, keys.routeRoles)
       || !sameRows(surplus.results ?? [], expected.surplusEntries, keys.surplus)) return false;
 
