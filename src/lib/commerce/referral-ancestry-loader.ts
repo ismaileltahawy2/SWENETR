@@ -21,7 +21,7 @@ export type ReferralEdgeReader = {
   prepare(sql: string): D1Statement;
 };
 
-const MAX_ANCESTRY_DEPTH = 64;
+const MAX_ANCESTRY_DEPTH = 53;
 
 /**
  * Loads only the requested subject account's persisted registration ancestry chain,
@@ -44,9 +44,10 @@ export async function loadVerifiedReferralAncestry(
   const visited = new Set<string>([subjectUserId]);
   let cursor = subjectUserId;
 
-  // Read one final parent cursor after the 64th accepted edge so an
+  // Read one final parent cursor after the 53rd accepted edge so an
   // exactly-at-limit chain can prove that its root has no additional parent.
-  // A row at that cursor is a 65th edge and must fail closed.
+  // A row at that cursor is a 54th edge and must fail closed. This aligns the
+  // loader with persisted depth_from_root 0..52 (53 beneficiary positions).
   for (let depth = 0; depth <= MAX_ANCESTRY_DEPTH; depth += 1) {
     let rows: ReferralEdgeRow[];
     try {
