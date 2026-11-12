@@ -441,3 +441,20 @@ To avoid treating every descendant without a direct precision column as equally 
 **No new writer defect established in this slice:** the listed descendants are not automatically missing precision if an exact immutable order parent exists. Their read models still need to join and validate that parent; the absence of a direct precision column alone is not grounds for a migration. The unresolved common release identity remains absent throughout the parent chain.
 
 **Disposition:** schema/trigger source review only. No schema or runtime changes; no backfill, financial mutation, payout, or hosted D1 validation.
+
+
+## 28. FX conversion source/target release provenance — 2026-11-12
+
+Review of `src/lib/commerce/currency-conversion-writer.ts` and migrations `0018`, `0021`, `0022`, `0023`, and `0073` confirms a second release-provenance boundary beyond the TAHAWY claim chain:
+
+- The writer restricts persisted reporting/comparison conversions to a fulfilled order source. It verifies exact source amount, currency and `source_minor_digits` against the immutable order snapshot.
+- The referenced exchange-rate snapshot is immutable and binds the source/target currency pair, scaled rate, rate source/reference and effective/captured timestamps.
+- The writer resolves target precision at conversion time through `getCurrencyMinorDigits(requested.targetCurrency)`, which uses runtime Intl/ICU metadata. It explicitly documents that source precision comes from the immutable order while target precision remains runtime-derived until a versioned registry exists.
+- `currency_conversions` persists source/target currency and precision, rounding rule, conversion rule version and the FX snapshot ID. It does not persist source or target currency-definition release IDs.
+- Database triggers enforce rate-pair equality, timestamp validity, immutable FX/conversion records, duplicate identity rejection, identity-rate behavior for same-currency conversions, and the supported conversion arithmetic version. None of those guards pins either currency's definition release.
+
+**Classification:** source-side numeric precision has an immutable order parent; target-side numeric precision is captured as a number at conversion time but has no immutable definition-release parent. The FX rate snapshot identifies the rate, not the ISO/currency-definition release. A future registry-aware conversion contract must carry both source and target release IDs, resolve them server-side, validate them against the exact order and FX snapshot, and include them in idempotency/readback identity. Do not retrofit IDs from the conversion timestamp, runtime Intl version, or FX snapshot ID.
+
+**Purpose boundary:** the current writer permits `reporting` and `comparison`; settlement is explicitly rejected. The migration's table-level purpose enum includes `settlement`, but this writer does not authorize it. No settlement behavior is inferred or enabled by this finding.
+
+**Disposition:** static writer/schema review only; no FX conversion, source/target precision, rounding, settlement, migration or financial data changed. No hosted D1 verification is claimed.
