@@ -1448,3 +1448,45 @@ describe("PDSE manifest RFC 3339 timestamp parity", () => {
       : "approval.approved_at must be a date-time string or null");
   });
 });
+
+
+describe("PDSE generated work-package execution plan", () => {
+  test("materializes every dependency-ordered workstream as a deterministic planning package", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const workstreams = plan.parallel_batches.flatMap((batch) => batch.workstreams);
+
+    expect(plan.generated_work_package_count).toBe(workstreams.length);
+    expect(packages.map((item) => item.workstream).sort())
+      .toEqual(workstreams.map((item) => item.id).sort());
+    expect(new Set(packages.map((item) => item.package_id)).size).toBe(packages.length);
+    expect(packages.every((item) =>
+      item.state === "proposed" && item.planning_only === true &&
+      item.execution_authorized === false && item.required_outputs.length > 0 &&
+      item.acceptance.length >= 3
+    )).toBe(true);
+
+    const uiPackage = packages.find((item) => item.workstream === "UI");
+    expect(uiPackage.domain).toBe("ui");
+    expect(uiPackage.depends_on).toEqual(expect.arrayContaining([
+      `${baseManifest.change_id}-API`,
+      `${baseManifest.change_id}-DSN`,
+      `${baseManifest.change_id}-UX`,
+    ]));
+    expect(packages.find((item) => item.workstream === "INT").depends_on)
+      .toEqual(expect.arrayContaining(packages
+        .filter((item) => item.workstream !== "INT")
+        .map((item) => item.package_id)));
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
+  test("keeps generated package ordering deterministic for equivalent manifests", () => {
+    const first = buildImpactPlan(baseManifest);
+    const reordered = buildImpactPlan({
+      ...baseManifest,
+      domains: [...baseManifest.domains].reverse(),
+    });
+    expect(first.generated_work_package_batches).toEqual(reordered.generated_work_package_batches);
+  });
+});
