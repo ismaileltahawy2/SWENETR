@@ -1682,3 +1682,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 
 
 - Follow-up hardening: the exact claim evidence now also includes `source_amount_minor`, with server-derived minor-unit amount compared on initial insertion readback, idempotent replay, and ambiguous-insert retry. This closes the gap between the TAHAWY amount/currency snapshot and the original sale-currency amount. Added a mismatch regression case. Commits: `d9061a74a4743cd16bcecf9053cfc3bb1e8d144d`, `4f014b02659fe044203ca0045d31fc14762aefa8`, `721bcdd1fa385ae08f5b4273b287de7f32993e33`. CI status checked separately; latest test commit pending at this report update.
+
+
+### TAHAWY claim replay: active source and paired Association ledger — 2026-11-12
+
+- Audit found that an idempotent replay verified claim identity and copied source amounts, but did not re-confirm that the source order remained fulfilled and the source entitlement remained held. For Association, it also did not re-check that the paired minor-unit reward remained held.
+- Updated the replay source reads to include source status and order status; Association reads now also include the paired `association_pool_rewards.status`. Replays fail closed unless the source is still held, its order is fulfilled, and the paired Association row is held.
+- Applied the same paired-held requirement to first-time Association claims, in addition to the existing database-side exact owner/amount/currency/source and fulfilled-order guards.
+- Added a source-contract regression test for replay and initial Association paired-state checks.
+- Implementation commit: `2a8a35f4954883771e4397498345ac15c10c9ce5`; test commit: `30bd6644c0e8d4b22f9aa3dc0e24ef1cf415134f`. CI checked separately; test commit pending at report authoring.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
