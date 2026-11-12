@@ -177,3 +177,16 @@ For non-empty ledger results, the current reader therefore cannot provide a requ
 The helper requires a non-empty `source_currency_definition_release_id` before grouping. The focused test file `tests/tahawy-currency-context-reversals.test.ts` omits this field from every fixture, including the nominal success case. Static comparison therefore shows that these tests currently stop at release-identity validation and do not reach their intended reversal-isolation assertions. The test scenarios should be retained but updated only when persisted release identity is approved and supplied by source evidence; arbitrary fixture IDs would mask the unresolved production read path.
 
 **Classification:** static source/test comparison only; tests not executed; no code changed.
+
+## 22. TAHAWY account reader now states its legacy fail-closed boundary explicitly — 2026-11-12
+
+The current account reader's SQL projection and TypeScript row shape omit currency-definition release identity, while `TahawyCurrencyContextEntry` requires it. Migration 0072 confirms that the book schema cannot supply this field. Passing these incomplete rows directly to the summarizer relied on a caught runtime validation error and obscured the invariant.
+
+A narrow read-path correction now checks the fetched row set before invoking the strict helper:
+- non-empty legacy book: return the existing ledger-verification error immediately;
+- empty book: summarize an empty array and return an empty context list;
+- no casts, placeholder IDs, current-ISO inference, schema changes, or financial writes.
+
+This preserves the prior externally visible fail-closed outcome for every non-empty legacy ledger while making the database/type boundary explicit. It is not proof that non-empty aggregation reads are fixed. Unit fixtures for the pure summarizer now provide explicit synthetic release IDs, including a same-currency/same-precision/different-release reversal isolation case; those IDs are test-only and are not valid production registry records.
+
+**Verification:** source diff reviewed; CI status for the new commit had not yet appeared at the time of this note. No local Bun test execution and no hosted D1 validation are claimed.
