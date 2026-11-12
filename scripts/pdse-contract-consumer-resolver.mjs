@@ -252,7 +252,7 @@ export function evaluateConsumerGateMigration({
 }) {
   const requiredIdsValid = Array.isArray(requiredConsumerIds) &&
     requiredConsumerIds.length > 0 &&
-    requiredConsumerIds.every((id) => typeof id === "string" && id.trim()) &&
+    requiredConsumerIds.every((id) => typeof id === "string" && id.trim() === id) &&
     new Set(requiredConsumerIds).size === requiredConsumerIds.length;
   const parityIdsValid = Array.isArray(parityConsumerIds) &&
     parityConsumerIds.length > 0 &&
@@ -260,7 +260,7 @@ export function evaluateConsumerGateMigration({
     new Set(parityConsumerIds).size === parityConsumerIds.length;
   const legacyIdsValid = Array.isArray(legacyBlockedWorkstreams) &&
     legacyBlockedWorkstreams.every((id) =>
-      typeof id === "string" && id.trim() &&
+      typeof id === "string" && id.trim() === id &&
       Array.isArray(requiredConsumerIds) && requiredConsumerIds.includes(id)
     ) &&
     new Set(legacyBlockedWorkstreams).size === legacyBlockedWorkstreams.length;
