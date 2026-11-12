@@ -57,8 +57,9 @@ describe("PDSE read-only source evidence inventory", () => {
       { field: "contract_id", value: "ORDER-PERSISTENCE" },
       { field: "registry_id", value: "PDSE-ORDER-REGISTRY" },
     ]);
+    expect(result.files[0].identifiers.map((item) => item.line)).toEqual([2, 3, 4]);
     expect(result.files[0].identifiers.every((item) =>
-      item.line === 1 && Number.isInteger(item.column) && item.column > 0
+      Number.isInteger(item.column) && item.column === 3
     )).toBe(true);
     expect(readFileSync(sourcePath, "utf8")).toBe(source);
   });
