@@ -112,3 +112,39 @@ The initial combined 18-trigger inventory test in commit `d8121fb` failed. It wa
 The production API does import and invoke `settleHeldReferralReserve` from the fulfillment flow and exposes `settleMyFulfilledReferralReserve`. The endpoint accepts only an allocation ID, authenticates the current merchant, uses the first-primary D1 session, and lets the writer re-derive amounts, beneficiaries, route facts, currency, snapshots, and destinations. Its success message explicitly describes reclassification into held destinations **without payout**. Fulfillment returns a pending-settlement response if this held-destination transition cannot be proven. This confirms the reserve-to-held-destination path is integrated; it does not establish a beneficiary payout or refund/chargeback path.
 
 A targeted scan of `src/lib/api/commerce.functions.ts` found no payout, withdrawal, disbursement, or wallet-transfer implementation. The reviewed API's only "transfer" mention is an explicit limitation statement. This is source-path evidence, not proof that no external provider or unreviewed module exists.
+
+
+## Reserve lifecycle and destination-state audit — 2026-11-12
+
+The production referral settlement writer has a narrow, verified lifecycle:
+
+1. It derives the referral allocation from the fulfilled order, first-primary database reads, verified ancestry/route evidence, and the fixed allocation.
+2. It creates one `commission_referral_settlements` header in `preparing`.
+3. It appends reserve reclassification rows, beneficiary reward rows, route/path evidence, horizontal entitlements, and any referral Budget Surplus rows.
+4. It transitions the settlement header to `committed` and appends the corresponding audit event in the same D1 batch.
+5. Exact readback checks every expected row, the committed header and audit, the reserve balance, and conservation:
+   - reserve gross equals the allocation referral share;
+   - consumed equals gross;
+   - pending equals zero;
+   - beneficiary rewards plus referral Budget Surplus equal the referral share;
+   - vertical path contributions equal their aggregate tree reward.
+6. Both vertical and horizontal beneficiary reward records are created with status `held`. The reserve's consumed amount represents reclassification into held destinations, not beneficiary payment. The writer does not set a reward to `eligible`, `payable`, or `paid`, and the database guards reject those states.
+
+The status distinction is important: `commission_referral_settlements.status='committed'` means the reserve-to-destination accounting batch was committed and read back. It does **not** mean the beneficiary was paid. A committed destination can remain held indefinitely until a separate payout workflow exists.
+
+### Existing financial-state barriers
+
+Full migration history already includes:
+- commission reserve release and reversal guards (migrations 0051 and 0029);
+- commission allocation and Association reward payout guards (0053, strengthened by 0058);
+- vertical and horizontal referral payout guards (0066);
+- TAHAWY source reversal compensation requirement (0079);
+- Association TAHAWY paired-projection reversal barrier (0157);
+- referral reward cancellation/reversal guards (0179);
+- replay-safe refresh of the existing vertical payout gates (0180).
+
+A new full-history SQLite schema test in commit `81cdb3f` asserts that the reserve release/reversal and TAHAWY paired-reversal triggers survive replay exactly once. CircleCI was pending when this note was written. This test does not authorize or exercise any live financial mutation.
+
+### Remaining payout/compensation blockers
+
+No verified beneficiary payout writer, provider payout receipt ledger, external transfer reconciliation, or referral reward compensation writer has been established by the reviewed production API path. Reserve reclassification is implemented; payout and reward reversal are not. Keep payout/reversal blocked. The separate partial-ledger helper and SQLite prototype remain validation/design evidence only, not production writers.
