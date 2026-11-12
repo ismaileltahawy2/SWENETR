@@ -122,3 +122,11 @@ A source review of `scripts/test-http-rpc-security.mjs`, `scripts/test-d1-local.
 - No current test deterministically races a TAHAWY claim's final primary readback against a separately committed compensating reversal. No production-hosted D1 concurrency test has been demonstrated.
 
 A safe next test implementation must use a disposable local Worker/D1 harness and deterministic test-only scheduling/fault controls around the single claim statement and final readback. It must prove both serial orders: claim readback before reversal (accepted then retired) and reversal visible before claim readback (no active success). Do not add production endpoints or a compensation writer merely to make the test possible. The harness must not point at remote/preview/production D1.
+
+### Single-statement D1 claim acknowledgement-loss test added — 2026-11-12
+
+The test-only Worker binding adapter now recognizes only the TAHAWY claim INSERT prepared statement. When the local-only fault flag and explicit test header are both present, it executes the real D1 statement first, then throws once to simulate loss of that statement's acknowledgement. The HTTP/RPC test sends the claim through this path and requires the endpoint's catch/retry flow to read the exact persisted claim and return the idempotent success response. It also requires the one-shot fault marker in the Worker logs, so a normal un-faulted success cannot satisfy the test.
+
+The current PDSE branch was added to the CircleCI allowlist for the Cloudflare fault-test build and HTTP/RPC suite. CircleCI verify passed on commit `15ba6af82feba048a0c4d90278b36dc986f6e91c`; that branch run therefore exercised the local Worker/D1 statement-acknowledgement-loss scenario. The test configuration uses the disposable local D1 database ID placeholder and Wrangler `--local`; it does not contact remote, preview, or production D1.
+
+This closes the **single claim-statement lost-ack retry** test case in the local Worker/D1 environment. It does not yet deterministically schedule a compensating reversal between claim insertion and final readback, and it is not a production-hosted D1 concurrency test.
