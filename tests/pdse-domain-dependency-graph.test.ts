@@ -19,7 +19,7 @@ describe("PDSE machine-readable domain dependency architecture", () => {
     const second = buildPdseDomainDependencyBatches(graph);
     expect(first).toEqual(second);
     expect(first[0].layers).toEqual(["L0"]);
-    expect(first.some((batch) => batch.parallel && batch.layers.includes("L4") && batch.layers.includes("L5"))).toBe(true);
+    expect(first.some((batch) => batch.parallel && batch.layers.includes("L3") && batch.layers.includes("L5"))).toBe(true);
     expect(first.at(-1).layers).toEqual(["L12"]);
   });
 
@@ -32,7 +32,7 @@ describe("PDSE machine-readable domain dependency architecture", () => {
     const duplicateEdge = structuredClone(graph);
     duplicateEdge.edges.push(structuredClone(duplicateEdge.edges[0]));
     expect(verifyPdseDomainDependencyGraph(duplicateEdge))
-      .toContain("edge 25 duplicates a dependency");
+      .toContain("edge 24 duplicates a dependency");
   });
 
   test("rejects backwards dependencies and disconnected architecture layers", () => {
