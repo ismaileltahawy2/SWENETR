@@ -1049,3 +1049,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - This summary counts exact `consumer_id` field sightings only. It is not a count of contract dependencies, workstream ownership, or reviewed requirements.
 - Updated the inventory JSON Schema and regression tests for the summary. CircleCI verification passed for the scanner, output schema, and summary assertions. The inventory design documentation update is awaiting CI.
 - All 15 consumer registry entries remain unreviewed; no mapping or implementation authorization was created by this discovery output.
+
+
+### Relative module-reference evidence — 2026-11-12
+
+- Extended the read-only inventory to capture static relative imports, re-exports, and type-only imports with source coordinates.
+- References are deliberately left unresolved and labeled `relative_specifier_unresolved`; aliases, package exports, runtime loading, and transitive reachability are not inferred.
+- Updated the JSON Schema, regression tests, and consumer inventory documentation.
+- No consumer-to-contract assignment, authorization, migration, or runtime behavior changed.
