@@ -1234,3 +1234,11 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - CircleCI passed the repository-level assertions: `1611d143bfb6a1d8fff0aefdce01ce2ea1506e80`.
 - Workspace export path traversal rejection test passed: `50c2a13e24ad7f710ec9643a61081f70a2fa6969`.
 - Current implementation covers direct string export targets only. Conditional export objects, external package imports, and Vite-only runtime resolution remain outside scope.
+
+
+### TypeScript resolver and scan-root normalization — 2026-11-12
+
+- Replaced hand-maintained relative extension/index probing with `ts.resolveModuleName`, retaining repository-root, realpath, and symlink checks. This aligns candidate resolution with the repository's TypeScript module-resolution semantics.
+- Enabled JavaScript module resolution for inventory evidence and preserved symlink paths for safety checks.
+- Deduplicated repeated and overlapping caller-supplied scan roots and added a regression test to prevent duplicate file/hash/evidence records.
+- CircleCI passed the TypeScript resolver refactor `75635fdc6a72f4fa3de8552126c7953e7513008b` and scan-root deduplication implementation `fd47dc5bc8ce08d68ee65c89faaaa3e59c0f654a`. Overlapping-root regression `51a40f4a4d0e1c5aaab00b98557f2e0b7765255f` is awaiting CI.
