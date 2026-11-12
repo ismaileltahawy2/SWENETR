@@ -109,3 +109,12 @@ The current approved scope is architecture and evidence design, plus the specifi
 - The helper has no production imports. No DB/API/route/UI/CSS/migration/writer/policy/ledger/payout/FX/TAHAWY changes were made.
 - No local tests were run. CI status is to be checked once against the exact resulting branch HEAD; a missing status is not a passing result.
 - Slices B, C and E remain unauthorized pending separate review. Slice D remains blocked on consistent-snapshot design.
+
+
+### Slice A hardening follow-through — 2026-11-12
+
+- Static contract review found two provenance-shape hazards in the first implementation: reason codes could contradict present partial facts, and legacy fields could be omitted rather than explicitly represented as nullable.
+- Tightened validation so `legacy_missing_precision`, `legacy_missing_release`, and `legacy_missing_precision_and_release` must agree with the actual absent fields. `legacy_unknown` now requires explicit `currency`, `minorDigits`, and `definitionReleaseId` keys, using null where a fact is unavailable.
+- Added focused tests for contradictory reason/field combinations and omitted nullable fields.
+- The CircleCI failure observed on the prior exact HEAD `3b6692c8fd3391514162aa06a03e9fa9f0f701e3` has no accessible job log through the current read path; cause remains unknown. The follow-up changes create a new HEAD and therefore a new CI run; its result must be checked separately.
+- No local tests were run. No production integration or financial behavior was changed.
