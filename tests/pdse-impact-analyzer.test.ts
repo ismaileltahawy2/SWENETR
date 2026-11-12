@@ -323,6 +323,8 @@ describe("PDSE read-only impact analyzer", () => {
   });
 
   test("validates nested contract and work-package records", () => {
+    expect(changeSchema.properties.contracts.uniqueItems).toBe(true);
+    expect(changeSchema.properties.contracts.description).toContain("uniqueness by contract_id");
     const enriched = {
       ...baseManifest,
       contracts: [{ contract_id: "UI-ROUTE", version: "1.0.0", state: "frozen" }],
