@@ -162,3 +162,7 @@ Caller-supplied scan roots are checked component-by-component for symbolic links
 ### Optional scan roots — 2026-11-12
 
 Configured roots that do not exist are skipped, preserving the scanner's prior optional-root behavior. Missing path components are not mistaken for symbolic links; existing path components are still checked for symbolic links before traversal.
+
+### tsconfig path-alias evidence — 2026-11-12
+
+The resolver now reads the repository's `tsconfig.json` with the TypeScript compiler API and resolves relative literal imports plus specifiers matching declared `compilerOptions.paths`. Alias resolution is constrained to the canonical repository root and rejects symlink-traversing targets. This covers the checked-in `@/*` and `@higgsfield-ai/icons/*` mappings. Bare package imports, Vite-only aliases not mirrored in `paths`, and package/runtime resolution are not inferred.
