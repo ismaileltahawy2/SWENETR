@@ -32,17 +32,35 @@ export function verifyPdsePlanArtifact(plan) {
 
   const batchById = new Map();
   for (const [index, batch] of batches.entries()) {
-    if (batch?.batch !== index + 1) errors.push(`batch ${index + 1} has an invalid sequence number`);
-    if (batch?.parallel !== (Array.isArray(batch?.work_packages) && batch.work_packages.length > 1)) {
+    if (!batch || typeof batch !== "object" || Array.isArray(batch)) {
+      errors.push(`batch ${index + 1} must be an object`);
+      continue;
+    }
+    if (batch.batch !== index + 1) errors.push(`batch ${index + 1} has an invalid sequence number`);
+    if (!Array.isArray(batch.work_packages)) {
+      errors.push(`batch ${index + 1} work_packages must be an array`);
+      continue;
+    }
+    if (batch.parallel !== (batch.work_packages.length > 1)) {
       errors.push(`batch ${index + 1} has an inconsistent parallel flag`);
     }
-    for (const item of batch?.work_packages ?? []) {
-      if (typeof item?.package_id === "string") batchById.set(item.package_id, index + 1);
+    for (const item of batch.work_packages) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        errors.push(`batch ${index + 1} contains a non-object work package`);
+        continue;
+      }
+      if (typeof item.package_id === "string") batchById.set(item.package_id, index + 1);
       if (item?.planning_only !== true || item?.execution_authorized !== false) {
         errors.push(`package ${item?.package_id ?? "<unknown>"} is not planning-only`);
       }
       if (typeof item?.execution_status !== "string" || !item.execution_status) {
         errors.push(`package ${item?.package_id ?? "<unknown>"} has no execution gate status`);
+      }
+      if (!Array.isArray(item.depends_on)) {
+        errors.push(`package ${item.package_id ?? "<unknown>"} dependencies must be an array`);
+      } else if (item.depends_on.some((dependency) => typeof dependency !== "string" || !dependency.trim()) ||
+          new Set(item.depends_on).size !== item.depends_on.length) {
+        errors.push(`package ${item.package_id ?? "<unknown>"} dependencies must be unique non-empty identifiers`);
       }
       if (!Array.isArray(item?.required_outputs) || item.required_outputs.length === 0) {
         errors.push(`package ${item?.package_id ?? "<unknown>"} has no required outputs`);
