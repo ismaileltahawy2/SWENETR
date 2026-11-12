@@ -237,3 +237,18 @@ Existing tests cover runtime Intl precision, order precision replay, currency co
 
 ### Owner intervention packet
 `docs/PDSE-P0A-OWNER-DECISION-PACKET-20261112.md` consolidates the remaining owner decisions: canonical legacy state label, registry artifact metadata storage, release lifecycle event semantics, shared monetary read contract approval, and authorization to obtain source-use legal review plus a fresh official SIX byte capture. It is a recommendation packet only; no choice or approval is assumed. Implementation remains blocked until the applicable decisions and evidence gates are explicitly closed.
+
+
+## Owner decision checkpoint — 2026-11-12 16:28 UTC
+
+The owner approved the five P0-A recommendations recorded in `PDSE-P0A-OWNER-DECISION-PACKET-20261112.md`.
+
+- **D1 closed as a design decision:** `legacy_unknown` is the sole canonical persisted/API state; reason metadata remains separate.
+- **D2 closed as a design decision:** use a separate immutable `currency_source_artifacts` evidence record referenced by each release.
+- **D3 closed as a design decision:** append-only lifecycle events use the approved vocabulary and retain listing-pinned/supersession/suspension semantics.
+- **D4 closed as a contract-baseline decision:** the shared monetary read contract is approved semantically. Detailed implementation design may proceed; runtime DTO/API/UI implementation still requires a separately reviewed and explicitly authorized implementation slice.
+- **D5 work authorized:** pursue written legal/use review and fresh official SIX byte capture/hash/parser evidence. Legal clearance itself is not granted by the owner decision.
+
+**Still blocked:** registry schema/migrations, seed/import, trusted runtime lookup, release creation/activation, product/order and descendant writer changes, production read-model/UI changes, historical backfill, FX/TAHAWY/settlement behavior, production D1 writes, merge and deployment. A first currency release requires its own later explicit owner approval.
+
+**Execution order remains:** close source/legal evidence; finish canonical registry/lookup technical design; then prepare a separately reviewable root/order implementation slice; prove it before descendants; then read models/UI and hosted D1 acceptance. Do not skip dependency gates or represent documentation approval as runtime completion.
