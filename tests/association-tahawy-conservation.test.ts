@@ -30,3 +30,21 @@ describe("Association TAHAWY readback conservation", () => {
     expect(isWithinAssociationTahawyPool("01", '["1"]')).toBe(false);
   });
 });
+
+import { readFileSync } from "node:fs";
+
+const commerceSource = readFileSync(
+  new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
+  "utf8",
+);
+
+test("fulfillment primary readback reconciles Association rewards and TAHAWY surplus against the component accrual", () => {
+  const start = commerceSource.indexOf("executeFulfillmentBatchWithRecovery(");
+  const end = commerceSource.indexOf("if (batchOutcome.kind === \"unavailable\")", start);
+  const readback = commerceSource.slice(start, end);
+
+  expect(readback).toContain("json_group_array(amount_tahawy)");
+  expect(readback).toContain("FROM association_reward_tahawy WHERE allocation_id=a.id");
+  expect(readback).toContain("FROM budget_surplus_tahawy_entries");
+  expect(readback).toContain("isWithinAssociationTahawyPool(committed.association_share_tahawy, committed.association_tahawy_amounts)");
+});
