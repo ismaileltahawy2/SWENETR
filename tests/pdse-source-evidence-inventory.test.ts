@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(schema.properties.version.const).toBe("1.6.0");
+    expect(schema.properties.version.const).toBe("1.7.0");
     expect(schema.properties.files.items.properties.module_references.items.required)
       .toEqual(["specifier", "kind", "line", "column", "resolution", "target_path"]);
     expect(schema.properties.files.items.properties.module_references.items.properties.kind.enum)
@@ -37,6 +37,8 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.module_reference_kind_summary.minItems).toBe(8);
     expect(schema.properties.module_reference_kind_summary.maxItems).toBe(8);
     expect(schema.properties.module_reference_kind_summary.uniqueItems).toBe(true);
+    expect(schema.properties.reachable_identifier_candidates_found.type).toBe("integer");
+    expect(schema.properties.files_with_reachable_identifiers.type).toBe("integer");
     expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.module_chain.description)
       .toContain("one representative chain");
     expect(schema.properties.files.items.properties.module_references.items.properties.resolution.enum)
@@ -74,7 +76,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(result.version).toBe("1.6.0");
+    expect(result.version).toBe("1.7.0");
     expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
@@ -95,6 +97,12 @@ describe("PDSE read-only source evidence inventory", () => {
       "import", "import_type", "export", "export_type",
       "import_type_query", "import_equals", "require_call", "dynamic_import",
     ]);
+    expect(result.reachable_identifier_candidates_found).toBe(
+      result.files.reduce((sum, file) => sum + file.reachable_identifier_candidates.length, 0)
+    );
+    expect(result.files_with_reachable_identifiers).toBe(
+      result.files.filter((file) => file.reachable_identifier_candidates.length > 0).length
+    );
     expect(result.files.flatMap((file) => file.module_references).every((reference) =>
       reference.resolution === "resolved"
         ? typeof reference.target_path === "string"
