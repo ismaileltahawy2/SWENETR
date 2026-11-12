@@ -1802,3 +1802,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Claim initial validation, replay, and ambiguous retry now read and compare the paired minor-unit exponent against the TAHAWY source exponent; missing or divergent pair metadata fails closed.
 - Added regression coverage for mismatched paired precision and API/writer source contracts. CI verify passed for `5c1c476`, `f9b1e00`, `cd34a78`, `cd0e5a2`, `4987892`, and `29e8ec6`. Static contract test commit `bd9a4c2b7038d27562ec5d4f3c59ca6fb1a63211` was pending when this note was written.
 - Updated the linearization contract in `470d4ce5c113d1c4b3a95c532857795889ce8644`; no CI result was available at report authoring.
+
+### Paired Association minor-unit precision parity — 2026-11-12
+
+- Extended migration 0183 with immutable `source_minor_digits` on `association_pool_rewards`, so the minor-unit and TAHAWY projections both retain the exponent resolved at fulfillment.
+- Association fulfillment now writes that same exponent to both reward rows. Migration 0181 requires the claim exponent to match both rows; the API checks pair parity during initial validation, replay, and ambiguous retry.
+- Added a mismatch regression and a precision immutability regression for the paired Association row. CI verify passed for migration `5c1c476`, guard `f9b1e00`, writer `cd34a78`, API parity `cd0e5a2`, fixture `4987892`, mismatch test `29e8ec6`, and source-contract test `bd9a4c2`. The report update `38d4c1f` also passed.
+- The paired precision immutability test commit `bf7bc6235eabdc136e17b6e8af7d540531b23c55` had no CI status yet at report authoring; its result is not claimed.
+- Current limitation remains: exponent is now immutable per new source, but the exact ISO/ICU currency metadata release is not versioned. Legacy NULL rows remain unclaimable; no speculative backfill.
