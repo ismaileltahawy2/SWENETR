@@ -889,3 +889,40 @@ test("0181 keeps the Association paired projection locked even after a TAHAWY cl
     "SELECT status FROM association_pool_rewards WHERE id=?",
   ).get(minorRewardId)).toEqual({ status: "held" });
 });
+
+
+test("0183 rejects claims against legacy sources without a source-time precision snapshot", () => {
+  const source = claim({
+    id: "legacy-source-precision-claim",
+    source_entitlement_id: "legacy-source-precision",
+    idempotency_key: "aggregate:legacy-source-precision",
+  });
+  seedReferralEntitlement(source);
+  db.query("DROP TRIGGER trg_referral_tree_reward_precision_immutable").run();
+  db.query("UPDATE referral_tree_rewards SET source_minor_digits=NULL WHERE id=?")
+    .run(source.source_entitlement_id);
+
+  expect(() => insertEntry(source, false)).toThrow(
+    /must match its exact held source snapshot/,
+  );
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id=?",
+  ).get(source.source_entitlement_id)).toEqual({ count: 0 });
+});
+
+test("0183 keeps source-time precision immutable on both TAHAWY source families", () => {
+  const referral = claim({
+    id: "precision-immutable-referral-claim",
+    source_entitlement_id: "precision-immutable-referral",
+    idempotency_key: "aggregate:precision-immutable-referral",
+  });
+  seedReferralEntitlement(referral);
+  expect(() => db.query(
+    "UPDATE referral_tree_rewards SET source_minor_digits=3 WHERE id=?",
+  ).run(referral.source_entitlement_id)).toThrow(/source-time currency precision is immutable/);
+
+  seedAssociationEntitlement("precision-immutable-association");
+  expect(() => db.query(
+    "UPDATE association_reward_tahawy SET source_minor_digits=3 WHERE id=?",
+  ).run("precision-immutable-association")).toThrow(/source-time currency precision is immutable/);
+});
