@@ -206,7 +206,10 @@ test("production cancellation batch restores stock once and rejects a duplicate 
     });
 
     expect(() => cancelLikeProduction("cancel-event-1")()).not.toThrow();
-    expect(() => cancelLikeProduction("cancel-event-2")()).not.toThrow();
+    // The duplicate transition cannot produce its own cancellation event; the
+    // production sentinel inserts NULL into order_events.order_id and therefore
+    // violates NOT NULL, rolling back the whole batch.
+    expect(() => cancelLikeProduction("cancel-event-2")()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
     expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-once' AND event_type='cancelled'").get())
       .toEqual({count:1});
@@ -214,7 +217,7 @@ test("production cancellation batch restores stock once and rejects a duplicate 
       .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
       .toEqual({count:1,epoch:1});
-  })().finally(() => db.close());
+  } finally { db.close(); }
 });
 
 test("two reservations cannot both consume the same last stock unit", () => {
