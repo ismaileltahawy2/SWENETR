@@ -250,3 +250,8 @@ Correction submitted on this branch:
 - Updated tests/referral-settlement-writer-sqlite.test.ts to assert that a new EGP Referral Tree reward persists source_minor_digits = 2.
 
 The change only persists the precision already loaded from the immutable order and already present in the expected readback model. It does not change reward amounts, attribution, allocation, eligibility, status, payout, or settlement policy. The exact branch head containing this correction, 616c6311adaed2b9748855324128979d398af363, subsequently reported combined CircleCI status success. This is CI evidence for the commit, not a claim that the generated inventory artifact was independently downloaded or inspected.
+
+
+## 18. Scope boundary after Referral Tree persistence fix
+
+The successful correction is limited to `referral_tree_rewards.source_minor_digits` for newly written vertical rewards. It does not change the separate read-model requirements for `transaction_referral_rewards`, Budget Surplus descendants, TAHAWY descendants, path-contribution evidence, or historical NULL rows. Those still require strict immutable parent-chain derivation or an explicit unknown-provenance result. Do not treat the successful writer fix as completion of the full monetary read-model workstream.
