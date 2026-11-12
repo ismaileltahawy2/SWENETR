@@ -583,3 +583,24 @@ Extended test commit: `2ea1b5d` — CircleCI passed.
 
 
 The retroactive descendant-family guard test now also reads migration 0178 and asserts that the settlement commit barrier binds each reward to its exact source participant and entitlement lineage. Test commit: `6262032` — CircleCI pending at documentation update.
+
+
+## Exact legacy route identity in horizontal entitlement — 2026-11-12
+
+A further audit of migration 0174 found that the entitlement table stores `route_id` as the legacy `stockout_referral_routes.id`, while the resolver's compatibility field `routeId` is intentionally the hop identity (`h.id`). The prior exact-readback implementation did not include the entitlement's `route_id`, and the settlement commit barrier did not independently bind that field to the route linked to the same chain/hop.
+
+Correction:
+- The verified route participant now carries a separate `legacyRouteId` from the already-joined `legacy_route.id`; the existing hop-compatible `routeId` field remains unchanged.
+- Attribution snapshots preserve both identities, preventing a schema-v2 compatibility field from being silently reinterpreted.
+- The entitlement writer uses `legacyRouteId` when constructing the expected entitlement row, and exact primary readback now selects and compares `route_id`.
+- Migration 0178 now requires the entitlement's `route_id` to match both the snapshot participant's `legacyRouteId` and the persisted `stockout_route_legacy_hop_links` row for the exact chain/hop.
+
+Commits:
+- Resolver identity: `544915f` — CircleCI passed.
+- Snapshot identity: `5785671` — CircleCI passed.
+- Writer readback identity: `dc84b6c` and `b18b0f7` — CircleCI passed.
+- Commit barrier route-link check: `be80016` and `042540a` — CircleCI passed.
+- Snapshot/resolver regression coverage: `35c00d1` and `de9cba5` — CircleCI passed.
+- Static migration guard coverage: `775c3a4` — CircleCI pending at documentation update.
+
+This keeps hop identity and legacy route-record identity distinct. No historical records, balances, or production data were modified.
