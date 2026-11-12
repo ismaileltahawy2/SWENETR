@@ -1323,6 +1323,18 @@ describe("PDSE manifest RFC 3339 timestamp parity", () => {
     expect(validateChangeManifest(manifest)).toEqual([]);
   });
 
+  test("accepts lowercase RFC 3339 t and z separators", () => {
+    const manifest = {
+      ...baseManifest,
+      created_at: "2026-11-10t17:00:00z",
+      approval: {
+        ...baseManifest.approval,
+        approved_at: "2026-11-10t17:00:00z",
+      },
+    };
+    expect(validateChangeManifest(manifest)).toEqual([]);
+  });
+
   test.each([
     ["created_at offset hour above RFC 3339 range", "created_at", "2026-11-10T17:00:00+24:00"],
     ["created_at offset minute above range", "created_at", "2026-11-10T17:00:00+23:60"],
