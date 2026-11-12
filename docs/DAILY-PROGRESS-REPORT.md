@@ -1041,3 +1041,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Updated the output schema to support evidence-only files, marker counts, and location records while preserving `consumer_assignment: not_performed` and `implementation_authorized: false`.
 - Added regression coverage for marker-only files and unknown consumer IDs; all relevant scanner/schema/test commits report CircleCI success. The final documentation update is awaiting CI.
 - This improves evidence collection but does not complete review of any of the 15 consumers or authorize consumer-scoped gate migration.
+
+
+### Consumer marker summary extension — 2026-11-12
+
+- The source inventory now reports a 15-entry `consumer_marker_summary`, with an explicit sighting count for every allowed consumer ID, including zero.
+- This summary counts exact `consumer_id` field sightings only. It is not a count of contract dependencies, workstream ownership, or reviewed requirements.
+- Updated the inventory JSON Schema and regression tests for the summary. CircleCI verification passed for the scanner, output schema, and summary assertions. The inventory design documentation update is awaiting CI.
+- All 15 consumer registry entries remain unreviewed; no mapping or implementation authorization was created by this discovery output.
