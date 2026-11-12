@@ -145,3 +145,14 @@ The current Association fulfillment path already includes `source_minor_digits` 
 4. **Blocking TAHAWY read-model mismatch:** migration 0072 stores only `source_currency` and `source_minor_digits` in `tahawy_aggregation_book_entries`; it does not define `source_currency_definition_release_id`. The shared summarizer in `src/lib/commerce/tahawy-aggregation.ts` requires that field and throws if it is absent. The account endpoint at `src/lib/api/commerce.functions.ts` lines 1230–1237 selects/types only the two persisted context fields, then calls the strict summarizer at lines 1241–1245. Consequently the endpoint's currency-context aggregation fails closed for every non-empty row set under the current code/schema contract. No release identity may be fabricated from current currency metadata.
 
 **Next gate:** owner decision on whether this ledger may carry a nullable/unknown release context or must persist an immutable source-definition identity. Until then, do not weaken the summarizer, add a migration, or invent release provenance. This is a P0A-3 evidence finding; P0A-6 read-model contract remains unapproved.
+
+## Referral reserve and reclassification precision lineage — 2026-11-12
+
+Follow-up migration scan confirms that referral reserve lineage is stronger than a mere allocation-ID convention:
+
+- Reserve identity cannot be reassigned after insertion (migration 0033).
+- Settlement creation requires exact allocation/order/reserve linkage and currency agreement (migration 0122). The settlement header's only permitted update is preparing → committed; its allocation ID, order ID, currency and attribution facts are immutable, and deletion is blocked (same migration). Migration 0163 adds no-replace protection.
+- Reclassification rows carry settlement ID, allocation ID and currency; their insert guard validates the preparing settlement, reserve, allocation and currency relationship. Reclassification facts are immutable/no-delete under 0122; migration 0163 adds no-replace protection.
+- Migration 0130 constrains referral reward fact updates to the matching preparing reclassification. Reward financial facts are otherwise immutable.
+
+**Precision disposition:** reclassification and reserve descendants can derive precision through the verified chain child → settlement → allocation → order. This is safe only after checking all exact identities and currency matches, then reading a non-NULL valid `orders.currency_minor_digits`. It does not establish a currency-definition release ID. No code or migration changed.
