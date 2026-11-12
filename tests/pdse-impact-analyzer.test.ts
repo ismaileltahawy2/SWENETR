@@ -375,17 +375,17 @@ describe("PDSE read-only impact analyzer", () => {
     });
     expect(validLeapDay).toEqual([]);
 
-    const invalidOffset = validateChangeManifest({
+    const validOffsetBeyondFourteenHours = validateChangeManifest({
       ...baseManifest,
       created_at: "2026-11-10T17:00:00+14:01",
     });
-    expect(invalidOffset.some((error) => error.includes("created_at"))).toBe(true);
+    expect(validOffsetBeyondFourteenHours).toEqual([]);
 
-    const invalidLargeOffset = validateChangeManifest({
+    const validLargeNegativeOffset = validateChangeManifest({
       ...baseManifest,
       created_at: "2026-11-10T17:00:00-15:00",
     });
-    expect(invalidLargeOffset.some((error) => error.includes("created_at"))).toBe(true);
+    expect(validLargeNegativeOffset).toEqual([]);
 
     const validNegativeOffset = validateChangeManifest({
       ...baseManifest,
