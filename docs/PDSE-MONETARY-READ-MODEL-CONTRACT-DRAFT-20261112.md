@@ -627,3 +627,61 @@ For mutable-state aggregates such as fulfilled-order KPIs, multi-page scans requ
 - The existing TAHAWY detail path correctly retains exact text amounts, but the TAHAWY count projection omits source precision/release context. The aggregation-book release-identity read mismatch remains separately fail-closed as documented above.
 
 No source code, SQL query, migration, test, API or UI was changed by this specification update.
+
+
+## 32. File-level implementation blueprint and exclusions — 2026-11-12
+
+This is the implementation blueprint for a later separately authorized slice. It is not permission to modify these files now.
+
+### 32.1 API/read-model slice
+
+| File / area | Planned responsibility | Acceptance evidence |
+|---|---|---|
+| `src/lib/commerce/money-amount.ts` (new candidate) | Canonical decimal-integer validation, context validation, exact scaling and serialization helpers; no DB dependency | Unit tests for canonical syntax, 0..4 digits, signed-domain rules, huge values, malformed input |
+| `src/lib/api/commerce.functions.ts` — `listProducts` | Return price as exact text plus source precision/provenance | API projection test for known and NULL precision |
+| Same — `getMerchantDashboard` | Inventory and order rows use exact text DTOs; stats become context-grouped totals only after safe snapshot strategy | Mixed currency/precision fixtures; snapshot/race/overflow behavior |
+| Same — `listStockoutReferralCandidates` | Candidate price uses the shared product MoneyAmountDTO | Candidate projection and legacy-unknown tests |
+| Same — `getOwnerBudgetSurplusLedger` | Owner-only details return exact text and parent-derived context; totals do not use unsafe SQLite SUM | Owner authorization, exact >safe integer, unknown-parent, overflow/resource-bound tests |
+| Existing TAHAWY reader and `src/lib/commerce/tahawy-aggregation.ts` | Preserve exact TAHAWY text and fail-closed release identity; include provenance in summaries only after trusted schema exists | No numeric casts; release-context mismatch, legacy-book fail-closed and replay tests |
+
+### 32.2 UI/formatter slice
+
+| File | Planned responsibility |
+|---|---|
+| `src/routes/index.tsx` | Remove route-local two-digit assumptions for catalogue and checkout product prices; consume shared DTO |
+| `src/routes/dashboard.tsx` | Shared formatter for inventory, orders and stockout candidates; render grouped KPI records and explicit unavailable/unknown states |
+| `src/routes/developer.tsx` | Render owner ledger exact amounts, currency precision/release context, unknown/invalid status and tuple-aware totals; remove current-Intl scaling of historical amounts |
+| Shared styles/locales | Accessible unknown/integrity labels; RTL/LTR and responsive tables; preserve owner-only privacy boundaries |
+
+The merchant scenario calculator in `src/routes/dashboard.tsx` is a separate, non-persisted simulation path using user-entered scenario values. It must not be mistaken for a transaction or ledger amount. Its currency/precision must be explicit in the scenario model; do not silently feed simulated values into persisted MoneyAmountDTOs.
+
+### 32.3 Tests to add or extend
+
+- New pure money amount/context/formatter tests.
+- Extend `tests/order-placement-idempotency.test.ts` only for read DTO/source snapshot expectations; do not change order writer semantics under this read-model slice.
+- Extend `tests/merchant-dashboard-attribution.test.ts` with cross-currency/precision and exact-value cases once the aggregate strategy is approved.
+- Add catalogue and stockout candidate API projection tests.
+- Add owner Budget Surplus read-model tests covering SQL text casts, parent-chain provenance, append-only high-water reads, invalid rows, resource bounds and exact BigInt totals.
+- Add browser-level tests for catalogue, merchant and owner money displays, including RTL/LTR, accessibility and values above `Number.MAX_SAFE_INTEGER`.
+- Keep migrated SQLite and local D1 tests distinct from hosted D1. Hosted D1 requires an isolated non-production database and separate authorization.
+
+### 32.4 Explicit exclusions
+
+This read-model implementation slice must not change:
+- order placement, product pricing or currency write policy;
+- commission calculation/allocation, referral distribution, Association, reserves, Budget Surplus posting, settlement or payout;
+- FX rate acquisition or conversion behavior;
+- TAHAWY issuance, conversion, transfer or claim semantics;
+- historical data backfills, currency registry migrations, release seeding or activation;
+- owner policy mutation, access control, public publication, merge or deployment.
+
+### 32.5 Remaining design gates before requesting implementation authorization
+
+1. Complete the exact per-surface DTO schema and stable contract version.
+2. Resolve safe consistent aggregation for mutable fulfilled-order KPI and exact resource bounds for append-only ledger totals.
+3. Define parent-chain provenance resolver contract and behavior when the parent chain is missing, ambiguous or inconsistent.
+4. Define the browser formatter implementation for exact decimal strings without converting to Number; verify locale separators/symbols do not introduce precision loss.
+5. Produce migrated-DB and hosted-D1 test fixtures and prove they exercise actual production migration order.
+6. Reconcile the candidate FIN/BE/API/UI consumer assignments with the registry's expressible dependency semantics, then request separate owner review of any consumer-map changes.
+
+No code, tests, migrations or runtime behavior changed in this blueprint.
