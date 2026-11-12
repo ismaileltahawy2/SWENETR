@@ -748,3 +748,72 @@ test("0164 rejects INSERT OR REPLACE for TAHAWY aggregation claims and compensat
       { id: "aggregation-reversal-1", entry_kind: "reversal", amount_tahawy: "200000" },
     ]);
 });
+
+
+test("0181 binds Association TAHAWY claims to the exact held minor-unit projection", () => {
+  const sourceId = "association-claim-paired-lock";
+  const minorRewardId = "association-legacy-reward-" + sourceId;
+  seedAssociationEntitlement(sourceId);
+
+  const associationClaim = claim({
+    id: "association-claim-paired-lock-entry",
+    account_user_id: "association-beneficiary",
+    source_entitlement_type: "association_reward_tahawy",
+    source_entitlement_id: sourceId,
+    amount_tahawy: "1000",
+    source_amount_minor: "1000",
+    source_currency: "EGP",
+    idempotency_key: "aggregate:association-claim-paired-lock",
+  });
+  insertEntry(associationClaim, false);
+
+  expect(db.query(
+    "SELECT entry_kind,source_entitlement_id,amount_tahawy,source_amount_minor FROM tahawy_aggregation_book_entries WHERE id=?",
+  ).get(associationClaim.id)).toEqual({
+    entry_kind: "claim",
+    source_entitlement_id: sourceId,
+    amount_tahawy: "1000",
+    source_amount_minor: "1000",
+  });
+
+  // The paired minor-unit leg is part of the claim's reservation, not a
+  // separately mutable destination. Even a non-terminal status change is blocked.
+  expect(() => db.query(
+    "UPDATE association_pool_rewards SET status='pending' WHERE id=?",
+  ).run(minorRewardId)).toThrow(/reserved by an active TAHAWY aggregation claim/);
+  expect(db.query(
+    "SELECT status FROM association_pool_rewards WHERE id=?",
+  ).get(minorRewardId)).toEqual({ status: "held" });
+});
+
+test("0181 rejects Association claims when the paired minor-unit projection is not held or does not match", () => {
+  const sourceId = "association-claim-paired-not-held";
+  const minorRewardId = "association-legacy-reward-" + sourceId;
+  seedAssociationEntitlement(sourceId);
+
+  db.query("UPDATE association_pool_rewards SET status='pending' WHERE id=?").run(minorRewardId);
+  const associationClaim = claim({
+    id: "association-claim-paired-not-held-entry",
+    account_user_id: "association-beneficiary",
+    source_entitlement_type: "association_reward_tahawy",
+    source_entitlement_id: sourceId,
+    amount_tahawy: "1000",
+    source_amount_minor: "1000",
+    source_currency: "EGP",
+    idempotency_key: "aggregate:association-claim-paired-not-held",
+  });
+  expect(() => insertEntry(associationClaim, false)).toThrow(
+    /exact held paired minor-unit projection/,
+  );
+
+  expect(() => insertEntry({
+    ...associationClaim,
+    id: "association-claim-paired-wrong-amount",
+    amount_tahawy: "1001",
+    source_amount_minor: "1001",
+    idempotency_key: "aggregate:association-claim-paired-wrong-amount",
+  }, false)).toThrow(/exact held paired minor-unit projection/);
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind='claim'",
+  ).get()).toEqual({ count: 0 });
+});
