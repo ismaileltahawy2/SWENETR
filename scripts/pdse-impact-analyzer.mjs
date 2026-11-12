@@ -66,8 +66,6 @@ const DOMAIN_TO_WORKSTREAMS = {
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = resolve(SCRIPT_DIR, "..");
-const SURFACE_CONTRACT_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-ui-surface-contract.json");
-const CONSUMER_MAP_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-contract-consumer-map.json");
 const CONSUMER_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-contract-consumer-map.json"));
 const CONSUMER_MAP = JSON.parse(CONSUMER_MAP_BYTES.toString("utf8"));
 const SURFACE_CONTRACT_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-ui-surface-contract.json"));
