@@ -1124,3 +1124,20 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 - De-duplicated module targets at enqueue time to bound queue growth across repeated edges and cyclic imports.
 - Added a cyclic-import regression fixture while retaining deterministic shortest discovered module-chain evidence.
+
+
+### Verification ledger — 2026-11-12 (current PDSE source-evidence slice)
+
+**CircleCI verified green**
+- Relative-module resolver and modern extension coverage: `e2967ec592acfc63cc1678e2f0d7f180500d9cf6`.
+- Repository CLI execution and evidence-shape checks: `37c750386570ca5e3b7ce830fe2b09453e57b463`.
+- Static-only import extraction scope and its regression fixture: `d3fc09e353210462ebcc72808beee81c2216935c`.
+- Reachability traversal queue de-duplication: `7e7e022dcf15fd1324aefebd147f24da6cd8e84a`.
+- Cyclic module reachability fixture: `81a4616cf4e5eb78aa89ecdb41dbf1b4aa67b053`.
+- Inventory and master-plan documentation updates: `47804cbe3c0c1d5f2d6369efcf1f4e7f9803308c`, `eb2827433c6a356b286458c3f9ccb3f462795e0f`, and `68f35728f39fb93921e418b092d53430926b0954`.
+
+**Not claimed / remaining**
+- No local Bun execution was performed in this session.
+- The full inventory JSON is exercised and parsed in CI memory; no generated inventory artifact has been persisted or manually reviewed.
+- Consumer-to-contract mappings remain unreviewed and unapproved; no contract freeze or implementation authorization follows from source reachability.
+- TypeScript path aliases, package exports/main, bundler resolution, AST-complete extraction, dynamic imports, and runtime reachability remain out of scope.
