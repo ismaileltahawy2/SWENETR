@@ -183,7 +183,16 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
 
   function visit(node) {
     if (ts.isImportDeclaration(node)) {
-      recordModuleSpecifier(node.moduleSpecifier, node.importClause?.isTypeOnly ? "import_type" : "import");
+      const clause = node.importClause;
+      const namedImports = clause?.namedBindings && ts.isNamedImports(clause.namedBindings)
+        ? clause.namedBindings.elements
+        : [];
+      const typeOnly = Boolean(clause?.isTypeOnly) ||
+        (namedImports.length > 0 && namedImports.every((element) => element.isTypeOnly));
+      recordModuleSpecifier(node.moduleSpecifier, typeOnly ? "import_type" : "import");
+    } else if (ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)) {
+      recordModuleSpecifier(node.moduleReference.expression, "import_equals");
     } else if (ts.isExportDeclaration(node)) {
       recordModuleSpecifier(node.moduleSpecifier, node.isTypeOnly ? "export_type" : "export");
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
@@ -345,7 +354,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   }));
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
-    version: "1.1.0",
+    version: "1.2.0",
     mode: "read_only_discovery",
     consumer_assignment: "not_performed",
     review_state: "evidence_pending_owner_review",
