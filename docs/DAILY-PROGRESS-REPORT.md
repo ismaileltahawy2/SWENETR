@@ -1250,3 +1250,6 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Added distinct resolution states for unresolved tsconfig aliases, runtime aliases, external packages, and built-in modules; all non-file references retain `target_path: null`.
 - Added separate external and builtin aggregate counters; unresolved count now counts only statuses ending in `_unresolved`, so built-ins are not misreported as unresolved.
 - Bumped payload/schema to `1.3.0`. CircleCI passed extractor `5c28f0ae1aa2080c779b0f44eff428848632d299`, schema `392a852a3f3da703c6d87a2e11ab2965702d2609`, and alias-state correction `7aeeaf047ff55af8435656c8747a299a72c9d03c`. The new external/builtin fixture `7ea749f7db4fb52122719763ad3a04a4a560b664` is awaiting CI.
+
+
+**CI follow-up:** external/builtin module fixture passed at `7ea749f7db4fb52122719763ad3a04a4a560b664`; configured-alias symlink fixture updated to the explicit `path_alias_unresolved` state and passed at `aa4d2f22e5c0b8d9c2064bc01622d57f32235b4b`.
