@@ -1236,14 +1236,16 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     source_minor_digits:number;
   }>();
 
-  let currencyContexts;
-  try {
-    // Never add TAHAWY totals from different source currencies into one threshold.
-    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results ?? []);
-  } catch {
-    // Fail closed if stored ledger facts are malformed or net to an impossible balance.
+  const aggregationEntries = rows.results ?? [];
+  if (aggregationEntries.length > 0) {
+    // Migration 0072 does not persist a trusted currency-definition release ID.
+    // Do not cast incomplete DB rows or synthesize an ID to satisfy the stricter
+    // context summarizer; keep non-empty legacy books explicitly fail-closed.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
+
+  // An empty book has no monetary context to aggregate and is safe to report as empty.
+  const currencyContexts = summarizeTahawyAggregationByCurrencyContext([]);
   return {
     ok: true as const,
     currencyContexts: currencyContexts.map(({ sourceCurrency, sourceMinorDigits, summary }) => ({
