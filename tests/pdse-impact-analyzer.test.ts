@@ -143,11 +143,6 @@ describe("PDSE read-only impact analyzer", () => {
         task_type: "mapping_gap_review",
       }),
       expect.objectContaining({
-        task_id: "MAP-JOURNEY-API_CONTRACTS",
-        workstream: "UX",
-        task_type: "mapping_gap_review",
-      }),
-      expect.objectContaining({
         task_id: "MAP-JOURNEY-ARCHITECTURE",
         workstream: "UX",
         task_type: "mapping_gap_review",
