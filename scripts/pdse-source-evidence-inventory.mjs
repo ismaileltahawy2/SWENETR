@@ -4,7 +4,7 @@ import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOTS = ["schemas", "src", "scripts", "migrations", "drizzle", "tests", "docs"];
-const INCLUDED_EXTENSIONS = new Set([".json", ".ts", ".tsx", ".js", ".mjs", ".sql", ".md"]);
+const INCLUDED_EXTENSIONS = new Set([".json", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".sql", ".md"]);
 const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "coverage", "vendor"]);
 const MAX_FILE_BYTES = 1_000_000;
 const CONSUMER_IDS = new Set(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
@@ -61,8 +61,8 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
   }
   const candidates = [
     base,
-    ...[".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"].map((extension) => base + extension),
-    ...["index.ts", "index.tsx", "index.js", "index.jsx", "index.mjs", "index.json"].map((name) => resolve(base, name)),
+    ...[".ts", ".tsx", ".mts", ".cts", ".d.ts", ".js", ".jsx", ".mjs", ".cjs", ".json"].map((extension) => base + extension),
+    ...["index.ts", "index.tsx", "index.mts", "index.cts", "index.d.ts", "index.js", "index.jsx", "index.mjs", "index.cjs", "index.json"].map((name) => resolve(base, name)),
   ];
   for (const candidate of candidates) {
     if (!existsSync(candidate)) continue;
