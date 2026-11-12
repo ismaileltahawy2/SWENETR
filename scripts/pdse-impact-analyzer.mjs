@@ -106,6 +106,16 @@ function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+export function resolveContainedEvidencePath(repositoryRoot, relativePath) {
+  const rootRealPath = realpathSync(repositoryRoot);
+  const candidateRealPath = realpathSync(resolve(rootRealPath, relativePath));
+  const pathFromRoot = relative(rootRealPath, candidateRealPath);
+  if (pathFromRoot === ".." || pathFromRoot.startsWith(`..${sep}`) || isAbsolute(pathFromRoot)) {
+    throw new Error(`Impact source path escapes repository root: ${relativePath}`);
+  }
+  return candidateRealPath;
+}
+
 function computeEvidenceHashes(manifest, surfaceImpacts) {
   const manifestHash = sha256(JSON.stringify(canonicalize(manifest)));
   const contractHash = sha256(SURFACE_CONTRACT_BYTES);
@@ -129,13 +139,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
   const sourceFiles = [...new Set(referencedPaths)]
     .sort()
     .map((relativePath) => {
-      const absolutePath = resolve(REPOSITORY_ROOT, relativePath);
-      const repositoryRootRealPath = realpathSync(REPOSITORY_ROOT);
-      const sourceRealPath = realpathSync(absolutePath);
-      const pathFromRoot = relative(repositoryRootRealPath, sourceRealPath);
-      if (pathFromRoot === ".." || pathFromRoot.startsWith(`..${sep}`) || isAbsolute(pathFromRoot)) {
-        throw new Error(`Impact source path escapes repository root: ${relativePath}`);
-      }
+      const sourceRealPath = resolveContainedEvidencePath(REPOSITORY_ROOT, relativePath);
       return {
         path: relativePath,
         sha256: sha256(readFileSync(sourceRealPath)),
