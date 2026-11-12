@@ -238,6 +238,11 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
       recordModuleSpecifier(node.moduleSpecifier, node.isTypeOnly ? "export_type" : "export");
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       recordModuleSpecifier(node.argument.literal, "import_type_query");
+    } else if (ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "require" &&
+      node.arguments.length === 1) {
+      recordModuleSpecifier(node.arguments[0], "require_call");
     }
     ts.forEachChild(node, visit);
   }
@@ -405,7 +410,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   }));
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
-    version: "1.3.0",
+    version: "1.4.0",
     mode: "read_only_discovery",
     consumer_assignment: "not_performed",
     review_state: "evidence_pending_owner_review",
