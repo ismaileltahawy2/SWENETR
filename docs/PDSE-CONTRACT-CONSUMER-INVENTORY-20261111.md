@@ -123,3 +123,10 @@ Regression tests cover exact identifier extraction, explicit consumer marker sig
 The source-evidence scanner now captures static relative TypeScript/JavaScript import and re-export specifiers, including `import type`, with exact source line/column coordinates. These records are explicitly marked `relative_specifier_unresolved`: this pass does not resolve aliases, extension/index fallbacks, package exports, dynamic runtime loading, or transitive reachability.
 
 A relative module reference is only a source-level edge candidate. It does not prove that the referenced module is a contract, that the importing file is an approved consumer, or that a runtime dependency is active. The output remains read-only and non-authorizing. The JSON Schema requires the new evidence field; regression tests cover imports, re-exports, type-only imports, and source coordinates.
+
+
+## 11. Conservative relative-module resolution — 2026-11-12
+
+The scanner now attempts deterministic local resolution for relative import/re-export specifiers. It checks the exact path, common TypeScript/JavaScript/JSON extensions, and conventional index files. A successful result records a repository-relative `target_path`; unresolved references retain a null target and the `relative_specifier_unresolved` state.
+
+Resolution rejects paths outside the repository and ignores symlink targets. It does not implement TypeScript path aliases, package exports, conditional exports, bundler-specific resolution, or runtime reachability. A resolved source path is evidence of a static module edge only, not proof of a contract dependency or consumer approval.
