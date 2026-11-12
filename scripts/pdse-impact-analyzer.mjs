@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateConsumerGateMigration, resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
+import { buildPdseDomainDependencyBatches, verifyPdseDomainDependencyGraph } from "./verify-pdse-domain-dependency-graph.mjs";
 
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
@@ -66,6 +67,13 @@ const DOMAIN_TO_WORKSTREAMS = {
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = resolve(SCRIPT_DIR, "..");
+const DOMAIN_DEPENDENCY_GRAPH_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-domain-dependency-graph.json"));
+const DOMAIN_DEPENDENCY_GRAPH = JSON.parse(DOMAIN_DEPENDENCY_GRAPH_BYTES.toString("utf8"));
+const DOMAIN_DEPENDENCY_GRAPH_ERRORS = verifyPdseDomainDependencyGraph(DOMAIN_DEPENDENCY_GRAPH);
+if (DOMAIN_DEPENDENCY_GRAPH_ERRORS.length > 0) {
+  throw new Error(`Invalid PDSE domain dependency graph: ${DOMAIN_DEPENDENCY_GRAPH_ERRORS.join("; ")}`);
+}
+const DOMAIN_DEPENDENCY_BATCHES = buildPdseDomainDependencyBatches(DOMAIN_DEPENDENCY_GRAPH);
 const CONSUMER_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-contract-consumer-map.json"));
 const CONSUMER_MAP = JSON.parse(CONSUMER_MAP_BYTES.toString("utf8"));
 const SURFACE_CONTRACT_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-ui-surface-contract.json"));
@@ -118,10 +126,12 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
   const manifestHash = sha256(JSON.stringify(canonicalize(manifest)));
   const contractHash = sha256(SURFACE_CONTRACT_BYTES);
   const consumerMapHash = sha256(CONSUMER_MAP_BYTES);
+  const domainDependencyGraphHash = sha256(DOMAIN_DEPENDENCY_GRAPH_BYTES);
   const enginePaths = [
     "scripts/pdse-impact-analyzer.mjs",
     "scripts/pdse-contract-consumer-resolver.mjs",
     "scripts/pdse-semver.mjs",
+    "scripts/verify-pdse-domain-dependency-graph.mjs",
     "schemas/change-manifest.schema.json",
     "schemas/pdse-contract-consumer-map.schema.json",
   ];
@@ -148,6 +158,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     manifest_sha256: manifestHash,
     surface_contract_sha256: contractHash,
     consumer_map_sha256: consumerMapHash,
+    domain_dependency_graph_sha256: domainDependencyGraphHash,
     engine_sha256: engineHash,
     engine_files: engineFiles,
     source_files: sourceFiles,
@@ -1000,6 +1011,15 @@ export function buildImpactPlan(manifest) {
     },
     consumer_gate_migration: consumerGateMigration,
     surface_impacts: surfaceImpacts,
+    architecture_dependency_graph: {
+      graph_id: DOMAIN_DEPENDENCY_GRAPH.graph_id,
+      version: DOMAIN_DEPENDENCY_GRAPH.version,
+      sha256: evidenceHashes.domain_dependency_graph_sha256,
+      layer_batches: DOMAIN_DEPENDENCY_BATCHES,
+      execution_authorized: false,
+      writes_authorized: false,
+      release_authorized: false,
+    },
     evidence_hashes: evidenceHashes,
     human_gates: humanGates,
     execution_authorized: false,
