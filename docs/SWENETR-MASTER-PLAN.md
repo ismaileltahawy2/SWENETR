@@ -836,3 +836,7 @@ The source inventory augments TypeScript resolution with direct string `exports`
 ### Workspace resolver evidence and repository integration
 
 The CLI integration test now proves resolution of the repository's real `@higgsfield/fnf/media` and `@higgsfield/quanta/avatar` imports. Workspace export target mappings are restricted to local package directories, and regression coverage rejects parent-traversal targets. Conditional exports and third-party package imports remain unresolved by design.
+
+### Evidence resolver and scan-root determinism
+
+Module specifier candidates now use the TypeScript compiler resolver rather than a hand-maintained extension/index list, while retaining explicit repository containment and symlink rejection. Scan roots are normalized to unique entries, and overlapping roots do not duplicate file evidence. These refinements improve evidence accuracy and determinism without promoting inferred edges to approved contract dependencies.
