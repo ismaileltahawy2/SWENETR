@@ -187,3 +187,39 @@ Journey source references are maintained in the contract's `journey_sources` map
 ### Caller-supplied stale fingerprint guard
 
 The CLI now accepts `--expect-fingerprint <sha256>`. It emits the current plan and returns exit code 3 with a stale-plan diagnostic when the supplied previously accepted fingerprint differs. A malformed/missing expected hash is a usage error (exit code 2). This creates a usable comparison gate without introducing hidden state: CI or another caller must persist the accepted fingerprint and pass it on each subsequent run. Regression tests cover matching and stale values.
+
+
+## Owner-approved monetary contract impact record — 2026-11-12
+
+The shared monetary read semantics were approved by the owner on 2026-11-12. This entry applies the architecture-to-design/UI synchronization discipline to that decision without authorizing route implementation.
+
+### Source decision and contract baseline
+- Decision source: `docs/PDSE-P0A-OWNER-DECISION-PACKET-20261112.md`.
+- Semantic baseline: `docs/PDSE-MONETARY-READ-MODEL-CONTRACT-DRAFT-20261112.md`.
+- Domain impact: finance, data schema, commerce backend, API contracts, design system, UX journeys and UI.
+- Contract state: owner-approved semantic baseline; detailed DTO/API/schema/UI implementation contract still requires a versioned technical specification and separate implementation authorization.
+
+### Evidence-backed affected surfaces and journeys
+
+| Surface | Route evidence | Affected journeys | Required design synchronization |
+|---|---|---|---|
+| Public storefront/catalogue | `src/routes/index.tsx` | `customer_browse_and_order`, `customer_checkout` | Product price DTO, verified/legacy_unknown display, shared exact formatter, currency context |
+| Merchant dashboard | `src/routes/dashboard.tsx` | `merchant_inventory_and_fulfillment`, `merchant_order_management` | Inventory and stockout-candidate price context, order snapshot display, grouped sales totals |
+| Owner/developer dashboard | `src/routes/developer.tsx` | `owner_accounting_review` | Exact-string ledger details, full-context totals, explicit unknown rows, TAHAWY separation |
+
+These mappings identify impacted design surfaces from current source evidence; they do not freeze the UI surface schema or prove that every listed route currently consumes the proposed DTO.
+
+### Parallel design work packages (dependency ordered)
+
+1. **Shared contract specification:** finalize exact DTO fields, verified/legacy_unknown/invalid representation, reason vocabulary, stable group identity and unknown-row non-aggregation rule.
+2. **Read-query design:** define source lineage and exact SQL/API projections for product, order, merchant KPI, stockout candidate and owner ledgers; preserve authorization and read-only semantics.
+3. **Formatter design:** define a single exact string-based formatter contract using persisted precision only; no hard-coded two digits, unsafe Number arithmetic or runtime-Intl historical inference.
+4. **Storefront design:** specify price and unknown-provenance presentation for catalogue and checkout without changing order behavior.
+5. **Merchant design:** specify inventory/order/stockout price context and grouped KPI treatment.
+6. **Owner design:** specify row-level source evidence, tuple-aware totals, unknown/integrity states and exact TAHAWY domain separation.
+7. **Verification design:** map every API and UI acceptance case to source-level, migrated-database, browser/accessibility and hosted-D1 evidence as applicable.
+
+Shared money semantics and DTO rules are designed once; API, design system, route UI and journeys are reviewed in parallel against that single baseline. A downstream surface cannot invent a different monetary interpretation.
+
+### Hard boundary
+All work packages above are currently `design_review` / `contract_update` only. No API, route, formatter, CSS, migration, database query, test or production source was modified by this impact record. The existing UI surface contract remains draft; no consumer-registry assignment is implied. `execution_authorized=false` and `write_operations=false` remain binding.
