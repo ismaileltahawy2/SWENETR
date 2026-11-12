@@ -111,7 +111,7 @@ function withOneShotBatchAcknowledgementFault(database: D1Database): D1Database 
  * Test-build-only replacement for bindings.server.ts.
  * The production build never aliases this module. The injected fault is gated
  * by a local-only Wrangler variable, an explicit request header, and one-shot
- * isolate state; the real D1 batch always commits before the synthetic throw.
+ * isolate state; each injected fault occurs only after the real D1 write commits.
  */
 export function bindings(): TestAppEnv {
   const source = env as unknown as TestAppEnv;
