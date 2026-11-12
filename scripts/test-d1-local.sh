@@ -86,6 +86,24 @@ done
 
 # Source-time precision columns are nullable for historical compatibility; new claim
 # eligibility is enforced by the source/claim triggers and application readback.
+for TABLE in products orders; do
+  ORDER_PRECISION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='currency_minor_digits' AND notnull=0;")"
+  printf '%s\\n' "$ORDER_PRECISION_COLUMN_CHECK"
+  printf '%s' "$ORDER_PRECISION_COLUMN_CHECK" | grep -Fq 'currency_minor_digits' || {
+    echo "D1 smoke check failed: $TABLE.currency_minor_digits is missing or not nullable for unproven currencies" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_product_currency_precision_immutable trg_product_egp_precision_snapshot_on_insert trg_order_precision_matches_product_on_insert trg_order_currency_precision_immutable; do
+  ORDER_PRECISION_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$ORDER_PRECISION_TRIGGER_CHECK"
+  printf '%s' "$ORDER_PRECISION_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: product/order precision trigger $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 for TABLE in association_pool_rewards association_reward_tahawy referral_tree_rewards; do
   PRECISION_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('$TABLE') WHERE name='source_minor_digits' AND notnull=0;")"
   printf '%s\n' "$PRECISION_COLUMN_CHECK"
