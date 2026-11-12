@@ -1004,3 +1004,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Implementation commits: `56499c5` (mapping), `8f5b6e5` (contract version), `2458c66` (version and impact tests). CircleCI was pending for the latest test commit at this report update; do not treat this as verified until the check completes.
 - PDSE mapping-gap enforcement test commit `11d8d8a` passed CircleCI; this verifies explicit review-task propagation, not execution of UI/UX changes.
 - No automatic code generation, financial policy change, production migration, merge, or deployment occurred.
+
+
+### Follow-up verification — API journey propagation — 2026-11-12 08:xx
+
+- Re-polled CircleCI for the API-to-journey mapping commit `56499c5e8325801da4248b73c1eece13f6fb1ee0`, surface-contract version commit `8f5b6e5e3bf0d3fee9afdf1a0ebc5726a776ba67`, regression-test commit `2458c66f979bf033e7ee7c41d9c0ccf5052e5eb4`, and this report's predecessor `804e71da419f284b87f0e4e331aa77d475f2f971`. All four report `ci/circleci: verify = success`.
+- Updated `PDSE-CONTRACT-CONSUMER-INVENTORY-20261111.md` to reflect the current `PDSE-UI-SURFACE-CONTRACT@1.2.0` and its five source-backed API journey mappings. The document explicitly distinguishes journey-impact mappings from the still-unreviewed consumer-to-contract prerequisite registry.
+- Architecture remains unmapped pending a source-backed owner decision; UI/UX mapping-gap review tasks remain the explicit fallback. The 15 consumer entries remain unreviewed, and consumer-scoped gate migration remains diagnostic-only.
+- No local Bun execution, finance mutation, production DB access, migration, payout, merge, or deployment occurred.
+- **Next:** build a read-only source-evidence inventory for the 15 consumer workstreams, recording only exact repository paths and contract identifiers found in source; do not promote any consumer to reviewed without explicit owner review.
