@@ -56,6 +56,13 @@ export function verifyPdsePlanArtifact(plan) {
       }
       if (!Array.isArray(item?.acceptance) || item.acceptance.length === 0) {
         errors.push(`package ${item?.package_id ?? "<unknown>"} has no acceptance criteria`);
+      } else {
+        if (item.acceptance.some((criterion) => typeof criterion !== "string" || !criterion.trim())) {
+          errors.push(`package ${item?.package_id ?? "<unknown>"} acceptance criteria must contain only non-empty strings`);
+        }
+        if (new Set(item.acceptance).size !== item.acceptance.length) {
+          errors.push(`package ${item?.package_id ?? "<unknown>"} acceptance criteria must be unique`);
+        }
       }
     }
   }
