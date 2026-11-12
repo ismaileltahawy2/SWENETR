@@ -238,3 +238,14 @@ test("cancellation replay rejects missing, duplicate, foreign, or non-terminal e
     expect(isCompleteOrderCancellationReadback(evidence)).toBe(false);
   }
 });
+
+test("a concurrent cancellation retry recognizes the winner's single durable event for the same merchant", () => {
+  // The competing request has a different generated event ID. The durable
+  // order-level proof is the unique cancelled event owned by this merchant,
+  // not equality with the losing request's unused event ID.
+  expect(isCompleteOrderCancellationReadback({
+    status: "cancelled",
+    cancellation_event_count: 1,
+    has_exact_cancellation_event: 1,
+  })).toBe(true);
+});
