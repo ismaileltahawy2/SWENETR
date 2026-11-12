@@ -868,3 +868,7 @@ The inventory now reports aggregate reachable-identifier candidate and affected-
 ### Source-evidence configuration boundary
 
 The scanner rejects a symlinked root `tsconfig.json` before reading it, preserving the repository boundary during TypeScript resolver setup. This complements the existing package-manifest, scan-root, and resolved-module symlink protections.
+
+### PDSE source evidence inventory 1.8.0
+
+The inventory now emits deterministic summaries for both module-reference syntax kinds and module-resolution outcomes. The six resolution counters reconcile to the total edge count and preserve zero-count outcomes, improving review triage without changing authorization boundaries.
