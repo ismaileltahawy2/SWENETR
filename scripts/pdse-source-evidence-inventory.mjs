@@ -128,6 +128,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     files_scanned_with_evidence: files.length,
     identifiers_found: identifierCount,
     consumer_markers_found: consumerMarkerCount,
+    consumer_marker_summary: consumerMarkerSummary,
     files,
   };
 }
