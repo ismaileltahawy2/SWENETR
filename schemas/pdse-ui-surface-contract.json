@@ -1,6 +1,6 @@
 {
   "contract_id": "PDSE-UI-SURFACE-CONTRACT",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "status": "draft",
   "purpose": "Evidence-bounded route and journey impact mapping for the read-only PDSE analyzer. This contract identifies review targets; it does not authorize UI implementation.",
   "screens": {
