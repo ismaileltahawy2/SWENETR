@@ -668,3 +668,15 @@ A current public-source review narrows, but does not close, the source-use quest
 **Safest next path:** keep the candidate XML as a private internal parser/schema fixture; prepare only the minimal factual fields required for a narrowly scoped supported-currency proposal; obtain written legal review of the exact fields, storage, transformation, display and redistribution model before shipping or seeding any source-derived dataset. Ask SIX for written clarification if the intended deployment depends on distributing the full source or a derived full table. No source data was copied into application code, no release was created, and no registry or financial behavior was activated.
 
 This checkpoint is source research/documentation only. It does not close P0-A1 or authorize migration, seed, release activation or currency expansion.
+
+
+## Owner-approved vocabulary reconciliation — 2026-11-12
+
+This addendum records the 2026-11-12 owner decisions and supersedes conflicting terminology/entity-name proposals in earlier sections without altering their historical evidence.
+
+1. **Canonical legacy state:** use `legacy_unknown` as the single persisted/API state wherever source-time precision or release provenance cannot be proven. The earlier `legacy_unverified` label in §§5 and 7 is superseded. Keep reason metadata separate (at minimum: missing precision, missing release identity, invalid source context). Preserve any independently proven partial fields, but do not label the amount fully verified or use it in a complete-context total.
+2. **Canonical source artifact entity:** `currency_source_artifacts` is a separate immutable evidence record. A release references this record. The raw bytes remain in a controlled evidence location outside the application repository until legal/use and retention review are complete.
+3. **Canonical lifecycle event store:** use `currency_definition_release_events` as the append-only event store, consistent with the governance audit. It records the approved vocabulary: review, approval, activation, suspension, reinstatement, supersession and revocation. The earlier illustrative `currency_registry_activation_events` name is superseded; it must not become a second event store.
+4. **Canonical release entity:** use `currency_definition_releases` as the release entity name for future detailed schema design. The earlier illustrative `currency_registry_releases` name is superseded. `currency_definitions` remains the release-scoped definition entity.
+
+The owner approved these as architecture/design decisions only. The exact event payload, purpose taxonomy, suspension scope/effective-time semantics, revocation effect, active-release cardinality, sequence representation, legal-use evidence and final schema remain design gates. No table, migration, seed, release or runtime lookup is authorized here.
