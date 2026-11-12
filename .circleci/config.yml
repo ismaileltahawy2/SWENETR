@@ -57,6 +57,12 @@ jobs:
       - store_artifacts:
           path: pdse-dispatch-readiness.json
           destination: pdse/pdse-dispatch-readiness.json
+      - run:
+          name: Generate PDSE human acceptance synchronization ledger
+          command: bun run pdse:synchronize pdse-generated-plan.json > pdse-synchronization-ledger.json
+      - store_artifacts:
+          path: pdse-synchronization-ledger.json
+          destination: pdse/pdse-synchronization-ledger.json
       - store_artifacts:
           path: artifacts/pdse/plans/SWN-20261110-PDSE-001.plan.json
           destination: pdse/plans/SWN-20261110-PDSE-001.plan.json
