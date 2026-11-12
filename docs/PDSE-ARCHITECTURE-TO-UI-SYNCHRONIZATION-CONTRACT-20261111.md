@@ -223,3 +223,16 @@ Shared money semantics and DTO rules are designed once; API, design system, rout
 
 ### Hard boundary
 All work packages above are currently `design_review` / `contract_update` only. No API, route, formatter, CSS, migration, database query, test or production source was modified by this impact record. The existing UI surface contract remains draft; no consumer-registry assignment is implied. `execution_authorized=false` and `write_operations=false` remain binding.
+
+
+## Exact amount propagation — additional UI/API design constraints — 2026-11-12
+
+The source recheck identified a boundary that must be addressed before any coordinated UI implementation:
+
+1. SQL minor-unit integers must be selected as `CAST(amount_column AS TEXT)` before crossing the Worker/JavaScript driver boundary. A `BigInt` conversion after an unsafe JS number is already produced is too late.
+2. The storefront, merchant inventory, order history, stockout candidate cards and owner ledger must consume the same `MoneyAmountDTO` contract. No independent route-level `amount / 100` or runtime-Intl precision inference.
+3. The owner Budget Surplus table must display the full verified tuple (currency, source precision and release identity) or an explicit `legacy_unknown`/invalid state; it must not format a row whose context is incomplete.
+4. Merchant KPI groups require a safe consistent read snapshot. Do not use SQLite `SUM` on a potentially overflowing monetary integer, nor replace it with `total()`/REAL.
+5. Unknown monetary rows remain individually inspectable; no aggregate total may combine unlike unknown contexts. TAHAWY remains its separate exact-string domain.
+
+These constraints apply to design and API/UI contract work only. No implementation or consumer binding is authorized by this entry.
