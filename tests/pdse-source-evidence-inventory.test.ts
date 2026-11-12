@@ -300,7 +300,7 @@ describe("PDSE read-only source evidence inventory", () => {
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
       'import { type Shape } from "./types";',
       'import legacy = require("./legacy");',
-    ].join("\\n"));
+    ].join("\n"));
 
     const result = collectSourceEvidence({
       repositoryRoot: temporaryRoot,
