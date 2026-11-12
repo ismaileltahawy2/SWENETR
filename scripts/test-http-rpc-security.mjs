@@ -2002,7 +2002,7 @@ VALUES
   // does the endpoint perform its final primary readback.
   const reversalRaceSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
     "--command", "SELECT r.id||'|'||r.beneficiary_user_id||'|'||r.amount_tahawy||'|'||CAST(r.amount_minor AS TEXT)||'|'||r.currency||'|'||CAST(r.source_minor_digits AS TEXT) FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.order_id='" + combinedOrderId + "' AND r.beneficiary_user_id='rpc-merchant-d' AND r.status='held' AND o.status='fulfilled' AND r.amount_tahawy<>'0' AND r.source_minor_digits IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries e WHERE e.entry_kind='claim' AND e.source_entitlement_type='referral_tree_reward' AND e.source_entitlement_id=r.id) LIMIT 1;"]);
-  const reversalRaceSource = reversalRaceSourceOutput.match(/([0-9a-f-]{36})\\|rpc-merchant-d\\|([1-9][0-9]*)\\|(0|[1-9][0-9]*)\\|([A-Z]{3})\\|(0|[1-9][0-9]*)/i);
+  const reversalRaceSource = reversalRaceSourceOutput.match(/([0-9a-f-]{36})\|rpc-merchant-d\|([1-9][0-9]*)\|(0|[1-9][0-9]*)\|([A-Z]{3})\|(0|[1-9][0-9]*)/i);
   if (!reversalRaceSource) {
     throw new Error("Could not find a distinct, fulfilled, held, precision-snapshotted Referral Tree source for the TAHAWY reversal/readback ordering test: " + reversalRaceSourceOutput);
   }
