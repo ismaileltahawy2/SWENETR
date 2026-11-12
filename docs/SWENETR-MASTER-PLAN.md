@@ -860,3 +860,7 @@ The inventory emits a deterministic eight-kind module-reference summary with zer
 ### Reachability evidence semantics
 
 Transitive identifier candidates retain one deterministic shortest discovered module chain per reachable evidence-bearing file. Alternate paths are not exhaustively enumerated; this bounds traversal on cyclic graphs and makes output deterministic.
+
+### PDSE source evidence inventory 1.7.0
+
+The inventory now reports aggregate reachable-identifier candidate and affected-origin-file counts. These are reconciled from the per-file evidence arrays and support review prioritization only; they do not authorize a consumer binding or implementation.
