@@ -762,3 +762,13 @@ No runtime changes were made. Any future owner-ledger read migration requires ex
 - A merchant sales KPI must become context-partitioned totals (or explicitly non-monetary counts) rather than a single scalar. It must never sum different currencies or precision/release contexts together.
 
 No runtime changes were made.
+
+## 11. Commission allocation arithmetic boundary review — 2026-11-12
+
+Reviewed `src/lib/commerce/commission-allocation.ts` and its current arithmetic boundaries.
+
+- The allocation helpers reject negative, fractional, and non-safe-integer input amounts through `Number.isSafeInteger` before converting the accepted input to `BigInt` for rate multiplication and weighted apportionment.
+- Weighted allocation converts quotient/remainder values back to `number` only after division by the bounded percentage denominator. The resulting share amounts are bounded by the already validated commission amount. The conservation invariant checks that the three legacy allocation components equal the commission amount.
+- Association distribution deduplicates and sorts eligible merchant IDs, uses integer floor division, and computes the undistributed remainder from the pool. Since each reward is non-negative and their mathematical sum cannot exceed the validated pool, the distribution sum remains bounded by the safe pool amount.
+- This review found no immediate arithmetic defect in these helper-level boundaries for their current safe-integer input contract. It does **not** establish that SQLite aggregate reads, API numeric transport, historical precision, or currency-context grouping are safe; those remain separate open findings.
+- No commission rules, allocation code, writer path, or financial data were changed.
