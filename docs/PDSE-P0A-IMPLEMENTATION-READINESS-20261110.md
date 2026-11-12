@@ -252,3 +252,37 @@ The owner approved the five P0-A recommendations recorded in `PDSE-P0A-OWNER-DEC
 **Still blocked:** registry schema/migrations, seed/import, trusted runtime lookup, release creation/activation, product/order and descendant writer changes, production read-model/UI changes, historical backfill, FX/TAHAWY/settlement behavior, production D1 writes, merge and deployment. A first currency release requires its own later explicit owner approval.
 
 **Execution order remains:** close source/legal evidence; finish canonical registry/lookup technical design; then prepare a separately reviewable root/order implementation slice; prove it before descendants; then read models/UI and hosted D1 acceptance. Do not skip dependency gates or represent documentation approval as runtime completion.
+
+
+## P0A-5 — verification-layer evidence reconciliation — 2026-11-12
+
+A source review of `package.json`, `.circleci/config.yml`, `.github/workflows/verify.yml`, `scripts/test-d1-local.sh`, `scripts/test-http-rpc-security.mjs`, and the focused money tests establishes the following current verification boundaries.
+
+| Layer | Current mechanism / evidence | What it can establish | What remains unproven |
+|---|---|---|---|
+| Pure/unit | `bun run test`; examples include `currency-minor-units.test.ts`, `currency-conversion.test.ts`, `tahawy-currency-context-reversals.test.ts` | Arithmetic, input validation, runtime precision discovery, exact TAHAWY context isolation | Registry release identity and licensing; read-model/UI propagation |
+| Writer/API regression | Focused order, referral settlement, Association and conversion writer tests | Selected write/replay/readback and source-precision invariants exercised by each fixture | End-to-end completeness across all monetary writers and release-aware behavior absent from schema |
+| Migrated SQLite | Focused tests including `tahawy-aggregation-book.test.ts` and `currency-conversion-writer.test.ts` | Selected migration-backed schema/trigger behavior and SQLite persistence | Full hosted D1 semantics; the TAHAWY book harness skips migration 0160 as documented |
+| Local D1 migration smoke | `bun run test:d1:local` → `scripts/test-d1-local.sh` | Applies the full migration directory to Wrangler's local emulator, checks migration ledger, selected columns and triggers; commands are guarded to `--local` and a dummy database ID | Hosted/remote D1 behavior; this is intentionally not a remote test |
+| Built Worker local RPC | `bun run build:cloudflare`, `bun run check:server-transport`, `bun run test:http-rpc-security` → `scripts/test-http-rpc-security.mjs` | Actual built Worker server-function transport against a disposable local D1, selected request/auth/ledger/idempotency/race/fault paths and durable local readback | Cloudflare-hosted D1 concurrency/ack-loss behavior; browser-level UI behavior |
+| Hosted D1 | No authorized hosted-D1 test path/evidence is present in the inspected workflow | Nothing is claimed | Isolated hosted test database, controlled credentials, migration parity, first-primary concurrency and true commit-to-response loss recovery |
+| Browser/UI | Existing source/navigation assertions and build checks | Static route/journey mapping and compile/build integrity | Real browser rendering, money-formatting behavior, accessibility, responsive/RTL visual regression and end-to-end user journeys |
+
+### CI orchestration facts
+
+- CircleCI `.circleci/config.yml` runs adaptation/UI checks, lint, typecheck, automated tests, the complete `bun run test` suite, local D1 migration smoke, PDSE source inventory, and (for this branch) Cloudflare Worker build, server-transport check and local Worker/RPC security suite, followed by the production bundle build.
+- GitHub Actions `.github/workflows/verify.yml` has a narrower branch/path trigger set; documentation-only pushes are ignored, and this current PDSE branch is not in its explicit push branch list. Do not infer that a docs-only commit triggered GitHub Actions.
+- A successful CircleCI run remains necessary for the exact final commit, but it cannot substitute for hosted D1 or browser/UI evidence.
+
+### P0A-specific uncovered tests
+
+The approved D4 contract still needs new tests, after a separately authorized implementation slice, for:
+1. DTO state validation: verified requires a complete tuple; `legacy_unknown` preserves proven partial fields and a reason; invalid/conflicting context fails closed.
+2. Grouping: exact complete tuple plus ledger bucket; same currency/precision but different release IDs remain separate; unknown rows never join verified totals and are not summed absent a proven homogeneous parent.
+3. API projection: public catalogue, merchant inventory, stockout candidates, order history, merchant grouped KPI, owner Budget Surplus detail/total and TAHAWY context.
+4. Exact serialization: amounts beyond `Number.MAX_SAFE_INTEGER`, negative/zero edge cases where permitted, SQLite signed-64-bit SUM overflow, deterministic error and no REAL fallback.
+5. UI behavior: source-time precision display, unknown-state label, exact large values, grouped totals, RTL/LTR and responsive/accessibility checks.
+6. Release-aware lineage: product/order/allocation/descendant/claim/reversal/FX source and target identity, idempotent replay, concurrency and immutable history. These tests cannot be implemented meaningfully until the registry/release contract and schema are separately authorized.
+7. Hosted D1: isolated test database, full migration parity, first-primary race serialization and true commit/acknowledgement-loss behavior. No remote test should use production or preview databases.
+
+**P0A-5 disposition:** test architecture and gaps are now source-reconciled; execution evidence is still open. No test was run in this documentation pass and no hosted-D1 success is claimed.
