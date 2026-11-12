@@ -243,6 +243,7 @@ describe("PDSE read-only source evidence inventory", () => {
     mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
     writeFileSync(join(temporaryRoot, "tsconfig.json"), JSON.stringify({
       compilerOptions: {
+        module: "ESNext",
         moduleResolution: "Bundler",
         paths: { "@/*": ["src/*"] },
       },
