@@ -1,6 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "bun:test";
 import { collectSourceEvidence } from "../scripts/pdse-source-evidence-inventory.mjs";
 
@@ -25,6 +27,30 @@ describe("PDSE read-only source evidence inventory", () => {
       .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
       .toEqual(["field", "value", "line", "column"]);
+  });
+
+  test("executes the repository inventory CLI and emits complete evidence records", () => {
+    const scriptPath = fileURLToPath(new URL("../scripts/pdse-source-evidence-inventory.mjs", import.meta.url));
+    const stdout = execFileSync(process.execPath, [scriptPath], {
+      encoding: "utf8",
+      maxBuffer: 20 * 1024 * 1024,
+    });
+    const result = JSON.parse(stdout);
+
+    expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
+    expect(result.mode).toBe("read_only_discovery");
+    expect(result.consumer_assignment).toBe("not_performed");
+    expect(result.implementation_authorized).toBe(false);
+    expect(result.consumer_marker_summary).toHaveLength(15);
+    expect(result.files.length).toBeGreaterThan(0);
+    expect(result.files.every((file) =>
+      Array.isArray(file.identifiers) &&
+      Array.isArray(file.consumer_markers) &&
+      Array.isArray(file.module_references)
+    )).toBe(true);
+    expect(result.files.some((file) =>
+      file.module_references.some((reference) => reference.resolution === "resolved")
+    )).toBe(true);
   });
 
   test("collects exact contract and registry identifiers with source hashes", () => {
