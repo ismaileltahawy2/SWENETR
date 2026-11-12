@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isSemanticVersion } from "./pdse-semver.mjs";
-import { readFileSync, realpathSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateConsumerGateMigration, resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
@@ -1002,6 +1002,7 @@ export function buildImpactPlan(manifest) {
 function main() {
   const args = process.argv.slice(2);
   const manifestArg = args.find((arg) => !arg.startsWith("--"));
+  const savePlan = args.includes("--save-plan");
   const fingerprintFlagIndex = args.indexOf("--expect-fingerprint");
   const expectedFingerprint = fingerprintFlagIndex >= 0 ? args[fingerprintFlagIndex + 1] : null;
   if (!manifestArg) {
@@ -1025,14 +1026,31 @@ function main() {
   }
   try {
     const plan = buildImpactPlan(manifest);
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
     if (expectedFingerprint !== null &&
         expectedFingerprint !== plan.evidence_hashes.impact_fingerprint) {
       process.stderr.write(
-        `Stale impact plan: expected ${expectedFingerprint}, current ${plan.evidence_hashes.impact_fingerprint}\n`,
+        `Stale impact plan: expected ${expectedFingerprint}, current ${plan.evidence_hashes.impact_fingerprint}\\n`,
       );
       process.exitCode = 3;
+      return;
     }
+    if (savePlan) {
+      const planDirectory = resolve(REPOSITORY_ROOT, "artifacts/pdse/plans");
+      const planPath = resolve(planDirectory, `${manifest.change_id}.plan.json`);
+      mkdirSync(planDirectory, { recursive: true });
+      try {
+        writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\\n`, { flag: "wx" });
+      } catch (error) {
+        if (error.code === "EEXIST") {
+          process.stderr.write(`Plan already exists and was not overwritten: ${planPath}\\n`);
+          process.exitCode = 4;
+          return;
+        }
+        throw error;
+      }
+      process.stderr.write(`Saved immutable planning artifact: ${relative(REPOSITORY_ROOT, planPath)}\\n`);
+    }
+    process.stdout.write(`${JSON.stringify(plan, null, 2)}\\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
