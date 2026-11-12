@@ -141,3 +141,11 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Removed that reason from the legacy reason union and validator. The same reason text remains usable as the explanatory reason on `state: "invalid"`.
 - Added regression coverage proving invalid source context is accepted only under the invalid discriminant, not as a legacy-unknown row.
 - No production integration or financial behavior changes. No local tests were run; CI status for the resulting exact HEAD is checked separately.
+
+**CI result — provenance-state hardening checkpoint (2026-11-12)**
+
+- Exact checked commit: `dff6697e6b4327413503a1571a14137377d5887f`.
+- Combined status: `ci/circleci: verify = failure`.
+- Job URL: https://app.circleci.com/workflow/4aefb852-a924-472c-94b4-008cdadd2073/job/3d74628e-591c-4bc9-974c-d9d88827731c
+- The failure cause is unknown because job logs are not accessible through the available read path. No attribution to the Slice A changes is made.
+- No retry was initiated. The code/test result remains unverified until an accessible log or a later evidence-backed run is available.
