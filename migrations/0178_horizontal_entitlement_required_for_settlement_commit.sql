@@ -26,10 +26,42 @@ WHEN OLD.status='preparing'
               AND entitlement.beneficiary_merchant_id=reward.beneficiary_merchant_id
               AND EXISTS (
                 SELECT 1
-                FROM stockout_route_legacy_hop_links legacy_link
-                WHERE legacy_link.chain_id=entitlement.chain_id
-                  AND legacy_link.hop_id=entitlement.hop_id
-                  AND legacy_link.route_id=entitlement.route_id
+                FROM stockout_route_order_fulfillment_evidence evidence
+                JOIN stockout_route_order_snapshots snapshot
+                  ON snapshot.id=evidence.snapshot_id
+                 AND snapshot.order_id=evidence.order_id
+                JOIN stockout_route_order_snapshot_hops snapshot_hop
+                  ON snapshot_hop.snapshot_id=snapshot.id
+                 AND snapshot_hop.order_id=snapshot.order_id
+                 AND snapshot_hop.chain_id=snapshot.chain_id
+                JOIN stockout_route_hops hop
+                  ON hop.id=snapshot_hop.hop_id
+                 AND hop.chain_id=snapshot_hop.chain_id
+                JOIN stockout_route_legacy_hop_links legacy_link
+                  ON legacy_link.chain_id=hop.chain_id
+                 AND legacy_link.hop_id=hop.id
+                JOIN stockout_referral_routes legacy_route
+                  ON legacy_route.id=legacy_link.route_id
+                WHERE evidence.id=entitlement.fulfillment_evidence_id
+                  AND evidence.allocation_id=reward.allocation_id
+                  AND evidence.order_id=reward.order_id
+                  AND evidence.snapshot_id=entitlement.order_snapshot_id
+                  AND snapshot.chain_id=entitlement.chain_id
+                  AND snapshot_hop.hop_id=entitlement.hop_id
+                  AND hop.source_merchant_id=entitlement.beneficiary_merchant_id
+                  AND hop.source_product_id=entitlement.source_product_id
+                  AND hop.canonical_product_id=entitlement.canonical_product_id
+                  AND hop.source_restock_epoch=entitlement.restock_epoch
+                  AND legacy_route.id=entitlement.route_id
+                  AND legacy_route.original_merchant_id=hop.source_merchant_id
+                  AND legacy_route.original_product_id=hop.source_product_id
+                  AND legacy_route.canonical_product_id=hop.canonical_product_id
+                  AND legacy_route.manufacturing_year=hop.manufacturing_year
+                  AND legacy_route.source_restock_epoch=hop.source_restock_epoch
+                  AND legacy_route.identity_verified=1
+                  AND legacy_route.original_stock_at_route=0
+                  AND legacy_route.confirmed_fulfilled_sales>=3
+                  AND legacy_route.route_status IN ('restock_notified','listing_hidden')
               )
               AND EXISTS (
                 SELECT 1
