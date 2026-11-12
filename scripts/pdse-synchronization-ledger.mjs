@@ -18,6 +18,30 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
+export function verifyPdseSynchronizationLedger(ledger) {
+  const errors = [];
+  if (!ledger || typeof ledger !== "object" || Array.isArray(ledger)) {
+    return ["ledger must be an object"];
+  }
+  if (!Array.isArray(ledger.events)) return ["ledger events must be an array"];
+  let previousHash = "0".repeat(64);
+  for (const [index, event] of ledger.events.entries()) {
+    if (event.sequence !== index + 1) errors.push(`event ${index + 1} has an invalid sequence`);
+    if (event.previous_hash !== previousHash) errors.push(`event ${index + 1} has a broken previous-hash link`);
+    const { event_hash: ignoredHash, ...entry } = event;
+    const expectedHash = sha256(canonicalJson(entry));
+    if (event.event_hash !== expectedHash) errors.push(`event ${index + 1} hash does not match its payload`);
+    previousHash = event.event_hash;
+  }
+  if (ledger.event_count !== ledger.events.length) errors.push("ledger event count does not match");
+  if (ledger.chain_head !== previousHash) errors.push("ledger chain head does not match the final event");
+  if (ledger.execution_authorized !== false || ledger.implementation_authorized !== false ||
+      ledger.dispatch_allowed !== false || ledger.write_operations !== false) {
+    errors.push("ledger must preserve all non-execution guards");
+  }
+  return errors;
+}
+
 export function buildPdseSynchronizationLedger(plan, events = []) {
   const planErrors = verifyPdsePlanArtifact(plan);
   if (planErrors.length) {
@@ -76,6 +100,9 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
         throw new TypeError(`event ${event.event_id} requires a reviewer`);
       }
       if (event.event_type === "human_accepted") {
+        if (packageById.get(event.package_id).execution_status !== "planning_only") {
+          throw new TypeError(`package ${event.package_id} cannot be accepted while its plan execution gate is blocked`);
+        }
         const unresolved = packageById.get(event.package_id).depends_on.filter((dependencyId) =>
           packageStates.get(dependencyId)?.state !== "accepted"
         );
