@@ -21,6 +21,16 @@ const LEDGER_EVENT_FIELDS = new Set([
   "sequence", "event_id", "event_type", "package_id", "occurred_at",
   "source_impact_fingerprint", "previous_hash", "payload", "event_hash",
 ]);
+const LEDGER_FIELDS = new Set([
+  "engine", "ledger", "mode", "change_id", "source_impact_fingerprint",
+  "event_count", "chain_head", "events", "packages", "execution_authorized",
+  "implementation_authorized", "dispatch_allowed", "write_operations", "note",
+]);
+const PACKAGE_SNAPSHOT_FIELDS = new Set([
+  "package_id", "state", "submitted_event_id", "decision_event_id",
+  "evidence_ref", "reviewer", "unresolved_dependencies", "synchronization_status",
+  "implementation_authorized", "dispatch_allowed",
+]);
 
 function hasOnlyKeys(value, allowed) {
   return Object.keys(value).every((key) => allowed.has(key));
@@ -45,10 +55,23 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
   if (!ledger || typeof ledger !== "object" || Array.isArray(ledger)) {
     return ["ledger must be an object"];
   }
+  if (!hasOnlyKeys(ledger, LEDGER_FIELDS)) errors.push("ledger contains unsupported top-level fields");
   if (ledger.engine !== "SWENETR-PDSE") errors.push("ledger engine is not SWENETR-PDSE");
   if (ledger.ledger !== "human-acceptance-synchronization") errors.push("ledger type is invalid");
   if (ledger.mode !== "read-only-dry-run") errors.push("ledger mode must be read-only-dry-run");
   if (!Array.isArray(ledger.events)) return [...errors, "ledger events must be an array"];
+  if (!Array.isArray(ledger.packages)) errors.push("ledger packages must be an array");
+  else {
+    for (const [index, item] of ledger.packages.entries()) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        errors.push(`package snapshot ${index + 1} must be an object`);
+        continue;
+      }
+      if (!hasOnlyKeys(item, PACKAGE_SNAPSHOT_FIELDS)) {
+        errors.push(`package snapshot ${index + 1} contains unsupported fields`);
+      }
+    }
+  }
   let previousHash = "0".repeat(64);
   for (const [index, event] of ledger.events.entries()) {
     if (!event || typeof event !== "object" || Array.isArray(event)) {
