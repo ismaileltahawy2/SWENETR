@@ -772,3 +772,14 @@ Reviewed `src/lib/commerce/commission-allocation.ts` and its current arithmetic 
 - Association distribution deduplicates and sorts eligible merchant IDs, uses integer floor division, and computes the undistributed remainder from the pool. Since each reward is non-negative and their mathematical sum cannot exceed the validated pool, the distribution sum remains bounded by the safe pool amount.
 - This review found no immediate arithmetic defect in these helper-level boundaries for their current safe-integer input contract. It does **not** establish that SQLite aggregate reads, API numeric transport, historical precision, or currency-context grouping are safe; those remain separate open findings.
 - No commission rules, allocation code, writer path, or financial data were changed.
+
+## 12. Referral distribution arithmetic and ancestry-boundary review — 2026-11-12
+
+Reviewed `referral-distribution.ts`, `referral-settlement-plan.ts`, and the ancestry resolver/validator.
+
+- Referral pool inputs are checked as non-negative safe integers before apportionment. Tree weighting and numerator/remainder arithmetic use `BigInt`; integer shares are converted to `number` only after division. The sum of shares is bounded by the validated pool and checked against the conservation invariant.
+- Equal transaction-referral distribution uses floor division; its distributed amount cannot exceed the validated pool, and the remainder is explicit.
+- TAHAWY tree distribution remains a separate `bigint` path with an exact conservation invariant.
+- The canonical ancestry validator enforces `MAX_VERIFIED_REFERRAL_ANCESTRY_DEPTH = 32`. However, the exported distribution helper and settlement-plan builder accept caller-supplied ancestry arrays without independently enforcing that same maximum. Current server resolution is expected to supply verified, bounded paths, but this is an implicit trust boundary. A future implementation slice should either validate the 32-node cap at the settlement-plan boundary or encode a validated ancestry type so unbounded arrays cannot reach the exponential-weight helper.
+- No evidence in this review establishes a money arithmetic overflow defect in the bounded referral paths. SQL aggregate and read-model risks documented elsewhere remain open.
+- No runtime code, referral eligibility, commission percentages, ledgers, or payout behavior changed.
