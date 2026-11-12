@@ -346,6 +346,17 @@ describe("PDSE read-only impact analyzer", () => {
     }
   });
 
+  test("rejects duplicate contract IDs even when the declared versions differ", () => {
+    const errors = validateChangeManifest({
+      ...baseManifest,
+      contracts: [
+        { contract_id: "ORDER-API", version: "1.0.0", state: "frozen" },
+        { contract_id: "ORDER-API", version: "2.0.0", state: "frozen" },
+      ],
+    });
+    expect(errors).toContain("contracts.contract_id values must be unique");
+  });
+
   test("rejects impossible calendar dates and invalid clock fields while accepting leap days", () => {
     const invalidCalendarDate = validateChangeManifest({
       ...baseManifest,
