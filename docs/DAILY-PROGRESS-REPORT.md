@@ -1466,3 +1466,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Changes: contract commit `244c52e9fa3bd3abe783b12c0720925e1d7f3b13`; version assertion update `a67c0392fb74207c6c3f2c80611ab29379c9fcd5`; login-role regression update `58c2ab7451e1fe8e972cb47487cfe25a57983383`.
 - The navigation/authorization regression commit `8e53d92b74a1e4a3890d19c8fdd7eebc2904db1d` independently reports CircleCI `verify` success. The contract correction and its updated tests are newer commits and await their own CI result.
 - This is a contract inventory correction only. It does not add a supplier dashboard, grant supplier access to merchant controls, or change login/registration behavior. Suppliers continue to land on the public storefront after authentication; merchant dashboard access remains merchant-only and owner ledger access remains separately owner-bound.
+
+
+### Supplier registration journey correction — 2026-11-12
+
+- A deeper review of the actual storefront feature cards found that the supplier card's “Join as a supplier” CTA incorrectly linked to the generic `#merchant` section. The section's registration entry did not preserve a supplier role, so the user could arrive at the default merchant registration state instead of supplier registration.
+- Corrected the supplier CTA to `/login?role=supplier`, matching the login route's validated role query and supplier radio selection.
+- Added a regression assertion to `tests/pdse-ui-journey-navigation.test.ts` that the storefront exposes the supplier-specific registration URL. The exact test commit is `21cc5a506dc55129e79fdfec9fd9959dc51e3207`; CircleCI was pending at the time of this report entry and must be polled before claiming it passed.
+- This is a narrow navigation correction. It does not create supplier-specific operational tools or grant merchant dashboard permissions to suppliers.
