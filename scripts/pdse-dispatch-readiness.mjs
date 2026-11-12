@@ -59,6 +59,7 @@ export function buildPdseDispatchReadiness(plan) {
         workstream: workPackage.workstream,
         batch: batch.batch,
         depends_on: [...workPackage.depends_on],
+        execution_status: workPackage.execution_status,
         readiness,
         next_action: nextAction,
         upstream,
