@@ -1281,10 +1281,10 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
 
     const existing = await db.prepare(
-      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
     ).bind(data.idempotencyKey).first<{
       id:string; account_user_id:string; entry_kind:string; route_choice:string; source_entitlement_type:string;
-      source_entitlement_id:string; amount_tahawy:string; source_currency:string;
+      source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
       source_minor_digits:number; idempotency_key:string;
     }>();
 
@@ -1313,6 +1313,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
           source_entitlement_type: data.sourceEntitlementType,
           source_entitlement_id: data.sourceEntitlementId,
           amount_tahawy: replaySource.amount_tahawy,
+          source_amount_minor: replaySource.amount_minor,
           source_currency: replaySource.currency,
           source_minor_digits: replayMinorDigits,
           idempotency_key: data.idempotencyKey,
@@ -1371,10 +1372,10 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     } catch {
       // A concurrent request may have won either the idempotency key or source claim.
       const retry = await db.prepare(
-        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
+        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? AND entry_kind='claim' LIMIT 1"
       ).bind(data.idempotencyKey).first<{
         id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
-        source_entitlement_id:string; amount_tahawy:string; source_currency:string;
+        source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
         source_minor_digits:number; idempotency_key:string;
       }>();
       if (retry && isExactTahawyAggregationClaimReadback(retry, {
@@ -1397,10 +1398,10 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     }
 
     const savedClaim = await db.prepare(
-      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE id=? AND idempotency_key=? LIMIT 1"
+      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE id=? AND idempotency_key=? LIMIT 1"
     ).bind(entryId,data.idempotencyKey).first<{
       id:string; account_user_id:string; entry_kind:string; route_choice:string;
-      source_entitlement_type:string; source_entitlement_id:string; amount_tahawy:string;
+      source_entitlement_type:string; source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string;
       source_currency:string; source_minor_digits:number; idempotency_key:string;
     }>();
     if (!isExactTahawyAggregationClaimReadback(savedClaim, {
@@ -1410,6 +1411,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       source_entitlement_type: data.sourceEntitlementType,
       source_entitlement_id: source.id,
       amount_tahawy: source.amount_tahawy,
+      source_amount_minor: source.amount_minor,
       source_currency: source.currency,
       source_minor_digits: sourceMinorDigits,
       idempotency_key: data.idempotencyKey,
