@@ -1,0 +1,166 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { verifyPdsePlanArtifact } from "./verify-pdse-plan-artifact.mjs";
+
+const EVENT_TYPES = new Set(["output_submitted", "human_accepted", "human_rejected"]);
+
+function sha256(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) =>
+      `${JSON.stringify(key)}:${canonicalJson(value[key])}`
+    ).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function buildPdseSynchronizationLedger(plan, events = []) {
+  const planErrors = verifyPdsePlanArtifact(plan);
+  if (planErrors.length) {
+    throw new TypeError(`Cannot synchronize an invalid plan: ${planErrors.join("; ")}`);
+  }
+  if (!Array.isArray(events)) throw new TypeError("synchronization events must be an array");
+
+  const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+  const packageById = new Map(packages.map((item) => [item.package_id, item]));
+  const packageStates = new Map(packages.map((item) => [item.package_id, {
+    package_id: item.package_id,
+    state: "awaiting_output",
+    submitted_event_id: null,
+    decision_event_id: null,
+    evidence_ref: null,
+    reviewer: null,
+  }]));
+  const eventIds = new Set();
+  const chain = [];
+  let previousHash = "0".repeat(64);
+
+  for (const [index, event] of events.entries()) {
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      throw new TypeError(`event ${index + 1} must be an object`);
+    }
+    if (event.sequence !== index + 1) throw new TypeError(`event ${index + 1} has an invalid sequence`);
+    if (typeof event.event_id !== "string" || !event.event_id.trim() || eventIds.has(event.event_id)) {
+      throw new TypeError(`event ${index + 1} has a missing or duplicate event_id`);
+    }
+    eventIds.add(event.event_id);
+    if (!EVENT_TYPES.has(event.event_type)) throw new TypeError(`event ${event.event_id} has an unsupported event_type`);
+    if (!packageById.has(event.package_id)) throw new TypeError(`event ${event.event_id} references an unknown package`);
+    if (event.source_impact_fingerprint !== plan.evidence_hashes.impact_fingerprint) {
+      throw new TypeError(`event ${event.event_id} references a stale impact fingerprint`);
+    }
+    if (typeof event.occurred_at !== "string" || Number.isNaN(Date.parse(event.occurred_at))) {
+      throw new TypeError(`event ${event.event_id} requires a valid occurred_at timestamp`);
+    }
+    const state = packageStates.get(event.package_id);
+    if (event.event_type === "output_submitted") {
+      if (state.state !== "awaiting_output") throw new TypeError(`package ${event.package_id} cannot submit output from state ${state.state}`);
+      if (typeof event.evidence_ref !== "string" || !event.evidence_ref.trim()) {
+        throw new TypeError(`event ${event.event_id} requires an evidence_ref`);
+      }
+      state.state = "awaiting_human_decision";
+      state.submitted_event_id = event.event_id;
+      state.evidence_ref = event.evidence_ref;
+    } else {
+      if (state.state !== "awaiting_human_decision") {
+        throw new TypeError(`package ${event.package_id} has no submitted output awaiting a decision`);
+      }
+      if (event.submission_event_id !== state.submitted_event_id) {
+        throw new TypeError(`event ${event.event_id} does not reference the current output submission`);
+      }
+      if (typeof event.reviewer !== "string" || !event.reviewer.trim()) {
+        throw new TypeError(`event ${event.event_id} requires a reviewer`);
+      }
+      if (event.event_type === "human_accepted") {
+        const unresolved = packageById.get(event.package_id).depends_on.filter((dependencyId) =>
+          packageStates.get(dependencyId)?.state !== "accepted"
+        );
+        if (unresolved.length) {
+          throw new TypeError(`package ${event.package_id} cannot be accepted before dependencies: ${unresolved.join(", ")}`);
+        }
+        state.state = "accepted";
+      } else {
+        state.state = "rejected";
+      }
+      state.decision_event_id = event.event_id;
+      state.reviewer = event.reviewer;
+    }
+    const entry = {
+      sequence: event.sequence,
+      event_id: event.event_id,
+      event_type: event.event_type,
+      package_id: event.package_id,
+      occurred_at: event.occurred_at,
+      source_impact_fingerprint: event.source_impact_fingerprint,
+      previous_hash: previousHash,
+      payload: { ...event },
+    };
+    const eventHash = sha256(canonicalJson(entry));
+    chain.push({ ...entry, event_hash: eventHash });
+    previousHash = eventHash;
+  }
+
+  const snapshots = packages.map((item) => {
+    const state = packageStates.get(item.package_id);
+    const unresolvedDependencies = item.depends_on.filter((dependencyId) =>
+      packageStates.get(dependencyId)?.state !== "accepted"
+    );
+    const planGateOpen = item.execution_status === "planning_only";
+    return {
+      ...state,
+      unresolved_dependencies: unresolvedDependencies,
+      synchronization_status: !planGateOpen
+        ? "blocked_by_plan_gate"
+        : state.state === "accepted"
+          ? "accepted"
+          : state.state === "rejected"
+            ? "rejected_requires_revision"
+            : unresolvedDependencies.length
+              ? "waiting_for_dependencies"
+              : state.state,
+      implementation_authorized: false,
+      dispatch_allowed: false,
+    };
+  });
+  return {
+    engine: "SWENETR-PDSE",
+    ledger: "human-acceptance-synchronization",
+    mode: "read-only-dry-run",
+    change_id: plan.change_id,
+    source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint,
+    event_count: chain.length,
+    chain_head: previousHash,
+    events: chain,
+    packages: snapshots,
+    execution_authorized: false,
+    implementation_authorized: false,
+    dispatch_allowed: false,
+    write_operations: false,
+    note: "Acceptance events are review evidence only. This ledger cannot authorize implementation, dispatch, merge, deployment, or production writes.",
+  };
+}
+
+function main() {
+  const planPath = process.argv[2];
+  const eventsPath = process.argv[3];
+  if (!planPath) {
+    process.stderr.write("Usage: node scripts/pdse-synchronization-ledger.mjs <plan.json> [events.json]\n");
+    process.exitCode = 2;
+    return;
+  }
+  try {
+    const plan = JSON.parse(readFileSync(planPath, "utf8"));
+    const events = eventsPath ? JSON.parse(readFileSync(eventsPath, "utf8")) : [];
+    const ledger = buildPdseSynchronizationLedger(plan, events);
+    process.stdout.write(`${JSON.stringify(ledger, null, 2)}\n`);
+  } catch (error) {
+    process.stderr.write(`Unable to build PDSE synchronization ledger: ${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && process.argv[1].endsWith("pdse-synchronization-ledger.mjs")) main();
