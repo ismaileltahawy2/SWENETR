@@ -65,7 +65,7 @@ function wrapBatchTarget(database: D1Database): D1Database {
       if (property === "prepare" && typeof value === "function") {
         return (query: string) => {
           const statement = Reflect.apply(value, target, [query]) as D1PreparedStatement;
-          return /INSERT\\s+INTO\\s+tahawy_aggregation_book_entries/i.test(query)
+          return /INSERT\s+INTO\s+tahawy_aggregation_book_entries/i.test(query)
             ? wrapTahawyClaimStatement(statement)
             : statement;
         };
