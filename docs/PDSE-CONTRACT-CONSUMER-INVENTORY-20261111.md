@@ -212,3 +212,7 @@ The inventory payload/schema version is now `1.4.0`. TypeScript/JavaScript AST t
 ### Literal dynamic imports and CommonJS loading evidence — inventory 1.5.0
 
 The AST scanner records literal `import("./module")` calls (including calls with import attributes) as `dynamic_import`. It records direct `require("./module")` and `module.require("./module")` calls as `require_call`. Dynamic import expressions whose argument is not a string literal are intentionally omitted because their target cannot be established statically. Schema descriptions now make these semantics explicit.
+
+### Module-reference kind summary — inventory 1.6.0
+
+The top-level inventory now emits a deterministic `module_reference_kind_summary` containing all eight supported syntax kinds, including zero-count kinds. The eight counters sum to `module_references_found`. This allows reviewers to distinguish runtime imports, type-only imports, re-exports, import assignments, CommonJS calls, and literal dynamic imports without scanning every file record.
