@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { builtinModules } from "node:module";
 import ts from "typescript";
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve, relative, sep } from "node:path";
@@ -10,6 +11,7 @@ const MODULE_SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", 
 const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "coverage", "vendor"]);
 const MAX_FILE_BYTES = 1_000_000;
 const CONSUMER_IDS = new Set(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
+const BUILTIN_MODULES = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name.replace(/^node:/, "")}`)]);
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -197,17 +199,26 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
     if (!moduleSpecifier || !ts.isStringLiteralLike(moduleSpecifier)) return;
     const specifier = moduleSpecifier.text;
     const isRelative = specifier.startsWith("./") || specifier.startsWith("../");
-    const aliasResolution = isRelative ? null : resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions);
-    if (!isRelative && aliasResolution === null) return;
+    const isConfiguredAlias = matchesPathAlias(specifier, compilerOptions);
+    let resolution;
+    if (isRelative) {
+      resolution = resolveRelativeModule(specifier, sourcePath, repositoryRoot, compilerOptions);
+    } else if (isConfiguredAlias) {
+      resolution = resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions);
+    } else if (specifier.startsWith("@/") || specifier.startsWith("~/")) {
+      resolution = { resolution: "runtime_alias_unresolved", target_path: null };
+    } else if (BUILTIN_MODULES.has(specifier)) {
+      resolution = { resolution: "builtin_module", target_path: null };
+    } else {
+      resolution = { resolution: "external_package_unresolved", target_path: null };
+    }
     const position = sourceFile.getLineAndCharacterOfPosition(moduleSpecifier.getStart(sourceFile));
     found.push({
       specifier,
       kind,
       line: position.line + 1,
       column: position.character + 1,
-      ...(isRelative
-        ? resolveRelativeModule(specifier, sourcePath, repositoryRoot, compilerOptions)
-        : aliasResolution),
+      ...resolution,
     });
   }
 
@@ -380,7 +391,12 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   const moduleReferenceCount = files.reduce((sum, file) => sum + file.module_references.length, 0);
   const resolvedModuleReferenceCount = files.reduce((sum, file) =>
     sum + file.module_references.filter((reference) => reference.resolution === "resolved").length, 0);
-  const unresolvedModuleReferenceCount = moduleReferenceCount - resolvedModuleReferenceCount;
+  const unresolvedModuleReferenceCount = files.reduce((sum, file) =>
+    sum + file.module_references.filter((reference) => reference.resolution.endsWith("_unresolved")).length, 0);
+  const externalModuleReferenceCount = files.reduce((sum, file) =>
+    sum + file.module_references.filter((reference) => reference.resolution === "external_package_unresolved").length, 0);
+  const builtinModuleReferenceCount = files.reduce((sum, file) =>
+    sum + file.module_references.filter((reference) => reference.resolution === "builtin_module").length, 0);
   collectReachableIdentifierCandidates(files);
   const consumerMarkerSummary = [...CONSUMER_IDS].sort().map((consumer_id) => ({
     consumer_id,
@@ -389,7 +405,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   }));
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
-    version: "1.2.0",
+    version: "1.3.0",
     mode: "read_only_discovery",
     consumer_assignment: "not_performed",
     review_state: "evidence_pending_owner_review",
@@ -402,6 +418,8 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     module_references_found: moduleReferenceCount,
     resolved_module_references: resolvedModuleReferenceCount,
     unresolved_module_references: unresolvedModuleReferenceCount,
+    external_module_references: externalModuleReferenceCount,
+    builtin_module_references: builtinModuleReferenceCount,
     files,
   };
 }
