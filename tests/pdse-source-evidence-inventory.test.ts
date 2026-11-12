@@ -106,13 +106,18 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
-  test("captures relative static import and re-export specifiers as unresolved evidence", () => {
+  test("resolves existing relative modules and preserves unresolved references", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    mkdirSync(join(temporaryRoot, "contracts"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "helper.ts"), "export const helper = true;");
+    writeFileSync(join(temporaryRoot, "contracts", "order.ts"), "export const contract = true;");
+    writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
     const source = [
       'import { helper } from "./helper";',
       'export { contract } from "../contracts/order";',
       'import type { Shape } from "./types";',
+      'import { missing } from "./missing";',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
@@ -120,22 +125,25 @@ describe("PDSE read-only source evidence inventory", () => {
       repositoryRoot: temporaryRoot,
       roots: ["src"],
     });
-
-    expect(result.files).toHaveLength(1);
-    expect(result.files[0].module_references.map(({ specifier, resolution }) => ({
-      specifier,
-      resolution,
+    const consumerFile = result.files.find((file) => file.path === "src/consumer.ts");
+    expect(consumerFile.module_references.map((item) => ({
+      specifier: item.specifier,
+      resolution: item.resolution,
     }))).toEqual([
-      { specifier: "./helper", resolution: "relative_specifier_unresolved" },
-      { specifier: "../contracts/order", resolution: "relative_specifier_unresolved" },
-      { specifier: "./types", resolution: "relative_specifier_unresolved" },
+      { specifier: "./helper", resolution: "resolved" },
+      { specifier: "../contracts/order", resolution: "resolved" },
+      { specifier: "./types", resolution: "resolved" },
+      { specifier: "./missing", resolution: "relative_specifier_unresolved" },
     ]);
-    expect(result.files[0].module_references.map((item) => item.line)).toEqual([1, 2, 3]);
-    expect(result.files[0].module_references.every((item) =>
-      Number.isInteger(item.column) && item.column > 0
-    )).toBe(true);
-    expect(result.files[0].identifiers).toEqual([]);
-    expect(result.files[0].consumer_markers).toEqual([]);
+    expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
+      "src/helper.ts",
+      "contracts/order.ts",
+      "src/types.ts",
+      null,
+    ]);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4]);
+    expect(consumerFile.identifiers).toEqual([]);
+    expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
   });
