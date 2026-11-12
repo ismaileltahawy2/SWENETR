@@ -54,6 +54,22 @@ function extractConsumerMarkers(content) {
   return found;
 }
 
+function extractModuleReferences(content) {
+  const expression = /(?:^|\\n)\\s*(?:import(?:\\s+type)?\\s+(?:[^;]*?\\s+from\\s+)?|export\\s+[^;]*?\\s+from\\s+|import\\s*\\()(["'])(\\.{1,2}\\/[^"'\\n]+)\\1/gm;
+  const found = [];
+  for (const match of content.matchAll(expression)) {
+    const specifier = match[2];
+    const prefix = content.slice(0, match.index + match[0].indexOf(match[1]));
+    found.push({
+      specifier,
+      line: prefix.split("\\n").length,
+      column: prefix.length - prefix.lastIndexOf("\\n"),
+      resolution: "relative_specifier_unresolved",
+    });
+  }
+  return found;
+}
+
 function walk(directory, repositoryRoot, files) {
   let entries;
   try {
