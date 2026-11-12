@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { buildImpactPlan, buildReviewOnlyBatches, buildWorkPackageLayers, resolveContainedEvidencePath, topologicalLayers, validateChangeManifest, writeImmutablePlanArtifact } from "../scripts/pdse-impact-analyzer.mjs";
 import { resolveConsumerContracts } from "../scripts/pdse-contract-consumer-resolver.mjs";
 import { verifyPdsePlanArtifact } from "../scripts/verify-pdse-plan-artifact.mjs";
+import { buildPdseDispatchReadiness } from "../scripts/pdse-dispatch-readiness.mjs";
 
 const changeSchema = JSON.parse(readFileSync(new URL("../schemas/change-manifest.schema.json", import.meta.url), "utf8"));
 const surfaceContract = JSON.parse(readFileSync(new URL("../schemas/pdse-ui-surface-contract.json", import.meta.url), "utf8"));
@@ -1530,5 +1531,57 @@ describe("PDSE generated plan artifact verifier", () => {
       .toBe(true);
     expect(verifyPdsePlanArtifact({ ...plan, write_operations: true }))
       .toContain("plan must not enable write operations");
+  });
+});
+
+
+describe("PDSE dependency-aware human review readiness projection", () => {
+  test("exposes only root packages for human review and holds downstream packages for acceptance", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const projection = buildPdseDispatchReadiness(plan);
+    const items = projection.batches.flatMap((batch) => batch.work_packages);
+    const roots = items.filter((item) => item.depends_on.length === 0);
+    const dependents = items.filter((item) => item.depends_on.length > 0);
+
+    expect(projection.package_count).toBe(plan.generated_work_package_count);
+    expect(roots.length).toBeGreaterThan(0);
+    expect(roots.every((item) => item.readiness === "awaiting_human_review")).toBe(true);
+    expect(dependents.every((item) =>
+      item.readiness === "waiting_for_upstream_acceptance" &&
+      item.next_action === "wait_for_all_upstream_packages_to_be_accepted"
+    )).toBe(true);
+    expect(items.every((item) =>
+      item.execution_authorized === false && item.dispatch_allowed === false
+    )).toBe(true);
+    expect(projection.execution_authorized).toBe(false);
+    expect(projection.dispatch_allowed).toBe(false);
+    expect(projection.write_operations).toBe(false);
+    expect(projection.summary.awaiting_human_review).toBe(roots.length);
+    expect(projection.summary.waiting_for_upstream_acceptance).toBe(dependents.length);
+  });
+
+  test("propagates a blocked upstream gate without marking dependent packages dispatchable", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const firstBatch = plan.generated_work_package_batches[0];
+    firstBatch.work_packages[0].execution_status = "blocked_until_owner_approval";
+    const projection = buildPdseDispatchReadiness(plan);
+    const items = projection.batches.flatMap((batch) => batch.work_packages);
+    const dependent = items.find((item) =>
+      item.depends_on.includes(firstBatch.work_packages[0].package_id)
+    );
+
+    expect(dependent.readiness).toBe("waiting_for_upstream_acceptance");
+    expect(dependent.upstream).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        package_id: firstBatch.work_packages[0].package_id,
+        execution_status: "blocked_until_owner_approval",
+      }),
+    ]));
+    expect(items.every((item) => item.dispatch_allowed === false)).toBe(true);
+  });
+
+  test("rejects malformed plans rather than deriving a misleading readiness queue", () => {
+    expect(() => buildPdseDispatchReadiness({ engine: "SWENETR-PDSE" }))
+      .toThrow("Cannot project dispatch readiness from an invalid plan");
   });
 });
