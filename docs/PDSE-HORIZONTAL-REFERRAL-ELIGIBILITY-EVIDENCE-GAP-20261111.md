@@ -514,3 +514,16 @@ The shared route-snapshot predicate now also requires the snapshot's own idempot
 - Test fixtures now use the production key derivation: `b62f3aee149dcbe236875ec417287b530e6cb84e` (CircleCI success).
 - SQL comparison parenthesized explicitly: `fd53b99e2f8e02815c4d8ea9a496602a9676d9cb` (CircleCI success).
 - Added a migration-backed case with otherwise valid order intent, legacy hop link, snapshot and child hop but a mismatched snapshot key; it must be rejected: `15e528c82fde0087892dac20ab61e0ca7cca20d5` (CI pending at documentation time).
+
+
+## Route snapshot child-hop sequence integrity — 2026-11-12
+
+The shared order-placement replay predicate now independently verifies that every persisted snapshot child row points to a hop whose immutable chain sequence equals the child row's declared `sequence_no`. Previously, the predicate checked child-row count and the minimum/maximum sequence range; the migration's insert trigger enforced exact hop-to-sequence identity during ordinary writes, but the replay predicate did not independently re-check that identity if persisted child data were corrupted outside the guarded insert path.
+
+Regression coverage uses a valid two-hop route snapshot, then deliberately removes the normal append-only/insert guards inside the isolated SQLite test fixture and reverses the two child hop IDs while retaining sequence values 1 and 2. The exact shared replay SQL now rejects that corrupted snapshot. The valid two-hop snapshot remains accepted before the corruption fixture is applied.
+
+Commits:
+- Shared predicate: `6051660`
+- SQLite migration/replay regression: `2ca4bd2`
+
+This is deterministic SQLite evidence against malformed persisted lineage. It does not prove Cloudflare D1 concurrent-session behavior or production data integrity. No production data or financial records were changed.
