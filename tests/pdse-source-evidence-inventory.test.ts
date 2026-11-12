@@ -366,6 +366,62 @@ describe("PDSE read-only source evidence inventory", () => {
     ]);
   });
 
+  test("resolves workspace package exports from local package manifests", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "packages", "sample", "src", "components", "button"), { recursive: true });
+    mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "tsconfig.json"), JSON.stringify({
+      compilerOptions: {
+        module: "ESNext",
+        moduleResolution: "Bundler",
+      },
+    }));
+    writeFileSync(join(temporaryRoot, "packages", "sample", "package.json"), JSON.stringify({
+      name: "@sample/ui",
+      exports: {
+        ".": "./src/index.ts",
+        "./feature": "./src/feature.ts",
+        "./components/*": "./src/components/*/index.ts",
+      },
+    }));
+    writeFileSync(join(temporaryRoot, "packages", "sample", "src", "index.ts"), "export const root = true;");
+    writeFileSync(join(temporaryRoot, "packages", "sample", "src", "feature.ts"), "export const feature = true;");
+    writeFileSync(join(temporaryRoot, "packages", "sample", "src", "components", "button", "index.ts"), "export const button = true;");
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
+      'import { root } from "@sample/ui";',
+      'import { feature } from "@sample/ui/feature";',
+      'import { button } from "@sample/ui/components/button";',
+    ].join("\\n"));
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+    const consumer = result.files.find((file) => file.path === "src/consumer.ts");
+
+    expect(consumer.module_references.map((reference) => ({
+      specifier: reference.specifier,
+      resolution: reference.resolution,
+      target_path: reference.target_path,
+    }))).toEqual([
+      {
+        specifier: "@sample/ui",
+        resolution: "resolved",
+        target_path: "packages/sample/src/index.ts",
+      },
+      {
+        specifier: "@sample/ui/feature",
+        resolution: "resolved",
+        target_path: "packages/sample/src/feature.ts",
+      },
+      {
+        specifier: "@sample/ui/components/button",
+        resolution: "resolved",
+        target_path: "packages/sample/src/components/button/index.ts",
+      },
+    ]);
+  });
+
   test("resolves only path aliases explicitly declared by tsconfig", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
