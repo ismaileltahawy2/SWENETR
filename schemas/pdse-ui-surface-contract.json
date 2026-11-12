@@ -1,6 +1,6 @@
 {
   "contract_id": "PDSE-UI-SURFACE-CONTRACT",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "status": "draft",
   "purpose": "Evidence-bounded route and journey impact mapping for the read-only PDSE analyzer. This contract identifies review targets; it does not authorize UI implementation.",
   "screens": {
@@ -22,11 +22,10 @@
     },
     "owner_developer_dashboard": {
       "path": "src/routes/developer.tsx",
-      "label": "Owner/developer accounting controls",
-      "evidence": "confirmed owner-only monetary consumer",
+      "label": "Owner-only accounting controls",
+      "evidence": "confirmed owner-only monetary consumer; server access is bound to the configured owner user ID",
       "roles": [
-        "owner",
-        "developer"
+        "configured_owner"
       ]
     },
     "login": {
