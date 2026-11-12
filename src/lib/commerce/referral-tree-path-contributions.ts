@@ -52,9 +52,10 @@ function assertIdentity(value: unknown, name: string): asserts value is string {
 
 function verifyPath(path: VerifiedPath): void {
   if (path.userIds.length === 0
+    || path.userIds.length > 53
     || path.userIds.length !== path.edgeIds.length
     || path.userIds.length !== path.ruleVersions.length) {
-    throw new RangeError("referral path ancestry arrays must be non-empty and have equal lengths");
+    throw new RangeError("referral path ancestry arrays must contain 1..53 beneficiary positions and have equal lengths");
   }
   const userIds = new Set<string>();
   const edgeIds = new Set<string>();
