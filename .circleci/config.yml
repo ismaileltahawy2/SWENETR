@@ -60,6 +60,9 @@ jobs:
       - run:
           name: Generate PDSE human acceptance synchronization ledger
           command: bun run pdse:synchronize pdse-generated-plan.json > pdse-synchronization-ledger.json
+      - run:
+          name: Verify PDSE human acceptance synchronization ledger
+          command: bun run pdse:verify-synchronization pdse-synchronization-ledger.json
       - store_artifacts:
           path: pdse-synchronization-ledger.json
           destination: pdse/pdse-synchronization-ledger.json
