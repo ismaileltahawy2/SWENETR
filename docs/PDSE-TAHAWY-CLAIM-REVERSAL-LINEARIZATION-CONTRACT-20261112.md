@@ -111,22 +111,22 @@ This closes the mutable-runtime precision gap for new source entitlements. It do
 
 The Association claim read path also verifies that the minor-unit projection's stored exponent equals the TAHAWY source exponent during initial validation, idempotent replay, and ambiguous-write retry. A missing or divergent precision snapshot fails closed; neither projection may silently borrow the current runtime's currency precision.
 
-## D1 runtime test-harness inventory — 2026-11-12
+## D1 runtime test-harness inventory and event-order proof — 2026-11-12
 
-A source review of `scripts/test-http-rpc-security.mjs`, `scripts/test-d1-local.sh`, and `.circleci/config.yml` establishes the current test boundary:
+A source review of `scripts/test-http-rpc-security.mjs`, `scripts/test-d1-local.sh`, `.circleci/config.yml`, and the test-only Worker binding adapter establishes the following:
 
-- `test:d1:local` applies every migration twice to Wrangler's local-only D1 emulator, verifies the migration ledger, and smoke-checks selected tables/columns/triggers. It does not exercise claim/reversal event ordering.
-- `test:http-rpc-security` builds and starts the Cloudflare Worker against a disposable local D1 store, invokes the TAHAWY claim RPC, and checks authentication, beneficiary ownership, idempotent replay, duplicate-source rejection, conflicting idempotency payload, source amount readback, immutable claim history, and premature cash-route denial.
-- The Worker fault-injection path currently targets D1 batch acknowledgement loss and referral settlement/fulfillment batches. The TAHAWY claim insert is a single prepared statement, so the existing batch fault hook does not simulate a lost acknowledgement for that statement.
-- The HTTP/RPC Worker test is conditionally run only for the explicit Cloudflare/ledger branch allowlist in `.circleci/config.yml`; the current documentation branch is not in that list. Thus its presence in the repository is not evidence that this branch's latest commits executed it.
-- No current test deterministically races a TAHAWY claim's final primary readback against a separately committed compensating reversal. No production-hosted D1 concurrency test has been demonstrated.
+- `test:d1:local` applies every migration twice to Wrangler's local-only D1 emulator, verifies the migration ledger, and smoke-checks selected tables, columns, and triggers.
+- `test:http-rpc-security` builds the Worker with the dedicated `worker-fault-test` Vite mode, then runs the HTTP/RPC suite against a disposable Wrangler D1 store using `--local`. The production Vite build continues to alias `bindings.server` to the production binding module; only the explicitly selected fault-test mode substitutes the test adapter.
+- The Association TAHAWY claim scenario commits the real single INSERT, loses its acknowledgement in the test adapter, and requires the endpoint's catch/retry path to find the exact claim on the primary-backed session and return idempotent success.
+- A separate Referral Tree source exercises the opposite order. The real claim INSERT commits; the test adapter then writes an exact compensating reversal row before returning from the statement call; the endpoint's final readback sees the reversal and must not return active success. The test verifies exactly one immutable claim, exactly one matching reversal, and the still-held source entitlement.
+- The same reversed request is replayed with the original idempotency key. The endpoint must reject it, and the test verifies that replay did not add or remove either ledger row.
+- Both injected scenarios require the local-only Wrangler variable and explicit test request header. The reversal is inserted directly by test-only adapter code to control event order; this is not a production compensation writer, does not transition the source entitlement, and does not authorize a paired Association reversal or payout.
+- The PDSE branch is in the CircleCI Cloudflare fault-test allowlist. CircleCI `verify` passed on commit `ce784e04b078e8f7a53bfa27a9c51bd44f1d401a`; that run executes the Worker build, server-transport checks, and HTTP/RPC suite including both claim ordering scenarios.
+- This remains a disposable local Worker/D1 integration test, not a production-hosted D1 concurrency test. The hosted production writer and multi-ledger compensation workflow remain absent and unauthorized.
 
-A safe next test implementation must use a disposable local Worker/D1 harness and deterministic test-only scheduling/fault controls around the single claim statement and final readback. It must prove both serial orders: claim readback before reversal (accepted then retired) and reversal visible before claim readback (no active success). Do not add production endpoints or a compensation writer merely to make the test possible. The harness must not point at remote/preview/production D1.
+The local test now exercises both serial outcomes relevant to the claim acceptance point:
 
-### Single-statement D1 claim acknowledgement-loss test added — 2026-11-12
+1. **Claim readback before a later reversal:** the exact claim is accepted; a subsequently committed reversal retires its current active state without erasing the historical acceptance.
+2. **Reversal before final claim readback:** the final readback observes the compensating row; the API rejects active success, and replay cannot reactivate the claim.
 
-The test-only Worker binding adapter now recognizes only the TAHAWY claim INSERT prepared statement. When the local-only fault flag and explicit test header are both present, it executes the real D1 statement first, then throws once to simulate loss of that statement's acknowledgement. The HTTP/RPC test sends the claim through this path and requires the endpoint's catch/retry flow to read the exact persisted claim and return the idempotent success response. It also requires the one-shot fault marker in the Worker logs, so a normal un-faulted success cannot satisfy the test.
-
-The current PDSE branch was added to the CircleCI allowlist for the Cloudflare fault-test build and HTTP/RPC suite. CircleCI verify passed on commit `15ba6af82feba048a0c4d90278b36dc986f6e91c`; that branch run therefore exercised the local Worker/D1 statement-acknowledgement-loss scenario. The test configuration uses the disposable local D1 database ID placeholder and Wrangler `--local`; it does not contact remote, preview, or production D1.
-
-This closes the **single claim-statement lost-ack retry** test case in the local Worker/D1 environment. It does not yet deterministically schedule a compensating reversal between claim insertion and final readback, and it is not a production-hosted D1 concurrency test.
+This proves the API's ordering behavior under deterministic local test scheduling. It does not prove a hosted production race, add a production compensation writer, or authorize financial changes. Any future multi-row/multi-ledger compensation writer must use one D1 `batch()` with all dependent writes and guards in the same atomic batch, then perform exact first-primary/session-consistent readback.
