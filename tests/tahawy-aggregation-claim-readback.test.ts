@@ -139,3 +139,51 @@ test("ambiguous claim retry re-reads and revalidates active source and paired As
   expect(retryBlock).toContain("source_amount_minor: retrySource.amount_minor");
   expect(retryBlock).toContain("source_minor_digits: retryMinorDigits");
 });
+
+
+import { readFileSync as readText } from "node:fs";
+
+const referralSettlementWriterSource = readText(
+  new URL("../src/lib/commerce/referral-settlement-writer.ts", import.meta.url),
+  "utf8",
+);
+
+test("TAHAWY claims use immutable source-time currency precision rather than recomputing current runtime metadata", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+
+  expect(endpoint).toContain("r.currency,r.source_minor_digits");
+  expect(endpoint).toContain("source_minor_digits: replaySource.source_minor_digits ?? -1");
+  expect(endpoint).toContain("source_minor_digits: retrySource.source_minor_digits ?? -1");
+  expect(endpoint).toContain("const sourceMinorDigits = source.source_minor_digits");
+  expect(endpoint).not.toContain("getCurrencyMinorDigits(source.currency)");
+  expect(endpoint).not.toContain("getCurrencyMinorDigits(replaySource.currency)");
+  expect(endpoint).not.toContain("getCurrencyMinorDigits(retrySource.currency)");
+});
+
+test("both reward creation paths persist source-time currency precision", () => {
+  const associationInsert = commerceSource.slice(
+    commerceSource.indexOf("INSERT INTO association_reward_tahawy"),
+    commerceSource.indexOf("INSERT INTO association_reward_tahawy") + 1800,
+  );
+  expect(associationInsert).toContain("currency,source_minor_digits,rule_version");
+  expect(associationInsert).toContain("getCurrencyMinorDigits(order.currency)");
+
+  expect(referralSettlementWriterSource).toContain(
+    "source_minor_digits: getCurrencyMinorDigits(attribution.currency)",
+  );
+  expect(referralSettlementWriterSource).toContain(
+    "amount_minor,currency,source_minor_digits,rule_version",
+  );
+});
+
+test("migration 0183 keeps historical unknown precision fail-closed and snapshots new source precision immutably", () => {
+  const migration = readText(
+    new URL("../migrations/0183_tahawy_source_currency_precision_snapshot.sql", import.meta.url),
+    "utf8",
+  );
+  expect(migration).toContain("ADD COLUMN source_minor_digits INTEGER");
+  expect(migration).toContain("Existing rows remain NULL");
+  expect(migration).toContain("source-time currency precision is immutable");
+});
