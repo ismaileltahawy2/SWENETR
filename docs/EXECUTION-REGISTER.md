@@ -90,3 +90,12 @@ The current approved scope is architecture and evidence design, plus the specifi
 - No source code, test, schema, migration, consumer map, manifest or UI was changed. This remains documentation-only and does not authorize runtime implementation.
 
 **Latest documentation commits:** `47d9ec32a67e0c110d53352a5f6e58ea57c01aeb`, `5e152e53a8af8cdb8afc2ca9f1c82cc479c3dc35`.
+
+
+## Staged implementation authorization packet — 2026-11-12
+
+- Prepared `docs/PDSE-MONETARY-READ-MODEL-IMPLEMENTATION-AUTHORIZATION-PACKET-20261112.md`.
+- The packet recommends authorizing Slice A first: a pure exact-money string/context utility plus unit tests, with no imports into production paths and no DB/API/UI/migration/writer changes.
+- Later read-only DTO slices are separated from owner-ledger details and the unresolved merchant KPI consistent-snapshot design. UI integration is coordinated across storefront, merchant and owner surfaces only after the API contract is proven.
+- This is a proposal only. The owner has not yet authorized runtime implementation; no code or tests were changed/run.
+- Latest packet commit: `17dc8ccbe8360f2533574b8db4cb74fd13954d7a`.
