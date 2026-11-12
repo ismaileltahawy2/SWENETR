@@ -123,6 +123,24 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(readFileSync(sourcePath, "utf8")).toBe(source);
   });
 
+  test("does not parse documentation or SQL text as module source", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "docs"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "docs", "example.md"), [
+      "Example:",
+      'import { fake } from "./not-a-real-module";',
+    ].join("\n"));
+    writeFileSync(join(temporaryRoot, "docs", "example.sql"), '-- import { fake } from "./not-a-real-module";');
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["docs"],
+    });
+
+    expect(result.files).toEqual([]);
+    expect(result.module_references_found).toBe(0);
+  });
+
   test("ignores excluded directories and files without exact identifier fields", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "schemas"), { recursive: true });
