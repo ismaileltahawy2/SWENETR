@@ -130,7 +130,18 @@ test("rejects an oversized ancestry snapshot even when every materialized depth 
 
 test("rejects one aggregate reward identity reused for different beneficiaries", () => {
   const input = fixture();
-  input.aggregateRewardIds.set("shared-referrer", "aggregate-reward-1");
+  input.plan.treeBeneficiaryAggregates.push({
+    userId: "merchant-a-parent",
+    totalAmountMinor: 1,
+    pathContributions: [{
+      pathKind: "merchant",
+      merchantId: "merchant-a",
+      depthFromRoot: 1,
+      weight: 2n,
+      amountMinor: 1,
+    }],
+  });
+  input.aggregateRewardIds.set("merchant-a-parent", "aggregate-reward-1");
   expect(() => materializeReferralTreePathContributions(input))
     .toThrow("aggregate reward identities must be distinct per beneficiary");
 });
