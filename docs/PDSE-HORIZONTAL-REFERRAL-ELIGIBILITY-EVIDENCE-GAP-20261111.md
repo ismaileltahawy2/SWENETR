@@ -683,3 +683,10 @@ Terminal-state runtime tests were added for both reward families. Each fixture s
 ## Compensation architecture contract recorded — 2026-11-12
 
 The detailed design-only contract is now recorded in `docs/PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md`. It preserves original settlement/reward/audit/route facts, requires append-only compensation evidence and balanced accounting legs, defines idempotent atomic processing and exact readback, and explicitly blocks implementation until payout evidence, refund allocation, held-versus-paid treatment, chargeback outcomes, and legal/finance decisions are resolved. It authorizes no financial mutation.
+
+
+## Vertical referral payout-state guard gap closed — 2026-11-12
+
+Review found that migration 0150 already blocks `eligible`, `payable`, and `paid` states for horizontal transaction rewards, but the original vertical `referral_tree_rewards` schema did not have equivalent insert/update guards. Migration `0180_referral_tree_reward_payout_disabled.sql` now blocks all three states for vertical rewards on both insert and update. Runtime coverage attempts all three transitions and confirms the reward remains `held`. Commits `b1c1e26` and `a41c1b8` passed CircleCI; static coverage `4595c57` was pending at this update.
+
+This is a payout safety guard, not payout implementation. The compensation design and unresolved payout evidence remain documented in `docs/PDSE-REFERRAL-REWARD-COMPENSATION-DESIGN-20261112.md`.
