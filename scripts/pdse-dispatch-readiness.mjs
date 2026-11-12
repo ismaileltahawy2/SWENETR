@@ -48,9 +48,15 @@ export function buildPdseDispatchReadiness(plan) {
         : blockedUpstream.length > 0
           ? "blocked_by_upstream_gate"
           : unacceptedUpstream.length > 0
-            ? "waiting_for_upstream_acceptance"
-            : "awaiting_human_review";
-      const nextAction = readiness === "blocked_by_execution_gate"
+            ? workPackage.state === "accepted"
+              ? "blocked_by_upstream_gate"
+              : "waiting_for_upstream_acceptance"
+            : workPackage.state === "accepted"
+              ? "accepted"
+              : "awaiting_human_review";
+      const nextAction = readiness === "accepted"
+        ? "none_package_accepted"
+        : readiness === "blocked_by_execution_gate"
         ? terminalPackageState
           ? "resolve_terminal_package_state_before_review"
           : "resolve_declared_gate_with_required_human_approval"
@@ -86,6 +92,7 @@ export function buildPdseDispatchReadiness(plan) {
     source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint,
     package_count: all.length,
     summary: {
+      accepted: count("accepted"),
       awaiting_human_review: count("awaiting_human_review"),
       waiting_for_upstream_acceptance: count("waiting_for_upstream_acceptance"),
       blocked_by_execution_gate: count("blocked_by_execution_gate"),
