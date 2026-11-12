@@ -1112,3 +1112,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Each inventoried file now reports reachable exact identifier candidates with the identifier-bearing file and the source-module chain.
 - Cycle protection and sorted traversal keep output stable; unresolved and unsafe edges are excluded from reachability.
 - This remains static candidate evidence only. It does not authorize consumer-to-contract mappings or implementation.
+
+
+### Static import scope clarification — 2026-11-12
+
+- Restricted module-reference extraction to line-oriented static imports, type-only imports, and re-exports.
+- Dynamic `import()` and computed/runtime imports are explicitly excluded; regression coverage confirms they do not enter the static evidence list.
+- This reduces false confidence from partial dynamic-import parsing; full AST/module-resolution coverage remains unimplemented.
