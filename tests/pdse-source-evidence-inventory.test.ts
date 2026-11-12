@@ -17,6 +17,9 @@ describe("PDSE read-only source evidence inventory", () => {
     const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
+    expect(schema.properties.version.const).toBe("1.1.0");
+    expect(schema.properties.files.items.properties.module_references.items.required)
+      .toEqual(["specifier", "kind", "line", "column", "resolution", "target_path"]);
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
     expect(schema.properties.implementation_authorized.const).toBe(false);
     expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers", "module_references", "reachable_identifier_candidates"]);
@@ -48,6 +51,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
+    expect(result.version).toBe("1.1.0");
     expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
@@ -283,6 +287,7 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(consumer.module_references).toEqual([
       {
         specifier: "@/contracts/policy",
+        kind: "import",
         line: 1,
         column: 29,
         resolution: "resolved",
@@ -290,6 +295,7 @@ describe("PDSE read-only source evidence inventory", () => {
       },
       {
         specifier: "@/linked/target",
+        kind: "import",
         line: 2,
         column: 24,
         resolution: "relative_specifier_unresolved",
