@@ -130,6 +130,25 @@ describe("validateMoneyAmountContext", () => {
   });
 
 
+  test("requires explicit nullable fields in the legacy wire shape", () => {
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: null,
+        reason: "legacy_missing_precision",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        minorDigits: null,
+        definitionReleaseId: null,
+        reason: "legacy_missing_precision",
+      }),
+    ).toThrow();
+  });
+
   test("rejects legacy reason codes that contradict the retained partial facts", () => {
     expect(() =>
       validateMoneyAmountContext({
@@ -187,7 +206,7 @@ describe("validateMoneyAmountContext", () => {
   test("rejects unknown states and missing legacy reasons", () => {
     expect(() => validateMoneyAmountContext({ state: "known" })).toThrow();
     expect(() =>
-      validateMoneyAmountContext({ state: "legacy_unknown", currency: "EGP" }),
+      validateMoneyAmountContext({ state: "legacy_unknown", currency: "EGP", minorDigits: null, definitionReleaseId: null }),
     ).toThrow();
   });
 });
@@ -218,7 +237,7 @@ describe("getVerifiedMoneyGroupKey", () => {
   test("refuses unknown, invalid and malformed grouping contexts", () => {
     expect(() =>
       getVerifiedMoneyGroupKey(
-        { state: "legacy_unknown", currency: "EGP", reason: "legacy_missing_precision" },
+        { state: "legacy_unknown", currency: "EGP", minorDigits: null, definitionReleaseId: null, reason: "legacy_missing_precision" },
         "available",
       ),
     ).toThrow();
