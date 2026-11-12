@@ -729,3 +729,16 @@ A targeted source review of the three primary route consumers confirms:
 Therefore, the coordinated read-model implementation inventory must include the public catalogue, merchant inventory, merchant order history, merchant grouped KPI, owner Budget Surplus totals/details, and stockout referral candidates. These consumers must migrate together to the shared formatter/DTO; no per-view default-two workaround is acceptable.
 
 This is a source inventory only. No UI, API, styling, schema, writer, migration or financial behavior was changed.
+
+## 8. Persisted precision and exact-boundary reconciliation — 2026-11-12
+
+Reviewed `migrations/0184_product_order_currency_precision_snapshot.sql` and the complete current API monetary projection inventory.
+
+- The migration adds `currency_minor_digits` to products and orders, backfills EGP precision as 2 under the historical EGP-only writer contract, and leaves unsupported/non-EGP precision unknown. It enforces product precision immutability and order precision matching/snapshot immutability.
+- The migration does **not** persist a currency-definition release identifier. Therefore, existing product/order rows cannot be `verified` under the shared provenance contract solely because `currency_minor_digits` is present. They remain `legacy_unknown` with retained currency/precision and `legacy_missing_release`, until a separately governed release registry exists.
+- The current TypeScript `Product` and `Order` API types still represent monetary integer columns as `number`; optional precision fields do not make the amount boundary exact. Read projections need explicit `CAST(... AS TEXT)` and corresponding string DTOs where the SQLite/D1 boundary might otherwise expose numeric values.
+- Order placement and fulfillment logic currently reads and computes on numeric safe-integer values under existing database guards. The read-model slice must not casually alter those writer/transaction paths. Keep exact read DTO projection separate from financial write semantics and prove compatibility at the boundary.
+- The owner Budget Surplus reader currently returns numeric `amount_minor` values and SQL `SUM(amount_minor)` grouped by currency and bucket only; no persisted precision/release dimensions are projected. Its TAHAWY entries are already returned as exact strings, while their count grouping is not a monetary amount aggregation. The new read contract must preserve the exact TAHAWY string domain and not retrofit currency minor-unit arithmetic onto TAHAWY.
+- API order placement replay payloads currently return numeric `totalMinor` without precision metadata in some success branches. This is a separate write/replay response contract concern and must not be silently folded into the read-only migration slice; it requires its own idempotency/replay compatibility review before any change.
+
+The read-model design must therefore separate (a) exact textual read projections, (b) immutable source-time precision, (c) absent release provenance, and (d) existing numeric writer/replay contracts. No runtime behavior is authorized by this reconciliation.
