@@ -759,6 +759,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // Split the Association's exact TAHAWY pool equally across every verified distinct
       // same-product merchant. Any eligibility race remains held in the parent component pool.
       const associationCount = BigInt(distribution.eligibleMerchantIds.length);
+      // If there are no eligible merchants, the complete TAHAWY Association
+      // component belongs in its own Budget Surplus ledger. Keep it separate
+      // from live-currency surplus and make the write idempotent.
+      if (associationCount === 0n && tahawyAllocation.associationTahawy > 0n) {
+        statements.push(db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?,'no_eligible_merchants',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND NOT EXISTS (SELECT 1 FROM association_reward_tahawy r WHERE r.allocation_id=a.id) AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association')").bind(uuid(),allocationId,tahawyAllocation.associationTahawy.toString(),order.currency,"budget-surplus-tahawy:"+allocationId+":association-no-eligible-merchants",allocationId));
+      }
       // Owner policy: equal integer-unit shares always round down. Never give
       // remainder units to merchants based on array order or merchant ID.
       const associationBaseTahawy = associationCount > 0n ? tahawyAllocation.associationTahawy / associationCount : 0n;
