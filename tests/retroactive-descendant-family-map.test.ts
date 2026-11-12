@@ -357,7 +357,7 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(entitlementCommitGuard).toContain("$.allocationId");
   expect(entitlementCommitGuard).toContain("stockout_route_legacy_hop_links");
   expect(entitlementCommitGuard.match(/FROM stockout_route_legacy_hop_links legacy_link/g) ?? []).toHaveLength(1);
-  const legacyHopLinks = readFileSync(join(migrationsDirectory, "0146_stockout_route_chains_and_order_snapshots.sql"), "utf8");
+  const legacyHopLinks = readFileSync(join(import.meta.dir, "../migrations/0146_stockout_route_chains_and_order_snapshots.sql"), "utf8");
   expect(legacyHopLinks).toContain("route_id TEXT PRIMARY KEY REFERENCES stockout_referral_routes(id)");
   expect(legacyHopLinks).toContain("hop_id TEXT NOT NULL UNIQUE");
 });
