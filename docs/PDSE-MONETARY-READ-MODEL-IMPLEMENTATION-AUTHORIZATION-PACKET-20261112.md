@@ -113,3 +113,37 @@ Implementation created:
 The helper is intentionally unused by production paths. No DB, API, route, CSS, migration, writer, financial-policy or persisted-data changes were made. No local test command was run. Hosted CI verification is tracked separately in `docs/EXECUTION-REGISTER.md`.
 
 Slices B, C and E require separate review/authorization after Slice A verification. Slice D remains blocked until its consistent-snapshot and exact-aggregation design is resolved.
+
+
+## 5. Slice B source-specific design notes — review only, not authorized
+
+A read-only source reinspection on the current branch identified these exact projection boundaries in `src/lib/api/commerce.functions.ts`:
+
+| Read path | Current query shape | Slice B design requirement |
+|---|---|---|
+| `listProducts` | Selects `price_minor,currency`; omits `currency_minor_digits`; `Product.price_minor` is typed as `number`. | Project `CAST(price_minor AS TEXT)` before driver materialization and include persisted precision. |
+| `getMerchantDashboard` inventory | Selects `p.price_minor,p.currency`; omits `p.currency_minor_digits`. | Same exact amount/context projection as public catalogue; preserve existing merchant filter and 50-row order. |
+| `getMerchantDashboard` order history | Uses `orders.*`; `Order.unit_price_minor` and `Order.total_minor` are typed as `number`; precision is nullable. | Replace broad wildcard with explicit columns and `CAST(unit_price_minor AS TEXT)` / `CAST(total_minor AS TEXT)`; retain order's persisted `currency_minor_digits` and existing merchant ownership join/filter. |
+| `listStockoutReferralCandidates` | Selects `p.price_minor,p.currency,p.stock`; omits precision; return type uses numeric price. | Cast price to TEXT and project persisted `p.currency_minor_digits`; retain current verified canonical-product, stock, route-chain and merchant-eligibility guards unchanged. |
+
+### Slice B DTO and provenance rules
+
+- Introduce read-only DTO projection(s) that expose amount minor units as canonical decimal strings and carry a `MoneyAmountContext`; do not mutate the shared `Product` / `Order` writer contracts unless exact call-site analysis proves it safe.
+- For these current source rows, a complete `verified` context cannot be emitted because no currency-definition release ID is persisted. Return `legacy_unknown` with explicit nullable `currency`, `minorDigits`, and `definitionReleaseId` fields; preserve valid currency and stored precision independently, with reason `legacy_missing_release` when precision is valid or `legacy_missing_precision_and_release` when both are absent.
+- Malformed currency/precision or contradictory source evidence must be represented as `invalid`, not downgraded to ordinary legacy history.
+- Do not infer precision from current `Intl`, current product metadata for historical orders, or a fabricated release ID.
+- No aggregate totals, no owner Budget Surplus read path, no merchant fulfilled-sales KPI, no UI formatter changes, no DB/schema/writer changes in Slice B.
+- Preserve all existing authorization, filters, row limits, ordering, and response access boundaries.
+
+### Slice B focused acceptance matrix
+
+1. Public product rows preserve exact minor-unit strings above `Number.MAX_SAFE_INTEGER` and retain their stored currency/precision.
+2. Merchant inventory rows match the public projection semantics without changing ownership filtering.
+3. Merchant order rows preserve both unit and total amounts as text, retain order-time precision, and never inherit a later product precision.
+4. Stockout candidates retain their exact candidate product precision while all existing eligibility/route predicates remain unchanged.
+5. Missing release identity yields `legacy_unknown`; NULL precision remains NULL and never defaults to 2.
+6. Invalid source context fails closed; no unknown row is silently summed or presented as a verified major-unit amount.
+7. Regression tests prove the same access denial, ordering, limits and route eligibility behavior as before.
+8. Unit/SQLite/Worker/hosted-D1 evidence must be labeled by the layer actually executed; no local emulator result is represented as hosted-D1 verification.
+
+**Gate:** Slice B remains a design-only candidate. It requires a separate explicit owner authorization after Slice A's CI result and source/test review. This section does not authorize any API code change.
