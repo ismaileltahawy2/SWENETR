@@ -63,3 +63,22 @@ Bounded source slices are now recorded for GOV, ARC, FIN, DB, BE, API, DSN, UX, 
 ### Review coverage after this update
 
 Bounded source slices are now recorded for all 15 analyzer workstream IDs: GOV, ARC, FIN, DB, BE, API, DSN, UX, UI, SEC, EXT, QA, DOC, REL and INT. **This does not mean all 15 consumer entries are reviewed or ready.** For each ID, the matrix deliberately distinguishes source inspection from approved contract applicability. EXT applicability is unresolved; DOC and REL have explicit evidence gaps; INT's hosted/remote verification remains open. The consumer registry remains `inventory_pending`, and every entry remains `unreviewed` with an empty `required_contracts` list.
+
+
+## Finance source-review addendum — TAHAWY source-to-book lineage — 2026-11-12
+
+This addendum extends the bounded FIN evidence slice; it does not promote the FIN consumer-registry entry or assign required contracts.
+
+| Source | Verified source behavior | Remaining limitation |
+|---|---|---|
+| `src/lib/api/commerce.functions.ts` lines 770, 792 | Association minor-unit and TAHAWY reward writers copy the fulfilled order's `currency_minor_digits` into their respective immutable source rows. | The source order has no currency-definition release ID, so the descendant writer cannot persist one. |
+| `migrations/0075_tahawy_aggregation_source_owner_guard.sql`; `0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql` | Claim guards bind source family, beneficiary, TAHAWY amount/currency and held state. | They do not resolve or compare a currency-definition release ID. |
+| `migrations/0181_tahawy_association_claim_locks_paired_projection.sql` | Association claims require the exact held paired minor-unit row, matching allocation/order/merchant/currency, amount and source precision; the paired row is reserved while the claim remains active. | The pair is exact only for the currently persisted tuple; release identity is absent. |
+| `migrations/0182_tahawy_referral_claim_exact_source_snapshot.sql`; `0183_tahawy_source_currency_precision_snapshot.sql` | Referral Tree claim guard compares beneficiary, held status, TAHAWY/minor amounts, currency and precision; source precision is nullable for historical rows and immutable when present. | No currency-definition release identity exists on the source or claim. |
+| `migrations/0072_tahawy_aggregation_book.sql` | Claim uniqueness, append-only facts and exact reversal equality cover every currently stored source field, including currency and precision. | Reversal equality cannot compare a release ID absent from the book schema. |
+| `src/lib/api/commerce.functions.ts` lines 1229–1245, 1278–1465 | Account reads fail closed for non-empty books; claim creation rejects missing precision; idempotent replay, concurrent recovery and post-write readback compare source fields that are currently persisted. | None of these read/write/replay paths resolves or compares release identity. |
+| `tests/tahawy-aggregation-book.test.ts` | Applies migrations in numeric order and exercises held-source claims, paired Association conditions, exact reversals, immutable book facts and source amount/currency constraints. | Explicitly skips migration `0160_fail_closed_referral_tree_terminal_transitions.sql`; the schema has no release-ID field, so the suite cannot test release-aware claim/reversal equality. Test definitions are not a test run or hosted-D1 proof. |
+
+**FIN disposition:** source precision and source pairing controls are materially present and should be preserved. The unresolved gap is specifically immutable currency-definition release provenance across product/order/allocation/source entitlement/claim/reversal/readback. The monetary read-model contract remains a draft; no consumer prerequisite assignment is made. This is static source evidence only.
+
+**Registry boundary:** `schemas/pdse-contract-consumer-map.json` remains unchanged; all consumer entries remain `unreviewed` and `required_contracts` remains empty pending explicit owner review.
