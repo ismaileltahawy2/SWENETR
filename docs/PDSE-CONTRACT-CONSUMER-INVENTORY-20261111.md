@@ -150,3 +150,7 @@ This is a static source-level candidate relationship. It does not establish runt
 ### Import extraction scope clarification — 2026-11-12
 
 The current extractor records line-oriented static `import`, `import type`, and `export ... from` relative specifiers. Dynamic `import()` expressions, including literal dynamic paths, are intentionally excluded from this inventory version, as are computed imports and imports embedded in non-code text. The extraction is regex-based rather than AST-based; the result is therefore a bounded evidence set, not a complete module graph.
+
+### Reachability traversal boundedness — 2026-11-12
+
+The breadth-first traversal now de-duplicates targets at enqueue time. This bounds queue growth for repeated edges and cycles while preserving deterministic shortest discovered module chains. A cycle regression fixture verifies that cyclic imports do not recurse indefinitely.
