@@ -1,6 +1,6 @@
 {
   "contract_id": "PDSE-UI-SURFACE-CONTRACT",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "status": "draft",
   "purpose": "Evidence-bounded route and journey impact mapping for the read-only PDSE analyzer. This contract identifies review targets; it does not authorize UI implementation.",
   "screens": {
@@ -200,5 +200,77 @@
       "src/routes/suggestions.tsx",
       "src/routes/policies.tsx"
     ]
-  }
+  },
+  "route_inventory": [
+    {
+      "route": "/",
+      "path": "src/routes/index.tsx",
+      "kind": "ui",
+      "surface": "storefront"
+    },
+    {
+      "route": "/about",
+      "path": "src/routes/about.tsx",
+      "kind": "ui",
+      "surface": "public_information_pages"
+    },
+    {
+      "route": "/app",
+      "path": "src/routes/app.tsx",
+      "kind": "redirect",
+      "target": "/dashboard",
+      "note": "Legacy compatibility route; redirects and renders no independent application screen"
+    },
+    {
+      "route": "/contact",
+      "path": "src/routes/contact.tsx",
+      "kind": "ui",
+      "surface": "public_information_pages"
+    },
+    {
+      "route": "/dashboard",
+      "path": "src/routes/dashboard.tsx",
+      "kind": "ui",
+      "surface": "merchant_dashboard"
+    },
+    {
+      "route": "/developer",
+      "path": "src/routes/developer.tsx",
+      "kind": "ui",
+      "surface": "owner_developer_dashboard"
+    },
+    {
+      "route": "/login",
+      "path": "src/routes/login.tsx",
+      "kind": "ui",
+      "surface": "login"
+    },
+    {
+      "route": "/policies",
+      "path": "src/routes/policies.tsx",
+      "kind": "ui",
+      "surface": "public_information_pages"
+    },
+    {
+      "route": "/robots.txt",
+      "path": "src/routes/robots[.]txt.ts",
+      "kind": "machine_endpoint"
+    },
+    {
+      "route": "/sitemap.xml",
+      "path": "src/routes/sitemap[.]xml.ts",
+      "kind": "machine_endpoint"
+    },
+    {
+      "route": "/suggestions",
+      "path": "src/routes/suggestions.tsx",
+      "kind": "ui",
+      "surface": "public_information_pages"
+    },
+    {
+      "route": "__root__",
+      "path": "src/routes/__root.tsx",
+      "kind": "root_shell"
+    }
+  ]
 }
