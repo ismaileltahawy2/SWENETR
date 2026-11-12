@@ -856,3 +856,7 @@ The source inventory records literal dynamic imports and both direct `require()`
 ### PDSE source evidence inventory 1.6.0
 
 The inventory emits a deterministic eight-kind module-reference summary with zero-count kinds preserved. Its counters reconcile to the total module-reference count. This provides a compact evidence overview for review while retaining the scanner's read-only, non-authorizing boundary.
+
+### Reachability evidence semantics
+
+Transitive identifier candidates retain one deterministic shortest discovered module chain per reachable evidence-bearing file. Alternate paths are not exhaustively enumerated; this bounds traversal on cyclic graphs and makes output deterministic.
