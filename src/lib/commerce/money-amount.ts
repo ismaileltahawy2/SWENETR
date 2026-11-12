@@ -1,0 +1,208 @@
+/**
+ * Exact live-currency minor-unit primitives.
+ *
+ * This module is intentionally presentation-neutral and is not yet imported by
+ * production paths. It never converts monetary integer strings through Number.
+ * TAHAWY is a separate unit domain and is deliberately excluded.
+ */
+
+export const MAX_MINOR_DIGITS = 4;
+
+export type LegacyMoneyReason =
+  | "legacy_missing_precision"
+  | "legacy_missing_release"
+  | "legacy_missing_precision_and_release"
+  | "invalid_source_context";
+
+export type VerifiedMoneyContext = {
+  state: "verified";
+  currency: string;
+  minorDigits: number;
+  definitionReleaseId: string;
+};
+
+export type LegacyUnknownMoneyContext = {
+  state: "legacy_unknown";
+  currency?: string | null;
+  minorDigits?: number | null;
+  definitionReleaseId?: string | null;
+  reason: LegacyMoneyReason;
+};
+
+export type InvalidMoneyContext = {
+  state: "invalid";
+  reason: string;
+};
+
+export type MoneyAmountContext =
+  | VerifiedMoneyContext
+  | LegacyUnknownMoneyContext
+  | InvalidMoneyContext;
+
+export type CanonicalIntegerOptions = {
+  /** Negative values are rejected unless this domain-specific option is true. */
+  allowNegative?: boolean;
+};
+
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+const POSITIVE_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*)$/;
+const SIGNED_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/;
+
+function assertMinorDigits(value: unknown): asserts value is number {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > MAX_MINOR_DIGITS
+  ) {
+    throw new RangeError(`minorDigits must be an integer from 0 to ${MAX_MINOR_DIGITS}`);
+  }
+}
+
+function assertCurrency(value: unknown): asserts value is string {
+  if (typeof value !== "string" || !CURRENCY_CODE.test(value)) {
+    throw new TypeError("currency must be a three-letter uppercase code");
+  }
+}
+
+function assertNonEmptyString(value: unknown, field: string): asserts value is string {
+  if (typeof value !== "string" || value.length === 0 || value.trim() !== value) {
+    throw new TypeError(`${field} must be a non-empty canonical string`);
+  }
+}
+
+/** Validate and return a canonical base-10 integer string without numeric coercion. */
+export function validateCanonicalMinorAmount(
+  value: unknown,
+  options: CanonicalIntegerOptions = {},
+): string {
+  if (typeof value !== "string") {
+    throw new TypeError("amountMinor must be a decimal integer string");
+  }
+
+  const pattern = options.allowNegative
+    ? SIGNED_CANONICAL_INTEGER
+    : POSITIVE_CANONICAL_INTEGER;
+
+  if (!pattern.test(value)) {
+    throw new TypeError("amountMinor must be a canonical base-10 integer string");
+  }
+
+  return value;
+}
+
+/**
+ * Produce an exact, fixed-precision decimal string from minor units.
+ * No locale formatting, floating-point arithmetic, rounding, or Number parsing.
+ */
+export function minorAmountToExactDecimal(
+  amountMinor: unknown,
+  minorDigits: unknown,
+  options: CanonicalIntegerOptions = {},
+): string {
+  const canonical = validateCanonicalMinorAmount(amountMinor, options);
+  assertMinorDigits(minorDigits);
+
+  const negative = canonical.startsWith("-");
+  const digits = negative ? canonical.slice(1) : canonical;
+
+  if (minorDigits === 0) {
+    return negative ? `-${digits}` : digits;
+  }
+
+  const padded = digits.padStart(minorDigits + 1, "0");
+  const splitAt = padded.length - minorDigits;
+  const decimal = `${padded.slice(0, splitAt)}.${padded.slice(splitAt)}`;
+  return negative ? `-${decimal}` : decimal;
+}
+
+/**
+ * Validate a provenance context. Partial legacy facts are retained; incomplete
+ * verified contexts are rejected rather than downgraded or silently repaired.
+ */
+export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError("money context must be an object");
+  }
+
+  const context = value as Record<string, unknown>;
+
+  if (context.state === "verified") {
+    assertCurrency(context.currency);
+    assertMinorDigits(context.minorDigits);
+    assertNonEmptyString(context.definitionReleaseId, "definitionReleaseId");
+    return {
+      state: "verified",
+      currency: context.currency,
+      minorDigits: context.minorDigits,
+      definitionReleaseId: context.definitionReleaseId,
+    };
+  }
+
+  if (context.state === "legacy_unknown") {
+    const reasons: LegacyMoneyReason[] = [
+      "legacy_missing_precision",
+      "legacy_missing_release",
+      "legacy_missing_precision_and_release",
+      "invalid_source_context",
+    ];
+    if (!reasons.includes(context.reason as LegacyMoneyReason)) {
+      throw new TypeError("legacy_unknown context requires a recognized reason");
+    }
+
+    const result: LegacyUnknownMoneyContext = {
+      state: "legacy_unknown",
+      reason: context.reason as LegacyMoneyReason,
+    };
+
+    if (context.currency !== undefined && context.currency !== null) {
+      assertCurrency(context.currency);
+      result.currency = context.currency;
+    } else if (context.currency === null) {
+      result.currency = null;
+    }
+
+    if (context.minorDigits !== undefined && context.minorDigits !== null) {
+      assertMinorDigits(context.minorDigits);
+      result.minorDigits = context.minorDigits;
+    } else if (context.minorDigits === null) {
+      result.minorDigits = null;
+    }
+
+    if (context.definitionReleaseId !== undefined && context.definitionReleaseId !== null) {
+      assertNonEmptyString(context.definitionReleaseId, "definitionReleaseId");
+      result.definitionReleaseId = context.definitionReleaseId;
+    } else if (context.definitionReleaseId === null) {
+      result.definitionReleaseId = null;
+    }
+
+    return result;
+  }
+
+  if (context.state === "invalid") {
+    assertNonEmptyString(context.reason, "reason");
+    return { state: "invalid", reason: context.reason };
+  }
+
+  throw new TypeError("money context state must be verified, legacy_unknown, or invalid");
+}
+
+/** Build a collision-safe deterministic key for a verified context and bucket. */
+export function getVerifiedMoneyGroupKey(
+  contextValue: unknown,
+  bucketValue: unknown,
+): string {
+  const context = validateMoneyAmountContext(contextValue);
+  if (context.state !== "verified") {
+    throw new TypeError("only verified money contexts can be grouped");
+  }
+  assertNonEmptyString(bucketValue, "bucket");
+
+  // JSON array encoding preserves tuple boundaries and is deterministic.
+  return JSON.stringify([
+    context.currency,
+    context.minorDigits,
+    context.definitionReleaseId,
+    bucketValue,
+  ]);
+}
