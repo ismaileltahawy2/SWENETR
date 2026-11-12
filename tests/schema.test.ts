@@ -678,10 +678,16 @@ test("full migration replay preserves unique fail-closed payout gates across all
     "trg_association_rewards_legacy_payout_status_immutable",
     "trg_association_rewards_no_direct_released_insert",
     "trg_association_rewards_no_unreviewed_release",
+    "trg_referral_tree_reward_reversal_requires_compensation_workflow",
+    "trg_transaction_referral_reward_reversal_requires_compensation_workflow",
+    "trg_referral_tree_reward_reversal_status_insert_guard",
+    "trg_transaction_referral_reward_reversal_status_insert_guard",
+    "trg_referral_tree_reward_reversal_terminal_state_immutable",
+    "trg_transaction_referral_reward_reversal_terminal_state_immutable",
   ];
   const payoutTriggers = db.query<{ name: string; sql: string }, string[]>(`
     SELECT name,sql FROM sqlite_master
-    WHERE type='trigger' AND name IN (?,?,?,?,?,?,?,?,?,?,?,?)
+    WHERE type='trigger' AND name IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
     ORDER BY name
   `).all(...expectedGuards);
 
