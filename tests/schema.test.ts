@@ -678,16 +678,10 @@ test("full migration replay preserves unique fail-closed payout gates across all
     "trg_association_rewards_legacy_payout_status_immutable",
     "trg_association_rewards_no_direct_released_insert",
     "trg_association_rewards_no_unreviewed_release",
-    "trg_referral_tree_reward_reversal_requires_compensation_workflow",
-    "trg_transaction_referral_reward_reversal_requires_compensation_workflow",
-    "trg_referral_tree_reward_reversal_status_insert_guard",
-    "trg_transaction_referral_reward_reversal_status_insert_guard",
-    "trg_referral_tree_reward_reversal_terminal_state_immutable",
-    "trg_transaction_referral_reward_reversal_terminal_state_immutable",
   ];
   const payoutTriggers = db.query<{ name: string; sql: string }, string[]>(`
     SELECT name,sql FROM sqlite_master
-    WHERE type='trigger' AND name IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    WHERE type='trigger' AND name IN (?,?,?,?,?,?,?,?,?,?,?,?)
     ORDER BY name
   `).all(...expectedGuards);
 
@@ -710,4 +704,27 @@ test("full migration replay preserves unique fail-closed payout gates across all
     "SELECT name FROM sqlite_master WHERE type='trigger'",
   ).all().map((trigger) => trigger.name);
   expect(new Set(triggerNames).size).toBe(triggerNames.length);
+});
+
+test("full migration replay installs all referral reward compensation guards exactly once", () => {
+  const expectedGuards = [
+    "trg_referral_tree_reward_reversal_requires_compensation_workflow",
+    "trg_transaction_referral_reward_reversal_requires_compensation_workflow",
+    "trg_referral_tree_reward_reversal_status_insert_guard",
+    "trg_transaction_referral_reward_reversal_status_insert_guard",
+    "trg_referral_tree_reward_reversal_terminal_state_immutable",
+    "trg_transaction_referral_reward_reversal_terminal_state_immutable",
+  ];
+  const triggers = db.query<{ name: string; sql: string }, string[]>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger' AND name IN (?,?,?,?,?,?)
+    ORDER BY name
+  `).all(...expectedGuards);
+
+  expect(triggers.map((trigger) => trigger.name).sort()).toEqual([...expectedGuards].sort());
+  for (const trigger of triggers) {
+    expect(trigger.sql.trim().length).toBeGreaterThan(0);
+  }
+  expect(triggers.filter((trigger) => trigger.sql.includes("BEFORE INSERT"))).toHaveLength(2);
+  expect(triggers.filter((trigger) => trigger.sql.includes("terminal and immutable"))).toHaveLength(2);
 });
