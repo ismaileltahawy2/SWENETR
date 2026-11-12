@@ -137,7 +137,7 @@ describe("PDSE read-only impact analyzer", () => {
 
   test("validates all UI surface and journey references in the versioned contract", () => {
     expect(surfaceContract.contract_id).toBe("PDSE-UI-SURFACE-CONTRACT");
-    expect(surfaceContract.version).toBe("1.4.0");
+    expect(surfaceContract.version).toBe("1.5.0");
     for (const screen of Object.values(surfaceContract.screens)) {
       expect(existsSync(new URL(`../${screen.path}`, import.meta.url))).toBe(true);
       expect(screen.evidence.length).toBeGreaterThan(0);
@@ -166,7 +166,7 @@ describe("PDSE read-only impact analyzer", () => {
     const inventory = surfaceContract.route_inventory;
     const inventoriedRouteFiles = inventory.map((route) => route.path).sort();
 
-    expect(surfaceContract.version).toBe("1.4.0");
+    expect(surfaceContract.version).toBe("1.5.0");
     expect(new Set(inventory.map((route) => route.route)).size).toBe(inventory.length);
     expect(new Set(inventory.map((route) => route.path)).size).toBe(inventory.length);
     expect(inventoriedRouteFiles).toEqual(actualRouteFiles);
