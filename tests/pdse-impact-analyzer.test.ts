@@ -1730,6 +1730,30 @@ describe("PDSE human acceptance synchronization ledger", () => {
     expect(verifyPdseSynchronizationLedger(ledger, plan)).toEqual([]);
   });
 
+  test("snapshots nested evidence references against later caller mutation", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
+      .find((item) => item.depends_on.length === 0);
+    const evidenceRef = Object.fromEntries(root.required_outputs.map((output, index) =>
+      [output, `commit:immutable#${index + 1}`]
+    ));
+    const ledger = buildPdseSynchronizationLedger(plan, [{
+      sequence: 1,
+      event_id: "evt-immutable-evidence",
+      event_type: "output_submitted",
+      package_id: root.package_id,
+      occurred_at: "2026-11-12T17:00:00Z",
+      source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint,
+      evidence_ref,
+    }]);
+    evidenceRef[root.required_outputs[0]] = "commit:mutated";
+    expect(ledger.events[0].payload.evidence_ref[root.required_outputs[0]])
+      .toBe("commit:immutable#1");
+    expect(ledger.packages.find((item) => item.package_id === root.package_id)
+      .evidence_ref[root.required_outputs[0]]).toBe("commit:immutable#1");
+    expect(verifyPdseSynchronizationLedger(ledger, plan)).toEqual([]);
+  });
+
   test("requires one non-empty evidence reference for every required output", () => {
     const plan = buildImpactPlan(baseManifest);
     const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
