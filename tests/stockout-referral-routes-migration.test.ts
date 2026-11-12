@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL } from "../src/lib/commerce/order-placement-idempotency";
+import { ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../src/lib/commerce/order-placement-idempotency";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -2742,6 +2742,28 @@ test("0166 rejects replacement across stockout intent, snapshot, hop-link, fulfi
     expect(db.query("SELECT id,note FROM canonical_product_identity_events").all())
       .toEqual([{ id: "canonical-event-replace", note: "test identity review event" }]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("order replay accepts exactly one creation audit event and rejects duplicates", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO order_events (id,order_id,event_type,note)
+      VALUES ('created-event-1','fulfilled-order-1','created','created')
+    `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS exact FROM orders o WHERE o.id='fulfilled-order-1'`).get())
+      .toEqual({ exact: 1 });
+
+    db.query(`
+      INSERT INTO order_events (id,order_id,event_type,note)
+      VALUES ('created-event-2','fulfilled-order-1','created','duplicate')
+    `).run();
+    expect(db.query(`SELECT ${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS exact FROM orders o WHERE o.id='fulfilled-order-1'`).get())
+      .toEqual({ exact: 0 });
   } finally {
     db.close();
   }
