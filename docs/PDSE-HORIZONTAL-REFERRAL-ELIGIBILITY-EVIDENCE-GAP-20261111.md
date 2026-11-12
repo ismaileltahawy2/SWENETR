@@ -545,3 +545,16 @@ Commits:
 - Parent-cycle regression: `848123e`
 
 The test remains a deterministic SQLite adversarial fixture, not a Cloudflare D1 concurrency or production-corruption test. No production or financial data was modified.
+
+
+## Settlement attribution parent-hop verification — 2026-11-12
+
+Extended the parent-hop continuity check beyond order replay and fulfillment evidence into the read-only settlement attribution resolver. Each participant row now exposes the persisted `parent_hop_id`; the resolver requires the first hop to have no parent and every later hop to point to the immediately preceding verified participant hop. This prevents a malformed chain from being accepted for horizontal beneficiary attribution merely because product and merchant transitions still appear contiguous.
+
+Regression coverage starts from a valid two-hop A→B→C order and settlement attribution, deliberately bypasses the immutable hop trigger in the isolated SQLite fixture, changes the terminal hop's parent pointer to itself, and confirms the attribution resolver returns `invalid_route_evidence`.
+
+Commits:
+- Settlement resolver: `70dfbb2`
+- SQLite regression: `5598efa`
+
+CircleCI results are tracked independently per commit. The test does not establish concurrent Cloudflare D1 behavior or authorize financial mutation.
