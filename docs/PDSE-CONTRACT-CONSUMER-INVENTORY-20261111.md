@@ -116,3 +116,10 @@ The output shape is declared in `schemas/pdse-source-evidence-inventory.schema.j
 This is a source-evidence collection primitive, not a consumer map. An identifier appearing in a file does not establish that a workstream depends on it. No automatic consumer assignment, contract requirement, approval, or gate migration is performed. Owner review remains necessary before any evidence can be promoted into the 15-consumer registry.
 
 Regression tests cover exact identifier extraction, explicit consumer marker sightings (including marker-only files), line/column coordinates, deterministic ordering, exclusion behavior, repository-root containment, and source immutability. CircleCI verification for the scanner and test additions passed; the package command registration is awaiting its own CI result at the time of this update.
+
+
+## 10. Relative module-reference evidence — 2026-11-12
+
+The source-evidence scanner now captures static relative TypeScript/JavaScript import and re-export specifiers, including `import type`, with exact source line/column coordinates. These records are explicitly marked `relative_specifier_unresolved`: this pass does not resolve aliases, extension/index fallbacks, package exports, dynamic runtime loading, or transitive reachability.
+
+A relative module reference is only a source-level edge candidate. It does not prove that the referenced module is a contract, that the importing file is an approved consumer, or that a runtime dependency is active. The output remains read-only and non-authorizing. The JSON Schema requires the new evidence field; regression tests cover imports, re-exports, type-only imports, and source coordinates.
