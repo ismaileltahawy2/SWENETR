@@ -420,3 +420,24 @@ Static source review now covers the upstream path that feeds the TAHAWY source r
 **Next P0A-3 evidence target:** trace every allocation descendant and any other writer that derives from `commission_allocations` without directly carrying precision, distinguishing (a) exact join to immutable order, (b) source precision captured at write, and (c) no safe precision parent. Do not add a migration or alter money behavior before the registry/release contract is approved.
 
 **Disposition:** static source/migration review only. No runtime code, migration, historical data, commission, wallet, payout or production write changed; no test execution or hosted D1 proof is claimed.
+
+
+## 27. Allocation-descendant precision parent classification — 2026-11-12
+
+To avoid treating every descendant without a direct precision column as equally unsafe, the current schema was classified by its immutable parent chain:
+
+| Descendant family | Stored linkage / guard | Precision classification |
+|---|---|---|
+| `commission_component_accruals` (`0068_exact_tahawy_component_accrual_ledger.sql`) | Stores `allocation_id`, `order_id`, `currency`, component and exact TAHAWY amount; insert trigger requires exact allocation/order/currency/rule/component amount. | No direct precision field. Exact allocation→order join can recover the immutable order precision where present; release ID remains absent. |
+| `budget_surplus_tahawy_entries` (`0068_exact_tahawy_component_accrual_ledger.sql`, hardened by `0165_tahawy_component_and_surplus_no_replace.sql`) | Stores allocation, currency, component, exact TAHAWY amount, reason and idempotency; currency must match allocation; immutable/no-replace. | No direct precision field. Allocation→order is the only possible parent bridge; this proves no release ID and does not make TAHAWY amount itself a minor-unit value. |
+| `budget_surplus_entries` (`0063_budget_surplus_unearned_commission.sql`) | Stores allocation, currency, integer minor amount and bucket; currency must match allocation; amount is bounded by conservation guards. | No direct precision field. Must resolve through exact allocation→order; never group using currency alone. |
+| `transaction_referral_rewards` (`0064_fixed_commission_components_and_referral_ledgers.sql`) | Stores allocation/order/currency and immutable amount; currency must match allocation. | No direct precision field. Exact order parent is available; release ID absent. |
+| `referral_tree_rewards` (`0064_fixed_commission_components_and_referral_ledgers.sql`, `0071_referral_tree_reward_tahawy.sql`, `0183_tahawy_source_currency_precision_snapshot.sql`) | Stores allocation/order/currency; later adds immutable nullable `source_minor_digits`; TAHAWY amount is exact text. | Direct precision is known only where source-time field is non-NULL and valid. Historical NULL remains unknown; release ID absent. |
+| `association_pool_rewards` / `association_reward_tahawy` (`0183_tahawy_source_currency_precision_snapshot.sql`) | Both source rows receive immutable nullable `source_minor_digits`; Association TAHAWY row also has exact allocation/order and paired minor projection checks. | Direct precision is known only where captured and valid; paired projection must agree. Historical NULL remains unknown; release ID absent. |
+| `referral_tree_reward_path_contributions` (`0148_referral_tree_path_contributions.sql`, `0161_referral_tree_path_contributions_no_replace.sql`) | Stores allocation/order/aggregate reward/currency, path and immutable contribution amount; source guard joins the exact reward, allocation, order and settlement. | No direct precision field. Exact aggregate reward→allocation→order parent is available; release ID absent. |
+
+**Important separation:** `commission_component_accruals` and `budget_surplus_tahawy_entries` contain TAHAWY unit strings, not source minor-unit amounts. They must retain TAHAWY's own exact-integer domain and must not be fed into a live-currency formatter merely because a currency code is present. For any minor-unit descendant, the shared read model must use exact immutable order precision through the validated parent chain, or classify the row unknown when that chain fails.
+
+**No new writer defect established in this slice:** the listed descendants are not automatically missing precision if an exact immutable order parent exists. Their read models still need to join and validate that parent; the absence of a direct precision column alone is not grounds for a migration. The unresolved common release identity remains absent throughout the parent chain.
+
+**Disposition:** schema/trigger source review only. No schema or runtime changes; no backfill, financial mutation, payout, or hosted D1 validation.
