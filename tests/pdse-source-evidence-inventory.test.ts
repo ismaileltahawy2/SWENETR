@@ -238,6 +238,40 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("resolves only path aliases explicitly declared by tsconfig", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "tsconfig.json"), JSON.stringify({
+      compilerOptions: {
+        baseUrl: ".",
+        moduleResolution: "Bundler",
+        paths: { "@/*": ["src/*"] },
+      },
+    }));
+    writeFileSync(join(temporaryRoot, "src", "contracts", "policy.ts"), 'export const contract_id = "ALIASED-CONTRACT";');
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), 'import { contract_id } from "@/contracts/policy";');
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+    const consumer = result.files.find((file) => file.path === "src/consumer.ts");
+
+    expect(consumer.module_references).toEqual([{
+      specifier: "@/contracts/policy",
+      line: 1,
+      column: 29,
+      resolution: "resolved",
+      target_path: "src/contracts/policy.ts",
+    }]);
+    expect(consumer.reachable_identifier_candidates).toEqual([{
+      source_path: "src/contracts/policy.ts",
+      field: "contract_id",
+      value: "ALIASED-CONTRACT",
+      module_chain: ["src/contracts/policy.ts"],
+    }]);
+  });
+
   test("treats absent optional scan roots as empty instead of symlinks", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
 
