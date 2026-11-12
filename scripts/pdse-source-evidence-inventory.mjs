@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -54,7 +54,31 @@ function extractConsumerMarkers(content) {
   return found;
 }
 
-function extractModuleReferences(content) {
+function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
+  const base = resolve(sourcePath, "..", specifier);
+  if (base !== repositoryRoot && !base.startsWith(repositoryRoot + sep)) {
+    return { resolution: "relative_specifier_unresolved", target_path: null };
+  }
+  const candidates = [
+    base,
+    ...[".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".json"].map((extension) => base + extension),
+    ...["index.ts", "index.tsx", "index.js", "index.jsx", "index.mjs", "index.json"].map((name) => resolve(base, name)),
+  ];
+  for (const candidate of candidates) {
+    if (!existsSync(candidate)) continue;
+    const stat = lstatSync(candidate);
+    if (!stat.isFile() || stat.isSymbolicLink()) continue;
+    const target = resolve(candidate);
+    if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) continue;
+    return {
+      resolution: "resolved",
+      target_path: toPosixPath(relative(repositoryRoot, target)),
+    };
+  }
+  return { resolution: "relative_specifier_unresolved", target_path: null };
+}
+
+function extractModuleReferences(content, sourcePath, repositoryRoot) {
   const expression = /(?:^|\n)\s*(?:import(?:\s+type)?\s+(?:[^;]*?\s+from\s+)?|export\s+[^;]*?\s+from\s+|import\s*\()(["'])(\.{1,2}\/[^"'\n]+)\1/gm;
   const found = [];
   for (const match of content.matchAll(expression)) {
@@ -64,7 +88,7 @@ function extractModuleReferences(content) {
       specifier,
       line: prefix.split("\n").length,
       column: prefix.length - prefix.lastIndexOf("\n"),
-      resolution: "relative_specifier_unresolved",
+      ...resolveRelativeModule(specifier, sourcePath, repositoryRoot),
     });
   }
   return found;
@@ -95,7 +119,7 @@ function walk(directory, repositoryRoot, files) {
     const content = bytes.toString("utf8");
     const identifiers = extractIdentifiers(content);
     const consumer_markers = extractConsumerMarkers(content);
-    const module_references = extractModuleReferences(content);
+    const module_references = extractModuleReferences(content, absolutePath, repositoryRoot);
     if (identifiers.length === 0 && consumer_markers.length === 0 && module_references.length === 0) continue;
     const path = toPosixPath(relative(repositoryRoot, absolutePath));
     files.push({
