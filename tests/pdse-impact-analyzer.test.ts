@@ -1703,6 +1703,19 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const tampered = structuredClone(ledger);
     tampered.events[0].payload.evidence_ref = "commit:tampered";
     expect(verifyPdseSynchronizationLedger(tampered)).toContain("event 1 hash does not match its payload");
+    const malformedSnapshot = structuredClone(ledger);
+    malformedSnapshot.packages[0].state = "accepted_without_review";
+    expect(verifyPdseSynchronizationLedger(malformedSnapshot))
+      .toContain("package snapshot 1 has an unsupported lifecycle state");
+    const duplicateSnapshotIdentity = structuredClone(ledger);
+    duplicateSnapshotIdentity.packages[1].package_id = duplicateSnapshotIdentity.packages[0].package_id;
+    expect(verifyPdseSynchronizationLedger(duplicateSnapshotIdentity))
+      .toContain("package snapshot 2 has a missing or duplicate package identity");
+    const unknownSnapshotReference = structuredClone(ledger);
+    unknownSnapshotReference.events[0].package_id = "missing-package";
+    expect(verifyPdseSynchronizationLedger(unknownSnapshotReference))
+      .toContain("event 1 references an unknown package snapshot");
+
 
     const inconsistentMetadata = structuredClone(ledger);
     inconsistentMetadata.events[0].package_id = "forged-package-id";
