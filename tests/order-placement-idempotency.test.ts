@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { isCompleteOrderCancellationReadback } from "../src/lib/commerce/order-placement-idempotency";
 import { assessOrderPlacementReplay, matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type OrderPlacementReplayEvidence, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
 import { executeD1BatchWithReadback } from "../src/lib/commerce/d1-batch-readback";
 
@@ -214,4 +215,26 @@ test("initial order success requires the same complete evidence as a later idemp
     { ...committed, has_complete_route_snapshot: 0 },
     request,
   )).toEqual({ matchesRequest: true, complete: false });
+});
+
+
+test("cancellation replay requires one exact durable merchant audit event and cancelled state", () => {
+  expect(isCompleteOrderCancellationReadback({
+    status: "cancelled",
+    cancellation_event_count: 1,
+    has_exact_cancellation_event: 1,
+  })).toBe(true);
+});
+
+test("cancellation replay rejects missing, duplicate, foreign, or non-terminal evidence", () => {
+  for (const evidence of [
+    null,
+    undefined,
+    { status: "accepted", cancellation_event_count: 1, has_exact_cancellation_event: 1 },
+    { status: "cancelled", cancellation_event_count: 0, has_exact_cancellation_event: 0 },
+    { status: "cancelled", cancellation_event_count: 2, has_exact_cancellation_event: 1 },
+    { status: "cancelled", cancellation_event_count: 1, has_exact_cancellation_event: 0 },
+  ]) {
+    expect(isCompleteOrderCancellationReadback(evidence)).toBe(false);
+  }
 });
