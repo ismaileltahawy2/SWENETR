@@ -48,6 +48,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
+    expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
