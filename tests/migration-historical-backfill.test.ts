@@ -203,6 +203,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
       depth_from_root: 1,
       amount_minor: 5,
       currency: "EGP",
+      source_minor_digits: null,
       rule_version: "commission-split-v2-50-20-20-10",
       ancestry_snapshot: '{"path":["legacy-referral-beneficiary","legacy-referral-child"]}',
       attribution_evidence: '{"source":"verified-registration-tree-fixture"}',
@@ -252,7 +253,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
 
     expect(db.query(`
       SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,
-             depth_from_root,amount_minor,currency,rule_version,status,amount_tahawy
+             depth_from_root,amount_minor,currency,source_minor_digits,rule_version,status,amount_tahawy
       FROM referral_tree_rewards WHERE id='legacy-referral-reward'
     `).get()).toEqual({
       id: "legacy-referral-reward",
