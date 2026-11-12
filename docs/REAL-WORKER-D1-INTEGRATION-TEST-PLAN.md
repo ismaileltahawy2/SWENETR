@@ -134,3 +134,12 @@ This proves the disposable local D1/SQLite emulator's direct-SQL uniqueness and 
 The same-key race fixture also now exercises `INSERT OR REPLACE` against the committed idempotency key. The D1 test trigger must reject the statement before the existing immutable fact can be replaced, and a subsequent readback must preserve the exact winning row ID, amount, and key. This closes a direct-SQL test gap in the disposable emulator only; it does not establish hosted D1 semantics.
 
 The disposable D1 REPLACE regression now covers both unique-conflict dimensions independently: same `(claim_id, idempotency_key)` with a different row ID, and the same primary row ID with a different idempotency key. Each attempted replacement must be rejected and followed by readback proving the original row ID, amount, and key are unchanged. This remains local emulator-only evidence.
+
+
+## Current financial-policy supersession notice — 2026-11-12
+
+This plan contains historical 2026-10-26 test checkpoints and examples that refer to a 1% commission and a 50/40/10 split. Those values are historical and are superseded by the currently owner-approved 2.5% gross-sale commission and 50/20/20/10 component split. In particular, the older Required Integration Case D and the dated checkpoints below must not be used as current expected financial values or as authorization to restore the old policy.
+
+Any new or revised integration fixture must derive expected values from the current versioned commission policy and its exact implementation contract. Existing historical test evidence remains evidence of the code and policy at its named commit only; it does not prove the current 2.5% policy. This notice does not itself change commission calculations, historical allocations, reserves, entitlements, settlement, payout or production data.
+
+**Verification boundary:** documentation-only correction. No tests run and no financial behavior changed.
