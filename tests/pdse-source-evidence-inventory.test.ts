@@ -19,6 +19,8 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.implementation_authorized.const).toBe(false);
     expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers"]);
     expect(schema.properties.consumer_markers_found.type).toBe("integer");
+    expect(schema.properties.consumer_marker_summary.minItems).toBe(15);
+    expect(schema.properties.consumer_marker_summary.maxItems).toBe(15);
     expect(schema.properties.files.items.properties.consumer_markers.items.properties.consumer_id.enum)
       .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
@@ -48,6 +50,9 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.implementation_authorized).toBe(false);
     expect(result.files_scanned_with_evidence).toBe(1);
     expect(result.consumer_markers_found).toBe(1);
+    expect(result.consumer_marker_summary).toHaveLength(15);
+    expect(result.consumer_marker_summary.find((item) => item.consumer_id === "DB").sightings).toBe(1);
+    expect(result.consumer_marker_summary.find((item) => item.consumer_id === "FIN").sightings).toBe(0);
     expect(result.identifiers_found).toBe(3);
     expect(result.files[0].path).toBe("schemas/order.json");
     expect(result.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
@@ -94,6 +99,7 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.files_scanned_with_evidence).toBe(1);
     expect(result.identifiers_found).toBe(0);
     expect(result.consumer_markers_found).toBe(1);
+    expect(result.consumer_marker_summary.find((item) => item.consumer_id === "FIN").sightings).toBe(1);
     expect(result.files[0].identifiers).toEqual([]);
     expect(result.files[0].consumer_markers).toEqual([{ consumer_id: "FIN", line: 1, column: 24 }]);
     expect(result.consumer_assignment).toBe("not_performed");
