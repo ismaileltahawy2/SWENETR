@@ -1140,7 +1140,7 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - No local Bun execution was performed in this session.
 - The full inventory JSON is exercised and parsed in CI memory; no generated inventory artifact has been persisted or manually reviewed.
 - Consumer-to-contract mappings remain unreviewed and unapproved; no contract freeze or implementation authorization follows from source reachability.
-- TypeScript path aliases, package exports/main, bundler resolution, dynamic imports and runtime reachability remain out of scope; TypeScript AST parsing is used for the supported static forms.
+- bare package imports and package exports/main, Vite-only aliases not mirrored in tsconfig, dynamic imports and runtime reachability remain out of scope; TypeScript AST parsing is used for the supported static forms.
 
 
 ### Scan-root symbolic-link hardening — 2026-11-12
@@ -1154,3 +1154,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 - Corrected the scan-root symlink guard so missing optional roots remain skippable instead of being misclassified as symbolic links.
 - Added regression coverage for absent `schemas`, `migrations`, and `drizzle` roots.
+
+
+### tsconfig path-alias support — 2026-11-12
+
+- Resolver now loads compiler options from the repository `tsconfig.json` and resolves only explicitly declared `compilerOptions.paths` aliases in addition to relative specifiers.
+- Alias targets use TypeScript's resolver and remain subject to repository-root and symlink safety checks.
+- Added a regression fixture proving an `@/*` alias produces a reachable identifier candidate. Bare package imports and aliases absent from tsconfig remain outside the evidence set.
