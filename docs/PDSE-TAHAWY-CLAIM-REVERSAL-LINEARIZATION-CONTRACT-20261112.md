@@ -96,3 +96,14 @@ This official execution model supports the intended ordering argument for D1's s
 - Referral Tree and Association TAHAWY source facts are immutable; their source status transitions are separately guarded. Migration 0181 also prevents the paired Association minor-unit row from leaving `held` after any TAHAWY claim, including after a TAHAWY-book reversal, until a reviewed paired workflow exists.
 - Migration 0182 binds Referral Tree claims to the exact held source amount, minor-unit amount, currency, and beneficiary. Migration 0181 binds Association claims to the exact held TAHAWY source and paired minor-unit amount/currency/allocation/order/merchant context.
 - Therefore the initial API source reads are advisory/authorization context; the insert-time triggers enforce the mutable eligibility predicates at the database statement boundary. The post-insert first-primary/session-consistent readback resolves whether a compensating book event was ordered before or after claim acknowledgement.
+
+
+## Source-time currency precision snapshot — 2026-11-12
+
+Migration `0183_tahawy_source_currency_precision_snapshot.sql` adds nullable `source_minor_digits` to both `association_reward_tahawy` and `referral_tree_rewards`. The Association fulfillment writer and Referral Tree settlement writer persist the resolved exponent when each source entitlement is created. The field is immutable after insertion.
+
+Claim creation, idempotent replay, ambiguous-write retry, and exact primary readback now use the stored source exponent. They do not recompute precision from the current runtime registry. Migrations 0181 and 0182 require the claim's exponent to equal the source entitlement's stored exponent.
+
+Existing source rows retain NULL because their creation-time exponent was never persisted. They are intentionally ineligible for a new TAHAWY aggregation claim until a reviewed historical evidence bridge can establish the original precision; no backfill guesses from current Intl data.
+
+This closes the mutable-runtime precision gap for new source entitlements. It does not yet bind the stored integer exponent to a versioned ISO currency metadata release or record the ICU/Intl data version that resolved it. That provenance remains a release gate for any future financial compensation or conversion workflow.
