@@ -374,6 +374,11 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(reversalGuard).toContain("trg_transaction_referral_reward_reversal_terminal_state_immutable");
   expect(reversalGuard.match(/NEW.status IN \('cancelled','reversed'\)/g) ?? []).toHaveLength(4);
   expect(reversalGuard).toContain("status-only reversal is blocked");
+  const treePayoutGuard = readFileSync(join(import.meta.dir, "../migrations/0180_referral_tree_reward_payout_disabled.sql"), "utf8");
+  expect(treePayoutGuard).toContain("trg_referral_tree_reward_no_payout_insert");
+  expect(treePayoutGuard).toContain("trg_referral_tree_reward_no_payout_update");
+  expect(treePayoutGuard.match(/NEW.status IN \\('eligible','payable','paid'\\)/g) ?? []).toHaveLength(2);
+  expect(treePayoutGuard).toContain("payout is disabled");
   expect(entitlementCommitGuard).toContain("legacy_route.source_restock_epoch=hop.source_restock_epoch");
   expect(entitlementCommitGuard.match(/FROM stockout_route_legacy_hop_links legacy_link/g) ?? []).toHaveLength(1);
   const legacyHopLinks = readFileSync(join(import.meta.dir, "../migrations/0146_stockout_route_chains_and_order_snapshots.sql"), "utf8");
