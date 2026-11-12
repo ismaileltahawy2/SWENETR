@@ -130,10 +130,12 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "../contracts/order", resolution: "relative_specifier_unresolved" },
       { specifier: "./types", resolution: "relative_specifier_unresolved" },
     ]);
+    expect(result.files[0].module_references.map((item) => item.line)).toEqual([1, 2, 3]);
     expect(result.files[0].module_references.every((item) =>
-      Number.isInteger(item.line) && item.line > 0 &&
       Number.isInteger(item.column) && item.column > 0
     )).toBe(true);
+    expect(result.files[0].identifiers).toEqual([]);
+    expect(result.files[0].consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
   });
