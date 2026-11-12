@@ -1,0 +1,82 @@
+# Current-Head Monetary Read-Model and UI Gap Audit — 2026-11-12
+
+**Status:** Static source audit; findings open. No implementation authorization.
+**Branch:** `docs/parallel-development-engine-20261110`
+**Exact source head inspected:** `52820802378525f6cfada07212257b6fbb5bf53f`
+**Evidence type:** GitHub source reads with exact line numbers. No local Bun, local D1, hosted D1, or production test is claimed.
+
+## Executive finding
+
+The product/order numeric precision snapshot is now present in the backend, but current monetary read models and UI still fail to carry or consume the complete persisted amount context. This is a concrete architecture-to-UI synchronization gap, not merely a future multi-currency concern. Do not implement route-local formatters; first freeze one shared DTO/formatter contract that represents known and unknown provenance.
+
+## Confirmed current-head source evidence
+
+### 1. Merchant dashboard sales KPI collapses unlike amounts
+
+File: `src/lib/api/commerce.functions.ts`
+
+- Lines 540–542: merchant stats SQL computes one `salesMinor` with `SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END)` and returns a scalar.
+- The query does not group by currency or `currency_minor_digits`; the DTO exposes no source context for the sum.
+- `src/routes/dashboard.tsx` lines 401–404 renders the scalar as one monetary total.
+
+**Required contract:** replace the scalar with deterministic grouped totals by at least `(currency, currency_minor_digits, provenance_state)`, and later by the full approved release tuple once currency-definition release IDs exist. Never sum unlike currencies or unlike precision contexts. Unknown-provenance rows must not be silently interpreted as known totals.
+
+### 2. Merchant order list ignores persisted order precision
+
+File: `src/routes/dashboard.tsx`
+
+- Lines 21–27: `money()` formats every amount by dividing by 100 and fixes `maximumFractionDigits: 2`.
+- Lines 617–623: order rows pass only `total_minor` and `currency`, not `currency_minor_digits` or a provenance state.
+- Backend order type at `src/lib/api/commerce.functions.ts` line 28 already declares nullable `currency_minor_digits`, but the display formatter does not consume it.
+
+**Required contract:** the order DTO and shared formatter must preserve the immutable order-time amount/currency/digits tuple. A NULL or otherwise unknown precision must render an explicit unknown-provenance state, not a guessed major-unit amount. Current product metadata must never rewrite an old order's display context.
+
+### 3. Owner Budget Surplus aggregation and presentation omit precision provenance
+
+File: `src/lib/api/commerce.functions.ts`
+
+- Lines 1100–1107: detailed minor entries select amount and currency but omit `currency_minor_digits` and definition release identity; aggregate totals group only by `currency,bucket_key`.
+- Lines 1111–1118: TAHAWY entry counts group only by `currency,component_key`, omitting source precision/release context.
+
+File: `src/routes/developer.tsx`
+
+- Lines 49–56: `formatMinor()` resolves digits from runtime `Intl` and scales `amountMinor / 10 ** digits`.
+- Lines 295–298 and 329–333 render aggregate and detail rows through this formatter.
+- The aggregate row key at lines 295–297 uses only currency and bucket.
+
+**Required contract:** the API must expose the persisted source tuple and provenance state; aggregate identity must include every authoritative grouping dimension; UI must format using persisted source-time digits only. Runtime Intl may localize separators/symbols but must not establish historical scaling. Preserve exact integer serialization and explicit overflow behavior.
+
+### 4. Backend order snapshot is present but not fully surfaced
+
+File: `src/lib/api/commerce.functions.ts`
+
+- Line 28: Order type contains nullable `currency_minor_digits`.
+- Lines 355–397: order placement reads and validates product precision.
+- Lines 423–424: order insert copies product precision into `orders.currency_minor_digits`.
+
+This proves a numeric snapshot is available in the order write path. It does not prove release provenance, complete descendant propagation, or read-model/UI correctness.
+
+## Dependency and implementation order
+
+1. Freeze a shared money-display/read-model DTO contract with explicit `known` vs `unknown` provenance and exact amount serialization.
+2. Inventory every API projection and consumer of the affected DTOs, including storefront, merchant dashboard, owner ledger, exports/reports and tests. Do not assume the three routes above are exhaustive.
+3. Define safe aggregate semantics for mixed currency, precision, unknown provenance, JS safe-integer limits and SQLite signed-64-bit overflow.
+4. Only after currency-definition release governance is approved, extend the tuple with immutable release IDs and migrate all writers/readers in one coordinated lineage.
+5. Implement backend read models first, then shared formatter, then route migrations. Keep shared API/formatter contracts frozen before route work.
+6. Add focused migrated-DB tests and UI/API assertions after the DTO and source contracts are approved. Do not start with isolated display tests that encode an unapproved contract.
+
+## Acceptance evidence required
+
+- A fulfilled EGP order displays using its stored order exponent.
+- Legacy order with NULL precision is visibly unknown and never scaled by a default.
+- Product precision changes cannot alter historical order presentation.
+- Merchant KPI partitions by full verified monetary context and does not return a mixed-currency scalar.
+- Budget Surplus detail and totals retain source context; same currency with differing precision/release does not collapse.
+- TAHAWY summaries preserve exact decimal text and partition by the source context; no JS Number or SQLite REAL aggregation.
+- Unsafe JS numbers and SQLite integer overflow fail deterministically without writes.
+- Owner-only Budget Surplus access and existing disabled payout/settlement boundaries remain intact.
+- Storefront, merchant, owner and exports use the same DTO/formatter contract.
+
+## Non-claims and safety boundary
+
+This audit does not claim the complete repository-wide read-model/export inventory is finished. It does not authorize a formatter, API change, migration, registry seed, historical backfill, currency expansion, settlement, payout, production write, merge or deployment. No code or test was changed. This is static source evidence only.
