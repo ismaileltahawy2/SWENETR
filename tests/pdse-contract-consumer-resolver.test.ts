@@ -40,6 +40,20 @@ describe("PDSE checked-in consumer registry integrity", () => {
     expect(schemaConsumerIds).toEqual(expectedConsumerIds);
     expect(registryConsumerIds).toEqual(expectedConsumerIds);
     expect(new Set(registryConsumerIds).size).toBe(expectedConsumerIds.length);
+
+    const exactOnceConstraints = schema.properties.consumers.allOf;
+    expect(exactOnceConstraints).toHaveLength(expectedConsumerIds.length);
+    for (const consumerId of expectedConsumerIds) {
+      expect(exactOnceConstraints).toContainEqual({
+        contains: {
+          type: "object",
+          properties: { consumer_id: { const: consumerId } },
+          required: ["consumer_id"],
+        },
+        minContains: 1,
+        maxContains: 1,
+      });
+    }
   });
 
   test("checked-in registry remains explicitly pending with no implied approvals", () => {
