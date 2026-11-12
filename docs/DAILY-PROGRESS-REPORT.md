@@ -1190,3 +1190,9 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Added an alias-through-symlink fixture; TypeScript alias resolution refuses the target.
 - Tightened the JSON Schema so module target paths, identifier source paths, and module-chain entries cannot be absolute or contain parent-directory traversal segments.
 - CircleCI passed the alias-symlink test, path-schema constraints, and reference-shape assertions: `3be548571741fc82ee7195f429cf38485b2dcb0f`, `046683f04c7fae46abf2a8ad7d7536ceea905b6a`, and `dcee08c49f8c2a34c98382d9d8ed4fdc794944f3`.
+
+
+### Workspace package coverage — 2026-11-12
+
+- Added the repository's `packages` workspace tree to default inventory roots, based on the root package manifest's `packages/*` workspace declaration.
+- CLI integration coverage asserts the workspace root is included; absent workspace roots remain safely skippable.
