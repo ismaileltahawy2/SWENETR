@@ -1089,3 +1089,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added a regression fixture requiring a symlink import to remain unresolved.
 - The full repository CLI execution regression passed CircleCI at commit `44fec403031d2d0adf22d797138288a441113433`; the later symlink-specific test is awaiting CI.
 - The inventory output is validated in CI memory only and is not stored as a repository artifact.
+
+
+### Module-edge summary counters — 2026-11-12
+
+- Added aggregate counters for all discovered relative module references, successfully resolved targets, and unresolved targets.
+- The JSON Schema and regression tests enforce the counters and the arithmetic invariant: total = resolved + unresolved.
+- These totals are static source evidence only; they do not establish runtime reachability or approved consumer dependencies.
