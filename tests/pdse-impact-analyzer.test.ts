@@ -173,6 +173,10 @@ describe("PDSE read-only impact analyzer", () => {
 
     for (const route of inventory) {
       expect(existsSync(new URL(`../${route.path}`, import.meta.url))).toBe(true);
+      if (route.kind !== "root_shell") {
+        const routeSource = readFileSync(new URL(`../${route.path}`, import.meta.url), "utf8");
+        expect(routeSource).toContain(`createFileRoute("${route.route}")`);
+      }
       if (route.kind === "ui") {
         expect(surfaceContract.screens).toHaveProperty(route.surface);
         expect(surfaceContract.screens[route.surface].path).toBe(route.path);
