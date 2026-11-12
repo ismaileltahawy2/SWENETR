@@ -194,3 +194,7 @@ The resolver now reads direct string targets from each non-symlink `packages/*/p
 ### Workspace resolver repository-level verification — 2026-11-12
 
 The repository CLI integration test now asserts that real imports `@higgsfield/fnf/media` and `@higgsfield/quanta/avatar` resolve to local workspace source files. The resolver handles the current workspace manifests' direct string export targets, including root, named subpath, and single-wildcard entries. Conditional export objects and package resolution outside `packages/*` are not inferred.
+
+### TypeScript module resolution and overlapping roots — 2026-11-12
+
+Relative imports and configured/workspace aliases now use the TypeScript compiler's module resolver, with JavaScript resolution enabled for inventory discovery and symlink preservation enabled so repository-boundary checks can reject symlink traversal. Caller-supplied repeated roots are normalized, and overlapping roots no longer duplicate file evidence. The resolver remains constrained to the repository root and retains unresolved records when resolution fails.
