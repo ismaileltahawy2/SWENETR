@@ -19,6 +19,7 @@ import { settleHeldReferralReserve } from "../commerce/referral-settlement-write
 import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
 import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
 import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-conservation";
+import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -1365,9 +1366,30 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "تعذر تسجيل الاختيار؛ ربما استُخدم الاستحقاق بالفعل أو حدث تعارض متزامن. لم تُنفذ أي تسوية." };
     }
 
+    const savedClaim = await db.prepare(
+      "SELECT id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE id=? AND idempotency_key=? LIMIT 1"
+    ).bind(entryId,data.idempotencyKey).first<{
+      id:string; account_user_id:string; entry_kind:string; route_choice:string;
+      source_entitlement_type:string; source_entitlement_id:string; amount_tahawy:string;
+      source_currency:string; source_minor_digits:number; idempotency_key:string;
+    }>();
+    if (!isExactTahawyAggregationClaimReadback(savedClaim, {
+      id: entryId,
+      account_user_id: actor.id,
+      route_choice: data.routeChoice,
+      source_entitlement_type: data.sourceEntitlementType,
+      source_entitlement_id: source.id,
+      amount_tahawy: source.amount_tahawy,
+      source_currency: source.currency,
+      source_minor_digits: sourceMinorDigits,
+      idempotency_key: data.idempotencyKey,
+    })) {
+      return { ok: false as const, message: "تم إرسال اختيار التجميع لكن تعذر إثبات تطابق القيد من السجل الأساسي؛ لم تُنفذ أي تسوية. يلزم مراجعة السجل قبل إعادة المحاولة." };
+    }
+
     return { ok: true as const, repeated: false as const, entryId,
-      routeChoice: data.routeChoice, amountTahawy: source.amount_tahawy,
-      sourceCurrency: source.currency, sourceMinorDigits,
+      routeChoice: data.routeChoice, amountTahawy: savedClaim.amount_tahawy,
+      sourceCurrency: savedClaim.source_currency, sourceMinorDigits: savedClaim.source_minor_digits,
       issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
   });
 
