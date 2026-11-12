@@ -3,6 +3,28 @@ import { readFileSync } from "node:fs";
 import { verifyPdsePlanArtifact } from "./verify-pdse-plan-artifact.mjs";
 
 const EVENT_TYPES = new Set(["output_submitted", "human_accepted", "human_rejected"]);
+const EVENT_INPUT_FIELDS = {
+  output_submitted: new Set([
+    "sequence", "event_id", "event_type", "package_id", "occurred_at",
+    "source_impact_fingerprint", "evidence_ref",
+  ]),
+  human_accepted: new Set([
+    "sequence", "event_id", "event_type", "package_id", "occurred_at",
+    "source_impact_fingerprint", "submission_event_id", "reviewer",
+  ]),
+  human_rejected: new Set([
+    "sequence", "event_id", "event_type", "package_id", "occurred_at",
+    "source_impact_fingerprint", "submission_event_id", "reviewer",
+  ]),
+};
+const LEDGER_EVENT_FIELDS = new Set([
+  "sequence", "event_id", "event_type", "package_id", "occurred_at",
+  "source_impact_fingerprint", "previous_hash", "payload", "event_hash",
+]);
+
+function hasOnlyKeys(value, allowed) {
+  return Object.keys(value).every((key) => allowed.has(key));
+}
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -33,6 +55,9 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
       errors.push(`event ${index + 1} must be an object`);
       continue;
     }
+    if (!hasOnlyKeys(event, LEDGER_EVENT_FIELDS)) {
+      errors.push(`event ${index + 1} contains unsupported ledger fields`);
+    }
     if (event.sequence !== index + 1) errors.push(`event ${index + 1} has an invalid sequence`);
     if (event.previous_hash !== previousHash) errors.push(`event ${index + 1} has a broken previous-hash link`);
     const entry = { ...event };
@@ -40,6 +65,10 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
     if (!event.payload || typeof event.payload !== "object" || Array.isArray(event.payload)) {
       errors.push(`event ${index + 1} payload must be an object`);
     } else {
+      const payloadFields = EVENT_INPUT_FIELDS[event.event_type];
+      if (!payloadFields || !hasOnlyKeys(event.payload, payloadFields)) {
+        errors.push(`event ${index + 1} payload contains unsupported or event-incompatible fields`);
+      }
       for (const field of ["sequence", "event_id", "event_type", "package_id", "occurred_at", "source_impact_fingerprint"]) {
         if (event[field] !== event.payload[field]) {
           errors.push(`event ${index + 1} ${field} does not match its payload`);
@@ -126,6 +155,9 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
     }
     eventIds.add(event.event_id);
     if (!EVENT_TYPES.has(event.event_type)) throw new TypeError(`event ${event.event_id} has an unsupported event_type`);
+    if (!hasOnlyKeys(event, EVENT_INPUT_FIELDS[event.event_type])) {
+      throw new TypeError(`event ${event.event_id} contains unsupported or event-incompatible fields`);
+    }
     if (!packageById.has(event.package_id)) throw new TypeError(`event ${event.event_id} references an unknown package`);
     if (event.source_impact_fingerprint !== plan.evidence_hashes.impact_fingerprint) {
       throw new TypeError(`event ${event.event_id} references a stale impact fingerprint`);
