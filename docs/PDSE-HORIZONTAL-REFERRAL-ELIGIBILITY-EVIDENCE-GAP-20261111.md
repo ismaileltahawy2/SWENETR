@@ -392,3 +392,20 @@ Extended order idempotency tests to exercise the generic D1 batch/readback bound
 
 - Test commit: `2273760c8ebd0ae01954adb278be9f6ed8ede1df`.
 - This composes the existing generic batch/readback helper with order-specific replay evidence; it is still a deterministic fault-injection test, not an actual Cloudflare D1 network interruption or production session test.
+
+
+### Full route-snapshot replay verification — 2026-11-12
+
+Strengthened the idempotency readback projection for routed orders. A route snapshot is now considered complete only when the persisted evidence confirms:
+- Snapshot joins its chain and terminal hop, with hop count in the supported 1–3 range.
+- Snapshot root merchant/product, canonical identity, and manufacturing year match the immutable chain.
+- The order product, merchant, and canonical identity match the terminal hop receiver.
+- The terminal hop is present as the final snapshot child with matching chain, sequence, and hop ID.
+- Child-hop count equals the declared hop count, with minimum sequence 1 and maximum sequence equal to hop count. The migration's append-only child rows and insert-time contiguous-parent trigger supply the remaining sequence integrity.
+
+Both the early idempotency lookup and the post-batch concurrent-key reconciliation use the same SQL evidence projection and the same replay decision helper. Non-routed orders remain exempt from route-snapshot requirements.
+
+- Contract tests: `1988f3d46ff877e0a57e8c911dffa07d0313ec3a`.
+- API projection: `698e2620e0eaec645bc43dd7d143683e2343fb9a`.
+- The query verifies persisted structural evidence; it does not independently re-prove historical route authorization or run against production D1.
+- No production or financial data was modified.
