@@ -1543,6 +1543,10 @@ describe("PDSE plan required-output contract", () => {
     malformedBatch.generated_work_package_batches[0].work_packages = null;
     expect(verifyPdsePlanArtifact(malformedBatch)).toContain("batch 1 work_packages must be an array");
 
+    const nonIterableBatch = buildImpactPlan(baseManifest);
+    nonIterableBatch.generated_work_package_batches[0].work_packages = { invalid: true };
+    expect(verifyPdsePlanArtifact(nonIterableBatch)).toContain("batch 1 work_packages must be an array");
+
     const malformedPackage = buildImpactPlan(baseManifest);
     malformedPackage.generated_work_package_batches[0].work_packages[0] = null;
     expect(verifyPdsePlanArtifact(malformedPackage)).toContain("batch 1 contains a non-object work package");
