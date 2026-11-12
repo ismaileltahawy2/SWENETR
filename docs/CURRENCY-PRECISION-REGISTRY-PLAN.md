@@ -383,3 +383,12 @@ The current official SIX Financial Data Standards page was re-opened during the 
 **Rights limitation:** SIX's statement that its lists are available online free of charge establishes availability, not by itself a blanket redistribution, mirroring, commercial reuse, or derivative-dataset licence. The ISO page separately states that ISO 4217 currency-code facts may be used free of charge, but that statement does not establish a general right to reproduce the complete SIX XML or its presentation/content. Legal/use review remains open for the exact proposed internal storage, derivation, display and redistribution scope.
 
 **Disposition:** source authority and official download target reconfirmed from the official SIX page; artifact integrity and use-rights gates remain open. Do not vendor, seed, publish, or activate a registry release from this page-only evidence. No code, schema, source artifact, release, currency row, or production data changed.
+
+
+## Owner-authorized SIX / ISO use-rights evidence review — 2026-11-12
+
+The owner authorized continued legal/use review and a fresh official-origin artifact capture on 2026-11-12. The bounded public-source findings are recorded in `docs/PDSE-SIX-LIST-ONE-LEGAL-USE-EVIDENCE-REVIEW-20261112.md`.
+
+Current evidence confirms SIX's official Maintenance Agency role and free online availability of List One. ISO separately states that ISO 4217 currency codes may be used free of charge. However, SIX's published terms restrict reproduction/reuse/commercial use of website content, and ISO's page also contains copyright/reproduction conditions. Neither reviewed terms page conclusively states whether the complete SIX downloadable XML/XLS dataset and a transformed full table are covered by a reuse grant.
+
+The official XML link was followed on 2026-11-12, but the retrieval interface rejected `application/xml`; no original bytes, SHA-256, byte length or response metadata were captured. Rights and byte evidence therefore remain OPEN. Do not vendor, seed, publish or commercially reuse the full dataset; do not create or activate any registry release. See the evidence review memo for exact questions and exit criteria.
