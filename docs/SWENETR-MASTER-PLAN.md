@@ -828,3 +828,7 @@ The inventory contract now distinguishes ordinary imports, type-only imports, re
 ### Source-evidence inventory schema 1.2.0
 
 The inventory schema now uses version `1.2.0` and distinguishes TypeScript external-module import assignments (`import_equals`) from ordinary imports. Inline imports where every named specifier is type-only are classified as type-only edges. Serialized repository paths are constrained by executable JSON Schema patterns that reject absolute paths and parent-directory traversal. This remains static source evidence, not an approved contract dependency graph.
+
+### Local workspace package import evidence
+
+The source inventory augments TypeScript resolution with direct string `exports` targets from non-symlink local workspace package manifests. Package root, named subpath, and single-wildcard exports are represented. Export target traversal outside the package is rejected. Conditional export objects and arbitrary third-party package imports remain unmodeled; these edges remain evidence only and do not approve consumer-to-contract relationships.
