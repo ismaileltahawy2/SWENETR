@@ -1096,3 +1096,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added aggregate counters for all discovered relative module references, successfully resolved targets, and unresolved targets.
 - The JSON Schema and regression tests enforce the counters and the arithmetic invariant: total = resolved + unresolved.
 - These totals are static source evidence only; they do not establish runtime reachability or approved consumer dependencies.
+
+
+### Resolver coverage and security hardening — 2026-11-12
+
+- Expanded candidate extensions to modern TypeScript/JavaScript modules and declaration files.
+- Canonical-path containment checks now reject targets outside the repository and imports traversing symlink ancestors.
+- Regression fixtures cover extensionless `.mts`, `.jsx`, and `.d.ts` resolution, missing modules, direct symlinks, and symlink-directory traversal.
+- Resolver remains bounded and regex-based; aliases, package exports/main, bundler rules, and runtime-computed imports are not resolved. This is source evidence, not an authoritative dependency graph.
