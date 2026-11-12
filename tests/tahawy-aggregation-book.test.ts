@@ -950,3 +950,30 @@ test("0181 rejects Association claims with a different source-time currency prec
     "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id=?",
   ).get(sourceId)).toEqual({ count: 0 });
 });
+
+
+test("0181 rejects Association claims when the paired minor-unit precision differs from the TAHAWY source", () => {
+  const sourceId = "association-claim-paired-precision-mismatch";
+  seedAssociationEntitlement(sourceId);
+  const pairId = "association-legacy-reward-" + sourceId;
+  db.query("DROP TRIGGER trg_association_pool_reward_precision_immutable").run();
+  db.query("UPDATE association_pool_rewards SET source_minor_digits=3 WHERE id=?").run(pairId);
+
+  const associationClaim = claim({
+    id: "association-claim-paired-precision-mismatch-entry",
+    account_user_id: "association-beneficiary",
+    source_entitlement_type: "association_reward_tahawy",
+    source_entitlement_id: sourceId,
+    amount_tahawy: "1000",
+    source_amount_minor: "1000",
+    source_currency: "EGP",
+    source_minor_digits: "2",
+    idempotency_key: "aggregate:association-claim-paired-precision-mismatch",
+  });
+  expect(() => insertEntry(associationClaim, false)).toThrow(
+    /exact held paired minor-unit projection/,
+  );
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id=?",
+  ).get(sourceId)).toEqual({ count: 0 });
+});
