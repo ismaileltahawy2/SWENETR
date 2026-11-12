@@ -145,8 +145,8 @@ function pathTraversesSymlink(candidatePath, repositoryRoot) {
   while (current !== repositoryRoot && current.startsWith(repositoryRoot + sep)) {
     try {
       if (lstatSync(current).isSymbolicLink()) return true;
-    } catch {
-      return true;
+    } catch (error) {
+      if (error.code !== "ENOENT" && error.code !== "ENOTDIR") return true;
     }
     current = resolve(current, "..");
   }
