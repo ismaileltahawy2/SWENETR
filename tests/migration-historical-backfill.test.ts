@@ -770,3 +770,89 @@ test("0078 preserves a populated Association minor-unit reward and TAHAWY claim 
   }
 });
 
+
+test("0184 snapshots EGP product precision into new and legacy orders and fails closed for unknown currencies", () => {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+
+  try {
+    const migrationNames = readdirSync(migrationDirectory)
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
+      .sort();
+    for (const name of migrationNames) {
+      if (name >= "0184_product_order_currency_precision_snapshot.sql") break;
+      applyMigration(db, name);
+    }
+
+    insertUser(db, "precision-snapshot-merchant", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)",
+    ).run("precision-legacy-product", "precision-snapshot-merchant", "Legacy EGP product", 1234, "EGP", 5, "active");
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+      VALUES
+        ('precision-legacy-order','precision-legacy-product','precision-snapshot-merchant',
+         'Legacy buyer','01000000000','Legacy address',1,1234,1234,1234,'EGP','accepted',
+         'precision-legacy-order-key')
+    `).run();
+
+    applyMigration(db, "0184_product_order_currency_precision_snapshot.sql");
+
+    expect(db.query(
+      "SELECT currency_minor_digits FROM products WHERE id='precision-legacy-product'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM orders WHERE id='precision-legacy-order'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)",
+    ).run("precision-new-product", "precision-snapshot-merchant", "New EGP product", 5678, "EGP", 5, "active");
+    expect(db.query(
+      "SELECT currency_minor_digits FROM products WHERE id='precision-new-product'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+      VALUES
+        ('precision-new-order','precision-new-product','precision-snapshot-merchant',
+         'New buyer','01000000001','New address',1,5678,5678,5678,'EGP','accepted',
+         'precision-new-order-key')
+    `).run();
+    expect(db.query(
+      "SELECT currency_minor_digits FROM orders WHERE id='precision-new-order'",
+    ).get()).toEqual({ currency_minor_digits: 2 });
+
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)",
+    ).run("precision-unknown-product", "precision-snapshot-merchant", "Unregistered currency product", 100, "USD", 5, "active");
+    expect(db.query(
+      "SELECT currency_minor_digits FROM products WHERE id='precision-unknown-product'",
+    ).get()).toEqual({ currency_minor_digits: null });
+    expect(() => db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+      VALUES
+        ('precision-unknown-order','precision-unknown-product','precision-snapshot-merchant',
+         'Unknown currency buyer','01000000002','Unknown currency address',1,100,100,100,'USD','accepted',
+         'precision-unknown-order-key')
+    `).run()).toThrow();
+
+    expect(() => db.query(
+      "UPDATE products SET currency_minor_digits=3 WHERE id='precision-new-product'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE orders SET currency_minor_digits=3 WHERE id='precision-new-order'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE orders SET currency='USD' WHERE id='precision-new-order'",
+    ).run()).toThrow();
+  } finally {
+    db.close();
+  }
+});
