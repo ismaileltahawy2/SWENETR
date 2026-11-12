@@ -192,3 +192,8 @@ The full list of 27 exported server functions in `commerce.functions.ts` was cla
 - `createOrderReportingConversion`: persists an FX **reporting** conversion for a fulfilled order using a saved rate snapshot and minor-unit arithmetic. The writer is called with `purpose: "reporting"`; its failure message explicitly states that no financial settlement is performed. It is not a bank conversion, customer cash transfer, or commission payout.
 
 Other server functions cover account/session, products, orders, stockout routes, notifications, public messages/stats and identity review. No additional commission/reward release, withdrawal, beneficiary payout, or general refund/chargeback writer was found among the 27 exports. The example server function is read-only. This classifies the current app server-function surface, not external integrations or untracked production configuration.
+
+
+### FX reporting writer is structurally separated from settlement
+
+The shared `persistCurrencyConversion` writer accepts only `reporting` or `comparison` purposes at the TypeScript boundary and rejects `settlement` before database access. The database schema independently blocks `purpose='settlement'` for both ordinary currency conversions and gold-reference conversions until a separately reviewed settlement workflow exists. Existing tests cover the writer rejection, SQL-level settlement rejection, immutable rate/amount snapshots and idempotent retries. Thus `createOrderReportingConversion` is a presentation/reporting calculation only; it cannot be used as a live FX payment or transfer path.
