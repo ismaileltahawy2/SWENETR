@@ -176,6 +176,25 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
       result.definitionReleaseId = null;
     }
 
+    // The reason must agree with the actual missing fields. Contradictory
+    // provenance is invalid, not a legacy state that can be silently repaired.
+    const precisionMissing = result.minorDigits === undefined || result.minorDigits === null;
+    const releaseMissing =
+      result.definitionReleaseId === undefined || result.definitionReleaseId === null;
+
+    if (result.reason === "legacy_missing_precision" && !precisionMissing) {
+      throw new TypeError("legacy_missing_precision conflicts with a present minorDigits value");
+    }
+    if (result.reason === "legacy_missing_release" && !releaseMissing) {
+      throw new TypeError("legacy_missing_release conflicts with a present definitionReleaseId");
+    }
+    if (
+      result.reason === "legacy_missing_precision_and_release" &&
+      (!precisionMissing || !releaseMissing)
+    ) {
+      throw new TypeError("legacy_missing_precision_and_release requires both fields to be missing");
+    }
+
     return result;
   }
 
