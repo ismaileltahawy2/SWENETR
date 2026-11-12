@@ -146,3 +146,7 @@ This remains a deliberately bounded resolver, not a TypeScript compiler module-r
 Each inventoried file now receives a `reachable_identifier_candidates` list derived from resolved relative module edges. The scanner performs deterministic breadth-first traversal, guards cycles with a visited set, and records the identifier-bearing file plus the module path chain that led to it. Only exact identifiers already extracted from reached files are emitted.
 
 This is a static source-level candidate relationship. It does not establish runtime loading, semantic use, contract ownership, consumer assignment, or approval. Unresolved edges are not traversed, and files outside the bounded inventory are not inferred.
+
+### Import extraction scope clarification — 2026-11-12
+
+The current extractor records line-oriented static `import`, `import type`, and `export ... from` relative specifiers. Dynamic `import()` expressions, including literal dynamic paths, are intentionally excluded from this inventory version, as are computed imports and imports embedded in non-code text. The extraction is regex-based rather than AST-based; the result is therefore a bounded evidence set, not a complete module graph.
