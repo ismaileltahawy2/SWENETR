@@ -1338,6 +1338,19 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       "preparing",
       null,
     )).not.toThrow();
+
+    // Settlement attribution must independently reject a broken parent pointer,
+    // even if the immutable hop guard is bypassed in this isolated fixture.
+    db.exec("DROP TRIGGER trg_stockout_route_hop_immutable");
+    db.query("UPDATE stockout_route_hops SET parent_hop_id='hop-b-c' WHERE id='hop-b-c'").run();
+    const corruptedAttribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-a-b-c",
+    );
+    expect(corruptedAttribution).toMatchObject({
+      ok: false,
+      reason: "invalid_route_evidence",
+    });
   } finally {
     db.close();
   }
