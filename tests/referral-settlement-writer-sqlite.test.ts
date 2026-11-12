@@ -349,6 +349,18 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
     expect(snapshot.merchantAncestries).toMatchObject([
       { merchantId: "settlement-merchant", userIds: ["settlement-referrer"] },
     ]);
+
+    // Vertical rewards use the same fail-closed reversal boundary as horizontal
+    // rewards: a status mutation is not a compensating accounting event.
+    expect(() => sqlite.query(
+      "UPDATE referral_tree_rewards SET status='reversed' WHERE allocation_id=?",
+    ).run(allocationId)).toThrow(/compensating workflow/);
+    expect(() => sqlite.query(
+      "UPDATE referral_tree_rewards SET status='cancelled' WHERE allocation_id=?",
+    ).run(allocationId)).toThrow(/compensating workflow/);
+    expect(sqlite.query(
+      "SELECT status FROM referral_tree_rewards WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ status: "held" });
   } finally {
     sqlite.close();
   }
