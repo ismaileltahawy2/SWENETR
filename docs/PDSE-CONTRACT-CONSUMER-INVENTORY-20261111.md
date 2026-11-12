@@ -170,3 +170,7 @@ The resolver now reads the repository's `tsconfig.json` with the TypeScript comp
 ### Alias and serialized-path safety regression — 2026-11-12
 
 The tsconfig-alias regression fixture now verifies that an alias resolving through a symlink directory remains unresolved. The JSON Schema also constrains module targets, reachable identifier source paths, and every module-chain entry to repository-relative paths without parent-directory traversal.
+
+### Workspace package coverage — 2026-11-12
+
+The default scan roots now include `packages`, matching the repository's declared Bun/npm workspace glob `packages/*`. This ensures local workspace package source is included in identifier and static module-reference evidence. The root remains optional and is safely skipped if absent.
