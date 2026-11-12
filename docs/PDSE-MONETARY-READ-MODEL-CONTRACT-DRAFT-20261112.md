@@ -255,3 +255,16 @@ The change only persists the precision already loaded from the immutable order a
 ## 18. Scope boundary after Referral Tree persistence fix
 
 The successful correction is limited to `referral_tree_rewards.source_minor_digits` for newly written vertical rewards. It does not change the separate read-model requirements for `transaction_referral_rewards`, Budget Surplus descendants, TAHAWY descendants, path-contribution evidence, or historical NULL rows. Those still require strict immutable parent-chain derivation or an explicit unknown-provenance result. Do not treat the successful writer fix as completion of the full monetary read-model workstream.
+
+## 19. Association precision writer reconciliation — 2026-11-12
+
+A follow-up source review checked the two Association descendants added by migration 0183 and found that both current fulfillment writers already persist the order's immutable precision snapshot:
+
+- The `association_pool_rewards` INSERT explicitly includes `source_minor_digits` and binds `order.currency_minor_digits` from the fulfilled order row.
+- The `association_reward_tahawy` INSERT also explicitly includes `source_minor_digits` and binds the same validated `order.currency_minor_digits` value.
+- Before these inserts, the fulfillment path rejects a missing, non-integer, negative, or out-of-range order precision. The values therefore originate from the already validated immutable order snapshot, not current runtime currency metadata.
+- The association TAHAWY claim path reads the source precision and checks the paired minor-unit Association reward has the same precision before creating/replaying a claim.
+
+This means the earlier Referral Tree omission was not duplicated in the two Association INSERT paths. No code change was made for Association. Historical rows remain subject to the migration's nullable/unknown rule; this review does not backfill them, prove a currency-definition release ID, or establish that all downstream read models consume the direct snapshot correctly. Existing source review is static; no new test was run for this reconciliation.
+
+The current branch HEAD `0a5f577a31c92a7e36fd9b33c99a1ead2a1dc26e` reported combined CircleCI status `success` at the time of this review. This status applies to that exact commit only.
