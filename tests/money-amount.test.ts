@@ -219,6 +219,18 @@ describe("validateMoneyAmountContext", () => {
     expect(
       validateMoneyAmountContext({ state: "invalid", reason: "currency_precision_conflict" }),
     ).toEqual({ state: "invalid", reason: "currency_precision_conflict" });
+    expect(
+      validateMoneyAmountContext({ state: "invalid", reason: "invalid_source_context" }),
+    ).toEqual({ state: "invalid", reason: "invalid_source_context" });
+    expect(() =>
+      validateMoneyAmountContext({
+        state: "legacy_unknown",
+        currency: "EGP",
+        minorDigits: 2,
+        definitionReleaseId: null,
+        reason: "invalid_source_context",
+      }),
+    ).toThrow();
   });
 
   test("rejects unknown states and missing legacy reasons", () => {
