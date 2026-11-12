@@ -655,7 +655,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                             JOIN stockout_route_order_snapshots s
                               ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
                             WHERE fe.order_id=o.id AND fe.allocation_id=a.id
-                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+                              AND fe.snapshot_id=s.id
+                              AND fe.chain_id=s.chain_id
+                              AND fe.terminal_hop_id=s.terminal_hop_id
+                              AND fe.hop_count=s.hop_count
+                              AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+                                   WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                                     AND sh.chain_id=s.chain_id)=s.hop_count
+                              AND EXISTS (SELECT 1 FROM stockout_route_hops terminal
+                                          WHERE terminal.id=s.terminal_hop_id
+                                            AND terminal.chain_id=s.chain_id
+                                            AND terminal.sequence_no=s.hop_count
+                                            AND o.product_id=terminal.receiving_product_id
+                                            AND o.merchant_id=terminal.receiving_merchant_id)))
             THEN 1 ELSE 0 END AS complete
             FROM orders o JOIN commission_allocations a ON a.order_id=o.id
             WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
@@ -786,7 +798,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
       // Require the exact commission event as well as the allocation and fulfilled transition;
       // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b JOIN commission_reserves r ON r.id=b.reserve_id WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe JOIN stockout_route_order_snapshots s ON s.id=fe.snapshot_id AND s.order_id=fe.order_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count)) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId));
+      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b JOIN commission_reserves r ON r.id=b.reserve_id WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe JOIN stockout_route_order_snapshots s ON s.id=fe.snapshot_id AND s.order_id=fe.order_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.snapshot_id=s.id
+                              AND fe.chain_id=s.chain_id
+                              AND fe.terminal_hop_id=s.terminal_hop_id
+                              AND fe.hop_count=s.hop_count
+                              AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+                                   WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                                     AND sh.chain_id=s.chain_id)=s.hop_count
+                              AND EXISTS (SELECT 1 FROM stockout_route_hops terminal
+                                          WHERE terminal.id=s.terminal_hop_id
+                                            AND terminal.chain_id=s.chain_id
+                                            AND terminal.sequence_no=s.hop_count
+                                            AND o.product_id=terminal.receiving_product_id
+                                            AND o.merchant_id=terminal.receiving_merchant_id))) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId));
       const batchOutcome = await executeFulfillmentBatchWithRecovery(
         () => db.batch(statements),
         () => db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
@@ -835,7 +859,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                           JOIN stockout_route_order_snapshots s
                             ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
                           WHERE fe.order_id=o.id AND fe.allocation_id=a.id
-                            AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+                            AND fe.snapshot_id=s.id
+                              AND fe.chain_id=s.chain_id
+                              AND fe.terminal_hop_id=s.terminal_hop_id
+                              AND fe.hop_count=s.hop_count
+                              AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+                                   WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                                     AND sh.chain_id=s.chain_id)=s.hop_count
+                              AND EXISTS (SELECT 1 FROM stockout_route_hops terminal
+                                          WHERE terminal.id=s.terminal_hop_id
+                                            AND terminal.chain_id=s.chain_id
+                                            AND terminal.sequence_no=s.hop_count
+                                            AND o.product_id=terminal.receiving_product_id
+                                            AND o.merchant_id=terminal.receiving_merchant_id)))
           THEN 1 ELSE 0 END AS complete
           FROM orders o JOIN commission_allocations a
             ON a.order_id=o.id AND a.id=?
