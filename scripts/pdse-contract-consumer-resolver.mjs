@@ -11,7 +11,7 @@ function hasOnlyKeys(value, allowed) {
 
 function isReviewTimestamp(value) {
   const match = typeof value === "string"
-    ? value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/)
+    ? value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/i)
     : null;
   if (!match) return false;
 
@@ -31,8 +31,7 @@ function isReviewTimestamp(value) {
   return month >= 1 && month <= 12 &&
     day >= 1 && day <= daysInMonth[month - 1] &&
     hour <= 23 && minute <= 59 && second <= 59 &&
-    offsetHour <= 14 && offsetMinute <= 59 &&
-    (offsetHour !== 14 || offsetMinute === 0) &&
+    offsetHour <= 23 && offsetMinute <= 59 &&
     Number.isFinite(Date.parse(value));
 }
 
