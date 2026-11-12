@@ -1702,3 +1702,12 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Implementation: `fd2ccdec459f14901f7d3ac451bdfef4a9c8ffb8`; test: `4275884853ad104f2dcf1b03e2db2e45cf535882`. CircleCI verify succeeded on both commits.
 - This closes a retry-evidence completeness gap; it does not establish a live concurrent D1 race test or enable settlement.
 - No production writes, payouts, migrations deployment, merge, or public release.
+
+
+### TAHAWY compensated-claim replay retirement — 2026-11-12
+
+- Follow-up audit compared the idempotent claim replay path with migration 0072's append-only reversal model. The original claim row remains present after compensation, so checking only that the source reward is still held and the claim evidence matches could incorrectly acknowledge a previously reversed claim.
+- Updated all three acknowledgement paths (existing idempotency replay, ambiguous-insert retry, and initial primary readback) to query whether an exact reversal row references the claim's ID. Any compensated claim is now rejected for replay/acknowledgement; the historical claim and reversal rows remain untouched.
+- Added an API source-contract regression and a SQLite integration regression using the actual migration-backed TAHAWY book schema to prove the compensating row is detected.
+- Implementation commit: `ce8554ec5deaadea57d052e6ab040791ea89dd6b`; test commits: `7980e4a9319d89f541e9fffd1fcaecd6fe7c9def`, `429d109323612d3aa7b3d5deeeaba19493dcd655`. CI for the latest integration-test commit was pending at report authoring; do not treat this work as CI-verified until the check completes.
+- This prevents replay acknowledgement of an already-compensated claim. It does not implement a serialized claim/reversal transaction, a production compensation writer, or any payout/settlement. No production writes, migration deployment, merge, or public release.
