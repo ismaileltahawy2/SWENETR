@@ -416,6 +416,10 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
       sum + file.module_references.filter((reference) => reference.kind === kind).length, 0),
   }));
   collectReachableIdentifierCandidates(files);
+  const reachableIdentifierCandidatesFound = files.reduce((sum, file) =>
+    sum + file.reachable_identifier_candidates.length, 0);
+  const filesWithReachableIdentifiers = files.filter((file) =>
+    file.reachable_identifier_candidates.length > 0).length;
   const consumerMarkerSummary = [...CONSUMER_IDS].sort().map((consumer_id) => ({
     consumer_id,
     sightings: files.reduce((sum, file) =>
@@ -423,7 +427,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
   }));
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
-    version: "1.6.0",
+    version: "1.7.0",
     mode: "read_only_discovery",
     consumer_assignment: "not_performed",
     review_state: "evidence_pending_owner_review",
@@ -439,6 +443,8 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     external_module_references: externalModuleReferenceCount,
     builtin_module_references: builtinModuleReferenceCount,
     module_reference_kind_summary: moduleReferenceKindSummary,
+    reachable_identifier_candidates_found: reachableIdentifierCandidatesFound,
+    files_with_reachable_identifiers: filesWithReachableIdentifiers,
     files,
   };
 }
