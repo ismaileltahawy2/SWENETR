@@ -101,7 +101,57 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
   return { resolution: "relative_specifier_unresolved", target_path: null };
 }
 
-function extractModuleReferences(content, sourcePath, repositoryRoot) {
+function loadCompilerOptions(repositoryRoot) {
+  const configPath = resolve(repositoryRoot, "tsconfig.json");
+  if (!existsSync(configPath)) {
+    return {
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowImportingTsExtensions: true,
+      resolveJsonModule: true,
+      allowJs: true,
+    };
+  }
+  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
+  if (configFile.error) {
+    throw new Error(ts.flattenDiagnosticMessageText(configFile.error.messageText, "\\n"));
+  }
+  const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, repositoryRoot, {}, configPath);
+  if (parsed.errors.length > 0) {
+    throw new Error(parsed.errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, "\\n")).join("\\n"));
+  }
+  return parsed.options;
+}
+
+function matchesPathAlias(specifier, compilerOptions) {
+  const paths = compilerOptions.paths ?? {};
+  return Object.keys(paths).some((pattern) => {
+    const wildcard = pattern.indexOf("*");
+    if (wildcard < 0) return specifier === pattern;
+    const prefix = pattern.slice(0, wildcard);
+    const suffix = pattern.slice(wildcard + 1);
+    return specifier.startsWith(prefix) && specifier.endsWith(suffix) &&
+      specifier.length >= prefix.length + suffix.length;
+  });
+}
+
+function resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions) {
+  if (!matchesPathAlias(specifier, compilerOptions)) return null;
+  const resolved = ts.resolveModuleName(specifier, sourcePath, compilerOptions, ts.sys).resolvedModule;
+  if (!resolved) return { resolution: "relative_specifier_unresolved", target_path: null };
+  const target = resolve(resolved.resolvedFileName);
+  if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) {
+    return { resolution: "relative_specifier_unresolved", target_path: null };
+  }
+  if (pathTraversesSymlink(target, repositoryRoot)) {
+    return { resolution: "relative_specifier_unresolved", target_path: null };
+  }
+  return {
+    resolution: "resolved",
+    target_path: toPosixPath(relative(repositoryRoot, target)),
+  };
+}
+
+function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOptions) {
   const extension = sourcePath.slice(sourcePath.lastIndexOf(".")).toLowerCase();
   const scriptKind = extension === ".tsx" || extension === ".jsx"
     ? ts.ScriptKind.TSX
@@ -114,13 +164,17 @@ function extractModuleReferences(content, sourcePath, repositoryRoot) {
   function recordModuleSpecifier(moduleSpecifier) {
     if (!moduleSpecifier || !ts.isStringLiteralLike(moduleSpecifier)) return;
     const specifier = moduleSpecifier.text;
-    if (!specifier.startsWith("./") && !specifier.startsWith("../")) return;
+    const isRelative = specifier.startsWith("./") || specifier.startsWith("../");
+    const aliasResolution = isRelative ? null : resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions);
+    if (!isRelative && aliasResolution === null) return;
     const position = sourceFile.getLineAndCharacterOfPosition(moduleSpecifier.getStart(sourceFile));
     found.push({
       specifier,
       line: position.line + 1,
       column: position.character + 1,
-      ...resolveRelativeModule(specifier, sourcePath, repositoryRoot),
+      ...(isRelative
+        ? resolveRelativeModule(specifier, sourcePath, repositoryRoot)
+        : aliasResolution),
     });
   }
 
@@ -153,7 +207,7 @@ function pathTraversesSymlink(candidatePath, repositoryRoot) {
   return false;
 }
 
-function walk(directory, repositoryRoot, files) {
+function walk(directory, repositoryRoot, files, compilerOptions) {
   let entries;
   try {
     entries = readdirSync(directory, { withFileTypes: true });
@@ -166,7 +220,7 @@ function walk(directory, repositoryRoot, files) {
     if (entry.isSymbolicLink()) continue;
     const absolutePath = resolve(directory, entry.name);
     if (entry.isDirectory()) {
-      if (!EXCLUDED_DIRECTORIES.has(entry.name)) walk(absolutePath, repositoryRoot, files);
+      if (!EXCLUDED_DIRECTORIES.has(entry.name)) walk(absolutePath, repositoryRoot, files, compilerOptions);
       continue;
     }
     if (!entry.isFile()) continue;
@@ -178,7 +232,7 @@ function walk(directory, repositoryRoot, files) {
     const content = bytes.toString("utf8");
     const identifiers = extractIdentifiers(content);
     const consumer_markers = extractConsumerMarkers(content);
-    const module_references = extractModuleReferences(content, absolutePath, repositoryRoot);
+    const module_references = extractModuleReferences(content, absolutePath, repositoryRoot, compilerOptions);
     if (identifiers.length === 0 && consumer_markers.length === 0 && module_references.length === 0) continue;
     const path = toPosixPath(relative(repositoryRoot, absolutePath));
     files.push({
@@ -247,6 +301,7 @@ function collectReachableIdentifierCandidates(files) {
 export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS }) {
   const root = realpathSync(resolve(repositoryRoot));
   const files = [];
+  const compilerOptions = loadCompilerOptions(root);
   for (const candidate of roots) {
     if (typeof candidate !== "string" || !candidate.trim()) {
       throw new TypeError("Every scan root must be a non-empty relative path");
@@ -268,7 +323,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     if (actualDirectory !== root && !actualDirectory.startsWith(root + sep)) {
       throw new Error(`Scan root resolves outside repository root: ${candidate}`);
     }
-    walk(directory, root, files);
+    walk(directory, root, files, compilerOptions);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
   const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
