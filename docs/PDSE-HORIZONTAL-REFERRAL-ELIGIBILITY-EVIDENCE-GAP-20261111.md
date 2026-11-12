@@ -439,3 +439,16 @@ Regression coverage includes a valid one-hop intent/link/snapshot, a valid two-h
 - Migration-backed orphan-link regression: `4dc5d3bec91c690008d918627a72c00d25b2a8b5`.
 - The test proves the migration-backed SQLite lineage and shared predicate; it does not establish production D1 concurrency or inspect production rows.
 - No production or financial data was modified.
+
+
+A final fail-closed refinement distinguishes a truly non-routed order from an orphaned snapshot:
+- Readback now projects both `has_any_route_snapshot` and `has_complete_route_snapshot`.
+- If no route intent exists, any snapshot row is rejected as orphan evidence.
+- If a route intent exists, its snapshot must pass the full route/chain/hop/legacy-link predicate.
+- Both the initial and post-batch concurrent readback result types carry the same evidence fields.
+
+- Evaluator guard: `6d52524275927e710df14512fb564159ed6800e4`.
+- API evidence projection: `a4b7ce5a25a581f38521d4181c140b29780c9dac`.
+- Evaluator regression tests: `b67f266504288fc0648ce78d6378d114690d297b`.
+- Migration-backed orphan snapshot regression: `4dc5d3bec91c690008d918627a72c00d25b2a8b5`.
+- Concurrent readback type completion: `0a7eb049345e8e8d7f50c7b45c6697922902402f`.
