@@ -89,6 +89,32 @@ describe("PDSE consumer-scoped contract resolver", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("rejects unsupported registry fields without authorizing resolution", () => {
+    const valid = registry(registryEntry("DOC", "reviewed_none"));
+    expect(resolveConsumerContracts({
+      consumerId: "DOC",
+      registry: { ...valid, unexpected: true },
+      observedContracts: [],
+    }).status).toBe("configuration_error");
+  });
+
+  test("rejects unsupported fields on the selected consumer entry", () => {
+    const entry = { ...registryEntry("DOC", "reviewed_none"), inferred_contracts: [] };
+    const result = resolve("DOC", [entry]);
+    expect(result.status).toBe("configuration_error");
+    expect(result.errors).toContain("Consumer entry contains unsupported fields");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("rejects unsupported fields on required contract records", () => {
+    const entry = registryEntry("DB", "reviewed_requirements", [
+      { ...requirement(), inferred_from_source: true },
+    ]);
+    const result = resolve("DB", [entry]);
+    expect(result.status).toBe("configuration_error");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
   test("unrelated malformed contract evidence is ignored when no prerequisite references it", () => {
     const result = resolve("DOC", [
       registryEntry("DOC", "reviewed_none"),
