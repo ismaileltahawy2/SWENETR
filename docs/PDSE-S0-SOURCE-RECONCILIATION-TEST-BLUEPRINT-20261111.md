@@ -108,3 +108,13 @@ Impact evidence hashing now resolves each referenced source file through the fil
 - Regression test commit: `9a992bdabf7e4a054d1a9f14b60c88ca66d8b44e`; observed CircleCI success.
 - The test creates temporary in-root and out-of-root directories, points an in-root symlink to the external directory, asserts rejection, and confirms an ordinary in-root file resolves.
 - This protects impact-evidence file reads only; it does not claim a complete sandbox or remove all filesystem race conditions.
+
+
+## 2026-11-12 — manifest timestamp schema/runtime parity follow-up
+
+The change-manifest schema declares RFC 3339 date-time values. Runtime validation previously restricted numeric UTC offsets to 14:00, which was narrower than the schema's RFC 3339 format. The runtime guard now permits the RFC 3339 offset range through 23:59, while rejecting offsets above 23:59. Regression coverage includes both timestamp fields and invalid offset boundaries.
+
+- Runtime commit: cf1d759c72647e217e67e11ef5d26d338765912e.
+- Test commit: 3670d143e47bbf87324915c19fcef0c1f7f956a1.
+- Exact-head CI is pending verification; local Bun tests were not run.
+- This is a validation-parity correction only. It does not change execution authorization or the read-only status of the impact analyzer.
