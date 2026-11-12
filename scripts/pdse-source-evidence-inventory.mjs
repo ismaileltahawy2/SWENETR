@@ -4,7 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSyn
 import { resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DEFAULT_ROOTS = ["schemas", "src", "scripts", "migrations", "drizzle", "tests", "docs"];
+const DEFAULT_ROOTS = ["schemas", "src", "packages", "scripts", "migrations", "drizzle", "tests", "docs"];
 const INCLUDED_EXTENSIONS = new Set([".json", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".sql", ".md"]);
 const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "coverage", "vendor"]);
 const MAX_FILE_BYTES = 1_000_000;
