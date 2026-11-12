@@ -248,6 +248,18 @@ test("rejects unsafe or non-conserving source component amounts", () => {
 });
 
 
+test("accepts exactly 53 merchant ancestry positions in the immutable snapshot", () => {
+  const userIds = Array.from({ length: 53 }, (_, index) => `ancestor-${index}`);
+  const edgeIds = Array.from({ length: 53 }, (_, index) => `edge-${index}`);
+  const ruleVersions = Array.from({ length: 53 }, () => "tree-v1");
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution({
+    merchantAncestries: [{ merchantId: "merchant-c", rootToLeafUserIds: userIds, edgeIdsRootToLeaf: edgeIds, ruleVersions }],
+  }));
+  expect(snapshot.merchantAncestry.userIds).toHaveLength(53);
+  expect(snapshot.merchantAncestry.edgeIds).toHaveLength(53);
+  expect(snapshot.merchantAncestry.ruleVersions).toHaveLength(53);
+});
+
 test("rejects merchant ancestry snapshots beyond the persisted 53-position depth ceiling", () => {
   const userIds = Array.from({ length: 54 }, (_, index) => `ancestor-${index}`);
   const edgeIds = Array.from({ length: 54 }, (_, index) => `edge-${index}`);
