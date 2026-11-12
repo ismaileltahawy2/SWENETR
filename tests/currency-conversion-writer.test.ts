@@ -103,6 +103,10 @@ describe("persistCurrencyConversion", () => {
       })).rejects.toThrow(/does not match its fulfilled order snapshot/);
       await expect(persistCurrencyConversion(db, {
         ...request,
+        targetMinorDigits: 3,
+      })).rejects.toThrow(/precision or currency pair/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
         referenceType: "invoice",
       })).rejects.toThrow(/requires an order source snapshot/);
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
