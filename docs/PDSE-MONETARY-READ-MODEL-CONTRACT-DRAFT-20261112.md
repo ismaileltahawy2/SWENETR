@@ -116,6 +116,18 @@ Proposed shared formatter input is `MoneyAmountDTO`, not a bare amount/currency 
 - **MRM-5 — regression:** migrated-DB, API and UI assertions; verify exact CI head SHA.
 - **MRM-6 — release provenance:** only after a separately approved currency-definition release governance design; do not invent or seed release IDs in this workstream.
 
-## 7. Explicit non-authorization
+
+## 8. Existing test evidence and uncovered read-model gaps
+
+A source-only test review found useful safeguards already present; these must be preserved and extended rather than duplicated:
+
+- `tests/order-placement-idempotency.test.ts` validates the persisted order precision snapshot and rejects NULL, negative, fractional and out-of-range precision during replay assessment; zero digits is accepted.
+- `tests/budget-surplus-ledger.test.ts` rejects fractional and unsafe minor-unit entries before persistence.
+- `src/lib/commerce/tahawy-aggregation.ts` already uses BigInt for exact TAHAWY arithmetic and has a currency-context summarizer keyed by source currency, source precision and required release ID; `tests/tahawy-currency-context-reversals.test.ts` verifies context isolation.
+- `tests/currency-minor-units.test.ts` tests runtime ISO precision discovery for USD/EGP/JPY/KWD. That is appropriate for creating a new source snapshot, but it does not justify resolving historical display precision from current runtime metadata.
+
+Not established by these tests: catalogue/dashboard DTO propagation, historical unknown-provenance display, grouped merchant KPI behavior, owner Budget Surplus grouping by persisted precision/release, exact serialization for unsafe JSON integers, or SQLite aggregate overflow behavior. These remain read-model acceptance gaps, not claims that the existing financial writer protections are absent.
+
+## 9. Explicit non-authorization
 
 This draft does not approve a currency registry, release identity scheme, currency additions, currency-definition changes, migration, historical backfill, commission rule changes, ledger writes, settlements, payouts, FX conversions, production writes, merge or deployment. Existing legacy behavior remains in place until the contract and implementation are reviewed and tested.
