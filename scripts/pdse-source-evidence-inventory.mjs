@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const DEFAULT_ROOTS = ["schemas", "src", "packages", "scripts", "migrations", "drizzle", "tests", "docs"];
 const INCLUDED_EXTENSIONS = new Set([".json", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".sql", ".md"]);
+const MODULE_SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
 const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "coverage", "vendor"]);
 const MAX_FILE_BYTES = 1_000_000;
 const CONSUMER_IDS = new Set(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
@@ -153,6 +154,7 @@ function resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions
 
 function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOptions) {
   const extension = sourcePath.slice(sourcePath.lastIndexOf(".")).toLowerCase();
+  if (!MODULE_SOURCE_EXTENSIONS.has(extension)) return [];
   const scriptKind = extension === ".tsx" || extension === ".jsx"
     ? ts.ScriptKind.TSX
     : extension === ".js" || extension === ".mjs" || extension === ".cjs"
