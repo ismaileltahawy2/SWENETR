@@ -1385,18 +1385,37 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         source_entitlement_id:string; amount_tahawy:string; source_amount_minor:string; source_currency:string;
         source_minor_digits:number; idempotency_key:string; has_reversal:number;
       }>();
-      if (retry && retry.has_reversal === 0 && isExactTahawyAggregationClaimReadback(retry, {
-        id: retry.id,
-        account_user_id: actor.id,
-        route_choice: data.routeChoice,
-        source_entitlement_type: data.sourceEntitlementType,
-        source_entitlement_id: source.id,
-        amount_tahawy: source.amount_tahawy,
-        source_amount_minor: source.amount_minor,
-        source_currency: source.currency,
-        source_minor_digits: sourceMinorDigits,
-        idempotency_key: data.idempotencyKey,
-      })) {
+      const retrySource = data.sourceEntitlementType === "referral_tree_reward"
+        ? await db.prepare(
+          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,r.status,o.status AS order_status,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{
+          id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;
+          order_status:string;amount_minor:string;
+        }>()
+        : await db.prepare(
+          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,r.status,o.status AS order_status,p.status AS paired_status,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency JOIN orders o ON o.id=r.order_id WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{
+          id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;status:string;
+          order_status:string;paired_status:string;amount_minor:string;
+        }>();
+      let retryMinorDigits = -1;
+      try { if (retrySource) retryMinorDigits = getCurrencyMinorDigits(retrySource.currency); } catch { /* fail closed below */ }
+      if (retry && retry.has_reversal === 0 && retrySource
+        && retrySource.beneficiary_user_id === actor.id
+        && retrySource.status === "held" && retrySource.order_status === "fulfilled"
+        && (data.sourceEntitlementType !== "association_reward_tahawy" || retrySource.paired_status === "held")
+        && isExactTahawyAggregationClaimReadback(retry, {
+          id: retry.id,
+          account_user_id: actor.id,
+          route_choice: data.routeChoice,
+          source_entitlement_type: data.sourceEntitlementType,
+          source_entitlement_id: retrySource.id,
+          amount_tahawy: retrySource.amount_tahawy,
+          source_amount_minor: retrySource.amount_minor,
+          source_currency: retrySource.currency,
+          source_minor_digits: retryMinorDigits,
+          idempotency_key: data.idempotencyKey,
+        })) {
         return { ok: true as const, repeated: true as const, entryId: retry.id,
           routeChoice: retry.route_choice, amountTahawy: retry.amount_tahawy,
           sourceCurrency: retry.source_currency, sourceMinorDigits: retry.source_minor_digits,
