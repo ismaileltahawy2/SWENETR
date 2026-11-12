@@ -28,13 +28,31 @@ This is a proposal for review, not an adopted API.
 ### 2.1 Monetary amount
 
 ```ts
-type MonetaryProvenance =
-  | { state: "known"; currency: string; minorDigits: number; definitionReleaseId: string | null }
-  | { state: "unknown"; currency: string | null; reason: "legacy_missing_precision" | "invalid_source_context" };
+type MoneyAmountProvenance =
+  | {
+      state: "verified";
+      currency: string;
+      minorDigits: number;
+      definitionReleaseId: string;
+    }
+  | {
+      state: "legacy_unknown";
+      currency: string | null;
+      minorDigits: number | null;
+      definitionReleaseId: string | null;
+      reason:
+        | "legacy_missing_precision"
+        | "legacy_missing_release"
+        | "legacy_missing_precision_and_release";
+    }
+  | {
+      state: "invalid";
+      reason: string;
+    };
 
 type MoneyAmountDTO = {
   amountMinor: string; // canonical base-10 integer string; never lossy JSON Number
-  provenance: MonetaryProvenance;
+  provenance: MoneyAmountProvenance;
 };
 ```
 
@@ -84,12 +102,12 @@ Proposed shared formatter input is `MoneyAmountDTO`, not a bare amount/currency 
 
 | Surface | Current source behavior | Required change |
 |---|---|---|
-| Public product catalogue | `listProducts` omits `currency_minor_digits`; public Product view divides by 100 | Project persisted precision and provenance; shared formatter |
-| Merchant inventory | Product API type has optional precision but dashboard product query omits it | Include source precision; explicit unknown state for legacy rows |
-| Merchant order list | Order type includes nullable precision; row formatter ignores it | Project and consume immutable order-time precision |
+| Public product catalogue | `listProducts` omits `currency_minor_digits`; public Product view divides by 100 | Project persisted precision and provenance; use `legacy_unknown` when release identity is absent; shared formatter |
+| Merchant inventory | Product API type has optional precision but dashboard product query omits it | Include source precision; explicit `legacy_unknown` state where release identity is absent |
+| Merchant order list | Order type includes nullable precision; row formatter ignores it | Project and consume immutable order-time precision; preserve `legacy_unknown` where release identity is absent |
 | Merchant fulfilled-sales KPI | One scalar SUM across currencies | Return grouped MoneyTotalDTO records |
 | Owner Budget Surplus details | Amount/currency only | Include precision and provenance state |
-| Owner Budget Surplus totals | Group by currency and bucket only | Group by full known context plus separate unknown bucket |
+| Owner Budget Surplus totals | Group by currency and bucket only | Group by full `verified` context plus separate `legacy_unknown` bucket; exclude `invalid` rows |
 | Owner TAHAWY detail/count | Exact amount strings retained; counts omit context | Preserve exact string domain and source context |
 | Exports/reports | Not yet exhaustively traced | Search all export/report surfaces before claiming inventory complete |
 
@@ -685,3 +703,16 @@ This read-model implementation slice must not change:
 6. Reconcile the candidate FIN/BE/API/UI consumer assignments with the registry's expressible dependency semantics, then request separate owner review of any consumer-map changes.
 
 No code, tests, migrations or runtime behavior changed in this blueprint.
+
+## 6. Exact-head projection reconciliation — 2026-11-12
+
+The current branch source was rechecked against the proposed read inventory:
+
+- `listProducts` selects `price_minor,currency` but omits `currency_minor_digits`; the public product DTO/view also lacks provenance and uses a fixed two-digit formatter.
+- `getMerchantDashboard` inventory selects `p.price_minor,p.currency` but omits persisted product precision. The order-history query uses `orders.*`, so the database precision column is included by the wildcard, but the client-side `Order` type and view must still be checked for exact nullability and use; this is not evidence that the API contract is complete.
+- The same dashboard query calculates `salesMinor` with one `SUM(orders.total_minor)` across all fulfilled orders for the merchant. It is not currency/precision/release partitioned and must not be exposed as one monetary total under the shared contract.
+- `listStockoutReferralCandidates` selects `p.price_minor,p.currency,p.stock` and its result type omits `currency_minor_digits`; this surface must be included in the coordinated projection slice, preserving its existing candidate eligibility, chain and ordering predicates.
+- The current source has no release ID on these root rows. A row with valid persisted currency/precision but no release ID is `legacy_unknown`, not `verified`; retain the proven fields and set the missing release field to null with reason `legacy_missing_release`. Do not infer a release from current metadata.
+- The invalid state is distinct from `legacy_unknown`. Malformed/conflicting source context must be rejected or represented as `invalid`; `invalid_source_context` is not a legacy-unknown reason.
+
+This section is source reconciliation/design evidence only. It does not authorize API, UI, writer, schema, migration, or financial behavior changes.
