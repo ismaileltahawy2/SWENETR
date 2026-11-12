@@ -337,3 +337,12 @@ The test now establishes the precise replay contract: the first cancellation com
 - Test commit: `18c4aaaf098a0aa4715d86e8e3571e1106bb4527`.
 - SQLite migration-backed regression; not proof of simultaneous Cloudflare D1 execution.
 - No production database or financial records were changed.
+
+
+## Cancellation stock-restoration failure rollback — 2026-11-12
+
+Added a production-shaped failure injection: a SQLite trigger suppresses the product stock restoration update while the cancellation transaction is in progress. The production sentinel then fails on the required non-null `order_events.order_id`, and the transaction rolls back the preceding order status transition. Assertions retain the pending order, original reserved stock, no cancellation event, and unchanged restock epoch ledger.
+
+- Test commit: `9a792a5f2628db590da6728ec8aca8034ae9133e`.
+- CI status was not yet reported at documentation time.
+- SQLite failure-injection coverage only; no live D1 concurrency or production data mutation.
