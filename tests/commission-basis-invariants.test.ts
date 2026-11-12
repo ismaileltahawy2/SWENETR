@@ -626,3 +626,20 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
     db.close();
   }
 });
+
+
+test("production fulfillment snapshots only the current 250bp and fixed 50/20/20/10 policy", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/lib/api/commerce.functions.ts"),
+    "utf8",
+  );
+
+  expect(source).toContain("calculateCurrentCommissionFee(order.commission_basis_minor)");
+  expect(source).toContain("calculateFixedCommissionComponents(commissionFee.commissionMinor)");
+  expect(source).toContain("calculateCurrentCommissionTahawy(BigInt(order.commission_basis_minor))");
+  expect(source).toContain("commissionFee.rateBasisPoints");
+  expect(source).toContain("commissionFee.rateVersion");
+  expect(source).toContain("allocation.ruleVersion");
+  expect(source).not.toContain("calculateCommissionAllocation(");
+  expect(source).not.toContain("calculateCommissionTahawy(");
+});
