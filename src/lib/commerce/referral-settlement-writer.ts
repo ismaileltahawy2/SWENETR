@@ -73,15 +73,19 @@ async function buildExpectedSettlement(
   if (!attribution.ok) return null;
 
   const order = await db.prepare(
-    `SELECT o.merchant_id,o.status,a.currency,a.referral_share_minor
+    `SELECT o.merchant_id,o.status,a.currency,a.referral_share_minor,o.currency_minor_digits
      FROM commission_allocations a JOIN orders o ON o.id=a.order_id
      WHERE a.id=? LIMIT 1`,
   ).bind(allocationId).first<{
     merchant_id: string | null; status: string;
-    currency: string; referral_share_minor: number;
+    currency: string; referral_share_minor: number; currency_minor_digits: number | null;
   }>();
   if (!order || order.status !== "fulfilled" || order.merchant_id !== actor.id
     || order.currency !== attribution.currency
+    || !Number.isInteger(order.currency_minor_digits)
+    || order.currency_minor_digits === null
+    || order.currency_minor_digits < 0
+    || order.currency_minor_digits > 4
     || order.referral_share_minor !== attribution.allocationReferralShareMinor
     || !Number.isSafeInteger(order.referral_share_minor) || order.referral_share_minor < 0) {
     return null;
@@ -168,7 +172,7 @@ async function buildExpectedSettlement(
       depth_from_root: primary.depth_from_root,
       amount_minor: aggregate.totalAmountMinor,
       currency: attribution.currency,
-      source_minor_digits: getCurrencyMinorDigits(attribution.currency),
+      source_minor_digits: order.currency_minor_digits,
       rule_version: TREE_RULE_VERSION,
       ancestry_snapshot: JSON.stringify({
         schemaVersion: 1,
