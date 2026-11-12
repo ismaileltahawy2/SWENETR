@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildImpactPlan } from "../scripts/pdse-impact-analyzer.mjs";
+import { buildPdseSynchronizationLedger } from "../scripts/pdse-synchronization-ledger.mjs";
 import { buildPdseDispatchReadiness } from "../scripts/pdse-dispatch-readiness.mjs";
 
 const manifest = {
@@ -50,38 +51,58 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     },
   );
 
-  test("marks accepted packages complete and rejects acceptance ahead of dependencies", () => {
-    const acceptedPlan = buildImpactPlan(manifest);
-    const acceptedPackages = acceptedPlan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
-    const acceptedRoot = acceptedPackages.find((item) => item.depends_on.length === 0);
-    const downstream = acceptedPackages.find((item) => item.depends_on.includes(acceptedRoot.package_id));
-    acceptedRoot.state = "accepted";
+  test("derives accepted readiness only from a verified synchronization ledger", () => {
+    const plan = buildImpactPlan(manifest);
+    const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const root = packages.find((item) => item.depends_on.length === 0);
+    const downstream = packages.find((item) => item.depends_on.includes(root.package_id));
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const ledger = buildPdseSynchronizationLedger(plan, [
+      {
+        sequence: 1,
+        event_id: "evt-root-output",
+        event_type: "output_submitted",
+        package_id: root.package_id,
+        occurred_at: "2026-11-12T19:10:00Z",
+        source_impact_fingerprint: fingerprint,
+        evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) =>
+          [output, `commit:root#${index + 1}`]
+        )),
+      },
+      {
+        sequence: 2,
+        event_id: "evt-root-accepted",
+        event_type: "human_accepted",
+        package_id: root.package_id,
+        occurred_at: "2026-11-12T19:11:00Z",
+        source_impact_fingerprint: fingerprint,
+        submission_event_id: "evt-root-output",
+        reviewer: "project-owner",
+      },
+    ]);
 
-    const acceptedProjection = buildPdseDispatchReadiness(acceptedPlan);
-    const acceptedItems = acceptedProjection.batches.flatMap((batch) => batch.work_packages);
-    expect(acceptedItems.find((item) => item.package_id === acceptedRoot.package_id))
+    root.state = "proposed";
+    const projection = buildPdseDispatchReadiness(plan, ledger);
+    const projected = projection.batches.flatMap((batch) => batch.work_packages);
+    expect(projected.find((item) => item.package_id === root.package_id))
       .toMatchObject({ readiness: "accepted", next_action: "none_package_accepted" });
-    expect(acceptedItems.find((item) => item.package_id === downstream.package_id))
+    expect(projected.find((item) => item.package_id === downstream.package_id))
       .toMatchObject({ readiness: "awaiting_human_review", next_action: "human_review_of_root_work_package" });
-    expect(acceptedProjection.summary.accepted).toBe(1);
+    expect(projection.summary.accepted).toBe(1);
 
-    const inconsistentPlan = buildImpactPlan(manifest);
-    const inconsistentPackages = inconsistentPlan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
-    const inconsistentRoot = inconsistentPackages.find((item) => item.depends_on.length === 0);
-    const inconsistentDependent = inconsistentPackages.find((item) => item.depends_on.includes(inconsistentRoot.package_id));
-    inconsistentDependent.state = "accepted";
-    const inconsistentProjection = buildPdseDispatchReadiness(inconsistentPlan);
-    const inconsistentItems = inconsistentProjection.batches.flatMap((batch) => batch.work_packages);
-    expect(inconsistentItems.find((item) => item.package_id === inconsistentDependent.package_id))
-      .toMatchObject({
-        readiness: "blocked_by_upstream_gate",
-        next_action: "resolve_upstream_execution_gate_before_review",
-      });
-    expect(inconsistentProjection.execution_authorized).toBe(false);
-    expect(inconsistentProjection.dispatch_allowed).toBe(false);
-    expect(inconsistentProjection.write_operations).toBe(false);
+    const forgedPlan = buildImpactPlan(manifest);
+    const forgedPackages = forgedPlan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const forgedRoot = forgedPackages.find((item) => item.depends_on.length === 0);
+    forgedRoot.state = "accepted";
+    const forgedProjection = buildPdseDispatchReadiness(forgedPlan);
+    const forgedItems = forgedProjection.batches.flatMap((batch) => batch.work_packages);
+    expect(forgedItems.find((item) => item.package_id === forgedRoot.package_id))
+      .toMatchObject({ readiness: "awaiting_human_review", next_action: "human_review_of_root_work_package" });
+    expect(forgedProjection.summary.accepted).toBe(0);
+    expect(projection.execution_authorized).toBe(false);
+    expect(projection.dispatch_allowed).toBe(false);
+    expect(projection.write_operations).toBe(false);
   });
-
 
   test("fails closed for missing or unknown package lifecycle states", () => {
     for (const invalidState of ["", "completed_without_acceptance"]) {
