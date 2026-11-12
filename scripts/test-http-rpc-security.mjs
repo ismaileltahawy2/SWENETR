@@ -88,7 +88,8 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
   if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = typeof d1BatchFault === "string" ? d1BatchFault : "commit-then-throw";
   if (d1BatchFaultRequestId) headers["x-swenetr-test-request-id"] = d1BatchFaultRequestId;
-  if (d1StatementFault) headers["x-swenetr-test-d1-statement-fault"] = "commit-then-throw-tahawy-claim";
+  if (d1StatementFault) headers["x-swenetr-test-d1-statement-fault"] =
+    typeof d1StatementFault === "string" ? d1StatementFault : "commit-then-throw-tahawy-claim";
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
@@ -1995,6 +1996,38 @@ VALUES
   if (!logStream.join("").includes("SWENETR_TEST_D1_STATEMENT_COMMIT_THEN_THROW_TAHAWY_CLAIM")) {
     throw new Error("The Worker did not confirm the one-shot post-commit TAHAWY claim statement acknowledgement fault.");
   }
+
+  // A separate verified Referral Tree source exercises the opposite event order:
+  // the claim INSERT commits, a test-only compensating row commits, and only then
+  // does the endpoint perform its final primary readback.
+  const reversalRaceSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT r.id||'|'||r.beneficiary_user_id||'|'||r.amount_tahawy||'|'||CAST(r.amount_minor AS TEXT)||'|'||r.currency||'|'||CAST(r.source_minor_digits AS TEXT) FROM referral_tree_rewards r JOIN orders o ON o.id=r.order_id WHERE r.order_id='" + combinedOrderId + "' AND r.beneficiary_user_id='rpc-merchant-d' AND r.status='held' AND o.status='fulfilled' AND r.amount_tahawy<>'0' AND r.source_minor_digits IS NOT NULL AND NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries e WHERE e.entry_kind='claim' AND e.source_entitlement_type='referral_tree_reward' AND e.source_entitlement_id=r.id) LIMIT 1;"]);
+  const reversalRaceSource = reversalRaceSourceOutput.match(/([0-9a-f-]{36})\\|rpc-merchant-d\\|([1-9][0-9]*)\\|(0|[1-9][0-9]*)\\|([A-Z]{3})\\|(0|[1-9][0-9]*)/i);
+  if (!reversalRaceSource) {
+    throw new Error("Could not find a distinct, fulfilled, held, precision-snapshotted Referral Tree source for the TAHAWY reversal/readback ordering test: " + reversalRaceSourceOutput);
+  }
+  const reversalRaceClaim = await postServerFunction(aggregationChoiceId, {
+    sourceEntitlementType: "referral_tree_reward",
+    sourceEntitlementId: reversalRaceSource[1],
+    routeChoice: "swenetr_threshold",
+    idempotencyKey: "rpc:aggregation:reverse-before-readback",
+  }, {
+    cookie: "swenetr_session=rpc-session-merchant-d",
+    d1StatementFault: "reverse-before-final-readback",
+  });
+  if (reversalRaceClaim.response.status >= 500 || reversalRaceClaim.okValue?.s !== 3) {
+    throw new Error("TAHAWY claim returned active success despite a compensating reversal committed before final primary readback: HTTP " + reversalRaceClaim.response.status + " " + reversalRaceClaim.body.slice(0, 1000));
+  }
+  if (!logStream.join("").includes("SWENETR_TEST_TAHAWY_REVERSAL_BEFORE_FINAL_READBACK")) {
+    throw new Error("The Worker did not confirm the one-shot test-only reversal before final primary readback.");
+  }
+  const reversalRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM tahawy_aggregation_book_entries c WHERE c.entry_kind='claim' AND c.source_entitlement_type='referral_tree_reward' AND c.source_entitlement_id='" + reversalRaceSource[1] + "')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries r JOIN tahawy_aggregation_book_entries c ON c.id=r.compensates_entry_id WHERE r.entry_kind='reversal' AND c.source_entitlement_type='referral_tree_reward' AND c.source_entitlement_id='" + reversalRaceSource[1] + "')||'|'||(SELECT status FROM referral_tree_rewards WHERE id='" + reversalRaceSource[1] + "')||'|'||(SELECT COUNT(*) FROM tahawy_aggregation_book_entries c WHERE c.entry_kind='claim' AND c.source_entitlement_type='referral_tree_reward' AND c.source_entitlement_id='" + reversalRaceSource[1] + "' AND EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries r WHERE r.entry_kind='reversal' AND r.compensates_entry_id=c.id));"]);
+  if (!reversalRaceState.includes("1|1|held|1")) {
+    throw new Error("The test-only reversal/readback ordering did not preserve one immutable claim, one exact compensating row, and the held source state: " + reversalRaceState);
+  }
+  console.log("[http-rpc-security] TAHAWY claim was rejected as active when an exact compensating reversal committed before final primary readback.");
+
   const repeatedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (repeatedAggregationChoice.response.status >= 500 || repeatedAggregationChoice.okValue?.s !== 2) {
     throw new Error("Exact idempotent TAHAWY aggregation retry failed: HTTP " + repeatedAggregationChoice.response.status + " " + repeatedAggregationChoice.body.slice(0, 900));
