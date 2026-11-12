@@ -206,9 +206,16 @@ describe("PDSE read-only source evidence inventory", () => {
       null,
     ]);
     expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    expect(result.module_references_found).toBe(11);
-    expect(result.resolved_module_references).toBe(7);
+    expect(result.module_references_found).toBe(12);
+    expect(result.resolved_module_references).toBe(8);
     expect(result.unresolved_module_references).toBe(4);
+    expect(consumerFile.reachable_identifier_candidates).toEqual([{
+      source_path: "src/contracts/policy.json",
+      field: "contract_id",
+      value: "POLICY-CONTRACT",
+      module_chain: ["src/helper.ts", "src/contracts/policy.json"],
+    }]);
+    expect(result.files.every((file) => Array.isArray(file.reachable_identifier_candidates))).toBe(true);
     expect(consumerFile.identifiers).toEqual([]);
     expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
