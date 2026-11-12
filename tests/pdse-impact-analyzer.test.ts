@@ -119,6 +119,43 @@ describe("PDSE read-only impact analyzer", () => {
     }
   });
 
+  test("promotes architecture and API journey mapping gaps into explicit parallel review work", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture", "api_contracts"],
+      contracts: [{ contract_id: "PDSE-CHANGE-MANIFEST", version: "1.0.0", state: "frozen" }],
+      sensitive_actions: [],
+    });
+
+    expect(plan.surface_impacts.unmapped_surface_domains).toEqual(["architecture"]);
+    expect(plan.surface_impacts.unmapped_journey_domains).toEqual(["api_contracts", "architecture"]);
+    expect(plan.surface_impacts.review_tasks).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        task_id: "MAP-SURFACE-ARCHITECTURE",
+        workstream: "UI",
+        task_type: "mapping_gap_review",
+      }),
+      expect.objectContaining({
+        task_id: "MAP-JOURNEY-API_CONTRACTS",
+        workstream: "UX",
+        task_type: "mapping_gap_review",
+      }),
+      expect.objectContaining({
+        task_id: "MAP-JOURNEY-ARCHITECTURE",
+        workstream: "UX",
+        task_type: "mapping_gap_review",
+      }),
+    ]));
+
+    const scheduledWorkstreams = plan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .map((workstream) => workstream.id);
+    expect(scheduledWorkstreams).toContain("UI");
+    expect(scheduledWorkstreams).toContain("UX");
+    expect(plan.surface_impacts.review_batch_integrity.status).toBe("complete");
+    expect(plan.execution_authorized).toBe(false);
+    expect(plan.write_operations).toBe(false);
+  });
+
   test("parses the checked-in manifest schema and validates the owner-approved change record", () => {
     expect(changeSchema.type).toBe("object");
     for (const field of changeSchema.required) expect(approvedManifest).toHaveProperty(field);
