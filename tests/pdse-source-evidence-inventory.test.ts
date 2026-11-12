@@ -193,7 +193,6 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./helper", resolution: "resolved" },
       { specifier: "../contracts/order", resolution: "resolved" },
       { specifier: "./types", resolution: "resolved" },
-      { specifier: "./helper", resolution: "resolved" },
       { specifier: "./missing", resolution: "relative_specifier_unresolved" },
       { specifier: "./features", resolution: "resolved" },
       { specifier: "./linked", resolution: "relative_specifier_unresolved" },
@@ -204,6 +203,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "../../../outside", resolution: "relative_specifier_unresolved" },
       { specifier: "./loop", resolution: "resolved" },
       { specifier: "./types", resolution: "resolved" },
+      { specifier: "./helper", resolution: "resolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
