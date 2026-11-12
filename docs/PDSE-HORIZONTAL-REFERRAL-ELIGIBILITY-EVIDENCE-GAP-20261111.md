@@ -621,3 +621,27 @@ A source review of migration 0178 also found a duplicated identical `EXISTS` pre
 - Corrected test-path commit `39ad637`: CircleCI pending at documentation time.
 
 No production data or financial rows were changed.
+
+
+## Independent persisted-lineage verification at settlement commit — 2026-11-12
+
+The prior 0178 barrier checked the entitlement's route link and matched its IDs against the reward's JSON snapshot. I strengthened it so the commit guard independently reconstructs the proof from persisted relational rows rather than trusting the snapshot alone.
+
+For every transaction referral reward, the guard now requires:
+- A fulfillment-evidence row matching the exact reward allocation and order, and the exact entitlement snapshot.
+- The snapshot's chain and child-hop row to match the entitlement chain/hop.
+- The immutable hop's sequence to equal the snapshot child sequence.
+- The hop's source merchant, source product, canonical product and restock epoch to equal the entitlement beneficiary and identity.
+- The one-to-one legacy route link to resolve the same hop and route record.
+- The legacy route's source and receiving merchant/product, canonical product, manufacturing year and restock epoch to match the hop, with verified identity, zero original stock, at least three confirmed fulfilled sales, and an eligible route state.
+- The reward's JSON participant to agree on beneficiary, order, allocation, legacy route ID, source product, canonical identity, epoch, chain, hop, snapshot, fulfillment evidence and sequence.
+
+This is an independent commit-time guard; the writer's primary exact readback remains a second check after commit. It does not implement financial reversals or establish production D1 concurrency.
+
+Commits:
+- Relational fulfillment/snapshot/hop/route reconstruction: `269b593` — CircleCI passed.
+- Static guard coverage: `2c9cf79` — CircleCI passed.
+- Snapshot sequence and route endpoint binding: `71e6d82` and `670c713` — CircleCI passed.
+- Final static sequence/endpoint assertions: `587af3e` — CircleCI pending at documentation time.
+
+The migration cleanup and one-to-one legacy-link tests from the preceding section also passed. No production database or financial records were modified.
