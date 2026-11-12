@@ -259,3 +259,16 @@ The read-only `bun run pdse:inventory` command is now invoked in the branch's Ci
 This makes the current-head source-evidence snapshot retrievable from CI rather than relying only on source-level test fixtures. It does not change the scanner's meaning: identifier sightings and resolved static relative imports are evidence candidates only; they do not establish a consumer-to-contract dependency, runtime reachability, owner review, or approval. The output remains marked `consumer_assignment: not_performed`, `review_state: evidence_pending_owner_review`, and `implementation_authorized: false`.
 
 **Verification boundary:** this workflow change is not considered accepted until CircleCI succeeds on the exact resulting commit and the artifact is confirmed present in that run. The inventory command does not write to the repository source tree in developer/production runtime; the output file is created only in the ephemeral CI checkout for artifact collection. No registry entry was reviewed or populated, and no analyzer semantics were changed.
+
+## 13. Partial workstream source-review matrix — 2026-11-12
+
+A separate evidence matrix now records bounded source review for GOV, SEC, DSN, UX and UI:
+
+- `docs/PDSE-WORKSTREAM-SOURCE-REVIEW-MATRIX-20261112.md`
+- Source checkpoint: `d5f0237d9996e6d15240d239d1ec22737e02d536`
+- The matrix records what exact source evidence establishes and what it does not establish. In particular, it does not equate route/import/test presence with a required contract assignment.
+- The current checked-in UI surface contract is `PDSE-UI-SURFACE-CONTRACT@1.5.0`, state `draft`. References to 1.2.0 in earlier audit notes are historical checkpoints, not the current schema version.
+- The UI journey test verifies source-level navigation and server-authorization assertions; it is not a browser-based accessibility, visual-regression or end-to-end test.
+- The registry remains `inventory_pending`; no consumer entry was promoted and no `required_contracts` value was populated. ARC, FIN, DB, BE, API, EXT, QA, DOC, REL and INT remain outside this partial review.
+
+This is a documentation evidence checkpoint only. It does not replace owner review or authorize consumer-map, manifest, analyzer, UI runtime, or security changes.
