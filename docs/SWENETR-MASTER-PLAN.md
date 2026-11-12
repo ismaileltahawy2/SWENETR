@@ -824,3 +824,7 @@ The source inventory now includes the declared `packages/*` workspace tree and r
 ### Module-edge classification and inventory schema 1.1.0
 
 The inventory contract now distinguishes ordinary imports, type-only imports, re-exports, type-only re-exports, and type-level import queries. This makes dependency evidence more useful for impact review while preserving the non-authorizing boundary. The payload and schema version are both `1.1.0`.
+
+### Source-evidence inventory schema 1.2.0
+
+The inventory schema now uses version `1.2.0` and distinguishes TypeScript external-module import assignments (`import_equals`) from ordinary imports. Inline imports where every named specifier is type-only are classified as type-only edges. Serialized repository paths are constrained by executable JSON Schema patterns that reject absolute paths and parent-directory traversal. This remains static source evidence, not an approved contract dependency graph.
