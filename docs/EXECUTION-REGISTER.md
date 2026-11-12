@@ -162,3 +162,11 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Reviewed `src/routes/index.tsx`, `src/routes/dashboard.tsx`, and `src/routes/developer.tsx` against the shared read contract.
 - Confirmed the public and merchant views divide minor amounts by 100 with fixed two-digit formatting; the owner Budget Surplus view derives precision from current `Intl` metadata. All three are incompatible with immutable source-time precision and the approved provenance contract.
 - Added the exact UI consumer findings to the monetary read-model contract draft. No UI/API runtime code was changed and no implementation authorization is inferred.
+
+### Persisted precision and API boundary audit — 2026-11-12
+
+- Reviewed migration `0184_product_order_currency_precision_snapshot.sql`: product/order precision is persisted and immutable, but currency-definition release identity is not stored. Valid precision alone therefore cannot make a row `verified`; current rows remain `legacy_unknown` until release provenance is governed and recorded.
+- Confirmed API `Product`/`Order` types still expose minor amounts as `number`; exact read projections require explicit SQL text casts and string DTOs. Existing numeric writer/fulfillment paths are not to be modified as part of a read-only migration.
+- Identified owner Budget Surplus detail and totals as numeric amount projections; totals currently group only by currency and bucket. TAHAWY amount strings are already exact and must remain a separate unit domain.
+- Identified order-placement success/replay payloads that return numeric `totalMinor` without precision metadata in some branches. This is a separate idempotency/replay compatibility issue, not silently in scope for the read-only consumer migration.
+- Findings were added to the monetary read-model contract. No runtime/API/schema/writer/ledger/financial behavior changes were made.
