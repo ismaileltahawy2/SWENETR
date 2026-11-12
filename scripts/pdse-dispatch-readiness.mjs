@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { verifyPdsePlanArtifact } from "./verify-pdse-plan-artifact.mjs";
+import { verifyPdseSynchronizationLedger } from "./pdse-synchronization-ledger.mjs";
 
 const BLOCKED_GATE_PREFIX = "blocked_";
 const TERMINAL_PACKAGE_STATES = new Set(["blocked", "superseded", "rejected"]);
@@ -8,12 +9,21 @@ const KNOWN_PACKAGE_STATES = new Set([
   ...TERMINAL_PACKAGE_STATES,
 ]);
 
-export function buildPdseDispatchReadiness(plan) {
+export function buildPdseDispatchReadiness(plan, ledger = null) {
   const validationErrors = verifyPdsePlanArtifact(plan);
   if (validationErrors.length > 0) {
     throw new TypeError(`Cannot project dispatch readiness from an invalid plan: ${validationErrors.join("; ")}`);
   }
 
+  if (ledger !== null) {
+    const ledgerErrors = verifyPdseSynchronizationLedger(ledger, plan);
+    if (ledgerErrors.length > 0) {
+      throw new TypeError(`Cannot project dispatch readiness from an invalid synchronization ledger: ${ledgerErrors.join("; ")}`);
+    }
+  }
+  const acceptedPackageIds = new Set(
+    ledger?.packages.filter((item) => item.state === "accepted").map((item) => item.package_id) ?? []
+  );
   const packages = plan.generated_work_package_batches.flatMap((batch) =>
     batch.work_packages.map((workPackage) => ({
       ...workPackage,
@@ -35,7 +45,7 @@ export function buildPdseDispatchReadiness(plan) {
         const dependency = packageById.get(dependencyId);
         return {
           package_id: dependencyId,
-          state: dependency.state,
+          state: acceptedPackageIds.has(dependencyId) ? "accepted" : dependency.state,
           execution_status: dependency.execution_status,
           readiness: readinessById.get(dependencyId)?.readiness ?? "not_scheduled",
         };
@@ -46,7 +56,7 @@ export function buildPdseDispatchReadiness(plan) {
         dependency.readiness === "blocked_by_upstream_gate"
       );
       const unacceptedUpstream = upstream.filter((dependency) =>
-        dependency.state !== "accepted"
+        !acceptedPackageIds.has(dependency.package_id)
       );
       const terminalPackageState = TERMINAL_PACKAGE_STATES.has(workPackage.state);
       const gateBlocked = terminalPackageState ||
@@ -57,7 +67,7 @@ export function buildPdseDispatchReadiness(plan) {
         : blockedUpstream.length > 0
           ? "blocked_by_upstream_gate"
           : unacceptedUpstream.length > 0
-            ? workPackage.state === "accepted"
+            ? acceptedPackageIds.has(workPackage.package_id)
               ? "blocked_by_upstream_gate"
               : "waiting_for_upstream_acceptance"
             : workPackage.state === "accepted"
@@ -117,14 +127,16 @@ export function buildPdseDispatchReadiness(plan) {
 
 function main() {
   const filePath = process.argv[2];
+  const ledgerPath = process.argv[3];
   if (!filePath) {
-    process.stderr.write("Usage: node scripts/pdse-dispatch-readiness.mjs <plan.json>\n");
+    process.stderr.write("Usage: node scripts/pdse-dispatch-readiness.mjs <plan.json> [ledger.json]\n");
     process.exitCode = 2;
     return;
   }
   try {
     const plan = JSON.parse(readFileSync(filePath, "utf8"));
-    const projection = buildPdseDispatchReadiness(plan);
+    const ledger = ledgerPath ? JSON.parse(readFileSync(ledgerPath, "utf8")) : null;
+    const projection = buildPdseDispatchReadiness(plan, ledger);
     process.stdout.write(`${JSON.stringify(projection, null, 2)}\n`);
   } catch (error) {
     process.stderr.write(`Unable to project PDSE dispatch readiness: ${error.message}\n`);
