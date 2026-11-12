@@ -9,7 +9,7 @@ import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { assessOrderPlacementReplay, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
+import { assessOrderPlacementReplay, isCompleteOrderCancellationReadback, ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL, ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL } from "../commerce/order-placement-idempotency";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
@@ -543,22 +543,64 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    // A single atomic batch enforces valid transitions, restores stock once, and records the event.
-    // The final sentinel must fail the batch unless this exact attempt recorded its cancellation
-    // event. This also detects a missing product/stock-restoration update before commit.
+    // A previously committed cancellation is a successful idempotent replay
+    // only when its unique audit event belongs to this merchant.
+    const priorCancellation = await db.prepare(
+      `SELECT o.status,
+              (SELECT COUNT(*) FROM order_events e
+               WHERE e.order_id=o.id AND e.event_type='cancelled') AS cancellation_event_count,
+              EXISTS (SELECT 1 FROM order_events e
+                      WHERE e.order_id=o.id AND e.event_type='cancelled'
+                        AND e.actor_user_id=?) AS has_exact_cancellation_event
+       FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
+    ).bind(user.id,data.orderId,user.id).first<{
+      status:string; cancellation_event_count:number; has_exact_cancellation_event:number;
+    }>();
+    if (priorCancellation?.status === "cancelled") {
+      if (isCompleteOrderCancellationReadback(priorCancellation)) {
+        return { ok: true as const, repeated: true as const,
+          message: "الطلب ملغى بالفعل، وتم التحقق من سجل الإلغاء؛ لم تتم إعادة المخزون مرة أخرى." };
+      }
+      return { ok: false as const,
+        message: "الطلب مسجل كملغى لكن سجل الإلغاء غير مكتمل أو غير مطابق؛ يلزم مراجعته قبل أي إجراء آخر." };
+    }
+
+    // The order transition, one-time stock restoration, and audit event commit
+    // atomically. A rejected batch acknowledgement is ambiguous, so reconcile
+    // the exact event on the same first-primary session before reporting failure.
     const cancellationEventId = uuid();
-    let results;
-    try {
-      results = await db.batch([
+    const batchOutcome = await executeD1BatchWithReadback(
+      () => db.batch([
         db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
         db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(cancellationEventId,data.orderId,data.status,eventNote,user.id),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'cancellation_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')").bind(uuid(),user.id,cancellationEventId,data.orderId,user.id)
-      ]);
-    } catch {
-      return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
+      ]),
+      () => db.prepare(
+        `SELECT o.status,
+                (SELECT COUNT(*) FROM order_events e
+                 WHERE e.order_id=o.id AND e.event_type='cancelled') AS cancellation_event_count,
+                EXISTS (SELECT 1 FROM order_events e
+                        WHERE e.order_id=o.id AND e.id=?
+                          AND e.event_type='cancelled' AND e.actor_user_id=?) AS has_exact_cancellation_event
+         FROM orders o WHERE o.id=? AND o.merchant_id=? LIMIT 1`,
+      ).bind(cancellationEventId,user.id,data.orderId,user.id).first<{
+        status:string; cancellation_event_count:number; has_exact_cancellation_event:number;
+      }>(),
+    );
+    if (batchOutcome.kind === "unavailable") {
+      return { ok: false as const,
+        message: "تعذر تأكيد نتيجة الإلغاء من السجل الأساسي؛ لم نكرر تعديل المخزون. راجع حالة الطلب قبل إعادة المحاولة." };
     }
-    result = results[0];
+    if (batchOutcome.kind === "readback") {
+      if (isCompleteOrderCancellationReadback(batchOutcome.value)) {
+        return { ok: true as const, repeated: true as const,
+          message: "تم تأكيد الإلغاء وسجل التدقيق بعد فقدان تأكيد العملية؛ لم تتم إعادة المخزون مرة أخرى." };
+      }
+      return { ok: false as const,
+        message: "لم يثبت اكتمال الإلغاء في السجل الأساسي؛ راجع حالة الطلب والمخزون قبل إعادة المحاولة." };
+    }
+    result = batchOutcome.value[0];
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
