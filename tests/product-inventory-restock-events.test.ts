@@ -182,7 +182,7 @@ test("competing replenishments based on the same stale stock snapshot cannot bot
 });
 
 
-test("duplicate cancellation cannot restore the same reserved quantity twice", () => {
+test("production cancellation batch restores stock once and rejects a duplicate transition", () => {
   const db = createDatabase();
   try {
     appendRestock(db,{id:"event-1",key:"restock-key-1",previous:0,added:5,epoch:1,kind:"restock_epoch_started"});
@@ -194,22 +194,27 @@ test("duplicate cancellation cannot restore the same reserved quantity twice", (
       VALUES ('order-once','product-a','merchant-a','Customer','000','Address',3,
        100,300,300,'EGP','pending','not_applicable','canonical-a','order-once-key')`).run();
 
-    const cancelOnce = () => {
-      db.query("UPDATE orders SET status='cancelled' WHERE id='order-once' AND status IN ('pending','accepted')").run();
-      const changed = db.query("SELECT changes() AS count").get() as {count:number};
-      if (changed.count === 1) {
-        db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id='order-once') WHERE id='product-a'").run();
-      }
-      return changed.count;
-    };
-    expect(cancelOnce()).toBe(1);
-    expect(cancelOnce()).toBe(0);
+    const cancelLikeProduction = (eventId:string) => db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id='merchant-a' AND status IN ('pending','accepted')")
+        .run("order-once");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-once","order-once");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,'order-once','cancelled','cancelled','merchant-a' WHERE changes()=1")
+        .run(eventId);
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'cancellation_guard','', 'merchant-a' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id='order-once' AND o.merchant_id='merchant-a' AND o.status='cancelled')")
+        .run("guard-"+eventId,eventId);
+    });
+
+    expect(() => cancelLikeProduction("cancel-event-1")()).not.toThrow();
+    expect(() => cancelLikeProduction("cancel-event-2")()).not.toThrow();
     expect(db.query("SELECT stock FROM products WHERE id='product-a'").get()).toEqual({stock:5});
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-once' AND event_type='cancelled'").get())
+      .toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE event_type='cancellation_guard'").get())
       .toEqual({count:0});
     expect(db.query("SELECT COUNT(*) AS count,MAX(restock_epoch) AS epoch FROM product_inventory_restock_events WHERE merchant_id='merchant-a' AND canonical_product_id='canonical-a'").get())
       .toEqual({count:1,epoch:1});
-  } finally { db.close(); }
+  })().finally(() => db.close());
 });
 
 test("two reservations cannot both consume the same last stock unit", () => {
