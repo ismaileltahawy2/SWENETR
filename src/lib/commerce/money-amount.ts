@@ -178,11 +178,21 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
     const releaseMissing =
       result.definitionReleaseId === undefined || result.definitionReleaseId === null;
 
-    if (result.reason === "legacy_missing_precision" && !precisionMissing) {
-      throw new TypeError("legacy_missing_precision conflicts with a present minorDigits value");
+    if (
+      result.reason === "legacy_missing_precision" &&
+      (!precisionMissing || releaseMissing)
+    ) {
+      throw new TypeError(
+        "legacy_missing_precision requires missing precision and a present release identity",
+      );
     }
-    if (result.reason === "legacy_missing_release" && !releaseMissing) {
-      throw new TypeError("legacy_missing_release conflicts with a present definitionReleaseId");
+    if (
+      result.reason === "legacy_missing_release" &&
+      (!releaseMissing || precisionMissing)
+    ) {
+      throw new TypeError(
+        "legacy_missing_release requires a missing release identity and present precision",
+      );
     }
     if (
       result.reason === "legacy_missing_precision_and_release" &&
