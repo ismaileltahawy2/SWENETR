@@ -249,4 +249,4 @@ Correction submitted on this branch:
 - Updated tests/referral-settlement-sql.test.ts to require the expanded column contract.
 - Updated tests/referral-settlement-writer-sqlite.test.ts to assert that a new EGP Referral Tree reward persists source_minor_digits = 2.
 
-The change only persists the precision already loaded from the immutable order and already present in the expected readback model. It does not change reward amounts, attribution, allocation, eligibility, status, payout, or settlement policy. CI for the current branch head is pending; no test pass is claimed until that exact SHA reports success.
+The change only persists the precision already loaded from the immutable order and already present in the expected readback model. It does not change reward amounts, attribution, allocation, eligibility, status, payout, or settlement policy. The exact branch head containing this correction, 616c6311adaed2b9748855324128979d398af363, subsequently reported combined CircleCI status success. This is CI evidence for the commit, not a claim that the generated inventory artifact was independently downloaded or inspected.
