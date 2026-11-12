@@ -1546,10 +1546,21 @@ describe("PDSE dependency-aware human review readiness projection", () => {
     expect(projection.package_count).toBe(plan.generated_work_package_count);
     expect(roots.length).toBeGreaterThan(0);
     expect(roots.every((item) => item.readiness === "awaiting_human_review")).toBe(true);
-    expect(dependents.every((item) =>
-      item.readiness === "waiting_for_upstream_acceptance" &&
-      item.next_action === "wait_for_all_upstream_packages_to_be_accepted"
-    )).toBe(true);
+    for (const item of dependents) {
+      const upstreamGateBlocked = item.upstream.some((dependency) =>
+        dependency.execution_status !== "planning_only" ||
+        dependency.readiness === "blocked_by_execution_gate" ||
+        dependency.readiness === "blocked_by_upstream_gate"
+      );
+      if (item.execution_status !== "planning_only") {
+        expect(item.readiness).toBe("blocked_by_execution_gate");
+      } else if (upstreamGateBlocked) {
+        expect(item.readiness).toBe("blocked_by_upstream_gate");
+      } else {
+        expect(item.readiness).toBe("waiting_for_upstream_acceptance");
+        expect(item.next_action).toBe("wait_for_all_upstream_packages_to_be_accepted");
+      }
+    }
     expect(items.every((item) =>
       item.execution_authorized === false && item.dispatch_allowed === false
     )).toBe(true);
@@ -1557,7 +1568,11 @@ describe("PDSE dependency-aware human review readiness projection", () => {
     expect(projection.dispatch_allowed).toBe(false);
     expect(projection.write_operations).toBe(false);
     expect(projection.summary.awaiting_human_review).toBe(roots.length);
-    expect(projection.summary.waiting_for_upstream_acceptance).toBe(dependents.length);
+    expect(
+      projection.summary.waiting_for_upstream_acceptance +
+      projection.summary.blocked_by_execution_gate +
+      projection.summary.blocked_by_upstream_gate
+    ).toBe(dependents.length);
   });
 
   test("propagates a blocked upstream gate without marking dependent packages dispatchable", () => {
