@@ -1605,3 +1605,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added SQLite regression coverage proving both reward ledgers reject an otherwise eligible merchant when the exact matching product is out of stock, with no reward row persisted.
 - This change implements the existing rule that an out-of-stock merchant does not receive an Association share; it does not alter the separate transaction-referral path or the commission percentages.
 - CI status is pending at report authoring time. No local Bun run, production migration deployment, financial payout, merge, or public release occurred.
+
+
+### Association listing-state regression expansion — 2026-11-12
+
+- Extended `tests/association-tahawy-pool-guard.test.ts` beyond the zero-stock case to cover three independent invalid listing states: inactive listing, soft-deleted listing, and listing ownership changed to another merchant.
+- Each scenario attempts both the minor-unit Association reward insert and the TAHAWY Association reward insert, then asserts that neither ledger persists a row. The fixtures retain the otherwise valid fulfilled order, exact canonical product, active membership, and three-sale eligibility context, isolating the listing-state guard.
+- Test commit: `1e2915572a2e126a1af586cba4a0166ff7b57e0f`. CircleCI `verify` was pending at report update time; do not treat this regression as passed until the check completes.
+- This is SQLite migration-history test coverage only. No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
