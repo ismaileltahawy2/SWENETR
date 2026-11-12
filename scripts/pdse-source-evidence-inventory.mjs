@@ -92,6 +92,13 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot, compilerOp
 
 function loadCompilerOptions(repositoryRoot) {
   const configPath = resolve(repositoryRoot, "tsconfig.json");
+  try {
+    if (lstatSync(configPath).isSymbolicLink()) {
+      throw new Error("tsconfig.json must not be a symbolic link");
+    }
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
   if (!existsSync(configPath)) {
     return addWorkspacePackageExportPaths(repositoryRoot, {
       moduleResolution: ts.ModuleResolutionKind.Bundler,
