@@ -1,0 +1,121 @@
+# Monetary Read-Model Contract Draft — 2026-11-12
+
+**Status:** Architecture draft; not approved as a runtime contract and not implemented.
+**Branch:** `docs/parallel-development-engine-20261110`
+**Source head reviewed:** `c798b5798aa318f3ba78728c20e3f1f0c141b1e4`
+**Scope:** Read-only DTOs and display semantics for product prices, orders, merchant sales, Budget Surplus and TAHAWY summaries.
+**Safety:** No writer, commission, settlement, payout, migration, historical backfill, production data or currency policy is changed by this draft.
+
+## 1. Newly confirmed source findings
+
+The prior gap audit covered three known surfaces. Further exact-head inspection confirms the public product catalogue is another consumer:
+
+- `src/lib/api/commerce.functions.ts`, `listProducts`: the SQL projection selects `price_minor,currency` but omits the already optional `currency_minor_digits` field in the Product type.
+- `src/routes/index.tsx`: its local Product type has no precision/provenance fields; `money()` divides by 100 and fixes two fraction digits.
+- `src/routes/dashboard.tsx`: inventory prices use the same two-decimal formatter; order rows also omit the persisted `currency_minor_digits` argument.
+- `src/lib/api/commerce.functions.ts`, `getMerchantDashboard`: one `salesMinor` scalar sums fulfilled orders across the merchant's products without grouping by currency or precision.
+- `src/lib/api/commerce.functions.ts`, `getOwnerBudgetSurplusLedger`: minor-unit details and totals omit stored precision; totals group only by currency and bucket. TAHAWY counts group only by currency and component, while exact TAHAWY amount values are correctly returned as decimal text.
+- `src/routes/developer.tsx`: `formatMinor` resolves scaling digits from the current runtime `Intl` data. Runtime metadata is not a valid substitute for the precision captured when a historical amount was written.
+
+These are independent API-to-view projection gaps. They should be migrated as one shared contract, not patched with per-route assumptions.
+
+## 2. Proposed canonical DTOs
+
+This is a proposal for review, not an adopted API.
+
+### 2.1 Monetary amount
+
+```ts
+type MonetaryProvenance =
+  | { state: "known"; currency: string; minorDigits: number; definitionReleaseId: string | null }
+  | { state: "unknown"; currency: string | null; reason: "legacy_missing_precision" | "invalid_source_context" };
+
+type MoneyAmountDTO = {
+  amountMinor: string; // canonical base-10 integer string; never lossy JSON Number
+  provenance: MonetaryProvenance;
+};
+```
+
+Rules:
+- Preserve the amount as an exact base-10 integer string at API boundaries. Do not serialize an unsafe JS integer as a number.
+- `minorDigits` is source-time persisted precision, validated as an integer in the currently supported storage range. It is never inferred from today's `Intl` metadata for historical records.
+- `definitionReleaseId` remains nullable until a separately governed immutable currency-definition release registry is approved and actually populated. Null must not be represented as a known release.
+- Legacy rows with missing precision are explicitly `unknown`; do not default to 2, 0, current ISO digits, or product metadata.
+- The currency code can be retained as a label for unknown rows, but must not imply known scaling.
+
+### 2.2 Grouped totals
+
+```ts
+type MoneyTotalDTO = {
+  amountMinor: string;
+  currency: string | null;
+  minorDigits: number | null;
+  definitionReleaseId: string | null;
+  provenanceState: "known" | "unknown";
+  sourceCount: number;
+};
+```
+
+Rules:
+- Aggregate only within an identical complete known context: currency + minorDigits + definitionReleaseId.
+- Unknown-context amounts must remain in a separate unknown bucket; never merge them with known amounts.
+- Do not aggregate unlike currencies, precision exponents, or release identities into one scalar.
+- Preserve deterministic ordering and stable keys based on every grouping dimension.
+- Define explicit handling for SQLite signed-64-bit SUM overflow before implementation. An overflow must fail closed; it must not wrap, coerce to REAL, or silently truncate.
+- At the JS boundary, parse exact integers with BigInt only where supported by the server/runtime contract; serialize back to decimal strings. UI must not convert these strings to Number for arithmetic.
+
+### 2.3 TAHAWY
+
+TAHAWY values remain decimal integer strings in their own unit domain and must never be treated as minor currency units. A TAHAWY summary may be grouped by currency/component only if the business meaning requires it, but its source currency context and provenance must remain explicit. Do not use SQLite REAL or JS Number to sum TAHAWY strings. Any future exact aggregation must use a reviewed decimal/integer-text routine with overflow and canonical-string tests.
+
+## 3. Shared formatter contract
+
+Proposed shared formatter input is `MoneyAmountDTO`, not a bare amount/currency pair.
+
+- For `known`, scale using the persisted `minorDigits`; use `Intl.NumberFormat` only for locale-specific symbol placement and separators after the exact decimal representation has been constructed safely.
+- For `unknown`, render an explicit unavailable/legacy-precision label and the raw exact amount/currency context where useful. Never display a fabricated major-unit amount.
+- The formatter must not round, clamp, or silently change precision.
+- Large values must remain exact. If browser formatting cannot represent the exact value, use a string-based decimal rendering path and localize only the textual presentation.
+- Product listing price, merchant inventory price, historical order total, merchant grouped sales, owner ledger details and exports must use the same contract.
+
+## 4. API projection migration inventory
+
+| Surface | Current source behavior | Required change |
+|---|---|---|
+| Public product catalogue | `listProducts` omits `currency_minor_digits`; public Product view divides by 100 | Project persisted precision and provenance; shared formatter |
+| Merchant inventory | Product API type has optional precision but dashboard product query omits it | Include source precision; explicit unknown state for legacy rows |
+| Merchant order list | Order type includes nullable precision; row formatter ignores it | Project and consume immutable order-time precision |
+| Merchant fulfilled-sales KPI | One scalar SUM across currencies | Return grouped MoneyTotalDTO records |
+| Owner Budget Surplus details | Amount/currency only | Include precision and provenance state |
+| Owner Budget Surplus totals | Group by currency and bucket only | Group by full known context plus separate unknown bucket |
+| Owner TAHAWY detail/count | Exact amount strings retained; counts omit context | Preserve exact string domain and source context |
+| Exports/reports | Not yet exhaustively traced | Search all export/report surfaces before claiming inventory complete |
+
+## 5. Required test matrix before route migration
+
+1. EGP (2 digits), JPY (0 digits), and KWD (3 digits) use persisted precision, not current runtime defaults.
+2. A legacy row with NULL precision produces an unknown state and is never divided by 100.
+3. A product precision update cannot change the rendering of an existing order snapshot.
+4. Merchant totals partition EGP and USD; no mixed-currency scalar is emitted.
+5. Same currency with different precision or release identity remains in separate groups.
+6. Unknown-provenance amounts never join a known group.
+7. Exact amount strings survive API serialization and UI rendering above `Number.MAX_SAFE_INTEGER`.
+8. SQLite integer overflow is deterministic and read-safe; no REAL fallback.
+9. TAHAWY strings remain exact; no `Number()`, `parseFloat()`, or SQLite numeric cast is used for aggregation.
+10. Owner-only Budget Surplus authorization and all existing no-payout/no-settlement boundaries remain unchanged.
+11. Public catalogue, merchant inventory, order history, owner ledger and export/report surfaces consume the same shared DTO/formatter.
+12. Existing migrations and deployed historical rows are exercised through migrated-DB fixtures, not just fresh-schema tests.
+
+## 6. Dependency-ordered implementation plan
+
+- **MRM-0 — complete inventory:** inspect every API and UI consumer, including exports, reports, and tests; record exact paths and DTO boundaries.
+- **MRM-1 — contract freeze:** review and approve the DTO, provenance states, exact serialization, grouping keys, overflow semantics, and unknown display.
+- **MRM-2 — pure utilities:** implement exact decimal-string validation/scaling/formatting helpers with focused unit tests; no DB writes.
+- **MRM-3 — read models:** update API projections and grouped aggregate queries, preserving authorization and read-only behavior.
+- **MRM-4 — consumers:** migrate public catalogue, merchant dashboard, owner ledger and all identified exports to the shared formatter.
+- **MRM-5 — regression:** migrated-DB, API and UI assertions; verify exact CI head SHA.
+- **MRM-6 — release provenance:** only after a separately approved currency-definition release governance design; do not invent or seed release IDs in this workstream.
+
+## 7. Explicit non-authorization
+
+This draft does not approve a currency registry, release identity scheme, currency additions, currency-definition changes, migration, historical backfill, commission rule changes, ledger writes, settlements, payouts, FX conversions, production writes, merge or deployment. Existing legacy behavior remains in place until the contract and implementation are reviewed and tested.
