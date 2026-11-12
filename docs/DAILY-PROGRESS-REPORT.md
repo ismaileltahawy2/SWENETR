@@ -1852,3 +1852,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Recovered the official List One XML endpoint from the SIX page. A secondary public mirror (`unitsml/iso4217`) describes its `raw/list-one.xml` as a verbatim snapshot published 2026-09-17 and its fetch script downloads from the same SIX endpoint; the fetched mirror XML root reports `Pblshd="2026-09-17"`.
 - This is candidate-edition/source-chain reconnaissance only. No official response binary, response headers, byte length, SHA-256, or byte-for-byte mirror comparison was obtained. The mirror repository reports `NOASSERTION` for its license; free online availability does not by itself establish reuse/redistribution rights.
 - No registry release, seed, activation, or historical backfill was created. The mirror is not promoted to authoritative artifact evidence. Official byte capture, comparison, parser validation, licensing review, and owner activation remain separate gates.
+
+### Currency precision lifecycle inventory — 2026-11-12
+
+- Inspected the product/order schema and current writers. `products` and `orders` persist integer minor amounts and currency codes but do not persist the minor-unit exponent or a currency-definition release ID.
+- The current `createProduct` endpoint is EGP-only and hardcodes both `EGP` and `majorToMinorUnits(price, 2)`. `placeOrder` snapshots the product's price and currency, but not the exponent.
+- Association reward creation and Referral Tree settlement resolve precision from current runtime `Intl` metadata at fulfillment/settlement time. Migration 0183 makes that observed reward-time exponent immutable, but it cannot prove the exponent used when the product price or order was first recorded.
+- Added the product-to-order lineage gap and required additive migration sequence to `docs/CURRENCY-PRECISION-CONTRACT.md`. No schema or financial data was changed in this checkpoint; no legacy backfill was performed.
+- Next implementation slice: add a nullable numeric precision snapshot to products and orders, preserve it from product creation through order placement, and make fulfillment/settlement writers consume the order snapshot. Keep non-EGP or otherwise unproven historical rows NULL and fail closed. A versioned currency-definition release ID remains a separate required layer; the SIX mirror is not an activated source.
