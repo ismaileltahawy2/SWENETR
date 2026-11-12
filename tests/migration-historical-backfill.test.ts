@@ -797,6 +797,18 @@ test("0184 snapshots EGP product precision into new and legacy orders and fails 
          'Legacy buyer','01000000000','Legacy address',1,1234,1234,1234,'EGP','accepted',
          'precision-legacy-order-key')
     `).run();
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)",
+    ).run("precision-legacy-usd-product", "precision-snapshot-merchant", "Legacy USD product", 100, "USD", 5, "active");
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,idempotency_key)
+      VALUES
+        ('precision-legacy-usd-order','precision-legacy-usd-product','precision-snapshot-merchant',
+         'Legacy USD buyer','01000000003','Legacy USD address',1,100,100,100,'USD','accepted',
+         'precision-legacy-usd-order-key')
+    `).run();
 
     applyMigration(db, "0184_product_order_currency_precision_snapshot.sql");
 
@@ -806,6 +818,12 @@ test("0184 snapshots EGP product precision into new and legacy orders and fails 
     expect(db.query(
       "SELECT currency_minor_digits FROM orders WHERE id='precision-legacy-order'",
     ).get()).toEqual({ currency_minor_digits: 2 });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM products WHERE id='precision-legacy-usd-product'",
+    ).get()).toEqual({ currency_minor_digits: null });
+    expect(db.query(
+      "SELECT currency_minor_digits FROM orders WHERE id='precision-legacy-usd-order'",
+    ).get()).toEqual({ currency_minor_digits: null });
 
     db.query(
       "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)",
