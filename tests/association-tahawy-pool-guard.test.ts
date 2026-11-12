@@ -783,3 +783,62 @@ describe("Association in-stock guard rejects invalid listing ownership and state
       .toEqual({ count: 0 });
   });
 });
+
+
+describe("Association minor-unit shared-pool conservation", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  test("counts Budget Surplus and reserves before accepting a new Association reward", () => {
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason
+      ) VALUES (
+        'association-existing-surplus', 'association-allocation',
+        'association', 6, 'EGP', 'no_eligible_merchants'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-over-cap-after-surplus', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        5, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run()).toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='association-existing-surplus'").get())
+      .toEqual({ amount_minor: 6 });
+  });
+
+  test("counts Association reserves before accepting a new reward", () => {
+    db.query(`
+      INSERT INTO commission_reserves (
+        id, allocation_id, bucket_key, amount_minor, reason, status
+      ) VALUES (
+        'association-existing-reserve', 'association-allocation',
+        'association', 6, 'held_for_review', 'reserved'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-over-cap-after-reserve', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        5, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run()).toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='association-existing-reserve'").get())
+      .toEqual({ amount_minor: 6 });
+  });
+});
