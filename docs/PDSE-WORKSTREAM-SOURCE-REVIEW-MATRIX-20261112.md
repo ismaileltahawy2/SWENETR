@@ -141,3 +141,15 @@ A later `BigInt(number)` conversion is not a repair if the database driver alrea
 - Until the above is proven, fail closed with a deterministic unavailable/too-large result rather than emit a mixed, truncated, floating-point or stale scalar.
 
 No runtime source, migration, test, or consumer-map record was changed by this review.
+
+
+## UI scenario calculator boundary — 2026-11-12
+
+A final route scan found an additional merchant dashboard formatting call site: the inventory/order/stockout amounts are persisted monetary records, while the scenario calculator at `src/routes/dashboard.tsx` (scenario price/cost/stock/demand state) is a non-persisted user-entered simulation. The latter is not a ledger or order DTO and must remain a separately typed scenario domain with explicit currency/precision. It must not be used as evidence of persisted source provenance or mixed into financial totals.
+
+Exact route call sites identified:
+- `src/routes/index.tsx`: shared public catalogue and selected-product checkout prices.
+- `src/routes/dashboard.tsx`: KPI scalar, inventory price, order total, stockout candidate price, and separate scenario calculator outputs.
+- `src/routes/developer.tsx`: owner Budget Surplus grouped totals and detail rows.
+
+The file-level blueprint and exclusion list are in §32 of the monetary read-model contract. No runtime route or formatter changes were made.
