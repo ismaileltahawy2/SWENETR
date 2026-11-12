@@ -1296,6 +1296,29 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       if (!sameRequest) {
         return { ok: false as const, message: "مفتاح التكرار مستخدم لطلب مختلف؛ تم رفض التغيير." };
       }
+      const replaySource = data.sourceEntitlementType === "referral_tree_reward"
+        ? await db.prepare(
+          "SELECT r.id,r.beneficiary_user_id,r.amount_tahawy,r.currency,CAST(r.amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards r WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;amount_minor:string}>()
+        : await db.prepare(
+          "SELECT r.id,r.merchant_id AS beneficiary_user_id,r.amount_tahawy,r.currency,CAST(p.amount_minor AS TEXT) AS amount_minor FROM association_reward_tahawy r JOIN association_pool_rewards p ON p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency WHERE r.id=? LIMIT 1"
+        ).bind(data.sourceEntitlementId).first<{id:string;beneficiary_user_id:string;amount_tahawy:string;currency:string;amount_minor:string}>();
+      let replayMinorDigits = -1;
+      try { if (replaySource) replayMinorDigits = getCurrencyMinorDigits(replaySource.currency); } catch { /* fail closed below */ }
+      if (!replaySource || replaySource.beneficiary_user_id !== actor.id
+        || !isExactTahawyAggregationClaimReadback(existing, {
+          id: existing.id,
+          account_user_id: actor.id,
+          route_choice: data.routeChoice,
+          source_entitlement_type: data.sourceEntitlementType,
+          source_entitlement_id: data.sourceEntitlementId,
+          amount_tahawy: replaySource.amount_tahawy,
+          source_currency: replaySource.currency,
+          source_minor_digits: replayMinorDigits,
+          idempotency_key: data.idempotencyKey,
+        })) {
+        return { ok: false as const, message: "قيد الاختيار السابق لا يطابق مصدر الاستحقاق الحالي؛ تم إيقاف إعادة التأكيد لحين مراجعة السجل." };
+      }
       return { ok: true as const, repeated: true as const, entryId: existing.id,
         routeChoice: existing.route_choice, amountTahawy: existing.amount_tahawy,
         sourceCurrency: existing.source_currency, sourceMinorDigits: existing.source_minor_digits,
@@ -1354,10 +1377,17 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
         source_entitlement_id:string; amount_tahawy:string; source_currency:string;
         source_minor_digits:number; idempotency_key:string;
       }>();
-      if (retry && retry.account_user_id === actor.id
-        && retry.route_choice === data.routeChoice
-        && retry.source_entitlement_type === data.sourceEntitlementType
-        && retry.source_entitlement_id === data.sourceEntitlementId) {
+      if (retry && isExactTahawyAggregationClaimReadback(retry, {
+        id: retry.id,
+        account_user_id: actor.id,
+        route_choice: data.routeChoice,
+        source_entitlement_type: data.sourceEntitlementType,
+        source_entitlement_id: source.id,
+        amount_tahawy: source.amount_tahawy,
+        source_currency: source.currency,
+        source_minor_digits: sourceMinorDigits,
+        idempotency_key: data.idempotencyKey,
+      })) {
         return { ok: true as const, repeated: true as const, entryId: retry.id,
           routeChoice: retry.route_choice, amountTahawy: retry.amount_tahawy,
           sourceCurrency: retry.source_currency, sourceMinorDigits: retry.source_minor_digits,
