@@ -1456,3 +1456,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added `tests/pdse-ui-journey-navigation.test.ts` to pin the nine journey/source inventory, public and role entry links, merchant section navigation, redirect behavior, merchant server-side ownership checks, and owner-only fail-closed access checks.
 - Test commit: `8e53d92b74a1e4a3890d19c8fdd7eebc2904db1d`. At report preparation, its exact CircleCI `verify` status was pending; do not treat the new regression suite as passed until a later exact-commit poll reports success.
 - Scope limits: this is static source-contract regression coverage, not browser-level end-to-end testing, a live session/role penetration test, or a proof that every API function in the repository is correctly authorized. No route behavior, role policy, finance logic, consumer mapping, or production configuration was changed. Local Bun tests were not run; no merge or deployment occurred.
+
+
+### Login-role contract drift correction — 2026-11-12
+
+- The journey review found a concrete source-to-contract mismatch: the login surface contract listed `person`, `customer`, and `merchant`, while the actual registration validator and login role selector support `customer`, `merchant`, and `supplier`. The supplier role was therefore omitted from the UI surface role inventory, and `person` was not an account role in the current server type.
+- Corrected `PDSE-UI-SURFACE-CONTRACT` from `1.3.0` to `1.4.0`, aligned the login surface roles and evidence with the registration/server implementation, and updated the existing version-pinned regression assertions.
+- Added an explicit regression assertion that the login contract role set is exactly customer, merchant, and supplier.
+- Changes: contract commit `244c52e9fa3bd3abe783b12c0720925e1d7f3b13`; version assertion update `a67c0392fb74207c6c3f2c80611ab29379c9fcd5`; login-role regression update `58c2ab7451e1fe8e972cb47487cfe25a57983383`.
+- The navigation/authorization regression commit `8e53d92b74a1e4a3890d19c8fdd7eebc2904db1d` independently reports CircleCI `verify` success. The contract correction and its updated tests are newer commits and await their own CI result.
+- This is a contract inventory correction only. It does not add a supplier dashboard, grant supplier access to merchant controls, or change login/registration behavior. Suppliers continue to land on the public storefront after authentication; merchant dashboard access remains merchant-only and owner ledger access remains separately owner-bound.
