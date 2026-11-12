@@ -958,3 +958,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Master-plan historical interpretation commit `ab19221` and current 2.5% policy supersession commit `5c008f8` both passed CircleCI. Daily report update `4b39fef` also passed.
 - No source code change, financial write, production DB access, payout, live-currency transfer, merge, or deployment.
 - **Next:** check CI for the new read-model audit, then continue tracing any exports/reports and direct SQL consumers that could mislabel held or planning-only balances.
+
+
+### Follow-up evidence — 2026-11-12 07:xx
+
+- CircleCI passed for read-model audit doc `8fb0848` and daily report commit `d818e3d`.
+- The merchant dashboard query returns products, orders and gross sales statistics only; it does not query referral reward balances or mark held rewards as payable. The merchant dashboard UI renders order lifecycle and route information, not a cashable commission balance.
+- The developer interface's wallet/integrations placeholder is explicitly disabled; its description says no financial transfers are made. The Budget Surplus read model is owner-only and is described as ledger inspection, not a spending interface.
+- No commission/reward export or download route was found in the current route/API inventory. This conclusion is scoped to the inspected route files and current server-function modules.
+- No new implementation was needed: current read models do not expose held referral reward rows as spendable funds. Continue to keep beneficiary payout and refund/dispute workflows disabled.
