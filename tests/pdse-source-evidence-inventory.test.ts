@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(schema.properties.version.const).toBe("1.2.0");
+    expect(schema.properties.version.const).toBe("1.3.0");
     expect(schema.properties.files.items.properties.module_references.items.required)
       .toEqual(["specifier", "kind", "line", "column", "resolution", "target_path"]);
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
@@ -29,6 +29,10 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.module_references_found.type).toBe("integer");
     expect(schema.properties.resolved_module_references.type).toBe("integer");
     expect(schema.properties.unresolved_module_references.type).toBe("integer");
+    expect(schema.properties.external_module_references.type).toBe("integer");
+    expect(schema.properties.builtin_module_references.type).toBe("integer");
+    expect(schema.properties.files.items.properties.module_references.items.properties.resolution.enum)
+      .toEqual(["resolved", "relative_specifier_unresolved", "path_alias_unresolved", "runtime_alias_unresolved", "external_package_unresolved", "builtin_module"]);
     expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.required).toEqual(["source_path", "field", "value", "module_chain"]);
     expect(schema.properties.files.items.properties.module_references.items.properties.target_path.pattern)
       .toMatch(/\\.\\./);
@@ -62,7 +66,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(result.version).toBe("1.2.0");
+    expect(result.version).toBe("1.3.0");
     expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
@@ -193,6 +197,42 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.files[0].consumer_markers).toEqual([{ consumer_id: "FIN", line: 1, column: 24 }]);
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
+  });
+
+  test("records external packages, runtime aliases, and builtin module specifiers", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "src"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "consumer.ts"), [
+      'import React from "react";',
+      'import { useQuery } from "@tanstack/react-query";',
+      'import { readFile } from "node:fs";',
+      'import path from "path";',
+      'import Icon from "@/icons/missing";',
+      'import Legacy from "~/legacy/missing";',
+      'const lazy = import("dynamic-package");',
+    ].join("\n"));
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    });
+    const consumer = result.files.find((file) => file.path === "src/consumer.ts");
+
+    expect(consumer.module_references.map((reference) => ({
+      specifier: reference.specifier,
+      resolution: reference.resolution,
+      target_path: reference.target_path,
+    }))).toEqual([
+      { specifier: "react", resolution: "external_package_unresolved", target_path: null },
+      { specifier: "@tanstack/react-query", resolution: "external_package_unresolved", target_path: null },
+      { specifier: "node:fs", resolution: "builtin_module", target_path: null },
+      { specifier: "path", resolution: "builtin_module", target_path: null },
+      { specifier: "@/icons/missing", resolution: "runtime_alias_unresolved", target_path: null },
+      { specifier: "~/legacy/missing", resolution: "runtime_alias_unresolved", target_path: null },
+    ]);
+    expect(result.external_module_references).toBe(2);
+    expect(result.builtin_module_references).toBe(2);
+    expect(result.unresolved_module_references).toBe(4);
   });
 
   test("resolves existing relative modules and preserves unresolved references", () => {
