@@ -17,3 +17,17 @@ WHEN NEW.status IN ('cancelled','reversed')
 BEGIN
   SELECT RAISE(ABORT, 'referral reward reversal requires an approved compensating workflow; status-only reversal is blocked');
 END;
+
+CREATE TRIGGER trg_referral_tree_reward_reversal_status_insert_guard
+BEFORE INSERT ON referral_tree_rewards
+WHEN NEW.status IN ('cancelled','reversed')
+BEGIN
+  SELECT RAISE(ABORT, 'referral reward reversal requires an approved compensating workflow; status-only reversal is blocked');
+END;
+
+CREATE TRIGGER trg_transaction_referral_reward_reversal_status_insert_guard
+BEFORE INSERT ON transaction_referral_rewards
+WHEN NEW.status IN ('cancelled','reversed')
+BEGIN
+  SELECT RAISE(ABORT, 'referral reward reversal requires an approved compensating workflow; status-only reversal is blocked');
+END;
