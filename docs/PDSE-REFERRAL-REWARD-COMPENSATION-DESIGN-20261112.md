@@ -67,14 +67,19 @@ Migration 0179 is a fail-closed barrier, not a completed reversal feature. Rewar
 
 ## Additional payout-state asymmetry closed — 2026-11-12
 
-Source review of `migrations/0150_transaction_referral_target_and_route_roles.sql` found explicit insert/update guards blocking `eligible`, `payable`, and `paid` for horizontal transaction rewards. The original vertical tree reward table in migration 0064 allowed those statuses but had no equivalent payout guard in the reviewed migration history. Migration `0180_referral_tree_reward_payout_disabled.sql` now blocks those three payout states on both INSERT and UPDATE for `referral_tree_rewards`, matching the existing fail-closed horizontal posture.
+A broader full-history review corrected the initial gap assessment: migration `0066_referral_tree_foundation_and_payout_gates.sql` already installed insert/update payout guards for both `referral_tree_rewards` and `transaction_referral_rewards`, blocking `eligible`, `payable`, and `paid`. Migration `0180_referral_tree_reward_payout_disabled.sql` reused the same vertical trigger names, so its first draft would collide during lexical full-history replay. Commit `4019313` now explicitly drops and recreates those existing trigger names, preserving the fail-closed policy while making the migration replay-safe. This was a migration-collision correction, not the discovery or implementation of a previously absent payout control.
 
 Regression coverage:
 - The vertical settlement SQLite fixture attempts each of `eligible`, `payable`, and `paid`; all transitions must abort and the reward remains `held`.
 - Static migration coverage asserts both insert and update guards and all three blocked states.
 
-Commits: `b1c1e26` migration — CircleCI passed; `a41c1b8` runtime test — CircleCI passed; `4595c57` static guard test — CircleCI pending at this update.
+Commits: `b1c1e26` first draft — CircleCI reported success but did not catch the duplicate-name risk; `4019313` replay-safe correction; `a41c1b8` and `a2308df` runtime tests — CircleCI passed. Full-history schema replay regression `1327225` is pending.
 
 This closes the schema-level status transition gap; it does not establish a payout ledger, payout writer, or prove that any external payout path exists. Those remain unverified and payout remains disabled.
 
 The vertical payout guard runtime fixture was expanded to test INSERT as well as UPDATE for each of the three blocked states (`eligible`, `payable`, and `paid`). The expanded test commit `a2308df` is pending CircleCI at this update.
+
+
+### Correction to payout-gate gap assessment — 2026-11-12
+
+Migration 0066 already contained the vertical insert/update payout gates. The earlier statement that the vertical reward family lacked an equivalent gate was incorrect because the initial review did not inspect the full earlier migration history. Migration 0180 is now documented as a replay-safe replacement of the existing trigger definitions, not a new policy capability. The new schema regression applies the entire sorted migration history and asserts exactly one final trigger for each vertical payout gate.
