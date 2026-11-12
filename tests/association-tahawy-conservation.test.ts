@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { isWithinAssociationTahawyPool } from "../src/lib/commerce/association-tahawy-conservation";
 
@@ -30,8 +31,6 @@ describe("Association TAHAWY readback conservation", () => {
     expect(isWithinAssociationTahawyPool("01", '["1"]')).toBe(false);
   });
 });
-
-import { readFileSync } from "node:fs";
 
 const commerceSource = readFileSync(
   new URL("../src/lib/api/commerce.functions.ts", import.meta.url),
