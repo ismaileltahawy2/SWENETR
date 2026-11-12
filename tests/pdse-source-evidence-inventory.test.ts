@@ -238,6 +238,19 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("rejects scan roots that traverse symbolic-link directories", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    const target = join(temporaryRoot, "outside-target");
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, "escape.json"), '{"contract_id":"OUTSIDE-CONTRACT"}');
+    symlinkSync(target, join(temporaryRoot, "linked"), "dir");
+
+    expect(() => collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["linked"],
+    })).toThrow("Scan root traverses a symbolic link");
+  });
+
   test("rejects scan roots that escape the repository", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     expect(() => collectSourceEvidence({
