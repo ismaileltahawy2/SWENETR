@@ -63,3 +63,16 @@
 ## Current safety posture
 
 Migration 0179 is a fail-closed barrier, not a completed reversal feature. Reward records remain in their existing state; the compensation writer is absent; payout state is not proven. No historical financial records, live balances, production database, or external payment provider were modified or queried by this design work.
+
+
+## Additional payout-state asymmetry closed — 2026-11-12
+
+Source review of `migrations/0150_transaction_referral_target_and_route_roles.sql` found explicit insert/update guards blocking `eligible`, `payable`, and `paid` for horizontal transaction rewards. The original vertical tree reward table in migration 0064 allowed those statuses but had no equivalent payout guard in the reviewed migration history. Migration `0180_referral_tree_reward_payout_disabled.sql` now blocks those three payout states on both INSERT and UPDATE for `referral_tree_rewards`, matching the existing fail-closed horizontal posture.
+
+Regression coverage:
+- The vertical settlement SQLite fixture attempts each of `eligible`, `payable`, and `paid`; all transitions must abort and the reward remains `held`.
+- Static migration coverage asserts both insert and update guards and all three blocked states.
+
+Commits: `b1c1e26` migration — CircleCI passed; `a41c1b8` runtime test — CircleCI passed; `4595c57` static guard test — CircleCI pending at this update.
+
+This closes the schema-level status transition gap; it does not establish a payout ledger, payout writer, or prove that any external payout path exists. Those remain unverified and payout remains disabled.
