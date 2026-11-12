@@ -1183,3 +1183,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 The CLI integration test continues to verify complete evidence-record shape and consistent module-reference totals. Exact count behavior is also covered by the focused synthetic fixture (identifier and consumer-marker totals, including zero-sighting consumer summaries). A redundant second pass over the full repository output was removed to keep the integration test focused.
 
 **CircleCI:** the current test cleanup commit `99f85eee54083cf2cddcc4ef3778fd3e843c8b1f` passed `ci/circleci: verify`. The repository CLI alias coverage remains green at `064f412870382ccafd908070711f69b397cefc87`.
+
+
+### Alias and serialized-path safety regression — 2026-11-12
+
+- Added an alias-through-symlink fixture; TypeScript alias resolution refuses the target.
+- Tightened the JSON Schema so module target paths, identifier source paths, and module-chain entries cannot be absolute or contain parent-directory traversal segments.
+- CircleCI passed the alias-symlink test, path-schema constraints, and reference-shape assertions: `3be548571741fc82ee7195f429cf38485b2dcb0f`, `046683f04c7fae46abf2a8ad7d7536ceea905b6a`, and `dcee08c49f8c2a34c98382d9d8ed4fdc794944f3`.
