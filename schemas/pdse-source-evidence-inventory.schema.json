@@ -176,7 +176,8 @@
               "properties": {
                 "specifier": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "description": "Literal module specifier as written in source; nonliteral expressions are not emitted."
                 },
                 "line": {
                   "type": "integer",
@@ -202,7 +203,8 @@
                     "null"
                   ],
                   "minLength": 1,
-                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+",
+                  "description": "Repository-relative resolved target; null when the resolver does not establish a safe in-repository target."
                 },
                 "kind": {
                   "enum": [
@@ -214,7 +216,8 @@
                     "import_equals",
                     "require_call",
                     "dynamic_import"
-                  ]
+                  ],
+                  "description": "Syntax-level edge category: import, import_type, export, export_type, import_type_query, import_equals, require_call, or dynamic_import. dynamic_import is emitted only when the import() argument is a string literal."
                 }
               }
             }
