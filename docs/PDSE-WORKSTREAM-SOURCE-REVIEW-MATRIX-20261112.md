@@ -1,0 +1,37 @@
+# PDSE Workstream Source-Review Evidence Matrix — 2026-11-12
+
+**Status:** Partial source review; no consumer mapping approved  
+**Source checkpoint:** `d5f0237d9996e6d15240d239d1ec22737e02d536`  
+**Branch:** `docs/parallel-development-engine-20261110`  
+**Purpose:** Record concrete source evidence for P0A-4 without promoting registry review states or inventing required-contract assignments.
+
+## Review rules
+
+- A workstream source slice can be reviewed while its consumer-to-contract assignment remains unresolved.
+- Source presence, imports, routes, or tests are not by themselves proof that a named contract is a required prerequisite.
+- Proposed documents are not frozen contracts. A draft UI surface map is not an authorization.
+- The registry `schemas/pdse-contract-consumer-map.json` remains `inventory_pending`; all 15 entries remain `unreviewed` with empty `required_contracts`.
+- This matrix is evidence for owner review, not an automated policy input.
+
+## Partial source review
+
+| ID | Source evidence inspected | What the evidence establishes | What remains unresolved | Disposition |
+|---|---|---|---|---|
+| GOV | `docs/PDSE-AUTHENTICATED-APPROVAL-EVIDENCE-CONTRACT-20261110.md`; `scripts/pdse-impact-analyzer.mjs` | Approval evidence is explicitly proposed only; analyzer hard-codes `execution_authorized=false` and `write_operations=false`. | No implemented signed approval verifier or owner-approved execution authorization contract is evidenced here. | Source slice reviewed; no required-contract assignment |
+| SEC | `src/lib/api/commerce.functions.ts` lines 1028–1038, 1094–1097, 1154–1157; `src/lib/commerce/budget-surplus-access.ts`; `tests/pdse-ui-journey-navigation.test.ts` lines 77–85 | Admin and owner operations use server-side configured identity checks; Budget Surplus access helper fails closed when actor/configured owner IDs are absent or unequal; UI test asserts these server checks. | This is bounded evidence for inspected handlers, not a repository-wide authorization inventory or proof of all writer coverage. Approval-evidence proposal remains separate from request authentication and business authorization. | Partial source slice reviewed; broader SEC inventory remains open |
+| DSN | `src/styles.css` lines 323–355, 408–418, 487–490, 533, 561; `packages/quanta/src/css/theme/index.css`; `packages/quanta/src/css/tailwind/index.css`; `docs/PDSE-DESIGN-SYSTEM-AND-UI-SYNCHRONIZATION-AUDIT-20261110.md` | Shared styles contain responsive breakpoints, reduced-motion handling, focus-visible rules and explicit RTL/LTR typography. Quanta theme and Tailwind bridge are distinct layers; the design audit documents separate Quanta and SWENETR token vocabularies. | Active runtime dependency/use of every Quanta token/component and exact precedence must be established from build configuration and compiled output before assigning a binding. Shared CSS remains a serialized integration surface. | Partial source slice reviewed; no required-contract assignment |
+| UX | `schemas/pdse-ui-surface-contract.json` v1.5.0; `docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md`; `tests/pdse-ui-journey-navigation.test.ts` lines 14–50 | Nine journey IDs have source references and review checks; contract maps UX journeys to storefront, merchant, owner and public-information sources. The architecture-to-UI synchronization document specifies impact-resolution and review principles. | UI surface contract status is `draft`; no owner approval/freeze is evidenced. The mapping has known gaps for some domains and cannot authorize UI changes. | Partial source slice reviewed; mapping remains non-authoritative |
+| UI | `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src/routes/developer.tsx`, `src/routes/login.tsx`; `src/components/public-page.tsx`; `tests/pdse-ui-journey-navigation.test.ts`; `schemas/pdse-ui-surface-contract.json` | The named route components exist; the navigation test checks nine journey mappings, role entry points, server-side merchant ownership and owner-only ledger access. The current surface contract identifies monetary screens and role scopes. | Existing monetary formatting/projection gaps are separately recorded in `PDSE-CURRENT-HEAD-MONETARY-READ-MODEL-UI-GAP-AUDIT-20261112.md`. The surface contract is draft and must not be treated as frozen UI/API semantics. | Partial source slice reviewed; no required-contract assignment |
+
+## Evidence limitations and follow-up
+
+1. The exact source hashes and line anchors above are tied to the source checkpoint; re-fetch before using them after any source change.
+2. `PDSE-UI-SURFACE-CONTRACT@1.5.0` is the current checked-in value at this checkpoint and remains `draft`. Older documents referring to earlier versions are historical evidence, not the current version.
+3. The UI journey test is a source assertion test. It is not a browser-level accessibility, responsive, visual-regression, or end-to-end authorization test.
+4. The existence of a draft architecture-to-UI synchronization contract does not establish an approved runtime synchronizer.
+5. GOV/SEC/DSN/UX/UI are not promoted in the consumer registry by this matrix. Owner review and explicit consumer-to-contract decisions are still required.
+6. The remaining IDs ARC, FIN, DB, BE, API, EXT, QA, DOC, REL and INT remain outside this partial review and must be reviewed against their own exact source, writers/readers, tests and governance evidence.
+
+## Verification boundary
+
+Documentation-only. No consumer-map/schema/resolver/analyzer changes; no source/runtime/UI/CSS/migration changes; no tests run as part of this matrix; no authorization, execution, merge or deployment is granted.
