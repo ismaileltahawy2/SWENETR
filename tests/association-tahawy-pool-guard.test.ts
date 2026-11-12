@@ -842,3 +842,74 @@ describe("Association minor-unit shared-pool conservation", () => {
       .toEqual({ amount_minor: 6 });
   });
 });
+
+
+describe("Association reserve reverse-direction pool guards", () => {
+  beforeEach(() => resetDatabase("1000", true));
+
+  test("rejects a reserve insert that would overrun already recorded rewards", () => {
+    db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-existing-minor-reward', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        6, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO commission_reserves (
+        id, allocation_id, bucket_key, amount_minor, reason, status
+      ) VALUES (
+        'association-over-cap-reserve', 'association-allocation',
+        'association', 5, 'held_for_review', 'reserved'
+      )
+    `).run()).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='association-over-cap-reserve'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='association-existing-minor-reward'").get())
+      .toEqual({ amount_minor: 6 });
+  });
+
+  test("rejects a reserve update that would overrun existing rewards and surplus", () => {
+    db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'association-existing-minor-reward', 'association-allocation',
+        'association-order', 'association-merchant', 'association-product',
+        6, 'EGP', 'held', 'verified-product-and-membership'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves (
+        id, allocation_id, bucket_key, amount_minor, reason, status
+      ) VALUES (
+        'association-existing-reserve', 'association-allocation',
+        'association', 3, 'held_for_review', 'reserved'
+      )
+    `).run();
+    db.query(`
+      INSERT INTO budget_surplus_entries (
+        id, allocation_id, bucket_key, amount_minor, currency, reason
+      ) VALUES (
+        'association-existing-surplus', 'association-allocation',
+        'association', 1, 'EGP', 'no_eligible_merchants'
+      )
+    `).run();
+
+    expect(() => db.query(`
+      UPDATE commission_reserves SET amount_minor = 5
+      WHERE id = 'association-existing-reserve'
+    `).run()).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='association-existing-reserve'").get())
+      .toEqual({ amount_minor: 3 });
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='association-existing-surplus'").get())
+      .toEqual({ amount_minor: 1 });
+  });
+});
