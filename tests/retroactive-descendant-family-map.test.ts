@@ -353,6 +353,8 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(entitlementCommitGuard).toContain("sourceRestockEpoch");
   expect(entitlementCommitGuard).toContain("fulfillmentEvidenceId");
   expect(entitlementCommitGuard).toContain("legacyRouteId");
+  expect(entitlementCommitGuard).toContain("$.orderId");
+  expect(entitlementCommitGuard).toContain("$.allocationId");
   expect(entitlementCommitGuard).toContain("stockout_route_legacy_hop_links");
 });
 
