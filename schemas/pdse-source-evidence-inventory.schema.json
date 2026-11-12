@@ -163,7 +163,8 @@
                 "specifier",
                 "line",
                 "column",
-                "resolution"
+                "resolution",
+                "target_path"
               ],
               "properties": {
                 "specifier": {
@@ -179,7 +180,17 @@
                   "minimum": 1
                 },
                 "resolution": {
-                  "const": "relative_specifier_unresolved"
+                  "enum": [
+                    "resolved",
+                    "relative_specifier_unresolved"
+                  ]
+                },
+                "target_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "minLength": 1
                 }
               }
             }
