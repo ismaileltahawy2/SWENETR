@@ -1119,3 +1119,8 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Restricted module-reference extraction to line-oriented static imports, type-only imports, and re-exports.
 - Dynamic `import()` and computed/runtime imports are explicitly excluded; regression coverage confirms they do not enter the static evidence list.
 - This reduces false confidence from partial dynamic-import parsing; full AST/module-resolution coverage remains unimplemented.
+
+### Reachability traversal boundedness — 2026-11-12
+
+- De-duplicated module targets at enqueue time to bound queue growth across repeated edges and cyclic imports.
+- Added a cyclic-import regression fixture while retaining deterministic shortest discovered module-chain evidence.
