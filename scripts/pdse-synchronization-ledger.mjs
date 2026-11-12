@@ -26,9 +26,14 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
   if (!Array.isArray(ledger.events)) return ["ledger events must be an array"];
   let previousHash = "0".repeat(64);
   for (const [index, event] of ledger.events.entries()) {
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      errors.push(`event ${index + 1} must be an object`);
+      continue;
+    }
     if (event.sequence !== index + 1) errors.push(`event ${index + 1} has an invalid sequence`);
     if (event.previous_hash !== previousHash) errors.push(`event ${index + 1} has a broken previous-hash link`);
-    const { event_hash: ignoredHash, ...entry } = event;
+    const entry = { ...event };
+    delete entry.event_hash;
     const expectedHash = sha256(canonicalJson(entry));
     if (event.event_hash !== expectedHash) errors.push(`event ${index + 1} hash does not match its payload`);
     previousHash = event.event_hash;
@@ -62,6 +67,14 @@ export function verifyPdseSynchronizationLedger(ledger, plan = null) {
       if (!Array.isArray(item.unresolved_dependencies)) {
         errors.push(`package ${item.package_id} has no dependency synchronization state`);
       }
+    }
+    try {
+      const replayed = buildPdseSynchronizationLedger(plan, ledger.events.map((event) => event.payload));
+      if (canonicalJson(replayed.packages) !== canonicalJson(ledger.packages)) {
+        errors.push("ledger package snapshot does not match replayed acceptance events");
+      }
+    } catch (error) {
+      errors.push(`ledger events cannot be replayed against source plan: ${error.message}`);
     }
   }
   return errors;
