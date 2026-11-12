@@ -1,5 +1,7 @@
 # Monetary Read-Model Contract Draft — 2026-11-12
 
+**Contract ID:** `PDSE-MONETARY-READ-MODEL` (proposed stable identity; no consumer-registry binding has been adopted)  
+**Semantic baseline version:** `1.0.0` (owner-approved baseline; detailed implementation contract remains pending)  
 **Status:** Owner-approved architecture/semantic contract baseline (2026-11-12); runtime DTO/API/UI implementation is not authorized or implemented.
 **Branch:** `docs/parallel-development-engine-20261110`
 **Source head reviewed:** `c798b5798aa318f3ba78728c20e3f1f0c141b1e4`
