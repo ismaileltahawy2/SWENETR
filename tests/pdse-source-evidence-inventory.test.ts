@@ -646,12 +646,26 @@ describe("PDSE read-only source evidence inventory", () => {
 
     const result = collectSourceEvidence({
       repositoryRoot: temporaryRoot,
-      roots: ["schemas", "schemas/nested", "schemas"],
+      roots: ["./schemas", "schemas/nested", "schemas"],
     });
 
-    expect(result.scanned_roots).toEqual(["schemas", "schemas/nested"]);
+    expect(result.scanned_roots).toEqual(["schemas"]);
     expect(result.files.map((file) => file.path)).toEqual(["schemas/nested/contract.json"]);
     expect(result.identifiers_found).toBe(1);
+  });
+
+  test("does not allow explicit roots to bypass excluded directory rules", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    mkdirSync(join(temporaryRoot, "node_modules", "sample"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "node_modules", "sample", "index.ts"), 'export const contract_id = "EXCLUDED-CONTRACT";');
+
+    const result = collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["node_modules/sample"],
+    });
+
+    expect(result.scanned_roots).toEqual([]);
+    expect(result.files).toEqual([]);
   });
 
   test("returns deterministic evidence ordering", () => {
