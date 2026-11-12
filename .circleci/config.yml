@@ -40,6 +40,12 @@ jobs:
           name: Local D1 migration smoke test (local emulator only)
           command: bun run test:d1:local
       - run:
+          name: Generate read-only PDSE source-evidence inventory
+          command: bun run pdse:inventory > pdse-source-evidence-inventory.json
+      - store_artifacts:
+          path: pdse-source-evidence-inventory.json
+          destination: pdse/pdse-source-evidence-inventory.json
+      - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
