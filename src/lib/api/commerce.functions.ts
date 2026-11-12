@@ -326,6 +326,334 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
+  const prior = await import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { bindings } from "../bindings.server";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
+import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
+import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
+import { assessOrderPlacementReplay } from "../commerce/order-placement-idempotency";
+import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
+import { majorToMinorUnits } from "../commerce/major-to-minor-units";
+import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
+import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
+import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
+import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
+import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
+
+type UserRole = "customer" | "merchant" | "supplier";
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type StockoutReferralReadback = {
+  id: string;
+  original_product_id: string;
+  original_merchant_id: string;
+  receiving_product_id: string;
+  attempt_no: number;
+  route_status: string;
+  chain_id: string | null;
+  chain_sequence_no: number | null;
+  notification_count: number;
+  origin_listing_hidden: number | null;
+};
+const COOKIE = "swenetr_session";
+const uuid = () => crypto.randomUUID();
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+function randomSalt() { const salt = new Uint8Array(16); crypto.getRandomValues(salt); return base64(salt); }
+async function digestKey(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return base64(new Uint8Array(digest));
+}
+function requestIp(): string | null {
+  // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
+  const ip = getRequestHeader("cf-connecting-ip");
+  return ip && ip.trim() ? ip : null;
+}
+async function incrementRateLimit(db: Pick<ReturnType<typeof requireDb>, "prepare">, key: string) {
+  // Keep the auxiliary table bounded; stale counters have no security value.
+  await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
+  await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
+  const row = await db.prepare("SELECT attempt_count FROM rate_limits WHERE rate_key=?").bind(key).first<{attempt_count:number}>();
+  return row?.attempt_count ?? 1;
+}
+async function passwordHash(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
+  return base64(new Uint8Array(bits));
+}
+function cookieValue() {
+  const cookie = getRequestHeader("cookie") ?? "";
+  const part = cookie.split(";").map((v) => v.trim()).find((v) => v.startsWith(`${COOKIE}=`));
+  if (!part) return null;
+  try { return decodeURIComponent(part.slice(COOKIE.length + 1)); } catch { return null; }
+}
+function setSessionCookie(value: string, maxAge: number) {
+  setResponseHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
+}
+function requireDb() {
+  const { DB } = bindings();
+  if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
+  return DB;
+}
+async function currentUser(db: Pick<ReturnType<typeof requireDb>, "prepare"> = requireDb()): Promise<PublicUser | null> {
+  const token = cookieValue();
+  if (!token) return null;
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  return row ?? null;
+}
+const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
+export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const db = requireDb();
+  const ipKey = await digestKey("register:" + ip);
+  if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const email = data.email.toLowerCase();
+  const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
+  if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  const suppliedReferralCode = data.referralCode.trim();
+  let referrerUserId: string | null = null;
+  if (suppliedReferralCode) {
+    const referrer = await db.prepare("SELECT user_id FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active' LIMIT 1")
+      .bind(suppliedReferralCode).first<{user_id:string}>();
+    if (!referrer) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
+    referrerUserId = referrer.user_id;
+  }
+  const salt = randomSalt();
+  const hash = await passwordHash(data.password, salt);
+  const id = uuid();
+  const token = uuid();
+  // Keep account creation, its initial session, and verified registration-code ancestry atomic.
+  const statements = [
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+  ];
+  if (referrerUserId) {
+    const edgeId = uuid();
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at) SELECT ?,user_id,?,referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now') FROM user_referral_codes WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?")
+      .bind(edgeId,id,token,referrerUserId,suppliedReferralCode,id));
+    // If the code was disabled or the edge could not be recorded during the batch,
+    // force a NOT NULL failure so account, session and ancestry all roll back together.
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard' WHERE NOT EXISTS (SELECT 1 FROM referral_tree_edges WHERE child_user_id=?)")
+      .bind(uuid(),id,id));
+  }
+  await db.batch(statements);
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+});
+export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const db = requireDb();
+  // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
+  // key lets an attacker bypass throttling by cycling through many email addresses.
+  const ipRateKey = await digestKey("login-ip:" + ip);
+  const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
+  const [ipAttempts, accountAttempts] = await Promise.all([
+    incrementRateLimit(db, ipRateKey),
+    incrementRateLimit(db, accountRateKey),
+  ]);
+  if (ipAttempts > 30 || accountAttempts > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
+  // Perform the same expensive password derivation for unknown emails to reduce
+  // account-enumeration timing differences. This salt is only a dummy, never stored.
+  const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
+  const candidateHash = await passwordHash(data.password, saltForCheck);
+  if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
+  // Clear only this account's limiter. Keep the IP-wide counter so a successful
+  // login cannot reset the shared budget and enable repeated attempts against other accounts.
+  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
+  const token = uuid();
+  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
+});
+export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
+  const token = cookieValue();
+  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+  setSessionCookie("", 0);
+  return { ok: true };
+});
+export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  return { products: products.results ?? [] };
+});
+
+export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb();
+  const rows = await db.prepare(
+    `SELECT r.id AS route_id,
+            r.receiving_product_id,
+            origin.title AS original_product_title,
+            original_owner.full_name AS original_merchant_name,
+            r.attempt_no
+     FROM stockout_referral_routes r
+     JOIN products receiving
+       ON receiving.id=r.receiving_product_id
+      AND receiving.owner_id=r.receiving_merchant_id
+      AND receiving.status='active'
+      AND receiving.deleted_at IS NULL
+      AND receiving.stock>0
+     JOIN products origin ON origin.id=r.original_product_id
+     JOIN users original_owner
+       ON original_owner.id=r.original_merchant_id
+      AND original_owner.role='merchant'
+     JOIN canonical_product_identities c
+       ON c.id=r.canonical_product_id
+      AND c.verification_status='verified'
+     WHERE r.route_status IN ('restock_notified','listing_hidden')
+       AND (
+         r.route_status='listing_hidden'
+         OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
+         OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.route_status='listing_hidden'
+         )
+       )
+     ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
+     LIMIT 300`,
+  ).all<{
+    route_id: string;
+    receiving_product_id: string;
+    original_product_title: string;
+    original_merchant_name: string;
+    attempt_no: number;
+  }>();
+  return { routes: rows.results ?? [] };
+});
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
+  const db = requireDb();
+  const id = uuid();
+  let canonicalProductId: string | null = null;
+  if (data.brand && data.model) {
+    const canonicalKey = createCanonicalProductKey(data);
+    await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey).run();
+    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
+    canonicalProductId = identity?.id ?? null;
+  }
+  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId).run();
+  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+});
+/**
+ * Explicit merchant replenishment is the only application path that starts a
+ * restock epoch. Order cancellation restores reserved stock through its own
+ * audited order transition and never writes this ledger.
+ */
+export const replenishMerchantProductStock = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    quantity: z.number().int().min(1).max(1000000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة مخزون." };
+    }
+    const existing = await db.prepare(
+      `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+       FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+    ).bind(data.idempotencyKey).first<{
+      id: string; product_id: string; merchant_id: string;
+      quantity_added: number; event_kind: string; restock_epoch: number;
+    }>();
+
+    if (existing) {
+      if (existing.product_id !== data.productId
+        || existing.merchant_id !== actor.id
+        || existing.quantity_added !== data.quantity) {
+        return { ok: false as const, message: "مفتاح العملية مستخدم لبيانات مختلفة؛ لم يتم تعديل المخزون." };
+      }
+      return {
+        ok: true as const,
+        repeated: true,
+        eventId: existing.id,
+        restockEpoch: existing.restock_epoch,
+        restockEpochStarted: existing.event_kind === "restock_epoch_started",
+      };
+    }
+
+    const eventId = uuid();
+    try {
+      const result = await db.prepare(INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL)
+        .bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
+          data.productId,actor.id,data.quantity).run();
+
+      if (!result.meta.changes) {
+        return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
+      }
+    } catch {
+      const committed = await db.prepare(
+        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+      ).bind(data.idempotencyKey).first<{
+        id: string; product_id: string; merchant_id: string;
+        quantity_added: number; event_kind: string; restock_epoch: number;
+      }>();
+      if (committed && committed.product_id === data.productId
+        && committed.merchant_id === actor.id
+        && committed.quantity_added === data.quantity) {
+        return {
+          ok: true as const,
+          repeated: true,
+          eventId: committed.id,
+          restockEpoch: committed.restock_epoch,
+          restockEpochStarted: committed.event_kind === "restock_epoch_started",
+        };
+      }
+      return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
+    }
+
+    const saved = await db.prepare(
+      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+    ).bind(eventId,data.productId,actor.id).first<{
+      id: string; restock_epoch: number; event_kind: string;
+    }>();
+    if (!saved) {
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+    }
+    return {
+      ok: true as const,
+      repeated: false,
+      eventId: saved.id,
+      restockEpoch: saved.restock_epoch,
+      restockEpochStarted: saved.event_kind === "restock_epoch_started",
+    };
+  });
+
+export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+  const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
+  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
+  return { ok: true as const };
+});
+export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
+  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
+  return { merchants: rows.results ?? [] };
+});
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const customerUserId = actor?.role === "customer" ? actor.id : null;
+  // A retry reuses the client-generated key. Resolve an already committed order
+  // before rate limiting or touching inventory so a lost response cannot
+  // reserve stock twice.
   const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(
   SELECT 1
   FROM stockout_route_order_snapshots s
@@ -358,7 +686,838 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     AND (SELECT MAX(sequence_no) FROM stockout_route_order_snapshot_hops sh
          WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
            AND sh.chain_id=s.chain_id)=s.hop_count
-) AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_created_event:number}>();
+) AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_created_event:number}>();
+  if (prior) {
+    const replay = assessOrderPlacementReplay(prior, {
+      productId: data.productId,
+      customerName: data.customerName,
+      phone: data.phone,
+      address: data.address,
+      quantity: data.quantity,
+      referralCode: data.referralCode || null,
+      customerUserId,
+      stockoutRouteId: data.stockoutRouteId ?? null,
+    });
+    if (!replay.matchesRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
+    if (!replay.complete) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+  }
+  // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
+  // New order attempts still fail closed when the request IP cannot be established.
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const rateKey = await digestKey("order:" + ip);
+  if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
+  // Seed/demo products have no merchant owner; never create an orphan order for them.
+  if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
+    return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
+  }
+  let routeIntent: {
+    id: string; original_product_id: string; original_merchant_id: string;
+    receiving_product_id: string; receiving_merchant_id: string;
+    canonical_product_id: string; manufacturing_year: string; route_status: string;
+    chain_id: string; hop_id: string; sequence_no: number;
+    root_product_id: string; root_merchant_id: string;
+  } | null = null;
+  if (data.stockoutRouteId) {
+    routeIntent = await db.prepare(
+      `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
+              r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,
+              h.chain_id,h.id AS hop_id,h.sequence_no,ch.root_product_id,ch.root_merchant_id
+       FROM stockout_referral_routes r
+       JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+       JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
+       JOIN stockout_route_chains ch ON ch.id=h.chain_id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(data.stockoutRouteId).first<{
+      id:string;original_product_id:string;original_merchant_id:string;
+      receiving_product_id:string;receiving_merchant_id:string;
+      canonical_product_id:string;manufacturing_year:string;route_status:string;
+      chain_id:string;hop_id:string;sequence_no:number;
+      root_product_id:string;root_merchant_id:string;
+    }>();
+    if (!routeIntent || !["restock_notified","listing_hidden"].includes(routeIntent.route_status)
+      || routeIntent.receiving_product_id !== product.id
+      || routeIntent.receiving_merchant_id !== product.owner_id
+      || !product.canonical_product_id
+      || routeIntent.canonical_product_id !== product.canonical_product_id) {
+      return { ok: false as const, message: "مسار الإحالة غير صالح لهذا المنتج أو لم يكتمل إشعار أطرافه؛ لم يتم حجز المخزون." };
+    }
+    const verifiedIdentity = await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(routeIntent.canonical_product_id).first<{verification_status:string}>();
+    if (verifiedIdentity?.verification_status !== "verified") {
+      return { ok: false as const, message: "هوية المنتج المرتبط بالمسار تحتاج إلى تحقق؛ لم يتم حجز المخزون." };
+    }
+  }
+  if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
+    return { ok: false as const, message: "تعذر التحقق من سعر المنتج بشكل آمن. تواصل مع التاجر." };
+  }
+  if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
+    return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
+  }
+  let orderPrice: ReturnType<typeof calculateMerchantListedOrderPrice>;
+  try {
+    orderPrice = calculateMerchantListedOrderPrice(product.price_minor, data.quantity);
+  } catch {
+    return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
+  }
+  const unitPayableMinor = orderPrice.payableUnitMinor;
+  const total = orderPrice.payableTotalMinor;
+  const commissionBasis = orderPrice.commissionBasisMinor;
+  if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis < 1 || commissionBasis > total) {
+    return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
+  }
+  const orderId = uuid();
+  const creationEventId = uuid();
+  const routeSnapshotId = routeIntent ? uuid() : null;
+  try {
+    await db.batch([
+    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
+    ...(routeIntent && routeSnapshotId ? [
+      db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id),
+      db.prepare(`INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,root_merchant_id,
+         canonical_product_id,manufacturing_year,idempotency_key)
+       SELECT ?,o.id,?,?,?,?,?,?,?,?
+       FROM orders o
+       WHERE o.id=? AND o.status='pending' AND o.product_id=?
+         AND o.merchant_id=? AND o.canonical_product_id=?`).bind(
+        routeSnapshotId,routeIntent.chain_id,routeIntent.hop_id,routeIntent.sequence_no,
+        routeIntent.root_product_id,routeIntent.root_merchant_id,routeIntent.canonical_product_id,
+        routeIntent.manufacturing_year,"order-route-snapshot:"+data.idempotencyKey,
+        orderId,product.id,product.owner_id,product.canonical_product_id),
+      db.prepare(`INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+       SELECT ?,h.sequence_no,?,h.chain_id,h.id
+       FROM stockout_route_hops h
+       WHERE h.chain_id=? AND h.sequence_no<=?
+       ORDER BY h.sequence_no`).bind(
+        orderId,routeSnapshotId,routeIntent.chain_id,routeIntent.sequence_no),
+    ] : []),
+    // Conditional INSERT ... SELECT statements can affect zero rows without failing a D1 batch.
+    // This NOT NULL sentinel forces the entire stock/order/event batch to roll back unless all three exist.
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))").bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null),
+    db.prepare(`INSERT INTO order_events (id,order_id,event_type,note)
+      SELECT ?,NULL,'route_snapshot_guard',''
+      WHERE ? IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM stockout_route_order_snapshots s
+        WHERE s.id=? AND s.order_id=?
+          AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops h
+               WHERE h.snapshot_id=s.id AND h.order_id=s.order_id
+                 AND h.chain_id=s.chain_id)=s.hop_count
+      )`).bind(uuid(),routeSnapshotId,routeSnapshotId,orderId)
+    ]);
+  } catch {
+    // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
+  }
+  // Do not infer success from an order row alone after a batch error. Confirm this
+  // request's exact creation event and merchant-owned order before reporting success.
+  let created: { id: string } | null;
+  try {
+    created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
+  } catch {
+    // If reconciliation itself is unavailable, the commit outcome is unknown.
+    // Do not encourage an immediate retry that could create a duplicate order.
+    return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
+  }
+  if (created) {
+    return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+  }
+  // A concurrent retry may have won the unique-key race while this batch rolled
+  // back. Reconcile by the stable client key and verify the full request payload.
+  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_complete_route_snapshot: number; has_created_event: number } | null;
+  try {
+    concurrent = await import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { bindings } from "../bindings.server";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
+import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
+import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
+import { assessOrderPlacementReplay } from "../commerce/order-placement-idempotency";
+import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
+import { majorToMinorUnits } from "../commerce/major-to-minor-units";
+import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
+import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
+import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
+import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
+import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
+
+type UserRole = "customer" | "merchant" | "supplier";
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type StockoutReferralReadback = {
+  id: string;
+  original_product_id: string;
+  original_merchant_id: string;
+  receiving_product_id: string;
+  attempt_no: number;
+  route_status: string;
+  chain_id: string | null;
+  chain_sequence_no: number | null;
+  notification_count: number;
+  origin_listing_hidden: number | null;
+};
+const COOKIE = "swenetr_session";
+const uuid = () => crypto.randomUUID();
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+function randomSalt() { const salt = new Uint8Array(16); crypto.getRandomValues(salt); return base64(salt); }
+async function digestKey(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return base64(new Uint8Array(digest));
+}
+function requestIp(): string | null {
+  // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
+  const ip = getRequestHeader("cf-connecting-ip");
+  return ip && ip.trim() ? ip : null;
+}
+async function incrementRateLimit(db: Pick<ReturnType<typeof requireDb>, "prepare">, key: string) {
+  // Keep the auxiliary table bounded; stale counters have no security value.
+  await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
+  await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
+  const row = await db.prepare("SELECT attempt_count FROM rate_limits WHERE rate_key=?").bind(key).first<{attempt_count:number}>();
+  return row?.attempt_count ?? 1;
+}
+async function passwordHash(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
+  return base64(new Uint8Array(bits));
+}
+function cookieValue() {
+  const cookie = getRequestHeader("cookie") ?? "";
+  const part = cookie.split(";").map((v) => v.trim()).find((v) => v.startsWith(`${COOKIE}=`));
+  if (!part) return null;
+  try { return decodeURIComponent(part.slice(COOKIE.length + 1)); } catch { return null; }
+}
+function setSessionCookie(value: string, maxAge: number) {
+  setResponseHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
+}
+function requireDb() {
+  const { DB } = bindings();
+  if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
+  return DB;
+}
+async function currentUser(db: Pick<ReturnType<typeof requireDb>, "prepare"> = requireDb()): Promise<PublicUser | null> {
+  const token = cookieValue();
+  if (!token) return null;
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  return row ?? null;
+}
+const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
+export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const db = requireDb();
+  const ipKey = await digestKey("register:" + ip);
+  if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const email = data.email.toLowerCase();
+  const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
+  if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  const suppliedReferralCode = data.referralCode.trim();
+  let referrerUserId: string | null = null;
+  if (suppliedReferralCode) {
+    const referrer = await db.prepare("SELECT user_id FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active' LIMIT 1")
+      .bind(suppliedReferralCode).first<{user_id:string}>();
+    if (!referrer) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
+    referrerUserId = referrer.user_id;
+  }
+  const salt = randomSalt();
+  const hash = await passwordHash(data.password, salt);
+  const id = uuid();
+  const token = uuid();
+  // Keep account creation, its initial session, and verified registration-code ancestry atomic.
+  const statements = [
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+  ];
+  if (referrerUserId) {
+    const edgeId = uuid();
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at) SELECT ?,user_id,?,referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now') FROM user_referral_codes WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?")
+      .bind(edgeId,id,token,referrerUserId,suppliedReferralCode,id));
+    // If the code was disabled or the edge could not be recorded during the batch,
+    // force a NOT NULL failure so account, session and ancestry all roll back together.
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard' WHERE NOT EXISTS (SELECT 1 FROM referral_tree_edges WHERE child_user_id=?)")
+      .bind(uuid(),id,id));
+  }
+  await db.batch(statements);
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+});
+export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const db = requireDb();
+  // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
+  // key lets an attacker bypass throttling by cycling through many email addresses.
+  const ipRateKey = await digestKey("login-ip:" + ip);
+  const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
+  const [ipAttempts, accountAttempts] = await Promise.all([
+    incrementRateLimit(db, ipRateKey),
+    incrementRateLimit(db, accountRateKey),
+  ]);
+  if (ipAttempts > 30 || accountAttempts > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
+  // Perform the same expensive password derivation for unknown emails to reduce
+  // account-enumeration timing differences. This salt is only a dummy, never stored.
+  const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
+  const candidateHash = await passwordHash(data.password, saltForCheck);
+  if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
+  // Clear only this account's limiter. Keep the IP-wide counter so a successful
+  // login cannot reset the shared budget and enable repeated attempts against other accounts.
+  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
+  const token = uuid();
+  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
+});
+export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
+  const token = cookieValue();
+  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+  setSessionCookie("", 0);
+  return { ok: true };
+});
+export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  return { products: products.results ?? [] };
+});
+
+export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb();
+  const rows = await db.prepare(
+    `SELECT r.id AS route_id,
+            r.receiving_product_id,
+            origin.title AS original_product_title,
+            original_owner.full_name AS original_merchant_name,
+            r.attempt_no
+     FROM stockout_referral_routes r
+     JOIN products receiving
+       ON receiving.id=r.receiving_product_id
+      AND receiving.owner_id=r.receiving_merchant_id
+      AND receiving.status='active'
+      AND receiving.deleted_at IS NULL
+      AND receiving.stock>0
+     JOIN products origin ON origin.id=r.original_product_id
+     JOIN users original_owner
+       ON original_owner.id=r.original_merchant_id
+      AND original_owner.role='merchant'
+     JOIN canonical_product_identities c
+       ON c.id=r.canonical_product_id
+      AND c.verification_status='verified'
+     WHERE r.route_status IN ('restock_notified','listing_hidden')
+       AND (
+         r.route_status='listing_hidden'
+         OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
+         OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.route_status='listing_hidden'
+         )
+       )
+     ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
+     LIMIT 300`,
+  ).all<{
+    route_id: string;
+    receiving_product_id: string;
+    original_product_title: string;
+    original_merchant_name: string;
+    attempt_no: number;
+  }>();
+  return { routes: rows.results ?? [] };
+});
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
+  const db = requireDb();
+  const id = uuid();
+  let canonicalProductId: string | null = null;
+  if (data.brand && data.model) {
+    const canonicalKey = createCanonicalProductKey(data);
+    await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey).run();
+    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
+    canonicalProductId = identity?.id ?? null;
+  }
+  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId).run();
+  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+});
+/**
+ * Explicit merchant replenishment is the only application path that starts a
+ * restock epoch. Order cancellation restores reserved stock through its own
+ * audited order transition and never writes this ledger.
+ */
+export const replenishMerchantProductStock = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    quantity: z.number().int().min(1).max(1000000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة مخزون." };
+    }
+    const existing = await db.prepare(
+      `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+       FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+    ).bind(data.idempotencyKey).first<{
+      id: string; product_id: string; merchant_id: string;
+      quantity_added: number; event_kind: string; restock_epoch: number;
+    }>();
+
+    if (existing) {
+      if (existing.product_id !== data.productId
+        || existing.merchant_id !== actor.id
+        || existing.quantity_added !== data.quantity) {
+        return { ok: false as const, message: "مفتاح العملية مستخدم لبيانات مختلفة؛ لم يتم تعديل المخزون." };
+      }
+      return {
+        ok: true as const,
+        repeated: true,
+        eventId: existing.id,
+        restockEpoch: existing.restock_epoch,
+        restockEpochStarted: existing.event_kind === "restock_epoch_started",
+      };
+    }
+
+    const eventId = uuid();
+    try {
+      const result = await db.prepare(INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL)
+        .bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
+          data.productId,actor.id,data.quantity).run();
+
+      if (!result.meta.changes) {
+        return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
+      }
+    } catch {
+      const committed = await db.prepare(
+        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+      ).bind(data.idempotencyKey).first<{
+        id: string; product_id: string; merchant_id: string;
+        quantity_added: number; event_kind: string; restock_epoch: number;
+      }>();
+      if (committed && committed.product_id === data.productId
+        && committed.merchant_id === actor.id
+        && committed.quantity_added === data.quantity) {
+        return {
+          ok: true as const,
+          repeated: true,
+          eventId: committed.id,
+          restockEpoch: committed.restock_epoch,
+          restockEpochStarted: committed.event_kind === "restock_epoch_started",
+        };
+      }
+      return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
+    }
+
+    const saved = await db.prepare(
+      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+    ).bind(eventId,data.productId,actor.id).first<{
+      id: string; restock_epoch: number; event_kind: string;
+    }>();
+    if (!saved) {
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+    }
+    return {
+      ok: true as const,
+      repeated: false,
+      eventId: saved.id,
+      restockEpoch: saved.restock_epoch,
+      restockEpochStarted: saved.event_kind === "restock_epoch_started",
+    };
+  });
+
+export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+  const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
+  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
+  return { ok: true as const };
+});
+export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
+  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
+  return { merchants: rows.results ?? [] };
+});
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const customerUserId = actor?.role === "customer" ? actor.id : null;
+  // A retry reuses the client-generated key. Resolve an already committed order
+  // before rate limiting or touching inventory so a lost response cannot
+  // reserve stock twice.
+  const prior = await import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { bindings } from "../bindings.server";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
+import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
+import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
+import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
+import { assessOrderPlacementReplay } from "../commerce/order-placement-idempotency";
+import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
+import { majorToMinorUnits } from "../commerce/major-to-minor-units";
+import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
+import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
+import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
+import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
+import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
+
+type UserRole = "customer" | "merchant" | "supplier";
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type StockoutReferralReadback = {
+  id: string;
+  original_product_id: string;
+  original_merchant_id: string;
+  receiving_product_id: string;
+  attempt_no: number;
+  route_status: string;
+  chain_id: string | null;
+  chain_sequence_no: number | null;
+  notification_count: number;
+  origin_listing_hidden: number | null;
+};
+const COOKIE = "swenetr_session";
+const uuid = () => crypto.randomUUID();
+const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+function randomSalt() { const salt = new Uint8Array(16); crypto.getRandomValues(salt); return base64(salt); }
+async function digestKey(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return base64(new Uint8Array(digest));
+}
+function requestIp(): string | null {
+  // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
+  const ip = getRequestHeader("cf-connecting-ip");
+  return ip && ip.trim() ? ip : null;
+}
+async function incrementRateLimit(db: Pick<ReturnType<typeof requireDb>, "prepare">, key: string) {
+  // Keep the auxiliary table bounded; stale counters have no security value.
+  await db.prepare("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
+  await db.prepare("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").bind(key).run();
+  const row = await db.prepare("SELECT attempt_count FROM rate_limits WHERE rate_key=?").bind(key).first<{attempt_count:number}>();
+  return row?.attempt_count ?? 1;
+}
+async function passwordHash(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: fromBase64(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
+  return base64(new Uint8Array(bits));
+}
+function cookieValue() {
+  const cookie = getRequestHeader("cookie") ?? "";
+  const part = cookie.split(";").map((v) => v.trim()).find((v) => v.startsWith(`${COOKIE}=`));
+  if (!part) return null;
+  try { return decodeURIComponent(part.slice(COOKIE.length + 1)); } catch { return null; }
+}
+function setSessionCookie(value: string, maxAge: number) {
+  setResponseHeader("Set-Cookie", `${COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
+}
+function requireDb() {
+  const { DB } = bindings();
+  if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
+  return DB;
+}
+async function currentUser(db: Pick<ReturnType<typeof requireDb>, "prepare"> = requireDb()): Promise<PublicUser | null> {
+  const token = cookieValue();
+  if (!token) return null;
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  return row ?? null;
+}
+const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
+export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const db = requireDb();
+  const ipKey = await digestKey("register:" + ip);
+  if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const email = data.email.toLowerCase();
+  const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
+  if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  const suppliedReferralCode = data.referralCode.trim();
+  let referrerUserId: string | null = null;
+  if (suppliedReferralCode) {
+    const referrer = await db.prepare("SELECT user_id FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active' LIMIT 1")
+      .bind(suppliedReferralCode).first<{user_id:string}>();
+    if (!referrer) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
+    referrerUserId = referrer.user_id;
+  }
+  const salt = randomSalt();
+  const hash = await passwordHash(data.password, salt);
+  const id = uuid();
+  const token = uuid();
+  // Keep account creation, its initial session, and verified registration-code ancestry atomic.
+  const statements = [
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+  ];
+  if (referrerUserId) {
+    const edgeId = uuid();
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at) SELECT ?,user_id,?,referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now') FROM user_referral_codes WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?")
+      .bind(edgeId,id,token,referrerUserId,suppliedReferralCode,id));
+    // If the code was disabled or the edge could not be recorded during the batch,
+    // force a NOT NULL failure so account, session and ancestry all roll back together.
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard' WHERE NOT EXISTS (SELECT 1 FROM referral_tree_edges WHERE child_user_id=?)")
+      .bind(uuid(),id,id));
+  }
+  await db.batch(statements);
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+});
+export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
+  const db = requireDb();
+  // Apply both an IP-wide limit and a per-IP/per-account limit. A per-account-only
+  // key lets an attacker bypass throttling by cycling through many email addresses.
+  const ipRateKey = await digestKey("login-ip:" + ip);
+  const accountRateKey = await digestKey("login-account:" + ip + ":" + data.email.toLowerCase());
+  const [ipAttempts, accountAttempts] = await Promise.all([
+    incrementRateLimit(db, ipRateKey),
+    incrementRateLimit(db, accountRateKey),
+  ]);
+  if (ipAttempts > 30 || accountAttempts > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
+  // Perform the same expensive password derivation for unknown emails to reduce
+  // account-enumeration timing differences. This salt is only a dummy, never stored.
+  const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
+  const candidateHash = await passwordHash(data.password, saltForCheck);
+  if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
+  // Clear only this account's limiter. Keep the IP-wide counter so a successful
+  // login cannot reset the shared budget and enable repeated attempts against other accounts.
+  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
+  const token = uuid();
+  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
+  setSessionCookie(token, 60 * 60 * 24 * 30);
+  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
+});
+export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
+  const token = cookieValue();
+  if (token) await requireDb().prepare("DELETE FROM sessions WHERE id=?").bind(token).run();
+  setSessionCookie("", 0);
+  return { ok: true };
+});
+export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  return { products: products.results ?? [] };
+});
+
+export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb();
+  const rows = await db.prepare(
+    `SELECT r.id AS route_id,
+            r.receiving_product_id,
+            origin.title AS original_product_title,
+            original_owner.full_name AS original_merchant_name,
+            r.attempt_no
+     FROM stockout_referral_routes r
+     JOIN products receiving
+       ON receiving.id=r.receiving_product_id
+      AND receiving.owner_id=r.receiving_merchant_id
+      AND receiving.status='active'
+      AND receiving.deleted_at IS NULL
+      AND receiving.stock>0
+     JOIN products origin ON origin.id=r.original_product_id
+     JOIN users original_owner
+       ON original_owner.id=r.original_merchant_id
+      AND original_owner.role='merchant'
+     JOIN canonical_product_identities c
+       ON c.id=r.canonical_product_id
+      AND c.verification_status='verified'
+     WHERE r.route_status IN ('restock_notified','listing_hidden')
+       AND (
+         r.route_status='listing_hidden'
+         OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
+         OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.route_status='listing_hidden'
+         )
+       )
+     ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
+     LIMIT 300`,
+  ).all<{
+    route_id: string;
+    receiving_product_id: string;
+    original_product_title: string;
+    original_merchant_name: string;
+    attempt_no: number;
+  }>();
+  return { routes: rows.results ?? [] };
+});
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
+  const db = requireDb();
+  const id = uuid();
+  let canonicalProductId: string | null = null;
+  if (data.brand && data.model) {
+    const canonicalKey = createCanonicalProductKey(data);
+    await db.prepare("INSERT INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) SELECT ?,?,?,?,?,?,?,?,?,?,?,'unverified' WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identities WHERE canonical_key=?) ON CONFLICT(canonical_key) DO NOTHING").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey,canonicalKey).run();
+    const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
+    canonicalProductId = identity?.id ?? null;
+  }
+  await db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,'EGP',?,'active',?)").bind(id,user.id,data.title,data.description,data.category,majorToMinorUnits(data.price, 2),data.stock,canonicalProductId).run();
+  return { ok: true as const, id, canonicalProductId, identityStatus: canonicalProductId ? "unverified" as const : "missing" as const };
+});
+/**
+ * Explicit merchant replenishment is the only application path that starts a
+ * restock epoch. Order cancellation restores reserved stock through its own
+ * audited order transition and never writes this ledger.
+ */
+export const replenishMerchantProductStock = createServerFn({ method: "POST" })
+  .validator(z.object({
+    productId: z.string().trim().min(1).max(120),
+    quantity: z.number().int().min(1).max(1000000),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة مخزون." };
+    }
+    const existing = await db.prepare(
+      `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+       FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+    ).bind(data.idempotencyKey).first<{
+      id: string; product_id: string; merchant_id: string;
+      quantity_added: number; event_kind: string; restock_epoch: number;
+    }>();
+
+    if (existing) {
+      if (existing.product_id !== data.productId
+        || existing.merchant_id !== actor.id
+        || existing.quantity_added !== data.quantity) {
+        return { ok: false as const, message: "مفتاح العملية مستخدم لبيانات مختلفة؛ لم يتم تعديل المخزون." };
+      }
+      return {
+        ok: true as const,
+        repeated: true,
+        eventId: existing.id,
+        restockEpoch: existing.restock_epoch,
+        restockEpochStarted: existing.event_kind === "restock_epoch_started",
+      };
+    }
+
+    const eventId = uuid();
+    try {
+      const result = await db.prepare(INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL)
+        .bind(eventId,actor.id,data.quantity,data.quantity,data.idempotencyKey,
+          data.productId,actor.id,data.quantity).run();
+
+      if (!result.meta.changes) {
+        return { ok: false as const, message: "لم تتم إضافة المخزون؛ تحقق من ملكية المنتج وحالته وحد المخزون المسموح." };
+      }
+    } catch {
+      const committed = await db.prepare(
+        `SELECT id,product_id,merchant_id,quantity_added,event_kind,restock_epoch
+         FROM product_inventory_restock_events WHERE idempotency_key=? LIMIT 1`,
+      ).bind(data.idempotencyKey).first<{
+        id: string; product_id: string; merchant_id: string;
+        quantity_added: number; event_kind: string; restock_epoch: number;
+      }>();
+      if (committed && committed.product_id === data.productId
+        && committed.merchant_id === actor.id
+        && committed.quantity_added === data.quantity) {
+        return {
+          ok: true as const,
+          repeated: true,
+          eventId: committed.id,
+          restockEpoch: committed.restock_epoch,
+          restockEpochStarted: committed.event_kind === "restock_epoch_started",
+        };
+      }
+      return { ok: false as const, message: "تعذر تسجيل إضافة المخزون بصورة مؤكدة؛ راجع سجل المنتج قبل إعادة المحاولة." };
+    }
+
+    const saved = await db.prepare(
+      `SELECT id,restock_epoch,event_kind FROM product_inventory_restock_events
+       WHERE id=? AND product_id=? AND merchant_id=? LIMIT 1`,
+    ).bind(eventId,data.productId,actor.id).first<{
+      id: string; restock_epoch: number; event_kind: string;
+    }>();
+    if (!saved) {
+      return { ok: false as const, message: "تعذر تأكيد حدث إضافة المخزون بعد التنفيذ." };
+    }
+    return {
+      ok: true as const,
+      repeated: false,
+      eventId: saved.id,
+      restockEpoch: saved.restock_epoch,
+      restockEpochStarted: saved.event_kind === "restock_epoch_started",
+    };
+  });
+
+export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
+  const result = await requireDb().prepare("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL").bind(data.productId, user.id).run();
+  if (!result.meta.changes) return { ok: false as const, message: "لم يتم حذف المنتج؛ ربما لا يتبع حسابك أو أنه محذوف بالفعل." };
+  return { ok: true as const };
+});
+export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
+  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
+  return { merchants: rows.results ?? [] };
+});
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const customerUserId = actor?.role === "customer" ? actor.id : null;
+  // A retry reuses the client-generated key. Resolve an already committed order
+  // before rate limiting or touching inventory so a lost response cannot
+  // reserve stock twice.
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(
+  SELECT 1
+  FROM stockout_route_order_snapshots s
+  JOIN stockout_route_chains ch ON ch.id=s.chain_id
+  JOIN stockout_route_hops terminal
+    ON terminal.id=s.terminal_hop_id
+   AND terminal.chain_id=s.chain_id
+   AND terminal.sequence_no=s.hop_count
+  JOIN stockout_route_order_snapshot_hops terminal_snapshot_hop
+    ON terminal_snapshot_hop.snapshot_id=s.id
+   AND terminal_snapshot_hop.order_id=s.order_id
+   AND terminal_snapshot_hop.chain_id=s.chain_id
+   AND terminal_snapshot_hop.sequence_no=s.hop_count
+   AND terminal_snapshot_hop.hop_id=s.terminal_hop_id
+  WHERE s.order_id=o.id
+    AND s.hop_count BETWEEN 1 AND 3
+    AND s.root_product_id=ch.root_product_id
+    AND s.root_merchant_id=ch.root_merchant_id
+    AND s.canonical_product_id=ch.canonical_product_id
+    AND s.manufacturing_year=ch.manufacturing_year
+    AND o.product_id=terminal.receiving_product_id
+    AND o.merchant_id=terminal.receiving_merchant_id
+    AND o.canonical_product_id=s.canonical_product_id
+    AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+         WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+           AND sh.chain_id=s.chain_id)=s.hop_count
+    AND (SELECT MIN(sequence_no) FROM stockout_route_order_snapshot_hops sh
+         WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+           AND sh.chain_id=s.chain_id)=1
+    AND (SELECT MAX(sequence_no) FROM stockout_route_order_snapshot_hops sh
+         WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+           AND sh.chain_id=s.chain_id)=s.hop_count
+) AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_created_event:number}>();
   if (prior) {
     const replay = assessOrderPlacementReplay(prior, {
       productId: data.productId,
@@ -533,7 +1692,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     AND (SELECT MAX(sequence_no) FROM stockout_route_order_snapshot_hops sh
          WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
            AND sh.chain_id=s.chain_id)=s.hop_count
-) AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_created_event:number}>();
+) AS has_complete_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?`).bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_complete_route_snapshot:number;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
