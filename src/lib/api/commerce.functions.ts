@@ -970,11 +970,15 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر مخوّل." };
   }
   // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
-  const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
-    .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;status:string}>();
+  const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,currency_minor_digits,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
+    .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;currency_minor_digits:number|null;status:string}>();
   const maxSqliteInteger = (1n << 63n) - 1n;
   if (!order || !/^(0|[1-9][0-9]*)$/.test(order.total_minor)) {
     return { ok: false as const, message: "الطلب غير موجود ضمن طلباتك المكتملة أو أن قيمته غير آمنة للتحويل." };
+  }
+  if (typeof order.currency_minor_digits !== "number" || !Number.isInteger(order.currency_minor_digits)
+    || order.currency_minor_digits < 0 || order.currency_minor_digits > 4) {
+    return { ok: false as const, message: "دقة عملة الطلب غير مثبتة في لقطة الطلب؛ تم رفض التحويل." };
   }
   const sourceAmountMinor = BigInt(order.total_minor);
   if (sourceAmountMinor > maxSqliteInteger) {
@@ -986,7 +990,7 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     return { ok: false as const, message: "لقطة سعر الصرف غير موجودة أو لا تطابق عملة الطلب الأصلية." };
   }
   try {
-    const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
+    const sourceMinorDigits = order.currency_minor_digits;
     const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
     const rateScaled = BigInt(snapshot.rate_scaled);
     const rateScale = BigInt(snapshot.rate_scale);
