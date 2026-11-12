@@ -168,11 +168,12 @@ test("both reward creation paths persist source-time currency precision", () => 
     commerceSource.indexOf("INSERT INTO association_reward_tahawy") + 1800,
   );
   expect(associationInsert).toContain("currency,source_minor_digits,rule_version");
-  expect(associationInsert).toContain("getCurrencyMinorDigits(order.currency)");
+  expect(associationInsert).toContain("order.currency_minor_digits");
 
   expect(referralSettlementWriterSource).toContain(
-    "source_minor_digits: getCurrencyMinorDigits(attribution.currency)",
+    "source_minor_digits: order.currency_minor_digits",
   );
+  expect(referralSettlementWriterSource).toContain("o.currency_minor_digits");
   expect(referralSettlementWriterSource).toContain(
     "amount_minor,currency,source_minor_digits,rule_version",
   );
