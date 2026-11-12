@@ -1878,3 +1878,8 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Target precision remains runtime `Intl`/ICU-derived and must match the requested target digits. Neither source nor target currency-definition release IDs are yet stored on `currency_conversions`; this remains a registry-provenance gap. Settlement conversions remain blocked.
 - Updated writer integration tests to use a migrated EGP order and reject changed source amount/currency/precision, unsupported reference types, and target precision mismatch.
 - CircleCI `verify` passed on code/test commit `35cda6b38c1e4feb447f000c18481ae00e8721a3`.
+
+### Worker/D1 order precision copy verification — 2026-11-12
+
+- Extended the local HTTP/RPC Worker suite to place a routed order through the actual `placeOrder` endpoint and query the persisted product/order pair. The test requires `products.currency_minor_digits=2` and `orders.currency_minor_digits=2` for the EGP fixture, proving the endpoint copies the product snapshot rather than relying only on the migration trigger.
+- CircleCI `verify` passed on `09163536c945524061898dc8bb3ff09caac01e39`; this includes the migration suite, order placement integration, local D1 migration smoke checks, TAHAWY lost-ack/reversal ordering scenarios, and conversion writer source-snapshot tests.
