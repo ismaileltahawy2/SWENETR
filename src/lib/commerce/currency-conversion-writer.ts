@@ -23,6 +23,13 @@ type StoredSnapshotRow = {
   rate_scaled: string;
   rate_scale: string;
 };
+
+type StoredSourceOrderRow = {
+  id: string;
+  currency: string;
+  total_minor: string;
+  currency_minor_digits: number | null;
+};
 type StoredConversionRow = {
   id: string;
   purpose: "reporting" | "comparison" | "settlement";
@@ -109,6 +116,27 @@ export async function persistCurrencyConversion(
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
 
+  if (requested.referenceType !== "order") {
+    throw new Error("Reporting/comparison conversion currently requires an order source snapshot");
+  }
+  const sourceOrder = await db.prepare(`
+    SELECT id,currency,CAST(total_minor AS TEXT) AS total_minor,currency_minor_digits
+    FROM orders
+    WHERE id=? AND status='fulfilled'
+    LIMIT 1
+  `).bind(requested.referenceId).first<StoredSourceOrderRow>();
+  if (!sourceOrder
+    || sourceOrder.currency !== requested.sourceCurrency
+    || !/^(0|[1-9][0-9]*)$/.test(sourceOrder.total_minor)
+    || BigInt(sourceOrder.total_minor) !== requested.sourceAmountMinor
+    || typeof sourceOrder.currency_minor_digits !== "number"
+    || !Number.isInteger(sourceOrder.currency_minor_digits)
+    || sourceOrder.currency_minor_digits < 0
+    || sourceOrder.currency_minor_digits > 4
+    || sourceOrder.currency_minor_digits !== requested.sourceMinorDigits) {
+    throw new Error("Conversion source amount, currency, or precision does not match its fulfilled order snapshot");
+  }
+
   const snapshotRow = await db.prepare(`
     SELECT id, source_currency, target_currency,
            CAST(rate_scaled AS TEXT) AS rate_scaled,
@@ -128,15 +156,17 @@ export async function persistCurrencyConversion(
     rateScale: BigInt(snapshotRow.rate_scale),
   };
 
-  // Never trust caller-supplied precision: resolve it from runtime currency
-  // metadata and fail closed if the currency or metadata is unavailable.
-  const sourceMinorDigits = getCurrencyMinorDigits(requested.sourceCurrency);
+  // Source precision is read from the immutable order snapshot. Only the
+  // target precision remains runtime-derived until the versioned registry lands.
+  const sourceMinorDigits = sourceOrder.currency_minor_digits;
   const targetMinorDigits = getCurrencyMinorDigits(requested.targetCurrency);
   if (
-    requested.sourceMinorDigits !== sourceMinorDigits ||
-    requested.targetMinorDigits !== targetMinorDigits
+    snapshot.sourceCurrency !== sourceOrder.currency
+    || snapshot.targetCurrency !== requested.targetCurrency
+    || requested.sourceMinorDigits !== sourceMinorDigits
+    || requested.targetMinorDigits !== targetMinorDigits
   ) {
-    throw new Error("Currency minor-unit precision does not match runtime currency metadata");
+    throw new Error("Currency precision or currency pair does not match the stored source/rate snapshots");
   }
 
   const existing = await readExisting(db, requested);
