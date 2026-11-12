@@ -320,6 +320,7 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   const entitlementMigration = readFileSync(join(import.meta.dir, "../migrations/0174_stockout_horizontal_entitlement_epoch_cap.sql"), "utf8");
   const exactSalesGuard = readFileSync(join(import.meta.dir, "../migrations/0176_horizontal_entitlement_exact_sales_guard.sql"), "utf8");
   const beneficiarySubsetGuard = readFileSync(join(import.meta.dir, "../migrations/0177_horizontal_beneficiary_source_subset_guard.sql"), "utf8");
+  const entitlementCommitGuard = readFileSync(join(import.meta.dir, "../migrations/0178_horizontal_entitlement_required_for_settlement_commit.sql"), "utf8");
   expect(restockMigration).toContain("CREATE TABLE IF NOT EXISTS product_inventory_restock_events");
   expect(entitlementMigration).toContain("CREATE TABLE IF NOT EXISTS stockout_horizontal_entitlements");
   expect(entitlementMigration).toContain(">= 3");
@@ -346,6 +347,11 @@ test("restock events and horizontal entitlements are separate allocation-lineage
   expect(exactSalesGuard).toContain("confirmed_fulfilled_sales<=");
   expect(exactSalesGuard).toContain("completed.status='fulfilled'");
   expect(beneficiarySubsetGuard).toContain("unique subset of verified source merchants");
+  expect(entitlementCommitGuard).toContain("BEFORE UPDATE OF status ON commission_referral_settlements");
+  expect(entitlementCommitGuard).toContain("stockout_horizontal_entitlements");
+  expect(entitlementCommitGuard).toContain("horizontalEntitlementRequired");
+  expect(entitlementCommitGuard).toContain("sourceRestockEpoch");
+  expect(entitlementCommitGuard).toContain("fulfillmentEvidenceId");
 });
 
 test("horizontal referral route participants retain allocation and exact hop-role identity", () => {
