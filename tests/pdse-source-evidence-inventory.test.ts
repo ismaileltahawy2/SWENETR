@@ -391,7 +391,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { root } from "@sample/ui";',
       'import { feature } from "@sample/ui/feature";',
       'import { button } from "@sample/ui/components/button";',
-    ].join("\\n"));
+    ].join("\n"));
 
     const result = collectSourceEvidence({
       repositoryRoot: temporaryRoot,
