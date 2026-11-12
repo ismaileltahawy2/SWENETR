@@ -159,6 +159,20 @@ Additional concrete consumers and API projection points:
 
 The contract remains a draft. No route/API source implementation has been changed in this pass.
 
-## 11. Explicit non-authorization
+
+## 12. Migration-backed provenance refinement
+
+Inspection of migrations `0183` and `0184` refines the earlier source review:
+
+- `0184_product_order_currency_precision_snapshot.sql` adds nullable precision columns to products and orders, backfills EGP/2 only where the documented historical EGP writer contract supports it, and leaves other currencies NULL pending a reviewed currency-definition registry.
+- The migration makes product precision immutable after snapshot, prevents currency changes after a known precision snapshot, and requires an order to inherit the exact known precision from its purchased product. Order precision is then immutable and its product/currency snapshot cannot be rewritten.
+- `placeOrder` now reads `currency_minor_digits`, rejects missing/invalid precision, and includes it in the product stock/price CAS and order insert. The order therefore has a persisted precision snapshot for the supported creation path.
+- `0183_tahawy_source_currency_precision_snapshot.sql` adds nullable source precision to Association and referral reward descendants. Existing rows remain NULL because creation-time runtime metadata was not persisted; the migration explicitly does not invent historical precision.
+
+This means the source-time product/order precision foundation is already implemented for the supported EGP path. The remaining gap is predominantly read-model projection and display: public catalogue, merchant product list, stockout receiver candidates, order UI, merchant KPI and owner Budget Surplus do not consistently expose/consume that stored precision. The missing immutable currency-definition release identity remains a separate governance/provenance gap; do not conflate it with the already-persisted numeric precision.
+
+The existing product/order migration behavior must be preserved. This workstream must not weaken the EGP-only insert guard, backfill non-EGP rows, assign release IDs, or change the order CAS/writer without a separate source-backed review.
+
+## 13. Explicit non-authorization
 
 This draft does not approve a currency registry, release identity scheme, currency additions, currency-definition changes, migration, historical backfill, commission rule changes, ledger writes, settlements, payouts, FX conversions, production writes, merge or deployment. Existing legacy behavior remains in place until the contract and implementation are reviewed and tested.
