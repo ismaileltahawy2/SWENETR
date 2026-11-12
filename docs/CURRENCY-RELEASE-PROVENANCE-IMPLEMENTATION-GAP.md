@@ -196,3 +196,26 @@ A targeted read of the existing tests refines the earlier transition-gap finding
 This means the issue is not accurately described as “all first-terminal transitions are unprotected and must be rejected.” The unresolved source-family contract is narrower: confirm whether unclaimed `cancelled` is an approved administrative lifecycle action; decide whether unclaimed `reversed` is permitted or must require reviewed compensation; define the actor/reason/evidence for each. Preserve the already-tested exact compensation requirement for claimed cancellation/reversal and the terminal immutability rule. Do not change the existing cancellation test or add a blanket trigger before the source-specific policy is explicitly settled.
 
 **Evidence:** static inspection of the complete relevant test sections and migration definitions. No Bun tests were executed in this pass.
+
+## 2026-11-12 implementation delta — TAHAWY precision snapshot is partial, not release provenance
+
+The later branch work has closed one narrow gap identified above, but does not close the canonical release-provenance contract:
+
+- Migration `0183_tahawy_source_currency_precision_snapshot.sql` adds nullable `source_minor_digits` to `association_pool_rewards`, `association_reward_tahawy`, and `referral_tree_rewards`.
+- Association fulfillment writes the same resolved exponent to both the minor-unit and TAHAWY projections. Referral Tree settlement writes the resolved exponent with each source reward.
+- TAHAWY claim initial validation, idempotent replay, and ambiguous-write retry now read the stored source exponent rather than recomputing it from current `Intl` metadata. Migration 0181 compares the claim exponent with both Association projections; migration 0182 compares it with the Referral Tree source.
+- The source exponent is immutable after insertion. Existing rows remain NULL and cannot be newly claimed through the precision-dependent path. No historical value is inferred or backfilled.
+- CI verify passed for the 0183 schema/writer/API/test changes and the subsequent paired-Association precision regression. The latest branch head at this checkpoint is `5a30e771ad19cc2498b695df9d68ce758bb78a30`; its CircleCI verify status is success.
+
+This is a **numeric precision snapshot only**. It is not proof of which SIX/ISO List One publication, project registry release, parser, or approved policy produced the exponent. The writer still resolves the number from runtime `Intl`/ICU when creating a new reward. Consequently:
+- `currency_definition_release_id` is still absent from the source reward and aggregation claim lineage.
+- The original product/order/allocation precision tuple is still not independently represented across the full transaction chain.
+- A same-code/same-exponent row from two different future definition releases cannot yet be distinguished in TAHAWY aggregation context.
+- The project-owned immutable registry, release lifecycle, raw-source artifact hash, licensing review, EGP row evidence, and activation remain unimplemented/unapproved.
+- The 0183 field's 0–4 CHECK validates storage shape only; it does not establish canonical ISO precision.
+
+### Corrected acceptance boundary
+
+The completed 0183 work may be described as preserving the exponent observed at reward creation and preventing later mutation/recalculation during claim replay. It must **not** be described as source currency-definition provenance, ISO release verification, or full end-to-end source-time tuple completion.
+
+Next safe work remains: obtain the original SIX List One and List Three bytes through a byte-preserving path; preserve response metadata and SHA-256; parse and validate the source artifact without treating extracted text as byte evidence; complete the legal/reuse review; then prepare a separately reviewed initial registry-release proposal. No registry seed, activation, product/order writer retrofit, FX release binding, historical backfill, or financial activation is implied.
