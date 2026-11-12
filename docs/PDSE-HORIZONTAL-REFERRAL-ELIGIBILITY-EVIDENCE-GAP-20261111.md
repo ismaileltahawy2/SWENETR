@@ -575,3 +575,8 @@ Commits:
 - Missing-materializer rollback regression: `79287fb` — CircleCI passed.
 
 This is local SQLite migration/transaction evidence. It does not prove Cloudflare D1 multi-session contention semantics or authorize historical financial writes or payout.
+
+
+The regression was extended to cover both sides of the barrier in one isolated database: a valid one-hop settlement first commits and its exact entitlement row is confirmed by the writer's readback; a second independent order on the same merchant/product/restock epoch then runs after the entitlement materializer is removed. The second settlement is rejected and all its rows and reserve consumption roll back, while the first entitlement remains intact.
+
+Extended test commit: `2ea1b5d` — CircleCI result pending at documentation time.
