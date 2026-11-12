@@ -190,3 +190,12 @@ A narrow read-path correction now checks the fetched row set before invoking the
 This preserves the prior externally visible fail-closed outcome for every non-empty legacy ledger while making the database/type boundary explicit. It is not proof that non-empty aggregation reads are fixed. Unit fixtures for the pure summarizer now provide explicit synthetic release IDs, including a same-currency/same-precision/different-release reversal isolation case; those IDs are test-only and are not valid production registry records.
 
 **Verification:** source diff reviewed; CI status for the new commit had not yet appeared at the time of this note. No local Bun test execution and no hosted D1 validation are claimed.
+
+
+## 23. Exact-head CI status correction and source-guard refinement — 2026-11-12
+
+The verification note in section 22 was accurate when written: the new commit's CI status had not yet appeared. The branch subsequently advanced to exact HEAD `46eb7f142754bfcc8ccbb0b09f39513cb08e417d`, and GitHub's combined status for that exact commit reports `ci/circleci: verify = success`. This corrects the point-in-time pending note; it does not claim hosted D1 verification, artifact-content inspection, or completion of T0–T6.
+
+A further static re-read of migrations 0075, 0152, 0181, 0182 and 0183 confirms that the TAHAWY claim guards already enforce beneficiary/source identity, held state, source amount, currency and numeric precision; Association additionally matches and reserves its paired minor-unit projection. The unresolved gap is specifically currency-definition release identity: none of these source/claim guards can compare a release ID, and migration 0072 cannot include it in exact reversal equality. This strengthens the source-tuple evidence but does not close release provenance or restore non-empty account-ledger reads.
+
+**Verification boundary:** exact-head CircleCI status only; source/migration review only for the additional guard findings. No local Bun run, hosted D1 test, artifact download/inspection, schema change or financial write is claimed.
