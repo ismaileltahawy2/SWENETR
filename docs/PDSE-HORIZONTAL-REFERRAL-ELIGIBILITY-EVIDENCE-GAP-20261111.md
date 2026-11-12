@@ -487,3 +487,20 @@ The atomic order-creation batch's route-snapshot sentinel was strengthened as we
 - Atomic batch guard: `fc1e4c32258d2cb5a3fe5339b58348f8dfd6ec95` (CircleCI success).
 - The same shared SQL predicate is exercised against migration-created SQLite route fixtures, including orphan snapshot rejection.
 - No production data or financial records were changed.
+
+
+### Multi-hop legacy intent source is the terminal hop source, not the chain root — 2026-11-12
+
+A semantic review of the two-hop fixture identified an important distinction: a legacy route row attached to the final hop records the *immediately preceding merchant/product* as its original/source pair. For a multi-hop chain, that pair is not the chain root. The replay predicate was corrected to require the intent's original product and merchant to match the terminal hop's `source_product_id` and `source_merchant_id`, while the snapshot root continues to match the immutable chain root. The legacy route row is independently matched to the intent and exact terminal-hop compatibility link.
+
+This preserves the full lineage:
+- snapshot root ↔ immutable chain root;
+- terminal order product/merchant ↔ terminal hop receiver;
+- route intent source ↔ terminal hop source (previous receiver in multi-hop routes);
+- route intent receiver ↔ terminal hop receiver;
+- legacy route ↔ exact terminal hop link;
+- canonical identity and manufacturing year consistent throughout.
+
+- Corrected terminal-hop source binding: `d410d7856176f08b3c68da45d09ff61b8e449a20` (CircleCI success).
+- The migration-backed two-hop test asserts the snapshot is incomplete after only the first child hop and complete only after the exact second/terminal child is added.
+- No production database or financial record was modified.
