@@ -40,15 +40,15 @@ function extractIdentifiers(content) {
 }
 
 function extractConsumerMarkers(content) {
-  const expression = /["']consumer_id["']\\s*:\\s*["']([^"'\\s]+)["']/g;
+  const expression = /["']consumer_id["']\s*:\s*["']([^"'\s]+)["']/g;
   const found = [];
   for (const match of content.matchAll(expression)) {
     if (!CONSUMER_IDS.has(match[1])) continue;
     const prefix = content.slice(0, match.index);
     found.push({
       consumer_id: match[1],
-      line: prefix.split("\\n").length,
-      column: match.index - prefix.lastIndexOf("\\n"),
+      line: prefix.split("\n").length,
+      column: match.index - prefix.lastIndexOf("\n"),
     });
   }
   return found;
@@ -108,7 +108,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     walk(directory, root, files);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
-  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
+  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);\n  const consumerMarkerCount = files.reduce((sum, file) => sum + file.consumer_markers.length, 0);
   return {
     inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
     version: "1.0.0",
