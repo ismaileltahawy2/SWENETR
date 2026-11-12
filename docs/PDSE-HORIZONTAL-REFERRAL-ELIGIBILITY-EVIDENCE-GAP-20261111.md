@@ -558,3 +558,20 @@ Commits:
 - SQLite regression: `5598efa`
 
 CircleCI results are tracked independently per commit. The test does not establish concurrent Cloudflare D1 behavior or authorize financial mutation.
+
+
+## Horizontal entitlement commit barrier and exact readback — 2026-11-12
+
+A settlement could previously validate the transaction reward and route-role rows without independently verifying that the corresponding append-only `stockout_horizontal_entitlements` row had materialized. That ledger is the durable three-entitlement counter per merchant, canonical product, and restock epoch, so its absence must never be treated as a successful settlement.
+
+Changes:
+- `0178_horizontal_entitlement_required_for_settlement_commit.sql` adds a BEFORE COMMIT status-transition guard. Every v2 transaction reward must carry the horizontal-entitlement requirement, identify exactly one matching source participant in its eligibility snapshot, and have one entitlement row matching reward/allocation/order/beneficiary plus source product, canonical identity, restock epoch, chain, hop, order snapshot, and fulfillment evidence.
+- `referral-settlement-writer.ts` now derives the exact expected entitlement rows and includes them in primary-session exact readback. A settlement is not reported as successful or repeated unless the entitlement ledger matches the expected rows.
+- Regression test removes the entitlement AFTER INSERT materializer in an isolated SQLite database while leaving reward admission in place. The commit barrier rejects the final transition and the atomic batch rolls back the settlement header, rewards, reclassifications, and reserve consumption.
+
+Commits:
+- Commit barrier migration: `5e861f8` — CircleCI passed.
+- Exact entitlement readback: `d953bda` — CircleCI passed.
+- Missing-materializer rollback regression: `79287fb` — CircleCI passed.
+
+This is local SQLite migration/transaction evidence. It does not prove Cloudflare D1 multi-session contention semantics or authorize historical financial writes or payout.
