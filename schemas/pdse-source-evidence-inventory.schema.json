@@ -15,7 +15,8 @@
     "identifiers_found",
     "files",
     "files_scanned_with_evidence",
-    "consumer_markers_found"
+    "consumer_markers_found",
+    "consumer_marker_summary"
   ],
   "properties": {
     "inventory_id": {
@@ -162,6 +163,44 @@
     "consumer_markers_found": {
       "type": "integer",
       "minimum": 0
+    },
+    "consumer_marker_summary": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "consumer_id",
+          "sightings"
+        ],
+        "properties": {
+          "consumer_id": {
+            "enum": [
+              "GOV",
+              "ARC",
+              "FIN",
+              "DB",
+              "BE",
+              "API",
+              "DSN",
+              "UX",
+              "UI",
+              "SEC",
+              "EXT",
+              "QA",
+              "DOC",
+              "REL",
+              "INT"
+            ]
+          },
+          "sightings": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   }
 }
