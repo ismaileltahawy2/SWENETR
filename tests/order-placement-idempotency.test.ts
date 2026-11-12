@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
+import { assessOrderPlacementReplay, matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type OrderPlacementReplayEvidence, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
 
 const stored: StoredOrderPlacementIdentity = {
   product_id: "product-1",
@@ -49,4 +49,59 @@ test("empty referral code is normalized to null before comparing persisted ident
     { ...stored, referral_code: null, stockout_route_id: null },
     { ...request, referralCode: null, stockoutRouteId: null },
   )).toBe(true);
+});
+
+
+const completeReplay: OrderPlacementReplayEvidence = {
+  ...stored,
+  merchant_id: "merchant-1",
+  has_created_event: 1,
+  has_route_snapshot: 1,
+};
+
+test("a lost acknowledgement can replay only with exact identity and complete creation evidence", () => {
+  expect(assessOrderPlacementReplay(completeReplay, request)).toEqual({
+    matchesRequest: true,
+    complete: true,
+  });
+});
+
+test("an order row without its creation event is not a successful replay", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, has_created_event: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
+
+test("a routed order without its immutable route snapshot is not a successful replay", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, has_route_snapshot: 0 },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
+
+test("an order without a merchant owner is never replay-confirmed", () => {
+  expect(assessOrderPlacementReplay(
+    { ...completeReplay, merchant_id: null },
+    request,
+  )).toEqual({ matchesRequest: true, complete: false });
+});
+
+test("a non-routed order does not require a route snapshot for replay", () => {
+  const nonRouted = {
+    ...completeReplay,
+    stockout_route_id: null,
+    has_route_snapshot: 0,
+  };
+  expect(assessOrderPlacementReplay(
+    nonRouted,
+    { ...request, stockoutRouteId: null },
+  )).toEqual({ matchesRequest: true, complete: true });
+});
+
+test("a competing request with a different payload is not accepted as a replay", () => {
+  expect(assessOrderPlacementReplay(
+    completeReplay,
+    { ...request, quantity: 3 },
+  )).toEqual({ matchesRequest: false, complete: true });
 });
