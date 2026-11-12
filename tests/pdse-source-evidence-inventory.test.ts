@@ -11,6 +11,17 @@ afterEach(() => {
 });
 
 describe("PDSE read-only source evidence inventory", () => {
+  test("publishes a schema that preserves the non-authorizing evidence boundary", () => {
+    const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
+    expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+    expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
+    expect(schema.properties.consumer_assignment.const).toBe("not_performed");
+    expect(schema.properties.implementation_authorized.const).toBe(false);
+    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers"]);
+    expect(schema.properties.files.items.properties.identifiers.items.required)
+      .toEqual(["field", "value", "line", "column"]);
+  });
+
   test("collects exact contract and registry identifiers with source hashes", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     mkdirSync(join(temporaryRoot, "schemas"), { recursive: true });
