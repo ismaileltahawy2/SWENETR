@@ -158,16 +158,20 @@ function walk(directory, repositoryRoot, files) {
 function collectReachableIdentifierCandidates(files) {
   const byPath = new Map(files.map((file) => [file.path, file]));
   for (const origin of files) {
-    const queue = origin.module_references
+    const queue = [];
+    const queued = new Set([origin.path]);
+    const initialTargets = origin.module_references
       .filter((reference) => reference.resolution === "resolved" && reference.target_path)
-      .map((reference) => ({ path: reference.target_path, chain: [reference.target_path] }))
-      .sort((a, b) => a.path.localeCompare(b.path));
-    const visited = new Set([origin.path]);
+      .map((reference) => reference.target_path)
+      .sort((a, b) => a.localeCompare(b));
+    for (const targetPath of initialTargets) {
+      if (queued.has(targetPath)) continue;
+      queued.add(targetPath);
+      queue.push({ path: targetPath, chain: [targetPath] });
+    }
     const candidates = [];
     for (let cursor = 0; cursor < queue.length; cursor += 1) {
       const current = queue[cursor];
-      if (visited.has(current.path)) continue;
-      visited.add(current.path);
       const target = byPath.get(current.path);
       if (!target) continue;
       for (const identifier of target.identifiers) {
@@ -178,11 +182,15 @@ function collectReachableIdentifierCandidates(files) {
           module_chain: current.chain,
         });
       }
-      const next = target.module_references
+      const nextTargets = target.module_references
         .filter((reference) => reference.resolution === "resolved" && reference.target_path)
-        .map((reference) => ({ path: reference.target_path, chain: [...current.chain, reference.target_path] }))
-        .sort((a, b) => a.path.localeCompare(b.path));
-      queue.push(...next);
+        .map((reference) => reference.target_path)
+        .sort((a, b) => a.localeCompare(b));
+      for (const targetPath of nextTargets) {
+        if (queued.has(targetPath)) continue;
+        queued.add(targetPath);
+        queue.push({ path: targetPath, chain: [...current.chain, targetPath] });
+      }
     }
     candidates.sort((a, b) =>
       a.source_path.localeCompare(b.source_path) ||
