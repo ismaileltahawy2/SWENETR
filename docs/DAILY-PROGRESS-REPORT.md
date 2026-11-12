@@ -1218,3 +1218,11 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Bumped inventory schema and payload to `1.2.0` to add the `import_equals` module-reference kind.
 - Added AST classification for TypeScript external-module import assignments and inline all-type named imports.
 - CircleCI passed schema correction `d5c7be21406bf1e7d3062fe6028afae9f610e5e8`, executable path-pattern assertions `ba68412900d4a3d15264fd9641142495c8b6ceee`, import parser `4fe048761f13843dc3dc1c7bb991410389207fc3`, schema version `21d256304ddcc4ce5f934d4e51de3ceb3f78f97d`, and import-kind fixture `e257362fbe02b4e696e63a87e78db2b457c43c17`. The fixture newline correction `b3dd44567c23f92ced6937605ce46d22d0a30fee` is awaiting CI.
+
+
+### Local workspace package export resolution — 2026-11-12
+
+- Added TypeScript resolution mappings from direct string `exports` entries in local `packages/*/package.json` manifests, covering package roots, named subpaths, and single-wildcard subpaths.
+- The resolver skips symlinked package directories/manifests and rejects export targets that escape their package directory.
+- Synthetic coverage verifies root/subpath/wildcard exports and an attempted parent traversal target.
+- CircleCI passed workspace resolver implementation `e82c241b18b4a2f74a4e4ad76461d5c25f579b4f`, no-tsconfig fallback `f8d2342b788f4c61a3773fd2a1d029325b1b2439`, workspace test `174f224309a148ebbffdb603b575260aebbc8b1a`, and newline fixture correction `d6f713e9263843f86a4edbd57e58b53cc51ad4d8`. Package-export traversal rejection test `50c2a13e24ad7f710ec9643a61081f70a2fa6969` is awaiting CI.
