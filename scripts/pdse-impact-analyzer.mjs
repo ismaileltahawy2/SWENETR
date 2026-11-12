@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isSemanticVersion } from "./pdse-semver.mjs";
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evaluateConsumerGateMigration, resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
 
@@ -130,12 +130,15 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     .sort()
     .map((relativePath) => {
       const absolutePath = resolve(REPOSITORY_ROOT, relativePath);
-      if (!absolutePath.startsWith(`${REPOSITORY_ROOT}/`)) {
+      const repositoryRootRealPath = realpathSync(REPOSITORY_ROOT);
+      const sourceRealPath = realpathSync(absolutePath);
+      const pathFromRoot = relative(repositoryRootRealPath, sourceRealPath);
+      if (pathFromRoot === ".." || pathFromRoot.startsWith(`..${sep}`) || isAbsolute(pathFromRoot)) {
         throw new Error(`Impact source path escapes repository root: ${relativePath}`);
       }
       return {
         path: relativePath,
-        sha256: sha256(readFileSync(absolutePath)),
+        sha256: sha256(readFileSync(sourceRealPath)),
       };
     });
   const fingerprintPayload = {
