@@ -216,3 +216,7 @@ The AST scanner records literal `import("./module")` calls (including calls with
 ### Module-reference kind summary — inventory 1.6.0
 
 The top-level inventory now emits a deterministic `module_reference_kind_summary` containing all eight supported syntax kinds, including zero-count kinds. The eight counters sum to `module_references_found`. This allows reviewers to distinguish runtime imports, type-only imports, re-exports, import assignments, CommonJS calls, and literal dynamic imports without scanning every file record.
+
+### Reachability chain semantics
+
+For each origin file, the breadth-first traversal records one deterministic shortest discovered module chain to each reachable evidence-bearing file. It does not enumerate every alternate route. This keeps cyclic graphs bounded and output stable while preserving a traceable representative path; the chain remains candidate evidence only.
