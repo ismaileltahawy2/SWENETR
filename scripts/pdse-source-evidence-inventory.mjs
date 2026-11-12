@@ -77,6 +77,21 @@ function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
       continue;
     }
     if (actualTarget !== repositoryRoot && !actualTarget.startsWith(repositoryRoot + sep)) continue;
+    let ancestor = target;
+    let traversedSymlink = false;
+    while (ancestor !== repositoryRoot && ancestor.startsWith(repositoryRoot + sep)) {
+      ancestor = resolve(ancestor, "..");
+      try {
+        if (lstatSync(ancestor).isSymbolicLink()) {
+          traversedSymlink = true;
+          break;
+        }
+      } catch {
+        traversedSymlink = true;
+        break;
+      }
+    }
+    if (traversedSymlink) continue;
     return {
       resolution: "resolved",
       target_path: toPosixPath(relative(repositoryRoot, target)),
