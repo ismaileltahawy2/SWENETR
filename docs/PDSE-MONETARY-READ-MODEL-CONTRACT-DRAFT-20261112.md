@@ -509,3 +509,17 @@ The canonical persisted/API legacy state is `legacy_unknown`, not `legacy_unveri
 The future DTO must represent provenance state and reason explicitly, with a nullable release ID only when the state is `legacy_unknown`; a `verified` DTO must require a non-null release ID. A partial precision snapshot may be retained for audit/display context, but it cannot authorize precision-dependent arithmetic, claim, conversion or settlement.
 
 This clarification is part of the approved semantic baseline. It does not authorize implementation. The detailed DTO schema, exact aggregate SQL strategy and formatter algorithm must be prepared and reviewed before a separate implementation authorization is requested.
+
+
+## Verification-layer reconciliation — 2026-11-12
+
+The repository test/CI source was reviewed against the approved semantic contract. The authoritative execution-layer inventory is recorded in `PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md` §8. The monetary contract's own acceptance boundary is:
+
+- Unit and focused writer tests can prove pure formatting/arithmetic and selected API/ledger persistence only for the fixtures they execute.
+- Migrated SQLite tests do not prove hosted D1 behavior.
+- `bun run test:d1:local` uses Wrangler's local emulator and a dummy local-only database ID; it is not a remote database check.
+- `bun run test:http-rpc-security` exercises the built Worker through local RPC and local D1; it is not hosted Worker/D1 proof or browser UI verification.
+- CircleCI's exact-head success is required after implementation, but does not replace hosted D1 or browser/accessibility evidence.
+- The inspected workflows do not currently establish browser-level monetary rendering, responsive/RTL, visual-regression or end-to-end journey coverage.
+
+No new monetary tests were implemented or run as part of this source reconciliation. The contract's acceptance matrix remains prospective until a separate implementation authorization.
