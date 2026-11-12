@@ -295,7 +295,7 @@ export function buildPdseSynchronizationLedger(plan, events = []) {
     implementation_authorized: false,
     dispatch_allowed: false,
     write_operations: false,
-    note: "Acceptance events are review evidence only. This ledger cannot authorize implementation, dispatch, merge, deployment, or production writes.",
+    note: "Acceptance events are review evidence only. Each required output must have a non-empty evidence reference, but references are not dereferenced or externally verified. This ledger cannot authorize implementation, dispatch, merge, deployment, or production writes.",
   };
 }
 
