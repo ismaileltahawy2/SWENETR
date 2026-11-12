@@ -198,8 +198,7 @@ function isDateTime(value) {
   if (offsetHourText !== undefined) {
     const offsetHour = Number(offsetHourText);
     const offsetMinute = Number(offsetMinuteText);
-    if (offsetHour > 14 || offsetMinute > 59 ||
-        (offsetHour === 14 && offsetMinute !== 0)) return false;
+    if (offsetHour > 23 || offsetMinute > 59) return false;
   }
 
   const calendarDate = new Date(0);
