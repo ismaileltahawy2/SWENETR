@@ -1692,3 +1692,13 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added a source-contract regression test for replay and initial Association paired-state checks.
 - Implementation commit: `2a8a35f4954883771e4397498345ac15c10c9ce5`; test commit: `30bd6644c0e8d4b22f9aa3dc0e24ef1cf415134f`. CI checked separately; test commit pending at report authoring.
 - No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### TAHAWY concurrent retry evidence completeness — 2026-11-12
+
+- A focused review of the newly added exact-evidence predicate found that the ambiguous-insert retry SELECT/type did not yet include `entry_kind`, and its expected evidence omitted `source_amount_minor`. That would prevent the retry path from satisfying the same exact predicate used by the initial readback.
+- Corrected the retry primary read to select the full claim evidence, including entry kind and original minor-unit amount; supplied the server-derived source amount to the predicate.
+- Added a source-contract regression asserting that every field required by the predicate is selected and compared on the retry path.
+- Implementation: `fd2ccdec459f14901f7d3ac451bdfef4a9c8ffb8`; test: `4275884853ad104f2dcf1b03e2db2e45cf535882`. CircleCI verify succeeded on both commits.
+- This closes a retry-evidence completeness gap; it does not establish a live concurrent D1 race test or enable settlement.
+- No production writes, payouts, migrations deployment, merge, or public release.
