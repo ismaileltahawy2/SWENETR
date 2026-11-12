@@ -1641,6 +1641,24 @@ describe("PDSE human acceptance synchronization ledger", () => {
     expect(ledger.write_operations).toBe(false);
   });
 
+  test("allows rejected work to be resubmitted with new evidence before final acceptance", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
+      .find((item) => item.depends_on.length === 0);
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const common = { package_id: root.package_id, source_impact_fingerprint: fingerprint };
+    const events = [
+      { ...common, sequence: 1, event_id: "evt-first-submit", event_type: "output_submitted", occurred_at: "2026-11-12T17:00:00Z", evidence_ref: "commit:first" },
+      { ...common, sequence: 2, event_id: "evt-first-reject", event_type: "human_rejected", occurred_at: "2026-11-12T17:01:00Z", submission_event_id: "evt-first-submit", reviewer: "project-owner" },
+      { ...common, sequence: 3, event_id: "evt-second-submit", event_type: "output_submitted", occurred_at: "2026-11-12T17:02:00Z", evidence_ref: "commit:revision" },
+      { ...common, sequence: 4, event_id: "evt-second-accept", event_type: "human_accepted", occurred_at: "2026-11-12T17:03:00Z", submission_event_id: "evt-second-submit", reviewer: "project-owner" },
+    ];
+    const ledger = buildPdseSynchronizationLedger(plan, events);
+    expect(ledger.packages.find((item) => item.package_id === root.package_id))
+      .toMatchObject({ state: "accepted", submitted_event_id: "evt-second-submit", decision_event_id: "evt-second-accept" });
+    expect(verifyPdseSynchronizationLedger(ledger, plan)).toEqual([]);
+  });
+
   test("rejects acceptance before all upstream packages are accepted", () => {
     const plan = buildImpactPlan(baseManifest);
     const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
