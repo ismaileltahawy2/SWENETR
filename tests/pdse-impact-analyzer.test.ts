@@ -1570,7 +1570,8 @@ describe("PDSE dependency-aware human review readiness projection", () => {
       item.depends_on.includes(firstBatch.work_packages[0].package_id)
     );
 
-    expect(dependent.readiness).toBe("waiting_for_upstream_acceptance");
+    expect(dependent.readiness).toBe("blocked_by_upstream_gate");
+    expect(dependent.next_action).toBe("resolve_upstream_execution_gate_before_review");
     expect(dependent.upstream).toEqual(expect.arrayContaining([
       expect.objectContaining({
         package_id: firstBatch.work_packages[0].package_id,
