@@ -149,3 +149,10 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Job URL: https://app.circleci.com/workflow/4aefb852-a924-472c-94b4-008cdadd2073/job/3d74628e-591c-4bc9-974c-d9d88827731c
 - The failure cause is unknown because job logs are not accessible through the available read path. No attribution to the Slice A changes is made.
 - No retry was initiated. The code/test result remains unverified until an accessible log or a later evidence-backed run is available.
+
+### Monetary read-contract exact-head reconciliation — 2026-11-12
+
+- Rechecked the live `commerce.functions.ts` projections for public products, merchant inventory/order history, merchant fulfilled-sales KPI and stockout referral candidates.
+- Corrected the draft DTO terminology to match the approved canonical states: `verified`, `legacy_unknown`, and `invalid`. Legacy reason metadata is limited to the three explicit missing-precision/release combinations; invalid source context is not a legacy reason.
+- Recorded the additional stockout-candidate projection gap and confirmed the merchant KPI currently emits one unpartitioned fulfilled-sales SUM. Dashboard order history uses `orders.*`, which includes persisted precision at SQL level, but client DTO/view consumption remains a separate review item.
+- No API/UI runtime files, database schema, writers, migrations, financial rules or ledgers were changed. This remains design-only and does not authorize Slice B.
