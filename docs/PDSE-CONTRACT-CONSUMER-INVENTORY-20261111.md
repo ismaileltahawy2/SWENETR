@@ -190,3 +190,7 @@ The inventory payload and schema are now versioned at `1.2.0`. Static module-ref
 ### Local workspace package export resolution — 2026-11-12
 
 The resolver now reads direct string targets from each non-symlink `packages/*/package.json` `exports` map and adds package-root, named-subpath, and single-wildcard mappings to the TypeScript resolver. Export targets are constrained to remain inside their package directory. Conditional export objects, non-string export targets, package imports outside the local workspace, and Vite runtime-only resolution remain outside this evidence resolver.
+
+### Workspace resolver repository-level verification — 2026-11-12
+
+The repository CLI integration test now asserts that real imports `@higgsfield/fnf/media` and `@higgsfield/quanta/avatar` resolve to local workspace source files. The resolver handles the current workspace manifests' direct string export targets, including root, named subpath, and single-wildcard entries. Conditional export objects and package resolution outside `packages/*` are not inferred.
