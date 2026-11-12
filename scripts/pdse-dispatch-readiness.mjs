@@ -70,7 +70,7 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
             ? acceptedPackageIds.has(workPackage.package_id)
               ? "blocked_by_upstream_gate"
               : "waiting_for_upstream_acceptance"
-            : workPackage.state === "accepted"
+            : acceptedPackageIds.has(workPackage.package_id)
               ? "accepted"
               : "awaiting_human_review";
       const nextAction = readiness === "accepted"
