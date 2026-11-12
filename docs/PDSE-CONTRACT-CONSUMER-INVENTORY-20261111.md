@@ -182,3 +182,7 @@ The inventory schema and emitted payload are now versioned at `1.1.0`. Every mod
 ### Module parser input and declaration coverage — 2026-11-12
 
 AST module parsing is restricted to TypeScript/JavaScript source extensions; Markdown, SQL, and JSON text are not parsed as source modules, preventing code examples and prose from creating import edges. Relative resolution now includes `.d.mts` and `.d.cts` declarations and their conventional `index.*` forms.
+
+### Module-reference classification contract 1.2.0 — 2026-11-12
+
+The inventory payload and schema are now versioned at `1.2.0`. Static module-reference kinds include `import_equals` for TypeScript external-module import assignments. Inline type-only named imports such as `import { type T } from "..."` are classified as `import_type` when all imported specifiers are type-only; mixed value/type imports remain `import`. The parser still excludes executable dynamic imports and bare package specifiers.
