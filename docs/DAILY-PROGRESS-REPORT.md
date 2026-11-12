@@ -1758,3 +1758,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Regression coverage exercises valid Referral Tree evidence and rejects mismatched TAHAWY amount, source minor amount, and currency. Test commit `685fa1835190e8cd5cb31f9a99bff0fca79f9d2a` is pending CircleCI at report authoring.
 - CI verify passed for 0181 migration `208f9da0c96203f640d2d1d13d789d44d2202acc`, its paired-projection test `32fe789816adbfb851bdf4bffbcf36edbe4c619c`, report update `866f814bee027836df161874aff388afbf959390`, and 0182 migration `623924c2c9509071fffc461000bc878f049f46c8`.
 - These insert guards bind immutable source snapshots but do not supply source-time currency-definition release provenance, an approved compensation writer, or hosted D1 race evidence. No payout or production mutation was performed.
+
+### Association paired-lock hardening after claim reversal — 2026-11-12
+
+- Follow-up review found that the paired minor-unit status lock must remain in force even after a TAHAWY-book reversal is appended: migration 0157 still blocks the Association source transition, and a TAHAWY-only reversal is not proof that the paired minor-unit projection was compensated.
+- Corrected migration 0181 so any historical Association TAHAWY claim continues to lock its matching minor-unit row until a future reviewed paired workflow exists; the lock no longer disappears merely because a TAHAWY reversal row exists.
+- Added regression coverage that inserts an exact TAHAWY claim and its exact book reversal, then proves the paired minor-unit row remains held and cannot transition independently.
+- Correction commit `ff2a2b6a1fd5c7fa8653d27176135b882769f10a`; regression commit `d656c46836fb7da82bb3a5333300f9ed5e599d02`. CI was pending/not yet reported when this note was written.
+- The prior report-only commit `be0a9f7c4626616ec5f8bd3a1ce0cb03976c0eda` has a failed CircleCI verify status; its commit changes only this report file. The available GitHub status response does not expose the failure reason. The preceding code/test commit `685fa1835190e8cd5cb31f9a99bff0fca79f9d2a` passed. Do not treat the failed report commit as code verification.
