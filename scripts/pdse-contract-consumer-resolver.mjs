@@ -255,6 +255,7 @@ export function evaluateConsumerGateMigration({
     requiredConsumerIds.every((id) => typeof id === "string" && id.trim()) &&
     new Set(requiredConsumerIds).size === requiredConsumerIds.length;
   const parityIdsValid = Array.isArray(parityConsumerIds) &&
+    parityConsumerIds.length > 0 &&
     parityConsumerIds.every((id) => requiredConsumerIds?.includes(id)) &&
     new Set(parityConsumerIds).size === parityConsumerIds.length;
   const legacyIdsValid = Array.isArray(legacyBlockedWorkstreams) &&
