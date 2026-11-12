@@ -662,3 +662,30 @@ test("FX snapshot timestamp guard rejects precision finer than milliseconds", ()
     "2026-11-10T10:00:00.123Z", "2026-11-10T10:00:00.1234Z",
   )).toThrow(/at most millisecond precision/);
 });
+
+
+test("full migration replay replaces the pre-existing vertical referral payout gates without duplicate trigger names", () => {
+  const payoutTriggers = db.query<{ name: string; sql: string }, []>(`
+    SELECT name,sql FROM sqlite_master
+    WHERE type='trigger'
+      AND name IN (
+        'trg_referral_tree_reward_no_payout_insert',
+        'trg_referral_tree_reward_no_payout_update'
+      )
+    ORDER BY name
+  `).all();
+
+  expect(payoutTriggers.map((trigger) => trigger.name)).toEqual([
+    "trg_referral_tree_reward_no_payout_insert",
+    "trg_referral_tree_reward_no_payout_update",
+  ]);
+  for (const trigger of payoutTriggers) {
+    expect(trigger.sql).toContain("NEW.status IN ('eligible','payable','paid')");
+    expect(trigger.sql).toContain("payout is disabled");
+  }
+
+  const triggerNames = db.query<{ name: string }, []>(
+    "SELECT name FROM sqlite_master WHERE type='trigger'",
+  ).all().map((trigger) => trigger.name);
+  expect(new Set(triggerNames).size).toBe(triggerNames.length);
+});
