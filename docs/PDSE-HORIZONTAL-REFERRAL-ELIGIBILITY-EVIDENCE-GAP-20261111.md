@@ -527,3 +527,8 @@ Commits:
 - SQLite migration/replay regression: `2ca4bd2`
 
 This is deterministic SQLite evidence against malformed persisted lineage. It does not prove Cloudflare D1 concurrent-session behavior or production data integrity. No production data or financial records were changed.
+
+
+The same corruption fixture now also advances the affected test order to fulfilled, creates its allocation, and attempts to append fulfillment evidence. Migration 0146's independent `trg_stockout_route_order_fulfillment_evidence_valid` trigger rejects that evidence because the child hop IDs no longer match their declared sequence numbers. This verifies that both replay admission and fulfillment evidence admission independently fail closed on the malformed route snapshot.
+
+Additional regression commit: `173ab45`. CircleCI status is pending until the workflow completes.
