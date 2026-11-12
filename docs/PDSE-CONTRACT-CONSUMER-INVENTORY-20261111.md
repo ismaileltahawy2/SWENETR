@@ -149,7 +149,7 @@ This is a static source-level candidate relationship. It does not establish runt
 
 ### Import extraction scope clarification — 2026-11-12
 
-The current extractor records line-oriented static `import`, `import type`, and `export ... from` relative specifiers. Dynamic `import()` expressions, including literal dynamic paths, are intentionally excluded from this inventory version, as are computed imports and imports embedded in non-code text. The extraction is regex-based rather than AST-based; the result is therefore a bounded evidence set, not a complete module graph.
+The extractor now uses the repository's TypeScript compiler API to parse static `import`, `import type`, `export ... from`, and type-level `import("./module").Type` references. It records only relative literal module specifiers. Executable dynamic `import()` calls, computed imports, and imports embedded in comments/non-code text are excluded. AST extraction improves syntax fidelity but does not make the resolver a complete TypeScript or bundler module-resolution implementation.
 
 ### Reachability traversal boundedness — 2026-11-12
 
