@@ -170,13 +170,13 @@ function matchesPathAlias(specifier, compilerOptions) {
 function resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions) {
   if (!matchesPathAlias(specifier, compilerOptions)) return null;
   const resolved = ts.resolveModuleName(specifier, sourcePath, { ...compilerOptions, allowJs: true, preserveSymlinks: true }, ts.sys).resolvedModule;
-  if (!resolved) return { resolution: "relative_specifier_unresolved", target_path: null };
+  if (!resolved) return { resolution: "path_alias_unresolved", target_path: null };
   const target = resolve(resolved.resolvedFileName);
   if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) {
-    return { resolution: "relative_specifier_unresolved", target_path: null };
+    return { resolution: "path_alias_unresolved", target_path: null };
   }
   if (pathTraversesSymlink(target, repositoryRoot)) {
-    return { resolution: "relative_specifier_unresolved", target_path: null };
+    return { resolution: "path_alias_unresolved", target_path: null };
   }
   return {
     resolution: "resolved",
