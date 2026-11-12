@@ -1308,3 +1308,28 @@ describe("PDSE review batch configuration validation", () => {
   });
 });
 
+
+
+describe("PDSE manifest RFC 3339 timestamp parity", () => {
+  test("accepts RFC 3339 timezone offsets through 23:59 for created_at and approval.approved_at", () => {
+    const manifest = {
+      ...baseManifest,
+      created_at: "2026-11-10T17:00:00+23:59",
+      approval: {
+        ...baseManifest.approval,
+        approved_at: "2026-11-10T17:00:00-23:59",
+      },
+    };
+    expect(validateChangeManifest(manifest)).toEqual([]);
+  });
+
+  test.each([
+    ["created_at offset hour above RFC 3339 range", "created_at", "2026-11-10T17:00:00+24:00"],
+    ["created_at offset minute above range", "created_at", "2026-11-10T17:00:00+23:60"],
+  ])("rejects %s", (_label, field, value) => {
+    const errors = validateChangeManifest({ ...baseManifest, [field]: value });
+    expect(errors).toContain(field === "created_at"
+      ? "created_at must be an ISO date-time string"
+      : "approval.approved_at must be a date-time string or null");
+  });
+});
