@@ -100,10 +100,13 @@ This official execution model supports the intended ordering argument for D1's s
 
 ## Source-time currency precision snapshot — 2026-11-12
 
-Migration `0183_tahawy_source_currency_precision_snapshot.sql` adds nullable `source_minor_digits` to both `association_reward_tahawy` and `referral_tree_rewards`. The Association fulfillment writer and Referral Tree settlement writer persist the resolved exponent when each source entitlement is created. The field is immutable after insertion.
+Migration `0183_tahawy_source_currency_precision_snapshot.sql` adds nullable `source_minor_digits` to both `association_reward_tahawy` and `referral_tree_rewards`. The Association fulfillment writer persists the same resolved exponent on both the minor-unit and TAHAWY reward projections; the Referral Tree settlement writer persists it on each tree reward. The field is immutable after insertion.
 
-Claim creation, idempotent replay, ambiguous-write retry, and exact primary readback now use the stored source exponent. They do not recompute precision from the current runtime registry. Migrations 0181 and 0182 require the claim's exponent to equal the source entitlement's stored exponent.
+Claim creation, idempotent replay, ambiguous-write retry, and exact primary readback now use the stored source exponent. They do not recompute precision from the current runtime registry. Migration 0181 requires the claim exponent to match both Association projections; migration 0182 requires it to match the Referral Tree source entitlement.
 
 Existing source rows retain NULL because their creation-time exponent was never persisted. They are intentionally ineligible for a new TAHAWY aggregation claim until a reviewed historical evidence bridge can establish the original precision; no backfill guesses from current Intl data.
 
 This closes the mutable-runtime precision gap for new source entitlements. It does not yet bind the stored integer exponent to a versioned ISO currency metadata release or record the ICU/Intl data version that resolved it. That provenance remains a release gate for any future financial compensation or conversion workflow.
+
+
+The Association claim read path also verifies that the minor-unit projection's stored exponent equals the TAHAWY source exponent during initial validation, idempotent replay, and ambiguous-write retry. A missing or divergent precision snapshot fails closed; neither projection may silently borrow the current runtime's currency precision.
