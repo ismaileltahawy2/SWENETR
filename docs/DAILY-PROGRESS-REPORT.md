@@ -1274,3 +1274,9 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Bumped the inventory contract to `1.6.0` and added a deterministic eight-kind summary, including zero-count kinds.
 - Added schema and CLI integration assertions proving the kind counters sum exactly to `module_references_found` and retain a stable kind order.
 - CircleCI passed scanner implementation `8856af729ab5276dd21e0cb251f5e4b3d1f57589`, schema `86e5c13c33a8e37ebfcbe2eb05eb26af08e25af4`, and regression/CLI assertions `7020e02acb22221595d68360160d0c3cc3d70a87`.
+
+
+### Reachability semantics clarification — 2026-11-12
+
+- Documented that transitive identifier reachability stores one deterministic shortest discovered module chain per reachable evidence-bearing file, rather than enumerating every possible route.
+- Schema uniqueness and representative-chain semantics are regression-tested. CircleCI passed schema clarification `5af87b149185fac8a56f1696e5a38af2880a7218` and test `ac2e80fe0de060920f92201c40dd0b1ed586e79d`.
