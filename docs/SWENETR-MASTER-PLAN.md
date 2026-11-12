@@ -800,7 +800,7 @@ For current implementation, architecture, UI, reports, and new-order calculation
 ## 2026-11-12 — PDSE source-evidence and module-reachability stage
 
 - **Delivered tooling:** the read-only source inventory now captures exact contract/registry identifiers, approved consumer-marker sightings, relative static import/type-import/re-export candidates, conservative repository-local path resolution, and transitive identifier reachability with module-chain evidence.
-- **Safety boundary:** resolver candidates must remain inside the canonical repository root and may not traverse symlink ancestors. Dynamic imports, aliases, package exports/main, bundler resolution, and runtime reachability remain outside the current extractor scope.
+- **Safety boundary:** resolver candidates must remain inside the canonical repository root and may not traverse symlink ancestors. Dynamic imports, bare package imports, package exports/main, Vite-only aliases not mirrored in tsconfig, and runtime reachability remain outside the current extractor scope.
 - **Authority boundary:** a reachable identifier is only a static source candidate. It does not create a consumer-to-contract mapping, freeze a contract, authorize implementation, or approve financial/production changes.
 - **Verification:** focused CircleCI checks are green for the resolver, schema, CLI integration, cyclic reachability tests, and current inventory/master-plan documentation commits recorded in the 2026-11-12 progress report. Local Bun execution and a manually inspected full inventory output are not claimed.
 - **Next sequence:** complete exact-head CI verification → inspect full CLI inventory and schema conformity in CI → review source reachability candidates against exact contract versions with owner evidence → record approved mappings separately → only then freeze affected contracts and generate dependency-ready work packages.
@@ -809,3 +809,7 @@ For current implementation, architecture, UI, reports, and new-order calculation
 ### Additional inventory boundary hardening — 2026-11-12
 
 The scanner rejects scan roots that traverse symbolic-link path components, including when the caller supplies the symlink itself as a root. The source extractor uses the TypeScript compiler API AST for static import/export and literal import-type nodes.
+
+### tsconfig path-alias evidence
+
+The source inventory resolves relative module references and literal specifiers matching `compilerOptions.paths` from the repository tsconfig, using the TypeScript compiler API. Alias targets remain subject to repository-root containment and symlink checks. Bare package imports and Vite-only aliases not represented in tsconfig are not inferred.
