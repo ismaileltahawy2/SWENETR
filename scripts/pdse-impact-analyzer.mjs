@@ -320,6 +320,13 @@ export function validateChangeManifest(manifest) {
         }
         if (!CONTRACT_STATES.has(contract.state)) errors.push(`${path}.state is unsupported`);
       });
+      const validContracts = manifest.contracts.filter((contract) =>
+        isRecord(contract) && typeof contract.contract_id === "string" && contract.contract_id.trim()
+      );
+      const contractIds = validContracts.map((contract) => contract.contract_id);
+      if (unique(contractIds).length !== contractIds.length) {
+        errors.push("contracts.contract_id values must be unique");
+      }
     }
   }
 
