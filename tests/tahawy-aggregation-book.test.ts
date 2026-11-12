@@ -855,3 +855,37 @@ test("0182 requires Referral Tree aggregation claims to match the exact held sou
     "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='referral-exact-source'",
   ).get()).toEqual({ count: 1 });
 });
+
+
+test("0181 keeps the Association paired projection locked even after a TAHAWY claim reversal", () => {
+  const sourceId = "association-claim-reversed-paired-lock";
+  const minorRewardId = "association-legacy-reward-" + sourceId;
+  seedAssociationEntitlement(sourceId);
+  const original = claim({
+    id: "association-claim-reversed-paired-lock-entry",
+    account_user_id: "association-beneficiary",
+    source_entitlement_type: "association_reward_tahawy",
+    source_entitlement_id: sourceId,
+    amount_tahawy: "1000",
+    source_amount_minor: "1000",
+    source_currency: "EGP",
+    idempotency_key: "aggregate:association-claim-reversed-paired-lock",
+  });
+  insertEntry(original, false);
+  insertEntry({
+    ...original,
+    id: "association-claim-reversed-paired-lock-reversal",
+    entry_kind: "reversal",
+    idempotency_key: "aggregate:association-claim-reversed-paired-lock:reversal",
+    compensates_entry_id: original.id,
+  }, false);
+
+  // A TAHAWY-book reversal alone is not the paired-projection compensation
+  // workflow required by 0157. The minor-unit row remains reserved.
+  expect(() => db.query(
+    "UPDATE association_pool_rewards SET status='pending' WHERE id=?",
+  ).run(minorRewardId)).toThrow(/reserved by a TAHAWY aggregation claim/);
+  expect(db.query(
+    "SELECT status FROM association_pool_rewards WHERE id=?",
+  ).get(minorRewardId)).toEqual({ status: "held" });
+});
