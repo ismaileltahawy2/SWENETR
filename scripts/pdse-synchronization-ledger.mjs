@@ -18,7 +18,7 @@ function canonicalJson(value) {
   return JSON.stringify(value);
 }
 
-export function verifyPdseSynchronizationLedger(ledger) {
+export function verifyPdseSynchronizationLedger(ledger, plan = null) {
   const errors = [];
   if (!ledger || typeof ledger !== "object" || Array.isArray(ledger)) {
     return ["ledger must be an object"];
@@ -38,6 +38,31 @@ export function verifyPdseSynchronizationLedger(ledger) {
   if (ledger.execution_authorized !== false || ledger.implementation_authorized !== false ||
       ledger.dispatch_allowed !== false || ledger.write_operations !== false) {
     errors.push("ledger must preserve all non-execution guards");
+  }
+  if (plan) {
+    const planErrors = verifyPdsePlanArtifact(plan);
+    if (planErrors.length) errors.push("source plan is invalid");
+    if (ledger.change_id !== plan.change_id) errors.push("ledger change id does not match source plan");
+    if (ledger.source_impact_fingerprint !== plan.evidence_hashes?.impact_fingerprint) {
+      errors.push("ledger fingerprint does not match source plan");
+    }
+    const expectedIds = plan.generated_work_package_batches.flatMap((batch) =>
+      batch.work_packages.map((item) => item.package_id)
+    ).sort();
+    const actualIds = Array.isArray(ledger.packages)
+      ? ledger.packages.map((item) => item.package_id).sort()
+      : [];
+    if (JSON.stringify(actualIds) !== JSON.stringify(expectedIds)) {
+      errors.push("ledger package identities do not match source plan");
+    }
+    for (const item of ledger.packages ?? []) {
+      if (item.implementation_authorized !== false || item.dispatch_allowed !== false) {
+        errors.push(`package ${item.package_id} must preserve non-execution guards`);
+      }
+      if (!Array.isArray(item.unresolved_dependencies)) {
+        errors.push(`package ${item.package_id} has no dependency synchronization state`);
+      }
+    }
   }
   return errors;
 }
