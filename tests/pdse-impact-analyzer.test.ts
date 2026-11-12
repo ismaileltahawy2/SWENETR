@@ -1613,9 +1613,9 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const dependent = packages.find((item) => item.depends_on.includes(root.package_id));
     const fingerprint = plan.evidence_hashes.impact_fingerprint;
     const events = [
-      { sequence: 1, event_id: "evt-root-submit", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:abc123" },
+      { sequence: 1, event_id: "evt-root-submit", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) => [output, `commit:abc123#${index + 1}`])) },
       { sequence: 2, event_id: "evt-root-accept", event_type: "human_accepted", package_id: root.package_id, occurred_at: "2026-11-12T17:01:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-root-submit", reviewer: "project-owner" },
-      { sequence: 3, event_id: "evt-dependent-submit", event_type: "output_submitted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:02:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:def456" },
+      { sequence: 3, event_id: "evt-dependent-submit", event_type: "output_submitted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:02:00Z", source_impact_fingerprint: fingerprint, evidence_ref: Object.fromEntries(dependent.required_outputs.map((output, index) => [output, `commit:def456#${index + 1}`])) },
       { sequence: 4, event_id: "evt-dependent-accept", event_type: "human_accepted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:03:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-dependent-submit", reviewer: "project-owner" },
     ];
     const ledger = buildPdseSynchronizationLedger(plan, events);
@@ -1674,14 +1674,50 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const fingerprint = plan.evidence_hashes.impact_fingerprint;
     const common = { package_id: root.package_id, source_impact_fingerprint: fingerprint };
     const events = [
-      { ...common, sequence: 1, event_id: "evt-first-submit", event_type: "output_submitted", occurred_at: "2026-11-12T17:00:00Z", evidence_ref: "commit:first" },
+      { ...common, sequence: 1, event_id: "evt-first-submit", event_type: "output_submitted", occurred_at: "2026-11-12T17:00:00Z", evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) => [output, `commit:first#${index + 1}`])) },
       { ...common, sequence: 2, event_id: "evt-first-reject", event_type: "human_rejected", occurred_at: "2026-11-12T17:01:00Z", submission_event_id: "evt-first-submit", reviewer: "project-owner" },
-      { ...common, sequence: 3, event_id: "evt-second-submit", event_type: "output_submitted", occurred_at: "2026-11-12T17:02:00Z", evidence_ref: "commit:revision" },
+      { ...common, sequence: 3, event_id: "evt-second-submit", event_type: "output_submitted", occurred_at: "2026-11-12T17:02:00Z", evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) => [output, `commit:revision#${index + 1}`])) },
       { ...common, sequence: 4, event_id: "evt-second-accept", event_type: "human_accepted", occurred_at: "2026-11-12T17:03:00Z", submission_event_id: "evt-second-submit", reviewer: "project-owner" },
     ];
     const ledger = buildPdseSynchronizationLedger(plan, events);
     expect(ledger.packages.find((item) => item.package_id === root.package_id))
       .toMatchObject({ state: "accepted", submitted_event_id: "evt-second-submit", decision_event_id: "evt-second-accept" });
+    expect(verifyPdseSynchronizationLedger(ledger, plan)).toEqual([]);
+  });
+
+  test("requires one non-empty evidence reference for every required output", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
+      .find((item) => item.depends_on.length === 0);
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const common = {
+      sequence: 1,
+      event_id: "evt-incomplete-evidence",
+      event_type: "output_submitted",
+      package_id: root.package_id,
+      occurred_at: "2026-11-12T17:00:00Z",
+      source_impact_fingerprint: fingerprint,
+    };
+    const completeEvidence = Object.fromEntries(root.required_outputs.map((output, index) =>
+      [output, `commit:complete#${index + 1}`]
+    ));
+    expect(() => buildPdseSynchronizationLedger(plan, [{
+      ...common,
+      evidence_ref: Object.fromEntries(Object.entries(completeEvidence).slice(1)),
+    }])).toThrow("evidence must cover every required output exactly once");
+    expect(() => buildPdseSynchronizationLedger(plan, [{
+      ...common,
+      evidence_ref: { ...completeEvidence, "unrequested output": "commit:extra" },
+    }])).toThrow("evidence must cover every required output exactly once");
+    const blankEvidence = { ...completeEvidence, [root.required_outputs[0]]: " " };
+    expect(() => buildPdseSynchronizationLedger(plan, [{
+      ...common,
+      evidence_ref: blankEvidence,
+    }])).toThrow("requires a non-empty evidence reference for output");
+    const ledger = buildPdseSynchronizationLedger(plan, [{
+      ...common,
+      evidence_ref: completeEvidence,
+    }]);
     expect(verifyPdseSynchronizationLedger(ledger, plan)).toEqual([]);
   });
 
@@ -1691,7 +1727,7 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const dependent = packages.find((item) => item.depends_on.length > 0);
     const fingerprint = plan.evidence_hashes.impact_fingerprint;
     const events = [
-      { sequence: 1, event_id: "evt-submit", event_type: "output_submitted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:xyz" },
+      { sequence: 1, event_id: "evt-submit", event_type: "output_submitted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: Object.fromEntries(dependent.required_outputs.map((output, index) => [output, `commit:xyz#${index + 1}`])) },
       { sequence: 2, event_id: "evt-accept", event_type: "human_accepted", package_id: dependent.package_id, occurred_at: "2026-11-12T17:01:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-submit", reviewer: "project-owner" },
     ];
     expect(() => buildPdseSynchronizationLedger(plan, events))
@@ -1705,7 +1741,7 @@ describe("PDSE human acceptance synchronization ledger", () => {
     root.execution_status = "blocked_until_contract_freeze";
     const fingerprint = plan.evidence_hashes.impact_fingerprint;
     const events = [
-      { sequence: 1, event_id: "evt-submit-blocked", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: "commit:blocked" },
+      { sequence: 1, event_id: "evt-submit-blocked", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: fingerprint, evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) => [output, `commit:blocked#${index + 1}`])) },
       { sequence: 2, event_id: "evt-accept-blocked", event_type: "human_accepted", package_id: root.package_id, occurred_at: "2026-11-12T17:01:00Z", source_impact_fingerprint: fingerprint, submission_event_id: "evt-submit-blocked", reviewer: "project-owner" },
     ];
     expect(() => buildPdseSynchronizationLedger(plan, events))
@@ -1716,7 +1752,7 @@ describe("PDSE human acceptance synchronization ledger", () => {
     const plan = buildImpactPlan(baseManifest);
     const root = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages)
       .find((item) => item.depends_on.length === 0);
-    const base = { sequence: 1, event_id: "evt-1", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint, evidence_ref: "commit:abc" };
+    const base = { sequence: 1, event_id: "evt-1", event_type: "output_submitted", package_id: root.package_id, occurred_at: "2026-11-12T17:00:00Z", source_impact_fingerprint: plan.evidence_hashes.impact_fingerprint, evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) => [output, `commit:abc#${index + 1}`])) };
     expect(() => buildPdseSynchronizationLedger(plan, [{ ...base, source_impact_fingerprint: "0".repeat(64) }]))
       .toThrow("stale impact fingerprint");
     expect(() => buildPdseSynchronizationLedger(plan, [base, { ...base, sequence: 2 }]))
