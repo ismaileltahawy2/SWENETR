@@ -10,6 +10,7 @@ describe("TAHAWY currency-context reversal isolation", () => {
         amount_tahawy: "100000000",
         source_currency: "EGP",
         source_minor_digits: 2,
+        source_currency_definition_release_id: "test-egp-release-1",
       },
       {
         entry_kind: "reversal",
@@ -17,6 +18,7 @@ describe("TAHAWY currency-context reversal isolation", () => {
         amount_tahawy: "100000000",
         source_currency: "USD",
         source_minor_digits: 2,
+        source_currency_definition_release_id: "test-usd-release-1",
       },
     ])).toThrow(/net cannot be negative/);
   });
@@ -29,6 +31,7 @@ describe("TAHAWY currency-context reversal isolation", () => {
         amount_tahawy: "100000000",
         source_currency: "EUR",
         source_minor_digits: 2,
+        source_currency_definition_release_id: "test-eur-release-1",
       },
       {
         entry_kind: "reversal",
@@ -36,6 +39,29 @@ describe("TAHAWY currency-context reversal isolation", () => {
         amount_tahawy: "100000000",
         source_currency: "EUR",
         source_minor_digits: 3,
+        source_currency_definition_release_id: "test-eur-release-1",
+      },
+    ])).toThrow(/net cannot be negative/);
+  });
+
+
+  test("a reversal cannot be offset by a different definition release with the same currency and precision", () => {
+    expect(() => summarizeTahawyAggregationByCurrencyContext([
+      {
+        entry_kind: "claim",
+        route_choice: "swenetr_threshold",
+        amount_tahawy: "100000000",
+        source_currency: "EGP",
+        source_minor_digits: 2,
+        source_currency_definition_release_id: "test-egp-release-1",
+      },
+      {
+        entry_kind: "reversal",
+        route_choice: "swenetr_threshold",
+        amount_tahawy: "100000000",
+        source_currency: "EGP",
+        source_minor_digits: 2,
+        source_currency_definition_release_id: "test-egp-release-2",
       },
     ])).toThrow(/net cannot be negative/);
   });
