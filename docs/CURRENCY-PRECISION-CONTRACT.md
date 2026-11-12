@@ -53,3 +53,25 @@ The repository now contains migration 0183 and source-writer/API changes that pr
 The pure TAHAWY aggregation helper now requires and partitions by `source_currency_definition_release_id`, and returns that release identity in each context. This prevents same-code/same-exponent entries from different releases from being combined by the helper. The helper does not resolve IDs; callers must supply them from trusted persisted source evidence.
 
 **This checkpoint does not satisfy the versioned registry contract in this document.** The current source writers still obtain the numeric exponent from runtime `Intl`/ICU and do not persist a release ID. Migration 0183 stores only a number, not the release that justified it. The source-to-order-to-allocation chain remains incomplete, and no persisted read model can yet supply the new helper's release identity. The SIX raw-byte artifact, SHA-256, parser validation, reuse/licensing review, registry schema, reviewed EGP release, and explicit activation remain open. No legacy backfill or financial activation is authorized.
+
+## SIX ISO 4217 source reconnaissance — 2026-11-12 (candidate edition, not activated)
+
+The current SIX Financial Data Standards page identifies SIX as the ISO 4217 Maintenance Agency and describes its current and historical currency lists as available online free of charge. It links List One (current currencies and funds) in XML and List Three (historical currencies and funds) in XML. The page states that the lists change when a currency is created, withdrawn, or altered.
+
+- Official SIX standards page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Official List One XML endpoint linked by that page: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- Official List Three XML endpoint linked by that page: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-three.xml
+
+A secondary public repository, `unitsml/iso4217`, describes `raw/list-one.xml` as a verbatim SIX List One snapshot published `2026-09-17`, and its fetch script points to the same official SIX List One URL above. The fetched mirror text begins with XML root metadata `Pblshd="2026-09-17"`. This is useful source-chain reconnaissance and identifies a candidate edition for byte-level comparison; it is **not** proof that the mirror bytes equal the official endpoint response retrieved on this date.
+
+- Secondary snapshot description: https://github.com/unitsml/iso4217/blob/main/README.adoc
+- Secondary fetch script: https://github.com/unitsml/iso4217/blob/main/scripts/fetch.sh
+- Secondary raw snapshot: https://github.com/unitsml/iso4217/blob/main/raw/list-one.xml
+
+No official response body was captured as a binary artifact in this work session. No official response headers, exact byte length, SHA-256, or byte-for-byte comparison with the secondary mirror were established. The secondary repository reports its license as `NOASSERTION`; SIX's statement that lists are available free of charge does not, by itself, settle redistribution or derivative-database licensing. Therefore:
+- do not seed a production registry from the mirror;
+- do not treat `2026-09-17` as an activated SWENETR currency-definition release;
+- do not invent a release identity or backfill historical source precision;
+- keep legal/reuse review, official-byte capture, parser validation, and explicit owner activation as separate release gates.
+
+This source reconnaissance narrows the acquisition path but does not close the provenance or licensing gate.
