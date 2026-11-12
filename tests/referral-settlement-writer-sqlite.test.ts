@@ -334,6 +334,9 @@ test("settles vertical rewards from merchant ancestry only and ignores customer 
     ).all()).toEqual([
       { beneficiary_user_id: "settlement-referrer", amount_minor: 200, status: "held" },
     ]);
+    expect(sqlite.query(
+      "SELECT source_minor_digits FROM referral_tree_rewards WHERE allocation_id=?",
+    ).get(allocationId)).toEqual({ source_minor_digits: 2 });
 
     // A committed settlement consumes the reserve only by reclassifying it to
     // held reward/surplus destinations; it is not a beneficiary payout.
