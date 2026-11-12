@@ -409,3 +409,11 @@ Both the early idempotency lookup and the post-batch concurrent-key reconciliati
 - API projection: `698e2620e0eaec645bc43dd7d143683e2343fb9a`.
 - The query verifies persisted structural evidence; it does not independently re-prove historical route authorization or run against production D1.
 - No production or financial data was modified.
+
+
+The route-snapshot SQL predicate was centralized as `ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL` so the API and migration-backed SQLite test execute the same expression. The route migration regression now confirms a complete one-hop snapshot passes and a snapshot header with no ordered child hop fails.
+
+- Shared predicate commit: `0106f434132d3ce382ab099c2278cd71061f16c4`.
+- API reuse commit: `c9f74622da155b12c2b428ff1e26501bdc3651c7`.
+- Migration-backed SQL regression commit: `134c1feaa873dc201f1780260597e97967ea9d29`.
+- The SQLite regression checks the actual migration schema and shared predicate; it is not a live D1 session/concurrency test.
