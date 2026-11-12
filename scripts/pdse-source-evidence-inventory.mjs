@@ -1,0 +1,111 @@
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { resolve, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEFAULT_ROOTS = ["schemas", "src", "scripts", "migrations", "drizzle", "tests", "docs"];
+const INCLUDED_EXTENSIONS = new Set([".json", ".ts", ".tsx", ".js", ".mjs", ".sql", ".md"]);
+const EXCLUDED_DIRECTORIES = new Set([".git", "node_modules", "dist", "build", "coverage", "vendor"]);
+const MAX_FILE_BYTES = 1_000_000;
+
+function sha256(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function toPosixPath(value) {
+  return value.split(sep).join("/");
+}
+
+function extractIdentifiers(content) {
+  const patterns = [
+    { field: "contract_id", expression: /["']contract_id["']\\s*:\\s*["']([^"'\\s]+)["']/g },
+    { field: "contractId", expression: /["']contractId["']\\s*:\\s*["']([^"'\\s]+)["']/g },
+    { field: "registry_id", expression: /["']registry_id["']\\s*:\\s*["']([^"'\\s]+)["']/g },
+    { field: "$id", expression: /["']\\$id["']\\s*:\\s*["']([^"'\\s]+)["']/g },
+  ];
+  const found = [];
+  for (const { field, expression } of patterns) {
+    for (const match of content.matchAll(expression)) {
+      const value = match[1];
+      if (field === "$id" && !/(contract|pdse|swenetr)/i.test(value)) continue;
+      found.push({ field, value, offset: match.index });
+    }
+  }
+  found.sort((a, b) => a.offset - b.offset || a.field.localeCompare(b.field) || a.value.localeCompare(b.value));
+  return found.map(({ field, value }) => ({ field, value }));
+}
+
+function walk(directory, repositoryRoot, files) {
+  let entries;
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return;
+    throw error;
+  }
+  entries.sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) continue;
+    const absolutePath = resolve(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (!EXCLUDED_DIRECTORIES.has(entry.name)) walk(absolutePath, repositoryRoot, files);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const extension = entry.name.slice(entry.name.lastIndexOf("."));
+    if (!INCLUDED_EXTENSIONS.has(extension)) continue;
+    const stat = statSync(absolutePath);
+    if (stat.size > MAX_FILE_BYTES) continue;
+    const bytes = readFileSync(absolutePath);
+    const content = bytes.toString("utf8");
+    const identifiers = extractIdentifiers(content);
+    if (identifiers.length === 0) continue;
+    const path = toPosixPath(relative(repositoryRoot, absolutePath));
+    files.push({
+      path,
+      sha256: sha256(bytes),
+      bytes: stat.size,
+      identifiers,
+    });
+  }
+}
+
+/**
+ * Read-only discovery of exact contract/registry identifiers present in source.
+ * Results are evidence candidates only and must never be promoted to consumer
+ * prerequisites or review approvals automatically.
+ */
+export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS }) {
+  const root = resolve(repositoryRoot);
+  const files = [];
+  for (const candidate of roots) {
+    if (typeof candidate !== "string" || !candidate.trim()) {
+      throw new TypeError("Every scan root must be a non-empty relative path");
+    }
+    const directory = resolve(root, candidate);
+    if (directory !== root && !directory.startsWith(root + sep)) {
+      throw new Error(`Scan root escapes repository root: ${candidate}`);
+    }
+    walk(directory, root, files);
+  }
+  files.sort((a, b) => a.path.localeCompare(b.path));
+  const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
+  return {
+    inventory_id: "PDSE-SOURCE-EVIDENCE-INVENTORY",
+    version: "1.0.0",
+    mode: "read_only_discovery",
+    consumer_assignment: "not_performed",
+    review_state: "evidence_pending_owner_review",
+    implementation_authorized: false,
+    scanned_roots: [...roots],
+    files_scanned_with_identifiers: files.length,
+    identifiers_found: identifierCount,
+    files,
+  };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
+  const inventory = collectSourceEvidence({ repositoryRoot });
+  process.stdout.write(`${JSON.stringify(inventory, null, 2)}\\n`);
+}
