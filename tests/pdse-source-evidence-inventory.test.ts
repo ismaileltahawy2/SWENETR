@@ -27,6 +27,12 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.resolved_module_references.type).toBe("integer");
     expect(schema.properties.unresolved_module_references.type).toBe("integer");
     expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.required).toEqual(["source_path", "field", "value", "module_chain"]);
+    expect(schema.properties.files.items.properties.module_references.items.properties.target_path.pattern)
+      .toMatch(/\\.\\./);
+    expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.source_path.pattern)
+      .toMatch(/\\.\\./);
+    expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.module_chain.items.pattern)
+      .toMatch(/\\.\\./);
     expect(schema.properties.files.items.properties.consumer_markers.items.properties.consumer_id.enum)
       .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
@@ -49,6 +55,11 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.module_references_found).toBe(result.resolved_module_references + result.unresolved_module_references);
     expect(result.resolved_module_references).toBeGreaterThan(0);
     expect(result.files.length).toBeGreaterThan(0);
+    expect(result.files.flatMap((file) => file.module_references).every((reference) =>
+      reference.resolution === "resolved"
+        ? typeof reference.target_path === "string"
+        : reference.target_path === null
+    )).toBe(true);
     expect(result.files.every((file) =>
       Array.isArray(file.identifiers) &&
       Array.isArray(file.consumer_markers) &&
