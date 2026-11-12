@@ -1267,3 +1267,10 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Extended CommonJS evidence to both direct `require()` and `module.require()` calls.
 - Added regression coverage for dynamic imports, import attributes, nonliteral expressions, and both CommonJS call forms.
 - CircleCI passed the literal dynamic-import parser and schema contract: `0be233f30a9b058f4078f011dc2eef0ec2e7bbf2`, `95ac421655940a6fe264cde7f0fd3cdeb846ee29`, `2397793dcdfbf1fdeccebeeee57ed5461a6021d7`, `45ec127aa59b4653c03928787d79cbaceea799bc`, and `cd32ed8b17e0e51c514bfc21503d216932d39c0e`. CommonJS visitor/test corrections and final schema description update are awaiting exact-head CI.
+
+
+### Module-reference kind summary — 2026-11-12
+
+- Bumped the inventory contract to `1.6.0` and added a deterministic eight-kind summary, including zero-count kinds.
+- Added schema and CLI integration assertions proving the kind counters sum exactly to `module_references_found` and retain a stable kind order.
+- CircleCI passed scanner implementation `8856af729ab5276dd21e0cb251f5e4b3d1f57589`, schema `86e5c13c33a8e37ebfcbe2eb05eb26af08e25af4`, and regression/CLI assertions `7020e02acb22221595d68360160d0c3cc3d70a87`.
