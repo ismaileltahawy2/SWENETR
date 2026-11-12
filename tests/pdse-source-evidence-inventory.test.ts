@@ -148,6 +148,9 @@ describe("PDSE read-only source evidence inventory", () => {
     writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
     writeFileSync(join(temporaryRoot, "src", "features", "index.ts"), "export const feature = true;");
     writeFileSync(join(temporaryRoot, "src", "real-feature", "target.ts"), "export const target = true;");
+    writeFileSync(join(temporaryRoot, "src", "modern.mts"), "export const modern = true;");
+    writeFileSync(join(temporaryRoot, "src", "widget.jsx"), "export const widget = true;");
+    writeFileSync(join(temporaryRoot, "src", "ambient.d.ts"), "export type Ambient = string;");
     symlinkSync(join(temporaryRoot, "src", "real-feature"), join(temporaryRoot, "src", "feature-alias"));
     symlinkSync(join(temporaryRoot, "src", "helper.ts"), join(temporaryRoot, "src", "linked.ts"));
     const source = [
@@ -158,6 +161,9 @@ describe("PDSE read-only source evidence inventory", () => {
       'import { feature } from "./features";',
       'import { linked } from "./linked";',
       'import { target } from "./feature-alias/target";',
+      'import { modern } from "./modern";',
+      'import { widget } from "./widget";',
+      'import type { Ambient } from "./ambient";',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
@@ -177,6 +183,9 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./features", resolution: "resolved" },
       { specifier: "./linked", resolution: "relative_specifier_unresolved" },
       { specifier: "./feature-alias/target", resolution: "relative_specifier_unresolved" },
+      { specifier: "./modern", resolution: "resolved" },
+      { specifier: "./widget", resolution: "resolved" },
+      { specifier: "./ambient", resolution: "resolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
@@ -186,8 +195,11 @@ describe("PDSE read-only source evidence inventory", () => {
       "src/features/index.ts",
       null,
       null,
+      "src/modern.mts",
+      "src/widget.jsx",
+      "src/ambient.d.ts",
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(consumerFile.identifiers).toEqual([]);
     expect(consumerFile.consumer_markers).toEqual([]);
     expect(result.consumer_assignment).toBe("not_performed");
