@@ -192,7 +192,7 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
 
   visit(sourceFile);
   found.sort((a, b) =>
-    a.line - b.line || a.column - b.column || a.specifier.localeCompare(b.specifier)
+    a.line - b.line || a.column - b.column || a.specifier.localeCompare(b.specifier) || a.kind.localeCompare(b.kind)
   );
   return found;
 }
