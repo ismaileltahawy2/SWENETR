@@ -95,7 +95,8 @@ function walk(directory, repositoryRoot, files) {
     const content = bytes.toString("utf8");
     const identifiers = extractIdentifiers(content);
     const consumer_markers = extractConsumerMarkers(content);
-    if (identifiers.length === 0 && consumer_markers.length === 0) continue;
+    const module_references = extractModuleReferences(content);
+    if (identifiers.length === 0 && consumer_markers.length === 0 && module_references.length === 0) continue;
     const path = toPosixPath(relative(repositoryRoot, absolutePath));
     files.push({
       path,
@@ -103,6 +104,7 @@ function walk(directory, repositoryRoot, files) {
       bytes: stat.size,
       identifiers,
       consumer_markers,
+      module_references,
     });
   }
 }
