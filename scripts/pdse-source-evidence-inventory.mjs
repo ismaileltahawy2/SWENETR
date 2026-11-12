@@ -243,8 +243,11 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
       node.arguments.length >= 1) {
       recordModuleSpecifier(node.arguments[0], "dynamic_import");
     } else if (ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "require" &&
+      ((ts.isIdentifier(node.expression) && node.expression.text === "require") ||
+        (ts.isPropertyAccessExpression(node.expression) &&
+          ts.isIdentifier(node.expression.expression) &&
+          node.expression.expression.text === "module" &&
+          node.expression.name.text === "require")) &&
       node.arguments.length === 1) {
       recordModuleSpecifier(node.arguments[0], "require_call");
     }
