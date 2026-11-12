@@ -56,50 +56,35 @@ function extractConsumerMarkers(content) {
   return found;
 }
 
-function resolveRelativeModule(specifier, sourcePath, repositoryRoot) {
-  const base = resolve(sourcePath, "..", specifier);
-  if (base !== repositoryRoot && !base.startsWith(repositoryRoot + sep)) {
+function resolveRelativeModule(specifier, sourcePath, repositoryRoot, compilerOptions) {
+  const resolverOptions = {
+    ...compilerOptions,
+    allowJs: true,
+    preserveSymlinks: true,
+  };
+  const resolved = ts.resolveModuleName(specifier, sourcePath, resolverOptions, ts.sys).resolvedModule;
+  if (!resolved) return { resolution: "relative_specifier_unresolved", target_path: null };
+
+  const target = resolve(resolved.resolvedFileName);
+  if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) {
     return { resolution: "relative_specifier_unresolved", target_path: null };
   }
-  const candidates = [
-    base,
-    ...[".ts", ".tsx", ".mts", ".cts", ".d.ts", ".d.mts", ".d.cts", ".js", ".jsx", ".mjs", ".cjs", ".json"].map((extension) => base + extension),
-    ...["index.ts", "index.tsx", "index.mts", "index.cts", "index.d.ts", "index.d.mts", "index.d.cts", "index.js", "index.jsx", "index.mjs", "index.cjs", "index.json"].map((name) => resolve(base, name)),
-  ];
-  for (const candidate of candidates) {
-    if (!existsSync(candidate)) continue;
-    const stat = lstatSync(candidate);
-    if (!stat.isFile() || stat.isSymbolicLink()) continue;
-    const target = resolve(candidate);
-    if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) continue;
-    let actualTarget;
-    try {
-      actualTarget = realpathSync(target);
-    } catch {
-      continue;
-    }
-    if (actualTarget !== repositoryRoot && !actualTarget.startsWith(repositoryRoot + sep)) continue;
-    let ancestor = target;
-    let traversedSymlink = false;
-    while (ancestor !== repositoryRoot && ancestor.startsWith(repositoryRoot + sep)) {
-      ancestor = resolve(ancestor, "..");
-      try {
-        if (lstatSync(ancestor).isSymbolicLink()) {
-          traversedSymlink = true;
-          break;
-        }
-      } catch {
-        traversedSymlink = true;
-        break;
-      }
-    }
-    if (traversedSymlink) continue;
-    return {
-      resolution: "resolved",
-      target_path: toPosixPath(relative(repositoryRoot, target)),
-    };
+  if (pathTraversesSymlink(target, repositoryRoot)) {
+    return { resolution: "relative_specifier_unresolved", target_path: null };
   }
-  return { resolution: "relative_specifier_unresolved", target_path: null };
+  let actualTarget;
+  try {
+    actualTarget = realpathSync(target);
+  } catch {
+    return { resolution: "relative_specifier_unresolved", target_path: null };
+  }
+  if (actualTarget !== repositoryRoot && !actualTarget.startsWith(repositoryRoot + sep)) {
+    return { resolution: "relative_specifier_unresolved", target_path: null };
+  }
+  return {
+    resolution: "resolved",
+    target_path: toPosixPath(relative(repositoryRoot, target)),
+  };
 }
 
 function loadCompilerOptions(repositoryRoot) {
@@ -182,7 +167,7 @@ function matchesPathAlias(specifier, compilerOptions) {
 
 function resolvePathAlias(specifier, sourcePath, repositoryRoot, compilerOptions) {
   if (!matchesPathAlias(specifier, compilerOptions)) return null;
-  const resolved = ts.resolveModuleName(specifier, sourcePath, compilerOptions, ts.sys).resolvedModule;
+  const resolved = ts.resolveModuleName(specifier, sourcePath, { ...compilerOptions, allowJs: true, preserveSymlinks: true }, ts.sys).resolvedModule;
   if (!resolved) return { resolution: "relative_specifier_unresolved", target_path: null };
   const target = resolve(resolved.resolvedFileName);
   if (target !== repositoryRoot && !target.startsWith(repositoryRoot + sep)) {
@@ -221,7 +206,7 @@ function extractModuleReferences(content, sourcePath, repositoryRoot, compilerOp
       line: position.line + 1,
       column: position.character + 1,
       ...(isRelative
-        ? resolveRelativeModule(specifier, sourcePath, repositoryRoot)
+        ? resolveRelativeModule(specifier, sourcePath, repositoryRoot, compilerOptions)
         : aliasResolution),
     });
   }
