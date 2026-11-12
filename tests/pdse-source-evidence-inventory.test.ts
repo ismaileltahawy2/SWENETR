@@ -35,11 +35,14 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.identifiers_found).toBe(3);
     expect(result.files[0].path).toBe("schemas/order.json");
     expect(result.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.files[0].identifiers).toEqual([
+    expect(result.files[0].identifiers.map(({ field, value }) => ({ field, value }))).toEqual([
       { field: "$id", value: "urn:swenetr:contract:order-persistence:1.0.0" },
       { field: "contract_id", value: "ORDER-PERSISTENCE" },
       { field: "registry_id", value: "PDSE-ORDER-REGISTRY" },
     ]);
+    expect(result.files[0].identifiers.every((item) =>
+      item.line === 1 && Number.isInteger(item.column) && item.column > 0
+    )).toBe(true);
     expect(readFileSync(sourcePath, "utf8")).toBe(source);
   });
 
