@@ -32,7 +32,15 @@ export async function executeFulfillmentBatchWithRecovery<
       return { kind: "unavailable" };
     }
 
-    if (!needsSettlement(evidence)) {
+    let settlementRequired: boolean;
+    try {
+      settlementRequired = needsSettlement(evidence);
+    } catch {
+      // A failed policy/readback predicate is not proof that no settlement is due.
+      return { kind: "unverified" };
+    }
+
+    if (!settlementRequired) {
       return { kind: "recovered", settlementPending: false, settlement: null };
     }
 
