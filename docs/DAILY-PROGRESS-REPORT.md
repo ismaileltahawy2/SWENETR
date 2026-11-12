@@ -1668,3 +1668,14 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - This readback runs on the recovery path after an ambiguous/rejected fulfillment batch; it does not establish an independent post-acknowledgement audit of every successful batch. Database triggers remain the write-time cap. No claim of end-to-end TAHAWY claim settlement is made.
 - Implementation/helper commits: `49f032a9463a61aa0d2ba7a55e6b01cb08caa662`, `90232ee39dadcb83eb074eb413f8b8ead2c1b6a4`, `4d2da1e845bf41986407824a60d03fdaaf455bfc`, `3adab9c58effa4e877e99e0442f1e10183d1a887`. Test commits: `084201ea597a6199ba7a1c163459e27164be2ffe`, `a1ac2d62e9f940382686c39b3f9f8d06c8571a5d`, `2ba395c4d0bacbc83437631ac5255f98bffc837f`. CI status checked separately per commit.
 - No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
+
+
+### TAHAWY aggregation claim primary readback and replay verification — 2026-11-12
+
+- Added an exact claim-evidence predicate covering claim ID, account owner, entry kind, route, source family and ID, TAHAWY amount, source currency, currency precision, and idempotency key.
+- The new-claim endpoint now reads the inserted row back through its first-primary session and acknowledges success only when every persisted field matches the server-derived source evidence.
+- Hardened both replay paths: a pre-existing idempotency claim is checked against the current source entitlement and canonical currency precision; an ambiguous insert retry must match the complete expected claim evidence, not merely owner/route/source identifiers.
+- Added unit tests for missing evidence, wrong entry kind, and every identity/amount/context mismatch, plus source-contract tests proving the endpoint wires exact readback into new, idempotent, and concurrent retry outcomes.
+- The aggregation workflow remains a record-only route choice. SWENETR issuance, live-currency settlement, direct-live-currency route choice, and market trading remain disabled. No payout or conversion was introduced.
+- Helper commit: `64646eddb33ccfa3b12fc44149623375f8e85c04`; endpoint commits: `398ee8dac1f80d86817ddef06e2d12d3ab38390b`, `d6db3899b5ba842428ff0984bcd2f6160e979d9b`, `944e7659944ac110e59d0c8845b41bb6f8c6c262`; test commits: `7e275b3d11c2186e121f309dd3e1997edbe476bf`, `148b4a3e578ba8c73989a5833a94d644e6ca2d89`, `a4efade1670491ae043616fa7c5309c330d70b45`. CI checked separately; final statuses pending at report authoring.
+- No production D1 write, payout, migration deployment, merge, public release, or local Bun execution occurred.
