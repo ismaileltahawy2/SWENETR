@@ -1529,6 +1529,15 @@ test("refuses to commit a horizontal reward when its entitlement materialization
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_horizontal_entitlements WHERE allocation_id='allocation-a-b'",
     ).get()).toEqual({ count: 1 });
+    expect(() => db.query(`
+      INSERT INTO transaction_referral_rewards
+        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+         amount_minor,currency,rule_version,eligibility_snapshot,status)
+      SELECT 'horizontal-reversal-insert',allocation_id,order_id,beneficiary_merchant_id,
+             referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,
+             'reversed'
+      FROM transaction_referral_rewards WHERE allocation_id='allocation-a-b'
+    `).run()).toThrow(/compensating workflow/);
 
     // Simulate a partially applied/drifted migration: reward admission still
     // validates the route, but its AFTER INSERT entitlement writer is missing.
