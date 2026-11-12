@@ -55,6 +55,8 @@ WHEN OLD.status='preparing'
                   AND legacy_route.id=entitlement.route_id
                   AND legacy_route.original_merchant_id=hop.source_merchant_id
                   AND legacy_route.original_product_id=hop.source_product_id
+                  AND legacy_route.receiving_merchant_id=hop.receiving_merchant_id
+                  AND legacy_route.receiving_product_id=hop.receiving_product_id
                   AND legacy_route.canonical_product_id=hop.canonical_product_id
                   AND legacy_route.manufacturing_year=hop.manufacturing_year
                   AND legacy_route.source_restock_epoch=hop.source_restock_epoch
@@ -75,6 +77,12 @@ WHEN OLD.status='preparing'
                   AND json_extract(participant.value,'$.sourceRestockEpoch')=entitlement.restock_epoch
                   AND json_extract(participant.value,'$.chainId')=entitlement.chain_id
                   AND json_extract(participant.value,'$.hopId')=entitlement.hop_id
+                  AND json_extract(participant.value,'$.sequenceNo')=(SELECT snapshot_hop.sequence_no
+                    FROM stockout_route_order_snapshot_hops snapshot_hop
+                    WHERE snapshot_hop.snapshot_id=entitlement.order_snapshot_id
+                      AND snapshot_hop.order_id=reward.order_id
+                      AND snapshot_hop.chain_id=entitlement.chain_id
+                      AND snapshot_hop.hop_id=entitlement.hop_id)
                   AND json_extract(participant.value,'$.orderSnapshotId')=entitlement.order_snapshot_id
                   AND json_extract(participant.value,'$.fulfillmentEvidenceId')=entitlement.fulfillment_evidence_id
               )
