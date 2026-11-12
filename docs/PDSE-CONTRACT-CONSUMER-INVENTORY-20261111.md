@@ -250,3 +250,12 @@ This mirrors the schema's `additionalProperties: false` behavior at the runtime 
 **Regression coverage added:** unsupported root, consumer-entry, and prerequisite-record fields all produce `configuration_error`; `implementation_authorized` remains false.
 
 **Verification:** resolver implementation commit `6617d08127769b1f10b274afc5786a845e528222` — CircleCI passed. Regression-test commit `6db9f89396396c1cc43454d003e6ce7c4b07483f` — CircleCI pending at report time. The tests are not marked CI-verified until that run completes.
+
+
+## 12. CI-executed evidence inventory artifact — 2026-11-12
+
+The read-only `bun run pdse:inventory` command is now invoked in the branch's CircleCI verify job after the full test suite and local D1 migration smoke test. The generated JSON is stored as a CircleCI artifact at `pdse/pdse-source-evidence-inventory.json` for that run.
+
+This makes the current-head source-evidence snapshot retrievable from CI rather than relying only on source-level test fixtures. It does not change the scanner's meaning: identifier sightings and resolved static relative imports are evidence candidates only; they do not establish a consumer-to-contract dependency, runtime reachability, owner review, or approval. The output remains marked `consumer_assignment: not_performed`, `review_state: evidence_pending_owner_review`, and `implementation_authorized: false`.
+
+**Verification boundary:** this workflow change is not considered accepted until CircleCI succeeds on the exact resulting commit and the artifact is confirmed present in that run. The inventory command does not write to the repository source tree in developer/production runtime; the output file is created only in the ephemeral CI checkout for artifact collection. No registry entry was reviewed or populated, and no analyzer semantics were changed.
