@@ -844,3 +844,7 @@ Module specifier candidates now use the TypeScript compiler resolver rather than
 ### Module inventory coverage — schema 1.3.0
 
 The static evidence inventory now records bare external package specifiers and Node built-ins alongside relative, configured-alias, and local-workspace references. Distinct resolution states prevent external packages and runtime aliases from being confused with resolved repository files. Separate aggregate counters expose external package and built-in edges; executable dynamic imports remain excluded.
+
+### CommonJS static dependency evidence — schema 1.4.0
+
+Literal CommonJS `require("...")` calls are now captured alongside ESM import/export syntax. This adds local, external-package, and builtin module evidence for legacy CommonJS code while keeping dynamic imports and non-literal require expressions outside the graph.
