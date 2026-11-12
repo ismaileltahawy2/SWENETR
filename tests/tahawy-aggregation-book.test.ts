@@ -841,6 +841,7 @@ test("0182 requires Referral Tree aggregation claims to match the exact held sou
     { amount_tahawy: "200001" },
     { source_amount_minor: "1001" },
     { source_currency: "USD" },
+    { source_minor_digits: 3 },
   ] as const;
   for (const [index, mutation] of mismatches.entries()) {
     expect(() => insertEntry({
@@ -925,4 +926,27 @@ test("0183 keeps source-time precision immutable on both TAHAWY source families"
   expect(() => db.query(
     "UPDATE association_reward_tahawy SET source_minor_digits=3 WHERE id=?",
   ).run("precision-immutable-association")).toThrow(/source-time currency precision is immutable/);
+});
+
+
+test("0181 rejects Association claims with a different source-time currency precision", () => {
+  const sourceId = "association-claim-wrong-precision";
+  seedAssociationEntitlement(sourceId);
+  const associationClaim = claim({
+    id: "association-claim-wrong-precision-entry",
+    account_user_id: "association-beneficiary",
+    source_entitlement_type: "association_reward_tahawy",
+    source_entitlement_id: sourceId,
+    amount_tahawy: "1000",
+    source_amount_minor: "1000",
+    source_currency: "EGP",
+    source_minor_digits: "3",
+    idempotency_key: "aggregate:association-claim-wrong-precision",
+  });
+  expect(() => insertEntry(associationClaim, false)).toThrow(
+    /exact held paired minor-unit projection/,
+  );
+  expect(db.query(
+    "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE source_entitlement_id=?",
+  ).get(sourceId)).toEqual({ count: 0 });
 });
