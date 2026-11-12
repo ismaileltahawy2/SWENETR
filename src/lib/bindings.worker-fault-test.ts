@@ -21,16 +21,17 @@ const requestBatchCounts = new Map<string, number>();
 let originalDatabase: D1Database | undefined;
 let wrappedDatabase: D1Database | undefined;
 
-function wrapTahawyClaimStatement(statement: D1PreparedStatement, database: D1Database): D1PreparedStatement {
-  let boundClaimId: string | undefined;
+function wrapTahawyClaimStatement(statement: D1PreparedStatement, database: D1Database, boundClaimId?: string): D1PreparedStatement {
   return new Proxy(statement, {
     get(target, property) {
       const value = Reflect.get(target, property, target);
       if (property === "bind" && typeof value === "function") {
-        return (...args: Parameters<D1PreparedStatement["bind"]>) => {
-          boundClaimId = typeof args[0] === "string" ? args[0] : undefined;
-          return wrapTahawyClaimStatement(Reflect.apply(value, target, args) as D1PreparedStatement, database);
-        };
+        return (...args: Parameters<D1PreparedStatement["bind"]>) =>
+          wrapTahawyClaimStatement(
+            Reflect.apply(value, target, args) as D1PreparedStatement,
+            database,
+            typeof args[0] === "string" ? args[0] : undefined,
+          );
       }
       if (property === "run" && typeof value === "function") {
         return async (...args: Parameters<D1PreparedStatement["run"]>) => {
