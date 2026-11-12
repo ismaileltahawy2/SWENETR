@@ -112,3 +112,32 @@ The writer validates the source amount/currency/precision against the exact fulf
 `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md` contains dated historical checkpoints that still mention 1% and 50/40/10. A documentation-only supersession notice has now been appended: those values are historical and are superseded by the current owner-approved 2.5% gross-sale commission and 50/20/20/10 component split. Future integration fixtures must derive expected values from the current versioned policy; historical CI evidence proves only the code/policy at its exact commit.
 
 This correction does not rewrite historical run evidence or change commission behavior. No consumer-map status or required-contract assignment is made.
+
+
+## FIN / BE / API / UI — exact monetary read-boundary evidence — 2026-11-12
+
+The following source paths were rechecked after D4 approval. This is source evidence for the design and consumer proposal; it does not change the consumer map or authorize implementation.
+
+| Surface | Exact source evidence | Concrete defect / contract requirement |
+|---|---|---|
+| Public catalogue | `src/lib/api/commerce.functions.ts` `listProducts` selects `price_minor,currency` but not `currency_minor_digits`; `Product.price_minor` is typed `number`. | Project exact amount as decimal text and preserve source precision/provenance. |
+| Merchant inventory | `getMerchantDashboard` product projection selects `p.price_minor,p.currency` but omits `p.currency_minor_digits`. | Same shared DTO as catalogue; no route-specific scaling. |
+| Merchant order history | Query selects `orders.*`; Order model exposes `currency_minor_digits?: number | null`, but minor amounts remain `number`. | Cast amount fields to text at SQL boundary and consume immutable order precision. |
+| Stockout referral candidates | `listStockoutReferralCandidates` projects price and currency but omits precision; dashboard formatter assumes two digits. | Include the same source context as inventory/catalogue. |
+| Merchant KPI | `getMerchantDashboard` uses a single `SUM(CASE WHEN status='fulfilled' THEN total_minor END)` across products/currencies. | Replace scalar with context-partitioned exact totals only after a consistent-snapshot/overflow-safe aggregation strategy is approved. |
+| Owner Budget Surplus detail | `getOwnerBudgetSurplusLedger` selects `amount_minor` into JS `number`, limited to 500 rows. | `CAST(amount_minor AS TEXT)` before driver boundary; include precision/release/provenance derived only from validated immutable parent chain. |
+| Owner Budget Surplus totals | Same function runs unbounded `SUM(amount_minor)` grouped only by currency/bucket, typed as number. | SQLite SUM can overflow signed 64-bit; cast after SUM does not fix it. No REAL fallback. Use exact BigInt aggregation only with a proven consistency/resource bound. |
+| Owner UI | `src/routes/developer.tsx` `formatMinor` derives digits from current Intl and divides JS number by `10 ** digits`. | Consume MoneyAmountDTO; use persisted source precision and exact string formatting. |
+| TAHAWY owner details/counts | Details retain exact `amount_tahawy` strings; count query groups currency/component only and omits source precision/release context. | Preserve text amounts; carry source context into summary; never cast to SQLite numeric or JS Number. |
+
+### Important SQL/driver boundary finding
+
+A later `BigInt(number)` conversion is not a repair if the database driver already materialized a signed 64-bit SQLite integer as an unsafe JavaScript number. Every minor-unit amount must be cast to text in SQL before it crosses the Worker API boundary. The owner Budget Surplus aggregate additionally requires a different design because `SUM` can overflow inside SQLite before JavaScript receives a value.
+
+### Aggregation design gate
+
+- Budget Surplus entries are append-only/immutable under migration `0063_budget_surplus_unearned_commission.sql`; a stable high-water scan of immutable rows is a candidate exact aggregation strategy, subject to D1 limits and validation.
+- Fulfilled-order KPI rows have immutable financial facts but mutable lifecycle status. A multi-page scan can observe different fulfillment states across pages; a stable snapshot mechanism or separately authorized atomic rollup is required before returning an all-time total.
+- Until the above is proven, fail closed with a deterministic unavailable/too-large result rather than emit a mixed, truncated, floating-point or stale scalar.
+
+No runtime source, migration, test, or consumer-map record was changed by this review.
