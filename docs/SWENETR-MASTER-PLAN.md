@@ -848,3 +848,7 @@ The static evidence inventory now records bare external package specifiers and N
 ### CommonJS static dependency evidence — schema 1.4.0
 
 Literal CommonJS `require("...")` calls are now captured alongside ESM import/export syntax. This adds local, external-package, and builtin module evidence for legacy CommonJS code while keeping dynamic imports and non-literal require expressions outside the graph.
+
+### Static module evidence extension — inventory 1.5.0
+
+The source inventory records literal dynamic imports and both direct `require()` and `module.require()` calls. It intentionally excludes nonliteral dynamic import expressions. Import attributes do not prevent recording the literal first argument. These remain candidate source edges only; no consumer-to-contract relationship is auto-approved.
