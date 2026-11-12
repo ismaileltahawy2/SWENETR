@@ -28,6 +28,7 @@ describe("PDSE UI journey navigation and server authorization evidence", () => {
     }
     expect(storefront).toContain('href="/login?role=merchant"');
     expect(storefront).toContain('href="/login?role=customer"');
+    expect(storefront).toContain('href="/login?role=supplier"');
     for (const path of ["/about", "/contact", "/suggestions", "/policies"]) {
       expect(storefront).toContain(`href="${path}"`);
       expect(publicPage).toContain(`href="${path}"`);
