@@ -148,3 +148,10 @@ A new full-history SQLite schema test in commit `81cdb3f` asserts that the reser
 ### Remaining payout/compensation blockers
 
 No verified beneficiary payout writer, provider payout receipt ledger, external transfer reconciliation, or referral reward compensation writer has been established by the reviewed production API path. Reserve reclassification is implemented; payout and reward reversal are not. Keep payout/reversal blocked. The separate partial-ledger helper and SQLite prototype remain validation/design evidence only, not production writers.
+
+
+### External payout evidence inventory
+
+The retroactive descendant-family registry includes the logical name `external_payment_liability_evidence`, but the current migration history has no matching `CREATE TABLE` definition. Targeted source search also did not establish provider payout IDs, payment-provider references, payout-batch IDs, or bank-transfer references. Therefore this family is an inventory placeholder/unverified source, not a populated or queryable payout ledger. It cannot support a claim that a reward was transferred, received, refunded, or charged back.
+
+Before payout design can become implementation, identify the actual provider/bank source of truth (or approve an internal manual-transfer evidence workflow), then specify immutable provider event identity, beneficiary identity, currency/minor precision, amount, settlement batch, event state, timestamps, idempotency, evidence retention, reconciliation, and dispute/return handling. No such provider integration or manual transfer workflow is assumed by this design.
