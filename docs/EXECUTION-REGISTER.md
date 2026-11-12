@@ -192,3 +192,9 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Association distribution uses distinct sorted recipients and floor division; distributed amount cannot mathematically exceed the validated pool.
 - No helper-level defect found within the current safe-integer input contract. This does not resolve SQL aggregate overflow, numeric API DTOs, currency precision, or provenance gaps.
 - Documentation-only change; no commission rules, runtime, or financial writes changed.
+
+### Referral distribution and ancestry-boundary review — 2026-11-12
+
+- Audited referral tree/equal distribution and TAHAWY tree distribution. Inputs are safe-integer/bigint guarded; exact weighted arithmetic and conservation checks are present.
+- Canonical ancestry validation caps paths at 32 nodes, but the exported distribution helper and settlement-plan builder do not independently enforce that cap. This is recorded as an implicit internal trust boundary and a future guard/type requirement, not changed without implementation authorization.
+- No commission/referral runtime or ledger behavior changed.
