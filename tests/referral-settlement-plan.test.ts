@@ -121,6 +121,17 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
   })).toThrow(/merchant ancestry ids must be non-empty trimmed strings/);
 });
 
+test("settlement planner rejects ancestry beyond the persisted 53-position depth ceiling", () => {
+  const ancestry = Array.from({ length: 54 }, (_, index) => `ancestor-${index}`);
+  expect(() => buildReferralSettlementPlan({
+    allocationReferralShareMinor: 20,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ancestry }],
+    verifiedEligibleMerchantIds: [],
+  })).toThrow("merchant ancestry exceeds the persisted maximum depth of 53 beneficiary positions");
+});
+
 test("settlement planner conserves small aggregate referral pools across missing and present attribution", () => {
   for (let aggregate = 0; aggregate <= 128; aggregate += 1) {
     for (let merchantCount = 0; merchantCount <= 4; merchantCount += 1) {
