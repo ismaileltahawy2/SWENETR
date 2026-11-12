@@ -22,7 +22,7 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers", "module_references"]);
     expect(schema.properties.consumer_markers_found.type).toBe("integer");
     expect(schema.properties.consumer_marker_summary.minItems).toBe(15);
-    expect(schema.properties.consumer_marker_summary.maxItems).toBe(15);
+    expect(schema.properties.consumer_marker_summary.maxItems).toBe(15);\n    expect(schema.properties.module_references_found.type).toBe("integer");\n    expect(schema.properties.resolved_module_references.type).toBe("integer");\n    expect(schema.properties.unresolved_module_references.type).toBe("integer");
     expect(schema.properties.files.items.properties.consumer_markers.items.properties.consumer_id.enum)
       .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
@@ -41,7 +41,7 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
     expect(result.implementation_authorized).toBe(false);
-    expect(result.consumer_marker_summary).toHaveLength(15);
+    expect(result.consumer_marker_summary).toHaveLength(15);\n    expect(result.module_references_found).toBe(result.resolved_module_references + result.unresolved_module_references);\n    expect(result.resolved_module_references).toBeGreaterThan(0);
     expect(result.files.length).toBeGreaterThan(0);
     expect(result.files.every((file) =>
       Array.isArray(file.identifiers) &&
