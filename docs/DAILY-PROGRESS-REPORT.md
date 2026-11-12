@@ -1308,3 +1308,14 @@ The CLI integration test continues to verify complete evidence-record shape and 
 - Canonicalized scan roots, collapsed equivalent paths and descendant roots, and retained deterministic ordering.
 - Prevented explicit scan-root arguments from bypassing excluded-directory policy (including `node_modules`).
 - CircleCI passed implementation `3a178f45a55d2b2dcbb840ef399b5fc5191952a2` and regression coverage `380b7ae7059afb1fab88524ce00257c8b9bfd057`.
+
+## 2026-11-12 — PDSE consumer resolver strict-record boundary
+
+- **Active branch:** `docs/parallel-development-engine-20261110`
+- **Resolver change:** commit `6617d08127769b1f10b274afc5786a845e528222`; CircleCI `ci/circleci: verify` passed.
+- **Regression tests:** commit `6db9f89396396c1cc43454d003e6ce7c4b07483f`; CircleCI was pending when this snapshot was written. Do not count these tests as CI-verified until the run completes.
+- **Inventory documentation:** commit `25fc0479878e204b138d8b2642d22836f68e1d14`; CI status not yet checked at snapshot time.
+- **Scope:** runtime validation now rejects undeclared keys on the registry root, selected consumer record, and prerequisite record. Unrelated consumer entries remain isolated in the single-consumer resolver; the migration-parity evaluator continues to enforce whole-registry inventory integrity.
+- **Safety:** no consumer mapping was approved, no contract prerequisite was inferred, `implementation_authorized` remains false, and no migration, payout, production write, merge, or deployment was performed.
+- **Completion reporting:** overall SWENETR percentage remains **Baseline pending audit**; this narrow PDSE change is not a defensible basis for a project-wide completion percentage.
+- **Next:** poll the exact CI run for the regression-test commit, then continue targeted resolver/analyzer regression review.
