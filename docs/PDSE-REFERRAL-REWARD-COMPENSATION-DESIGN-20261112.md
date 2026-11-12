@@ -105,3 +105,10 @@ The replay-safe migration correction and full-history tests are now green:
 - `46f2195` and `59ed7f5` — compensation and historical payout-gap documentation corrections; CircleCI passed.
 
 The initial combined 18-trigger inventory test in commit `d8121fb` failed. It was split into two focused full-history tests in `0013c97`, which passed. The failed test is not counted as verification evidence.
+
+
+## Production call-path boundary — 2026-11-12
+
+The production API does import and invoke `settleHeldReferralReserve` from the fulfillment flow and exposes `settleMyFulfilledReferralReserve`. The endpoint accepts only an allocation ID, authenticates the current merchant, uses the first-primary D1 session, and lets the writer re-derive amounts, beneficiaries, route facts, currency, snapshots, and destinations. Its success message explicitly describes reclassification into held destinations **without payout**. Fulfillment returns a pending-settlement response if this held-destination transition cannot be proven. This confirms the reserve-to-held-destination path is integrated; it does not establish a beneficiary payout or refund/chargeback path.
+
+A targeted scan of `src/lib/api/commerce.functions.ts` found no payout, withdrawal, disbursement, or wallet-transfer implementation. The reviewed API's only "transfer" mention is an explicit limitation statement. This is source-path evidence, not proof that no external provider or unreviewed module exists.
