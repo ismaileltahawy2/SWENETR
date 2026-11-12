@@ -1,6 +1,10 @@
 -- Capture the currency minor-unit exponent on the source entitlement itself.
 -- Existing rows remain NULL because their creation-time runtime metadata was not
 -- persisted; they cannot be claimed until a reviewed historical evidence bridge exists.
+ALTER TABLE association_pool_rewards
+  ADD COLUMN source_minor_digits INTEGER
+  CHECK (source_minor_digits IS NULL OR source_minor_digits BETWEEN 0 AND 4);
+
 ALTER TABLE association_reward_tahawy
   ADD COLUMN source_minor_digits INTEGER
   CHECK (source_minor_digits IS NULL OR source_minor_digits BETWEEN 0 AND 4);
@@ -8,6 +12,13 @@ ALTER TABLE association_reward_tahawy
 ALTER TABLE referral_tree_rewards
   ADD COLUMN source_minor_digits INTEGER
   CHECK (source_minor_digits IS NULL OR source_minor_digits BETWEEN 0 AND 4);
+
+CREATE TRIGGER IF NOT EXISTS trg_association_pool_reward_precision_immutable
+BEFORE UPDATE OF source_minor_digits ON association_pool_rewards
+WHEN NEW.source_minor_digits IS NOT OLD.source_minor_digits
+BEGIN
+  SELECT RAISE(ABORT, 'Association minor-unit source-time currency precision is immutable');
+END;
 
 CREATE TRIGGER IF NOT EXISTS trg_association_reward_tahawy_precision_immutable
 BEFORE UPDATE OF source_minor_digits ON association_reward_tahawy
