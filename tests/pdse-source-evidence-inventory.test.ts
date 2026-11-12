@@ -173,6 +173,7 @@ describe("PDSE read-only source evidence inventory", () => {
       'import "./loop";',
       'const lazyModule = import("./lazy");',
       '// import { commented } from "./commented";',
+      'type LazyShape = import("./types").Shape;',
     ].join("\n");
     writeFileSync(join(temporaryRoot, "src", "consumer.ts"), source);
 
@@ -197,6 +198,7 @@ describe("PDSE read-only source evidence inventory", () => {
       { specifier: "./ambient", resolution: "resolved" },
       { specifier: "../../../outside", resolution: "relative_specifier_unresolved" },
       { specifier: "./loop", resolution: "resolved" },
+      { specifier: "./types", resolution: "resolved" },
     ]);
     expect(consumerFile.module_references.map((item) => item.target_path)).toEqual([
       "src/helper.ts",
@@ -211,10 +213,11 @@ describe("PDSE read-only source evidence inventory", () => {
       "src/ambient.d.ts",
       null,
       "src/loop.ts",
+      "src/types.ts",
     ]);
-    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    expect(result.module_references_found).toBe(14);
-    expect(result.resolved_module_references).toBe(10);
+    expect(consumerFile.module_references.map((item) => item.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15]);
+    expect(result.module_references_found).toBe(15);
+    expect(result.resolved_module_references).toBe(11);
     expect(result.unresolved_module_references).toBe(4);
     expect(consumerFile.reachable_identifier_candidates).toEqual([{
       source_path: "src/contracts/policy.json",
