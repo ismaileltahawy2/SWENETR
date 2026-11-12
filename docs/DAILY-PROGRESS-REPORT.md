@@ -1161,3 +1161,18 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Resolver now loads compiler options from the repository `tsconfig.json` and resolves only explicitly declared `compilerOptions.paths` aliases in addition to relative specifiers.
 - Alias targets use TypeScript's resolver and remain subject to repository-root and symlink safety checks.
 - Added a regression fixture proving an `@/*` alias produces a reachable identifier candidate. Bare package imports and aliases absent from tsconfig remain outside the evidence set.
+
+
+### Exact-head verification — 2026-11-12 (path aliases and scan-root safety)
+
+**CircleCI verified green**
+- TypeScript `compilerOptions.paths` resolver implementation: `3aab79fd1998fe03ec4275c9adee1c75554f48e6`.
+- Alias-resolution regression fixture: `03cfb2fd05b2eb0dcd4f847f83950b2f7722d04e`.
+- Alias fixture aligned with Bundler module settings: `5d2d1c5ce31c97e29e1c6858c55d0f113bb3b3ae`.
+- Repository CLI test asserts checked-in `@/*` / `@higgsfield-ai/icons/*` aliases resolve: `064f412870382ccafd908070711f69b397cefc87`.
+- Inventory scope and master-plan documentation: `748fa197096647bdbb20d7000f25c162aed57b30`, `d7aa1a92caf7a492140730f1608a7305623e1073`, and `715daf4c6e39ac9930c7f98c4bd9997a61364338`.
+
+**Current limits**
+- Alias resolution is based only on declared `tsconfig.json` `compilerOptions.paths`; it does not infer Vite-only aliases or bare package dependencies.
+- Local Bun execution was not performed. CI runs the repository test workflow; no claim is made that the inventory artifact was manually exported or independently reviewed.
+- Consumer-to-contract assignments remain unreviewed and unauthorized.
