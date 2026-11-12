@@ -79,7 +79,7 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false, d1BatchFaultRequestId } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false, d1BatchFaultRequestId, d1StatementFault = false } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
@@ -88,6 +88,7 @@ async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseU
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
   if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = typeof d1BatchFault === "string" ? d1BatchFault : "commit-then-throw";
   if (d1BatchFaultRequestId) headers["x-swenetr-test-request-id"] = d1BatchFaultRequestId;
+  if (d1StatementFault) headers["x-swenetr-test-d1-statement-fault"] = "commit-then-throw-tahawy-claim";
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
@@ -1984,9 +1985,15 @@ VALUES
     throw new Error("Cross-account TAHAWY aggregation claim was not denied: HTTP " + crossAccountAggregationChoice.response.status + " " + crossAccountAggregationChoice.body.slice(0, 900));
   }
   const budgetSurplusBeforeAggregationChoice = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries;"]);
-  const recordedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  const recordedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, {
+    cookie: "swenetr_session=rpc-session-merchant-b",
+    d1StatementFault: true,
+  });
   if (recordedAggregationChoice.response.status >= 500 || recordedAggregationChoice.okValue?.s !== 2) {
     throw new Error("Beneficiary's TAHAWY aggregation choice failed: HTTP " + recordedAggregationChoice.response.status + " " + recordedAggregationChoice.body.slice(0, 900));
+  }
+  if (!logStream.join("").includes("SWENETR_TEST_D1_STATEMENT_COMMIT_THEN_THROW_TAHAWY_CLAIM")) {
+    throw new Error("The Worker did not confirm the one-shot post-commit TAHAWY claim statement acknowledgement fault.");
   }
   const repeatedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (repeatedAggregationChoice.response.status >= 500 || repeatedAggregationChoice.okValue?.s !== 2) {
