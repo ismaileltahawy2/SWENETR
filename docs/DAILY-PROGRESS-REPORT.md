@@ -1347,3 +1347,13 @@ The daily-report documentation commit `24eeb7e93dae9ee0880e34f498ad7b837fd10b76`
 ### CI status correction — 2026-11-12 (timestamp-parity documentation)
 
 The documentation-only blueprint commit 558d64e12ab7318b4bf402653b50f37a72f58160 returned CircleCI failure. Its diff contains only the ten-line timestamp-parity note; the CircleCI job details were not accessible in this session, so the failure cause is unclassified. The separate daily-report documentation commit ac8d66652671fbd6444143dd09f438a32bf45119 subsequently returned CircleCI success. The runtime and test commits cf1d759c72647e217e67e11ef5d26d338765912e and 3670d143e47bbf87324915c19fcef0c1f7f956a1 each returned CircleCI success. Do not treat the failed documentation check as a code-test failure, and do not infer an overall branch-green state from the individual successful commits.
+
+
+## 2026-11-12 — impact analyzer input and evidence boundary follow-up
+
+- **Configuration/engine reads:** impact analyzer now resolves the consumer registry, UI surface contract, and every engine file through the same canonical repository-containment check used for affected source evidence.
+- **Regression coverage:** existing symlink escape test remains; additional assertions reject both absolute external paths and relative traversal paths while preserving an in-root positive control.
+- **Timestamp parity:** runtime now accepts RFC 3339 offsets through 23:59 and lowercase t/z separators. Existing tests that encoded the former 14-hour restriction were corrected to the RFC 3339 range; invalid +24:00 and +23:60 remain rejected.
+- **Verified CircleCI:** configuration/engine containment implementation 6c8da665c8582277986e0e35b6279e9ef92113a0; cleanup 932b70987d81112734d4104e9f5862002f77a5e7; lowercase timestamp implementation fceda06f71a4f83b5352427f01d57b90601b3377; lowercase timestamp tests a223ba255f2df38746f512cc6ca91469d5b31d8e.
+- **Pending exact-head CI:** absolute/traversal path regression 48eb35003d52c25493e7601c9c7dd47e98892dbd; final RFC 3339 legacy-case alignment 60af20863015bd382445cb33a297e7991facd3a1. No local Bun execution was performed.
+- **Safety:** analyzer remains read-only, execution_authorized and write_operations remain false, and no financial, migration, merge, deployment, or production action was performed.
