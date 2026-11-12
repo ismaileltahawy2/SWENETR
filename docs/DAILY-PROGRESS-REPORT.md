@@ -1750,3 +1750,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Migration commit `208f9da0c96203f640d2d1d13d789d44d2202acc` — CircleCI verify passed.
 - Test commit `32fe789816adbfb851bdf4bffbcf36edbe4c619c` — CircleCI verify pending at report authoring. No test success is claimed yet.
 - This guard does not solve missing source-time currency-definition release provenance, and does not prove hosted D1 concurrent execution. No compensation writer, live financial mutation, payout, migration deployment, merge, or public release was performed.
+
+### Exact source-snapshot enforcement for both TAHAWY claim families — 2026-11-12
+
+- Added migration `0182_tahawy_referral_claim_exact_source_snapshot.sql`. A Referral Tree claim must now match the exact held source beneficiary, TAHAWY amount, source minor-unit amount, and currency at the database insert boundary.
+- Together with migration 0181, the two source families now have DB-level exact claim binding: Referral Tree source snapshot; Association TAHAWY source plus exact held paired minor-unit projection. Association paired status is also locked while its TAHAWY claim remains active.
+- Regression coverage exercises valid Referral Tree evidence and rejects mismatched TAHAWY amount, source minor amount, and currency. Test commit `685fa1835190e8cd5cb31f9a99bff0fca79f9d2a` is pending CircleCI at report authoring.
+- CI verify passed for 0181 migration `208f9da0c96203f640d2d1d13d789d44d2202acc`, its paired-projection test `32fe789816adbfb851bdf4bffbcf36edbe4c619c`, report update `866f814bee027836df161874aff388afbf959390`, and 0182 migration `623924c2c9509071fffc461000bc878f049f46c8`.
+- These insert guards bind immutable source snapshots but do not supply source-time currency-definition release provenance, an approved compensation writer, or hosted D1 race evidence. No payout or production mutation was performed.
