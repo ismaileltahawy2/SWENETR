@@ -645,3 +645,21 @@ Commits:
 - Final static sequence/endpoint assertions: `587af3e` — CircleCI pending at documentation time.
 
 The migration cleanup and one-to-one legacy-link tests from the preceding section also passed. No production database or financial records were modified.
+
+
+## Referral reward reversal state is fail-closed pending compensating workflow — 2026-11-12
+
+A source audit found that the reward tables define `cancelled` and `reversed` statuses, while the reviewed commerce API and settlement writer contain no referral reward reversal/refund/chargeback writer. The settlement header and actor audit ledger are immutable commit evidence, not a post-settlement compensating ledger. A status-only update could therefore imply a reversal without a corresponding audited compensating event.
+
+Migration `0179_block_unverified_referral_reward_reversals.sql` now blocks transitions of both `referral_tree_rewards` and `transaction_referral_rewards` into `cancelled` or `reversed` until a separately approved compensating workflow exists. It does not change held reward records, move money, alter reserve balances, or modify horizontal entitlement rows.
+
+Regression coverage:
+- The successful horizontal settlement fixture attempts both direct `reversed` and `cancelled` status updates; both must abort, reward status remains `held`, and the corresponding horizontal entitlement remains present.
+- Static migration coverage asserts both reward-family guards are installed.
+
+Commits:
+- Migration `dd9c028` — CircleCI passed.
+- Horizontal status/entitlement regression `b9f93e2` — CircleCI pending at documentation time.
+- Static guard coverage `9630f8b` — CircleCI pending at documentation time.
+
+Important limitation: this is a fail-closed safety barrier, not a completed reversal feature. A future design still needs the compensating entry semantics, partial/full reversal rules, actor/provider evidence, idempotency, reserve/destination accounting treatment, and legal review. Paid-out reward recovery remains outside this barrier. The horizontal entitlement slot remains consumed until genuine restock, regardless of any future financial reversal.
