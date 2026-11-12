@@ -127,11 +127,16 @@ export function materializeReferralTreePathContributions(
     .sort((a, b) => a.userId.localeCompare(b.userId));
   const rows: ReferralTreePathContributionRow[] = [];
   const identities = new Set<string>();
+  const aggregateRewardIdentities = new Set<string>();
 
   for (const aggregate of aggregates) {
     assertIdentity(aggregate.userId, "aggregate beneficiary");
     const aggregateRewardId = input.aggregateRewardIds.get(aggregate.userId);
     assertIdentity(aggregateRewardId, "aggregate reward id");
+    if (aggregateRewardIdentities.has(aggregateRewardId)) {
+      throw new TypeError("aggregate reward identities must be distinct per beneficiary");
+    }
+    aggregateRewardIdentities.add(aggregateRewardId);
     if (!Number.isSafeInteger(aggregate.totalAmountMinor) || aggregate.totalAmountMinor <= 0
       || !Array.isArray(aggregate.pathContributions) || aggregate.pathContributions.length === 0) {
       throw new RangeError("aggregate reward must have a positive amount and at least one path contribution");
