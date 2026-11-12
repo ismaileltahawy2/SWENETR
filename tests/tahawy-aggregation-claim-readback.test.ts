@@ -109,3 +109,15 @@ test("concurrent retry readback selects every field required by the exact-eviden
   expect(endpoint.slice(retryEnd, endpoint.indexOf("const savedClaim", retryEnd)))
     .toContain("source_amount_minor: source.amount_minor");
 });
+
+test("claim replay, ambiguous retry, and initial readback all reject a claim with a compensating reversal", () => {
+  const start = commerceSource.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = commerceSource.indexOf("export const createStockoutReferral", start);
+  const endpoint = commerceSource.slice(start, end);
+
+  expect(endpoint).toContain("AS has_reversal");
+  expect(endpoint).toContain("existing.has_reversal !== 0");
+  expect(endpoint).toContain("retry.has_reversal === 0");
+  expect(endpoint).toContain("savedClaim?.has_reversal !== 0");
+  expect(endpoint).toContain("reversal.compensates_entry_id=e.id");
+});
