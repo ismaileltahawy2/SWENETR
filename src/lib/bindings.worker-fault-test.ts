@@ -1,6 +1,6 @@
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { env } from "cloudflare:workers";
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 
 type TestAppEnv = {
   DB?: D1Database;
@@ -15,9 +15,42 @@ type TestAppEnv = {
 };
 
 let injectedCommitThenThrow = false;
+let injectedTahawyClaimCommitThenThrow = false;
 const requestBatchCounts = new Map<string, number>();
 let originalDatabase: D1Database | undefined;
 let wrappedDatabase: D1Database | undefined;
+
+function wrapTahawyClaimStatement(statement: D1PreparedStatement): D1PreparedStatement {
+  return new Proxy(statement, {
+    get(target, property) {
+      const value = Reflect.get(target, property, target);
+      if (property === "bind" && typeof value === "function") {
+        return (...args: Parameters<D1PreparedStatement["bind"]>) =>
+          wrapTahawyClaimStatement(Reflect.apply(value, target, args) as D1PreparedStatement);
+      }
+      if (property === "run" && typeof value === "function") {
+        return async (...args: Parameters<D1PreparedStatement["run"]>) => {
+          const result = await Reflect.apply(value, target, args);
+          const localTestEnabled =
+            (env as unknown as TestAppEnv).SWENETR_TEST_FAULT_INJECTION ===
+            "commit-then-throw-local-only";
+          const faultMode = getRequestHeader("x-swenetr-test-d1-statement-fault");
+          if (
+            localTestEnabled &&
+            faultMode === "commit-then-throw-tahawy-claim" &&
+            !injectedTahawyClaimCommitThenThrow
+          ) {
+            injectedTahawyClaimCommitThenThrow = true;
+            console.error("[swenetr-test] SWENETR_TEST_D1_STATEMENT_COMMIT_THEN_THROW_TAHAWY_CLAIM");
+            throw new Error("Injected local-test D1 claim statement acknowledgement loss after commit.");
+          }
+          return result;
+        };
+      }
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as D1PreparedStatement;
+}
 
 function wrapBatchTarget(database: D1Database): D1Database {
   return new Proxy(database, {
@@ -27,6 +60,14 @@ function wrapBatchTarget(database: D1Database): D1Database {
         return (consistency: Parameters<D1Database["withSession"]>[0]) => {
           const session = Reflect.apply(value, target, [consistency]) as D1Database;
           return wrapBatchTarget(session);
+        };
+      }
+      if (property === "prepare" && typeof value === "function") {
+        return (query: string) => {
+          const statement = Reflect.apply(value, target, [query]) as D1PreparedStatement;
+          return /INSERT\\s+INTO\\s+tahawy_aggregation_book_entries/i.test(query)
+            ? wrapTahawyClaimStatement(statement)
+            : statement;
         };
       }
       if (property === "batch" && typeof value === "function") {
