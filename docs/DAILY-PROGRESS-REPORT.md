@@ -1560,3 +1560,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added a regression test asserting predicate failure cannot claim successful recovery or invoke settlement.
 - Commit `c202b2cfaa344069ee8444c5283f3f85e055282b` contains the helper guard; `f71408cda1a78844a440c3749fcf7bdca1b2b1e8` contains the regression test. CircleCI `verify` for `f71408c`: success.
 - This is helper-level failure-path coverage; it does not claim a new production D1 or browser E2E run. No local Bun execution, production write, payout, migration deployment, merge, or public release occurred.
+
+### Concurrent merchant cancellation readback reconciliation — 2026-11-12
+
+- Reviewed the cancellation handler's ambiguous-batch recovery for two same-merchant requests racing on the same pending/accepted order.
+- Found that the losing request's readback was keyed to its own newly generated cancellation event ID. If the competing request had already committed the one valid cancellation event, the loser could fail to recognize the durable winner because its generated event ID was never inserted.
+- Changed the ambiguous-outcome readback to require the cancelled terminal state, exactly one cancellation event, and that event's actor to be the authenticated order-owning merchant. It no longer requires the losing request's unused event ID. This remains fail-closed for duplicate events, wrong actors, and non-cancelled states through `isCompleteOrderCancellationReadback`.
+- Added a regression test for the concurrent retry evidence shape. Commit `ce6648e6209f2ee2902b62a31bafec343b7eac4a` contains the readback correction; `6168198eea3cd4810265e82579ecd448de72b1fe` adds the test. CircleCI `verify` for `6168198`: success.
+- The test validates the evidence predicate, not a live concurrent D1 race. No local Bun run, production D1 write, payout, migration deployment, merge, or public release occurred.
