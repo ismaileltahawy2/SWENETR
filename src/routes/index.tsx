@@ -648,7 +648,7 @@ function HomePage() {
                 "List available products and receive demand from a wider network.",
               )}
             </p>
-            <a href="#merchant">
+            <a href="/login?role=supplier">
               {t("انضم كمورد", "Join as a supplier")} <Icon name="arrow" />
             </a>
           </article>
