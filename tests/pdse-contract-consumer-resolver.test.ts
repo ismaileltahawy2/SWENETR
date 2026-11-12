@@ -400,6 +400,18 @@ describe("PDSE consumer-gate migration evaluator", () => {
     expect(result.implementation_authorized).toBe(false);
   });
 
+  test("rejects an empty parity scope instead of confirming vacuous parity", () => {
+    const result = evaluateConsumerGateMigration({
+      requiredConsumerIds: ids,
+      parityConsumerIds: [],
+      legacyBlockedWorkstreams: [],
+      registry: reviewedRegistry([]),
+      observedContracts: [],
+    });
+    expect(result.status).toBe("configuration_error");
+    expect(result.implementation_authorized).toBe(false);
+  });
+
   test("rejects malformed evaluator inputs without authorizing implementation", () => {
     const result = evaluateConsumerGateMigration({
       requiredConsumerIds: ["DB", "DB"],
