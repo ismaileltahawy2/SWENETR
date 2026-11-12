@@ -59,7 +59,8 @@
           "sha256",
           "bytes",
           "identifiers",
-          "consumer_markers"
+          "consumer_markers",
+          "module_references"
         ],
         "properties": {
           "path": {
@@ -149,6 +150,36 @@
                 "column": {
                   "type": "integer",
                   "minimum": 1
+                }
+              }
+            }
+          },
+          "module_references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "specifier",
+                "line",
+                "column",
+                "resolution"
+              ],
+              "properties": {
+                "specifier": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "column": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "resolution": {
+                  "const": "relative_specifier_unresolved"
                 }
               }
             }
