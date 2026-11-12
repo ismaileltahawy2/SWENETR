@@ -126,3 +126,11 @@ test("rejects an oversized ancestry snapshot even when every materialized depth 
   expect(() => materializeReferralTreePathContributions(input))
     .toThrow("referral path ancestry arrays must contain 1..53 beneficiary positions and have equal lengths");
 });
+
+
+test("rejects one aggregate reward identity reused for different beneficiaries", () => {
+  const input = fixture();
+  input.aggregateRewardIds.set("shared-referrer", "aggregate-reward-1");
+  expect(() => materializeReferralTreePathContributions(input))
+    .toThrow("aggregate reward identities must be distinct per beneficiary");
+});
