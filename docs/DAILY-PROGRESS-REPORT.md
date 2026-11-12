@@ -1176,3 +1176,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Alias resolution is based only on declared `tsconfig.json` `compilerOptions.paths`; it does not infer Vite-only aliases or bare package dependencies.
 - Local Bun execution was not performed. CI runs the repository test workflow; no claim is made that the inventory artifact was manually exported or independently reviewed.
 - Consumer-to-contract assignments remain unreviewed and unauthorized.
+
+
+### Inventory counter contract — 2026-11-12
+
+The CLI integration test continues to verify complete evidence-record shape and consistent module-reference totals. Exact count behavior is also covered by the focused synthetic fixture (identifier and consumer-marker totals, including zero-sighting consumer summaries). A redundant second pass over the full repository output was removed to keep the integration test focused.
+
+**CircleCI:** the current test cleanup commit `99f85eee54083cf2cddcc4ef3778fd3e843c8b1f` passed `ci/circleci: verify`. The repository CLI alias coverage remains green at `064f412870382ccafd908070711f69b397cefc87`.
