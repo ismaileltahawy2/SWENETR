@@ -9,7 +9,7 @@ import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
+import { assessOrderPlacementReplay } from "../commerce/order-placement-idempotency";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
@@ -328,7 +328,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // reserve stock twice.
   const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
   if (prior) {
-    const sameRequest = matchesOrderPlacementRequest(prior, {
+    const replay = assessOrderPlacementReplay(prior, {
       productId: data.productId,
       customerName: data.customerName,
       phone: data.phone,
@@ -338,9 +338,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
-    if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
-    if (!prior.merchant_id || prior.has_created_event !== 1
-      || (prior.stockout_route_id !== null && prior.has_route_snapshot !== 1)) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    if (!replay.matchesRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
+    if (!replay.complete) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
@@ -475,7 +474,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (concurrent) {
-    const sameRequest = matchesOrderPlacementRequest(concurrent, {
+    const replay = assessOrderPlacementReplay(concurrent, {
       productId: data.productId,
       customerName: data.customerName,
       phone: data.phone,
@@ -485,11 +484,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
-    if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1
-      && (concurrent.stockout_route_id === null || concurrent.has_route_snapshot === 1)) {
+    if (replay.matchesRequest && replay.complete) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
-    if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
+    if (!replay.matchesRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
   return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
 });
