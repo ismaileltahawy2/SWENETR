@@ -251,7 +251,7 @@ function pathTraversesSymlink(candidatePath, repositoryRoot) {
   return false;
 }
 
-function walk(directory, repositoryRoot, files, compilerOptions) {
+function walk(directory, repositoryRoot, files, compilerOptions, seenPaths) {
   let entries;
   try {
     entries = readdirSync(directory, { withFileTypes: true });
@@ -264,7 +264,7 @@ function walk(directory, repositoryRoot, files, compilerOptions) {
     if (entry.isSymbolicLink()) continue;
     const absolutePath = resolve(directory, entry.name);
     if (entry.isDirectory()) {
-      if (!EXCLUDED_DIRECTORIES.has(entry.name)) walk(absolutePath, repositoryRoot, files, compilerOptions);
+      if (!EXCLUDED_DIRECTORIES.has(entry.name)) walk(absolutePath, repositoryRoot, files, compilerOptions, seenPaths);
       continue;
     }
     if (!entry.isFile()) continue;
@@ -279,6 +279,8 @@ function walk(directory, repositoryRoot, files, compilerOptions) {
     const module_references = extractModuleReferences(content, absolutePath, repositoryRoot, compilerOptions);
     if (identifiers.length === 0 && consumer_markers.length === 0 && module_references.length === 0) continue;
     const path = toPosixPath(relative(repositoryRoot, absolutePath));
+    if (seenPaths.has(path)) continue;
+    seenPaths.add(path);
     files.push({
       path,
       sha256: sha256(bytes),
@@ -344,9 +346,12 @@ function collectReachableIdentifierCandidates(files) {
  */
 export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS }) {
   const root = realpathSync(resolve(repositoryRoot));
+  if (!Array.isArray(roots)) throw new TypeError("Scan roots must be an array");
+  const scanRoots = [...new Set(roots)];
   const files = [];
+  const seenPaths = new Set();
   const compilerOptions = loadCompilerOptions(root);
-  for (const candidate of roots) {
+  for (const candidate of scanRoots) {
     if (typeof candidate !== "string" || !candidate.trim()) {
       throw new TypeError("Every scan root must be a non-empty relative path");
     }
@@ -367,7 +372,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     if (actualDirectory !== root && !actualDirectory.startsWith(root + sep)) {
       throw new Error(`Scan root resolves outside repository root: ${candidate}`);
     }
-    walk(directory, root, files, compilerOptions);
+    walk(directory, root, files, compilerOptions, seenPaths);
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
   const identifierCount = files.reduce((sum, file) => sum + file.identifiers.length, 0);
@@ -389,7 +394,7 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
     consumer_assignment: "not_performed",
     review_state: "evidence_pending_owner_review",
     implementation_authorized: false,
-    scanned_roots: [...roots],
+    scanned_roots: scanRoots,
     files_scanned_with_evidence: files.length,
     identifiers_found: identifierCount,
     consumer_markers_found: consumerMarkerCount,
