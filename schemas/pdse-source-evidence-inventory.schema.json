@@ -259,7 +259,8 @@
                     "type": "string",
                     "minLength": 1,
                     "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+"
-                  }
+                  },
+                  "description": "Deterministic shortest discovered repository-relative module path from the origin file to source_path. The inventory records one representative chain per reachable file, not every possible route."
                 }
               }
             }
@@ -362,7 +363,9 @@
             "minimum": 0
           }
         }
-      }
+      },
+      "description": "Deterministic count for each supported module-reference syntax kind, including kinds with zero references. Counts reconcile to module_references_found.",
+      "uniqueItems": true
     }
   }
 }
