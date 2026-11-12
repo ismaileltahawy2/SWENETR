@@ -18,10 +18,10 @@ function toPosixPath(value) {
 
 function extractIdentifiers(content) {
   const patterns = [
-    { field: "contract_id", expression: /["']contract_id["']\\s*:\\s*["']([^"'\\s]+)["']/g },
-    { field: "contractId", expression: /["']contractId["']\\s*:\\s*["']([^"'\\s]+)["']/g },
-    { field: "registry_id", expression: /["']registry_id["']\\s*:\\s*["']([^"'\\s]+)["']/g },
-    { field: "$id", expression: /["']\\$id["']\\s*:\\s*["']([^"'\\s]+)["']/g },
+    { field: "contract_id", expression: /["']contract_id["']\s*:\s*["']([^"'\s]+)["']/g },
+    { field: "contractId", expression: /["']contractId["']\s*:\s*["']([^"'\s]+)["']/g },
+    { field: "registry_id", expression: /["']registry_id["']\s*:\s*["']([^"'\s]+)["']/g },
+    { field: "$id", expression: /["']\$id["']\s*:\s*["']([^"'\s]+)["']/g },
   ];
   const found = [];
   for (const { field, expression } of patterns) {
@@ -107,5 +107,5 @@ export function collectSourceEvidence({ repositoryRoot, roots = DEFAULT_ROOTS })
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const repositoryRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
   const inventory = collectSourceEvidence({ repositoryRoot });
-  process.stdout.write(`${JSON.stringify(inventory, null, 2)}\\n`);
+  process.stdout.write(`${JSON.stringify(inventory, null, 2)}\n`);
 }
