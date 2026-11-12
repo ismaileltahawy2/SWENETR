@@ -49,4 +49,37 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       expect(projection.write_operations).toBe(false);
     },
   );
+
+  test("marks accepted packages complete and rejects acceptance ahead of dependencies", () => {
+    const acceptedPlan = buildImpactPlan(manifest);
+    const acceptedPackages = acceptedPlan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const acceptedRoot = acceptedPackages.find((item) => item.depends_on.length === 0);
+    const downstream = acceptedPackages.find((item) => item.depends_on.includes(acceptedRoot.package_id));
+    acceptedRoot.state = "accepted";
+
+    const acceptedProjection = buildPdseDispatchReadiness(acceptedPlan);
+    const acceptedItems = acceptedProjection.batches.flatMap((batch) => batch.work_packages);
+    expect(acceptedItems.find((item) => item.package_id === acceptedRoot.package_id))
+      .toMatchObject({ readiness: "accepted", next_action: "none_package_accepted" });
+    expect(acceptedItems.find((item) => item.package_id === downstream.package_id))
+      .toMatchObject({ readiness: "awaiting_human_review", next_action: "human_review_of_root_work_package" });
+    expect(acceptedProjection.summary.accepted).toBe(1);
+
+    const inconsistentPlan = buildImpactPlan(manifest);
+    const inconsistentPackages = inconsistentPlan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
+    const inconsistentRoot = inconsistentPackages.find((item) => item.depends_on.length === 0);
+    const inconsistentDependent = inconsistentPackages.find((item) => item.depends_on.includes(inconsistentRoot.package_id));
+    inconsistentDependent.state = "accepted";
+    const inconsistentProjection = buildPdseDispatchReadiness(inconsistentPlan);
+    const inconsistentItems = inconsistentProjection.batches.flatMap((batch) => batch.work_packages);
+    expect(inconsistentItems.find((item) => item.package_id === inconsistentDependent.package_id))
+      .toMatchObject({
+        readiness: "blocked_by_upstream_gate",
+        next_action: "resolve_upstream_execution_gate_before_review",
+      });
+    expect(inconsistentProjection.execution_authorized).toBe(false);
+    expect(inconsistentProjection.dispatch_allowed).toBe(false);
+    expect(inconsistentProjection.write_operations).toBe(false);
+  });
+
 });
