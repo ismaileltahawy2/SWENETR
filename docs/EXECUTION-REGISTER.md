@@ -67,3 +67,15 @@ The current approved scope is architecture and evidence design, plus the specifi
 - Added the owner-approved monetary impact record to `PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md`, linking storefront, merchant dashboard and owner dashboard to their source-backed journeys and dependency-ordered design packages.
 - Added P0A-5 verification-layer reconciliation to the readiness and monetary contract documents. It distinguishes unit/writer tests, migrated SQLite, local D1, built Worker/local RPC, hosted D1 and browser/UI verification.
 - Exact branch head at this checkpoint: `dba0d085aca84e8ec976732630da29d987823238`. Combined status lookup returned no status records for this SHA at lookup time. The prior observed failure on `7531d9acb9c9882898010e4830e846e87eb1b468` remains recorded above; no cause is known.
+
+
+## Exact monetary read-boundary follow-through — 2026-11-12
+
+- Expanded the approved monetary contract with canonical wire DTO shapes for `verified`, `legacy_unknown`, and `invalid`, requiring release identity for verified context and preserving valid partial evidence for unknown rows.
+- Added the exact SQL-to-Worker boundary: every minor-unit amount must be `CAST(... AS TEXT)` before JavaScript materialization. BigInt conversion after an unsafe Number has already been produced is not lossless.
+- Identified a concrete unsafe owner-ledger path: `getOwnerBudgetSurplusLedger` selects minor units as JS numbers and uses SQLite `SUM(amount_minor)`; the latter can overflow before the driver boundary. `CAST(SUM(...))` is not an overflow remedy and SQLite `total()` would be floating point.
+- Identified merchant KPI snapshot complication: fulfilled status is mutable while monetary facts are immutable, so paged exact aggregation needs a consistent snapshot strategy. No replacement SQL SUM or approximate scalar is authorized.
+- Reconciled source-path evidence in the workstream review matrix, architecture-to-UI synchronization contract and consumer-assignment proposal. The consumer map remains unchanged and all consumer review states remain as before.
+- No application source, migration, test, schema, consumer registry, manifest, API or UI implementation was changed. No tests were run.
+
+**Latest change commits in this slice:** `658aba8e739d73b55325323a9e47fcaadb37a312`, `8dbcb980e0fbfcbf9c5a1e9e0740bc3799c71bdb`, `fdb7848d28ced5bf04341e4d460c8c35dd3b1429`, `07ce1b4df7c33addee78675968c0710080129a71`.
