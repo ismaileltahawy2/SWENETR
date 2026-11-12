@@ -19,13 +19,14 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
     expect(schema.properties.consumer_assignment.const).toBe("not_performed");
     expect(schema.properties.implementation_authorized.const).toBe(false);
-    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers", "module_references"]);
+    expect(schema.properties.files.items.required).toEqual(["path", "sha256", "bytes", "identifiers", "consumer_markers", "module_references", "reachable_identifier_candidates"]);
     expect(schema.properties.consumer_markers_found.type).toBe("integer");
     expect(schema.properties.consumer_marker_summary.minItems).toBe(15);
     expect(schema.properties.consumer_marker_summary.maxItems).toBe(15);
     expect(schema.properties.module_references_found.type).toBe("integer");
     expect(schema.properties.resolved_module_references.type).toBe("integer");
     expect(schema.properties.unresolved_module_references.type).toBe("integer");
+    expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.required).toEqual(["source_path", "field", "value", "module_chain"]);
     expect(schema.properties.files.items.properties.consumer_markers.items.properties.consumer_id.enum)
       .toEqual(["GOV", "ARC", "FIN", "DB", "BE", "API", "DSN", "UX", "UI", "SEC", "EXT", "QA", "DOC", "REL", "INT"]);
     expect(schema.properties.files.items.properties.identifiers.items.required)
@@ -143,7 +144,9 @@ describe("PDSE read-only source evidence inventory", () => {
     mkdirSync(join(temporaryRoot, "contracts"), { recursive: true });
     mkdirSync(join(temporaryRoot, "src", "features"), { recursive: true });
     mkdirSync(join(temporaryRoot, "src", "real-feature"), { recursive: true });
-    writeFileSync(join(temporaryRoot, "src", "helper.ts"), "export const helper = true;");
+    mkdirSync(join(temporaryRoot, "src", "contracts"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "src", "helper.ts"), 'import "./contracts/policy.json"; export const helper = true;');
+    writeFileSync(join(temporaryRoot, "src", "contracts", "policy.json"), '{"contract_id":"POLICY-CONTRACT"}');
     writeFileSync(join(temporaryRoot, "contracts", "order.ts"), "export const contract = true;");
     writeFileSync(join(temporaryRoot, "src", "types.ts"), "export type Shape = string;");
     writeFileSync(join(temporaryRoot, "src", "features", "index.ts"), "export const feature = true;");
