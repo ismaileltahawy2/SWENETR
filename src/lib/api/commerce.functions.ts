@@ -454,16 +454,43 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // Do not infer success from an order row alone after a batch error. Confirm this
   // request's exact creation event and merchant-owned order before reporting success.
-  let created: { id: string } | null;
+  let created: {
+    id: string; product_id: string; merchant_id: string | null;
+    customer_name: string; customer_phone: string; delivery_address: string;
+    quantity: number; total_minor: number; currency: string;
+    referral_code: string | null; customer_user_id: string | null;
+    stockout_route_id: string | null; has_complete_route_snapshot: number;
+    has_any_route_snapshot: number; has_created_event: number;
+  } | null;
   try {
-    created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
+    created = await db.prepare(`SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,
+      o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,
+      (SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,
+      ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS has_complete_route_snapshot,
+      EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_any_route_snapshot,
+      ${ORDER_PLACEMENT_EXACTLY_ONE_CREATED_EVENT_SQL} AS has_created_event
+      FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created'
+      WHERE o.id=? AND o.merchant_id=?`).bind(creationEventId,orderId,product.owner_id).first<typeof created>();
   } catch {
     // If reconciliation itself is unavailable, the commit outcome is unknown.
     // Do not encourage an immediate retry that could create a duplicate order.
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (created) {
-    return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+    const replay = assessOrderPlacementReplay(created, {
+      productId: data.productId,
+      customerName: data.customerName,
+      phone: data.phone,
+      address: data.address,
+      quantity: data.quantity,
+      referralCode: data.referralCode || null,
+      customerUserId,
+      stockoutRouteId: data.stockoutRouteId ?? null,
+    });
+    if (replay.matchesRequest && replay.complete) {
+      return { ok: true as const, orderId, totalMinor: created.total_minor, currency: created.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+    }
+    return { ok: false as const, message: "تم رصد سجل طلب غير مكتمل أو غير متطابق بعد محاولة التسجيل؛ لا تعِد الإرسال قبل مراجعة حالة الطلب." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
