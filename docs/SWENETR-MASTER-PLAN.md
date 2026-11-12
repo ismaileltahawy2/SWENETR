@@ -804,3 +804,8 @@ For current implementation, architecture, UI, reports, and new-order calculation
 - **Authority boundary:** a reachable identifier is only a static source candidate. It does not create a consumer-to-contract mapping, freeze a contract, authorize implementation, or approve financial/production changes.
 - **Verification:** focused CircleCI checks are green for the resolver, schema, CLI integration, cyclic reachability tests, and current inventory/master-plan documentation commits recorded in the 2026-11-12 progress report. Local Bun execution and a manually inspected full inventory output are not claimed.
 - **Next sequence:** complete exact-head CI verification → inspect full CLI inventory and schema conformity in CI → review source reachability candidates against exact contract versions with owner evidence → record approved mappings separately → only then freeze affected contracts and generate dependency-ready work packages.
+
+
+### Additional inventory boundary hardening — 2026-11-12
+
+The scanner rejects scan roots that traverse symbolic-link path components, including when the caller supplies the symlink itself as a root. The source extractor uses the TypeScript compiler API AST for static import/export and literal import-type nodes.
