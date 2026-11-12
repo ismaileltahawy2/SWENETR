@@ -1377,3 +1377,8 @@ The consumer resolver had a second independent mismatch with the RFC 3339 date-t
 ### Verification follow-up — 2026-11-12
 
 The corrected impact-analyzer regex commit 96ce839dae548bcd09356e3cba240e17639b7508 is now CircleCI-successful. Consumer resolver timestamp implementation 316267213b1dd527118f718ee7740cd56de7d27e and its expanded regression test commit b64f3fc8ba4f05c1c67e6a25969e074803502bb8 are also CircleCI-successful. The earlier pending status for the consumer test commit changed to success on a subsequent poll. The daily-report commit e94bf2fc77f928e9490d18b24de0edd89c6533cc also now reports CircleCI success. No local Bun run was performed.
+
+
+### Documentation CI exception — 2026-11-12
+
+The blueprint-only update 43f0006c38a9fc59de515e145705a3b8f88b3b7a returned CircleCI failure. Its diff is limited to the nine-line consumer timestamp-parity note; the job details were not accessible, so the failure cause remains unknown. This is recorded as a documentation-check failure, not as evidence that the resolver implementation or its regression tests failed. The implementation and test commits listed above independently report CircleCI success.
