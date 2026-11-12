@@ -11,8 +11,7 @@ export const MAX_MINOR_DIGITS = 4;
 export type LegacyMoneyReason =
   | "legacy_missing_precision"
   | "legacy_missing_release"
-  | "legacy_missing_precision_and_release"
-  | "invalid_source_context";
+  | "legacy_missing_precision_and_release";
 
 export type VerifiedMoneyContext = {
   state: "verified";
@@ -144,7 +143,6 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
       "legacy_missing_precision",
       "legacy_missing_release",
       "legacy_missing_precision_and_release",
-      "invalid_source_context",
     ];
     if (!reasons.includes(context.reason as LegacyMoneyReason)) {
       throw new TypeError("legacy_unknown context requires a recognized reason");
