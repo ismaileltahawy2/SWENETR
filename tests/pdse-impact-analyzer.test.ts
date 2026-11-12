@@ -1538,6 +1538,27 @@ describe("PDSE generated plan artifact verifier", () => {
 
 
 describe("PDSE plan required-output contract", () => {
+  test("rejects empty, non-string, and duplicate acceptance criteria", () => {
+    const empty = buildImpactPlan(baseManifest);
+    empty.generated_work_package_batches[0].work_packages[0].acceptance = [" "];
+    expect(verifyPdsePlanArtifact(empty).some((error) =>
+      error.includes("acceptance criteria must contain only non-empty strings")
+    )).toBe(true);
+
+    const nonString = buildImpactPlan(baseManifest);
+    nonString.generated_work_package_batches[0].work_packages[0].acceptance = [null];
+    expect(verifyPdsePlanArtifact(nonString).some((error) =>
+      error.includes("acceptance criteria must contain only non-empty strings")
+    )).toBe(true);
+
+    const duplicate = buildImpactPlan(baseManifest);
+    const criteria = duplicate.generated_work_package_batches[0].work_packages[0].acceptance;
+    duplicate.generated_work_package_batches[0].work_packages[0].acceptance = [criteria[0], criteria[0]];
+    expect(verifyPdsePlanArtifact(duplicate).some((error) =>
+      error.includes("acceptance criteria must be unique")
+    )).toBe(true);
+  });
+
   test("rejects empty, non-string, and duplicate required output declarations", () => {
     const empty = buildImpactPlan(baseManifest);
     empty.generated_work_package_batches[0].work_packages[0].required_outputs = [""];
