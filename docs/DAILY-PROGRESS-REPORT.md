@@ -975,3 +975,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Classified all 27 exported functions in `commerce.functions.ts`. The money-adjacent functions are fulfillment/allocation, held-referral reserve reclassification, owner Budget Surplus read, owner project-share policy metadata, TAHAWY planning/choice bookkeeping, and FX reporting conversion. No beneficiary payout/release, withdrawal, or general referral refund/chargeback writer was found in this API surface.
 - Clarified that `createOrderReportingConversion` writes an FX reporting record from a saved rate snapshot; it explicitly uses `purpose: "reporting"` and does not settle or transfer money.
 - Added this classification to the compensation design in commit `0d64b80`; CircleCI pending at this update.
+
+
+### Follow-up evidence — FX reporting isolation — 2026-11-12
+
+- CircleCI passed for full commerce API classification commit `0d64b80` and its daily report entry `e1a08de`.
+- Inspected `currency-conversion-writer.ts` and its tests: the shared writer accepts only `reporting` or `comparison`; it rejects `settlement` before database access. SQL-level migration guards independently reject settlement-purpose rows for both ordinary and gold-reference conversions. Tests also cover immutable snapshots, exact amounts and idempotent retries.
+- Added this two-layer reporting-vs-settlement boundary to the compensation design in commit `101021c`; CircleCI pending at this update.
+- No changes to FX arithmetic, quote sources, settlement behavior or financial records.
