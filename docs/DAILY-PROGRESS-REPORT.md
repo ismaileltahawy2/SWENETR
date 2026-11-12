@@ -983,3 +983,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Inspected `currency-conversion-writer.ts` and its tests: the shared writer accepts only `reporting` or `comparison`; it rejects `settlement` before database access. SQL-level migration guards independently reject settlement-purpose rows for both ordinary and gold-reference conversions. Tests also cover immutable snapshots, exact amounts and idempotent retries.
 - Added this two-layer reporting-vs-settlement boundary to the compensation design in commit `101021c`; CircleCI pending at this update.
 - No changes to FX arithmetic, quote sources, settlement behavior or financial records.
+
+
+
+### Follow-up evidence — PDSE parallel surface/journey gap enforcement — 2026-11-12
+
+- Added a regression test in `tests/pdse-impact-analyzer.test.ts` proving that architecture and API-contract changes with no explicitly mapped user journey are not silently omitted: the analyzer emits distinct UI/UX mapping-gap review tasks and places UI/UX in the dependency plan.
+- The test also asserts review-task assignment integrity and preserves the read-only boundary (`execution_authorized=false`, `write_operations=false`). This is an implementation-level guard, not a claim that those mappings have been resolved or that UI/UX work has been executed.
+- Commit `11d8d8a` is awaiting CircleCI verification at this report update.
+- Earlier TAHAWY arithmetic/version contract test commit `b376943` passed CircleCI.
+- No consumer mappings were approved by inference; no financial policy, production data, migration, merge, or deployment was changed.
