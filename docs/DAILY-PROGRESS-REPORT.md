@@ -1899,3 +1899,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Performed a current-head static read-model/UI audit. Confirmed: merchant sales KPI remains a cross-currency scalar sum; merchant order display still divides by 100 and fixes two digits despite the persisted order precision field; owner Budget Surplus API aggregates omit precision/release identity and owner UI derives scaling from runtime Intl. Recorded exact source paths and line ranges in `docs/PDSE-CURRENT-HEAD-MONETARY-READ-MODEL-UI-GAP-AUDIT-20261112.md`.
 - These findings establish that numeric product/order snapshots are not yet propagated through read models and UI. The next safe design task is a shared DTO/formatter contract with explicit unknown provenance and exact aggregate semantics; no route-local formatter should be implemented ahead of that contract.
 - Documentation-only changes in this continuation: no runtime source, manifest, schema, test, migration, financial policy, production data, payout, merge or deployment changed. No local Bun/D1 or hosted D1 result is claimed. Exact-head CircleCI for the newest documentation commit is pending at report authoring; recheck before claiming success.
+
+
+### PDSE source-evidence inventory CI execution — 2026-11-12
+
+- Added a read-only `bun run pdse:inventory` step to CircleCI verify after the full test suite and local D1 migration smoke test; the JSON output is configured for CircleCI artifact storage under `pdse/pdse-source-evidence-inventory.json`.
+- Exact workflow commit: `6c428507ad7da1b470250209c7295110bf334953`.
+- CircleCI `ci/circleci: verify` returned **success** for that exact commit, so the configured inventory command and artifact step completed within the successful job. The artifact URL/content has not been independently downloaded in this review.
+- The inventory remains read-only evidence discovery. It does not approve consumer assignments, resolve runtime reachability, or authorize PDSE execution. All 15 registry consumers remain unreviewed.
