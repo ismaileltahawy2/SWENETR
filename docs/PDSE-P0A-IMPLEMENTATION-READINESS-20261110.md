@@ -233,3 +233,7 @@ Existing tests cover runtime Intl precision, order precision replay, currency co
 4. Only then plan a coordinated root→order→allocation→descendant→FX/TAHAWY→read-model→API/UI rollout with complete tuple equality, replay/readback and migration tests.
 
 **No operational changes:** this checkpoint changes documentation only. It does not authorize currency widening, registry seeding/activation, historical backfill, FX/TAHAWY behavior, settlement, payout, reserve release, production D1 writes, merge or deployment.
+
+
+### Owner intervention packet
+`docs/PDSE-P0A-OWNER-DECISION-PACKET-20261112.md` consolidates the remaining owner decisions: canonical legacy state label, registry artifact metadata storage, release lifecycle event semantics, shared monetary read contract approval, and authorization to obtain source-use legal review plus a fresh official SIX byte capture. It is a recommendation packet only; no choice or approval is assumed. Implementation remains blocked until the applicable decisions and evidence gates are explicitly closed.
