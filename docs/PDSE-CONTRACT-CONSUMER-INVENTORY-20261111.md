@@ -208,3 +208,7 @@ The alias-symlink fixture now uses the dedicated `path_alias_unresolved` status 
 ### CommonJS literal require edges — schema 1.4.0
 
 The inventory payload/schema version is now `1.4.0`. TypeScript/JavaScript AST traversal also captures one-argument literal `require("...")` calls as `require_call` references. Relative require targets use the TypeScript resolver; bare package and Node builtin specifiers use the same non-file classification as ESM imports. Non-literal require calls and executable dynamic `import()` calls remain excluded.
+
+### Literal dynamic imports and CommonJS loading evidence — inventory 1.5.0
+
+The AST scanner records literal `import("./module")` calls (including calls with import attributes) as `dynamic_import`. It records direct `require("./module")` and `module.require("./module")` calls as `require_call`. Dynamic import expressions whose argument is not a string literal are intentionally omitted because their target cannot be established statically. Schema descriptions now make these semantics explicit.
