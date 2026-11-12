@@ -604,3 +604,6 @@ Commits:
 - Static migration guard coverage: `775c3a4` — CircleCI pending at documentation update.
 
 This keeps hop identity and legacy route-record identity distinct. No historical records, balances, or production data were modified.
+
+
+The commit barrier was tightened once more so the JSON participant that proves the entitlement must also carry the exact reward `order_id` and `allocation_id`; matching merchant/product/epoch/hop facts from a different order or allocation cannot satisfy the guard. Migration commit `b485051` and static regression commit `1e577c5` were pending CircleCI at documentation time.
