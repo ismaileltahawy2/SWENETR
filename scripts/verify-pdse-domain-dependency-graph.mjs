@@ -139,7 +139,7 @@ export function buildPdseDomainDependencyBatches(graph) {
 function main() {
   const path = process.argv[2];
   if (!path) {
-    process.stderr.write("Usage: node scripts/verify-pdse-domain-dependency-graph.mjs <graph.json>\\n");
+    process.stderr.write("Usage: node scripts/verify-pdse-domain-dependency-graph.mjs <graph.json>\n");
     process.exitCode = 2;
     return;
   }
@@ -147,13 +147,13 @@ function main() {
     const graph = JSON.parse(readFileSync(path, "utf8"));
     const errors = verifyPdseDomainDependencyGraph(graph);
     if (errors.length) {
-      process.stderr.write(`Invalid PDSE domain dependency graph:\\n- ${errors.join("\\n- ")}\\n`);
+      process.stderr.write(`Invalid PDSE domain dependency graph:\n- ${errors.join("\n- ")}\n`);
       process.exitCode = 1;
       return;
     }
-    process.stdout.write(`${JSON.stringify({ status: "valid", batches: buildPdseDomainDependencyBatches(graph) }, null, 2)}\\n`);
+    process.stdout.write(`${JSON.stringify({ status: "valid", batches: buildPdseDomainDependencyBatches(graph) }, null, 2)}\n`);
   } catch (error) {
-    process.stderr.write(`Unable to verify PDSE domain dependency graph: ${error.message}\\n`);
+    process.stderr.write(`Unable to verify PDSE domain dependency graph: ${error.message}\n`);
     process.exitCode = 1;
   }
 }
