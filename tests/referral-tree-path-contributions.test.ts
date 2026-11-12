@@ -109,3 +109,20 @@ test("rejects a path snapshot that belongs to another allocation", () => {
   expect(() => materializeReferralTreePathContributions(input))
     .toThrow("referral path materialization snapshot does not match the settlement source");
 });
+
+
+test("rejects an oversized ancestry snapshot even when every materialized depth is within the SQL ceiling", () => {
+  const input = fixture();
+  const ancestry = input.snapshot.merchantAncestries[0];
+  input.snapshot = {
+    ...input.snapshot,
+    merchantAncestries: [{
+      ...ancestry,
+      userIds: Array.from({ length: 54 }, (_, index) => index === 0 ? "shared-referrer" : `ancestor-${index}`),
+      edgeIds: Array.from({ length: 54 }, (_, index) => `merchant-a-edge-${index}`),
+      ruleVersions: Array.from({ length: 54 }, () => "tree-merchant-v1"),
+    }, input.snapshot.merchantAncestries[1]],
+  };
+  expect(() => materializeReferralTreePathContributions(input))
+    .toThrow("referral path ancestry arrays must contain 1..53 beneficiary positions and have equal lengths");
+});
