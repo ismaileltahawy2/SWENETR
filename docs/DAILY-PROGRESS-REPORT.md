@@ -935,3 +935,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - CircleCI passed for the updated compensation/reserve lifecycle design `9d20429` and master-plan correction `4eb1dec`. Earlier focused full-history checks also passed: `4019313`, `1327225`, `917f6c0`, and `0013c97`.
 - No production DB access, historical financial mutation, payout, refund, production migration, merge to main, or public deployment occurred. Cloudflare D1 cross-session concurrency remains unproven; SQLite and configured CI evidence do not substitute for that verification.
 - **Next:** continue the repository-wide write-path audit across non-commerce source packages and admin/worker surfaces, then map each destination/reward family to a future payout or compensation proof contract. Keep all payout/reversal gates closed.
+
+
+## 2026-11-12 — full repository financial boundary and policy-copy audit
+
+- Rechecked CircleCI after the previous checkpoint: `9e51cee` compensation design, `ab19221` master-plan historical interpretation, and `5fc2f60` compensation-design FNF-wallet boundary all passed.
+- Full source-tree inventory confirms the app has two server-function modules: `src/lib/api/commerce.functions.ts` and a read-only example `example.functions.ts`. `src/server.ts` is the SSR/security-header wrapper; `src/lib/bindings.server.ts` exposes only D1/R2/KV/container and protected owner/admin IDs. No separate finance/admin worker or payout API surface was found in the reviewed tree.
+- Distinguished `packages/fnf/src/profile` workspace subscription/purchased/on-demand credits (backend credit-cents for FNF service usage) from SWENETR live-currency wallets and commission/reward ledgers. Updated both master plan and compensation design to prevent conflating these systems. Commits `ab19221` and `5fc2f60` passed CircleCI.
+- Reviewed the current merchant and storefront copy: dashboard displays 2.5% gross sale value, buyer-paid as a separate item, with 50/20/20/10 split; storefront explicitly states no electronic payment is collected now. Existing `tests/commission-policy-ui-copy.test.ts` enforces these labels and rejects old 1% / 50-40-10 copy.
+- Added an explicit supersession note to the master plan: the 2026-10-20 1% / 50-40-10 text is historical only; current policy is 2.5% / 50-20-20-10, buyer-paid separately. Retroactive policy approval does not mean historical rows were rewritten; production recalculation remains blocked pending its separate reviewed adjustment contract and release gates. Commit `5c008f8` is pending CircleCI.
+- No code or schema changes in this checkpoint; no production DB access, payout, refund, live wallet movement, historical financial mutation, merge, or deployment.
+- **Next:** verify the latest master-plan correction CI, then continue checking whether any read model/export or UI presents held referral rewards as spendable/paid. Correct any semantic status leakage with focused tests.
