@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { verifyPdsePlanArtifact } from "./verify-pdse-plan-artifact.mjs";
 
 const BLOCKED_GATE_PREFIX = "blocked_";
+const TERMINAL_PACKAGE_STATES = new Set(["blocked", "superseded", "rejected"]);
 
 export function buildPdseDispatchReadiness(plan) {
   const validationErrors = verifyPdsePlanArtifact(plan);
@@ -38,7 +39,9 @@ export function buildPdseDispatchReadiness(plan) {
       const unacceptedUpstream = upstream.filter((dependency) =>
         dependency.state !== "accepted"
       );
-      const gateBlocked = workPackage.execution_status !== "planning_only" ||
+      const terminalPackageState = TERMINAL_PACKAGE_STATES.has(workPackage.state);
+      const gateBlocked = terminalPackageState ||
+        workPackage.execution_status !== "planning_only" ||
         workPackage.execution_status.startsWith(BLOCKED_GATE_PREFIX);
       const readiness = gateBlocked
         ? "blocked_by_execution_gate"
@@ -48,7 +51,9 @@ export function buildPdseDispatchReadiness(plan) {
             ? "waiting_for_upstream_acceptance"
             : "awaiting_human_review";
       const nextAction = readiness === "blocked_by_execution_gate"
-        ? "resolve_declared_gate_with_required_human_approval"
+        ? terminalPackageState
+          ? "resolve_terminal_package_state_before_review"
+          : "resolve_declared_gate_with_required_human_approval"
         : readiness === "blocked_by_upstream_gate"
           ? "resolve_upstream_execution_gate_before_review"
           : readiness === "waiting_for_upstream_acceptance"
