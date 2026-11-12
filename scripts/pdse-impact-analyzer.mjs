@@ -1007,7 +1007,7 @@ export function writeImmutablePlanArtifact(root, plan) {
   const planDirectory = resolve(root, "artifacts/pdse/plans");
   const planPath = resolve(planDirectory, `${plan.change_id}.plan.json`);
   mkdirSync(planDirectory, { recursive: true });
-  writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\\n`, { flag: "wx" });
+  writeFileSync(planPath, `${JSON.stringify(plan, null, 2)}\n`, { flag: "wx" });
   return relative(root, planPath);
 }
 
@@ -1041,7 +1041,7 @@ function main() {
     if (expectedFingerprint !== null &&
         expectedFingerprint !== plan.evidence_hashes.impact_fingerprint) {
       process.stderr.write(
-        `Stale impact plan: expected ${expectedFingerprint}, current ${plan.evidence_hashes.impact_fingerprint}\\n`,
+        `Stale impact plan: expected ${expectedFingerprint}, current ${plan.evidence_hashes.impact_fingerprint}\n`,
       );
       process.exitCode = 3;
       return;
@@ -1049,17 +1049,17 @@ function main() {
     if (savePlan) {
       try {
         const artifactPath = writeImmutablePlanArtifact(REPOSITORY_ROOT, plan);
-        process.stderr.write(`Saved immutable planning artifact: ${artifactPath}\\n`);
+        process.stderr.write(`Saved immutable planning artifact: ${artifactPath}\n`);
       } catch (error) {
         if (error.code === "EEXIST") {
-          process.stderr.write(`Plan already exists and was not overwritten for ${manifest.change_id}\\n`);
+          process.stderr.write(`Plan already exists and was not overwritten for ${manifest.change_id}\n`);
           process.exitCode = 4;
           return;
         }
         throw error;
       }
     }
-    process.stdout.write(`${JSON.stringify(plan, null, 2)}\\n`);
+    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
