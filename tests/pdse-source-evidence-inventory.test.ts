@@ -592,6 +592,22 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.files_scanned_with_evidence).toBe(0);
   });
 
+  test("rejects a symlinked tsconfig instead of reading outside the repository", () => {
+    temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
+    const externalConfigRoot = mkdtempSync(join(tmpdir(), "pdse-config-"));
+    writeFileSync(join(externalConfigRoot, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { paths: { "@/*": ["outside/*"] } },
+    }));
+    symlinkSync(join(externalConfigRoot, "tsconfig.json"), join(temporaryRoot, "tsconfig.json"), "file");
+
+    expect(() => collectSourceEvidence({
+      repositoryRoot: temporaryRoot,
+      roots: ["src"],
+    })).toThrow("tsconfig.json must not be a symbolic link");
+
+    rmSync(externalConfigRoot, { recursive: true, force: true });
+  });
+
   test("rejects scan roots that traverse symbolic-link directories", () => {
     temporaryRoot = mkdtempSync(join(tmpdir(), "pdse-evidence-"));
     const target = join(temporaryRoot, "outside-target");
