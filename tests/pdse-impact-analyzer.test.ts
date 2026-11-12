@@ -392,6 +392,36 @@ describe("PDSE read-only impact analyzer", () => {
       created_at: "2026-11-10T17:00:00-04:00",
     });
     expect(validNegativeOffset).toEqual([]);
+
+    const validMaximumPositiveOffset = validateChangeManifest({
+      ...baseManifest,
+      created_at: "2026-11-10T17:00:00+23:59",
+    });
+    expect(validMaximumPositiveOffset).toEqual([]);
+
+    const validMaximumNegativeOffset = validateChangeManifest({
+      ...baseManifest,
+      created_at: "2026-11-10T17:00:00-23:59",
+    });
+    expect(validMaximumNegativeOffset).toEqual([]);
+
+    const validLowercaseUtcDesignators = validateChangeManifest({
+      ...baseManifest,
+      created_at: "2026-11-10t17:00:00z",
+      approval: {
+        ...baseManifest.approval,
+        approved_at: "2026-11-10t17:00:00z",
+      },
+    });
+    expect(validLowercaseUtcDesignators).toEqual([]);
+
+    for (const invalidOffset of ["+24:00", "-24:00", "+23:60", "-23:60"]) {
+      const invalid = validateChangeManifest({
+        ...baseManifest,
+        created_at: `2026-11-10T17:00:00${invalidOffset}`,
+      });
+      expect(invalid.some((error) => error.includes("created_at"))).toBe(true);
+    }
   });
 
   test("keeps declared blocked and terminal work packages, and their dependents, out of planning eligibility", () => {
