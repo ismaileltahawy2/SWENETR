@@ -2134,6 +2134,26 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
     expect(db.query(`SELECT ${ORDER_PLACEMENT_COMPLETE_ROUTE_SNAPSHOT_SQL} AS complete FROM orders o WHERE o.id='order-terminal-c'`).get())
       .toEqual({ complete: 0 });
 
+    // The independent fulfillment-evidence trigger must reject the same corrupted
+    // child lineage, even if a caller bypasses normal snapshot child write guards.
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-c'").run();
+    db.query(`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+         referral_tree_share_minor,transaction_referral_share_minor,
+         commission_rate_basis_points,commission_rate_version)
+      VALUES ('allocation-terminal-c','order-terminal-c','allocation-terminal-c-key',
+              'EGP',10000,250,125,100,25,'commission-split-v2-50-20-20-10',
+              50,50,250,'commission-rate-v2-250bp')
+    `).run();
+    expect(() => db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-terminal-c-corrupt','snapshot-c','order-terminal-c',
+              'allocation-terminal-c','chain-a','hop-b-c',2)
+    `).run()).toThrow(/exact complete order route snapshot and allocation/);
+
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b'").run();
     db.query(`
       INSERT INTO commission_allocations
