@@ -17,7 +17,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const schema = JSON.parse(readFileSync(new URL("../schemas/pdse-source-evidence-inventory.schema.json", import.meta.url), "utf8"));
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.properties.inventory_id.const).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(schema.properties.version.const).toBe("1.7.0");
+    expect(schema.properties.version.const).toBe("1.8.0");
     expect(schema.properties.files.items.properties.module_references.items.required)
       .toEqual(["specifier", "kind", "line", "column", "resolution", "target_path"]);
     expect(schema.properties.files.items.properties.module_references.items.properties.kind.enum)
@@ -37,6 +37,9 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(schema.properties.module_reference_kind_summary.minItems).toBe(8);
     expect(schema.properties.module_reference_kind_summary.maxItems).toBe(8);
     expect(schema.properties.module_reference_kind_summary.uniqueItems).toBe(true);
+    expect(schema.required).toContain("module_reference_resolution_summary");
+    expect(schema.properties.module_reference_resolution_summary.minItems).toBe(6);
+    expect(schema.properties.module_reference_resolution_summary.maxItems).toBe(6);
     expect(schema.properties.reachable_identifier_candidates_found.type).toBe("integer");
     expect(schema.properties.files_with_reachable_identifiers.type).toBe("integer");
     expect(schema.properties.files.items.properties.reachable_identifier_candidates.items.properties.module_chain.description)
@@ -76,7 +79,7 @@ describe("PDSE read-only source evidence inventory", () => {
     const result = JSON.parse(stdout);
 
     expect(result.inventory_id).toBe("PDSE-SOURCE-EVIDENCE-INVENTORY");
-    expect(result.version).toBe("1.7.0");
+    expect(result.version).toBe("1.8.0");
     expect(result.scanned_roots).toContain("packages");
     expect(result.mode).toBe("read_only_discovery");
     expect(result.consumer_assignment).toBe("not_performed");
@@ -96,6 +99,13 @@ describe("PDSE read-only source evidence inventory", () => {
     expect(result.module_reference_kind_summary.map((item) => item.kind)).toEqual([
       "import", "import_type", "export", "export_type",
       "import_type_query", "import_equals", "require_call", "dynamic_import",
+    ]);
+    expect(result.module_reference_resolution_summary).toHaveLength(6);
+    expect(result.module_reference_resolution_summary.reduce((sum, item) => sum + item.references, 0))
+      .toBe(result.module_references_found);
+    expect(result.module_reference_resolution_summary.map((item) => item.resolution)).toEqual([
+      "resolved", "relative_specifier_unresolved", "path_alias_unresolved",
+      "runtime_alias_unresolved", "external_package_unresolved", "builtin_module",
     ]);
     expect(result.reachable_identifier_candidates_found).toBe(
       result.files.reduce((sum, file) => sum + file.reachable_identifier_candidates.length, 0)
