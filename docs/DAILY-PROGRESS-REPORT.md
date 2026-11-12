@@ -1483,3 +1483,9 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Extended the journey regression test to pin the configured-owner surface marker and separately assert the admin-ID boundary for canonical identity review.
 - Contract commit: `c925ad1f9b4543afe49305c2f0adab4757fd1a28`; regression update: `fac42e9d20c0e9f301643ada13971365d2412428`. CI for these latest commits is pending at report preparation; poll the exact commits before marking them successful.
 - The supplier CTA correction remains separately covered by commit `21cc5a506dc55129e79fdfec9fd9959dc51e3207`, whose CircleCI `verify` status reported success. No owner/admin authorization logic was changed.
+
+
+### Contract-version assertion follow-up — 2026-11-12
+
+- The first CI run after the owner-surface contract bump reported failure on regression commit `fac42e9d20c0e9f301643ada13971365d2412428`. Source review found two remaining assertions in `tests/pdse-impact-analyzer.test.ts` still pinned to `1.4.0`; the contract had already advanced to `1.5.0`.
+- Updated both stale assertions to `1.5.0` in `d40e0cd5ed44ec055646e63f15780628e2f26a3a`. This is the identified source-level mismatch behind the version bump regression; the corrected commit still requires its own CI result before the suite is considered green.
