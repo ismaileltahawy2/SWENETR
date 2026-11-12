@@ -1819,3 +1819,11 @@ Expanded `tests/pdse-impact-analyzer.test.ts` to pin the manifest validator's ti
 - Added a populated migration-tail assertion proving a legacy Referral Tree reward retains `source_minor_digits = NULL` after migration 0183. An intermediate test edit placed the assertion before the column existed and failed CI (`01b0401)); the assertion was moved to the post-0183 check. Corrected commit `470902a35a89943cae93b8bfd38c4e6f840f67c0` passed CircleCI verify.
 - Attempted another byte-preserving retrieval of the official SIX List One XML from the execution environment; download failed. No original bytes, response headers, byte length, or SHA-256 were obtained. The earlier extracted XML text remains structural reconnaissance only and is not upgraded to raw-source evidence.
 - No registry table/seed/release, no source-release backfill, no currency activation, no FX/settlement/payout writer, no production D1 test, no merge, and no deployment.
+
+### Local D1 migration smoke coverage for TAHAWY precision — 2026-11-12
+
+- Extended `scripts/test-d1-local.sh` (local-only Wrangler D1 emulator; no remote/preview flags) to assert `source_minor_digits` exists and remains nullable on `association_pool_rewards`, `association_reward_tahawy`, and `referral_tree_rewards`.
+- The same local D1 smoke script now requires all three precision immutability triggers. This checks the actual Wrangler-applied migration result, not only SQLite unit-test fixtures.
+- CI verify passed on the final script commit `66f5167eb1bc7bf5df1b7a53dc25ad1760c6f138`. Intermediate smoke-check commits `b474ebf` and `cef0a1c` also passed.
+- A proposed extension to the separate HTTP/RPC harness was reverted because its CI result was failure and its assertion was not sufficiently isolated from the already-claimed-source unique constraint. The revert commit `036ac0e9bfe9e9d57aa61194e5c79ff3aaeca912` passed CI. No unverified HTTP/RPC harness change remains.
+- The current D1 test gap remains deterministic claim-readback vs compensation ordering and single-statement claim acknowledgement loss. Existing local Worker tests cover claim authorization/idempotency but do not establish that race; no production-hosted D1 test is claimed.
