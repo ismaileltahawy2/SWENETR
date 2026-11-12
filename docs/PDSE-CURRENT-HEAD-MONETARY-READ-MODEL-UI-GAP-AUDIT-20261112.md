@@ -101,3 +101,8 @@ Review of `migrations/0183_tahawy_source_currency_precision_snapshot.sql` and `m
 Migration 0183 adds nullable source precision to Association/referral reward descendants and deliberately leaves historical rows NULL where creation-time precision was not captured. The read-model remediation must preserve these unknown states. Do not confuse the remaining missing currency-definition release identity with the already-implemented numeric precision snapshot.
 
 The current gaps are therefore projection/consumption gaps, not absence of the entire product/order precision writer contract. No writer/migration change is authorized by this audit.
+
+
+## Descendant-ledger provenance coverage
+
+The migration review confirms `0183` adds immutable source precision to Association pool rewards, Association TAHAWY rewards and referral-tree rewards. The inspected DDL for `budget_surplus_entries`, `budget_surplus_tahawy_entries` and `transaction_referral_rewards` does not add the same direct source-precision field. Their source tuple must be traced through immutable allocation/order relationships before any read model treats the precision as known. No source-time currency-definition release ID was established in these inspected ledger definitions. Preserve unknown state when the parent chain cannot prove the exact tuple; no schema changes or historical backfill are authorized.
