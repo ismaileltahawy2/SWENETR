@@ -68,9 +68,9 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = resolve(SCRIPT_DIR, "..");
 const SURFACE_CONTRACT_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-ui-surface-contract.json");
 const CONSUMER_MAP_PATH = resolve(SCRIPT_DIR, "../schemas/pdse-contract-consumer-map.json");
-const CONSUMER_MAP_BYTES = readFileSync(CONSUMER_MAP_PATH);
+const CONSUMER_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-contract-consumer-map.json"));
 const CONSUMER_MAP = JSON.parse(CONSUMER_MAP_BYTES.toString("utf8"));
-const SURFACE_CONTRACT_BYTES = readFileSync(SURFACE_CONTRACT_PATH);
+const SURFACE_CONTRACT_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-ui-surface-contract.json"));
 const SURFACE_CONTRACT = JSON.parse(SURFACE_CONTRACT_BYTES.toString("utf8"));
 const UI_SURFACES = SURFACE_CONTRACT.screens;
 const DOMAIN_TO_SURFACES = SURFACE_CONTRACT.domain_to_surfaces;
@@ -129,7 +129,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
   ];
   const engineFiles = enginePaths.map((relativePath) => ({
     path: relativePath,
-    sha256: sha256(readFileSync(resolve(REPOSITORY_ROOT, relativePath))),
+    sha256: sha256(readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, relativePath))),
   }));
   const engineHash = sha256(JSON.stringify(engineFiles));
   const referencedPaths = [
