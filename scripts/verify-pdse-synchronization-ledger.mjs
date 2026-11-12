@@ -3,8 +3,9 @@ import { verifyPdseSynchronizationLedger } from "./pdse-synchronization-ledger.m
 
 function main() {
   const filePath = process.argv[2];
-  if (!filePath) {
-    process.stderr.write("Usage: node scripts/verify-pdse-synchronization-ledger.mjs <ledger.json>\n");
+  const planPath = process.argv[3];
+  if (!filePath || !planPath) {
+    process.stderr.write("Usage: node scripts/verify-pdse-synchronization-ledger.mjs <ledger.json> <plan.json>\n");
     process.exitCode = 2;
     return;
   }
