@@ -121,6 +121,23 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
   })).toThrow(/merchant ancestry ids must be non-empty trimmed strings/);
 });
 
+test("settlement planner supports all 53 persisted beneficiary positions without losing exact weights", () => {
+  const ancestry = Array.from({ length: 53 }, (_, index) => `ancestor-${index}`);
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: Number.MAX_SAFE_INTEGER,
+    referralTreeShareMinor: Number.MAX_SAFE_INTEGER,
+    transactionReferralShareMinor: 0,
+    verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ancestry }],
+    verifiedEligibleMerchantIds: [],
+  });
+  const rewards = plan.merchantTreePaths[0].rewards;
+  expect(rewards).toHaveLength(53);
+  expect(rewards[52]).toMatchObject({
+    userId: "ancestor-52", depthFromRoot: 52, weight: 1n << 52n, amountMinor: 2 ** 52,
+  });
+  expect(plan.totalReclassifiedMinor).toBe(Number.MAX_SAFE_INTEGER);
+});
+
 test("settlement planner rejects ancestry beyond the persisted 53-position depth ceiling", () => {
   const ancestry = Array.from({ length: 54 }, (_, index) => `ancestor-${index}`);
   expect(() => buildReferralSettlementPlan({
