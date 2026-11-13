@@ -39,6 +39,15 @@ export function verifyPdsePlanArtifact(plan) {
                 task.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim()))) {
             errors.push(`surface ownership review task ${task.task_id} lacks evidence or is not non-binding`);
           }
+          if (task.task_type === "architecture_design_review" &&
+              (task.workstream !== "DSN" || task.state !== "proposed" ||
+                task.target !== "shared_design_system" ||
+                !Array.isArray(task.evidence_refs) || task.evidence_refs.length === 0 ||
+                task.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim()) ||
+                !Array.isArray(task.required_checks) || task.required_checks.length === 0 ||
+                task.required_checks.some((check) => typeof check !== "string" || !check.trim()))) {
+            errors.push(`surface design-system review task ${task.task_id} lacks evidence or required checks`);
+          }
           taskById.set(task.task_id, task);
         }
         const assignmentCounts = new Map([...taskById.keys()].map((id) => [id, 0]));
