@@ -47,6 +47,24 @@ const CURRENCY_CODE = /^[A-Z]{3}$/;
 const POSITIVE_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*)$/;
 const SIGNED_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/;
 
+function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptions {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    Array.isArray(value) ||
+    (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)
+  ) {
+    throw new TypeError("canonical integer options must be a plain object");
+  }
+
+  const options = value as Record<string, unknown>;
+  assertExactKeys(options, Object.keys(options).includes("allowNegative") ? ["allowNegative"] : [], "canonical integer options");
+  if (Object.prototype.hasOwnProperty.call(options, "allowNegative") && typeof options.allowNegative !== "boolean") {
+    throw new TypeError("allowNegative must be a boolean");
+  }
+  return { allowNegative: options.allowNegative === true };
+}
+
 function assertMinorDigits(value: unknown): asserts value is number {
   if (
     typeof value !== "number" ||
@@ -91,7 +109,8 @@ export function validateCanonicalMinorAmount(
     throw new TypeError("amountMinor must be a decimal integer string");
   }
 
-  const pattern = options.allowNegative
+  const normalizedOptions = normalizeCanonicalIntegerOptions(options);
+  const pattern = normalizedOptions.allowNegative
     ? SIGNED_CANONICAL_INTEGER
     : POSITIVE_CANONICAL_INTEGER;
 
