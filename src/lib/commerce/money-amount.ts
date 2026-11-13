@@ -70,6 +70,18 @@ function assertNonEmptyString(value: unknown, field: string): asserts value is s
   }
 }
 
+function assertExactKeys(
+  value: Record<string, unknown>,
+  expected: readonly string[],
+  label: string,
+): void {
+  const actual = Object.keys(value).sort();
+  const allowed = [...expected].sort();
+  if (actual.length !== allowed.length || actual.some((key, index) => key !== allowed[index])) {
+    throw new TypeError(`${label} contains missing or unsupported fields`);
+  }
+}
+
 /** Validate and return a canonical base-10 integer string without numeric coercion. */
 export function validateCanonicalMinorAmount(
   value: unknown,
@@ -127,6 +139,7 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
   const context = value as Record<string, unknown>;
 
   if (context.state === "verified") {
+    assertExactKeys(context, ["state", "currency", "minorDigits", "definitionReleaseId"], "verified context");
     assertCurrency(context.currency);
     assertMinorDigits(context.minorDigits);
     assertNonEmptyString(context.definitionReleaseId, "definitionReleaseId");
@@ -139,6 +152,11 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
   }
 
   if (context.state === "legacy_unknown") {
+    assertExactKeys(
+      context,
+      ["state", "currency", "minorDigits", "definitionReleaseId", "reason"],
+      "legacy_unknown context",
+    );
     const reasons: LegacyMoneyReason[] = [
       "legacy_missing_precision",
       "legacy_missing_release",
@@ -203,6 +221,7 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
   }
 
   if (context.state === "invalid") {
+    assertExactKeys(context, ["state", "reason"], "invalid context");
     assertNonEmptyString(context.reason, "reason");
     return { state: "invalid", reason: context.reason };
   }
