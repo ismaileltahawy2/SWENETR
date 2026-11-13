@@ -90,13 +90,9 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/orders': typeof OrdersRoute
+  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/policies': typeof PoliciesRoute
-  '/orders': typeof OrdersRoute
-  '/orders/$orderId': typeof OrdersOrderIdRoute
-  '/orders': typeof OrdersRoute
-  '/orders/$orderId': typeof OrdersOrderIdRoute
-  '/orders': typeof OrdersRoute
-  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/suggestions': typeof SuggestionsRoute
@@ -108,6 +104,8 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/orders': typeof OrdersRoute
+  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/policies': typeof PoliciesRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -121,6 +119,8 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/orders': typeof OrdersRoute
+  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/policies': typeof PoliciesRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -135,13 +135,9 @@ export interface FileRouteTypes {
     | '/contact'
     | '/dashboard'
     | '/login'
+    | '/orders'
+    | '/orders/$orderId'
     | '/policies'
-    | '/orders'
-    | '/orders/$orderId'
-    | '/orders'
-    | '/orders/$orderId'
-    | '/orders'
-    | '/orders/$orderId'
     | '/robots.txt'
     | '/sitemap.xml'
     | '/suggestions'
@@ -153,6 +149,8 @@ export interface FileRouteTypes {
     | '/contact'
     | '/dashboard'
     | '/login'
+    | '/orders'
+    | '/orders/$orderId'
     | '/policies'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -165,6 +163,8 @@ export interface FileRouteTypes {
     | '/contact'
     | '/dashboard'
     | '/login'
+    | '/orders'
+    | '/orders/$orderId'
     | '/policies'
     | '/robots.txt'
     | '/sitemap.xml'
