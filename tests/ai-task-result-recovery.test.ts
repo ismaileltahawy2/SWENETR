@@ -67,7 +67,7 @@ async function seedPersistedReadResult(
   db: Pick<D1Database, "prepare" | "batch">,
   task = readTask,
 ) {
-  await createAiTaskRun(db, { task, now, actor });
+  await createAiTaskRun(db, { task, now, actor: { kind: "human", id: task.principal.id } });
   await transitionAiTaskRun(db, {
     taskId: task.taskId,
     from: "queued",
@@ -156,6 +156,45 @@ describe("persisted AI task result recovery", () => {
       expect(recovered).toMatchObject({ recovered: true, state: "succeeded" });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
         .get(readTask.taskId)).toEqual({ state: "succeeded", version: 3 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("recovers metadata-only supplier preparation without producing a workspace write", async () => {
+    const { sqlite, db } = makeDatabase();
+    const prepareTask = {
+      ...readTask,
+      taskId: "33333333-3333-4333-8333-333333333333",
+      principal: { kind: "human" as const, id: "supplier-1" },
+      tenantId: "supplier-1",
+      intent: "supplier.workspace.prepare",
+      mode: "prepare" as const,
+      resourceScope: [{ type: "supplier_workspace", id: "supplier-1", tenantId: "supplier-1" }],
+      capabilityIds: ["supplier.workspace.prepare"],
+      idempotencyKey: "supplier-prepare-recovery-1",
+      correlationId: "44444444-4444-4444-8444-444444444444",
+    };
+    try {
+      await seedPersistedReadResult(db, prepareTask);
+      const recovered = await recoverPersistedAiTaskCompletion(db, {
+        taskId: prepareTask.taskId,
+        request: {
+          idempotencyKey: prepareTask.idempotencyKey,
+          capabilityId: prepareTask.capabilityIds[0],
+          principalId: prepareTask.principal.id,
+          tenantId: prepareTask.tenantId,
+          mode: "prepare",
+        },
+        now: "2026-11-13T10:03:00.000Z",
+      });
+      expect(recovered).toMatchObject({
+        recovered: true,
+        state: "succeeded",
+        result: { status: "needs_input", sideEffectsPerformed: false },
+      });
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(prepareTask.taskId)).toEqual({ state: "succeeded", version: 3 });
     } finally {
       sqlite.close();
     }
