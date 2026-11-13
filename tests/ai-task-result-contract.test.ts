@@ -107,7 +107,12 @@ describe("AI task result contract", () => {
     expect(validateAiTaskResult(task, { ...result, output: [{ ...validOrder }] }).accepted).toBe(false);
     expect(validateAiTaskResult(task, { ...result, output: { products: [] } }).accepted).toBe(false);
     expect(validateAiTaskResult(task, { ...result, output: { orders: [{ ...validOrder, customerPhone: "01000000000" }] } }).accepted).toBe(false);
-    expect(validateAiTaskResult(task, { ...result, output: { text: "x".repeat(48_001) } }))
+    const oversizedOrders = Array.from({ length: 13 }, (_, index) => ({
+      ...validOrder,
+      id: "order-" + index,
+      productTitle: "x".repeat(4_000),
+    }));
+    expect(validateAiTaskResult(task, { ...result, output: { orders: oversizedOrders } }))
       .toEqual({ accepted: false, reason: "invalid_result" });
   });
 
