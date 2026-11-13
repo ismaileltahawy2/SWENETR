@@ -55,6 +55,12 @@ const finance = load<Record<string, unknown> & {
   financial_writes_authorized: boolean;
   settlement_authorized: boolean;
   production_release_authorized: boolean;
+  commercial_policy: {
+    historical_policy_applicability: string;
+    historical_source_facts_mutable: boolean;
+    historical_adjustment_mode: string;
+    historical_adjustment_execution_status: string;
+  };
 }>("swenetr-financial-source-of-truth-v1.json");
 const internalContracts = load<{
   contract_kinds: string[];
@@ -120,6 +126,16 @@ test("identity, lifecycle and financial architecture documents do not authorize 
   expect(finance.financial_writes_authorized).toBe(false);
   expect(finance.settlement_authorized).toBe(false);
   expect(finance.production_release_authorized).toBe(false);
+  expect(finance.commercial_policy.historical_policy_applicability).toBe(
+    "retroactive_to_eligible_historical_transactions",
+  );
+  expect(finance.commercial_policy.historical_source_facts_mutable).toBe(false);
+  expect(finance.commercial_policy.historical_adjustment_mode).toBe(
+    "append_only_compensating_entries",
+  );
+  expect(finance.commercial_policy.historical_adjustment_execution_status).toBe(
+    "read_only_analysis_only_no_adjustment_writer",
+  );
 });
 
 test("internal contracts distinguish command, query and event without enabling an outbox implementation", () => {
