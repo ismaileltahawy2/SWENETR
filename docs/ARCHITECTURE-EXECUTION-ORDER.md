@@ -960,3 +960,12 @@ The owner explicitly directed that the team must spend its main effort on SWENET
 - CORE-09: role-specific user journeys and synchronized UI surface map.
 
 The next deliverable must be CORE-02, not another PDSE enhancement.
+
+### Core architecture work status — 2026-11-13
+
+- CORE-01 system context, architecture planes and bounded-context baseline: **DRAFTED** in `docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md` and structured model `schemas/swenetr-core-architecture-v1.json`.
+- CORE-02 canonical entities/aggregates and ownership boundaries: **DRAFTED** in `docs/SWENETR-CORE-ENTITY-AGGREGATE-CATALOG-20261113.md` and `schemas/swenetr-core-entity-aggregate-catalog-v1.json`.
+- CORE-04 order/route/inventory lifecycle baseline: **DRAFTED** in `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`. Current order states and stockout route-record states are explicitly separated from proposed target route/reservation states.
+- CORE-03 identity/business membership and scoped authorization matrix: **NEXT ACTIVE DELIVERABLE**. The current source role enum is not to be mistaken for the full target actor/business model.
+- CORE-05 financial source-of-truth and ledger-family boundaries follows the identity and transaction contracts.
+- All three drafted artifacts are architecture proposals, not frozen implementation contracts. No runtime or schema migration was made by these architecture commits.
