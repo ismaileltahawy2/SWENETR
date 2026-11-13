@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/schemas/swenetr-core-source-reconciliation-v1.json",
+  "title": "SWENETR Core Source Reconciliation",
+  "description": "Static evidence ledger for current source versus target architecture; not a runtime contract.",
+  "version": "1.0.0",
+  "status": "partial_static_source_reconciliation",
+  "evidence_classes": [
+    "source_confirmed",
+    "plan_recorded",
+    "target_only",
+    "partial_unverified"
+  ],
+  "inspected_paths": [
+    "src/lib/api/commerce.functions.ts",
+    "src/lib/bindings.server.ts",
+    "migrations/0002_commerce_core.sql",
+    "src/routes/README.md",
+    "src/routes/index.tsx",
+    "src/routes/login.tsx",
+    "src/routes/dashboard.tsx",
+    "docs/SWENETR-MASTER-PLAN.md"
+  ],
+  "confirmed_capabilities": [
+    "TanStack Start file-based routes",
+    "Cloudflare D1 binding type and optional DB binding",
+    "Session-cookie authentication lookup",
+    "Customer merchant supplier role enum",
+    "Merchant server-side authorization checks",
+    "Owner-only Budget Surplus read gate",
+    "Order placement UUID idempotency replay validation",
+    "Conditional stock decrement and order creation D1 batch",
+    "Order created-event and route snapshot guards",
+    "Cancellation stock restoration and exact audit-event readback",
+    "Stockout route idempotency and route-to-order snapshot validation",
+    "Public discovery login and merchant dashboard surfaces"
+  ],
+  "not_established": [
+    "Complete delegated business membership authorization",
+    "General transactional outbox and event bus",
+    "Exactly-once event delivery",
+    "Complete supplier staff support and finance journeys",
+    "Production multi-agent runtime",
+    "Enabled external integration registry",
+    "Full concurrent interleaving correctness from static inspection alone"
+  ],
+  "priority_gaps": [
+    {
+      "id": "P0-MIGRATIONS",
+      "description": "Complete migration chain and D1 schema reconciliation"
+    },
+    {
+      "id": "P0-ORDER",
+      "description": "Full order placement cancellation fulfillment invariant and test map"
+    },
+    {
+      "id": "P0-FINANCE",
+      "description": "Trace fulfillment through allocation reserve ledger and settlement writers"
+    },
+    {
+      "id": "P1-ROUTES",
+      "description": "Enumerate all route files loaders and authorization gates"
+    },
+    {
+      "id": "P1-AUTH",
+      "description": "Reconcile business membership and delegated authorization"
+    },
+    {
+      "id": "P1-EVENTS",
+      "description": "Prove order event semantics delivery and replay guarantees"
+    },
+    {
+      "id": "P2-CONTRACTS",
+      "description": "Prototype one bounded non-financial typed command/query slice"
+    },
+    {
+      "id": "P2-AI-INTEGRATION",
+      "description": "Inventory actual AI and connector runtime before enabling"
+    }
+  ],
+  "journey_status": {
+    "public_discovery": "source_confirmed_partial",
+    "registration_login": "source_confirmed_partial",
+    "merchant_operations": "source_confirmed_partial",
+    "customer_order_history": "unverified",
+    "supplier_workspace": "unverified",
+    "delegated_staff": "target_only",
+    "support_cases": "unverified",
+    "finance_audit": "partial",
+    "owner_governance": "partial",
+    "ai_agent_workspace": "target_only"
+  },
+  "non_authorization": true
+}
