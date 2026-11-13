@@ -262,9 +262,12 @@ Files:
 - `src/lib/commerce/format-minor-currency.ts`
 - `src/lib/api/commerce.functions.ts` — candidate projection includes `currency_minor_digits`
 - `src/routes/dashboard.tsx` — candidate offer display uses the precision-aware formatter
-- `src/routes/orders.tsx` — customer order history uses the same helper and does not default unknown historical precision to two digits
+- `src/routes/orders.tsx` — customer order history uses the same helper and does not default unknown historical precision to two digits; non-customer sessions use the shared role-to-workspace router
 - `tests/format-minor-currency.test.ts`
 
 **Classification:** SOURCE-CHANGED; test source added. Test execution is pending exact-head CI. No local Bun execution is claimed.
 
 **Scope limitation:** This does not resolve the broader merchant sales KPI aggregation across currency contexts, nor does it replace the shared storefront/checkout/merchant formatter. Those remain separate P0-A work items requiring currency-definition release and aggregation review. No financial writer, order snapshot, migration, ledger, commission, or payout behavior changed.
+
+
+A follow-up source correction also replaced the customer order page's local role redirect with `workspacePathForRole`, so supplier sessions no longer fall through to the public home page when they open `/orders`. The existing shared routing test covers the three supported account roles; this page-level integration remains subject to exact-head CI.
