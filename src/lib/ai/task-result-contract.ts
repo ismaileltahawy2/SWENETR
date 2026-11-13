@@ -87,12 +87,21 @@ export function validateAiTaskResult(
   const scopedResources = new Map(
     task.resourceScope.map((resource) => [JSON.stringify([resource.type, resource.id]), resource]),
   );
+  const evidencedResources = new Set<string>();
   for (const item of result.evidence) {
-    const resource = scopedResources.get(JSON.stringify([item.resourceType, item.resourceId]));
+    const resourceKey = JSON.stringify([item.resourceType, item.resourceId]);
+    const resource = scopedResources.get(resourceKey);
     if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
+    evidencedResources.add(resourceKey);
     if (resource.expectedVersion !== undefined && item.observedVersion !== resource.expectedVersion) {
       return { accepted: false, reason: "resource_version_mismatch" };
     }
+  }
+  if (task.resourceScope.some((resource) =>
+    resource.expectedVersion !== undefined &&
+    !evidencedResources.has(JSON.stringify([resource.type, resource.id])),
+  )) {
+    return { accepted: false, reason: "resource_version_mismatch" };
   }
 
   return { accepted: true, result };
