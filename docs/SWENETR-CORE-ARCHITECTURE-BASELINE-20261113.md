@@ -1,0 +1,226 @@
+# SWENETR — Core System Architecture Baseline
+
+**Document ID:** SWN-ARCH-CORE-001  
+**Version:** 0.1.0  
+**Date:** 2026-11-13  
+**Status:** Architecture baseline / owner review required before implementation contracts are frozen  
+**Scope:** The SWENETR product and operating system. PDSE is explicitly outside the product's core architecture; it is a supporting engineering tool only.
+
+## 1. Architectural objective
+
+SWENETR is one connected commerce network, not a collection of unrelated storefront, dropshipping, affiliate, supplier, POS, and AI products. Its central job is to connect demand, products, merchants, suppliers, and fulfillment capacity, then coordinate a safe transaction route to completion when the original route cannot fulfill.
+
+The architecture must support customer demand and product discovery; merchants, suppliers, manufacturers, importers, farmers, service providers, and business entities; a unified Store OS across online listings and physical/direct sales; one order with one active execution route at a time; immutable product, stock, price, order, fulfillment, and customer evidence; separate auditable attribution and financial accounting; bounded AI operation with human approvals and independent assurance; and country-specific legal, tax, privacy, and trade rules.
+
+The historical project milestone remains **2026-10-01 — «ولادة الفكرة واختيار الاسم»**.
+
+## 2. Architecture guardrails
+
+1. **One network, shared commerce core.** Storefront, POS, dropshipping, agency, referral, supplier matching, and alternate routing reuse the same product, inventory, merchant, customer, and order identities.
+2. **One authoritative owner per fact.** A context owns write authority for its records. Other contexts consume contracts, events, and read models; they do not silently write into its tables.
+3. **Order is the transaction anchor.** Every fulfillment attempt, route change, attribution, commission allocation, reversal, customer consent, and audit record traces to an immutable order identity and versioned evidence.
+4. **One active route per order.** Route history is append-only. A new route does not erase the prior attempt. Material changes to price, specification, or delivery promise require the relevant customer-consent rule.
+5. **Separate commercial truth from financial truth.** Listing price, customer order snapshot, commission basis, held liability, earned entitlement, and paid settlement are distinct concepts and records.
+6. **Money is source-derived and immutable.** Amount-bearing records preserve amount, currency, precision, policy/version and source ancestry as required by their source family. Current product/currency metadata never rewrites historical orders or descendants.
+7. **No inferred rights.** UI labels, agent recommendations, free-text referral codes, or read models cannot create a financial entitlement, role, permission, or transaction state.
+8. **AI proposes and coordinates within policy.** Agents cannot independently move money, change legal rights, publish sensitive claims, or grant commission entitlements. Sensitive actions require explicit authority, bounded autonomy, logs, and an emergency stop.
+9. **Legal route first — execution second.** A country/provider capability must be legally and technically verified before enabling the related transaction or connector.
+10. **Assurance is independent.** Important permissions, financial transitions, agent actions, and policy decisions are auditable and subject to second-level review.
+11. **Build the simplest viable deployment shape.** Start as a modular monolith with strict domain boundaries and internal contracts. Do not split into microservices until scale, isolation, or provider requirements justify the operational cost.
+12. **Free-first and release-gated.** No paid dependency, public launch, production money movement, or deployment without applicable explicit approval and evidence.
+
+## 3. System context and actors
+
+External actors are customer/person; merchant; supplier/manufacturer/importer/farmer; business entity/partner; service or logistics provider; owner/platform governance; and regulators, banks, payment providers, and external platforms. Each receives only the scoped capabilities appropriate to its identity, jurisdiction, contract, and role.
+
+A central AI orchestrator coordinates specialist capabilities: customer assistant, merchant copilot, supplier assistant, commerce/routing planner, marketing/content, accounting analytics, legal/compliance review, administration, and technical operations. These are logical roles, not unrestricted autonomous agents. Each action is mediated by the same identity, policy, consent, and audit controls as a human action.
+
+## 4. Logical architecture planes
+
+### A. Governance and trust plane
+Owns versioned owner policy, jurisdiction rules, identity proofing, roles, scoped permissions, consent, risk limits, agent autonomy levels, human approval, emergency stop, and independent audit. It is upstream of all protected actions.
+
+### B. Commerce transaction plane
+Owns merchant/business workspace, product identity, catalog/listings, inventory/availability, customer demand, order lifecycle, route selection, fulfillment, returns, and dispute evidence. It coordinates the actual trade journey.
+
+### C. Financial integrity plane
+Owns price/currency provenance, order monetary snapshots, commission policy versions, attribution, allocation, append-only ledgers, held reserves, reversals/compensation, TAHAWY, Association, and reconciliation. It consumes verified commerce facts and does not infer them.
+
+### D. Intelligence and opportunity plane
+Owns recommendations, matching, demand/supply analysis, lost-sale diagnosis, opportunity exchange, price intelligence, simulation, forecasting, and agent planning. It emits proposals and scored candidates; it is not the system of record for commerce or money.
+
+### E. Integration and interoperability plane
+Owns provider adapters, connector capabilities, authentication to external systems, rate limits, import/export, webhooks, mapping, retries, and provider evidence. Each connector declares official API / partner approval / manual fallback / unavailable status.
+
+### F. Experience and channel plane
+Owns role-specific web/mobile/POS experiences, public storefront, merchant workspace, supplier workspace, owner console, notifications, localization, accessibility, and channel presentation. It consumes domain APIs/read models and cannot bypass authorization.
+
+### G. Observability and assurance plane
+Cross-cuts all planes: immutable event history, correlation IDs, audit evidence, reconciliation, health/quality metrics, anomaly detection, incident handling, and independent review. It is not the same as a generic application log.
+
+## 5. Bounded contexts and responsibility boundaries
+
+| Context | Owns | Must not own |
+|---|---|---|
+| Identity & Access | Accounts, sessions, authentication, role memberships, scoped permissions, business identity verification state | Product ownership, order status, financial entitlement |
+| Merchant & Business Workspace | Merchant/business profile, locations, staff scopes, operating preferences | Canonical product facts, platform ledger |
+| Product & Catalog | Canonical product identity/specification, category, listing content, channel listing identity | Available stock truth, order history |
+| Inventory & Availability | Stock positions, reservations, replenishment, restock events, availability commitments | Customer order commercial snapshot |
+| Demand & Customer | Customer profile/consent, demand requests, saved needs, communication preferences | Merchant stock, commission attribution |
+| Order Management | Order identity, immutable commercial snapshot, lifecycle, customer consent, cancellation evidence | Provider inventory source of truth, commission entitlement |
+| Route & Fulfillment | Route graph, candidate sellers/suppliers, active route, route attempts, fulfillment milestones/proof | Rewriting order price/specification or historical attribution |
+| Pricing & Currency | Currency definition provenance, precision, price conversion evidence, immutable amount/currency tuples | Commission allocation or ledger balance |
+| Attribution & Commission | Registration ancestry, transaction contribution, policy version, commission basis and allocation | Cash settlement, payment execution |
+| Financial Ledger & Settlement | Append-only postings, held reserve, liabilities, reversals, compensation, reconciliation, settlement status | Product pricing or route selection |
+| TAHAWY & Association | TAHAWY source units, aggregation, Association cohort/pairing, claim evidence and zero-minor disposition | Live-currency conversion or ordinary wallet balance |
+| Intelligence & Agent Orchestration | Recommendations, task plans, tool permissions requested, agent run records, confidence and escalation | Direct authoritative writes outside approved command APIs |
+| Integration Gateway | External provider adapters, capabilities, credentials references, webhook/import/export evidence | Internal business policy or provider-agnostic ledger truth |
+| Read Models & Experience | Role-scoped projections, search, dashboards, UI journeys, notifications | Authoritative state transitions or financial writes |
+| Independent Assurance | Audit, policy checks, reconciliation, anomaly review, second-level verification | Self-approval of the action being audited |
+
+These are logical bounded contexts. Initial deployment may host them in one application and one database, but schemas, service APIs, write permissions, and tests must preserve the boundaries.
+
+## 6. Canonical end-to-end transaction
+
+1. A verified merchant/supplier publishes a listing linked to a canonical product identity and an owned inventory position.
+2. A customer discovers the offer or submits demand. The system checks eligibility, availability, price, currency and seller authority.
+3. Order placement atomically reserves stock and creates one immutable order snapshot. It records seller, product/specification, quantity, unit/total amount, currency/precision provenance, delivery promise, customer consent, and applicable policy versions.
+4. The order orchestrator selects one active route. A route attempt records actor, seller, source, reason, timestamp, sequence, and evidence.
+5. The seller accepts and fulfills, or a documented failure condition permits an alternative route. The original route and its attribution evidence remain preserved. A materially changed offer requires customer consent.
+6. Confirmed fulfillment emits a versioned commerce fact. It does not itself mean that a reward is payable.
+7. Attribution determines eligible contribution roles from immutable registration ancestry and/or transaction-route evidence. These are separate attribution families.
+8. Commission policy calculates the applicable basis and allocation from the immutable order snapshot and approved policy version. Auction commission, if applicable, is its own policy path.
+9. Financial writers post source-family-specific ledger facts and held liabilities idempotently. Reversal/compensation uses linked, auditable postings; it does not delete or rewrite history.
+10. Read models project only authorized, reconciled states to customer, merchant, and owner surfaces. Settlement remains separately gated by legal/provider approval and explicit authorization.
+
+## 7. Financial sub-architecture
+
+The financial plane is split into independent bounded contexts:
+
+- **Pricing/currency provenance:** authoritative currency definition and release, effective interval, precision tuple, source artifact, and FX source/target quote provenance. Old order and descendant snapshots are immutable.
+- **Commission policy:** rate, basis, split, applicability, effective period, and policy version. Current owner-approved commercial policy is 2.5% of gross eligible sale value with the current 50/20/20/10 allocation; this does not authorize collection or payout.
+- **Registration referral:** ancestry/path contribution and vertical reward distribution.
+- **Transaction referral:** merchant route contribution and horizontal reward distribution. Customer horizontal referrals do not exist.
+- **Allocation:** one allocation record per eligible order/policy application, linked to the exact order and attribution evidence.
+- **Ledger/reserve:** append-only component entries, held reserve, source-family lifecycle, conservation, idempotency, reversal and compensation.
+- **TAHAWY:** separate non-cash unit accounting and source-linked aggregation; no live-currency ↔ SWENETR conversion.
+- **Association:** exact canonical product cohort and paired reward/liability/claim semantics; no fuzzy product matching.
+- **FX/gold reference:** authenticated immutable reference snapshots for reporting/display only unless a separate owner-approved use case exists.
+
+No single generic wallet balance is authoritative for all of these. Separate ledgers and source families remain distinguishable.
+
+## 8. AI operating architecture
+
+The orchestrator follows a controlled cycle:
+
+**Observe → classify intent → resolve identity/role → load policy/context → plan → request permissions → execute permitted tools → verify outcome → write audit evidence → report/escalate.**
+
+Action classes:
+- **Read:** may run under the user's scoped read permission.
+- **Recommend:** may produce a proposal with evidence and uncertainty.
+- **Reversible low-risk write:** only within an explicit autonomy setting and narrow scope.
+- **Sensitive write:** requires explicit approval, idempotency key, precondition checks, and post-write readback.
+- **Prohibited/blocked:** money movement, payout, legal-right changes, public publication, or production configuration changes without designated approval and external gates.
+
+Every agent run records actor/model/tool identity, input references, policy version, permissions, planned actions, approval evidence, execution result, and verification result. Providers remain replaceable behind a model/provider adapter.
+
+## 9. Integration architecture
+
+Each connector publishes a capability record: provider and jurisdiction; connection mode (official API, approved partner, manual/import/export, unavailable); supported objects and operations; permission scopes, data classification, retention and deletion rules; authentication and secret reference (never secret values); rate limits, retry/idempotency behavior, webhook verification, error taxonomy; commercial/legal status, owner, last verification and evidence source.
+
+No scraping or automated publishing where platform rules or permission do not allow it. Manual fallback is a first-class capability, not a hidden failure.
+
+## 10. Data and application architecture
+
+**Initial shape: modular monolith.** Keep the current TanStack Start/React/TypeScript application and Cloudflare Worker/D1 runtime as the first deployable shape while technically viable and zero-cost. Inside it, enforce domain folders, explicit command/query contracts, schema ownership, and transaction boundaries. A single commerce.functions.ts file is a current implementation concentration, not the target boundary.
+
+Recommended internal structure (target, not yet claimed as implemented):
+- src/domains/identity
+- src/domains/merchant
+- src/domains/catalog
+- src/domains/inventory
+- src/domains/demand
+- src/domains/orders
+- src/domains/routing
+- src/domains/pricing
+- src/domains/attribution
+- src/domains/ledger
+- src/domains/tahawy-association
+- src/domains/agents
+- src/domains/integrations
+- src/domains/read-models
+- src/domains/assurance
+
+Routes remain thin experience adapters. Server commands enforce identity, role, policy, invariants, idempotency and database transactions. Queries use role-scoped projections. Cross-context communication uses explicit typed contracts and domain events/outbox patterns where transactionally justified; do not add a broker or microservice infrastructure before needed.
+
+## 11. Current source baseline versus target architecture
+
+### Source-confirmed in this branch
+- TanStack Start routes currently include public storefront, login, merchant dashboard, and owner/developer dashboard surfaces.
+- src/lib/api/commerce.functions.ts is a central server-function module and imports dedicated commerce helpers for commission allocation, TAHAWY, referral distribution, order idempotency, currency conversion, D1 batch readback, reserve settlement, fulfillment recovery, restock events and related guards.
+- The current D1 schema includes users, sessions, products, orders and order events; later migrations add additional commerce, referral and financial structures.
+- The current role enum in the initial commerce schema is customer/merchant/supplier; additional business roles and verification must be modeled without assuming they are already implemented.
+- src/lib/bindings.server.ts exposes optional Cloudflare D1/R2/KV/Durable Object bindings; app.manifest.json currently opts into D1 only.
+- src/routes/index.tsx currently composes product discovery, public stats, merchant listing and stockout-route options.
+- src/routes/dashboard.tsx currently composes merchant products, orders, stockout referrals and notifications.
+
+### Target gaps to close
+- Move from one large server-function module toward domain-owned command/query modules without changing behavior in one risky rewrite.
+- Freeze canonical domain vocabulary, aggregate ownership, command/event contracts, and database write boundaries.
+- Complete identity/business verification and scoped staff/business entity model.
+- Separate inventory reservations from product listing fields and define cross-channel stock reconciliation.
+- Define order, route, fulfillment, consent, cancellation, returns and dispute state machines as one coherent lifecycle.
+- Complete currency-definition release provenance through product → order → allocation → each descendant.
+- Separate commission allocation, referral attribution, reserve/ledger, TAHAWY, Association, FX reporting and eventual settlement contracts.
+- Define agent permissions/autonomy and independent assurance before enabling operational AI writes.
+- Define connector capability and legal/provider gating.
+- Build role-specific journeys and read models from frozen domain contracts.
+
+## 12. Ordered architecture work — build the core, not the tooling
+
+### P0 — Establish the system's canonical structure
+1. Freeze the system context, bounded-context catalog and domain ownership boundaries.
+2. Define the core entity/aggregate model and canonical identifiers.
+3. Define the order lifecycle and one-active-route state machine.
+4. Define identity, business roles, scoped permissions and consent boundaries.
+5. Define the cross-context command/event contract and database transaction boundaries.
+
+### P1 — Establish commercial and financial invariants
+6. Define canonical product/specification identity and inventory ownership/reservation.
+7. Define price, currency definition release, precision and immutable order snapshot.
+8. Define attribution families and commission policy/allocation boundaries.
+9. Define ledger/reserve/reversal/compensation and reconciliation.
+10. Define TAHAWY/Association and FX reporting boundaries.
+
+### P2 — Establish operating model and experience
+11. Define AI orchestrator, specialist roles, autonomy tiers, approvals, audit and emergency stop.
+12. Define connector capability gateway and manual fallback.
+13. Define read-model/API contracts for customer, merchant, supplier, owner and platform operations.
+14. Define synchronized UI surface and journey architecture from those contracts.
+
+### P3 — Implement in dependency order
+15. Refactor the monolith incrementally into domain-owned modules, one context at a time.
+16. Implement missing state machines/contracts with tests and readback evidence.
+17. Add integrations and opportunity engines only after core transaction contracts are stable.
+18. Consider service extraction only when operational evidence justifies it.
+
+## 13. Architecture decision register — initial
+
+| ID | Decision / proposal | Status | Consequence |
+|---|---|---|---|
+| ADR-CORE-001 | One unified commerce network and shared Store OS, not disconnected products | Approved vision in master plan | Shared product, inventory, order and merchant identities |
+| ADR-CORE-002 | One active execution route per order; preserve route history | Approved transaction safety rule | Route graph and append-only route attempts |
+| ADR-CORE-003 | Keep order snapshots immutable; product updates affect new orders only | Approved policy | Historical orders and descendants do not resolve current product metadata |
+| ADR-CORE-004 | Separate registration ancestry from transaction-route attribution | Approved distinction | Separate evidence paths and reward ledgers |
+| ADR-CORE-005 | Separate ledger, reserve, TAHAWY, Association and FX reporting concerns | Approved financial boundaries | No universal fungible balance |
+| ADR-CORE-006 | Independent assurance/meta-audit above protected actions | Approved architecture direction | Second-level checks and audit trail |
+| ADR-CORE-007 | Start with modular monolith rather than premature microservices | Proposed implementation shape | Lower operational cost; strict internal boundaries required |
+| ADR-CORE-008 | Use domain-owned commands/queries and explicit cross-context contracts | Proposed implementation shape | Prevent direct cross-domain writes and monolithic API growth |
+| ADR-CORE-009 | Agent autonomy tiers with human approvals for sensitive actions | Approved control direction; detailed matrix pending | No unrestricted agent authority |
+| ADR-CORE-010 | Provider-neutral integration and AI adapters | Approved direction in master plan | Replaceable providers and explicit capability status |
+
+## 14. Completion criteria for the architecture baseline
+
+This baseline is not frozen until the following artifacts are completed and reconciled: context map with write ownership; entity/aggregate catalog with IDs, lifecycle and invariants; order and route state machines; financial source-of-truth and ledger family map; identity/role/permission matrix; agent action-permission matrix; integration capability model; API/command/event contracts; role-specific journeys and UI surface map; and traceability from each architecture decision to code, tests and owner approval.
+
+**No implementation, migration, financial write, payout, production release, deployment, or public publication is authorized by this document.**
