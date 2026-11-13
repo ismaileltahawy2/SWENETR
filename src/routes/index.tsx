@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
+import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants, getAccount } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
@@ -221,6 +221,7 @@ function HomePage() {
     stockoutRoutes: initialStockoutRoutes,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [accountRole, setAccountRole] = useState<"customer" | "merchant" | "supplier" | null>(null);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
   const [stockoutRoutes, setStockoutRoutes] = useState<PublicStockoutRoute[]>(initialStockoutRoutes);
   const [storeSearch, setStoreSearch] = useState("");
@@ -231,6 +232,15 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  useEffect(() => {
+    let active = true;
+    void getAccount().then(({ user }) => {
+      if (active) setAccountRole(user?.role ?? null);
+    }).catch(() => {
+      if (active) setAccountRole(null);
+    });
+    return () => { active = false; };
+  }, []);
   const orderIdempotencyKey = useRef<string | null>(null);
   const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
   const pendingOrderProductId = useRef<string | null>(null);
@@ -520,9 +530,15 @@ function HomePage() {
           <a className="sw-nav-cta sw-nav-join-merchant" href="/login?role=merchant">
             {t("انضم كتاجر", "Join as merchant")} <Icon name="arrow" />
           </a>
-          <a className="sw-nav-cta sw-nav-join-customer" href="/login?role=customer">
-            {t("انضم كعميل", "Join as customer")} <Icon name="arrow" />
-          </a>
+          {accountRole === "customer" ? (
+            <a className="sw-nav-cta sw-nav-join-customer" href="/orders">
+              {t("طلباتي", "My orders")} <Icon name="arrow" />
+            </a>
+          ) : (
+            <a className="sw-nav-cta sw-nav-join-customer" href="/login?role=customer">
+              {t("انضم كعميل", "Join as customer")} <Icon name="arrow" />
+            </a>
+          )}
         </div>
       </header>
 
