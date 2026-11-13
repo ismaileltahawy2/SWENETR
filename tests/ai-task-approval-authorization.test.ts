@@ -66,6 +66,20 @@ describe("task-bound human approval preflight", () => {
     })).toEqual({ allowed: false, reason: "approval_reference_mismatch" });
   });
 
+  test("rejects expired task envelopes before evaluating approval evidence", () => {
+    expect(evaluateTaskBoundHumanApproval({
+      ...input,
+      task: { ...task, expiresAt: "2026-11-13T10:04:59.000Z" },
+    })).toEqual({ allowed: false, reason: "task_expired" });
+  });
+
+  test("rejects an invalid preflight clock", () => {
+    expect(evaluateTaskBoundHumanApproval({
+      ...input,
+      now: "not-a-timestamp",
+    })).toEqual({ allowed: false, reason: "invalid_clock" });
+  });
+
   test("rejects agent principals without verified delegation identity", () => {
     expect(evaluateTaskBoundHumanApproval({
       ...input,
