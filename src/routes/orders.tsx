@@ -95,6 +95,7 @@ function CustomerOrdersPage() {
                   <span>{statusLabel(order.status)}</span>
                 </div>
                 <p>رقم الطلب: <bdi>{order.id}</bdi></p>
+                <p><a className="sw-nav-cta" href={`/orders/${encodeURIComponent(order.id)}`}>عرض حركة الطلب</a></p>
                 <p>التاجر: {order.merchant_name ?? "غير متاح"}</p>
                 <p>الكمية: {order.quantity}</p>
                 <p>سعر الوحدة: {money(order.unit_price_minor, order.currency, order.currency_minor_digits)}</p>
