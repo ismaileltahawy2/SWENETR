@@ -82,6 +82,19 @@ describe("validateCanonicalMinorAmount", () => {
     }
   });
 
+  test("snapshots Proxy option keys only once", () => {
+    let ownKeysCalls = 0;
+    const options = new Proxy({ allowNegative: true }, {
+      ownKeys(target) {
+        ownKeysCalls += 1;
+        return Reflect.ownKeys(target);
+      },
+    });
+
+    expect(validateCanonicalMinorAmount("-5", options)).toBe("-5");
+    expect(ownKeysCalls).toBe(1);
+  });
+
   test("validates option values without invoking a Proxy get trap", () => {
     let getTrapCalled = false;
     const options = new Proxy({ allowNegative: true }, {
