@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiTaskResult, type AiTaskResultDecision } from "./task-result-contract";
 
 type Database = Pick<D1Database, "prepare">;
@@ -18,7 +19,7 @@ export async function persistAiTaskResult(
   db: Database,
   input: { task: unknown; result: unknown },
 ): Promise<PersistAiTaskResultOutcome> {
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(input.task);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
   if (!parsedTask.success) return { persisted: false, reason: "invalid_task" };
 
   const decision = validateAiTaskResult(parsedTask.data, input.result);
