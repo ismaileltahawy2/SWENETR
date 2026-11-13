@@ -632,6 +632,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           request: {
             idempotencyKey: request.requestId,
             capabilityId: request.capabilityId,
+            resourceId: request.orderId,
             principalId: actor.id,
             tenantId: actor.id,
           },
