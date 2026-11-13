@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { formatMinorCurrency } from "../src/lib/commerce/format-minor-currency";
 
 test("formats minor units using the recorded currency precision", () => {
-  expect(formatMinorCurrency(12345, "EGP", 2)).toContain("123.45");
+  expect(formatMinorCurrency(12345, "EGP", 2, "en-US")).toContain("123.45");
   expect(formatMinorCurrency(12345, "JPY", 0)).not.toBeNull();
 });
 
