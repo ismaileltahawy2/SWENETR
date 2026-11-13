@@ -224,3 +224,12 @@ Routes remain thin experience adapters. Server commands enforce identity, role, 
 This baseline is not frozen until the following artifacts are completed and reconciled: context map with write ownership; entity/aggregate catalog with IDs, lifecycle and invariants; order and route state machines; financial source-of-truth and ledger family map; identity/role/permission matrix and endpoint-by-endpoint authorization evidence matrix; agent action-permission matrix; integration capability model; API/command/event contracts; role-specific journeys and UI surface map; and traceability from each architecture decision to code, tests and owner approval.
 
 **No implementation, migration, financial write, payout, production release, deployment, or public publication is authorized by this document.**
+
+
+## 15. Migration inventory evidence
+
+The branch now has a filename-level catalog of all 206 migration files, including prefix gaps and duplicate-prefix groups: `docs/SWENETR-MIGRATION-FILENAME-CATALOG-20261113.md`.
+
+The inventory also traces the 0118 stockout-notification trigger-name collision to the explicit drop/recreate repair in migration 0119 and the corresponding migration tests. This is source/test evidence only; no local D1 migration run or deployed database ledger inspection is claimed.
+
+The remaining migration SQL semantics and applied database state are still open P0 reconciliation work. No migration renumbering or schema change is authorized by the catalog.
