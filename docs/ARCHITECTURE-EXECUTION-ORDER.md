@@ -1092,3 +1092,15 @@ The first CORE-08 code slice is committed: public catalog query extracted into a
 - Added `tests/merchant-dashboard-queries.test.ts` to verify all queries bind the authenticated merchant ID and reject an empty scope.
 
 This extracts read ownership only. No write handler, business rule, database schema or financial operation changed. The tests are authored and await exact-HEAD CI.
+
+
+## Third CORE-08 implementation slice — customer order history — 2026-11-13
+
+**Code committed; CI verification pending.**
+- Added `src/lib/commerce/customer-order-queries.ts`: read-only order history, always scoped by `orders.customer_user_id`, with a bounded 100-row newest-first projection.
+- Added authenticated `getMyCustomerOrders` server function. It uses a primary-backed session and returns no order rows for missing/non-customer sessions.
+- Added `src/routes/orders.tsx` as the customer workspace entry point, with loading/error/empty states and order status/value display.
+- Customer login and existing-session redirects now route customers to `/orders`; merchant and supplier behavior remains unchanged.
+- Added `tests/customer-order-queries.test.ts` for ownership binding, data minimization and empty identity rejection.
+
+The query intentionally does not return customer phone or delivery address. It is read-only and does not add cancellation, refund, payment or status mutation controls. The test is authored, not yet reported as passed.
