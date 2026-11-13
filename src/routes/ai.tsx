@@ -171,7 +171,9 @@ function AiWorkspacePage() {
       }
       if (!response.ok) setMessage(response.reason === "task_in_progress"
         ? "المهمة نفسها ما زالت قيد المعالجة؛ أعد المحاولة بعد قليل."
-        : "لم تُنفّذ المهمة: " + response.reason);
+        : response.reason === "task_expired"
+          ? "انتهت صلاحية المهمة غير المكتملة؛ أعد المحاولة لبدء طلب جديد."
+          : "لم تُنفّذ المهمة: " + response.reason);
     } catch {
       // Keep the same key after an ambiguous network failure. The next click
       // retries the same logical request instead of creating a duplicate task.
