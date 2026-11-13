@@ -728,6 +728,7 @@ describe("PDSE read-only impact analyzer", () => {
       task.state === "proposed" &&
       task.layer_id === task.target.split(":")[0] &&
       task.evidence_refs.length > 0 &&
+      task.decision_focus.length > 30 &&
       task.candidate_workstreams.length > 0 &&
       task.acceptance.some((item) => item.includes("not approved assignments")) &&
       task.acceptance.some((item) => item.includes("do not create scheduler dependencies"))
@@ -1643,6 +1644,19 @@ describe("PDSE generated plan artifact verifier", () => {
     task.evidence_refs = [];
     expect(verifyPdsePlanArtifact(plan)).toContain(
       `surface ownership review task ${task.task_id} lacks evidence or is not non-binding`,
+    );
+
+    const missingFocus = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture"],
+      risk_tier: "R2",
+    });
+    const focusTask = missingFocus.surface_impacts.review_tasks.find((item) =>
+      item.task_type === "workstream_ownership_review"
+    );
+    focusTask.decision_focus = "";
+    expect(verifyPdsePlanArtifact(missingFocus)).toContain(
+      `surface ownership review task ${focusTask.task_id} lacks evidence or is not non-binding`,
     );
   });
 
