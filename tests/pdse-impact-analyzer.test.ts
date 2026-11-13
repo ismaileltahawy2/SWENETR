@@ -963,13 +963,13 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.p0a_financial_lineage.map_id).toBe("SWENETR-PDSE-P0A-FINANCIAL-LINEAGE-MAP");
     expect(plan.p0a_financial_lineage.affected_flow_ids).toEqual([
       "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
-      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-FX-REPORTING-CONVERSION",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
-      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
-      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
-      "P0A-FX-REPORTING-CONVERSION",
     ]);
     const allocationLineage = plan.p0a_financial_lineage.flows.find(
       (flow) => flow.flow_id === "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
