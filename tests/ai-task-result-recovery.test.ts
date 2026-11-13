@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import type { D1Database } from "@cloudflare/workers-types";
+import type { AiTaskEnvelope } from "../src/lib/ai/task-contract";
 import { persistAiTaskResult } from "../src/lib/ai/task-result-ledger";
 import { recoverPersistedAiTaskCompletion } from "../src/lib/ai/task-result-recovery";
 import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
@@ -60,12 +61,11 @@ function makeDatabase() {
   return { sqlite, db: db as unknown as Pick<D1Database, "prepare" | "batch"> };
 }
 
-const actor = { kind: "human" as const, id: "merchant-1" };
 const now = "2026-11-13T10:01:00.000Z";
 
 async function seedPersistedReadResult(
   db: Pick<D1Database, "prepare" | "batch">,
-  task = readTask,
+  task: AiTaskEnvelope = readTask,
 ) {
   await createAiTaskRun(db, { task, now, actor: { kind: "human", id: task.principal.id } });
   await transitionAiTaskRun(db, {
