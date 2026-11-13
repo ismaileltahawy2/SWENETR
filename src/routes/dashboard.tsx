@@ -229,7 +229,7 @@ function DashboardPage() {
       return;
     }
     const routeChainId = activeChainIds[0];
-    const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId, routeChainId ?? null]);
+    const requestIdentity = JSON.stringify([routeOriginId, routeReceiverId]);
     let idempotencyKey = referralIdempotencyKeys.current.get(requestIdentity);
     if (!idempotencyKey) {
       idempotencyKey = crypto.randomUUID();
