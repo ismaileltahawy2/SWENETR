@@ -511,12 +511,15 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
  * This adapter intentionally has no write/dispatch path.
  */
 export const readAiCommerceResource = createServerFn({ method: "POST" })
-  .validator(z.object({ capabilityId: z.enum([
-    "catalog.public.read",
-    "orders.customer.read-own",
-    "orders.merchant.read-own",
-    "inventory.merchant.read-own",
-  ]) }))
+  .validator(z.object({
+    capabilityId: z.enum([
+      "catalog.public.read",
+      "orders.customer.read-own",
+      "orders.merchant.read-own",
+      "inventory.merchant.read-own",
+    ]),
+    requestId: z.string().uuid(),
+  }))
   .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
@@ -524,6 +527,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const generated = createSessionBoundAiTask({
       actor: { id: actor.id, role: actor.role },
       capabilityId: request.capabilityId as AiUserCapability,
+      idempotencyKey: request.requestId,
       now: new Date().toISOString(),
     });
     if (!generated) return { ok: false as const, reason: "capability_not_available" as const };
@@ -566,10 +570,10 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
          FROM ai_task_runs r
          LEFT JOIN ai_task_results x
            ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
-         WHERE r.task_id=? AND r.tenant_id=?
+         WHERE r.tenant_id=? AND r.idempotency_key=?
            AND r.principal_kind='human' AND r.principal_id=?
          LIMIT 1`,
-      ).bind(data.taskId, actor.id, actor.id).first<{
+      ).bind(actor.id, request.requestId, actor.id).first<{
         envelope_json: string; tenant_id: string; principal_kind: string;
         principal_id: string; state: string; result_json: string | null;
       }>();
@@ -581,9 +585,14 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         return { ok: false as const, reason: "task_in_progress" as const };
       }
       try {
+        const storedTask = aiTaskEnvelopeSchema.parse(JSON.parse(existing.envelope_json));
+        if (storedTask.capabilityIds.length !== 1 || storedTask.capabilityIds[0] !== request.capabilityId
+          || storedTask.intent !== request.capabilityId || storedTask.mode !== "read") {
+          return { ok: false as const, reason: "task_conflict" as const };
+        }
         const replay = evaluateAiTaskResultReplay({
-          requestedTask: data,
-          storedTask: JSON.parse(existing.envelope_json),
+          requestedTask: storedTask,
+          storedTask,
           storedResult: JSON.parse(existing.result_json),
           state: existing.state,
           principalId: actor.id,
@@ -715,7 +724,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
  * orders, or approval evidence.
  */
 export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
-  .validator(z.object({ capabilityId: z.literal("supplier.workspace.prepare") }))
+  .validator(z.object({ capabilityId: z.literal("supplier.workspace.prepare"), requestId: z.string().uuid() }))
   .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
