@@ -34,6 +34,18 @@ export const AGENT_CAPABILITIES = {
     executionEnabled: false,
     description: "Read public catalog projections only.",
   }),
+  customerOrderTimelineReadOwn: capability({
+    id: "orders.customer.timeline.read-own",
+    version: 1,
+    domain: "orders",
+    mode: "read",
+    risk: "low",
+    scope: "same_tenant",
+    resourceTypes: ["customer_order"],
+    allowedRoles: ["customer"],
+    executionEnabled: false,
+    description: "Read customer-visible lifecycle events for an order owned by the authenticated customer.",
+  }),
   customerOrdersReadOwn: capability({
     id: "orders.customer.read-own",
     version: 1,
