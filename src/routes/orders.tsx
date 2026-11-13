@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getMyCustomerOrders, logoutAccount } from "@/lib/api/commerce.functions";
 import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
+import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 
 export const Route = createFileRoute("/orders")({ component: CustomerOrdersPage });
 
@@ -28,7 +29,7 @@ function CustomerOrdersPage() {
         return;
       }
       if (result.user.role !== "customer") {
-        window.location.replace(result.user.role === "merchant" ? "/dashboard" : "/");
+        window.location.replace(workspacePathForRole(result.user.role));
         return;
       }
       setOrders(result.orders);
