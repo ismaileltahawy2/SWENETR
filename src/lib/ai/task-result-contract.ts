@@ -86,12 +86,8 @@ const capabilityOutputSchemas = {
   "orders.customer.read-own": z.object({
     orders: z.array(customerOrderRecord).max(100),
   }).strict(),
-  "orders.merchant.read-own": z.object({
-    orders: z.array(merchantOrderRecord).max(100),
-  }).strict(),
-  "inventory.merchant.read-own": z.object({
-    products: z.array(merchantInventoryRecord).max(50),
-  }).strict(),
+  "orders.merchant.read-own": z.array(merchantOrderRecord).max(100),
+  "inventory.merchant.read-own": z.array(merchantInventoryRecord).max(50),
   "orders.customer.timeline.read-own": z.object({
     events: z.array(orderTimelineRecord).max(100),
   }).strict(),
