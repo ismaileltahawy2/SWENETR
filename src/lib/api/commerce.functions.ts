@@ -33,6 +33,7 @@ import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
+import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -585,6 +586,25 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         return { ok: false as const, reason: "task_in_progress" as const };
       }
       try {
+        const recovery = await recoverPersistedAiTaskCompletion(db, {
+          taskId: data.taskId,
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            principalId: actor.id,
+            tenantId: actor.id,
+            mode: "read",
+          },
+          now: new Date().toISOString(),
+        });
+        if (!recovery.recovered) {
+          return {
+            ok: false as const,
+            reason: recovery.reason === "request_mismatch" ? "task_conflict" as const
+              : recovery.reason === "result_missing_or_invalid" || recovery.reason === "state_not_recoverable"
+                ? "task_result_not_replayable" as const : "task_in_progress" as const,
+          };
+        }
         const replay = evaluateAiTaskIdempotencyReplay({
           request: {
             idempotencyKey: request.requestId,
@@ -592,9 +612,9 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
             principalId: actor.id,
             tenantId: actor.id,
           },
-          storedTask: JSON.parse(existing.envelope_json),
-          storedResult: JSON.parse(existing.result_json),
-          state: existing.state,
+          storedTask: recovery.task,
+          storedResult: recovery.result,
+          state: recovery.state,
         });
         if (!replay.replayed) {
           return {
@@ -782,6 +802,25 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
         return { ok: false as const, reason: "task_in_progress" as const };
       }
       try {
+        const recovery = await recoverPersistedAiTaskCompletion(db, {
+          taskId: data.taskId,
+          request: {
+            idempotencyKey: request.requestId,
+            capabilityId: request.capabilityId,
+            principalId: actor.id,
+            tenantId: actor.id,
+            mode: "prepare",
+          },
+          now: new Date().toISOString(),
+        });
+        if (!recovery.recovered) {
+          return {
+            ok: false as const,
+            reason: recovery.reason === "request_mismatch" ? "task_conflict" as const
+              : recovery.reason === "result_missing_or_invalid" || recovery.reason === "state_not_recoverable"
+                ? "task_result_not_replayable" as const : "task_in_progress" as const,
+          };
+        }
         const replay = evaluateAiTaskPrepareReplay({
           request: {
             idempotencyKey: request.requestId,
@@ -789,9 +828,9 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
             principalId: actor.id,
             tenantId: actor.id,
           },
-          storedTask: JSON.parse(existing.envelope_json),
-          storedResult: JSON.parse(existing.result_json),
-          state: existing.state,
+          storedTask: recovery.task,
+          storedResult: recovery.result,
+          state: recovery.state,
         });
         if (!replay.replayed) {
           return { ok: false as const, reason: "task_conflict" as const };
