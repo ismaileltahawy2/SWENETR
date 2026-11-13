@@ -111,6 +111,16 @@ export function verifyPdseP0AFinancialLineageMap(map, sourceMap, { repositoryRoo
         [...referencedFiles].some((id) => !flow.source_file_ids.includes(id))) {
       errors.push(`${label} source_file_ids must exactly match its verified source-backed nodes`);
     }
+    for (const node of flow.nodes.filter((item) => item.kind === "schema_migration")) {
+      const hasTestEvidenceEdge = flow.edges.some((edge) =>
+        edge.from === node.node_id &&
+        nodeById.get(edge.to)?.kind === "test_source" &&
+        edge.status === "partial_coverage"
+      );
+      if (!hasTestEvidenceEdge) {
+        errors.push(`${label} schema migration ${node.node_id} must link to partial test-source evidence`);
+      }
+    }
     const edgeKeys = new Set();
     for (const [edgeIndex, edge] of flow.edges.entries()) {
       if (!isRecord(edge) || !nodeById.has(edge.from) || !nodeById.has(edge.to) ||
