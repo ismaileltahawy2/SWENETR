@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiActionManifestSchema, canonicalizeAiActionPayload, deriveAiActionManifestDigest, validateAiActionManifest } from "./action-manifest-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 
 type Database = Pick<D1Database, "prepare">;
@@ -50,7 +51,7 @@ export async function persistAiActionManifest(
   try { taskInput = JSON.parse(row.envelope_json); } catch {
     return { persisted: false, reason: "invalid_task" };
   }
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(taskInput));
   if (!parsedTask.success || parsedTask.data.taskId !== input.taskId
     || parsedTask.data.mode !== "execute" || parsedTask.data.principal.kind !== "human"
     || parsedTask.data.resourceScope.length !== 1) {
