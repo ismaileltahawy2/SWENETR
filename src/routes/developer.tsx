@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { getOwnerBudgetSurplusLedger, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
+import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -46,14 +47,9 @@ const ownerModules = [
   },
 ];
 
-function formatMinor(amountMinor: number, currency: string) {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  return new Intl.NumberFormat("ar-EG", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(amountMinor / 10 ** digits);
+function formatBudgetSurplusMinor(amountMinor: number, currency: string, minorDigits: number | null | undefined) {
+  return formatMinorCurrency(amountMinor, currency, minorDigits)
+    ?? "القيمة غير متاحة — دقة العملة وقت إنشاء القيد غير معروفة";
 }
 
 function DeveloperBudgetSurplusPage() {
@@ -295,7 +291,7 @@ function DeveloperBudgetSurplusPage() {
                   {result.totals.map((total) => (
                     <tr key={total.currency + ":" + total.bucket_key}>
                       <td>{total.currency}</td><td>{total.bucket_key}</td><td>{total.entries}</td>
-                      <td>{formatMinor(total.amount_minor, total.currency)}</td>
+                      <td>{formatBudgetSurplusMinor(total.amount_minor, total.currency, total.currency_minor_digits)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -329,7 +325,7 @@ function DeveloperBudgetSurplusPage() {
                   {result.entries.map((entry) => (
                     <tr key={entry.id}>
                       <td>{entry.created_at}</td><td>{entry.bucket_key}</td>
-                      <td>{formatMinor(entry.amount_minor, entry.currency)}</td><td>{entry.reason}</td>
+                      <td>{formatBudgetSurplusMinor(entry.amount_minor, entry.currency, entry.currency_minor_digits)}</td><td>{entry.reason}</td>
                       <td><code>{entry.allocation_id}</code></td>
                     </tr>
                   ))}
