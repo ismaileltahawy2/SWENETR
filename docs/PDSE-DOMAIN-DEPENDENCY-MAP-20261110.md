@@ -200,3 +200,17 @@ The expanded patch audit confirms:
 - The referral timestamp sequence #42/#44 and siblings #39/#40/#38 share the same migration/test ownership boundaries.
 
 See the patch-level findings in `docs/PDSE-REPOSITORY-BASELINE-20261110.md`. This confirms that parallel execution must be based on file/schema ownership and frozen contracts, not merely on different PR numbers.
+
+
+### Scheduler enforcement update (2026-11-13)
+
+The impact analyzer no longer maintains a separate hand-authored list of applied domain-to-workstream constraints. It derives them from the dependency graph and workstream crosswalk at plan-build time, and applies a constraint only when all of the following hold:
+
+1. The source graph edge is explicitly `confirmed`.
+2. Both endpoint layers have `confirmed` workstream mappings.
+3. The source and target workstreams are present in the selected plan.
+4. The target workstream already declares the source workstream as a dependency.
+
+Partial graph edges and unresolved ownership mappings remain visible as evidence but cannot create scheduler constraints. Each applied constraint carries the graph edge's exact layer IDs, kind, confidence and evidence references. The plan projection includes the source edge set, and the plan verifier checks each applied constraint against that edge set, confirmed crosswalk ownership, and the actual `parallel_batches` dependencies.
+
+This is still planning-only: it does not infer ownership for L3, L5, L6, L7 or L8, and it does not authorize implementation, writes, financial activity, merge, release or publication.
