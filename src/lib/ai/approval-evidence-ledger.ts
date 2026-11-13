@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { humanApprovalEvidenceSchema, snapshotHumanApprovalEvidence } from "./approval-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 import { validateAiActionManifest } from "./action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { evaluateTaskBoundHumanApproval } from "./task-bound-approval";
@@ -53,7 +54,7 @@ export async function recordTaskHumanApproval(
   } catch {
     return { recorded: false, reason: "invalid_task_or_approval" };
   }
-  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(taskInput));
   const parsedApproval = humanApprovalEvidenceSchema.safeParse(snapshotHumanApprovalEvidence(input.approval));
   if (!parsedTask.success || !parsedApproval.success ||
       parsedTask.data.taskId !== input.taskId) {
