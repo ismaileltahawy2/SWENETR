@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { listMerchantInventory } from "../src/lib/commerce/merchant-inventory-queries";
 
-test("merchant inventory query returns only active records owned by the requested merchant", async () => {
+test("merchant inventory query returns only non-deleted listings owned by the requested merchant", async () => {
   const sqlite = new Database(":memory:");
   sqlite.exec(`
     CREATE TABLE products (
