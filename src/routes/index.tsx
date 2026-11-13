@@ -496,6 +496,7 @@ function HomePage() {
           <a href="#catalog">{t("المتجر", "Store")}</a>
           <a href="#how">{copy.navHow}</a>
           <a href="#counters">{copy.navMetrics}</a>
+          <a href="/ai">{t("المساعد الذكي", "AI assistant")}</a>
         </nav>
         <div className="sw-nav-actions">
           <div className="sw-language-control">
