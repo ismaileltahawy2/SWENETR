@@ -1064,3 +1064,13 @@ Static inspection traced the current merchant fulfillment handler through 250bp 
 Critical finding: current fulfillment and financial allocation are coupled in one guarded D1 batch. Any future module extraction must preserve this atomicity/recovery and conservation behavior. The current referral share can remain held until registration and transaction attribution are independently verified. Historical 1% helper constants are deprecated compatibility only; migration 0171 admits new allocations only at 250bp and the 50/20/20/10 split.
 
 Test files are present for the major paths, but this source trace did not execute them. Next: map every table written by the fulfillment and referral writers to all migration guards and exact test assertions, then choose a non-financial implementation slice. No financial code changed.
+
+
+## First CORE-08 implementation slice — public catalog query — 2026-11-13
+
+**Code committed; CI verification pending.**
+- Added `src/lib/commerce/catalog-queries.ts` as a read-only public offer query module.
+- Updated `listProducts` in `src/lib/api/commerce.functions.ts` to delegate to the query module without changing its selected fields, active/not-deleted filter, ordering or 60-row limit.
+- Added `tests/catalog-queries.test.ts` for the projection, read-only SQL shape and empty-result behavior.
+
+This is the first bounded source implementation of the CORE-08 query boundary. It does not alter order placement, inventory, commission, financial writers, database schema or public routes. The test is authored but is not marked passed until exact-HEAD CI reports success.
