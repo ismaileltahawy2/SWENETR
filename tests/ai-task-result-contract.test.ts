@@ -34,6 +34,30 @@ describe("AI task result contract", () => {
     expect(validateAiTaskResult(task, result).accepted).toBe(true);
   });
 
+  test("rejects accessor-backed task and result input without invoking getters", () => {
+    let taskGetterCalls = 0;
+    let resultGetterCalls = 0;
+    const hostileTask = Object.defineProperty({ ...task }, "taskId", {
+      enumerable: true,
+      get() { taskGetterCalls += 1; return task.taskId; },
+    });
+    const hostileResult = Object.defineProperty({ ...result }, "summary", {
+      enumerable: true,
+      get() { resultGetterCalls += 1; return result.summary; },
+    });
+    expect(validateAiTaskResult(hostileTask, result))
+      .toEqual({ accepted: false, reason: "invalid_task" });
+    expect(validateAiTaskResult(task, hostileResult))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+    expect(taskGetterCalls).toBe(0);
+    expect(resultGetterCalls).toBe(0);
+  });
+
+  test("rejects non-finite numbers in untrusted result output", () => {
+    expect(validateAiTaskResult(task, { ...result, output: { total: Number.NaN } }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
   test("rejects a result from another task or tenant", () => {
     expect(validateAiTaskResult(task, { ...result, taskId: "33333333-3333-4333-8333-333333333333" }))
       .toEqual({ accepted: false, reason: "task_identity_mismatch" });
