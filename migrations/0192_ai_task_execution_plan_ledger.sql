@@ -69,6 +69,22 @@ WHEN json_extract(NEW.plan_json,'$.schemaVersion')<>1
            WHERE json_extract(candidate.value,'$.stepId')=dependency.value
          )
        )
+       OR EXISTS (
+         WITH RECURSIVE dependency_walk(root_step_id,current_step_id,path) AS (
+           SELECT json_extract(step.value,'$.stepId'),dependency.value,
+                  '|' || json_extract(step.value,'$.stepId') || '|' || dependency.value || '|'
+           FROM json_each(NEW.plan_json,'$.steps') root
+           JOIN json_each(root.value,'$.dependsOn') dependency
+           UNION ALL
+           SELECT walk.root_step_id,dependency.value,walk.path || dependency.value || '|'
+           FROM dependency_walk walk
+           JOIN json_each(NEW.plan_json,'$.steps') current
+             ON json_extract(current.value,'$.stepId')=walk.current_step_id
+           JOIN json_each(current.value,'$.dependsOn') dependency
+           WHERE instr(walk.path,'|' || dependency.value || '|')=0
+         )
+         SELECT 1 FROM dependency_walk WHERE root_step_id=current_step_id
+       )
   )
 BEGIN
   SELECT RAISE(ABORT, 'plan content mismatch, scope violation or executable operation is disabled');
