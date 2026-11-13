@@ -160,8 +160,11 @@ function AiWorkspacePage() {
     setBusy(true);
     setMessage("");
     setResult(null);
-    const requestId = pendingRequestIds[capability] ?? crypto.randomUUID();
-    setPendingRequestIds((current) => ({ ...current, [capability]: requestId }));
+    const requestKey = capability === "orders.customer.timeline.read-own" || capability === "orders.merchant.timeline.read-own"
+      ? capability + ":" + timelineOrderId.trim()
+      : capability;
+    const requestId = pendingRequestIds[requestKey] ?? crypto.randomUUID();
+    setPendingRequestIds((current) => ({ ...current, [requestKey]: requestId }));
     try {
       const response = capability === "supplier.workspace.prepare"
         ? await prepareAiSupplierWorkspace({ data: { capabilityId: "supplier.workspace.prepare", requestId } })
@@ -170,7 +173,7 @@ function AiWorkspacePage() {
       if (response.ok || response.reason !== "task_in_progress") {
         setPendingRequestIds((current) => {
           const next = { ...current };
-          delete next[capability];
+          delete next[requestKey];
           return next;
         });
       }
