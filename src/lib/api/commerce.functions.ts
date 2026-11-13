@@ -539,6 +539,15 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    if (request.capabilityId === "orders.customer.timeline.read-own") {
+      if (actor.role !== "customer" || !request.orderId) {
+        return { ok: false as const, reason: "resource_scope_mismatch" as const };
+      }
+      const ownedOrder = await db.prepare(
+        "SELECT id FROM orders WHERE id=? AND customer_user_id=? LIMIT 1",
+      ).bind(request.orderId, actor.id).first<{ id: string }>();
+      if (!ownedOrder) return { ok: false as const, reason: "resource_scope_mismatch" as const };
+    }
     const generated = createSessionBoundAiTask({
       actor: { id: actor.id, role: actor.role },
       capabilityId: request.capabilityId as AiUserCapability,
