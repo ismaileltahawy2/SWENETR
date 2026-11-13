@@ -124,3 +124,16 @@ The seven-flow map now connects:
 - TAHAWY source precision migration 0183 to the TAHAWY claim writer and populated migration-tail evidence.
 
 Test classifications remain conservative: the 0184 test directly asserts legacy/new EGP snapshots, unknown USD precision, order rejection, and immutability; the migration-tail test demonstrates preservation through the migration tail but is not treated as a dedicated assertion of every 0183 column. No release IDs are inferred from numeric digits.
+
+
+## 8. Commission allocation and descendant precision checkpoint (2026-11-13)
+
+The P0-A lineage inventory now follows the validated order precision into fulfillment and the financial descendants. Static source inspection confirms:
+
+- Fulfillment rejects an order without a valid stored `currency_minor_digits` before creating the commission allocation.
+- The `commission_allocations` insert persists the currency and monetary components, but does not persist an explicit minor-digit or currency-definition release ID.
+- Association minor-unit rewards and Association TAHAWY rewards copy the order's numeric precision into `source_minor_digits`; migration 0183 makes that numeric field immutable.
+- Referral Tree reward materialization reads the order's stored numeric precision and writes it to `source_minor_digits`.
+- Transaction-referral reward materialization stores amount and currency without an explicit precision/release tuple. Its provenance must remain anchored to the immutable order/allocation rather than a fresh runtime lookup.
+
+This establishes numeric precision inheritance on selected descendants, not complete currency-definition provenance. The remaining allocation/descendant release identity is represented as an explicit gap in the executable lineage map. No allocation schema, reward writer, referral writer, reserve, surplus or settlement behavior was changed.
