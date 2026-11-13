@@ -115,6 +115,24 @@ describe("AI task idempotency replay", () => {
     })).toEqual({ replayed: false, reason: "capability_mismatch" });
   });
 
+
+  test("rejects accessor-backed replay identity without invoking getters", () => {
+    let getterCalls = 0;
+    const hostile = Object.defineProperty({
+      idempotencyKey: replayInput.request.idempotencyKey,
+      capabilityId: replayInput.request.capabilityId,
+      principalId: replayInput.request.principalId,
+      tenantId: replayInput.request.tenantId,
+    }, "principalId", {
+      enumerable: true,
+      get() { getterCalls += 1; return replayInput.request.principalId; },
+    });
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      request: hostile,
+    })).toEqual({ replayed: false, reason: "invalid_request" });
+    expect(getterCalls).toBe(0);
+  });
   test("rejects a different request key, principal or tenant", () => {
     expect(evaluateAiTaskIdempotencyReplay({
       ...replayInput,
@@ -218,6 +236,13 @@ describe("AI task prepare replay", () => {
     if (decision.replayed) expect(decision.taskId).toBe(prepareTask.taskId);
   });
 
+
+  test("rejects malformed prepare replay request without throwing", () => {
+    expect(evaluateAiTaskPrepareReplay({
+      ...prepareInput,
+      request: null,
+    } as never)).toEqual({ replayed: false, reason: "invalid_request" });
+  });
   test("rejects wrong capability, identity, tenant and non-terminal state", () => {
     expect(evaluateAiTaskPrepareReplay({
       ...prepareInput,
