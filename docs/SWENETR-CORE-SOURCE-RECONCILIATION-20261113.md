@@ -301,3 +301,10 @@ Changed: `src/lib/api/commerce.functions.ts`, `src/routes/developer.tsx`. This i
 
 
 The owner summary table now displays the recorded minor-unit precision and includes it in each React row key, so two buckets sharing a currency and component but carrying distinct source precision remain distinguishable in both rendering and reconciliation.
+
+
+## 11. Stockout eligibility sales-count parity — 2026-11-13
+
+The merchant dashboard's product projection counted fulfilled sales by exact `product_id`, while the authoritative stockout candidate API evaluates the three-sale eligibility threshold by the merchant + canonical product identity. This could hide a valid origin product when the merchant had completed the required sales through another listing of the same canonical product. The dashboard projection now uses the same merchant-scoped canonical identity count and returns zero when the product has no canonical identity. The existing read-model test now asserts this SQL contract.
+
+Changed: `src/lib/commerce/merchant-dashboard-queries.ts`, `tests/merchant-dashboard-queries.test.ts`. No eligibility policy changed; this aligns the dashboard display with the existing server-side rule. No financial writer, order mutation, or migration changed. Exact-head CI pending.
