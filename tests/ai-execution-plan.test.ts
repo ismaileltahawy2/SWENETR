@@ -57,6 +57,7 @@ function setup(taskInput = task) {
     "migrations/0192_ai_task_execution_plan_ledger.sql",
     "migrations/0195_ai_execution_plan_integrity_guards.sql",
     "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
+    "migrations/0197_ai_execution_plan_sql_shape_guards.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   sqlite.prepare(`INSERT INTO ai_task_runs
@@ -166,6 +167,30 @@ describe("AI declarative execution plan", () => {
         .toEqual({ persisted: false, reason: "plan_already_persisted" });
       expect(sqlite.query("SELECT count(*) AS count FROM ai_task_execution_plans").get())
         .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("database rejects malformed step shapes and unparsable plan timestamps", async () => {
+    const { sqlite } = setup();
+    try {
+      const sqlInsert = sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      const malformedStep = await makePlan({
+        steps: [{ ...planBase.steps[0], rationale: "" }],
+      });
+      expect(() => sqlInsert.run(
+        malformedStep.planId, task.taskId, task.tenantId, task.policyVersion,
+        malformedStep.planDigest, JSON.stringify(malformedStep), malformedStep.createdAt,
+      )).toThrow("step schema violation");
+
+      const invalidTimestamp = await makePlan({ createdAt: "not-a-date" });
+      expect(() => sqlInsert.run(
+        invalidTimestamp.planId, task.taskId, task.tenantId, task.policyVersion,
+        invalidTimestamp.planDigest, JSON.stringify(invalidTimestamp), invalidTimestamp.createdAt,
+      )).toThrow("timestamp is invalid");
     } finally {
       sqlite.close();
     }
