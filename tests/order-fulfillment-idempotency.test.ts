@@ -500,3 +500,46 @@ test("fulfilled-order success and recovery reject duplicate commission audit eve
   expect(count("AND e.actor_user_id=?)=1")).toBe(2);
   expect(count("exact_events.event_type='commission_allocated' AND exact_events.actor_user_id=?)=1")).toBe(1);
 });
+
+
+test("cancellation batch aborts when more than one cancellation audit event exists", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=1 WHERE id='product-1'").run();
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("prior-cancel-1","order-1","cancelled","unexpected prior event","merchant-1");
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("prior-cancel-2","order-1","cancelled","duplicate prior event","merchant-1");
+
+    expect(() => db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled' WHERE id='order-1' AND merchant_id='merchant-1' AND status IN ('pending','accepted')").run();
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id='order-1' AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id='order-1' AND status='cancelled') AND changes()=1").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'new-cancel','order-1','cancelled','test','merchant-1' WHERE changes()=1").run();
+      db.query(`INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
+        SELECT 'cancel-guard',NULL,'cancellation_guard','', 'merchant-1'
+        WHERE NOT EXISTS (
+          SELECT 1 FROM orders o
+          JOIN order_events e ON e.order_id=o.id AND e.id='new-cancel'
+            AND e.event_type='cancelled' AND e.actor_user_id='merchant-1'
+          WHERE (SELECT COUNT(*) FROM order_events exact_events
+                 WHERE exact_events.order_id=o.id AND exact_events.event_type='cancelled')=1
+            AND o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='cancelled'
+        )`).run();
+    })()).toThrow();
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({count:2});
+  } finally {
+    db.close();
+  }
+});
+
+test("production cancellation guard requires exactly one cancellation event by the acting merchant", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOrderStatus");
+  const end = source.indexOf("export const placeOrder", start);
+  const handler = source.slice(start, end);
+  expect(handler).toContain("exact_events.event_type='cancelled')=1");
+  expect(handler).toContain("e.actor_user_id=? WHERE (SELECT COUNT(*)");
+});
