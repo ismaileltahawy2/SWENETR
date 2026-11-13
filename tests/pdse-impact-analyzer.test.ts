@@ -954,6 +954,19 @@ describe("PDSE read-only impact analyzer", () => {
     expect(verifyPdsePlanArtifact(plan)).toEqual([]);
   });
 
+  test("rejects a source-map digest that differs from the canonical repository file", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R2",
+    });
+    plan.evidence_hashes.domain_source_evidence_map_sha256 =
+      "0000000000000000000000000000000000000000000000000000000000000000";
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "domain source evidence map hash does not match the canonical repository source",
+    );
+  });
+
   test("rejects source-file candidates that are changed after impact analysis", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
