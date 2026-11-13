@@ -126,12 +126,12 @@ describe("AI task result contract", () => {
       {
         capabilityId: "orders.merchant.read-own",
         resourceType: "merchant_order",
-        output: { orders: [{ id: "o1", productTitle: "Item", quantity: 2, unitPriceMinor: 100, totalMinor: 200, currency: "EGP", currencyMinorDigits: 2, status: "pending", createdAt: "2026-11-13T10:00:00.000Z" }] },
+        output: [{ id: "o1", productTitle: "Item", quantity: 2, unitPriceMinor: 100, totalMinor: 200, currency: "EGP", currencyMinorDigits: 2, status: "pending", createdAt: "2026-11-13T10:00:00.000Z" }],
       },
       {
         capabilityId: "inventory.merchant.read-own",
         resourceType: "merchant_inventory",
-        output: { products: [{ id: "p1", title: "Item", category: "General", priceMinor: 100, currency: "EGP", currencyMinorDigits: 2, stock: 5, status: "active" }] },
+        output: [{ id: "p1", title: "Item", category: "General", priceMinor: 100, currency: "EGP", currencyMinorDigits: 2, stock: 5, status: "active" }],
       },
       {
         capabilityId: "orders.customer.timeline.read-own",
