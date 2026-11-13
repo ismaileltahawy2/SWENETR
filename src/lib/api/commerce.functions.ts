@@ -559,6 +559,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           summary: `Read completed from ${resourceName} using the authenticated session.`,
           evidence: [{ resourceType: resource.type, resourceId: resource.id }],
           warnings: [], producedAt: resultAt, sideEffectsPerformed: false,
+          output: resultData,
         },
       });
       if (!persisted.persisted) {
