@@ -24,6 +24,7 @@ import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
 import { getPublicPlatformStats } from "../commerce/public-stats-queries";
 import { getMerchantDashboardReadModel, listMerchantOrderTimeline } from "../commerce/merchant-dashboard-queries";
+import { listMerchantInventory } from "../commerce/merchant-inventory-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
@@ -784,7 +785,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
         return await completeRead("merchant_inventory",
-          (await getMerchantDashboardReadModel(db, actor.id)).products.map(projectAiMerchantInventory));
+          (await listMerchantInventory(db, actor.id)).products.map(projectAiMerchantInventory));
       default:
         await transitionAiTaskRun(db, {
           taskId: data.taskId, from: "policy_checked", to: "rejected", expectedVersion: 1,
