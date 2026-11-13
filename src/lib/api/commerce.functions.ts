@@ -560,14 +560,35 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
         return { ok: true as const, taskId: data.taskId, resource: "merchant_orders" as const,
-          data: (await getMerchantDashboardReadModel(db, actor.id)).orders };
+          // Keep customer contact and delivery PII out of the AI-facing projection.
+          data: (await getMerchantDashboardReadModel(db, actor.id)).orders.map((order) => ({
+            id: order.id,
+            productTitle: order.product_title,
+            quantity: order.quantity,
+            unitPriceMinor: order.unit_price_minor,
+            totalMinor: order.total_minor,
+            currency: order.currency,
+            currencyMinorDigits: order.currency_minor_digits,
+            status: order.status,
+            createdAt: order.created_at,
+          })) };
 
       case "inventory.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_inventory") {
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
         return { ok: true as const, taskId: data.taskId, resource: "merchant_inventory" as const,
-          data: (await getMerchantDashboardReadModel(db, actor.id)).products };
+          // Expose operational fields only; omit owner and verification internals.
+          data: (await getMerchantDashboardReadModel(db, actor.id)).products.map((product) => ({
+            id: product.id,
+            title: product.title,
+            category: product.category,
+            priceMinor: product.price_minor,
+            currency: product.currency,
+            currencyMinorDigits: product.currency_minor_digits,
+            stock: product.stock,
+            status: product.status,
+          })) };
 
       default:
         return { ok: false as const, reason: "capability_denied" as const };
