@@ -975,6 +975,7 @@ describe("PDSE read-only impact analyzer", () => {
       "merchant-kpi-ui",
       "merchant-kpi-test",
       "merchant-kpi-tuple-gap",
+      "merchant-kpi-format",
     ]);
     expect(merchantKpi.limitations.some((item) => item.includes("without grouping by currency"))).toBe(true);
     expect(plan.p0a_financial_lineage.implementation_authorized).toBe(false);
