@@ -8,34 +8,92 @@ import {
 
 type Database = Pick<D1Database, "prepare">;
 
+type PersistedApprovalRow = {
+  approval_id: string;
+  task_id: string;
+  tenant_id: string;
+  requester_id: string;
+  approver_id: string;
+  resource_type: string;
+  resource_id: string;
+  action_digest: string;
+  policy_version: string;
+  status: "approved" | "revoked";
+  approved_at: string;
+  expires_at: string;
+};
+
 export type ApprovalTaskAdvanceResult =
   | { advanced: true; approvalId: string; taskId: string; state: "executing"; consumedAt: string }
   | { advanced: false; reason: "approval_preflight_rejected"; decision: TaskBoundApprovalDecision }
-  | { advanced: false; reason: "task_not_awaiting_approval" | "approval_already_consumed" };
+  | { advanced: false; reason: "approval_evidence_missing" | "task_not_awaiting_approval" | "approval_already_consumed" };
 
 /**
- * Consumes human approval and advances its exact persisted task from
- * awaiting_approval to executing in one SQLite INSERT.
+ * Loads authoritative approval evidence from the immutable DB ledger, then
+ * consumes it and advances the exact persisted task through one INSERT.
+ * No approval evidence object is accepted from the caller.
  *
- * Migration 0188 validates the persisted task in a BEFORE trigger, then its
- * AFTER trigger advances the task and appends the transition event. The SQL
- * statement is the atomic boundary: no separate application-level update can
- * leave a consumed approval detached from its task transition.
- *
- * This is an authorization/state transition only. It does not dispatch or run
- * the approved business action.
+ * This is an authorization/state transition only; it never dispatches a
+ * business action. Migration 0191 enforces the persisted evidence match.
  */
 export async function consumeApprovalAndAdvanceAiTask(
   db: Database,
-  input: { task: unknown; approval: unknown; actionDigest: string; now: string },
+  input: { task: unknown; approvalId: string; actionDigest: string; now: string },
 ): Promise<ApprovalTaskAdvanceResult> {
-  const decision = evaluateTaskBoundHumanApproval(input);
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(input.task);
+  if (!parsedTask.success) {
+    return {
+      advanced: false,
+      reason: "approval_preflight_rejected",
+      decision: { allowed: false, reason: "invalid_task" } as TaskBoundApprovalDecision,
+    };
+  }
+  const task = parsedTask.data;
+
+  let row: PersistedApprovalRow | null;
+  try {
+    row = await db.prepare(
+      `SELECT approval_id,task_id,tenant_id,requester_id,approver_id,resource_type,
+              resource_id,action_digest,policy_version,status,approved_at,expires_at
+       FROM ai_human_approval_records WHERE approval_id=? AND task_id=? LIMIT 1`,
+    ).bind(input.approvalId, task.taskId).first<PersistedApprovalRow>();
+  } catch {
+    return { advanced: false, reason: "approval_evidence_missing" };
+  }
+  if (!row) return { advanced: false, reason: "approval_evidence_missing" };
+
+  const approval = {
+    schemaVersion: 1,
+    approvalId: row.approval_id,
+    actionDigest: row.action_digest,
+    resourceType: row.resource_type,
+    resourceId: row.resource_id,
+    requesterId: row.requester_id,
+    approverId: row.approver_id,
+    policyVersion: row.policy_version,
+    status: row.status,
+    approvedAt: row.approved_at,
+    expiresAt: row.expires_at,
+  };
+  const parsedApproval = humanApprovalEvidenceSchema.safeParse(approval);
+  if (!parsedApproval.success) {
+    return {
+      advanced: false,
+      reason: "approval_preflight_rejected",
+      decision: { allowed: false, reason: "invalid_evidence" },
+    };
+  }
+
+  const decision = evaluateTaskBoundHumanApproval({
+    task,
+    approval: parsedApproval.data,
+    actionDigest: input.actionDigest,
+    now: input.now,
+  });
   if (!decision.allowed) {
     return { advanced: false, reason: "approval_preflight_rejected", decision };
   }
 
-  const task = aiTaskEnvelopeSchema.parse(input.task);
-  const approval = humanApprovalEvidenceSchema.parse(input.approval);
   try {
     const result = await db.prepare(
       `INSERT INTO ai_human_approval_consumptions
@@ -44,24 +102,16 @@ export async function consumeApprovalAndAdvanceAiTask(
        VALUES (?,?,?,?,?,?,?,?,?)
        ON CONFLICT DO NOTHING`,
     ).bind(
-      decision.approvalId,
-      decision.taskId,
-      task.principal.id,
-      decision.approverId,
-      decision.resourceType,
-      decision.resourceId,
-      input.actionDigest,
-      task.policyVersion,
-      input.now,
+      decision.approvalId, task.taskId, task.principal.id, decision.approverId,
+      row.resource_type, row.resource_id, input.actionDigest, task.policyVersion, input.now,
     ).run();
 
     if (result.meta.changes !== 1) {
       return { advanced: false, reason: "approval_already_consumed" };
     }
-
     return {
       advanced: true,
-      approvalId: approval.approvalId,
+      approvalId: decision.approvalId,
       taskId: task.taskId,
       state: "executing",
       consumedAt: input.now,
