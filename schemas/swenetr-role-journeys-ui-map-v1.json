@@ -74,12 +74,9 @@
         "getMyCustomerOrders",
         "src/routes/orders.$orderId.tsx",
         "getMyCustomerOrderTimeline",
-        "src/lib/commerce/customer-order-queries.ts"
+        "src/routeTree.gen.ts"
       ],
       "missing_or_unverified": [
-        "customer_order_timeline_events",
-        "customer_cancellation_flow",
-        "returns_and_disputes_case_flow",
         "customer_cancellation_flow",
         "returns_and_disputes_case_flow"
       ]
@@ -182,7 +179,8 @@
       "implemented_evidence": [
         "src/routes/supplier.tsx",
         "src/routeTree.gen.ts",
-        "src/routes/login.tsx"
+        "src/routes/login.tsx",
+        "src/lib/auth/workspace-routing.ts"
       ],
       "unverified_note": "Supplier account role exists, but no supplier-specific commerce API or workspace route was found in the inspected source branch; this journey must not be treated as implemented.",
       "missing_or_unverified": [
