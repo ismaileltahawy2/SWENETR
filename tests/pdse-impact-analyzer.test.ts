@@ -729,7 +729,26 @@ describe("PDSE read-only impact analyzer", () => {
       task.acceptance.some((item) => item.includes("not approved assignments")) &&
       task.acceptance.some((item) => item.includes("do not create scheduler dependencies"))
     )).toBe(true);
+    expect(plan.surface_impacts.review_batch_integrity).toEqual({
+      status: "complete",
+      missing_task_ids: [],
+      duplicate_task_ids: [],
+      unassigned_task_ids: [],
+      configuration_errors: [],
+      implementation_authorized: false,
+    });
+    const ownershipReviewBatches = plan.surface_impacts.review_batches
+      .filter((batch) => batch.tasks.some((task) => task.task_type === "workstream_ownership_review"));
+    expect(ownershipReviewBatches).toHaveLength(1);
+    expect(ownershipReviewBatches[0].workstreams).toContain("ARC");
+    expect(ownershipReviewBatches[0].tasks.filter((task) =>
+      task.task_type === "workstream_ownership_review"
+    )).toHaveLength(5);
+    expect(plan.surface_impacts.review_batches.flatMap((batch) => batch.tasks.map((task) => task.task_id)).sort())
+      .toEqual(plan.surface_impacts.review_tasks.map((task) => task.task_id).sort());
+
     const scheduled = plan.parallel_batches.flatMap((batch) => batch.workstreams);
+    expect(scheduled.some((workstream) => workstream.id === "ARC")).toBe(true);
     for (const candidate of ["DB", "FIN", "BE", "EXT"]) {
       expect(scheduled.some((workstream) => workstream.id === candidate)).toBe(false);
     }
