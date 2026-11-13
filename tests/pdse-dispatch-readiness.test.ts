@@ -86,6 +86,18 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     expect(projection.source_file_candidate_count).toBeGreaterThan(0);
     expect(projection.source_evidence.implementation_authorized).toBe(false);
     expect(projection.source_evidence.writes_authorized).toBe(false);
+    expect(projection.financial_lineage_flow_count).toBeGreaterThan(0);
+    expect(projection.p0a_financial_lineage.implementation_authorized).toBe(false);
+    expect(projection.p0a_financial_lineage.migrations_authorized).toBe(false);
+    const designReview = projection.review_tasks.find((task) =>
+      task.task_id === "ARCH-DESIGN-SYSTEM-IMPACT"
+    );
+    expect(designReview.related_financial_flow_ids).toEqual(expect.arrayContaining([
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-TAHAWY-AGGREGATION-CONTEXT",
+    ]));
     expect(projection.review_tasks).toContainEqual(expect.objectContaining({
       task_id: "MAP-SURFACE-ARCHITECTURE",
       workstream: "UI",
