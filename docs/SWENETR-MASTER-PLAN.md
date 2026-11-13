@@ -1053,3 +1053,10 @@ Added `src/lib/auth/workspace-routing.ts` as the single role-to-workspace mappin
 Registration, existing-session login redirects, supplier route guards, and merchant-dashboard role guards now use this shared mapping. This also corrects the previous merchant-dashboard behavior that sent authenticated supplier accounts to the public home instead of their supplier workspace.
 
 Added `tests/account-workspace-routing.test.ts` for all three role mappings and explicit non-aliasing of supplier/customer to the merchant dashboard. The test is committed but runtime execution is pending CI.
+
+
+### Merchant dashboard multi-currency sales read model — implemented, CI pending
+
+The merchant dashboard's fulfilled-sales KPI is grouped by the order's currency code and stored minor-unit precision. It no longer adds EGP, JPY, or other unlike minor-unit values into a misleading single total. Each currency bucket is displayed independently; missing precision is not defaulted. The same recorded-precision formatter is used for merchant inventory and order amounts.
+
+This is a read-only reporting correction. It does not convert currencies, change checkout pricing, rewrite historical order snapshots, or alter any commission/ledger writer. The next financial architecture gate remains the explicit currency-definition release and snapshot lineage review.
