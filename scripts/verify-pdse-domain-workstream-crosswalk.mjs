@@ -110,6 +110,8 @@ export function buildPdseDomainWorkstreamProjection(crosswalk) {
     required_workstreams: [...mapping.required_workstreams].sort(),
     supporting_workstreams: [...mapping.supporting_workstreams].sort(),
     candidate_workstreams: [...mapping.candidate_workstreams].sort(),
+    evidence_refs: [...mapping.evidence_refs],
+    ...(mapping.note ? { note: mapping.note } : {}),
     scheduling_effect: mapping.mapping_status === "confirmed" ? "confirmed_ownership_only" : "none_requires_decision",
   }));
 }
