@@ -161,7 +161,7 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
   setSessionCookie("", 0);
   return { ok: true };
 });
-export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
+export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser(requireDb().withSession("first-primary")) }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   return listPublicCatalogOffers(requireDb());
 });
@@ -495,9 +495,10 @@ export const getMyCustomerOrderTimeline = createServerFn({ method: "GET" })
 
 
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
-  const user = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const user = await currentUser(db);
   if (!user || user.role !== "merchant") return { user, products: [] as Product[], orders: [] as Order[], stats: { products: 0, orders: 0, pending: 0, salesByCurrency: [] as Array<{currency:string;currency_minor_digits:number|null;salesMinor:number}> } };
-  const readModel = await getMerchantDashboardReadModel(requireDb(), user.id);
+  const readModel = await getMerchantDashboardReadModel(db, user.id);
   return { user, ...readModel };
 });
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
@@ -990,12 +991,12 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   status: z.enum(["verified","held","rejected"]),
   note: z.string().trim().min(5).max(500),
 })).handler(async ({ data }) => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
   if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
     return { ok: false as const, message: "مراجعة هوية المنتج متاحة للمراجع المخوّل فقط." };
   }
-  const db = requireDb();
   const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
@@ -1049,12 +1050,12 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
  * or role-based dashboards.
  */
 export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
   if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
     return { ok: false as const, message: "دفتر فائض الميزانية متاح لصاحب المشروع فقط." };
   }
-  const db = requireDb();
   const rows = await db.prepare(
     `SELECT e.id,e.allocation_id,e.bucket_key,e.amount_minor,e.currency,o.currency_minor_digits,
             e.reason,e.idempotency_key,e.created_at
@@ -1121,13 +1122,13 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
     confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع"),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
     if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
       return { ok: false as const, code: "forbidden" as const, message: "إعداد استثناء حصة المشروع متاح لصاحب المشروع فقط." };
     }
 
-    const db = requireDb();
     const prior = await db.prepare(
       "SELECT actor_user_id,next_enabled,next_version,reason FROM owner_policy_audit_events WHERE idempotency_key=? LIMIT 1"
     ).bind(data.idempotencyKey).first<{actor_user_id:string;next_enabled:number;next_version:number;reason:string}>();
@@ -1754,11 +1755,11 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     routeChainId: z.string().trim().min(1).max(120).optional(),
   }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor || actor.role !== "merchant") {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;currency_minor_digits:number|null;stock:number}> };
     }
-    const db = requireDb();
     const origin = await db.prepare(
       `SELECT p.id,p.canonical_product_id,p.stock,p.status,p.deleted_at,
               c.verification_status,
@@ -1848,7 +1849,8 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
 
 /** Read only route records in which the signed-in merchant is an origin or recipient. */
 export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   if (!actor || actor.role !== "merchant") {
     return { routes: [] as Array<{
       id:string; original_product_id:string; receiving_product_id:string;
@@ -1858,7 +1860,7 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
       route_status:string; created_at:string; direction:"origin"|"recipient"|"chain_owner";
     }> };
   }
-  const rows = await requireDb().prepare(
+  const rows = await db.prepare(
     `SELECT r.id,r.original_product_id,r.receiving_product_id,
             origin.title AS original_product_title,
             original_merchant.full_name AS original_merchant_name,
@@ -1894,12 +1896,13 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
 });
 
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
-  const actor = await currentUser();
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
   if (!actor) return { notifications: [] as Array<{
     id:string; kind:string; route_id:string; title:string; message:string;
     created_at:string; read_at:string|null;
   }> };
-  const rows = await requireDb().prepare(
+  const rows = await db.prepare(
     "SELECT id,kind,route_id,title,message,created_at,read_at FROM user_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
   ).bind(actor.id).all<{
     id:string; kind:string; route_id:string; title:string; message:string;
@@ -1912,9 +1915,10 @@ export const listMyNotifications = createServerFn({ method: "GET" }).handler(asy
 export const markMyNotificationRead = createServerFn({ method: "POST" })
   .validator(z.object({ notificationId: z.string().trim().min(1).max(120) }))
   .handler(async ({ data }) => {
-    const actor = await currentUser();
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
     if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
-    const result = await requireDb().prepare(
+    const result = await db.prepare(
       "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
     ).bind(data.notificationId,actor.id).run();
     if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
