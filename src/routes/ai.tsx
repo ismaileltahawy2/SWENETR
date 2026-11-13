@@ -286,7 +286,9 @@ function AiWorkspacePage() {
             <h2>نتيجة المهمة</h2>
             {result.ok ? (
               <>
-                <p>تم تسجيل المهمة بنجاح. رقم المهمة:</p>
+                <p>{("replayed" in result && result.replayed)
+                  ? "تم استرجاع النتيجة المحفوظة للمهمة نفسها دون إعادة تشغيل القراءة."
+                  : "تم تسجيل المهمة بنجاح. رقم المهمة:"}</p>
                 <code style={{ overflowWrap: "anywhere" }}>{result.taskId}</code>
                 {"workspace" in result ? (
                   <>
