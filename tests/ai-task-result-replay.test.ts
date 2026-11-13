@@ -108,6 +108,13 @@ describe("AI task idempotency replay", () => {
     })).toEqual({ replayed: false, reason: "capability_mismatch" });
   });
 
+  test("rejects an unexpected resource ID for collection reads", () => {
+    expect(evaluateAiTaskIdempotencyReplay({
+      ...replayInput,
+      request: { ...replayInput.request, resourceId: "arbitrary-resource" },
+    })).toEqual({ replayed: false, reason: "capability_mismatch" });
+  });
+
   test("rejects a different request key, principal or tenant", () => {
     expect(evaluateAiTaskIdempotencyReplay({
       ...replayInput,
