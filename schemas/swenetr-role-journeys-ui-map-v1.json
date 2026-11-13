@@ -58,7 +58,8 @@
         "order_timeline",
         "cancellation",
         "returns_disputes",
-        "customer_order_history"
+        "customer_order_history",
+        "customer_order_activity_timeline"
       ],
       "gate": [
         "snapshot_integrity",
@@ -70,10 +71,15 @@
       "implemented_evidence": [
         "src/routes/orders.tsx",
         "src/lib/commerce/customer-order-queries.ts",
-        "getMyCustomerOrders"
+        "getMyCustomerOrders",
+        "src/routes/orders.$orderId.tsx",
+        "getMyCustomerOrderTimeline",
+        "src/lib/commerce/customer-order-queries.ts"
       ],
       "missing_or_unverified": [
         "customer_order_timeline_events",
+        "customer_cancellation_flow",
+        "returns_and_disputes_case_flow",
         "customer_cancellation_flow",
         "returns_and_disputes_case_flow"
       ]
