@@ -1,11 +1,11 @@
-import { AGENT_CAPABILITIES, type CapabilityId, type SwenetrRole } from "./capability-registry";
+import { AGENT_CAPABILITIES, type AgentCapability, type CapabilityId, type SwenetrRole } from "./capability-registry";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
 
 export type AiSessionRole = SwenetrRole;
 export type AiUserCapability = CapabilityId;
 
 const capabilityById = new Map<string, (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES]>(
-  Object.values(AGENT_CAPABILITIES).map((entry) => [entry.id, entry]),
+  Object.values(AGENT_CAPABILITIES).map((entry): [string, AgentCapability] => [entry.id, entry]),
 );
 
 /**
