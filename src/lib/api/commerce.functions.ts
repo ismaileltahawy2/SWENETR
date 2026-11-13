@@ -2316,6 +2316,42 @@ export const approveAiTask = createServerFn({ method: "POST" }).validator(z.obje
 });
 
 
+/** Authenticated task history limited to the current human principal and tenant. */
+export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  if (!actor) return { ok: false as const, reason: "unauthenticated" as const, tasks: [] };
+
+  const rows = await db.prepare(
+    `SELECT r.task_id,r.mode,r.state,r.version,r.created_at,r.updated_at,
+            json_extract(r.envelope_json,'$.intent') AS intent,
+            x.status AS result_status
+     FROM ai_task_runs r
+     LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+     WHERE r.principal_kind='human' AND r.principal_id=? AND r.tenant_id=?
+     ORDER BY r.created_at DESC LIMIT 25`,
+  ).bind(actor.id, actor.id).all<{
+    task_id: string; mode: string; state: string; version: number;
+    created_at: string; updated_at: string; intent: string | null;
+    result_status: string | null;
+  }>();
+
+  return {
+    ok: true as const,
+    tasks: (rows.results ?? []).map((row) => ({
+      taskId: row.task_id,
+      intent: row.intent ?? "unknown",
+      mode: row.mode,
+      state: row.state,
+      version: row.version,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      resultStatus: row.result_status,
+    })),
+  };
+});
+
+
 /** Admin-only queue of executable tasks waiting for human approval. */
 export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb().withSession("first-primary");
