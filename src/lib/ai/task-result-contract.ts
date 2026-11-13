@@ -187,8 +187,10 @@ export function validateAiTaskResult(
     const capabilityId = task.capabilityIds[0] as keyof typeof capabilityOutputSchemas;
     const outputSchema = capabilityOutputSchemas[capabilityId];
     const expectedResourceType = capabilityResourceTypes[capabilityId];
-    if (!outputSchema || !expectedResourceType || task.resourceScope.length !== 1 ||
+    if (!outputSchema || !expectedResourceType || task.intent !== capabilityId ||
+        task.resourceScope.length !== 1 ||
         task.resourceScope[0].type !== expectedResourceType ||
+        task.resourceScope[0].tenantId !== task.tenantId ||
         !outputSchema.safeParse(result.output).success) {
       return { accepted: false, reason: "invalid_result" };
     }
