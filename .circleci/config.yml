@@ -42,6 +42,9 @@ jobs:
       - run:
           name: Generate read-only PDSE source-evidence inventory
           command: bun run pdse:inventory > pdse-source-evidence-inventory.json
+      - run:
+          name: Verify audited PDSE domain source-file map
+          command: bun run pdse:verify-source-map
       - store_artifacts:
           path: pdse-source-evidence-inventory.json
           destination: pdse/pdse-source-evidence-inventory.json
