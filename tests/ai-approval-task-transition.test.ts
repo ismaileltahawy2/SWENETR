@@ -165,6 +165,49 @@ describe("atomic approval consumption and task lifecycle binding", () => {
       sqlite.close();
     }
   });
+  test("persisted action manifest cannot be changed or deleted", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await prepareAwaitingApproval(db);
+      expect(() => sqlite.query("UPDATE ai_action_manifests SET payload_json=? WHERE task_id=?")
+        .run(JSON.stringify({ policy: "tampered" }), task.taskId)).toThrow("immutable");
+      expect(() => sqlite.query("DELETE FROM ai_action_manifests WHERE task_id=?")
+        .run(task.taskId)).toThrow("append-only");
+      expect(sqlite.query("SELECT payload_json FROM ai_action_manifests WHERE task_id=?")
+        .get(task.taskId)).toEqual({ payload_json: JSON.stringify(manifestProposal.payload) });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("SQL rejects a manifest that targets a different persisted resource", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
+        expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
+      });
+      expect(() => sqlite.prepare(`INSERT INTO ai_action_manifests
+        (manifest_id,task_id,tenant_id,requester_id,capability_id,action_type,
+         resource_type,resource_id,expected_version,policy_version,payload_json,manifest_digest,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          "77777777-7777-4777-8777-777777777777", task.taskId, task.tenantId,
+          task.principal.id, task.capabilityIds[0], "merchant.policy.update",
+          task.resourceScope[0].type, "different-policy", null, task.policyVersion,
+          JSON.stringify({ policy: "new-value" }), digest, manifestProposal.createdAt,
+        )).toThrow("must match its persisted awaiting-approval task");
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_action_manifests").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("direct consumption without a persisted approval record is rejected by SQL", async () => {
     const { sqlite, db } = createDatabase();
     try {
