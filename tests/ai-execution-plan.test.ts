@@ -93,6 +93,26 @@ describe("AI declarative execution plan", () => {
     });
   });
 
+  test("rejects accessor-backed task and plan inputs without invoking getters", async () => {
+    let taskGetterCalls = 0;
+    let planGetterCalls = 0;
+    const hostileTask = Object.defineProperty({ ...task }, "taskId", {
+      enumerable: true,
+      get() { taskGetterCalls += 1; return task.taskId; },
+    });
+    const plan = await makePlan();
+    const hostilePlan = Object.defineProperty({ ...plan }, "planId", {
+      enumerable: true,
+      get() { planGetterCalls += 1; return plan.planId; },
+    });
+    expect(await validateAiExecutionPlan(hostileTask, plan))
+      .toEqual({ accepted: false, reason: "invalid_task" });
+    expect(await validateAiExecutionPlan(task, hostilePlan))
+      .toEqual({ accepted: false, reason: "invalid_plan" });
+    expect(taskGetterCalls).toBe(0);
+    expect(planGetterCalls).toBe(0);
+  });
+
   test("rejects mismatched task, tenant, policy and out-of-scope resources", async () => {
     const plan = await makePlan();
     expect(await validateAiExecutionPlan({ ...task, taskId: "44444444-4444-4444-8444-444444444444" }, plan))
