@@ -157,6 +157,27 @@ describe("AI declarative execution plan", () => {
             steps: [{ ...plan.steps[0], operation: "execute" }] }),
           plan.createdAt,
         )).toThrow();
+      const sqlInsert = sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      const forgedScope = {
+        ...plan,
+        planId: "66666666-6666-4666-8666-666666666666",
+        steps: [{ ...plan.steps[0], resourceId: "order-secret" }],
+      };
+      expect(() => sqlInsert.run(
+        forgedScope.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(forgedScope), plan.createdAt,
+      )).toThrow("scope violation");
+      const forgedCapability = {
+        ...plan,
+        planId: "77777777-7777-4777-8777-777777777777",
+        steps: [{ ...plan.steps[0], capabilityId: "finance.money.move" }],
+      };
+      expect(() => sqlInsert.run(
+        forgedCapability.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(forgedCapability), plan.createdAt,
+      )).toThrow("scope violation");
       expect(() => sqlite.query("UPDATE ai_task_execution_plans SET policy_version='forged'").run())
         .toThrow("immutable");
       expect(() => sqlite.query("DELETE FROM ai_task_execution_plans").run())
