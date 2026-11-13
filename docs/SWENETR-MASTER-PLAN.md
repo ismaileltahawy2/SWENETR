@@ -1060,3 +1060,11 @@ Added `tests/account-workspace-routing.test.ts` for all three role mappings and 
 The merchant dashboard's fulfilled-sales KPI is grouped by the order's currency code and stored minor-unit precision. It no longer adds EGP, JPY, or other unlike minor-unit values into a misleading single total. Each currency bucket is displayed independently; missing precision is not defaulted. The same recorded-precision formatter is used for merchant inventory and order amounts.
 
 This is a read-only reporting correction. It does not convert currencies, change checkout pricing, rewrite historical order snapshots, or alter any commission/ledger writer. The next financial architecture gate remains the explicit currency-definition release and snapshot lineage review.
+
+
+### 2026-11-13 — Stockout receiver eligibility parity
+
+- The merchant dashboard's fulfilled-sales display now counts by merchant + canonical product identity, matching the authoritative origin eligibility rule.
+- Stockout receiver candidates are filtered to merchants with at least three prior fulfilled orders for the same canonical product identity.
+- The route-creation handler independently rechecks the receiving merchant's threshold before writing a route.
+- A source-contract test covers the candidate and mutation boundaries. Implementation is committed; exact-head CI is pending.
