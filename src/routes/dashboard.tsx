@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -436,7 +437,7 @@ function DashboardPage() {
                     <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId}>
                       <option value="">اختر المنتج المطابق</option>
                       {candidateProducts.map((product) => (
-                        <option key={product.id} value={product.id}>{product.title} — {money(product.price_minor, product.currency)}</option>
+                        <option key={product.id} value={product.id}>{product.title} — {formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</option>
                       ))}
                     </select>
                   </label>
