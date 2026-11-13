@@ -8,7 +8,9 @@ export type TaskApprovalDecision =
       | "task_not_executable"
       | "task_resource_scope_invalid"
       | "approval_reference_mismatch"
-      | "non_human_requester" };
+      | "non_human_requester"
+      | "invalid_clock"
+      | "task_expired" };
 
 /**
  * Pure preflight binding an approved action to one executable task.
@@ -35,6 +37,9 @@ export function evaluateTaskBoundHumanApproval(input: {
   if (task.resourceScope.length !== 1) {
     return { allowed: false, reason: "task_resource_scope_invalid" };
   }
+  const now = Date.parse(input.now);
+  if (!Number.isFinite(now)) return { allowed: false, reason: "invalid_clock" };
+  if (Date.parse(task.expiresAt) <= now) return { allowed: false, reason: "task_expired" };
 
   const approvalSnapshot = snapshotHumanApprovalEvidence(input.approval);
   if (approvalSnapshot === null || typeof approvalSnapshot !== "object" ||
