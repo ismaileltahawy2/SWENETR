@@ -58,6 +58,7 @@ function DashboardPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [candidateProducts, setCandidateProducts] = useState<Awaited<ReturnType<typeof listStockoutReferralCandidates>>["candidates"]>([]);
+  const [candidateLoading, setCandidateLoading] = useState(false);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
   const [routeOriginId, setRouteOriginId] = useState("");
@@ -70,6 +71,7 @@ function DashboardPage() {
   const [categorySub, setCategorySub] = useState<string>(PRODUCT_CATEGORIES[0].subs[0]);
   const [customCategory, setCustomCategory] = useState(false);
   const hasLoadedData = useRef(false);
+  const candidateRequestVersion = useRef(0);
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -99,6 +101,7 @@ function DashboardPage() {
   }, []);
   useEffect(() => {
     void refresh();
+    return () => { candidateRequestVersion.current += 1; };
   }, [refresh]);
   async function addProduct(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -174,10 +177,13 @@ function DashboardPage() {
     }
   }
   async function loadReferralCandidates(originalProductId: string) {
+    const requestVersion = ++candidateRequestVersion.current;
     setCandidateProducts([]);
+    setCandidateLoading(Boolean(originalProductId));
     if (!originalProductId) return;
     const chainIds = activeRouteChainIds(routeHistory, originalProductId);
     if (chainIds.length > 1) {
+      setCandidateLoading(false);
       setMessage("يوجد أكثر من مسار إحالة نشط لهذا المنتج. لم نعرض مستقبِلين حتى يتم تحديد السلسلة الصحيحة.");
       return;
     }
@@ -192,9 +198,13 @@ function DashboardPage() {
       const result = await listStockoutReferralCandidates({
         data: { originalProductId, ...(chainIds[0] ? { routeChainId: chainIds[0] } : {}) },
       });
+      if (requestVersion !== candidateRequestVersion.current) return;
       setCandidateProducts(result.candidates);
+      setCandidateLoading(false);
     } catch {
+      if (requestVersion !== candidateRequestVersion.current) return;
       setCandidateProducts([]);
+      setCandidateLoading(false);
       setMessage("تعذر تحميل التجار المطابقين. لم يتم إنشاء أي إحالة.");
     }
   }
@@ -442,8 +452,8 @@ function DashboardPage() {
                   </label>
                   <label>
                     التاجر المستقبِل — منتج مطابق متوفر
-                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId}>
-                      <option value="">اختر المنتج المطابق</option>
+                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId || candidateLoading}>
+                      <option value="">{candidateLoading ? "جارٍ البحث عن منتجات مطابقة..." : "اختر المنتج المطابق"}</option>
                       {candidateProducts.map((product) => (
                         <option key={product.id} value={product.id}>{product.title} — {formatMinorCurrency(product.price_minor, product.currency, product.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</option>
                       ))}
@@ -456,7 +466,7 @@ function DashboardPage() {
                 {(data.products ?? []).filter((product) => product.stock === 0 && product.status === "active" && product.identity_verification_status === "verified" && Boolean(product.manufacturing_year) && (product.fulfilled_sales ?? 0) >= 3).length === 0 ? (
                   <p className="sw-form-hint">لا يوجد حاليًا منتج نافد يستوفي شروط الإحالة. يلزم توثيق الهوية، وتسجيل سنة الصنع، وثلاث مبيعات مكتملة على الأقل.</p>
                 ) : null}
-                {routeOriginId && candidateProducts.length === 0 ? (
+                {routeOriginId && !candidateLoading && candidateProducts.length === 0 ? (
                   <p className="sw-form-hint">لم نعثر على تاجر آخر لديه المنتج نفسه متوفرًا. لم تُنشأ إحالة.</p>
                 ) : null}
               </section>
