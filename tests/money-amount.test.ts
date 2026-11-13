@@ -16,7 +16,7 @@ describe("validateCanonicalMinorAmount", () => {
   });
 
   test("rejects non-strings, signs by default, leading zeros, exponent notation and whitespace", () => {
-    for (const value of [0, 1, null, undefined, "-1", "+1", "00", "01", "1e3", " 1", "1 ", "1\\n", "1\\r", "1\\r\\n"]) {
+    for (const value of [0, 1, null, undefined, "-1", "+1", "00", "01", "1e3", " 1", "1 ", "1\n", "1\r", "1\r\n"]) {
       expect(() => validateCanonicalMinorAmount(value)).toThrow();
     }
   });
@@ -166,7 +166,7 @@ describe("validateMoneyAmountContext", () => {
   });
 
   test("rejects currency codes with trailing line terminators", () => {
-    for (const currency of ["EGP\\n", "EGP\\r", "EGP\\r\\n"]) {
+    for (const currency of ["EGP\n", "EGP\r", "EGP\r\n"]) {
       expect(() => validateMoneyAmountContext({
         state: "verified",
         currency,
