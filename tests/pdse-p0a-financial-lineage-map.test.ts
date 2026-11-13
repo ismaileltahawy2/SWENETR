@@ -59,6 +59,14 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
     );
   });
 
+  test("rejects source line ranges beyond the pinned source file", () => {
+    const tampered = structuredClone(map);
+    tampered.flows[0].nodes.find((node) => node.node_id === "storefront-api").line_end = 999999;
+    expect(verifyPdseP0AFinancialLineageMap(tampered, sourceMap)).toContain(
+      "flow P0A-PUBLIC-STOREFRONT-PRICE node storefront-api line range exceeds its pinned source file",
+    );
+  });
+
   test("rejects a gap represented as if it were a verified source file", () => {
     const tampered = structuredClone(map);
     tampered.flows[1].nodes.find((node) => node.kind === "unverified_gap").file_id = "SRC-COMMERCE-API";
