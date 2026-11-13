@@ -2620,7 +2620,7 @@ export const listMyAiTaskRuns = createServerFn({ method: "GET" }).handler(async 
   const rows = await db.prepare(
     `SELECT r.task_id,r.mode,r.state,r.version,r.created_at AS task_created_at,r.updated_at,
             json_extract(r.envelope_json,'$.intent') AS intent,
-            x.status AS result_status
+            CASE WHEN r.state='succeeded' THEN x.status ELSE NULL END AS result_status
      FROM ai_task_runs r
      LEFT JOIN ai_task_results x ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
      WHERE r.principal_kind='human' AND r.principal_id=? AND r.tenant_id=?
