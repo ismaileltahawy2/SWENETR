@@ -82,11 +82,13 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       task_id: "MAP-SURFACE-ARCHITECTURE",
       workstream: "UI",
       readiness: "awaiting_human_review",
+      next_action: "human_review_of_ui_surface_mapping",
     }));
     expect(projection.review_tasks).toContainEqual(expect.objectContaining({
       task_id: "MAP-JOURNEY-ARCHITECTURE",
       workstream: "UX",
       readiness: "awaiting_human_review",
+      next_action: "human_review_of_user_journey_mapping",
     }));
     expect(projection.review_tasks).toContainEqual(expect.objectContaining({
       task_id: "ARCH-DESIGN-SYSTEM-IMPACT",
