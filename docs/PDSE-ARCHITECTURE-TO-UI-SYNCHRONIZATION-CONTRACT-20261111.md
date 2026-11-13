@@ -342,7 +342,7 @@ Before this integrated model can replace the current bounded impact logic:
 
 The read-only PDSE analyzer now treats an architecture-scoped change as a cross-workstream review event rather than an ARC-only item. It emits:
 
-- **ARC:** evidence-backed ownership review tasks for unresolved layers L3, L5, L6, L7 and L8. Each task carries its candidate workstreams and source references. Candidates remain non-binding and cannot create scheduler dependencies.
+- **ARC:** evidence-backed ownership review tasks for unresolved layers L3, L5, L6, L7 and L8. Each task carries its candidate workstreams, source references and a layer-specific decision focus derived from the domain dependency/readiness evidence. Candidates remain non-binding and cannot create scheduler dependencies.
 - **DSN:** a shared design-system impact review using the contract's default review checks and the design-system constraints in this document.
 - **UI:** an explicit surface-mapping review when the architecture change has no evidence-backed screen mapping.
 - **UX:** an explicit journey-mapping review when the architecture change has no evidence-backed journey mapping.
