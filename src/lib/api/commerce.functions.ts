@@ -34,6 +34,7 @@ import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
 import { evaluateAiTaskIdempotencyReplay, evaluateAiTaskPrepareReplay } from "../ai/task-result-replay";
 import { recoverPersistedAiTaskCompletion } from "../ai/task-result-recovery";
+import { timeoutUnfinishedAiTask } from "../ai/task-timeout";
 import { createSessionBoundAiTask, type AiUserCapability } from "../ai/server-task-factory";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -583,7 +584,18 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         return { ok: false as const, reason: "task_conflict" as const };
       }
       if (!existing.result_json) {
-        return { ok: false as const, reason: "task_in_progress" as const };
+        const timeout = await timeoutUnfinishedAiTask(db, {
+          taskId: existing.task_id,
+          principalId: actor.id,
+          tenantId: actor.id,
+          now: new Date().toISOString(),
+        });
+        if (timeout.timedOut) {
+          return { ok: false as const, reason: "task_expired" as const };
+        }
+        if (timeout.reason !== "result_already_persisted") {
+          return { ok: false as const, reason: "task_in_progress" as const };
+        }
       }
       try {
         const recovery = await recoverPersistedAiTaskCompletion(db, {
@@ -798,8 +810,22 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
         task_id: string; envelope_json: string; tenant_id: string; principal_kind: string;
         principal_id: string; state: string; result_json: string | null;
       }>();
-      if (!existing || !existing.result_json) {
+      if (!existing) {
         return { ok: false as const, reason: "task_in_progress" as const };
+      }
+      if (!existing.result_json) {
+        const timeout = await timeoutUnfinishedAiTask(db, {
+          taskId: existing.task_id,
+          principalId: actor.id,
+          tenantId: actor.id,
+          now: new Date().toISOString(),
+        });
+        if (timeout.timedOut) {
+          return { ok: false as const, reason: "task_expired" as const };
+        }
+        if (timeout.reason !== "result_already_persisted") {
+          return { ok: false as const, reason: "task_in_progress" as const };
+        }
       }
       try {
         const recovery = await recoverPersistedAiTaskCompletion(db, {
