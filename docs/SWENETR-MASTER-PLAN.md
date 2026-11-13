@@ -1004,3 +1004,10 @@ This is a narrow non-financial module extraction. It does not change order, inve
 The source reconciliation now enumerates all 13 route-directory entries. A material gap is confirmed: `/app` redirects to the merchant dashboard rather than providing a unified workspace. Dedicated supplier, customer order-history, delegated-staff and support-case routes are absent from the current route directory. The developer route has protected Budget Surplus access but also explicit placeholder modules; it is not a complete owner control plane.
 
 The first bounded CORE-08 implementation is committed: public catalog listing now delegates to `src/lib/commerce/catalog-queries.ts`, with an authored query-contract test. No schema or financial behavior changed. CI is pending and the test is not yet marked passed.
+
+
+### Second bounded architecture implementation — merchant dashboard read model
+
+Added `src/lib/commerce/merchant-dashboard-queries.ts` and moved the existing merchant product/order/statistics read projection behind it. `getMerchantDashboard` still performs server-side merchant authentication before invoking the query module. All three original merchant-scoped SQL queries are preserved. Added `tests/merchant-dashboard-queries.test.ts` to assert that all reads bind the authenticated merchant ID and reject an empty scope.
+
+This is a read-only module boundary; no database, order, inventory or financial writer changed. Tests are authored, not yet marked passed.
