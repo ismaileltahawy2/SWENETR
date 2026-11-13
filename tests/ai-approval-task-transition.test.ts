@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import type { D1Database } from "@cloudflare/workers-types";
 import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
 import { consumeApprovalAndAdvanceAiTask } from "../src/lib/ai/approval-task-transition";
+import { recordTaskHumanApproval } from "../src/lib/ai/approval-evidence-ledger";
 
 const digest = `sha256:${"a".repeat(64)}`;
 const approval = {
@@ -16,8 +17,8 @@ const approval = {
   approverId: "reviewer-2",
   policyVersion: "policy-v1",
   status: "approved" as const,
-  approvedAt: "2026-11-13T10:00:00.000Z",
-  expiresAt: "2026-11-13T10:10:00.000Z",
+  approvedAt: "2026-11-13T10:02:00.000Z",
+  expiresAt: "2026-11-13T10:05:30.000Z",
 };
 const task = {
   schemaVersion: 1 as const,
@@ -47,6 +48,9 @@ function createDatabase() {
     "0186_ai_task_state_ledger.sql",
     "0187_ai_task_state_transition_guards.sql",
     "0188_ai_approval_task_lifecycle_binding.sql",
+    "0189_ai_task_result_ledger.sql",
+    "0190_ai_task_result_persisted_window_guard.sql",
+    "0191_ai_human_approval_evidence_ledger.sql",
   ]) {
     sqlite.exec(readFileSync(new URL(`../migrations/${migration}`, import.meta.url), "utf8"));
   }
@@ -58,6 +62,9 @@ function createDatabase() {
         async run() {
           const result = sqlite.query(sql).run(...values as never[]);
           return { meta: { changes: result.changes } };
+        },
+        async first<T>() {
+          return (sqlite.query(sql).get(...values as never[]) as T | null) ?? null;
         },
       };
     },
@@ -79,6 +86,10 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
     taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
     expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
   });
+  const recorded = await recordTaskHumanApproval(db, {
+    task, approval, authenticatedApproverId: approval.approverId, actionDigest: digest, now,
+  });
+  expect(recorded.recorded).toBe(true);
 }
 
 describe("atomic approval consumption and task lifecycle binding", () => {
@@ -87,7 +98,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     try {
       await prepareAwaitingApproval(db);
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approval, actionDigest: digest, now,
+        task, approvalId: approval.approvalId, actionDigest: digest, now,
       })).resolves.toEqual({
         advanced: true, approvalId: approval.approvalId, taskId: task.taskId,
         state: "executing", consumedAt: now,
@@ -148,14 +159,10 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
-      const mismatched = {
-        ...approval,
-        approvalId: "another-approval",
-      };
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approval: mismatched, actionDigest: digest, now,
+        task, approvalId: "another-approval", actionDigest: digest, now,
       })).resolves.toMatchObject({
-        advanced: false, reason: "approval_preflight_rejected",
+        advanced: false, reason: "approval_evidence_missing",
       });
       expect(sqlite.query("SELECT state FROM ai_task_runs WHERE task_id=?")
         .get(task.taskId)).toEqual({ state: "awaiting_approval" });
