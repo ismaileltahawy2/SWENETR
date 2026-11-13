@@ -542,7 +542,7 @@
     {
       "file_id": "CI-CIRCLECI",
       "path": ".circleci/config.yml",
-      "git_blob_sha": "79e0dbea5d95057cafce6a79cac4fe41422ff566",
+      "git_blob_sha": "b42eccc38834d6376a9904ccdff2ece7088f9eb1",
       "evidence_kind": "verification_pipeline",
       "layer_ids": [
         "L11",
