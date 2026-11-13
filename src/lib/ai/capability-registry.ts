@@ -1,0 +1,153 @@
+export type SwenetrRole = "customer" | "merchant" | "supplier";
+export type CapabilityRisk = "low" | "material" | "critical";
+export type CapabilityMode = "read" | "prepare" | "execute";
+
+export interface AgentCapability {
+  id: string;
+  version: 1;
+  domain: "catalog" | "orders" | "inventory" | "supplier";
+  mode: CapabilityMode;
+  risk: CapabilityRisk;
+  allowedRoles: readonly SwenetrRole[];
+  executionEnabled: false;
+  description: string;
+}
+
+const capability = <T extends AgentCapability>(value: T): T => value;
+
+/**
+ * Initial registry is deliberately read/prepare-only. It is a policy model,
+ * not an execution adapter or a grant of authority to any model/agent.
+ */
+export const AGENT_CAPABILITIES = {
+  catalogPublicRead: capability({
+    id: "catalog.public.read",
+    version: 1,
+    domain: "catalog",
+    mode: "read",
+    risk: "low",
+    allowedRoles: ["customer", "merchant", "supplier"],
+    executionEnabled: false,
+    description: "Read public catalog projections only.",
+  }),
+  customerOrdersReadOwn: capability({
+    id: "orders.customer.read-own",
+    version: 1,
+    domain: "orders",
+    mode: "read",
+    risk: "low",
+    allowedRoles: ["customer"],
+    executionEnabled: false,
+    description: "Read orders belonging to the authenticated customer.",
+  }),
+  merchantOrdersReadOwn: capability({
+    id: "orders.merchant.read-own",
+    version: 1,
+    domain: "orders",
+    mode: "read",
+    risk: "low",
+    allowedRoles: ["merchant"],
+    executionEnabled: false,
+    description: "Read orders belonging to the authenticated merchant.",
+  }),
+  merchantInventoryReadOwn: capability({
+    id: "inventory.merchant.read-own",
+    version: 1,
+    domain: "inventory",
+    mode: "read",
+    risk: "low",
+    allowedRoles: ["merchant"],
+    executionEnabled: false,
+    description: "Read inventory belonging to the authenticated merchant.",
+  }),
+  supplierWorkspacePrepare: capability({
+    id: "supplier.workspace.prepare",
+    version: 1,
+    domain: "supplier",
+    mode: "prepare",
+    risk: "material",
+    allowedRoles: ["supplier"],
+    executionEnabled: false,
+    description: "Prepare a supplier-workspace proposal; no supplier offer or stock mutation is available.",
+  }),
+} as const satisfies Record<string, AgentCapability>;
+
+export type CapabilityId = (typeof AGENT_CAPABILITIES)[keyof typeof AGENT_CAPABILITIES]["id"];
+
+export interface CapabilityRequest {
+  capabilityId: string;
+  authenticated: boolean;
+  actorId: string | null;
+  role: SwenetrRole | null;
+  tenantId: string | null;
+  resourceTenantId: string | null;
+  resourceOwnerId?: string | null;
+}
+
+export type CapabilityDecision =
+  | { allowed: true; capability: AgentCapability; effect: "read" | "prepare_only" }
+  | { allowed: false; reason:
+      | "unauthenticated"
+      | "missing_actor"
+      | "missing_tenant_scope"
+      | "unknown_capability"
+      | "role_not_allowed"
+      | "tenant_scope_mismatch"
+      | "resource_owner_mismatch"
+      | "execution_disabled"
+      | "critical_capability_denied" };
+
+const capabilityById = new Map<string, AgentCapability>(
+  Object.values(AGENT_CAPABILITIES).map((entry) => [entry.id, entry]),
+);
+
+const NEVER_AGENT_CAPABILITIES = new Set([
+  "finance.money.move",
+  "finance.reserve.release",
+  "finance.commission.change",
+  "finance.entitlement.change",
+  "identity.role.grant",
+  "identity.verification.override",
+  "policy.owner.change",
+  "publication.public.execute",
+  "deployment.production.execute",
+  "audit.history.delete",
+]);
+
+export function authorizeAgentCapability(request: CapabilityRequest): CapabilityDecision {
+  if (!request.authenticated) return { allowed: false, reason: "unauthenticated" };
+  if (!request.actorId) return { allowed: false, reason: "missing_actor" };
+  if (!request.tenantId || !request.resourceTenantId) {
+    return { allowed: false, reason: "missing_tenant_scope" };
+  }
+  if (NEVER_AGENT_CAPABILITIES.has(request.capabilityId)) {
+    return { allowed: false, reason: "critical_capability_denied" };
+  }
+
+  const selected = capabilityById.get(request.capabilityId);
+  if (!selected) return { allowed: false, reason: "unknown_capability" };
+  if (!request.role || !selected.allowedRoles.includes(request.role)) {
+    return { allowed: false, reason: "role_not_allowed" };
+  }
+  if (request.tenantId !== request.resourceTenantId) {
+    return { allowed: false, reason: "tenant_scope_mismatch" };
+  }
+  if (selected.domain !== "catalog" && request.resourceOwnerId !== request.actorId) {
+    return { allowed: false, reason: "resource_owner_mismatch" };
+  }
+
+  // No capability in this initial registry can dispatch a state-changing command.
+  if (selected.executionEnabled || selected.mode === "execute") {
+    return { allowed: false, reason: "execution_disabled" };
+  }
+
+  return {
+    allowed: true,
+    capability: selected,
+    effect: selected.mode === "read" ? "read" : "prepare_only",
+  };
+}
+
+export function listAgentCapabilities(): readonly AgentCapability[] {
+  return Object.values(AGENT_CAPABILITIES);
+}
