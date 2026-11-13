@@ -436,6 +436,9 @@ function buildWorkstreamNodes(manifest) {
         JOURNEY_MAPPING_REQUIRED_DOMAINS.has(domain)) selected.add("UX");
     if (SURFACE_MAPPING_REQUIRED_DOMAINS.has(domain)) selected.add("UI");
   }
+  // L1 identity/authorization is an upstream prerequisite of L10 role-gated
+  // journeys and protected UI surfaces (graph edge L1 -> L10).
+  if (selected.has("UI") || selected.has("DSN") || selected.has("UX")) selected.add("SEC");
   if (selected.has("FIN")) selected.add("DB");
   if (selected.has("BE")) selected.add("API");
   if (selected.has("UI")) {
@@ -458,9 +461,9 @@ function buildWorkstreamNodes(manifest) {
     DB: ["ARC", ...(selected.has("FIN") ? ["FIN"] : [])],
     BE: ["ARC", ...(selected.has("FIN") ? ["FIN"] : []), ...(selected.has("DB") ? ["DB"] : [])],
     API: ["ARC", ...(selected.has("BE") ? ["BE"] : [])],
-    DSN: ["ARC"],
-    UX: ["ARC"],
-    UI: ["API", "DSN", "UX"],
+    DSN: ["ARC", ...(selected.has("SEC") ? ["SEC"] : [])],
+    UX: ["ARC", ...(selected.has("SEC") ? ["SEC"] : [])],
+    UI: ["API", "DSN", "UX", ...(selected.has("SEC") ? ["SEC"] : [])],
     SEC: ["ARC", ...(selected.has("BE") ? ["BE"] : []), ...(selected.has("API") ? ["API"] : [])],
     EXT: ["API", "SEC"],
     QA: [...selected].filter((id) => !["GOV", "QA", "DOC", "INT", "REL"].includes(id)),
