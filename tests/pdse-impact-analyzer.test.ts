@@ -708,6 +708,35 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.review_tasks.every((task) => task.state === "proposed")).toBe(true);
   });
 
+  test("creates evidence-bounded architecture ownership review tasks without promoting candidate workstreams", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture"],
+      risk_tier: "R2",
+    });
+    const ownershipTasks = plan.surface_impacts.review_tasks
+      .filter((task) => task.task_type === "workstream_ownership_review");
+    expect(ownershipTasks.map((task) => task.task_id)).toEqual([
+      "MAP-WORKSTREAM-L3",
+      "MAP-WORKSTREAM-L5",
+      "MAP-WORKSTREAM-L6",
+      "MAP-WORKSTREAM-L7",
+      "MAP-WORKSTREAM-L8",
+    ]);
+    expect(ownershipTasks.every((task) =>
+      task.workstream === "ARC" &&
+      task.state === "proposed" &&
+      task.acceptance.some((item) => item.includes("not approved assignments")) &&
+      task.acceptance.some((item) => item.includes("do not create scheduler dependencies"))
+    )).toBe(true);
+    const scheduled = plan.parallel_batches.flatMap((batch) => batch.workstreams);
+    for (const candidate of ["DB", "FIN", "BE", "EXT"]) {
+      expect(scheduled.some((workstream) => workstream.id === candidate)).toBe(false);
+    }
+    expect(plan.architecture_dependency_graph.workstream_crosswalk.unresolved_layer_ids)
+      .toEqual(["L3", "L5", "L6", "L7", "L8"]);
+  });
+
   test("propagates finance impacts while surfacing architecture mapping gaps in the same plan", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
