@@ -78,6 +78,16 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       task.implementation_authorized === false &&
       task.dispatch_allowed === false
     )).toBe(true);
+    expect(projection.review_tasks).toContainEqual(expect.objectContaining({
+      task_id: "MAP-SURFACE-ARCHITECTURE",
+      workstream: "UI",
+      readiness: "awaiting_human_review",
+    }));
+    expect(projection.review_tasks).toContainEqual(expect.objectContaining({
+      task_id: "MAP-JOURNEY-ARCHITECTURE",
+      workstream: "UX",
+      readiness: "awaiting_human_review",
+    }));
     expect(projection.execution_authorized).toBe(false);
     expect(projection.dispatch_allowed).toBe(false);
     expect(projection.write_operations).toBe(false);
