@@ -730,6 +730,7 @@ export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
     const generated = createSessionBoundAiTask({
       actor: { id: actor.id, role: actor.role },
       capabilityId: request.capabilityId as AiUserCapability,
+      idempotencyKey: request.requestId,
       now: new Date().toISOString(),
     });
     if (!generated || generated.task.mode !== "prepare") {
