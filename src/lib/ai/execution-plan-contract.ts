@@ -50,13 +50,18 @@ export type ExecutionPlanDecision =
       | "execution_disabled" };
 
 export async function deriveAiExecutionPlanDigest(plan: Omit<AiExecutionPlan, "planDigest">): Promise<string> {
-    const canonical = JSON.stringify({
-      schemaVersion: plan.schemaVersion,
-      planId: plan.planId,
-      taskId: plan.taskId,
-      tenantId: plan.tenantId,
-      policyVersion: plan.policyVersion,
-      steps: plan.steps.map((step) => ({
+  const snapshot = snapshotPlainData(plan);
+  if (snapshot === null || typeof snapshot !== "object" || !Array.isArray((snapshot as { steps?: unknown }).steps)) {
+    throw new TypeError("Invalid execution plan data");
+  }
+  const safePlan = snapshot as Omit<AiExecutionPlan, "planDigest">;
+  const canonical = JSON.stringify({
+      schemaVersion: safePlan.schemaVersion,
+      planId: safePlan.planId,
+      taskId: safePlan.taskId,
+      tenantId: safePlan.tenantId,
+      policyVersion: safePlan.policyVersion,
+      steps: safePlan.steps.map((step) => ({
         stepId: step.stepId,
         capabilityId: step.capabilityId,
         operation: step.operation,
