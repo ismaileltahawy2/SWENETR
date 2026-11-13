@@ -43,9 +43,9 @@ export type CanonicalIntegerOptions = {
   allowNegative?: boolean;
 };
 
-const CURRENCY_CODE = /^[A-Z]{3}$/;
-const POSITIVE_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*)$/;
-const SIGNED_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/;
+const CURRENCY_CODE = /^[A-Z]{3}(?![\\s\\S])/;
+const POSITIVE_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*)(?![\\s\\S])/;
+const SIGNED_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)(?![\\s\\S])/;
 
 function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptions {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
