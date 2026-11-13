@@ -15,7 +15,13 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
+      "P0A-FX-REPORTING-CONVERSION",
     ]);
     expect(map.policy).toEqual({
       implementation_authorized: false,
