@@ -26,6 +26,7 @@ import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/custo
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
 import { AGENT_CAPABILITIES } from "../ai/capability-registry";
+import { getAiActionCommand } from "../ai/action-command-registry";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
@@ -2659,7 +2660,8 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
       const resource = parsed.data.resourceScope[0];
       const selectedCapability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === row.capability_id);
       return [{
-        approvalEligible: selectedCapability?.mode === "execute",
+        approvalEligible: selectedCapability?.mode === "execute"
+          && getAiActionCommand(row.action_type)?.capabilityId === row.capability_id,
         taskId: row.task_id,
         approvalId: parsed.data.approvalRef,
         requesterId: parsed.data.principal.id,
