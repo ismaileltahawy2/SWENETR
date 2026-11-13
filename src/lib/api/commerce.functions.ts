@@ -28,7 +28,7 @@ import { authorizeAiTask } from "../ai/task-authorization";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
-import { deriveAiTaskActionDigest } from "../ai/task-action-digest";
+
 import { createAiTaskRun, transitionAiTaskRun } from "../ai/task-state-ledger";
 import { persistAiTaskResult } from "../ai/task-result-ledger";
 import { validateAiTaskResult } from "../ai/task-result-contract";
@@ -2500,8 +2500,22 @@ export const approveAiTask = createServerFn({ method: "POST" }).validator(z.obje
     return { ok: false as const, reason: "approval_scope_mismatch" as const };
   }
 
+  const manifest = await db.prepare(
+    `SELECT manifest_digest,tenant_id,requester_id,resource_type,resource_id,policy_version
+     FROM ai_action_manifests WHERE task_id=? LIMIT 1`,
+  ).bind(data.taskId).first<{
+    manifest_digest: string; tenant_id: string; requester_id: string;
+    resource_type: string; resource_id: string; policy_version: string;
+  }>();
+  if (!manifest || manifest.tenant_id !== parsedTask.data.tenantId
+    || manifest.requester_id !== parsedTask.data.principal.id
+    || manifest.resource_type !== data.resourceType || manifest.resource_id !== data.resourceId
+    || manifest.policy_version !== data.policyVersion) {
+    return { ok: false as const, reason: "action_manifest_missing" as const };
+  }
+
   const approvedAt = new Date().toISOString();
-  const actionDigest = await deriveAiTaskActionDigest(parsedTask.data);
+  const actionDigest = manifest.manifest_digest;
   if (Date.parse(data.expiresAt) <= Date.parse(approvedAt) ||
       Date.parse(data.expiresAt) > Date.parse(parsedTask.data.expiresAt)) {
     return { ok: false as const, reason: "invalid_approval_window" as const };
