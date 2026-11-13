@@ -754,6 +754,7 @@ describe("PDSE read-only impact analyzer", () => {
     }
     expect(plan.architecture_dependency_graph.workstream_crosswalk.unresolved_layer_ids)
       .toEqual(["L3", "L5", "L6", "L7", "L8"]);
+    expect(verifyPdsePlanArtifact(plan)).toEqual([]);
   });
 
   test("propagates finance impacts while surfacing architecture mapping gaps in the same plan", () => {
