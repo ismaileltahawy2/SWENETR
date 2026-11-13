@@ -358,3 +358,10 @@ This addendum supersedes stale inventory statements in the initial static pass w
 ## 18. First bounded route-query implementation slice — 2026-11-13
 
 The public stockout route-options SQL was extracted from the central commerce server-function module into src/lib/commerce/stockout-route-queries.ts. The module owns a read-only projection and explicitly does not create routes, reserve inventory, place orders or mutate financial state. The authenticated/public server-function adapter now delegates to that query module. The existing storefront contract test was moved to inspect the owning query module, and a focused test covers the returned projection and empty-result behavior. This is the first incremental modular-monolith extraction in the route/fulfillment context; it preserves the existing SQL and server-function boundary rather than rewriting the wider API module. Exact-head CI remains the acceptance gate.
+
+
+## 19. Branch and pull-request integration baseline — 2026-11-13
+
+A live GitHub inventory found 74 repository branches and 54 open pull requests; all 54 open PRs are drafts. The selected work branch is docs/parallel-development-engine-20261110, with PR #74 stacked on #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a sibling branch based on the #66 base, not an ancestor of #68. This means a green check on one draft branch is not equivalent to an integrated mainline result. No branch was merged, closed or rebased as part of this architecture pass. The selected branch remains the working integration surface until an explicit consolidation strategy is approved.
+
+The immediate architecture priority is the commerce product itself: bounded-context ownership, identity and authorization, order/inventory/route lifecycle, financial source-of-truth, typed internal contracts, and role journeys. PDSE remains a supporting CI/tooling layer only and is not expanded as a product workstream.
