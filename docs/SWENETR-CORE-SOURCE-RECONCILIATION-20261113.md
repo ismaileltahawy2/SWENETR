@@ -308,3 +308,10 @@ The owner summary table now displays the recorded minor-unit precision and inclu
 The merchant dashboard's product projection counted fulfilled sales by exact `product_id`, while the authoritative stockout candidate API evaluates the three-sale eligibility threshold by the merchant + canonical product identity. This could hide a valid origin product when the merchant had completed the required sales through another listing of the same canonical product. The dashboard projection now uses the same merchant-scoped canonical identity count and returns zero when the product has no canonical identity. The existing read-model test now asserts this SQL contract.
 
 Changed: `src/lib/commerce/merchant-dashboard-queries.ts`, `tests/merchant-dashboard-queries.test.ts`. No eligibility policy changed; this aligns the dashboard display with the existing server-side rule. No financial writer, order mutation, or migration changed. Exact-head CI pending.
+
+
+## 12. Stockout receiver prior-sales enforcement — 2026-11-13
+
+A policy-to-source audit found that the three-confirmed-sales threshold was enforced for the origin merchant but not for the receiving merchant. The candidate read API now excludes receiver listings whose merchant has fewer than three fulfilled orders for the same canonical product identity. The write handler independently re-reads the receiver's merchant-scoped canonical-product sales count and rejects the route unless it is at least three. This keeps browser filtering advisory and makes the mutation boundary authoritative. A source-contract test covers both candidate projection and write-path guard.
+
+Changed: `src/lib/api/commerce.functions.ts`, `tests/stockout-route-storefront-contract.test.ts`. This enforces the already-approved eligibility rule; it does not change the threshold or referral cap. No migration, financial writer, commission allocation, or ledger behavior changed. Exact-head CI pending.
