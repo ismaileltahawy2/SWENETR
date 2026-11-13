@@ -527,6 +527,13 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     ]),
     requestId: z.string().uuid(),
     orderId: z.string().trim().min(1).max(120).optional(),
+  }).strict().superRefine((request, context) => {
+    if (request.capabilityId === "orders.customer.timeline.read-own" && !request.orderId) {
+      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
+    }
+    if (request.capabilityId !== "orders.customer.timeline.read-own" && request.orderId !== undefined) {
+      context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
+    }
   }))
   .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
@@ -649,7 +656,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           };
         }
         const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
-          : capabilityId === "orders.customer.read-own" ? "customer_orders"
+          : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
+            : capabilityId === "orders.customer.read-own" ? "customer_orders"
             : capabilityId === "orders.merchant.read-own" ? "merchant_orders"
               : "merchant_inventory";
         return {
