@@ -2,6 +2,7 @@ import type {
   MerchantDashboardOrder,
   MerchantDashboardProduct,
 } from "../commerce/merchant-dashboard-queries";
+import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
 
 export type AiMerchantOrderProjection = {
   id: string;
@@ -60,5 +61,38 @@ export function projectAiMerchantInventory(
     currencyMinorDigits: product.currency_minor_digits,
     stock: product.stock,
     status: product.status,
+  };
+}
+
+export type AiCustomerOrderProjection = {
+  id: string;
+  productId: string;
+  productTitle: string;
+  merchantName: string | null;
+  quantity: number;
+  unitPriceMinor: number;
+  totalMinor: number;
+  currency: string;
+  currencyMinorDigits: number | null;
+  status: string;
+  createdAt: string;
+};
+
+/** Customer-owned order facts only; never return raw query rows to an AI consumer. */
+export function projectAiCustomerOrder(
+  order: CustomerOrderSummary,
+): AiCustomerOrderProjection {
+  return {
+    id: order.id,
+    productId: order.product_id,
+    productTitle: order.product_title,
+    merchantName: order.merchant_name,
+    quantity: order.quantity,
+    unitPriceMinor: order.unit_price_minor,
+    totalMinor: order.total_minor,
+    currency: order.currency,
+    currencyMinorDigits: order.currency_minor_digits,
+    status: order.status,
+    createdAt: order.created_at,
   };
 }
