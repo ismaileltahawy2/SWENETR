@@ -574,6 +574,71 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Supplier workspace preparation bridge.
+ * Produces an in-memory onboarding/readiness proposal from the authenticated
+ * supplier account only. It does not create supplier records, offers, stock,
+ * orders, or approval evidence.
+ */
+export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
+  .validator(aiTaskEnvelopeSchema)
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    if (actor.role !== "supplier" || data.principal.kind !== "human" || data.principal.id !== actor.id) {
+      return { ok: false as const, reason: "supplier_identity_required" as const };
+    }
+    if (data.mode !== "prepare" || data.resourceScope.length !== 1 ||
+        data.capabilityIds.length !== 1 || data.capabilityIds[0] !== "supplier.workspace.prepare") {
+      return { ok: false as const, reason: "unsupported_prepare_request" as const };
+    }
+
+    const resource = data.resourceScope[0];
+    if (resource.type !== "supplier_workspace" || resource.id !== actor.id ||
+        resource.tenantId !== actor.id) {
+      return { ok: false as const, reason: "resource_scope_mismatch" as const };
+    }
+
+    const authorization = authorizeAiTask(data, {
+      authenticated: true,
+      actorId: actor.id,
+      role: actor.role,
+      tenantId: actor.id,
+      now: new Date().toISOString(),
+      resourceOwners: { [`supplier_workspace:${actor.id}`]: actor.id },
+    });
+    if (!authorization.allowed) {
+      return { ok: false as const, reason: authorization.reason };
+    }
+    if (authorization.effect !== "prepare_only") {
+      return { ok: false as const, reason: "capability_mode_mismatch" as const };
+    }
+
+    return {
+      ok: true as const,
+      taskId: data.taskId,
+      resource: "supplier_workspace" as const,
+      persisted: false as const,
+      requiresHumanApproval: true as const,
+      workspace: {
+        account: { id: actor.id, fullName: actor.full_name, email: actor.email, role: actor.role },
+        readiness: "profile_only" as const,
+        availableActions: ["review_account_profile"] as const,
+        blockedActions: [
+          "create_supplier_offer",
+          "change_supplier_stock",
+          "accept_or_fulfill_order",
+          "change_price_or_commercial_terms",
+        ] as const,
+        blockers: [
+          "Supplier offer and inventory ownership contracts are not implemented.",
+          "Supplier onboarding evidence and approval workflow are not connected.",
+        ] as const,
+      },
+    };
+  });
+
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb().withSession("first-primary");
   const user = await currentUser(db);
