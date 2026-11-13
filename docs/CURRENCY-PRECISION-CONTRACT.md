@@ -113,3 +113,14 @@ The writer tests now use a migrated EGP order as the source and verify rejection
 The local Worker/D1 HTTP/RPC suite additionally places a routed order through the real `placeOrder` endpoint and reads back both `orders.currency_minor_digits` and its source `products.currency_minor_digits`; the test requires the exact `2|2` EGP pair. CircleCI `verify` passed with this assertion on `09163536c945524061898dc8bb3ff09caac01e39`.
 
 The legacy order backfill was narrowed after review: an EGP order receives the numeric value `2` only when its linked product is also EGP and that product was backfilled to precision `2`. An EGP order with a missing/mismatched product lineage is not assigned precision by the migration and remains fail-closed. CircleCI `verify` passed on commit `849f57063353479fdc47a6c92dcfb1e8f7b4a9ab`, including the populated legacy USD preservation case.
+
+
+## 7. PDSE source-to-migration trace checkpoint (2026-11-13)
+
+The source evidence map now pins migrations 0183/0184 and the populated migration test by exact Git blob SHA. The financial lineage validator recognizes an explicit `schema_migration` node type and verifies each referenced file's repository path and source line range.
+
+The seven-flow map now connects:
+- product/order precision migration 0184 to the checkout/order writer and its populated EGP/USD migration test;
+- TAHAWY source precision migration 0183 to the TAHAWY claim writer and populated migration-tail evidence.
+
+Test classifications remain conservative: the 0184 test directly asserts legacy/new EGP snapshots, unknown USD precision, order rejection, and immutability; the migration-tail test demonstrates preservation through the migration tail but is not treated as a dedicated assertion of every 0183 column. No release IDs are inferred from numeric digits.
