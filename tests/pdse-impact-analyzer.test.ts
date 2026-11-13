@@ -120,6 +120,7 @@ describe("PDSE read-only impact analyzer", () => {
       "scripts/verify-pdse-domain-workstream-crosswalk.mjs",
       "schemas/change-manifest.schema.json",
       "schemas/pdse-contract-consumer-map.schema.json",
+      "schemas/pdse-contract-consumer-map.schema.json",
     ]);
     expect(first.evidence_hashes.engine_files.every((file) =>
       /^[a-f0-9]{64}$/.test(file.sha256)
