@@ -54,3 +54,17 @@ For a verified row, `provenance_state=verified` and all three tuple values must 
 This matrix is based on static source reads of `listProducts`, `getMerchantDashboard`, `getOwnerBudgetSurplusLedger`, `getMyTahawyAggregationLedgerStatus`, the storefront, merchant dashboard and developer route, plus the existing currency/read-model test inventory. It is not an exhaustive audit of every export, report, generated document or non-route consumer.
 
 Documentation only. No runtime/API/formatter/query/schema/migration/test source, historical row, registry release, financial state, balance, reserve, payout, UI, merge or deployment changed. No local Bun run or hosted D1 test is claimed. UI implementation remains blocked until the canonical currency provenance contract and shared UI/API surface contracts are frozen.
+
+
+## 5. Executable source-to-consumer lineage index (2026-11-13)
+
+The static acceptance matrix now has a machine-readable companion:
+- `schemas/pdse-p0a-financial-lineage-map.json`
+- `scripts/verify-pdse-p0a-financial-lineage-map.mjs`
+- `tests/pdse-p0a-financial-lineage-map.test.ts`
+
+The map records four independently traceable flows: public storefront product price, merchant sales KPI, owner Budget Surplus, and TAHAWY aggregation claim/status. Each flow links the API projection or writer to the route consumer and existing test source, with exact source line ranges, evidence references, and explicit gaps. Missing or unverified runtime sources are represented as gap nodes with no invented file path or line number.
+
+The impact analyzer now includes only flows intersecting the impacted domain layers and fingerprints the lineage map. The plan verifier reconstructs the projection from the canonical map; dispatch readiness carries the affected flows into human review tasks. CircleCI runs `bun run pdse:verify-p0a-lineage`.
+
+This is a source-to-consumer trace, not a claim that any monetary path is fixed or production-safe. The known defects above remain open: fixed two-digit storefront/dashboard formatting, mixed-currency scalar KPI aggregation, missing release-aware Budget Surplus grouping, and fail-closed legacy TAHAWY status. No schema migration, financial writer change, or UI behavior change is authorized by this map.
