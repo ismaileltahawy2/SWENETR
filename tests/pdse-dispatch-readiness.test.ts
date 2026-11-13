@@ -97,7 +97,17 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
+      "P0A-FX-REPORTING-CONVERSION",
     ]));
+    const checkoutLineage = projection.p0a_financial_lineage.flows.find((flow) =>
+      flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT"
+    );
+    expect(checkoutLineage.nodes.find((node) => node.node_id === "checkout-precision-migration")).toMatchObject({
+      kind: "schema_migration",
+      file_id: "MIG-PRODUCT-ORDER-PRECISION",
+    });
     expect(projection.review_tasks).toContainEqual(expect.objectContaining({
       task_id: "MAP-SURFACE-ARCHITECTURE",
       workstream: "UI",
