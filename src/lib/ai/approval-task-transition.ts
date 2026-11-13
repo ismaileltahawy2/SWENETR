@@ -140,7 +140,7 @@ export async function consumeApprovalAndAdvanceAiTask(
     manifestDigest: manifest.manifest_digest,
   });
   if (!manifestDecision.accepted) {
-    return { advanced: false, reason: "approval_preflight_rejected", decision: { allowed: false, reason: "invalid_evidence" } };
+    return { advanced: false, reason: "approval_preflight_rejected", decision: { allowed: false, reason: "approval_rejected" } };
   }
   const actionDigest = manifestDecision.manifest.manifestDigest;
   const decision = evaluateTaskBoundHumanApproval({
