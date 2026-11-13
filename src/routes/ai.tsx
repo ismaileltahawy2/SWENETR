@@ -63,6 +63,14 @@ function getResultRecords(data: unknown): Record<string, unknown>[] {
     Boolean(item) && typeof item === "object" && !Array.isArray(item));
 }
 
+const RESULT_FIELD_ALLOWLIST = new Set([
+  "id", "title", "description", "category", "priceMinor", "currency",
+  "currencyMinorDigits", "availableStock", "status", "createdAt",
+  "displayName", "activeProductCount", "productId", "productTitle",
+  "merchantName", "quantity", "unitPriceMinor", "totalMinor", "stock",
+  "eventType",
+]);
+
 function TaskResultView({ data }: { data: unknown }) {
   const records = getResultRecords(data);
   if (records.length === 0) return <p>اكتملت القراءة، ولا توجد سجلات لعرضها حاليًا.</p>;
@@ -73,7 +81,7 @@ function TaskResultView({ data }: { data: unknown }) {
         <article key={String(record.id ?? index)} style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12, display: "grid", gap: 8 }}>
           <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? record.displayName ?? ((record.eventType ?? record.event_type) ? formatTaskValue("eventType", record.eventType ?? record.event_type, record) : "سجل رقم " + (index + 1)))}</h3>
           <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
-            {Object.entries(record).filter(([key]) => key !== "title" && key !== "productTitle" && key !== "description").map(([key, value]) => (
+            {Object.entries(record).filter(([key]) => RESULT_FIELD_ALLOWLIST.has(key) && key !== "title" && key !== "productTitle" && key !== "description").map(([key, value]) => (
               <div key={key} style={{ minWidth: 0 }}>
                 <dt style={{ fontSize: 12, opacity: 0.68 }}>{FIELD_LABELS[key] ?? key}</dt>
                 <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{formatTaskValue(key, value, record)}</dd>
