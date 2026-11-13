@@ -28,6 +28,7 @@ const result = {
   warnings: [],
   producedAt: "2026-11-13T10:02:00.000Z",
   sideEffectsPerformed: false as const,
+  output: { orders: [{ id: "order-1", totalMinor: 2500 }] },
 };
 
 function setup() {
@@ -37,6 +38,7 @@ function setup() {
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0189_ai_task_result_ledger.sql",
     "migrations/0190_ai_task_result_persisted_window_guard.sql",
+    "migrations/0192_ai_task_result_output_guard.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
@@ -64,6 +66,24 @@ describe("AI task result ledger", () => {
     await persistAiTaskResult(db as never, { task, result });
     expect(await persistAiTaskResult(db as never, { task, result }))
       .toEqual({ persisted: false, reason: "result_already_persisted" });
+    db.close();
+  });
+
+  test("database stores the bounded read output for later authenticated retrieval", async () => {
+    const db = setup();
+    await persistAiTaskResult(db as never, { task, result });
+    const stored = db.prepare("SELECT json_extract(result_json,'$.output.orders[0].id') AS order_id FROM ai_task_results").get();
+    expect(stored).toEqual({ order_id: "order-1" });
+    db.close();
+  });
+
+  test("database guard rejects output on prepare tasks and oversized output", () => {
+    const db = setup();
+    const oversized = { ...result, output: { text: "x".repeat(48_001) } };
+    expect(() => db.prepare(`INSERT INTO ai_task_results
+      (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)`).run(
+        task.taskId, task.tenantId, "completed", JSON.stringify(oversized), oversized.producedAt,
+      )).toThrow();
     db.close();
   });
 
