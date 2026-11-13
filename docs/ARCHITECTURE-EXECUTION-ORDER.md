@@ -1193,3 +1193,8 @@ The candidate API and route-creation handler now both require the receiving merc
 ### Public stockout route identity revalidation — source/test committed; CI pending
 
 The public route-options projection now rechecks the receiving and origin listings against the canonical identity captured by the route, and confirms the origin owner. This prevents stale or mismatched route choices from appearing in the storefront; order placement remains independently guarded. A source-contract test covers the predicates. Read-only query change only; no migration or financial mutation. Next: exact-head CI, then continue checking the storefront route projection against the immutable order-placement route snapshot contract.
+
+
+### Storefront route test precision — source/test committed; CI pending
+
+The public route-options test now scopes its SQL contract assertions to the listPublicStockoutRouteOptions handler instead of searching the full API module. This prevents unrelated code from satisfying the assertions accidentally. Test-only hardening; no runtime behavior changed. Verify on exact HEAD.
