@@ -20,6 +20,7 @@ import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-bat
 import { INSERT_MERCHANT_PRODUCT_RESTOCK_EVENT_SQL } from "../commerce/restock-event-sql";
 import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-conservation";
 import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
+import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -159,9 +160,7 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
 });
 export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  return { products: products.results ?? [] };
+  return listPublicCatalogOffers(requireDb());
 });
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
