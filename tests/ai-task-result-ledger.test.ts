@@ -31,6 +31,31 @@ const result = {
   output: { orders: [{ id: "order-1", totalMinor: 2500 }] },
 };
 
+function insertActiveTask(db: Database, taskInput: typeof task) {
+  db.prepare(`INSERT INTO ai_task_runs
+    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
+     approval_ref,envelope_json,state,version,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
+      taskInput.taskId, taskInput.tenantId, "human", taskInput.principal.id,
+      taskInput.mode, null, null, JSON.stringify(taskInput),
+      taskInput.createdAt, taskInput.createdAt,
+    );
+  db.prepare(`INSERT INTO ai_task_state_events
+    (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+    VALUES (?,?,0,NULL,'queued','human',?,'task_created',?)`).run(
+      `ai-task-event:${taskInput.taskId}:0`, taskInput.taskId,
+      taskInput.principal.id, taskInput.createdAt,
+    );
+  db.prepare("UPDATE ai_task_runs SET state='policy_checked',version=1,updated_at=? WHERE task_id=?")
+    .run("2026-11-13T10:01:00.000Z", taskInput.taskId);
+  db.prepare(`INSERT INTO ai_task_state_events
+    (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
+    VALUES (?,?,1,'queued','policy_checked','system','policy','policy_checked',?)`).run(
+      `ai-task-event:${taskInput.taskId}:1`, taskInput.taskId,
+      "2026-11-13T10:01:00.000Z",
+    );
+}
+
 function setup() {
   const db = new Database(":memory:");
   for (const path of [
@@ -38,17 +63,14 @@ function setup() {
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0189_ai_task_result_ledger.sql",
     "migrations/0190_ai_task_result_persisted_window_guard.sql",
+    "migrations/0193_ai_read_prepare_terminal_success.sql",
     "migrations/0194_ai_task_result_output_guard.sql",
+    "migrations/0198_ai_read_prepare_expiry_transitions.sql",
+    "migrations/0199_ai_result_requires_active_task.sql",
   ]) {
     db.exec(readFileSync(path, "utf8"));
   }
-  db.prepare(`INSERT INTO ai_task_runs
-    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
-     approval_ref,envelope_json,state,version,created_at,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
-      task.taskId, task.tenantId, "human", "owner-1", "read", null, null,
-      JSON.stringify(task), task.createdAt, task.createdAt,
-    );
+  insertActiveTask(db, task);
   return db;
 }
 
@@ -80,13 +102,7 @@ describe("AI task result ledger", () => {
   test("database guard rejects output on prepare tasks and oversized output", () => {
     const db = setup();
     const prepareTask = { ...task, taskId: "33333333-3333-4333-8333-333333333333", mode: "prepare" };
-    db.prepare(`INSERT INTO ai_task_runs
-      (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
-       approval_ref,envelope_json,state,version,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
-        prepareTask.taskId, prepareTask.tenantId, "human", "owner-1", "prepare", null, null,
-        JSON.stringify(prepareTask), prepareTask.createdAt, prepareTask.createdAt,
-      );
+    insertActiveTask(db, prepareTask as typeof task);
     const prepareOutput = { ...result, taskId: prepareTask.taskId, output: { profile: "private" } };
     expect(() => db.prepare(`INSERT INTO ai_task_results
       (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)`).run(
