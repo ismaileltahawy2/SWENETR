@@ -62,6 +62,8 @@ export const aiTaskEnvelopeSchema = z.object({
   }
 });
 
+export type AiTaskEnvelope = z.infer<typeof aiTaskEnvelopeSchema>;
+
 export const agentDelegationEnvelopeSchema = z.object({
   schemaVersion: z.literal(1),
   parentTaskId: z.string().uuid(),
