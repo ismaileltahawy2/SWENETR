@@ -1586,6 +1586,26 @@ describe("PDSE generated plan artifact verifier", () => {
       "applied architecture constraint API -> UI is not enforced by parallel_batches",
     );
   });
+
+  test("records the QA-to-release gate for release-scoped plans without inventing UI security work", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["release"],
+      risk_tier: "R1",
+    });
+    const crosswalk = plan.architecture_dependency_graph.workstream_crosswalk;
+    expect(crosswalk.applied_constraints).toContainEqual(expect.objectContaining({
+      from_layer: "L11",
+      to_layer: "L12",
+      from_workstream: "QA",
+      to_workstreams: ["REL"],
+      edge_kind: "release-evidence-gate",
+    }));
+    expect(crosswalk.scheduling_constraints_applied).toBe(true);
+    expect(crosswalk.applied_constraints.some((constraint) => constraint.from_workstream === "SEC"))
+      .toBe(false);
+    expect(verifyPdsePlanArtifact(plan)).toEqual([]);
+  });
 });
 
 
