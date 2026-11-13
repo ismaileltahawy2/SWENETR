@@ -142,6 +142,32 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
+  test("approval digest cannot be supplied or substituted by the caller", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
+        expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
+      });
+      const forgedApproval = { ...approval, actionDigest: `sha256:${"f".repeat(64)}` };
+      await expect(recordTaskHumanApproval(db, {
+        taskId: task.taskId, approval: forgedApproval,
+        authenticatedApproverId: approval.approverId, now,
+      })).resolves.toMatchObject({
+        recorded: false, reason: "approval_preflight_rejected",
+      });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records")
+        .get()).toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("direct consumption without a persisted approval record is rejected by SQL", async () => {
     const { sqlite } = createDatabase();
     try {
