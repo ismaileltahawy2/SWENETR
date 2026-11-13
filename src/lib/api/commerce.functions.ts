@@ -542,7 +542,52 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const created = await createAiTaskRun(db, {
       task: data, now, actor: { kind: "human", id: actor.id },
     });
-    if (!created.ok) return { ok: false as const, reason: created.reason };
+    if (!created.ok) {
+      if (created.reason !== "task_conflict") return { ok: false as const, reason: created.reason };
+      // A retry may only replay the exact immutable task's stored read result.
+      // It must never dispatch the read adapter again under an existing task ID.
+      const existing = await db.prepare(
+        `SELECT r.envelope_json,r.tenant_id,r.principal_kind,r.principal_id,r.state,
+                x.result_json
+         FROM ai_task_runs r
+         LEFT JOIN ai_task_results x
+           ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
+         WHERE r.task_id=? LIMIT 1`,
+      ).bind(data.taskId).first<{
+        envelope_json: string; tenant_id: string; principal_kind: string;
+        principal_id: string; state: string; result_json: string | null;
+      }>();
+      if (!existing || existing.tenant_id !== actor.id
+        || existing.principal_kind !== "human" || existing.principal_id !== actor.id) {
+        return { ok: false as const, reason: "task_conflict" as const };
+      }
+      try {
+        const storedTask = aiTaskEnvelopeSchema.parse(JSON.parse(existing.envelope_json));
+        if (JSON.stringify(storedTask) !== JSON.stringify(data)) {
+          return { ok: false as const, reason: "task_conflict" as const };
+        }
+        if (existing.state !== "succeeded" || !existing.result_json) {
+          return { ok: false as const, reason: "task_in_progress" as const };
+        }
+        const replay = validateAiTaskResult(storedTask, JSON.parse(existing.result_json));
+        if (!replay.accepted || replay.result.output === undefined) {
+          return { ok: false as const, reason: "task_result_not_replayable" as const };
+        }
+        const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
+          : capabilityId === "orders.customer.read-own" ? "customer_orders"
+            : capabilityId === "orders.merchant.read-own" ? "merchant_orders"
+              : "merchant_inventory";
+        return {
+          ok: true as const,
+          taskId: data.taskId,
+          resource: replayResource,
+          data: replay.result.output,
+          replayed: true as const,
+        };
+      } catch {
+        return { ok: false as const, reason: "task_result_not_replayable" as const };
+      }
+    }
     const checked = await transitionAiTaskRun(db, {
       taskId: data.taskId, from: "queued", to: "policy_checked", expectedVersion: 0,
       actor: { kind: "system", id: "swenetr-ai-policy" },
