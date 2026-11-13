@@ -26,3 +26,17 @@ test("public merchant directory is connected through the registered read-only AI
   expect(workspace).toContain('id: "merchants.public.directory.read"');
   expect(workspace).toContain("Array.isArray(value.merchants)");
 });
+
+test("AI merchant inventory uses a minimal owner-scoped query instead of the full dashboard model", () => {
+  const api = read("src/lib/api/commerce.functions.ts");
+  const query = read("src/lib/commerce/merchant-inventory-queries.ts");
+  const projection = read("src/lib/ai/commerce-read-projections.ts");
+
+  expect(api).toContain("listMerchantInventory(db, actor.id)");
+  expect(api).not.toContain("(await getMerchantDashboardReadModel(db, actor.id)).products.map(projectAiMerchantInventory)");
+  expect(query).toContain("WHERE owner_id=? AND deleted_at IS NULL");
+  expect(query).toContain("LIMIT 50");
+  expect(query).not.toContain("customer_phone");
+  expect(query).not.toContain("delivery_address");
+  expect(projection).toContain("MerchantInventoryItem");
+});
