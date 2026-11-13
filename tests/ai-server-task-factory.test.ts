@@ -84,6 +84,27 @@ describe("server-generated AI task envelopes", () => {
     })).toBeNull();
   });
 
+  test("binds merchant timeline reads to the requested merchant order", () => {
+    const generated = createSessionBoundAiTask({
+      actor: { id: "merchant-1", role: "merchant" },
+      capabilityId: "orders.merchant.timeline.read-own",
+      resourceId: "order-789",
+      now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-merchant-123",
+      createId: ids(),
+    });
+    expect(generated?.resource).toEqual({
+      type: "merchant_order", id: "order-789", tenantId: "merchant-1",
+    });
+    expect(createSessionBoundAiTask({
+      actor: { id: "merchant-1", role: "merchant" },
+      capabilityId: "orders.merchant.timeline.read-own",
+      now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-merchant-123",
+      createId: ids(),
+    })).toBeNull();
+  });
+
   test("creates a profile-only supplier prepare task, not an executable task", () => {
     const generated = createSessionBoundAiTask({
       actor: { id: "supplier-1", role: "supplier" },
