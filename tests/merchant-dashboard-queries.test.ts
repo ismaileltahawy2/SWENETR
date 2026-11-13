@@ -45,6 +45,42 @@ test("merchant dashboard projection scopes all four read queries and separates f
   });
 });
 
+test("merchant order timeline is scoped by merchant and order and excludes internal event types", async () => {
+  let statement = "";
+  let bound: unknown[] = [];
+  const rows = [
+    { id: "event-1", event_type: "created", created_at: "2026-11-13 08:00:00" },
+    { id: "event-2", event_type: "fulfilled", created_at: "2026-11-13 09:00:00" },
+  ];
+  const db = {
+    prepare(sql: string) {
+      statement = sql;
+      return {
+        bind(...values: unknown[]) {
+          bound = values;
+          return this;
+        },
+        async all<T>() { return { results: rows as T[] }; },
+      };
+    },
+  } as never;
+  const { listMerchantOrderTimeline } = await import("../src/lib/commerce/merchant-dashboard-queries");
+  await expect(listMerchantOrderTimeline(db, "merchant-42", "order-7"))
+    .resolves.toEqual({ events: rows });
+  expect(bound).toEqual(["merchant-42", "order-7"]);
+  expect(statement).toContain("o.merchant_id = ?");
+  expect(statement).toContain("o.id = ?");
+  expect(statement).toContain("e.event_type IN ('created', 'accepted', 'fulfilled', 'cancelled')");
+  expect(statement).not.toContain("e.note");
+});
+
+test("merchant order timeline rejects missing ownership scope before querying", async () => {
+  const db = { prepare() { throw new Error("must not query"); } } as never;
+  const { listMerchantOrderTimeline } = await import("../src/lib/commerce/merchant-dashboard-queries");
+  await expect(listMerchantOrderTimeline(db, "", "order-7")).rejects.toThrow("merchantId is required");
+  await expect(listMerchantOrderTimeline(db, "merchant-42", " ")).rejects.toThrow("orderId is required");
+});
+
 test("merchant dashboard projection rejects an empty merchant scope before querying", async () => {
   let prepared = false;
   const db = { prepare() { prepared = true; throw new Error("must not query"); } } as never;
