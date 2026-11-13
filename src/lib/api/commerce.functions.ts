@@ -23,7 +23,7 @@ import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggreg
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
 import { getPublicPlatformStats } from "../commerce/public-stats-queries";
-import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
+import { getMerchantDashboardReadModel, listMerchantOrderTimeline } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
@@ -522,16 +522,17 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
       "catalog.public.read",
       "orders.customer.read-own",
       "orders.customer.timeline.read-own",
+      "orders.merchant.timeline.read-own",
       "orders.merchant.read-own",
       "inventory.merchant.read-own",
     ]),
     requestId: z.string().uuid(),
     orderId: z.string().trim().min(1).max(120).optional(),
   }).strict().superRefine((request, context) => {
-    if (request.capabilityId === "orders.customer.timeline.read-own" && !request.orderId) {
+    if ((request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") && !request.orderId) {
       context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is required for a timeline read." });
     }
-    if (request.capabilityId !== "orders.customer.timeline.read-own" && request.orderId !== undefined) {
+    if (request.capabilityId !== "orders.customer.timeline.read-own" && request.capabilityId !== "orders.merchant.timeline.read-own" && request.orderId !== undefined) {
       context.addIssue({ code: "custom", path: ["orderId"], message: "Order ID is only accepted for timeline reads." });
     }
   }))
@@ -539,12 +540,14 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
     if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
-    if (request.capabilityId === "orders.customer.timeline.read-own") {
-      if (actor.role !== "customer" || !request.orderId) {
+    if (request.capabilityId === "orders.customer.timeline.read-own" || request.capabilityId === "orders.merchant.timeline.read-own") {
+      const requiredRole = request.capabilityId === "orders.customer.timeline.read-own" ? "customer" : "merchant";
+      if (actor.role !== requiredRole || !request.orderId) {
         return { ok: false as const, reason: "resource_scope_mismatch" as const };
       }
+      const ownershipColumn = requiredRole === "customer" ? "customer_user_id" : "merchant_id";
       const ownedOrder = await db.prepare(
-        "SELECT id FROM orders WHERE id=? AND customer_user_id=? LIMIT 1",
+        `SELECT id FROM orders WHERE id=? AND ${ownershipColumn}=? LIMIT 1`,
       ).bind(request.orderId, actor.id).first<{ id: string }>();
       if (!ownedOrder) return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
@@ -567,7 +570,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     const resource = data.resourceScope[0];
     const capabilityId = data.capabilityIds[0];
     const collectionResourceId = resource.type === "public_catalog_product" ? "catalog"
-      : capabilityId === "orders.customer.timeline.read-own" ? request.orderId : actor.id;
+      : (capabilityId === "orders.customer.timeline.read-own" || capabilityId === "orders.merchant.timeline.read-own") ? request.orderId : actor.id;
     if (resource.id !== collectionResourceId || resource.tenantId !== actor.id) {
       return { ok: false as const, reason: "resource_scope_mismatch" as const };
     }
@@ -579,6 +582,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         [`customer_order:${actor.id}`]: actor.id,
         ...(capabilityId === "orders.customer.timeline.read-own" && request.orderId
           ? { [`customer_order:${request.orderId}`]: actor.id } : {}),
+        ...(capabilityId === "orders.merchant.timeline.read-own" && request.orderId
+          ? { [`merchant_order:${request.orderId}`]: actor.id } : {}),
         [`merchant_order:${actor.id}`]: actor.id,
         [`merchant_inventory:${actor.id}`]: actor.id,
       },
@@ -666,7 +671,8 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         }
         const replayResource = capabilityId === "catalog.public.read" ? "public_catalog"
           : capabilityId === "orders.customer.timeline.read-own" ? "customer_order_timeline"
-            : capabilityId === "orders.customer.read-own" ? "customer_orders"
+            : capabilityId === "orders.merchant.timeline.read-own" ? "merchant_order_timeline"
+              : capabilityId === "orders.customer.read-own" ? "customer_orders"
             : capabilityId === "orders.merchant.read-own" ? "merchant_orders"
               : "merchant_inventory";
         return {
@@ -732,6 +738,14 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
         const catalog = await listPublicCatalogOffers(db);
         return await completeRead("public_catalog", {
           products: catalog.products.map(projectAiPublicCatalogOffer),
+        });
+      case "orders.merchant.timeline.read-own":
+        if (actor.role !== "merchant" || resource.type !== "merchant_order" || !request.orderId) {
+          return { ok: false as const, reason: "resource_scope_mismatch" as const };
+        }
+        return await completeRead("merchant_order_timeline", {
+          events: (await listMerchantOrderTimeline(db, actor.id, request.orderId)).events
+            .map(projectAiCustomerOrderTimeline),
         });
       case "orders.customer.timeline.read-own":
         if (actor.role !== "customer" || resource.type !== "customer_order" || !request.orderId) {
