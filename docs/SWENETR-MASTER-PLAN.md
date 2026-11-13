@@ -1076,3 +1076,8 @@ This is a read-only reporting correction. It does not convert currencies, change
 - The origin listing must retain the same canonical identity and original merchant ownership recorded by the route.
 - This closes a stale read-model exposure; order placement already validates the selected route against the actual product and canonical identity.
 - Added source-contract regression assertions. Read-only change; no schema, migration, financial writer, inventory or order mutation.
+
+
+### 2026-11-13 — Storefront route test precision
+
+The stockout storefront contract test now isolates the public route-options handler before asserting its identity and availability predicates. This removes false-positive coverage caused by searching unrelated API handlers. Test-only change; CI pending.
