@@ -13,6 +13,70 @@ type ReadResult = Awaited<ReturnType<typeof readAiCommerceResource>>;
 type PrepareResult = Awaited<ReturnType<typeof prepareAiSupplierWorkspace>>;
 type WorkspaceResult = ReadResult | PrepareResult;
 
+const FIELD_LABELS: Record<string, string> = {
+  id: "رقم السجل", title: "المنتج", productTitle: "المنتج", description: "الوصف",
+  category: "التصنيف", price_minor: "السعر", priceMinor: "السعر",
+  unitPriceMinor: "سعر الوحدة", totalMinor: "الإجمالي", currency: "العملة",
+  currency_minor_digits: "دقة العملة", currencyMinorDigits: "دقة العملة",
+  stock: "المخزون", quantity: "الكمية", status: "الحالة", created_at: "تاريخ الإضافة",
+  createdAt: "تاريخ الإنشاء", merchantName: "التاجر",
+};
+
+function formatTaskValue(key: string, value: unknown, record: Record<string, unknown>) {
+  if (value === null || value === undefined || value === "") return "—";
+  if (["price_minor", "priceMinor", "unitPriceMinor", "totalMinor"].includes(key) && typeof value === "number") {
+    const currency = typeof record.currency === "string" ? record.currency : "";
+    const digitsValue = record.currency_minor_digits ?? record.currencyMinorDigits;
+    const digits = typeof digitsValue === "number" && Number.isInteger(digitsValue) && digitsValue >= 0 && digitsValue <= 6 ? digitsValue : 2;
+    const amount = value / (10 ** digits);
+    try {
+      return currency
+        ? new Intl.NumberFormat("ar-EG", { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount)
+        : new Intl.NumberFormat("ar-EG", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
+    } catch {
+      return amount.toFixed(digits) + (currency ? " " + currency : "");
+    }
+  }
+  if (typeof value === "boolean") return value ? "نعم" : "لا";
+  if (typeof value === "object") return "تفاصيل إضافية";
+  return String(value);
+}
+
+function getResultRecords(data: unknown): Record<string, unknown>[] {
+  if (!data || typeof data !== "object") return [];
+  const value = data as Record<string, unknown>;
+  const collection = Array.isArray(value.products) ? value.products
+    : Array.isArray(value.orders) ? value.orders
+      : Array.isArray(data) ? data : null;
+  if (!collection) return [];
+  return collection.filter((item): item is Record<string, unknown> =>
+    Boolean(item) && typeof item === "object" && !Array.isArray(item));
+}
+
+function TaskResultView({ data }: { data: unknown }) {
+  const records = getResultRecords(data);
+  if (records.length === 0) return <p>اكتملت القراءة، ولا توجد سجلات لعرضها حاليًا.</p>;
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <p style={{ margin: 0, opacity: 0.72 }}>عدد السجلات: {records.length}</p>
+      {records.map((record, index) => (
+        <article key={String(record.id ?? index)} style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12, display: "grid", gap: 8 }}>
+          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? ("سجل رقم " + (index + 1)))}</h3>
+          <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
+            {Object.entries(record).filter(([key]) => key !== "title" && key !== "productTitle" && key !== "description").map(([key, value]) => (
+              <div key={key} style={{ minWidth: 0 }}>
+                <dt style={{ fontSize: 12, opacity: 0.68 }}>{FIELD_LABELS[key] ?? key}</dt>
+                <dd style={{ margin: 0, overflowWrap: "anywhere" }}>{formatTaskValue(key, value, record)}</dd>
+              </div>
+            ))}
+          </dl>
+          {typeof record.description === "string" && record.description ? <p style={{ margin: 0, opacity: 0.8 }}>{record.description}</p> : null}
+        </article>
+      ))}
+    </div>
+  );
+}
+
 function AiWorkspacePage() {
   const [account, setAccount] = useState<Account>(null);
   const [loading, setLoading] = useState(true);
@@ -144,7 +208,7 @@ function AiWorkspacePage() {
                     <ul>{result.workspace.blockers.map((blocker) => <li key={blocker}>{blocker}</li>)}</ul>
                   </>
                 ) : (
-                  <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 520, overflow: "auto" }}>{JSON.stringify(result.data, null, 2)}</pre>
+                  <TaskResultView data={result.data} />
                 )}
               </>
             ) : <p>لم تكتمل المهمة: {result.reason}</p>}
