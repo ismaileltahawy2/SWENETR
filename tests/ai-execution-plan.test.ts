@@ -6,6 +6,7 @@ import {
   validateAiExecutionPlan,
 } from "../src/lib/ai/execution-plan-contract";
 import { persistAiExecutionPlan } from "../src/lib/ai/execution-plan-ledger";
+import { listAgentCapabilities } from "../src/lib/ai/capability-registry";
 
 const task = {
   schemaVersion: 1 as const,
@@ -193,6 +194,20 @@ describe("AI declarative execution plan", () => {
       )).toThrow("timestamp is invalid");
     } finally {
       sqlite.close();
+    }
+  });
+
+  test("SQL capability/resource map stays aligned with the TypeScript registry", () => {
+    const migration = readFileSync(
+      "migrations/0196_ai_execution_plan_capability_resource_guards.sql",
+      "utf8",
+    );
+    for (const capability of listAgentCapabilities()) {
+      for (const resourceType of capability.resourceTypes) {
+        expect(migration).toContain(
+          `WHEN '${capability.id}' THEN '${resourceType}'`,
+        );
+      }
     }
   });
 
