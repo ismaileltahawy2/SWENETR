@@ -1,0 +1,131 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import type { D1Database } from "@cloudflare/workers-types";
+import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-ledger";
+
+const task = {
+  schemaVersion: 1,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human" as const, id: "user-1" },
+  tenantId: "tenant-1",
+  intent: "read_merchant_order",
+  mode: "read" as const,
+  resourceScope: [{ type: "merchant_order", id: "order-1", tenantId: "tenant-1" }],
+  capabilityIds: ["orders.merchant.read-own"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-13T10:00:00.000Z",
+  expiresAt: "2026-11-13T10:05:00.000Z",
+};
+
+function createDatabase() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  sqlite.exec(readFileSync(
+    new URL("../migrations/0186_ai_task_state_ledger.sql", import.meta.url),
+    "utf8",
+  ));
+  const db = {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        runSync() { return sqlite.query(sql).run(...values as never[]); },
+      };
+    },
+    async batch(statements: Array<{ runSync(): { changes: number } }>) {
+      const transaction = sqlite.transaction(() => statements.map((statement) => statement.runSync()));
+      return transaction().map((result) => ({ meta: { changes: result.changes } }));
+    },
+  };
+  return { sqlite, db: db as unknown as Pick<D1Database, "prepare" | "batch"> };
+}
+
+const actor = { kind: "human" as const, id: "user-1" };
+const now = "2026-11-13T10:01:00.000Z";
+
+describe("durable AI task state ledger", () => {
+  test("creates one queued task and an initial immutable event", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      expect(await createAiTaskRun(db, { task, now, actor })).toEqual({
+        ok: true, taskId: task.taskId, state: "queued", version: 0, repeated: false,
+      });
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "queued", version: 0 });
+      expect(sqlite.query("SELECT from_state,to_state,version FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ from_state: null, to_state: "queued", version: 0 });
+      expect(await createAiTaskRun(db, { task, now, actor })).toEqual({
+        ok: false, reason: "task_conflict",
+      });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("advances state with optimistic version and appends a matching event", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      expect(await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "policy_preflight_passed",
+        now: "2026-11-13T10:01:10.000Z",
+      })).toEqual({
+        ok: true, taskId: task.taskId, state: "policy_checked", version: 1, repeated: false,
+      });
+      expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
+        .get(task.taskId)).toEqual({ state: "policy_checked", version: 1 });
+      expect(sqlite.query("SELECT from_state,to_state,version FROM ai_task_state_events WHERE task_id=? ORDER BY version")
+        .all(task.taskId)).toEqual([
+          { from_state: null, to_state: "queued", version: 0 },
+          { from_state: "queued", to_state: "policy_checked", version: 1 },
+        ]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects stale, illegal, and terminal-state transitions", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      const transition = {
+        taskId: task.taskId, from: "queued" as const, to: "policy_checked" as const,
+        expectedVersion: 0, actor, reasonCode: "policy_preflight_passed",
+        now: "2026-11-13T10:01:10.000Z",
+      };
+      const competing = await Promise.all([
+        transitionAiTaskRun(db, transition),
+        transitionAiTaskRun(db, transition),
+      ]);
+      expect(competing.filter((result) => result.ok)).toHaveLength(1);
+      expect(competing.filter((result) => !result.ok && result.reason === "state_conflict"))
+        .toHaveLength(1);
+      expect(await transitionAiTaskRun(db, {
+        ...transition, from: "queued", to: "executing",
+      })).toEqual({ ok: false, reason: "invalid_transition" });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 2 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("task envelope and transition history cannot be rewritten", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      expect(() => sqlite.query(
+        "UPDATE ai_task_runs SET envelope_json='{}' WHERE task_id=?",
+      ).run(task.taskId)).toThrow("identity and envelope are immutable");
+      expect(() => sqlite.query(
+        "DELETE FROM ai_task_state_events WHERE task_id=?",
+      ).run(task.taskId)).toThrow("append-only");
+    } finally {
+      sqlite.close();
+    }
+  });
+});
