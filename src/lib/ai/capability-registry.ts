@@ -5,7 +5,7 @@ export type CapabilityMode = "read" | "prepare" | "execute";
 export interface AgentCapability {
   id: string;
   version: 1;
-  domain: "catalog" | "orders" | "inventory" | "supplier";
+  domain: "catalog" | "merchants" | "orders" | "inventory" | "supplier";
   mode: CapabilityMode;
   risk: CapabilityRisk;
   scope: "public" | "same_tenant";
@@ -33,6 +33,18 @@ export const AGENT_CAPABILITIES = {
     allowedRoles: ["customer", "merchant", "supplier"],
     executionEnabled: false,
     description: "Read public catalog projections only.",
+  }),
+  publicMerchantDirectoryRead: capability({
+    id: "merchants.public.directory.read",
+    version: 1,
+    domain: "merchants",
+    mode: "read",
+    risk: "low",
+    scope: "public",
+    resourceTypes: ["public_merchant_summary"],
+    allowedRoles: ["customer", "merchant", "supplier"],
+    executionEnabled: false,
+    description: "Read public merchant display names and active listing counts only.",
   }),
   customerOrderTimelineReadOwn: capability({
     id: "orders.customer.timeline.read-own",
