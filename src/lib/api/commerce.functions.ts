@@ -23,7 +23,7 @@ import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggreg
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
-import { listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
+import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -321,30 +321,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
-  let routeIntent: {
-    id: string; original_product_id: string; original_merchant_id: string;
-    receiving_product_id: string; receiving_merchant_id: string;
-    canonical_product_id: string; manufacturing_year: string; route_status: string;
-    chain_id: string; hop_id: string; sequence_no: number;
-    root_product_id: string; root_merchant_id: string;
-  } | null = null;
+  let routeIntent: Awaited<ReturnType<typeof findValidStockoutRouteIntent>> = null;
   if (data.stockoutRouteId) {
-    routeIntent = await db.prepare(
-      `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
-              r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,
-              h.chain_id,h.id AS hop_id,h.sequence_no,ch.root_product_id,ch.root_merchant_id
-       FROM stockout_referral_routes r
-       JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
-       JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
-       JOIN stockout_route_chains ch ON ch.id=h.chain_id
-       WHERE r.id=? LIMIT 1`,
-    ).bind(data.stockoutRouteId).first<{
-      id:string;original_product_id:string;original_merchant_id:string;
-      receiving_product_id:string;receiving_merchant_id:string;
-      canonical_product_id:string;manufacturing_year:string;route_status:string;
-      chain_id:string;hop_id:string;sequence_no:number;
-      root_product_id:string;root_merchant_id:string;
-    }>();
+    routeIntent = await findValidStockoutRouteIntent(db, data.stockoutRouteId);
     if (!routeIntent || !["restock_notified","listing_hidden"].includes(routeIntent.route_status)
       || routeIntent.receiving_product_id !== product.id
       || routeIntent.receiving_merchant_id !== product.owner_id
