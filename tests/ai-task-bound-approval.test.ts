@@ -101,7 +101,7 @@ describe("task-bound human approval preflight", () => {
     expect(evaluateTaskBoundHumanApproval({
       ...input,
       task: { ...task, mode: "prepare", idempotencyKey: undefined, approvalRef: undefined },
-    })).toEqual({ allowed: false, reason: "invalid_task" });
+    })).toEqual({ allowed: false, reason: "non_executable_task" });
     expect(evaluateTaskBoundHumanApproval({
       ...input,
       task: { ...task, principal: { kind: "agent", id: "agent-1" } },
