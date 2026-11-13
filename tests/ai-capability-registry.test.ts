@@ -40,6 +40,22 @@ describe("SWENETR agent capability registry", () => {
     expect(authorizeAgentCapability({ ...base, resourceType: "customer_order", capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id })).toEqual({ allowed: false, reason: "resource_type_not_allowed" });
   });
 
+  test("allows a customer to read only the timeline of its own order resource", () => {
+    const result = authorizeAgentCapability({
+      ...base,
+      role: "customer",
+      resourceType: "customer_order",
+      capabilityId: AGENT_CAPABILITIES.customerOrderTimelineReadOwn.id,
+    });
+    expect(result).toMatchObject({ allowed: true, effect: "read" });
+    expect(authorizeAgentCapability({
+      ...base,
+      role: "merchant",
+      resourceType: "customer_order",
+      capabilityId: AGENT_CAPABILITIES.customerOrderTimelineReadOwn.id,
+    })).toEqual({ allowed: false, reason: "role_not_allowed" });
+  });
+
   test("allows an authenticated merchant to read its own order projection", () => {
     const result = authorizeAgentCapability({
       ...base,
