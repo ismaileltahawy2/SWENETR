@@ -1,0 +1,77 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import {
+  buildPdseP0AFinancialLineageProjection,
+  verifyPdseP0AFinancialLineageMap,
+} from "../scripts/verify-pdse-p0a-financial-lineage-map.mjs";
+
+const sourceMap = JSON.parse(readFileSync(new URL("../schemas/pdse-domain-source-evidence-map.json", import.meta.url), "utf8"));
+const map = JSON.parse(readFileSync(new URL("../schemas/pdse-p0a-financial-lineage-map.json", import.meta.url), "utf8"));
+
+describe("PDSE P0-A financial source-to-consumer lineage", () => {
+  test("validates the four audited monetary flows without granting implementation authority", () => {
+    expect(verifyPdseP0AFinancialLineageMap(map, sourceMap)).toEqual([]);
+    expect(map.flows.map((flow) => flow.flow_id)).toEqual([
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-TAHAWY-AGGREGATION-CONTEXT",
+    ]);
+    expect(map.policy).toEqual({
+      implementation_authorized: false,
+      writes_authorized: false,
+      migrations_authorized: false,
+      ownership_authorized: false,
+      production_authorized: false,
+    });
+  });
+
+  test("projects only flows intersecting the impacted domain layers", () => {
+    const finance = buildPdseP0AFinancialLineageProjection(
+      map, ["finance"], sourceMap, "a".repeat(64),
+    );
+    expect(finance.affected_flow_ids).toEqual([
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-TAHAWY-AGGREGATION-CONTEXT",
+    ]);
+    expect(finance.implementation_authorized).toBe(false);
+    expect(finance.writes_authorized).toBe(false);
+    expect(finance.migrations_authorized).toBe(false);
+
+    const uiOnly = buildPdseP0AFinancialLineageProjection(
+      map, ["ui"], sourceMap, "b".repeat(64),
+    );
+    expect(uiOnly.affected_flow_ids).toEqual([
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
+    ]);
+  });
+
+  test("rejects a node that claims a layer outside its source-file assignment", () => {
+    const tampered = structuredClone(map);
+    tampered.flows[0].nodes[0].layer_ids.push("L10");
+    expect(verifyPdseP0AFinancialLineageMap(tampered, sourceMap)).toContain(
+      "flow P0A-PUBLIC-STOREFRONT-PRICE node storefront-api claims a layer not assigned to its source file",
+    );
+  });
+
+  test("rejects a gap represented as if it were a verified source file", () => {
+    const tampered = structuredClone(map);
+    tampered.flows[1].nodes.find((node) => node.kind === "unverified_gap").file_id = "SRC-COMMERCE-API";
+    expect(verifyPdseP0AFinancialLineageMap(tampered, sourceMap)).toContain(
+      "flow P0A-MERCHANT-SALES-KPI gap node merchant-kpi-tuple-gap must not claim a verified file or line range",
+    );
+  });
+
+  test("rejects unknown source IDs and dangling lineage edges", () => {
+    const tampered = structuredClone(map);
+    tampered.flows[2].nodes[0].file_id = "SRC-NOT-REAL";
+    tampered.flows[2].edges[0].to = "missing-node";
+    const errors = verifyPdseP0AFinancialLineageMap(tampered, sourceMap);
+    expect(errors).toContain("flow P0A-OWNER-BUDGET-SURPLUS node surplus-api references an unknown source file");
+    expect(errors).toContain("flow P0A-OWNER-BUDGET-SURPLUS edge 1 has invalid endpoints or status");
+  });
+});
