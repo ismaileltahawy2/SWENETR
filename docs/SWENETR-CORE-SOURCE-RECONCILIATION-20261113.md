@@ -365,3 +365,10 @@ The public stockout route-options SQL was extracted from the central commerce se
 A live GitHub inventory found 74 repository branches and 54 open pull requests; all 54 open PRs are drafts. The selected work branch is docs/parallel-development-engine-20261110, with PR #74 stacked on #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a sibling branch based on the #66 base, not an ancestor of #68. This means a green check on one draft branch is not equivalent to an integrated mainline result. No branch was merged, closed or rebased as part of this architecture pass. The selected branch remains the working integration surface until an explicit consolidation strategy is approved.
 
 The immediate architecture priority is the commerce product itself: bounded-context ownership, identity and authorization, order/inventory/route lifecycle, financial source-of-truth, typed internal contracts, and role journeys. PDSE remains a supporting CI/tooling layer only and is not expanded as a product workstream.
+
+
+## 20. Exact-head verification of the architecture implementation batch — 2026-11-13
+
+CircleCI verify reported success on exact commit 87814d76e1ca6d1752c16551c662a832eaa6962d. The configured job ran frozen-lockfile dependency installation; UI and adaptation checks; ESLint; TypeScript typecheck; the CI smarter-test command; the complete Bun test suite; local-only D1 migration smoke test; read-only PDSE source/plan/synchronization validation; Cloudflare Worker build; server-function transport verification; HTTP/RPC security fault test; and production bundle build. The full test suite includes the architecture contract tests and SQLite route-prefix fixtures committed before this checkpoint.
+
+This verifies the selected branch source and test suite at that exact commit. It does not establish production database migration state, production concurrency, external provider permissions, legal/accounting approval, payout readiness or deployment authorization. PR #74 remains open/draft/unmerged; no merge or release action was performed.
