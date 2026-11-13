@@ -3,6 +3,7 @@ import { AGENT_CAPABILITIES } from "./capability-registry";
 import { getAiActionCommand, type AiActionCommandDefinition } from "./action-command-registry";
 import type { AgentCapability } from "./capability-registry";
 import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 const bounded = z.string().trim().min(1).max(160);
 const digestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -121,7 +122,7 @@ export function validateAiActionCommandBinding(
   if (!capability.resourceTypes.includes(manifest.resourceType)) return "capability_resource_mismatch";
   if (command.risk !== capability.risk) return "command_risk_mismatch";
   if (command.requiresFreshResourceVersion && manifest.expectedVersion === null) return "resource_version_required";
-  if (!command.payloadSchema.safeParse(manifest.payload).success) return "command_payload_invalid";
+  if (!command.payloadSchema.safeParse(snapshotPlainData(manifest.payload)).success) return "command_payload_invalid";
   return null;
 }
 
@@ -159,10 +160,10 @@ export async function validateAiActionManifest(
 ): Promise<AiActionManifestDecision> {
   let inertTaskInput: unknown;
   let inertManifestInput: unknown;
-  try { inertTaskInput = canonicalValue(taskInput); } catch {
+  try { inertTaskInput = canonicalValue(snapshotPlainData(taskInput)); } catch {
     return { accepted: false, reason: "invalid_task" };
   }
-  try { inertManifestInput = canonicalValue(manifestInput); } catch {
+  try { inertManifestInput = canonicalValue(snapshotPlainData(manifestInput)); } catch {
     return { accepted: false, reason: "invalid_manifest" };
   }
   const parsedTask = aiTaskEnvelopeSchema.safeParse(inertTaskInput);
