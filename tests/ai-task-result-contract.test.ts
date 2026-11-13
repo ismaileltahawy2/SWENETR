@@ -138,6 +138,11 @@ describe("AI task result contract", () => {
         resourceType: "customer_order",
         output: { events: [{ id: "e1", eventType: "created", createdAt: "2026-11-13T10:00:00.000Z" }] },
       },
+      {
+        capabilityId: "orders.merchant.timeline.read-own",
+        resourceType: "merchant_order",
+        output: { events: [{ id: "e2", eventType: "fulfilled", createdAt: "2026-11-13T10:00:00.000Z" }] },
+      },
     ];
     for (const item of cases) {
       const scopedTask = {
