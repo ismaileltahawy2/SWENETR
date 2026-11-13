@@ -9,6 +9,9 @@ test("AI workspace exposes owner-scoped order timelines for customers and mercha
   expect(source).toContain('roles: ["customer"], needsOrderId: true');
   expect(source).toContain('roles: ["merchant"], needsOrderId: true');
   expect(source).toContain('orderId: timelineOrderId.trim()');
+  expect(source).toContain('capability + ":" + timelineOrderId.trim()');
+  expect(source).toContain("pendingRequestIds[requestKey]");
+  expect(source).toContain("delete next[requestKey]");
   expect(source).toContain('disabled={busy || ("needsOrderId" in action && action.needsOrderId && !timelineOrderId.trim())}');
 });
 
