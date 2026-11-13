@@ -27,6 +27,27 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       ownership_authorized: false,
       production_authorized: false,
     });
+    const checkout = map.flows.find((flow) =>
+      flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT"
+    );
+    expect(checkout.nodes.find((node) => node.node_id === "checkout-precision-migration")).toMatchObject({
+      kind: "schema_migration",
+      file_id: "MIG-PRODUCT-ORDER-PRECISION",
+      status: "source_verified",
+    });
+    expect(checkout.nodes.find((node) => node.node_id === "checkout-migration-test")).toMatchObject({
+      kind: "test_source",
+      file_id: "TEST-MIGRATION-HISTORICAL-BACKFILL",
+      status: "partial_test_only",
+    });
+    const tahawy = map.flows.find((flow) =>
+      flow.flow_id === "P0A-TAHAWY-AGGREGATION-CONTEXT"
+    );
+    expect(tahawy.nodes.find((node) => node.node_id === "tahawy-source-precision-migration")).toMatchObject({
+      kind: "schema_migration",
+      file_id: "MIG-TAHAWY-PRECISION-SNAPSHOT",
+    });
+    expect(tahawy.limitations.join(" ")).toMatch(/release ID|definition release/i);
   });
 
   test("projects only flows intersecting the impacted domain layers", () => {
@@ -58,6 +79,15 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
       "P0A-FX-REPORTING-CONVERSION",
     ]);
+  });
+
+  test("rejects unsupported node kinds rather than silently classifying migration evidence", () => {
+    const tampered = structuredClone(map);
+    tampered.flows.find((flow) => flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT")
+      .nodes.find((node) => node.node_id === "checkout-precision-migration").kind = "unknown_schema";
+    expect(verifyPdseP0AFinancialLineageMap(tampered, sourceMap)).toContain(
+      "flow P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT node 5 has invalid identity or evidence metadata",
+    );
   });
 
   test("rejects a node that claims a layer outside its source-file assignment", () => {
