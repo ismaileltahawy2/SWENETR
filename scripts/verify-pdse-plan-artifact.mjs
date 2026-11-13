@@ -9,6 +9,68 @@ export function verifyPdsePlanArtifact(plan) {
   if (plan.mode !== "read-only-dry-run") errors.push("plan mode must be read-only-dry-run");
   if (plan.execution_authorized !== false) errors.push("plan must not authorize execution");
   if (plan.write_operations !== false) errors.push("plan must not enable write operations");
+  if (plan.surface_impacts !== undefined) {
+    const surface = plan.surface_impacts;
+    if (!surface || typeof surface !== "object" || Array.isArray(surface)) {
+      errors.push("surface impact metadata must be an object");
+    } else {
+      const tasks = surface.review_tasks;
+      const batches = surface.review_batches;
+      const integrity = surface.review_batch_integrity;
+      if (!Array.isArray(tasks) || !Array.isArray(batches)) {
+        errors.push("surface review tasks and batches must be arrays");
+      } else {
+        const taskById = new Map();
+        for (const [index, task] of tasks.entries()) {
+          if (!task || typeof task !== "object" || Array.isArray(task) ||
+              typeof task.task_id !== "string" || !task.task_id.trim() ||
+              typeof task.workstream !== "string" || !task.workstream.trim()) {
+            errors.push(`surface review task ${index + 1} has an invalid identity or workstream`);
+            continue;
+          }
+          if (taskById.has(task.task_id)) errors.push(`surface review task ${task.task_id} is duplicated`);
+          taskById.set(task.task_id, task);
+        }
+        const assignmentCounts = new Map([...taskById.keys()].map((id) => [id, 0]));
+        for (const [index, batch] of batches.entries()) {
+          if (!batch || typeof batch !== "object" || Array.isArray(batch) ||
+              !Array.isArray(batch.workstreams) || !Array.isArray(batch.tasks) ||
+              batch.mode !== "review-only" || batch.implementation_authorized !== false) {
+            errors.push(`surface review batch ${index + 1} is malformed or authorizes implementation`);
+            continue;
+          }
+          for (const item of batch.tasks) {
+            if (!item || typeof item !== "object" || typeof item.task_id !== "string") {
+              errors.push(`surface review batch ${index + 1} contains an invalid task`);
+              continue;
+            }
+            const canonical = taskById.get(item.task_id);
+            if (!canonical) {
+              errors.push(`surface review batch ${index + 1} references unknown task ${item.task_id}`);
+              continue;
+            }
+            assignmentCounts.set(item.task_id, (assignmentCounts.get(item.task_id) ?? 0) + 1);
+            if (item.workstream !== canonical.workstream ||
+                !batch.workstreams.includes(canonical.workstream)) {
+              errors.push(`surface review task ${item.task_id} is assigned outside its declared workstream`);
+            }
+          }
+        }
+        for (const [taskId, count] of assignmentCounts) {
+          if (count !== 1) errors.push(`surface review task ${taskId} must be assigned exactly once`);
+        }
+      }
+      if (!integrity || typeof integrity !== "object" ||
+          integrity.status !== "complete" ||
+          !Array.isArray(integrity.missing_task_ids) || integrity.missing_task_ids.length !== 0 ||
+          !Array.isArray(integrity.duplicate_task_ids) || integrity.duplicate_task_ids.length !== 0 ||
+          !Array.isArray(integrity.unassigned_task_ids) || integrity.unassigned_task_ids.length !== 0 ||
+          !Array.isArray(integrity.configuration_errors) || integrity.configuration_errors.length !== 0 ||
+          integrity.implementation_authorized !== false) {
+        errors.push("surface review batch integrity must be complete and non-authorizing");
+      }
+    }
+  }
   if (plan.architecture_dependency_graph !== undefined) {
     const architecture = plan.architecture_dependency_graph;
     if (!architecture || typeof architecture !== "object" || Array.isArray(architecture)) {
