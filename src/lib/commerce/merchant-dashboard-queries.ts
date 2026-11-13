@@ -29,6 +29,7 @@ export type MerchantDashboardOrder = {
   unit_price_minor: number;
   total_minor: number;
   currency: string;
+  currency_minor_digits: number | null;
   status: string;
   created_at: string;
   [key: string]: unknown;
