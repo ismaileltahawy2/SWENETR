@@ -154,9 +154,10 @@
       "domain": "financial_ledger",
       "coverage_status": "partial",
       "source_file_ids": [
+        "MIG-LEDGER-NO-REPLACE",
+        "SRC-COMMERCE-API",
         "SRC-REFERRAL-WRITER",
-        "SRC-REVERSAL-VALIDATOR",
-        "MIG-LEDGER-NO-REPLACE"
+        "SRC-REVERSAL-VALIDATOR"
       ],
       "limitations": [
         "The indexed reversal module is a pure validator, not a persistence writer. No general owner reversal writer is established by this index."
@@ -171,6 +172,7 @@
         "MIG-ASSOCIATION-SELLER-GUARD",
         "MIG-TAHAWY-NO-REPLACE",
         "MIG-TAHAWY-PRECISION-SNAPSHOT",
+        "SRC-COMMERCE-API",
         "SRC-COMMISSION-TAHAWY",
         "TEST-ASSOCIATION-POOL",
         "TEST-MIGRATION-HISTORICAL-BACKFILL"
@@ -354,13 +356,15 @@
         "L1",
         "L2",
         "L4",
+        "L6",
+        "L7",
         "L9"
       ],
       "evidence_refs": [
         "docs/PDSE-FINANCIAL-LINEAGE-MATRIX-20261110.md#source-to-consumer-lineage",
         "docs/PDSE-P0A-PRODUCT-ORDER-SNAPSHOT-CONTRACT-20261110.md"
       ],
-      "scope": "Account/session handlers, product/order/fulfillment, commission accrual and selected owner/merchant read handlers."
+      "scope": "Account/session handlers, product/order/fulfillment, commission allocation, Association and TAHAWY accrual writers, and selected owner/merchant read handlers."
     },
     {
       "file_id": "SRC-COMMISSION-TAHAWY",
