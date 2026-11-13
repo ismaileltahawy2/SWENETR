@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { humanApprovalEvidenceSchema } from "./approval-contract";
+import { validateAiActionManifest } from "./action-manifest-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
 import { evaluateTaskBoundHumanApproval } from "./task-bound-approval";
 
@@ -7,7 +8,12 @@ import { evaluateTaskBoundHumanApproval } from "./task-bound-approval";
 type Database = Pick<D1Database, "prepare">;
 
 type PersistedTaskRow = { envelope_json: string; state: string };
-type PersistedManifestRow = { manifest_digest: string; task_id: string };
+type PersistedManifestRow = {
+  manifest_id: string; task_id: string; tenant_id: string; requester_id: string;
+  capability_id: string; action_type: string; resource_type: string; resource_id: string;
+  expected_version: string | null; policy_version: string; payload_json: string;
+  manifest_digest: string; created_at: string;
+};
 
 export type RecordHumanApprovalOutcome =
   | { recorded: true; approvalId: string; taskId: string }
@@ -62,7 +68,10 @@ export async function recordTaskHumanApproval(
   let manifest: PersistedManifestRow | null;
   try {
     manifest = await db.prepare(
-      "SELECT manifest_digest,task_id FROM ai_action_manifests WHERE task_id=? LIMIT 1",
+      `SELECT manifest_id,task_id,tenant_id,requester_id,capability_id,action_type,
+        resource_type,resource_id,expected_version,policy_version,payload_json,
+        manifest_digest,created_at
+ FROM ai_action_manifests WHERE task_id=? LIMIT 1`,
     ).bind(task.taskId).first<PersistedManifestRow>();
   } catch {
     return { recorded: false, reason: "action_manifest_missing" };
@@ -70,7 +79,19 @@ export async function recordTaskHumanApproval(
   if (!manifest || manifest.task_id !== task.taskId) {
     return { recorded: false, reason: "action_manifest_missing" };
   }
-  const actionDigest = manifest.manifest_digest;
+  const manifestDecision = await validateAiActionManifest(task, {
+    schemaVersion: 1, manifestId: manifest.manifest_id, taskId: manifest.task_id,
+    tenantId: manifest.tenant_id, requesterId: manifest.requester_id,
+    capabilityId: manifest.capability_id, actionType: manifest.action_type,
+    resourceType: manifest.resource_type, resourceId: manifest.resource_id,
+    expectedVersion: manifest.expected_version, policyVersion: manifest.policy_version,
+    payload: JSON.parse(manifest.payload_json), createdAt: manifest.created_at,
+    manifestDigest: manifest.manifest_digest,
+  });
+  if (!manifestDecision.accepted) {
+    return { recorded: false, reason: "approval_preflight_rejected" };
+  }
+  const actionDigest = manifestDecision.manifest.manifestDigest;
   const decision = evaluateTaskBoundHumanApproval({
     task,
     approval,
