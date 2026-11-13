@@ -1026,3 +1026,10 @@ The response deliberately excludes phone and delivery address. No order status m
 
 
 The public storefront navigation now checks the current session and presents a direct `My orders / طلباتي` link to authenticated customers. Anonymous visitors retain the customer registration CTA; merchant and supplier navigation is not changed. This completes the customer order-history entry path without exposing order data in the public storefront.
+
+
+### Customer workspace and supplier domain gap
+
+The customer order-history slice is implemented and exact-HEAD CircleCI `verify` succeeded on `4d7f0240bb420fb8feef0fda1790bf98cd444b79`. It is authenticated, scoped by `customer_user_id`, read-only and excludes phone/address from its response.
+
+Supplier is currently present as a registration/account role, but the inspected commerce API has no supplier-specific operations and no supplier workspace route. The next supplier task is domain-contract discovery, not assumed workflow implementation.
