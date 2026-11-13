@@ -55,7 +55,10 @@ The referral settlement writer documents that it converts a verified held reserv
 - Migration 0151 snapshots the 250bp rate version alongside historical 100bp rows.
 - Migration 0171 blocks new allocation inserts unless they use the current 250bp rate version and exact 50/20/20/10 split.
 - Migration 0164 protects financial source/entitlement/reserve/surplus/settlement identity from INSERT OR REPLACE rewriting.
-- Existing historical rows remain versioned; the source does not authorize rewriting historical allocations.
+- Existing historical rows remain versioned and immutable; the source does not authorize rewriting historical allocations.
+- The owner-approved 2.5% policy applies retroactively to eligible historical transactions. The existing retroactive population analyzer is read-only; no append-only historical adjustment writer is implemented in this trace.
+- Historical differences are not automatically collectible buyer charges or beneficiary entitlements. Funding/liability, payer responsibility, eligibility, route attribution and source-time currency provenance must be reconciled before any adjustment contract or writer is proposed.
+- Any eventual correction must be a separately linked, idempotent append-only adjustment. Original order, allocation, reserve, reward, payout and ledger facts remain unchanged.
 
 **Review note:** deprecated 1% compatibility constants must not be mistaken for the active new-allocation policy. Tests and runtime admission guards must continue to reject new allocations using the historical version.
 
