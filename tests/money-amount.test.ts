@@ -215,6 +215,31 @@ describe("validateMoneyAmountContext", () => {
     });
   });
 
+  test("rejects unexpected fields in every provenance discriminant", () => {
+    expect(() => validateMoneyAmountContext({
+      state: "verified",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: "release-1",
+      source: "untrusted",
+    })).toThrow(/unsupported fields/);
+
+    expect(() => validateMoneyAmountContext({
+      state: "legacy_unknown",
+      currency: "EGP",
+      minorDigits: 2,
+      definitionReleaseId: null,
+      reason: "legacy_missing_release",
+      inferred: true,
+    })).toThrow(/unsupported fields/);
+
+    expect(() => validateMoneyAmountContext({
+      state: "invalid",
+      reason: "conflicting_source",
+      currency: "EGP",
+    })).toThrow(/unsupported fields/);
+  });
+
   test("retains explicit invalid provenance as a distinct state", () => {
     expect(
       validateMoneyAmountContext({ state: "invalid", reason: "currency_precision_conflict" }),
