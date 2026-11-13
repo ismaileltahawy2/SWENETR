@@ -4,6 +4,18 @@ import { aiTaskEnvelopeSchema } from "./task-contract";
 const boundedId = z.string().trim().min(1).max(128);
 const isoTimestamp = z.string().datetime({ offset: true });
 
+const boundedReadOutput = z.union([
+  z.record(z.string(), z.unknown()),
+  z.array(z.unknown()),
+]).refine((value) => {
+  try {
+    const serialized = JSON.stringify(value);
+    return serialized !== undefined && new TextEncoder().encode(serialized).byteLength <= 48_000;
+  } catch {
+    return false;
+  }
+});
+
 export const aiTaskResultSchema = z.object({
   schemaVersion: z.literal(1),
   taskId: z.string().uuid(),
@@ -18,6 +30,7 @@ export const aiTaskResultSchema = z.object({
   warnings: z.array(z.string().trim().min(1).max(500)).max(20),
   producedAt: isoTimestamp,
   sideEffectsPerformed: z.literal(false),
+  output: boundedReadOutput.optional(),
 }).strict();
 
 export type AiTaskResult = z.infer<typeof aiTaskResultSchema>;
@@ -53,6 +66,9 @@ export function validateAiTaskResult(
 
   if (task.mode === "execute") {
     return { accepted: false, reason: "execution_mode_unsupported" };
+  }
+  if (task.mode === "prepare" && result.output !== undefined) {
+    return { accepted: false, reason: "invalid_result" };
   }
   if (result.taskId !== task.taskId) {
     return { accepted: false, reason: "task_identity_mismatch" };
