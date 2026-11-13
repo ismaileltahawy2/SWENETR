@@ -207,6 +207,9 @@ export function validateAiTaskResult(
   const evidencedResources = new Set<string>();
   for (const item of result.evidence) {
     const resourceKey = JSON.stringify([item.resourceType, item.resourceId]);
+    if (evidencedResources.has(resourceKey)) {
+      return { accepted: false, reason: "invalid_result" };
+    }
     const resource = scopedResources.get(resourceKey);
     if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
     evidencedResources.add(resourceKey);
