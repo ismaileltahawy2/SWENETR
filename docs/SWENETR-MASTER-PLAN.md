@@ -997,3 +997,10 @@ Implemented the first CORE-08 vertical slice:
 - `tests/catalog-queries.test.ts` covers the query contract and empty results.
 
 This is a narrow non-financial module extraction. It does not change order, inventory, financial, identity or route behavior and adds no migration. The test remains authored/unverified pending exact-HEAD CI.
+
+
+### Route inventory and first catalog module boundary — 2026-11-13
+
+The source reconciliation now enumerates all 13 route-directory entries. A material gap is confirmed: `/app` redirects to the merchant dashboard rather than providing a unified workspace. Dedicated supplier, customer order-history, delegated-staff and support-case routes are absent from the current route directory. The developer route has protected Budget Surplus access but also explicit placeholder modules; it is not a complete owner control plane.
+
+The first bounded CORE-08 implementation is committed: public catalog listing now delegates to `src/lib/commerce/catalog-queries.ts`, with an authored query-contract test. No schema or financial behavior changed. CI is pending and the test is not yet marked passed.
