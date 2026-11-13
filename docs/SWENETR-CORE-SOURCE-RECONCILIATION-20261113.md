@@ -152,3 +152,29 @@ No implementation should proceed until the affected invariants and rollback path
 ## 7. Non-authorization statement
 
 This report authorizes no runtime refactor, database migration, financial write, payout, external side effect, deployment, publication or paid dependency.
+
+
+## 2.8 Repository inventory expansion — directory enumeration
+
+A direct GitHub Contents API enumeration of the current branch returned:
+- **189 migration files** under `migrations/`, with numbered filenames spanning `0001` through `0184`.
+- **13 route files** under `src/routes/` (including the route README and generated/public utility routes).
+- **101 test-directory entries** under `tests/`, including fixtures and domain/SQLite test files.
+
+The migration filenames include repeated numeric prefixes in several groups (for example 0116, 0117, 0118, 0119, 0122, 0123 and 0180) and gaps in the numeric sequence. This is not itself proof of a defect; it means the exact migration ordering and runner behavior must be verified, not inferred from the prefix alone.
+
+The route inventory includes `index.tsx`, `login.tsx`, `dashboard.tsx`, `developer.tsx`, `app.tsx`, `about.tsx`, `contact.tsx`, `policies.tsx`, `suggestions.tsx`, root layout, README, robots and sitemap routes. The detailed route-to-server-function/auth mapping remains unfinished.
+
+Test filenames include dedicated coverage for order placement idempotency, order stock concurrency, fulfillment idempotency, D1 batch readback, fulfillment batch recovery, canonical product identity, financial ledgers, referral settlement, Association and stockout routing. Presence of tests is not evidence they passed in the latest CI run; execution status must be checked against exact HEAD and relevant workflow output.
+
+## 2.9 Selected migration/test evidence
+
+- `migrations/0060_order_request_idempotency.sql` adds a nullable order idempotency key with a unique partial index.
+- `migrations/0108_stockout_referral_routes.sql` creates durable stockout route records with unique idempotency, attempt range 1–3, and database guards for active matching products, zero origin stock and receiver stock.
+- `migrations/0146_stockout_route_chains_and_order_snapshots.sql` establishes append-only route chains and order-specific route snapshots.
+- `migrations/0151_commission_rate_250bp_versioned.sql` introduces versioned 250 basis-point commission alongside the historical 100 basis-point version, with immutable rate snapshot and fee-consistency guards.
+- `migrations/0164_financial_ledgers_no_replace.sql` prevents replacement of financial source records through INSERT OR REPLACE in addition to update/delete immutability controls.
+- `migrations/0184_product_order_currency_precision_snapshot.sql` adds currency precision snapshots to product/order and constrains current product creation to reviewed EGP precision behavior.
+- `tests/order-placement-idempotency.test.ts`, `tests/order-stock-concurrency.test.ts`, `tests/order-fulfillment-idempotency.test.ts`, `tests/d1-batch-readback.test.ts` and `tests/fulfillment-batch-recovery.test.ts` contain targeted test cases for replay identity, stock claims, fulfillment retries, ambiguous D1 acknowledgement and recovery.
+
+These are source-presence findings only. The test suite was not executed in this review.
