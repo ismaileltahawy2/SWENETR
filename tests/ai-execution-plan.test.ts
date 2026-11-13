@@ -1,0 +1,168 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "bun:test";
+import {
+  deriveAiExecutionPlanDigest,
+  validateAiExecutionPlan,
+} from "../src/lib/ai/execution-plan-contract";
+import { persistAiExecutionPlan } from "../src/lib/ai/execution-plan-ledger";
+
+const task = {
+  schemaVersion: 1 as const,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human" as const, id: "merchant-1" },
+  tenantId: "tenant-1",
+  intent: "read_merchant_order",
+  mode: "read" as const,
+  resourceScope: [{ type: "merchant_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v4" }],
+  capabilityIds: ["orders.merchant.read-own"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-13T10:00:00.000Z",
+  expiresAt: "2026-11-13T10:05:00.000Z",
+};
+
+const planBase = {
+  schemaVersion: 1 as const,
+  planId: "33333333-3333-4333-8333-333333333333",
+  taskId: task.taskId,
+  tenantId: task.tenantId,
+  policyVersion: task.policyVersion,
+  steps: [{
+    stepId: "read-order",
+    capabilityId: "orders.merchant.read-own",
+    operation: "read" as const,
+    resourceType: "merchant_order",
+    resourceId: "order-1",
+    expectedVersion: "v4",
+    dependsOn: [],
+    rationale: "Read the requested order within the merchant's own tenant.",
+  }],
+  createdAt: "2026-11-13T10:01:00.000Z",
+};
+
+async function makePlan(overrides: Record<string, unknown> = {}) {
+  const base = { ...planBase, ...overrides };
+  const planDigest = await deriveAiExecutionPlanDigest(base as typeof planBase);
+  return { ...base, planDigest };
+}
+
+function setup() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys=ON");
+  for (const path of [
+    "migrations/0186_ai_task_state_ledger.sql",
+    "migrations/0187_ai_task_state_transition_guards.sql",
+    "migrations/0192_ai_task_execution_plan_ledger.sql",
+  ]) sqlite.exec(readFileSync(path, "utf8"));
+
+  sqlite.prepare(`INSERT INTO ai_task_runs
+    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
+     approval_ref,envelope_json,state,version,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
+      task.taskId, task.tenantId, "human", "merchant-1", "read", null, null,
+      JSON.stringify(task), task.createdAt, task.createdAt,
+    );
+
+  const db = {
+    prepare(sql: string) {
+      let values: unknown[] = [];
+      return {
+        bind(...next: unknown[]) { values = next; return this; },
+        async first<T>() { return (sqlite.query(sql).get(...values as never[]) as T | null) ?? null; },
+        async run() {
+          const result = sqlite.query(sql).run(...values as never[]);
+          return { meta: { changes: result.changes } };
+        },
+      };
+    },
+  };
+  return { sqlite, db: db as never };
+}
+
+describe("AI declarative execution plan", () => {
+  test("accepts an in-scope plan and explicitly marks it non-dispatchable", async () => {
+    const plan = await makePlan();
+    expect(await validateAiExecutionPlan(task, plan)).toMatchObject({
+      accepted: true, dispatchable: false, reason: "planning_only",
+    });
+  });
+
+  test("rejects mismatched task, tenant, policy and out-of-scope resources", async () => {
+    const plan = await makePlan();
+    expect(await validateAiExecutionPlan({ ...task, taskId: "44444444-4444-4444-8444-444444444444" }, plan))
+      .toEqual({ accepted: false, reason: "task_identity_mismatch" });
+    expect(await validateAiExecutionPlan(task, { ...plan, tenantId: "tenant-2" }))
+      .toEqual({ accepted: false, reason: "tenant_or_policy_mismatch" });
+    expect(await validateAiExecutionPlan(task, { ...plan, policyVersion: "policy-v2" }))
+      .toEqual({ accepted: false, reason: "tenant_or_policy_mismatch" });
+    const outside = await makePlan({ steps: [{ ...planBase.steps[0], resourceId: "order-secret" }] });
+    expect(await validateAiExecutionPlan(task, outside))
+      .toEqual({ accepted: false, reason: "resource_out_of_scope" });
+  });
+
+  test("rejects unknown capabilities, operation escalation and missing dependencies", async () => {
+    const unknown = await makePlan({ steps: [{ ...planBase.steps[0], capabilityId: "unknown.capability" }] });
+    expect(await validateAiExecutionPlan(task, unknown))
+      .toEqual({ accepted: false, reason: "unknown_capability" });
+    const escalation = await makePlan({ steps: [{ ...planBase.steps[0], operation: "prepare" }] });
+    expect(await validateAiExecutionPlan(task, escalation))
+      .toEqual({ accepted: false, reason: "capability_operation_mismatch" });
+    const missing = await makePlan({ steps: [{ ...planBase.steps[0], dependsOn: ["missing-step"] }] });
+    expect(await validateAiExecutionPlan(task, missing))
+      .toEqual({ accepted: false, reason: "dependency_missing" });
+  });
+
+  test("rejects cyclic dependencies and modified plan contents", async () => {
+    const cyclic = await makePlan({ steps: [
+      { ...planBase.steps[0], stepId: "a", dependsOn: ["b"] },
+      { ...planBase.steps[0], stepId: "b", dependsOn: ["a"] },
+    ] });
+    expect(await validateAiExecutionPlan(task, cyclic))
+      .toEqual({ accepted: false, reason: "dependency_cycle" });
+    const plan = await makePlan();
+    expect(await validateAiExecutionPlan(task, {
+      ...plan, steps: [{ ...plan.steps[0], rationale: "tampered after approval" }],
+    })).toEqual({ accepted: false, reason: "plan_digest_mismatch" });
+  });
+
+  test("persists one plan against the immutable task loaded from the database", async () => {
+    const { sqlite, db } = setup();
+    try {
+      const plan = await makePlan();
+      expect(await persistAiExecutionPlan(db, { taskId: task.taskId, plan })).toEqual({
+        persisted: true, planId: plan.planId, taskId: task.taskId, dispatchable: false,
+      });
+      expect(await persistAiExecutionPlan(db, { taskId: task.taskId, plan }))
+        .toEqual({ persisted: false, reason: "plan_already_persisted" });
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_execution_plans").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("database independently rejects an executable plan and immutable rows cannot change", async () => {
+    const { sqlite, db } = setup();
+    try {
+      const plan = await makePlan();
+      await persistAiExecutionPlan(db, { taskId: task.taskId, plan });
+      expect(() => sqlite.prepare(`INSERT INTO ai_task_execution_plans
+        (plan_id,task_id,tenant_id,policy_version,plan_digest,plan_json,created_at)
+        VALUES (?,?,?,?,?,?,?)`).run(
+          "55555555-5555-4555-8555-555555555555", task.taskId, task.tenantId,
+          task.policyVersion, plan.planDigest,
+          JSON.stringify({ ...plan, planId: "55555555-5555-4555-8555-555555555555",
+            steps: [{ ...plan.steps[0], operation: "execute" }] }),
+          plan.createdAt,
+        )).toThrow();
+      expect(() => sqlite.query("UPDATE ai_task_execution_plans SET policy_version='forged'").run())
+        .toThrow("immutable");
+      expect(() => sqlite.query("DELETE FROM ai_task_execution_plans").run())
+        .toThrow("append-only");
+    } finally {
+      sqlite.close();
+    }
+  });
+});
