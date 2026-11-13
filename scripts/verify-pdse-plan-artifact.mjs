@@ -1,4 +1,24 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { buildPdseDomainWorkstreamProjection } from "./verify-pdse-domain-workstream-crosswalk.mjs";
+
+function loadCanonicalArchitectureEvidence() {
+  try {
+    const graphBytes = readFileSync(new URL("../schemas/pdse-domain-dependency-graph.json", import.meta.url));
+    const crosswalkBytes = readFileSync(new URL("../schemas/pdse-domain-workstream-crosswalk.json", import.meta.url));
+    const graph = JSON.parse(graphBytes.toString("utf8"));
+    const crosswalk = JSON.parse(crosswalkBytes.toString("utf8"));
+    return {
+      graph,
+      graph_sha256: createHash("sha256").update(graphBytes).digest("hex"),
+      crosswalk,
+      crosswalk_projection: buildPdseDomainWorkstreamProjection(crosswalk),
+      crosswalk_sha256: createHash("sha256").update(crosswalkBytes).digest("hex"),
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function verifyPdsePlanArtifact(plan) {
   const errors = [];
@@ -124,6 +144,25 @@ export function verifyPdsePlanArtifact(plan) {
         errors.push("architecture dependency graph must preserve no-execution guards");
       }
       const crosswalk = architecture.workstream_crosswalk;
+      const canonicalArchitectureEvidence = loadCanonicalArchitectureEvidence();
+      if (!canonicalArchitectureEvidence) {
+        errors.push("canonical architecture graph or crosswalk evidence could not be loaded");
+      } else {
+        if (architecture.sha256 !== canonicalArchitectureEvidence.graph_sha256 ||
+            plan.evidence_hashes?.domain_dependency_graph_sha256 !== canonicalArchitectureEvidence.graph_sha256) {
+          errors.push("architecture dependency graph does not match the canonical repository source");
+        }
+        if (crosswalk?.sha256 !== canonicalArchitectureEvidence.crosswalk_sha256 ||
+            plan.evidence_hashes?.domain_workstream_crosswalk_sha256 !== canonicalArchitectureEvidence.crosswalk_sha256) {
+          errors.push("architecture workstream crosswalk does not match the canonical repository source");
+        }
+        if (JSON.stringify(crosswalk?.edges) !== JSON.stringify(canonicalArchitectureEvidence.graph.edges)) {
+          errors.push("projected architecture dependency edges differ from the canonical graph");
+        }
+        if (JSON.stringify(crosswalk?.mappings) !== JSON.stringify(canonicalArchitectureEvidence.crosswalk_projection)) {
+          errors.push("projected architecture workstream mappings differ from the canonical crosswalk");
+        }
+      }
       if (!crosswalk || typeof crosswalk !== "object" || Array.isArray(crosswalk)) {
         errors.push("architecture workstream crosswalk metadata must be an object");
       } else {
