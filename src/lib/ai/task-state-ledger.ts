@@ -13,6 +13,20 @@ function stableEventId(taskId: string, version: number): string {
   return `ai-task-event:${taskId}:${version}`;
 }
 
+function isValidActor(actor: unknown): actor is Actor {
+  if (!actor || typeof actor !== "object") return false;
+  const candidate = actor as Record<string, unknown>;
+  return (candidate.kind === "human" || candidate.kind === "system" || candidate.kind === "agent")
+    && typeof candidate.id === "string"
+    && candidate.id.trim().length > 0
+    && candidate.id.length <= 128;
+}
+
+function isValidTimestamp(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0
+    && Number.isFinite(Date.parse(value));
+}
+
 /**
  * Persists an immutable task envelope and its initial queued event.
  * This records workflow state only; it does not authorize or dispatch work.
@@ -22,7 +36,9 @@ export async function createAiTaskRun(
   input: { task: unknown; now: string; actor: Actor },
 ): Promise<TaskLedgerResult> {
   const parsed = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
-  if (!parsed.success) return { ok: false, reason: "invalid_task" };
+  if (!parsed.success || !isValidActor(input.actor) || !isValidTimestamp(input.now)) {
+    return { ok: false, reason: "invalid_task" };
+  }
   const task = parsed.data;
 
   const statements = [
@@ -68,9 +84,13 @@ export async function transitionAiTaskRun(
     allowDeadlineTimeout?: boolean;
   },
 ): Promise<TaskLedgerResult> {
-  if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0
-    || !input.reasonCode.trim() || input.reasonCode.length > 128
-    || !input.actor.id.trim() || input.actor.id.length > 128) {
+  if (typeof input.taskId !== "string" || !input.taskId.trim()
+    || !Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0
+    || !Number.isSafeInteger(input.expectedVersion + 1)
+    || typeof input.reasonCode !== "string" || !input.reasonCode.trim()
+    || input.reasonCode.length > 128
+    || !isValidActor(input.actor) || !isValidTimestamp(input.now)
+    || (input.allowDeadlineTimeout !== undefined && typeof input.allowDeadlineTimeout !== "boolean")) {
     return { ok: false, reason: "invalid_transition" };
   }
   const deadlineTimeout = input.allowDeadlineTimeout === true
