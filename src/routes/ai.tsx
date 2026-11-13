@@ -25,7 +25,7 @@ const FIELD_LABELS: Record<string, string> = {
   unitPriceMinor: "سعر الوحدة", totalMinor: "الإجمالي", currency: "العملة",
   currency_minor_digits: "دقة العملة", currencyMinorDigits: "دقة العملة",
   stock: "المخزون", quantity: "الكمية", status: "الحالة", created_at: "تاريخ الإضافة",
-  createdAt: "تاريخ الإنشاء", merchantName: "التاجر", event_type: "نوع الحدث",
+  createdAt: "تاريخ الإنشاء", merchantName: "التاجر", event_type: "نوع الحدث", eventType: "نوع الحدث",
   "catalog.public.read": "استعراض الكتالوج",
   "orders.customer.read-own": "متابعة طلبات العميل",
   "orders.merchant.read-own": "متابعة طلبات المتجر",
@@ -34,7 +34,7 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 function formatTaskValue(key: string, value: unknown, record: Record<string, unknown>) {
-  if (key === "event_type" && typeof value === "string") {
+  if ((key === "event_type" || key === "eventType") && typeof value === "string") {
     return ({ created: "تم إنشاء الطلب", accepted: "تم قبول الطلب", fulfilled: "تم إتمام الطلب", cancelled: "تم إلغاء الطلب" } as Record<string, string>)[value] ?? "حدث طلب";
   }
   if (value === null || value === undefined || value === "") return "—";
@@ -76,7 +76,7 @@ function TaskResultView({ data }: { data: unknown }) {
       <p style={{ margin: 0, opacity: 0.72 }}>عدد السجلات: {records.length}</p>
       {records.map((record, index) => (
         <article key={String(record.id ?? index)} style={{ padding: 16, border: "1px solid currentColor", borderRadius: 12, display: "grid", gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? (record.event_type ? formatTaskValue("event_type", record.event_type, record) : "سجل رقم " + (index + 1)))}</h3>
+          <h3 style={{ margin: 0, fontSize: 17 }}>{String(record.title ?? record.productTitle ?? ((record.eventType ?? record.event_type) ? formatTaskValue("eventType", record.eventType ?? record.event_type, record) : "سجل رقم " + (index + 1)))}</h3>
           <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
             {Object.entries(record).filter(([key]) => key !== "title" && key !== "productTitle" && key !== "description").map(([key, value]) => (
               <div key={key} style={{ minWidth: 0 }}>
