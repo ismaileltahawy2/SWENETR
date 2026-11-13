@@ -6,6 +6,7 @@ export type AiUserCapability =
   | "orders.customer.read-own"
   | "orders.customer.timeline.read-own"
   | "orders.merchant.read-own"
+  | "orders.merchant.timeline.read-own"
   | "inventory.merchant.read-own"
   | "supplier.workspace.prepare";
 
@@ -29,6 +30,11 @@ const CAPABILITY_POLICY: Record<AiUserCapability, {
     mode: "read",
     resourceType: "customer_order",
   },
+  "orders.merchant.timeline.read-own": {
+    role: ["merchant"],
+    mode: "read",
+    resourceType: "merchant_order",
+  },
   "orders.merchant.read-own": {
     role: ["merchant"],
     mode: "read",
@@ -49,7 +55,7 @@ const CAPABILITY_POLICY: Record<AiUserCapability, {
 /**
  * Builds the complete task envelope from trusted server session data.
  * Browser input supplies a registered capability identifier and, only for a
- * customer timeline read, the target order ID. Principal, tenant, policy,
+ * customer or merchant timeline read, the target order ID. Principal, tenant, policy,
  * validity and all other resource scope remain server-derived.
  */
 export function createSessionBoundAiTask(input: {
@@ -64,14 +70,14 @@ export function createSessionBoundAiTask(input: {
   if (!policy.role.includes(input.actor.role) || !Number.isFinite(Date.parse(input.now))) {
     return null;
   }
-  if (input.capabilityId === "orders.customer.timeline.read-own" && !input.resourceId?.trim()) {
+  if ((input.capabilityId === "orders.customer.timeline.read-own" || input.capabilityId === "orders.merchant.timeline.read-own") && !input.resourceId?.trim()) {
     return null;
   }
   const createId = input.createId ?? (() => crypto.randomUUID());
   const resource = {
     type: policy.resourceType,
     id: input.capabilityId === "catalog.public.read" ? "catalog"
-      : input.capabilityId === "orders.customer.timeline.read-own" ? input.resourceId!.trim()
+      : (input.capabilityId === "orders.customer.timeline.read-own" || input.capabilityId === "orders.merchant.timeline.read-own") ? input.resourceId!.trim()
         : input.actor.id,
     tenantId: input.actor.id,
   };
