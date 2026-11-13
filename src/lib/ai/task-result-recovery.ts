@@ -57,6 +57,7 @@ export async function recoverPersistedAiTaskCompletion(
       capabilityId: string;
       principalId: string;
       tenantId: string;
+      resourceId?: string;
       mode: "read" | "prepare";
     };
     now: string;
@@ -93,6 +94,7 @@ export async function recoverPersistedAiTaskCompletion(
     || task.principal.kind !== "human"
     || task.principal.id !== input.request.principalId
     || task.tenantId !== input.request.tenantId
+    || (input.request.resourceId !== undefined && (task.resourceScope.length !== 1 || task.resourceScope[0].id !== input.request.resourceId))
     || task.mode !== input.request.mode
     || task.idempotencyKey !== input.request.idempotencyKey
     || task.capabilityIds.length !== 1
