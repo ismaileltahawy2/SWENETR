@@ -1,20 +1,9 @@
-import { evaluateHumanApproval, type ApprovalDecision } from "./approval-contract";
+import {
+  evaluateHumanApproval,
+  snapshotHumanApprovalEvidence,
+  type ApprovalDecision,
+} from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
-
-function snapshotApprovalEvidence(value: unknown): unknown {
-  if (value === null || typeof value !== "object") return null;
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return null;
-  const keys = Reflect.ownKeys(value);
-  if (keys.some((key) => typeof key !== "string")) return null;
-  const snapshot: Record<string, unknown> = Object.create(null);
-  for (const key of keys as string[]) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) return null;
-    snapshot[key] = descriptor.value;
-  }
-  return snapshot;
-}
 
 export type TaskBoundApprovalDecision =
   | { allowed: true; taskId: string; resourceType: string; resourceId: string; approvalId: string; approverId: string }
@@ -53,9 +42,15 @@ export function evaluateTaskBoundHumanApproval(input: {
   if (!Number.isFinite(now)) return { allowed: false, reason: "invalid_clock" };
   if (Date.parse(task.expiresAt) <= now) return { allowed: false, reason: "task_expired" };
 
-  const approval = input.approval as { approvalId?: unknown } | null;
-  if (!approval || typeof approval.approvalId !== "string" ||
-      approval.approvalId !== task.approvalRef) {
+  // Snapshot once, before reading even the approval reference. The shared
+  // helper rejects accessors, inherited state, symbols and hostile prototypes.
+  const approvalSnapshot = snapshotHumanApprovalEvidence(input.approval);
+  if (approvalSnapshot === null || typeof approvalSnapshot !== "object" ||
+      !("approvalId" in approvalSnapshot)) {
+    return { allowed: false, reason: "approval_reference_mismatch" };
+  }
+  const approvalId = (approvalSnapshot as { approvalId?: unknown }).approvalId;
+  if (typeof approvalId !== "string" || approvalId !== task.approvalRef) {
     return { allowed: false, reason: "approval_reference_mismatch" };
   }
 
