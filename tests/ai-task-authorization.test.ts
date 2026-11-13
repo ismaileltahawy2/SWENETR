@@ -40,6 +40,20 @@ describe("SWENETR AI task authorization preflight", () => {
     });
   });
 
+  test("allows the public merchant directory without requiring private account ownership binding", () => {
+    const publicDirectoryTask = {
+      ...task,
+      intent: "merchants.public.directory.read",
+      resourceScope: [{ type: "public_merchant_summary", id: "merchants", tenantId: "tenant-1" }],
+      capabilityIds: ["merchants.public.directory.read"],
+    };
+    expect(authorizeAiTask(publicDirectoryTask, {
+      ...context,
+      role: "customer",
+      resourceOwners: {},
+    })).toMatchObject({ allowed: true, effect: "read" });
+  });
+
   test("rejects accessor-backed task input without invoking getters", () => {
     let getterCalls = 0;
     const hostileTask = Object.defineProperty({ ...task }, "taskId", {
