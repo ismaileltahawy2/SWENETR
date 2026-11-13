@@ -23,6 +23,7 @@ import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggreg
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
+import { listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -166,88 +167,10 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 });
 
 export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const rows = await db.prepare(
-    `SELECT r.id AS route_id,
-            r.receiving_product_id,
-            origin.title AS original_product_title,
-            original_owner.full_name AS original_merchant_name,
-            r.attempt_no
-     FROM stockout_referral_routes r
-     JOIN stockout_route_legacy_hop_links l
-       ON l.route_id=r.id
-     JOIN stockout_route_hops h
-       ON h.id=l.hop_id
-      AND h.chain_id=l.chain_id
-      AND h.source_product_id=r.original_product_id
-      AND h.source_merchant_id=r.original_merchant_id
-      AND h.receiving_product_id=r.receiving_product_id
-      AND h.receiving_merchant_id=r.receiving_merchant_id
-      AND h.canonical_product_id=r.canonical_product_id
-      AND h.manufacturing_year=r.manufacturing_year
-      AND h.sequence_no BETWEEN 1 AND 3
-      AND (SELECT COUNT(*) FROM stockout_route_hops prefix
-           WHERE prefix.chain_id=h.chain_id
-             AND prefix.sequence_no<=h.sequence_no)=h.sequence_no
-      AND (SELECT MIN(sequence_no) FROM stockout_route_hops prefix
-           WHERE prefix.chain_id=h.chain_id
-             AND prefix.sequence_no<=h.sequence_no)=1
-      AND NOT EXISTS (
-        SELECT 1
-        FROM stockout_route_hops prefix
-        LEFT JOIN stockout_route_hops parent
-          ON parent.id=prefix.parent_hop_id
-         AND parent.chain_id=prefix.chain_id
-        WHERE prefix.chain_id=h.chain_id
-          AND prefix.sequence_no<=h.sequence_no
-          AND (
-            (prefix.sequence_no=1 AND prefix.parent_hop_id IS NOT NULL)
-            OR (prefix.sequence_no>1 AND
-                (parent.id IS NULL OR parent.sequence_no<>prefix.sequence_no-1))
-          )
-      )
-     JOIN stockout_route_chains ch
-       ON ch.id=l.chain_id
-      AND ch.canonical_product_id=r.canonical_product_id
-      AND ch.manufacturing_year=r.manufacturing_year
-     JOIN products receiving
-       ON receiving.id=r.receiving_product_id
-      AND receiving.owner_id=r.receiving_merchant_id
-      AND receiving.canonical_product_id=r.canonical_product_id
-      AND receiving.status='active'
-      AND receiving.deleted_at IS NULL
-      AND receiving.stock>0
-     JOIN products origin
-       ON origin.id=r.original_product_id
-      AND origin.owner_id=r.original_merchant_id
-      AND origin.canonical_product_id=r.canonical_product_id
-     JOIN users original_owner
-       ON original_owner.id=r.original_merchant_id
-      AND original_owner.role='merchant'
-     JOIN canonical_product_identities c
-       ON c.id=r.canonical_product_id
-      AND c.verification_status='verified'
-     WHERE r.route_status IN ('restock_notified','listing_hidden')
-       AND (
-         r.route_status='listing_hidden'
-         OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
-         OR EXISTS (
-           SELECT 1 FROM stockout_referral_routes terminal
-           WHERE terminal.original_product_id=r.original_product_id
-             AND terminal.route_status='listing_hidden'
-         )
-       )
-     ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
-     LIMIT 300`,
-  ).all<{
-    route_id: string;
-    receiving_product_id: string;
-    original_product_title: string;
-    original_merchant_name: string;
-    attempt_no: number;
-  }>();
-  return { routes: rows.results ?? [] };
+  return queryPublicStockoutRouteOptions(requireDb());
 });
+
+
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
