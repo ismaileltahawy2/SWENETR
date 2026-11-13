@@ -612,7 +612,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
               : "merchant_inventory";
         return {
           ok: true as const,
-          taskId: data.taskId,
+          taskId: storedTask.taskId,
           resource: replayResource,
           data: replay.result.output,
           replayed: true as const,
