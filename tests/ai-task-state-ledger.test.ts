@@ -65,6 +65,29 @@ describe("durable AI task state ledger", () => {
     }
   });
 
+  test("rejects accessor-backed task envelopes without invoking getters or writing rows", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      let getterCalls = 0;
+      const hostileTask = Object.defineProperty({ ...task }, "taskId", {
+        enumerable: true,
+        get() {
+          getterCalls += 1;
+          return task.taskId;
+        },
+      });
+      expect(await createAiTaskRun(db, { task: hostileTask, now, actor })).toEqual({
+        ok: false,
+        reason: "invalid_task",
+      });
+      expect(getterCalls).toBe(0);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("advances state with optimistic version and appends a matching event", async () => {
     const { sqlite, db } = createDatabase();
     try {
