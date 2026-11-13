@@ -309,6 +309,26 @@ describe("validateMoneyAmountContext", () => {
   });
 
 
+  test("requires an own discriminant without reading a polluted prototype", () => {
+    const previous = Object.getOwnPropertyDescriptor(Object.prototype, "state");
+    let getterCalled = false;
+    try {
+      Object.defineProperty(Object.prototype, "state", {
+        configurable: true,
+        get() {
+          getterCalled = true;
+          throw new Error("inherited state getter must not execute");
+        },
+      });
+
+      expect(() => validateMoneyAmountContext({})).toThrow(/own state field/);
+      expect(getterCalled).toBe(false);
+    } finally {
+      if (previous) Object.defineProperty(Object.prototype, "state", previous);
+      else delete (Object.prototype as { state?: unknown }).state;
+    }
+  });
+
   test("does not execute an accessor used as the provenance discriminant", () => {
     let getterCalled = false;
     const context = Object.defineProperty({}, "state", {
