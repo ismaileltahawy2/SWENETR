@@ -1267,3 +1267,8 @@ Extended the primary-session rule from merchant product mutations to account lif
 ### Owner policy atomicity and privileged-session consistency — 2026-11-13
 
 Extended first-primary session consistency to authenticated account reads, merchant dashboard reads, canonical identity review, owner Budget Surplus/policy operations, stockout candidate/referral reads, and notification reads/updates. Found and fixed a separate owner-policy atomicity gap: the policy batch inserted its append-only audit row before a conditional settings UPDATE, but had no sentinel if that UPDATE silently affected zero rows. The new final batch statement requires the exact settings version, actor, timestamp, and matching audit event; otherwise it deliberately violates the audit row's NOT NULL reason constraint, rolling back the whole batch. Added a SQLite transaction test that suppresses the settings UPDATE and proves both state and audit row roll back, plus an endpoint source-contract test. No commission policy, money movement, or project-share setting was changed.
+
+
+### Primary-session regression coverage — 2026-11-13
+
+Added source-contract regression tests covering owner Budget Surplus access, owner policy changes, canonical identity review, account self-read, merchant dashboard, stockout candidate/referral reads, and notification list/read mutations. These tests assert authorization and protected data access use the same first-primary session. Added a transactional SQLite regression proving a silently suppressed owner-policy UPDATE cannot leave an orphan append-only audit event: the sentinel aborts and rolls back both writes. This closes a concrete state/audit divergence path without changing the policy's meaning or enabling any financial action.
