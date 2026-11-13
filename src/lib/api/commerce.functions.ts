@@ -22,6 +22,7 @@ import { isWithinAssociationTahawyPool } from "../commerce/association-tahawy-co
 import { isExactTahawyAggregationClaimReadback } from "../commerce/tahawy-aggregation-claim-readback";
 import { listPublicCatalogOffers } from "../commerce/catalog-queries";
 import { listPublicMerchantSummaries } from "../commerce/public-merchant-queries";
+import { getPublicPlatformStats } from "../commerce/public-stats-queries";
 import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-queries";
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
@@ -1536,9 +1537,7 @@ export const submitPublicMessage = createServerFn({ method: "POST" }).validator(
 
 /** Public, aggregate-only counters. Never exposes user or order-level data. */
 export const getPublicStats = createServerFn({ method: "GET" }).handler(async () => {
-  const db = requireDb();
-  const row = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL) AS products, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM orders WHERE status='fulfilled') AS completed").first<{registrations:number;products:number;orders:number;completed:number}>();
-  return { registrations: row?.registrations ?? 0, products: row?.products ?? 0, orders: row?.orders ?? 0, completed: row?.completed ?? 0 };
+  return getPublicPlatformStats(requireDb());
 });
 
 
