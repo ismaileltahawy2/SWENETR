@@ -6,6 +6,7 @@ import { createAiTaskRun, transitionAiTaskRun } from "../src/lib/ai/task-state-l
 import { consumeApprovalAndAdvanceAiTask } from "../src/lib/ai/approval-task-transition";
 import { recordTaskHumanApproval } from "../src/lib/ai/approval-evidence-ledger";
 import { deriveAiActionManifestDigest } from "../src/lib/ai/action-manifest-contract";
+import { persistAiActionManifest } from "../src/lib/ai/action-manifest-ledger";
 
 
 const task = {
@@ -114,6 +115,31 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
 }
 
 describe("atomic approval consumption and task lifecycle binding", () => {
+  test("manifest persistence fails closed without a registered execute capability", async () => {
+    const { sqlite, db } = createDatabase();
+    try {
+      await createAiTaskRun(db, { task, now, actor });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "queued", to: "policy_checked",
+        expectedVersion: 0, actor, reasonCode: "policy_checked", now,
+      });
+      await transitionAiTaskRun(db, {
+        taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
+        expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
+      });
+      await expect(persistAiActionManifest(db, {
+        taskId: task.taskId, capabilityId: task.capabilityIds[0],
+        actionType: "merchant.policy.update", payload: { policy: "new-value" },
+        now: "2026-11-13T10:02:00.000Z",
+        createId: () => manifestProposal.manifestId,
+      })).resolves.toEqual({ persisted: false, reason: "capability_not_executable" });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_action_manifests").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("a proposal cannot be approved while no execute capability is registered", async () => {
     const { sqlite, db } = createDatabase();
     try {
