@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
-import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
