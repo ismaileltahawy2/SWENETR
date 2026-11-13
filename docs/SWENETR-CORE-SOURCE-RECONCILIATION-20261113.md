@@ -256,12 +256,13 @@ Supplier bounded-context review is captured in `docs/SWENETR-SUPPLIER-BOUNDED-CO
 
 ## 7. Currency-precision read-model correction — 2026-11-13
 
-A bounded merchant stockout-candidate display slice now carries `products.currency_minor_digits` from the server query into the UI and formats the integer minor-unit amount using that recorded precision. The shared helper rejects unknown/invalid precision rather than silently assuming two decimal places; the candidate UI labels such legacy values as precision-unknown instead of displaying a potentially incorrect amount.
+A bounded merchant stockout-candidate display slice and customer order-history display now carry `products.currency_minor_digits` from the server query into the UI and formats the integer minor-unit amount using that recorded precision. The shared helper rejects unknown/invalid precision rather than silently assuming two decimal places; the candidate UI labels such legacy values as precision-unknown instead of displaying a potentially incorrect amount.
 
 Files:
 - `src/lib/commerce/format-minor-currency.ts`
 - `src/lib/api/commerce.functions.ts` — candidate projection includes `currency_minor_digits`
 - `src/routes/dashboard.tsx` — candidate offer display uses the precision-aware formatter
+- `src/routes/orders.tsx` — customer order history uses the same helper and does not default unknown historical precision to two digits
 - `tests/format-minor-currency.test.ts`
 
 **Classification:** SOURCE-CHANGED; test source added. Test execution is pending exact-head CI. No local Bun execution is claimed.
