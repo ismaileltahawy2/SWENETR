@@ -347,6 +347,6 @@ The read-only PDSE analyzer now treats an architecture-scoped change as a cross-
 - **UI:** an explicit surface-mapping review when the architecture change has no evidence-backed screen mapping.
 - **UX:** an explicit journey-mapping review when the architecture change has no evidence-backed journey mapping.
 
-These tasks are grouped into the existing dependency-ordered review batches and are surfaced separately from implementation work packages by the human-review readiness projection. The plan-artifact verifier checks that every review task is assigned exactly once, remains in its declared workstream, and retains the required evidence for ownership/design-system reviews.
+These tasks are grouped into the existing dependency-ordered review batches and are surfaced separately from implementation work packages by the human-review readiness projection. The plan-artifact verifier checks that every review task is assigned exactly once, remains in its declared workstream, and retains source references; ownership tasks also require a layer-specific decision focus, while design-system tasks require the default review checks.
 
 This propagation does not infer a screen, journey, financial rule or workstream owner. It does not implement UI changes, mutate design tokens, dispatch work, authorize writes, enable settlement, or authorize release. The exact-head CircleCI result for the current implementation is pending; the tests are authored but are not reported as passed until CI completes.
