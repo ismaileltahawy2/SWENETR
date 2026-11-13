@@ -14,6 +14,7 @@ describe("server-generated AI task envelopes", () => {
       actor: { id: "merchant-1", role: "merchant" },
       capabilityId: "orders.merchant.read-own",
       now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-12345678",
       createId: ids(),
     });
     expect(generated).not.toBeNull();
@@ -24,6 +25,7 @@ describe("server-generated AI task envelopes", () => {
       mode: "read",
       resourceScope: [{ type: "merchant_order", id: "merchant-1", tenantId: "merchant-1" }],
       capabilityIds: ["orders.merchant.read-own"],
+      idempotencyKey: "request-12345678",
       policyVersion: "commerce-ai-v1",
       createdAt: "2026-11-13T12:00:00.000Z",
       expiresAt: "2026-11-13T12:05:00.000Z",
@@ -35,6 +37,7 @@ describe("server-generated AI task envelopes", () => {
       actor: { id: "customer-1", role: "customer" },
       capabilityId: "catalog.public.read",
       now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-12345678",
       createId: ids(),
     });
     expect(generated?.resource).toEqual({
@@ -48,6 +51,7 @@ describe("server-generated AI task envelopes", () => {
       actor: { id: "customer-1", role: "customer" },
       capabilityId: "orders.merchant.read-own",
       now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-12345678",
       createId: ids(),
     })).toBeNull();
     expect(createSessionBoundAiTask({
@@ -63,6 +67,7 @@ describe("server-generated AI task envelopes", () => {
       actor: { id: "supplier-1", role: "supplier" },
       capabilityId: "supplier.workspace.prepare",
       now: "2026-11-13T12:00:00.000Z",
+      idempotencyKey: "request-12345678",
       createId: ids(),
     });
     expect(generated?.task).toMatchObject({
