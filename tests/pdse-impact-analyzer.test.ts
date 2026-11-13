@@ -954,6 +954,58 @@ describe("PDSE read-only impact analyzer", () => {
     expect(verifyPdsePlanArtifact(plan)).toEqual([]);
   });
 
+  test("projects P0-A financial lineage from source APIs through UI and test consumers", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R2",
+    });
+    expect(plan.p0a_financial_lineage.map_id).toBe("SWENETR-PDSE-P0A-FINANCIAL-LINEAGE-MAP");
+    expect(plan.p0a_financial_lineage.affected_flow_ids).toEqual([
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-TAHAWY-AGGREGATION-CONTEXT",
+    ]);
+    const merchantKpi = plan.p0a_financial_lineage.flows.find(
+      (flow) => flow.flow_id === "P0A-MERCHANT-SALES-KPI",
+    );
+    expect(merchantKpi.nodes.map((node) => node.node_id)).toEqual([
+      "merchant-kpi-api",
+      "merchant-kpi-ui",
+      "merchant-kpi-test",
+      "merchant-kpi-tuple-gap",
+    ]);
+    expect(merchantKpi.limitations.some((item) => item.includes("without grouping by currency"))).toBe(true);
+    expect(plan.p0a_financial_lineage.implementation_authorized).toBe(false);
+    expect(plan.p0a_financial_lineage.writes_authorized).toBe(false);
+    expect(plan.p0a_financial_lineage.migrations_authorized).toBe(false);
+    expect(verifyPdsePlanArtifact(plan)).toEqual([]);
+  });
+
+  test("rejects P0-A lineage projection drift and stale canonical map hashes", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R2",
+    });
+    plan.p0a_financial_lineage.flows[0].title = "unverified replacement";
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "P0-A financial lineage projection differs from canonical flows or impacted domains",
+    );
+
+    const staleHashPlan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R2",
+    });
+    staleHashPlan.evidence_hashes.p0a_financial_lineage_map_sha256 =
+      "0".repeat(64);
+    expect(verifyPdsePlanArtifact(staleHashPlan)).toContain(
+      "P0-A financial lineage map hash does not match the canonical repository source",
+    );
+  });
+
   test("rejects a source-map digest that differs from the canonical repository file", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
