@@ -468,3 +468,12 @@ The query contract is deliberately narrow: merchant display name and count of ac
 Added `tests/public-merchant-queries.test.ts` with SQLite-backed coverage for active versus paused/deleted listings, non-merchant exclusion, and empty results. This is a bounded modular-monolith extraction with no schema, route, authorization, order, inventory, financial, AI-execution, or external-provider behavior change.
 
 **Evidence status:** source files and server-function delegation are committed. Test execution is pending CircleCI on the exact current PR head; no local Bun execution is claimed.
+
+
+### Public platform statistics — second read-model extraction
+
+The `getPublicStats` server handler now delegates to `src/lib/commerce/public-stats-queries.ts`. The module returns only four aggregate counters: registrations, active non-deleted products, all orders, and fulfilled orders. It does not return row-level data or add a new public field.
+
+Added `tests/public-stats-queries.test.ts` with SQLite-backed coverage for active/deleted product filtering, fulfilled-order counting, and null-row defaults. The existing aggregate definitions and public server-function signature are preserved.
+
+**Evidence status:** source and tests are committed. Execution is pending CI on the exact PR head; no local test run is claimed.
