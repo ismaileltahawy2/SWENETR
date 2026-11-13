@@ -11,6 +11,13 @@ export type AiTaskReplayDecision =
  * This helper never creates, dispatches, or reruns a task.
  */
 export function evaluateAiTaskResultReplay(input: {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { replayed: false, reason: "invalid_task" };
+  }
+  const requestInput = safeInput as typeof input;
+  if (typeof requestInput.state !== "string" || typeof requestInput.principalId !== "string" || typeof requestInput.tenantId !== "string") return { replayed: false, reason: "invalid_task" };
+
   requestedTask: unknown;
   storedTask: unknown;
   storedResult: unknown;
@@ -18,8 +25,8 @@ export function evaluateAiTaskResultReplay(input: {
   principalId: string;
   tenantId: string;
 }): AiTaskReplayDecision {
-  const requested = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.requestedTask));
-  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.storedTask));
+  const requested = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(requestInput.requestedTask));
+  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(requestInput.storedTask));
   if (!requested.success || !stored.success) {
     return { replayed: false, reason: "invalid_task" };
   }
@@ -28,21 +35,21 @@ export function evaluateAiTaskResultReplay(input: {
   const storedTask = stored.data;
   if (requestedTask.principal.kind !== "human"
     || storedTask.principal.kind !== "human"
-    || requestedTask.principal.id !== input.principalId
-    || storedTask.principal.id !== input.principalId
-    || requestedTask.tenantId !== input.tenantId
-    || storedTask.tenantId !== input.tenantId) {
+    || requestedTask.principal.id !== requestInput.principalId
+    || storedTask.principal.id !== requestInput.principalId
+    || requestedTask.tenantId !== requestInput.tenantId
+    || storedTask.tenantId !== requestInput.tenantId) {
     return { replayed: false, reason: "task_scope_mismatch" };
   }
 
   if (JSON.stringify(requestedTask) !== JSON.stringify(storedTask)) {
     return { replayed: false, reason: "task_mismatch" };
   }
-  if (input.state !== "succeeded") {
+  if (requestInput.state !== "succeeded") {
     return { replayed: false, reason: "task_in_progress" };
   }
 
-  const result = validateAiTaskResult(storedTask, input.storedResult);
+  const result = validateAiTaskResult(storedTask, requestInput.storedResult);
   if (!result.accepted || result.result.output === undefined) {
     return { replayed: false, reason: "result_not_replayable" };
   }
@@ -60,6 +67,13 @@ export type AiTaskIdempotencyReplayDecision =
  * the exact requested resource ID so a key cannot replay another order.
  */
 export function evaluateAiTaskIdempotencyReplay(input: {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { replayed: false, reason: "invalid_request" };
+  }
+  const requestInput = safeInput as typeof input;
+  if (!requestInput.request || typeof requestInput.request !== "object" || Array.isArray(requestInput.request) || typeof requestInput.request.idempotencyKey !== "string" || typeof requestInput.request.capabilityId !== "string" || typeof requestInput.request.principalId !== "string" || typeof requestInput.request.tenantId !== "string" || (requestInput.request.resourceId !== undefined && typeof requestInput.request.resourceId !== "string") || typeof requestInput.state !== "string") return { replayed: false, reason: "invalid_request" };
+
   request: {
     idempotencyKey: string;
     capabilityId: string;
@@ -71,36 +85,36 @@ export function evaluateAiTaskIdempotencyReplay(input: {
   storedResult: unknown;
   state: string;
 }): AiTaskIdempotencyReplayDecision {
-  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.storedTask));
-  if (!stored.success || !input.request.idempotencyKey.trim()
-    || !input.request.capabilityId.trim()) {
+  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(requestInput.storedTask));
+  if (!stored.success || !requestInput.request.idempotencyKey.trim()
+    || !requestInput.request.capabilityId.trim()) {
     return { replayed: false, reason: "invalid_request" };
   }
   const task = stored.data;
-  if (task.idempotencyKey !== input.request.idempotencyKey
+  if (task.idempotencyKey !== requestInput.request.idempotencyKey
     || task.principal.kind !== "human"
-    || task.principal.id !== input.request.principalId
-    || task.tenantId !== input.request.tenantId) {
+    || task.principal.id !== requestInput.request.principalId
+    || task.tenantId !== requestInput.request.tenantId) {
     return { replayed: false, reason: "idempotency_scope_mismatch" };
   }
-  const requiresResourceId = input.request.capabilityId === "orders.customer.timeline.read-own"
-    || input.request.capabilityId === "orders.merchant.timeline.read-own";
+  const requiresResourceId = requestInput.request.capabilityId === "orders.customer.timeline.read-own"
+    || requestInput.request.capabilityId === "orders.merchant.timeline.read-own";
   if (task.resourceScope.length !== 1
-    || (requiresResourceId && !input.request.resourceId?.trim())
-    || (!requiresResourceId && input.request.resourceId !== undefined)
-    || (input.request.resourceId !== undefined && task.resourceScope[0].id !== input.request.resourceId)
+    || (requiresResourceId && !requestInput.request.resourceId?.trim())
+    || (!requiresResourceId && requestInput.request.resourceId !== undefined)
+    || (requestInput.request.resourceId !== undefined && task.resourceScope[0].id !== requestInput.request.resourceId)
     || task.mode !== "read" || task.capabilityIds.length !== 1
-    || task.capabilityIds[0] !== input.request.capabilityId
-    || task.intent !== input.request.capabilityId) {
+    || task.capabilityIds[0] !== requestInput.request.capabilityId
+    || task.intent !== requestInput.request.capabilityId) {
     return { replayed: false, reason: "capability_mismatch" };
   }
   const replay = evaluateAiTaskResultReplay({
     requestedTask: task,
     storedTask: task,
-    storedResult: input.storedResult,
-    state: input.state,
-    principalId: input.request.principalId,
-    tenantId: input.request.tenantId,
+    storedResult: requestInput.storedResult,
+    state: requestInput.state,
+    principalId: requestInput.request.principalId,
+    tenantId: requestInput.request.tenantId,
   });
   if (!replay.replayed) {
     return { replayed: false, reason: "result_not_replayable" };
@@ -115,6 +129,13 @@ export type AiTaskPrepareReplayDecision =
 
 /** Replay a completed metadata-only prepare task without rerunning preparation. */
 export function evaluateAiTaskPrepareReplay(input: {
+  const safeInput = snapshotPlainData(input);
+  if (!safeInput || typeof safeInput !== "object" || Array.isArray(safeInput)) {
+    return { replayed: false, reason: "invalid_request" };
+  }
+  const requestInput = safeInput as typeof input;
+  if (!requestInput.request || typeof requestInput.request !== "object" || Array.isArray(requestInput.request) || typeof requestInput.request.idempotencyKey !== "string" || typeof requestInput.request.capabilityId !== "string" || typeof requestInput.request.principalId !== "string" || typeof requestInput.request.tenantId !== "string" || typeof requestInput.state !== "string") return { replayed: false, reason: "invalid_request" };
+
   request: {
     idempotencyKey: string;
     capabilityId: string;
@@ -125,27 +146,27 @@ export function evaluateAiTaskPrepareReplay(input: {
   storedResult: unknown;
   state: string;
 }): AiTaskPrepareReplayDecision {
-  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.storedTask));
-  if (!stored.success || !input.request.idempotencyKey.trim()
-    || !input.request.capabilityId.trim()) {
+  const stored = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(requestInput.storedTask));
+  if (!stored.success || !requestInput.request.idempotencyKey.trim()
+    || !requestInput.request.capabilityId.trim()) {
     return { replayed: false, reason: "invalid_request" };
   }
   const task = stored.data;
-  if (task.idempotencyKey !== input.request.idempotencyKey
+  if (task.idempotencyKey !== requestInput.request.idempotencyKey
     || task.principal.kind !== "human"
-    || task.principal.id !== input.request.principalId
-    || task.tenantId !== input.request.tenantId) {
+    || task.principal.id !== requestInput.request.principalId
+    || task.tenantId !== requestInput.request.tenantId) {
     return { replayed: false, reason: "idempotency_scope_mismatch" };
   }
   if (task.mode !== "prepare" || task.capabilityIds.length !== 1
-    || task.capabilityIds[0] !== input.request.capabilityId
-    || task.intent !== input.request.capabilityId) {
+    || task.capabilityIds[0] !== requestInput.request.capabilityId
+    || task.intent !== requestInput.request.capabilityId) {
     return { replayed: false, reason: "capability_mismatch" };
   }
-  if (input.state !== "succeeded") {
+  if (requestInput.state !== "succeeded") {
     return { replayed: false, reason: "result_not_replayable" };
   }
-  const result = validateAiTaskResult(task, input.storedResult);
+  const result = validateAiTaskResult(task, requestInput.storedResult);
   if (!result.accepted || result.result.output !== undefined
     || result.result.status !== "needs_input"
     || result.result.sideEffectsPerformed !== false) {
