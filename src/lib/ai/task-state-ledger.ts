@@ -23,7 +23,8 @@ function isValidActor(actor: unknown): actor is Actor {
 }
 
 function isValidTimestamp(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0
+  return typeof value === "string"
+    && /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value)
     && Number.isFinite(Date.parse(value));
 }
 
@@ -36,7 +37,8 @@ export async function createAiTaskRun(
   input: { task: unknown; now: string; actor: Actor },
 ): Promise<TaskLedgerResult> {
   const parsed = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
-  if (!parsed.success || !isValidActor(input.actor) || !isValidTimestamp(input.now)) {
+  const actor = snapshotPlainData(input.actor);
+  if (!parsed.success || !isValidActor(actor) || !isValidTimestamp(input.now)) {
     return { ok: false, reason: "invalid_task" };
   }
   const task = parsed.data;
@@ -56,7 +58,7 @@ export async function createAiTaskRun(
       `INSERT INTO ai_task_state_events
         (id,task_id,version,from_state,to_state,actor_kind,actor_id,reason_code,occurred_at)
        VALUES (?,?,0,NULL,'queued',?,?, 'task_created',?)`,
-    ).bind(stableEventId(task.taskId, 0), task.taskId, input.actor.kind, input.actor.id, input.now),
+    ).bind(stableEventId(task.taskId, 0), task.taskId, actor.kind, actor.id, input.now),
   ];
   try {
     const results = await db.batch(statements);
@@ -89,7 +91,7 @@ export async function transitionAiTaskRun(
     || !Number.isSafeInteger(input.expectedVersion + 1)
     || typeof input.reasonCode !== "string" || !input.reasonCode.trim()
     || input.reasonCode.length > 128
-    || !isValidActor(input.actor) || !isValidTimestamp(input.now)
+    || !isValidActor(snapshotPlainData(input.actor)) || !isValidTimestamp(input.now)
     || (input.allowDeadlineTimeout !== undefined && typeof input.allowDeadlineTimeout !== "boolean")) {
     return { ok: false, reason: "invalid_transition" };
   }
@@ -100,6 +102,7 @@ export async function transitionAiTaskRun(
     return { ok: false, reason: "invalid_transition" };
   }
 
+  const actor = snapshotPlainData(input.actor) as Actor;
   const nextVersion = input.expectedVersion + 1;
   try {
     const results = await db.batch([
@@ -117,7 +120,7 @@ export async function transitionAiTaskRun(
          ON CONFLICT(task_id,version) DO NOTHING`,
       ).bind(
         stableEventId(input.taskId, nextVersion), nextVersion,
-        input.from, input.to, input.actor.kind, input.actor.id,
+        input.from, input.to, actor.kind, actor.id,
         input.reasonCode, input.now, input.taskId, input.to, nextVersion,
       ),
     ]);
