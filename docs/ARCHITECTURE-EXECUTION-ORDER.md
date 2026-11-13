@@ -982,3 +982,18 @@ The next deliverable must be CORE-02, not another PDSE enhancement.
 - The model preserves the 2.5% gross-sale commission and 50/20/20/10 split, separates registration and transaction referral, and keeps project share, Association, TAHAWY, Budget Surplus, reserves, ledgers, FX reporting and future settlement distinct.
 - Source gaps are recorded without assigning unresolved workstream ownership or authorizing any financial change.
 - Next active deliverable: **CORE-06 AI operating architecture** — orchestrator, specialist roles, delegated authority, autonomy tiers, approval, audit and emergency stop. Then CORE-07 integration gateway and CORE-08 internal command/query/event contracts.
+
+
+## CORE-06 — AI operating architecture — 2026-11-13
+
+**Status: DRAFTED; target design only.** Added:
+- `docs/SWENETR-AI-OPERATING-ARCHITECTURE-20261113.md`
+- `schemas/swenetr-ai-operating-architecture-v1.json`
+
+The model defines the orchestrator boundary, specialist registry, typed task envelope, autonomy tiers A0–A4, independent approval, capability revocation, tenant/resource isolation, untrusted tool-output handling, audit, retries, timeout semantics, circuit breakers and emergency stop. It explicitly prohibits agent-controlled financial writes, payout, reserve release, permission self-escalation and owner impersonation.
+
+**Evidence boundary:** this is not evidence of an existing production multi-agent runtime. The repository master plan describes the full-stack TanStack Start / Cloudflare Worker / D1 application, but no agent runtime is asserted by this design. A dedicated source inventory of model clients, queues, worker entrypoints, connector adapters and audit mechanisms remains a prerequisite to implementation.
+
+**Acceptance gates:** source inventory; identity/principal contract alignment; task/capability contract; read-only orchestrator prototype; tenant-isolation/default-deny/approval-separation tests; prompt-injection and untrusted-output tests; audit/replay/idempotency/timeout/emergency-stop tests. A2 remains disabled until a bounded action and owner approval are explicit. A3/A4 remain disabled/prohibited.
+
+**Next priority: CORE-07 — integration capability gateway**, including typed connector capabilities, provider/jurisdiction gates, credential isolation, manual fallback and per-tenant consent. CORE-08 internal command/query/event contracts follows, then synchronized role journeys and UI surfaces. CORE-06 does not authorize runtime changes, migrations, financial actions, paid providers, deployment or publication.
