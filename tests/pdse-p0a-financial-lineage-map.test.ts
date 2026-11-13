@@ -90,6 +90,19 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
     ]);
   });
 
+  test("requires every schema migration node to link partial test-source evidence", () => {
+    const tampered = structuredClone(map);
+    const checkout = tampered.flows.find((flow) =>
+      flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT"
+    );
+    checkout.edges = checkout.edges.filter((edge) =>
+      !(edge.from === "checkout-precision-migration" && edge.to === "checkout-migration-test")
+    );
+    expect(verifyPdseP0AFinancialLineageMap(tampered, sourceMap)).toContain(
+      "flow P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT schema migration checkout-precision-migration must link to partial test-source evidence",
+    );
+  });
+
   test("rejects unsupported node kinds rather than silently classifying migration evidence", () => {
     const tampered = structuredClone(map);
     tampered.flows.find((flow) => flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT")
