@@ -12,6 +12,7 @@ const base = {
   tenantId: "tenant-1",
   resourceTenantId: "tenant-1",
   resourceOwnerId: "user-1",
+  resourceType: "merchant_order",
 };
 
 describe("SWENETR agent capability registry", () => {
@@ -42,7 +43,6 @@ describe("SWENETR agent capability registry", () => {
   test("allows an authenticated merchant to read its own order projection", () => {
     const result = authorizeAgentCapability({
       ...base,
-      resourceType: "merchant_order",
       resourceType: "merchant_order",
       capabilityId: AGENT_CAPABILITIES.merchantOrdersReadOwn.id,
     });
@@ -127,8 +127,8 @@ describe("SWENETR agent capability registry", () => {
     ]) {
       expect(authorizeAgentCapability({
         ...base,
-        resourceType: "merchant_order",
-      capabilityId,
+          resourceType: "merchant_order",
+        capabilityId,
       })).toEqual({ allowed: false, reason: "critical_capability_denied" });
     }
   });
