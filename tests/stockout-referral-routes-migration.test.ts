@@ -2856,3 +2856,44 @@ test("order replay accepts exactly one creation audit event and rejects duplicat
     db.close();
   }
 });
+
+
+test("database rejects a route hop until its source merchant has three real fulfilled sales of the exact canonical product", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-sales-threshold','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-sales-threshold-key')
+    `).run();
+
+    db.query("UPDATE orders SET status='pending' WHERE id='fulfilled-order-3'").run();
+
+    const insertHop = () => db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key,source_restock_epoch)
+      VALUES ('hop-sales-threshold','chain-sales-threshold',1,NULL,
+        'origin-product','merchant-a','receiver-product','merchant-b',
+        'canonical-1','2025','merchant-a','manual','hop-sales-threshold-key',0)
+    `).run();
+
+    expect(insertHop).toThrow(
+      /stockout route hop requires three real fulfilled sales of the exact canonical product/,
+    );
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_hops WHERE chain_id='chain-sales-threshold'",
+    ).get()).toEqual({ count: 0 });
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='fulfilled-order-3'").run();
+    expect(insertHop).not.toThrow();
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_hops WHERE chain_id='chain-sales-threshold'",
+    ).get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
