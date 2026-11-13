@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  projectAiCustomerOrder,
   projectAiMerchantInventory,
   projectAiMerchantOrder,
 } from "../src/lib/ai/commerce-read-projections";
@@ -73,4 +74,37 @@ describe("AI merchant read projections", () => {
     expect(projection).not.toHaveProperty("identity_verification_status");
     expect(projection).not.toHaveProperty("fulfilled_sales");
   });
+  test("allow-lists customer-owned order facts without exposing raw database fields", () => {
+    const projection = projectAiCustomerOrder({
+      id: "order-customer-1",
+      product_id: "product-1",
+      product_title: "Phone model X",
+      merchant_name: "Merchant One",
+      quantity: 1,
+      unit_price_minor: 125000,
+      total_minor: 125000,
+      currency: "EGP",
+      currency_minor_digits: 2,
+      status: "accepted",
+      created_at: "2026-11-13T10:00:00.000Z",
+      unexpected_internal_field: "must not escape",
+    } as never);
+
+    expect(projection).toEqual({
+      id: "order-customer-1",
+      productId: "product-1",
+      productTitle: "Phone model X",
+      merchantName: "Merchant One",
+      quantity: 1,
+      unitPriceMinor: 125000,
+      totalMinor: 125000,
+      currency: "EGP",
+      currencyMinorDigits: 2,
+      status: "accepted",
+      createdAt: "2026-11-13T10:00:00.000Z",
+    });
+    expect(projection).not.toHaveProperty("unexpected_internal_field");
+    expect(projection).not.toHaveProperty("customer_user_id");
+  });
+
 });
