@@ -2429,3 +2429,55 @@ export const getAiTaskAudit = createServerFn({ method: "GET" })
       } : null,
     };
   });
+
+
+/** Admin-only index of recent AI tasks across all persisted lifecycle states. */
+export const listRecentAiTasks = createServerFn({ method: "GET" }).handler(async () => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const, tasks: [] };
+  }
+
+  const rows = await db.prepare(
+    `SELECT r.task_id,r.tenant_id,r.principal_kind,r.principal_id,r.mode,
+            r.envelope_json,r.state,r.version,r.created_at,r.updated_at,
+            a.approval_id,a.status AS approval_status,
+            p.plan_id,res.status AS result_status
+     FROM ai_task_runs r
+     LEFT JOIN ai_human_approval_records a ON a.task_id=r.task_id
+     LEFT JOIN ai_task_execution_plans p ON p.task_id=r.task_id
+     LEFT JOIN ai_task_results res ON res.task_id=r.task_id
+     ORDER BY r.created_at DESC LIMIT 100`,
+  ).all<{
+    task_id: string; tenant_id: string; principal_kind: string; principal_id: string;
+    mode: string; envelope_json: string; state: string; version: number;
+    created_at: string; updated_at: string; approval_id: string | null;
+    approval_status: string | null; plan_id: string | null; result_status: string | null;
+  }>();
+
+  const tasks = (rows.results ?? []).flatMap((row) => {
+    try {
+      const envelope = aiTaskEnvelopeSchema.parse(JSON.parse(row.envelope_json));
+      return [{
+        taskId: row.task_id,
+        tenantId: row.tenant_id,
+        principal: { kind: row.principal_kind, id: row.principal_id },
+        mode: row.mode,
+        intent: envelope.intent,
+        resourceCount: envelope.resourceScope.length,
+        state: row.state,
+        version: row.version,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        approvalStatus: row.approval_status,
+        hasPlan: Boolean(row.plan_id),
+        resultStatus: row.result_status,
+      }];
+    } catch {
+      return [];
+    }
+  });
+  return { ok: true as const, tasks };
+});
