@@ -41,7 +41,7 @@ export function verifyPdsePlanArtifact(plan) {
         errors.push("architecture workstream crosswalk metadata must be an object");
       } else {
         if (crosswalk.crosswalk_id !== "SWENETR-PDSE-DOMAIN-WORKSTREAM-CROSSWALK" ||
-            typeof crosswalk.version !== "string" || !/^\\d+\\.\\d+\\.\\d+$/.test(crosswalk.version)) {
+            typeof crosswalk.version !== "string" || !/^\d+\.\d+\.\d+$/.test(crosswalk.version)) {
           errors.push("architecture workstream crosswalk identity or version is invalid");
         }
         if (!/^[a-f0-9]{64}$/.test(crosswalk.sha256 ?? "") ||
