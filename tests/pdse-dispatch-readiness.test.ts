@@ -102,6 +102,50 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     expect(projection.write_operations).toBe(false);
   });
 
+  test("keeps architecture review tasks pending even when an implementation package is accepted", () => {
+    const plan = buildImpactPlan({
+      ...manifest,
+      domains: ["architecture"],
+      risk_tier: "R2",
+    });
+    const root = plan.generated_work_package_batches
+      .flatMap((batch) => batch.work_packages)
+      .find((item) => item.depends_on.length === 0);
+    const fingerprint = plan.evidence_hashes.impact_fingerprint;
+    const ledger = buildPdseSynchronizationLedger(plan, [
+      {
+        sequence: 1,
+        event_id: "evt-architecture-root-output",
+        event_type: "output_submitted",
+        package_id: root.package_id,
+        occurred_at: "2026-11-13T07:00:00Z",
+        source_impact_fingerprint: fingerprint,
+        evidence_ref: Object.fromEntries(root.required_outputs.map((output, index) =>
+          [output, `commit:architecture-root#${index + 1}`]
+        )),
+      },
+      {
+        sequence: 2,
+        event_id: "evt-architecture-root-accepted",
+        event_type: "human_accepted",
+        package_id: root.package_id,
+        occurred_at: "2026-11-13T07:01:00Z",
+        source_impact_fingerprint: fingerprint,
+        submission_event_id: "evt-architecture-root-output",
+        reviewer: "project-owner",
+      },
+    ]);
+    const projection = buildPdseDispatchReadiness(plan, ledger);
+    expect(projection.batches.flatMap((batch) => batch.work_packages)
+      .find((item) => item.package_id === root.package_id).readiness).toBe("accepted");
+    expect(projection.ownership_review_task_count).toBe(5);
+    expect(projection.review_tasks.every((task) =>
+      task.readiness === "awaiting_human_review" &&
+      task.implementation_authorized === false &&
+      task.dispatch_allowed === false
+    )).toBe(true);
+  });
+
   test("derives accepted readiness only from a verified synchronization ledger", () => {
     const plan = buildImpactPlan(manifest);
     const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
