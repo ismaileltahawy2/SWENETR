@@ -154,3 +154,62 @@ test("0168 prevents replacement or deletion of owner policy state and replacemen
     db.close();
   }
 });
+
+
+test("a zero-row owner policy update rolls back its preceding audit insert", () => {
+  const db = migratedDatabase();
+  try {
+    const timestamp = "2026-11-13T09:55:00.000Z";
+    db.exec("CREATE TRIGGER suppress_owner_policy_update BEFORE UPDATE ON owner_policy_settings BEGIN SELECT RAISE(IGNORE); END");
+    const attempt = db.transaction(() => {
+      db.query(`INSERT INTO owner_policy_audit_events
+        (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,
+         previous_version,next_version,idempotency_key,reason,created_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+        .run("owner-policy-zero-row", "project_share_exception", "owner-policy-owner",
+          "enabled", 0, 1, 0, 1, "owner-policy-zero-row-key",
+          "Owner approved but update was suppressed", timestamp);
+
+      db.query(`UPDATE owner_policy_settings
+        SET enabled=1,version=1,updated_by='owner-policy-owner',updated_at=?
+        WHERE policy_key='project_share_exception' AND enabled=0 AND version=0`).run(timestamp);
+
+      // Production's conditional sentinel: if the exact state and audit pair
+      // do not both exist, the NULL reason must violate the NOT NULL constraint.
+      db.query(`INSERT INTO owner_policy_audit_events
+        (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,
+         previous_version,next_version,idempotency_key,reason,created_at)
+        SELECT 'owner-policy-guard','project_share_exception','owner-policy-owner',
+          'enabled',0,1,0,1,'owner-policy-zero-row-key',NULL,?
+        WHERE NOT EXISTS (
+          SELECT 1 FROM owner_policy_settings s
+          WHERE s.policy_key='project_share_exception' AND s.enabled=1
+            AND s.version=1 AND s.updated_by='owner-policy-owner' AND s.updated_at=?
+            AND EXISTS (SELECT 1 FROM owner_policy_audit_events e
+              WHERE e.id='owner-policy-zero-row' AND e.actor_user_id='owner-policy-owner'
+                AND e.next_enabled=1 AND e.next_version=1)
+        )`).run(timestamp,timestamp);
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT enabled,version FROM owner_policy_settings WHERE policy_key='project_share_exception'").get())
+      .toEqual({ enabled: 0, version: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM owner_policy_audit_events").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("owner policy endpoint includes a batch sentinel for conditional update failure", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = source.indexOf("export const updateOwnerProjectShareException");
+  const end = source.indexOf("export const getMyTahawyAggregationLedgerStatus", start);
+  const handler = source.slice(start, end);
+
+  expect(handler).toContain("INSERT INTO owner_policy_audit_events");
+  expect(handler).toContain("WHERE NOT EXISTS (");
+  expect(handler).toContain("AND s.enabled=? AND s.version=? AND s.updated_by=? AND s.updated_at=?");
+  expect(handler).toContain("AND e.idempotency_key=? AND e.reason=? AND e.created_at=?");
+  expect(handler).toContain("NOT NULL");
+});
