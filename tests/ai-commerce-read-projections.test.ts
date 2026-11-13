@@ -3,6 +3,7 @@ import {
   projectAiCustomerOrder,
   projectAiOrderTimelineEvent,
   projectAiPublicCatalogOffer,
+  projectAiPublicMerchantSummary,
   projectAiMerchantInventory,
   projectAiMerchantOrder,
 } from "../src/lib/ai/commerce-read-projections";
@@ -37,6 +38,23 @@ describe("AI commerce read projections", () => {
     });
     expect(projection).not.toHaveProperty("unexpected_internal_field");
     expect(projection).not.toHaveProperty("owner_id");
+  });
+
+  test("projects public merchant directory fields without exposing account identity or contact details", () => {
+    const projection = projectAiPublicMerchantSummary({
+      full_name: "Merchant Public Name",
+      product_count: 4,
+      id: "private-account-id",
+      email: "private@example.test",
+      phone: "+201000000000",
+    } as never);
+    expect(projection).toEqual({
+      displayName: "Merchant Public Name",
+      activeProductCount: 4,
+    });
+    expect(JSON.stringify(projection)).not.toContain("private-account-id");
+    expect(JSON.stringify(projection)).not.toContain("private@example.test");
+    expect(JSON.stringify(projection)).not.toContain("+201000000000");
   });
 
   test("projects only customer-visible order timeline events", () => {
