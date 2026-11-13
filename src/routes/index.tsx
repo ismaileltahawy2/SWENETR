@@ -18,6 +18,7 @@ type Product = {
   category: string;
   price_minor: number;
   currency: string;
+  currency_minor_digits?: number | null;
   stock: number;
   status: string;
   created_at: string;
