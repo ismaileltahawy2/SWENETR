@@ -440,3 +440,8 @@ Hardened cancellation batch readback and its in-batch rollback sentinel: a cance
 ### Stockout candidate selection race guard — 2026-11-13
 
 The merchant dashboard now versions each stockout-candidate lookup. When the origin product changes, a newer lookup supersedes any older in-flight request; stale responses are ignored, the receiver selector remains disabled while the current lookup is pending, and unmount invalidates outstanding responses. Blocked/ambiguous route-chain paths also clear the loading state. Added a source-contract regression test for request versioning, stale-response rejection, pending-state gating, and unmount invalidation. This is a UI consistency fix only; the server remains authoritative for candidate eligibility and route creation.
+
+
+### Stockout route retry idempotency — 2026-11-13
+
+The merchant stockout-referral form now retains one idempotency key per origin/receiver intent until the server confirms success. Transport errors and incomplete/negative outcomes no longer cause the next click to mint a new key for the same intended referral. The key remains stable if route history refresh changes the derived chain ID; after confirmed success it is cleared so a later legitimate attempt can receive a fresh key. Origin/receiver controls are disabled while the write is pending. Added source-contract regression coverage. This reduces duplicate route creation after ambiguous client/network outcomes without changing server-side route eligibility or reroute limits.
