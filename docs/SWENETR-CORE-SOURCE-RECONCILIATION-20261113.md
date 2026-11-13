@@ -512,3 +512,10 @@ A review of the AI task preflight found that `authorizeAiTask` accepted both `hu
 The preflight now accepts only `principal.kind='human'` and requires its ID to equal the authenticated actor. Agent principals fail closed with `identity_mismatch` until an independently verifiable agent identity/delegation path is implemented. A focused regression test covers the rejected agent-labelled envelope. This does not enable execution or expand any capability; the registry remains read/prepare-only and dispatch remains disabled.
 
 **Evidence status:** implementation and regression are committed. CircleCI passed on the exact branch head `acb14bcd66ee356e76b53a3bebfc0b7bf530f6a4`. No agent delegation or execution path was introduced.
+
+
+### Legacy AI approval-preflight principal consistency — 2026-11-13
+
+A second approval preflight, `src/lib/ai/task-approval-authorization.ts`, already required execute mode and a single resource but did not independently reject `principal.kind='agent'`. The newer task-bound approval path did reject non-human requesters, and the main session authorization now requires a human principal until verified agent delegation exists. The legacy preflight is now aligned: it returns `non_human_requester` for agent principals because it has no independently verified delegation context. A regression was added to `tests/ai-task-approval-authorization.test.ts`.
+
+This is a fail-closed consistency correction only. It does not create an agent delegation mechanism, grant execution capability, consume approval, or dispatch a command. The helper's runtime call-site status was not established by this focused change. The updated test has not been run locally; exact-head CircleCI is pending.
