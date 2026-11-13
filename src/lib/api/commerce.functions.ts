@@ -174,6 +174,21 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
             original_owner.full_name AS original_merchant_name,
             r.attempt_no
      FROM stockout_referral_routes r
+     JOIN stockout_route_legacy_hop_links l
+       ON l.route_id=r.id
+     JOIN stockout_route_hops h
+       ON h.id=l.hop_id
+      AND h.chain_id=l.chain_id
+      AND h.source_product_id=r.original_product_id
+      AND h.source_merchant_id=r.original_merchant_id
+      AND h.receiving_product_id=r.receiving_product_id
+      AND h.receiving_merchant_id=r.receiving_merchant_id
+      AND h.canonical_product_id=r.canonical_product_id
+      AND h.manufacturing_year=r.manufacturing_year
+     JOIN stockout_route_chains ch
+       ON ch.id=l.chain_id
+      AND ch.canonical_product_id=r.canonical_product_id
+      AND ch.manufacturing_year=r.manufacturing_year
      JOIN products receiving
        ON receiving.id=r.receiving_product_id
       AND receiving.owner_id=r.receiving_merchant_id
