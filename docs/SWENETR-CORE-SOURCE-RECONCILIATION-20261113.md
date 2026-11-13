@@ -178,3 +178,28 @@ Test filenames include dedicated coverage for order placement idempotency, order
 - `tests/order-placement-idempotency.test.ts`, `tests/order-stock-concurrency.test.ts`, `tests/order-fulfillment-idempotency.test.ts`, `tests/d1-batch-readback.test.ts` and `tests/fulfillment-batch-recovery.test.ts` contain targeted test cases for replay identity, stock claims, fulfillment retries, ambiguous D1 acknowledgement and recovery.
 
 These are source-presence findings only. The test suite was not executed in this review.
+
+
+## 2.10 Route-by-route surface inventory
+
+All 13 entries in `src/routes/` were enumerated; the application-facing routes were directly inspected:
+
+| Route | Source file | Observed responsibility | Journey status |
+|---|---|---|---|
+| `/` | `index.tsx` | Public storefront, product discovery and order submission | SOURCE-CONFIRMED / partial |
+| `/login` | `login.tsx` | Customer/merchant/supplier registration and login | SOURCE-CONFIRMED / partial |
+| `/dashboard` | `dashboard.tsx` | Merchant products, orders, notifications and stockout route operations | SOURCE-CONFIRMED / partial |
+| `/developer` | `developer.tsx` | Protected Budget Surplus view and owner module placeholders | PARTIAL; not a complete owner control plane |
+| `/app` | `app.tsx` | Redirects to `/dashboard`; explicitly says the old generic preview is not the commerce OS | NOT A DEDICATED APP WORKSPACE |
+| `/about` | `about.tsx` | Shared public information page wrapper | SOURCE-CONFIRMED route wrapper |
+| `/contact` | `contact.tsx` | Shared public information page wrapper | SOURCE-CONFIRMED route wrapper |
+| `/policies` | `policies.tsx` | Shared public information page wrapper | SOURCE-CONFIRMED route wrapper |
+| `/suggestions` | `suggestions.tsx` | Shared public information page wrapper | SOURCE-CONFIRMED route wrapper |
+| root layout | `__root.tsx` | Shared document/root shell and providers | SOURCE-CONFIRMED |
+| `/robots.txt` | `robots[.]txt.ts` | Robots response with sitemap URL | SOURCE-CONFIRMED |
+| `/sitemap.xml` | `sitemap[.]xml.ts` | Static one-entry sitemap for home page | SOURCE-CONFIRMED |
+| route README | `README.md` | File-based route conventions | SOURCE-CONFIRMED |
+
+**Important product gap:** the `/app` route is not a unified workspace; it redirects to the merchant dashboard. Supplier workspace, customer order history, delegated staff workspace, support case workspace and a complete owner governance surface are not represented by dedicated routes in this 13-entry route directory. The developer page itself describes several owner modules as awaiting data wiring. Do not count placeholder labels as implemented product functionality.
+
+The four public information routes share `PublicInfoPage`; their detailed data/content and access behavior were not audited in this pass. The route list does not establish public HTTP availability or deployment readiness.
