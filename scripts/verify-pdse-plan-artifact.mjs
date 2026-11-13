@@ -82,6 +82,24 @@ export function verifyPdsePlanArtifact(plan) {
         )) {
           errors.push("architecture workstream crosswalk contains a malformed or unsupported applied constraint");
         }
+        if (Array.isArray(crosswalk.applied_constraints)) {
+          const scheduledWorkstreams = new Map(
+            (Array.isArray(plan.parallel_batches) ? plan.parallel_batches : [])
+              .flatMap((batch) => Array.isArray(batch?.workstreams) ? batch.workstreams : [])
+              .filter((workstream) => workstream && typeof workstream.id === "string")
+              .map((workstream) => [workstream.id, workstream]),
+          );
+          for (const constraint of crosswalk.applied_constraints) {
+            if (!constraint || typeof constraint !== "object" || !Array.isArray(constraint.to_workstreams)) continue;
+            for (const targetId of constraint.to_workstreams) {
+              const target = scheduledWorkstreams.get(targetId);
+              if (!target || !Array.isArray(target.dependencies) ||
+                  !target.dependencies.includes(constraint.from_workstream)) {
+                errors.push(`applied architecture constraint ${constraint.from_workstream} -> ${targetId} is not enforced by parallel_batches`);
+              }
+            }
+          }
+        }
       }
     }
   }
