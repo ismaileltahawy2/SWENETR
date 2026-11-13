@@ -8,7 +8,7 @@ import {
 
 describe("AI commerce read projections", () => {
   test("projects only the public catalog contract and normalizes money/stock field names", () => {
-    const projection = projectAiPublicCatalogOffer({
+    const row = {
       id: "product-public-1",
       title: "Phone model X",
       description: "Public product description",
@@ -20,7 +20,8 @@ describe("AI commerce read projections", () => {
       status: "active",
       created_at: "2026-11-13T10:00:00.000Z",
       unexpected_internal_field: "must not escape",
-    });
+    };
+    const projection = projectAiPublicCatalogOffer(row);
     expect(projection).toEqual({
       id: "product-public-1",
       title: "Phone model X",
