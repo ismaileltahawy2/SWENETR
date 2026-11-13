@@ -904,3 +904,10 @@ The next active architecture deliverable is the identity, business-membership, d
 - Order/route/inventory lifecycle: `docs/SWENETR-ORDER-ROUTE-INVENTORY-LIFECYCLE-ARCHITECTURE-20261113.md` and `schemas/swenetr-order-route-inventory-state-machines-v1.json`.
 
 These proposals distinguish current source-confirmed states from target states and unresolved decisions. No role expansion, auth behavior change, migration or runtime write has been made. The next core architecture deliverable is the financial source-of-truth and ledger-family model.
+
+
+### Financial architecture artifact — 2026-11-13
+
+The financial source-of-truth and ledger-family model is recorded in `docs/SWENETR-FINANCIAL-SOURCE-OF-TRUTH-LEDGER-ARCHITECTURE-20261113.md` and `schemas/swenetr-financial-source-of-truth-v1.json`. It preserves current approved commission and wallet rules, distinguishes all financial families, and records currency provenance, allocation, reserve, ledger, TAHAWY, Association, Budget Surplus, FX and settlement boundaries. All unresolved source/ownership gaps remain explicit; no financial runtime behavior or schema has changed.
+
+The next core architecture deliverable is the AI operating model, followed by integration capabilities and internal application contracts.
