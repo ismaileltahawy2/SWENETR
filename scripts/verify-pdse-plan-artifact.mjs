@@ -2,17 +2,21 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { buildPdseDomainWorkstreamProjection } from "./verify-pdse-domain-workstream-crosswalk.mjs";
 import { buildPdseDomainSourceEvidenceProjection, verifyPdseDomainSourceEvidenceMap } from "./verify-pdse-domain-source-evidence-map.mjs";
+import { buildPdseP0AFinancialLineageProjection, verifyPdseP0AFinancialLineageMap } from "./verify-pdse-p0a-financial-lineage-map.mjs";
 
 function loadCanonicalArchitectureEvidence() {
   try {
     const graphBytes = readFileSync(new URL("../schemas/pdse-domain-dependency-graph.json", import.meta.url));
     const crosswalkBytes = readFileSync(new URL("../schemas/pdse-domain-workstream-crosswalk.json", import.meta.url));
     const sourceMapBytes = readFileSync(new URL("../schemas/pdse-domain-source-evidence-map.json", import.meta.url));
+    const p0aLineageBytes = readFileSync(new URL("../schemas/pdse-p0a-financial-lineage-map.json", import.meta.url));
     const graph = JSON.parse(graphBytes.toString("utf8"));
     const crosswalk = JSON.parse(crosswalkBytes.toString("utf8"));
     const sourceMap = JSON.parse(sourceMapBytes.toString("utf8"));
+    const p0aLineageMap = JSON.parse(p0aLineageBytes.toString("utf8"));
     const sourceMapErrors = verifyPdseDomainSourceEvidenceMap(sourceMap);
-    if (sourceMapErrors.length > 0) return null;
+    const p0aLineageErrors = verifyPdseP0AFinancialLineageMap(p0aLineageMap, sourceMap);
+    if (sourceMapErrors.length > 0 || p0aLineageErrors.length > 0) return null;
     return {
       graph,
       graph_sha256: createHash("sha256").update(graphBytes).digest("hex"),
@@ -21,6 +25,8 @@ function loadCanonicalArchitectureEvidence() {
       crosswalk_sha256: createHash("sha256").update(crosswalkBytes).digest("hex"),
       source_map,
       source_map_sha256: createHash("sha256").update(sourceMapBytes).digest("hex"),
+      p0a_lineage_map: p0aLineageMap,
+      p0a_lineage_map_sha256: createHash("sha256").update(p0aLineageBytes).digest("hex"),
     };
   } catch {
     return null;
@@ -169,6 +175,23 @@ export function verifyPdsePlanArtifact(plan) {
           );
           if (JSON.stringify(sourceEvidence) !== JSON.stringify(expectedSourceEvidence)) {
             errors.push("domain source evidence projection differs from canonical source map or impacted domains");
+          }
+        }
+        if (plan.evidence_hashes?.p0a_financial_lineage_map_sha256 !== canonicalArchitectureEvidence.p0a_lineage_map_sha256) {
+          errors.push("P0-A financial lineage map hash does not match the canonical repository source");
+        }
+        const p0aLineage = plan.p0a_financial_lineage;
+        if (!p0aLineage || typeof p0aLineage !== "object" || Array.isArray(p0aLineage)) {
+          errors.push("P0-A financial lineage projection must be an object");
+        } else {
+          const expectedP0ALineage = buildPdseP0AFinancialLineageProjection(
+            canonicalArchitectureEvidence.p0a_lineage_map,
+            plan.impacted_domains,
+            canonicalArchitectureEvidence.source_map,
+            canonicalArchitectureEvidence.p0a_lineage_map_sha256,
+          );
+          if (JSON.stringify(p0aLineage) !== JSON.stringify(expectedP0ALineage)) {
+            errors.push("P0-A financial lineage projection differs from canonical flows or impacted domains");
           }
         }
       }
