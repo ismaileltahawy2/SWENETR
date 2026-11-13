@@ -1,0 +1,505 @@
+{
+  "architecture_id": "SWENETR-CORE-ARCHITECTURE",
+  "version": "0.1.0",
+  "status": "baseline_owner_review_required",
+  "date": "2026-11-13",
+  "scope": "SWENETR product architecture; PDSE is a supporting engineering tool and is not a product domain",
+  "guardrails": {
+    "unified_commerce_core": true,
+    "one_active_route_per_order": true,
+    "immutable_order_snapshots": true,
+    "separate_commercial_and_financial_truth": true,
+    "no_inferred_entitlements": true,
+    "ai_sensitive_actions_require_authorization": true,
+    "legal_route_before_execution": true,
+    "independent_assurance": true,
+    "initial_deployment_shape": "modular_monolith",
+    "microservices_without_evidence": false,
+    "production_release_authorized": false,
+    "financial_writes_authorized": false
+  },
+  "planes": [
+    {
+      "id": "governance_trust",
+      "name": "Governance and Trust",
+      "scope": "Owner policy, identity, roles, permissions, consent, jurisdiction, risk limits and assurance authorization."
+    },
+    {
+      "id": "commerce_transaction",
+      "name": "Commerce Transaction",
+      "scope": "Merchant workspace, product, inventory, demand, order, route, fulfillment, returns and disputes."
+    },
+    {
+      "id": "financial_integrity",
+      "name": "Financial Integrity",
+      "scope": "Currency provenance, commission, attribution, allocation, ledgers, reserve, reversal, TAHAWY, Association and FX reference."
+    },
+    {
+      "id": "intelligence_opportunity",
+      "name": "Intelligence and Opportunity",
+      "scope": "Matching, recommendations, forecasting, opportunity engines and bounded agent orchestration."
+    },
+    {
+      "id": "integration_interoperability",
+      "name": "Integration and Interoperability",
+      "scope": "External provider adapters, capabilities, authentication, webhooks, import/export and fallbacks."
+    },
+    {
+      "id": "experience_channels",
+      "name": "Experience and Channels",
+      "scope": "Customer, merchant, supplier, owner and POS/web/mobile surfaces plus role-scoped read models."
+    },
+    {
+      "id": "observability_assurance",
+      "name": "Observability and Assurance",
+      "scope": "Audit, reconciliation, evidence, anomaly detection, incident handling and independent review."
+    }
+  ],
+  "contexts": [
+    {
+      "id": "identity_access",
+      "plane": "governance_trust",
+      "responsibility": "Accounts, sessions, authentication, role memberships, scoped permissions and business identity verification.",
+      "owns": [
+        "account_identity",
+        "session",
+        "role_membership",
+        "permission_grant",
+        "verification_case"
+      ],
+      "must_not_own": [
+        "product",
+        "order",
+        "financial_entitlement"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/lib/bindings.server.ts",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "merchant_business",
+      "plane": "commerce_transaction",
+      "responsibility": "Merchant/business profile, locations, staff scopes and operating preferences.",
+      "owns": [
+        "merchant_profile",
+        "business_entity",
+        "business_location",
+        "staff_delegation"
+      ],
+      "must_not_own": [
+        "canonical_product",
+        "inventory_position",
+        "platform_ledger"
+      ],
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "product_catalog",
+      "plane": "commerce_transaction",
+      "responsibility": "Canonical product identity/specification, category, listing content and channel listing identity.",
+      "owns": [
+        "canonical_product",
+        "product_specification",
+        "product_listing",
+        "channel_listing"
+      ],
+      "must_not_own": [
+        "stock_balance",
+        "order_snapshot"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/routes/index.tsx",
+        "src/routes/dashboard.tsx",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "inventory_availability",
+      "plane": "commerce_transaction",
+      "responsibility": "Stock positions, reservations, replenishment, restock events and availability commitments.",
+      "owns": [
+        "inventory_position",
+        "stock_reservation",
+        "replenishment_event",
+        "availability_commitment"
+      ],
+      "must_not_own": [
+        "order_commercial_snapshot",
+        "commission_allocation"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/routes/dashboard.tsx",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "demand_customer",
+      "plane": "commerce_transaction",
+      "responsibility": "Customer preferences, consent, demand requests, saved needs and customer communication preferences.",
+      "owns": [
+        "customer_profile",
+        "demand_request",
+        "consent_record",
+        "communication_preference"
+      ],
+      "must_not_own": [
+        "merchant_stock",
+        "commission_entitlement"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/routes/index.tsx"
+      ]
+    },
+    {
+      "id": "order_management",
+      "plane": "commerce_transaction",
+      "responsibility": "Order identity, immutable commercial snapshot, lifecycle, cancellation and customer consent.",
+      "owns": [
+        "order",
+        "order_snapshot",
+        "order_event",
+        "order_consent"
+      ],
+      "must_not_own": [
+        "supplier_stock_source",
+        "commission_ledger"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/routes/index.tsx",
+        "src/routes/dashboard.tsx",
+        "migrations/0002_commerce_core.sql"
+      ]
+    },
+    {
+      "id": "route_fulfillment",
+      "plane": "commerce_transaction",
+      "responsibility": "Candidate sellers/suppliers, route graph, active route, route attempts and fulfillment milestones/proof.",
+      "owns": [
+        "transaction_route",
+        "route_attempt",
+        "route_participant",
+        "fulfillment_milestone",
+        "fulfillment_proof"
+      ],
+      "must_not_own": [
+        "order_price_snapshot",
+        "financial_settlement"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/routes/index.tsx",
+        "src/routes/dashboard.tsx"
+      ]
+    },
+    {
+      "id": "pricing_currency",
+      "plane": "financial_integrity",
+      "responsibility": "Currency definition provenance, precision, immutable amount/currency tuples and FX conversion evidence.",
+      "owns": [
+        "currency_definition_release",
+        "currency_precision_tuple",
+        "price_snapshot",
+        "fx_quote_snapshot"
+      ],
+      "must_not_own": [
+        "commission_allocation",
+        "ledger_balance"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/commerce/currency-minor-units.ts",
+        "src/lib/commerce/currency-conversion-writer.ts",
+        "migrations/0184_product_order_currency_precision_snapshot.sql"
+      ]
+    },
+    {
+      "id": "attribution_commission",
+      "plane": "financial_integrity",
+      "responsibility": "Registration ancestry, transaction contribution, commission policy version, basis and allocation.",
+      "owns": [
+        "registration_attribution",
+        "transaction_attribution",
+        "commission_policy_version",
+        "commission_allocation"
+      ],
+      "must_not_own": [
+        "cash_settlement",
+        "product_price"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/lib/commerce/commission-allocation.ts",
+        "src/lib/commerce/referral-distribution.ts"
+      ]
+    },
+    {
+      "id": "financial_ledger_settlement",
+      "plane": "financial_integrity",
+      "responsibility": "Append-only postings, held reserve, liabilities, reversals, compensation and reconciliation.",
+      "owns": [
+        "ledger_entry",
+        "reserve_component",
+        "liability",
+        "reversal_case",
+        "reconciliation_run",
+        "settlement_instruction"
+      ],
+      "must_not_own": [
+        "product_listing",
+        "route_selection"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/lib/commerce/referral-settlement-writer.ts"
+      ]
+    },
+    {
+      "id": "tahawy_association",
+      "plane": "financial_integrity",
+      "responsibility": "TAHAWY source units, aggregation, Association cohort/pairing, claim evidence and zero-minor disposition.",
+      "owns": [
+        "tahawy_source_entry",
+        "aggregation_snapshot",
+        "association_cohort",
+        "association_pair",
+        "claim_evidence"
+      ],
+      "must_not_own": [
+        "live_currency_conversion",
+        "ordinary_wallet_balance"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/lib/api/commerce.functions.ts",
+        "src/lib/commerce/tahawy-aggregation.ts",
+        "migrations/0183_tahawy_source_currency_precision_snapshot.sql"
+      ]
+    },
+    {
+      "id": "intelligence_agents",
+      "plane": "intelligence_opportunity",
+      "responsibility": "Recommendations, task plans, agent run records, requested permissions, confidence and escalation.",
+      "owns": [
+        "recommendation",
+        "agent_run",
+        "agent_action_proposal",
+        "approval_request"
+      ],
+      "must_not_own": [
+        "authoritative_order_state",
+        "ledger_posting",
+        "permission_grant"
+      ],
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "integration_gateway",
+      "plane": "integration_interoperability",
+      "responsibility": "External provider adapters, capability declarations, credentials references, webhook/import/export evidence and manual fallback.",
+      "owns": [
+        "connector_definition",
+        "provider_capability",
+        "external_event",
+        "integration_run"
+      ],
+      "must_not_own": [
+        "internal_commission_policy",
+        "internal_ledger_truth"
+      ],
+      "status": "target_architecture",
+      "evidence": []
+    },
+    {
+      "id": "read_models_experience",
+      "plane": "experience_channels",
+      "responsibility": "Role-scoped projections, search, dashboards, UI journeys and notifications.",
+      "owns": [
+        "read_projection",
+        "notification_delivery",
+        "search_document"
+      ],
+      "must_not_own": [
+        "authoritative_state_transition",
+        "financial_write"
+      ],
+      "status": "partially_present",
+      "evidence": [
+        "src/routes/index.tsx",
+        "src/routes/dashboard.tsx",
+        "src/routes/developer.tsx",
+        "src/routes/login.tsx"
+      ]
+    },
+    {
+      "id": "independent_assurance",
+      "plane": "observability_assurance",
+      "responsibility": "Audit, policy checks, reconciliation, anomaly review, evidence integrity and second-level verification.",
+      "owns": [
+        "audit_record",
+        "assurance_case",
+        "reconciliation_evidence",
+        "incident_record"
+      ],
+      "must_not_own": [
+        "self_approval_of_audited_action"
+      ],
+      "status": "target_architecture",
+      "evidence": []
+    }
+  ],
+  "dependency_rules": [
+    {
+      "from": "identity_access",
+      "to": "all_protected_contexts",
+      "rule": "Every protected command derives identity and scoped permissions server-side."
+    },
+    {
+      "from": "product_catalog",
+      "to": "inventory_availability",
+      "rule": "Listings reference product identity; availability remains inventory-owned."
+    },
+    {
+      "from": "inventory_availability",
+      "to": "order_management",
+      "rule": "Order placement reserves stock atomically with order creation or records a safe failure."
+    },
+    {
+      "from": "order_management",
+      "to": "route_fulfillment",
+      "rule": "Route attempts attach to immutable order identity and preserve route history."
+    },
+    {
+      "from": "pricing_currency",
+      "to": "order_management",
+      "rule": "Order snapshots pin amount, currency and precision provenance; later metadata changes are prospective only."
+    },
+    {
+      "from": "order_management",
+      "to": "attribution_commission",
+      "rule": "Commission consumes eligible immutable order facts and versioned policy."
+    },
+    {
+      "from": "route_fulfillment",
+      "to": "attribution_commission",
+      "rule": "Transaction referral consumes verified route participants and contribution evidence."
+    },
+    {
+      "from": "attribution_commission",
+      "to": "financial_ledger_settlement",
+      "rule": "Allocation is not settlement; ledger postings are source-family-specific and idempotent."
+    },
+    {
+      "from": "financial_ledger_settlement",
+      "to": "tahawy_association",
+      "rule": "TAHAWY/Association projections preserve source ancestry and paired liability/claim rules."
+    },
+    {
+      "from": "all_domain_contexts",
+      "to": "read_models_experience",
+      "rule": "UI reads role-scoped projections and never creates authoritative business or financial state."
+    },
+    {
+      "from": "all_protected_contexts",
+      "to": "independent_assurance",
+      "rule": "Sensitive actions emit traceable evidence for independent review."
+    },
+    {
+      "from": "integration_gateway",
+      "to": "all_relevant_contexts",
+      "rule": "External data is untrusted until provider identity, permission, schema and provenance are verified."
+    },
+    {
+      "from": "intelligence_agents",
+      "to": "all_relevant_contexts",
+      "rule": "Agents use the same command/query contracts and authorization gates as other actors."
+    }
+  ],
+  "transaction_invariants": [
+    "One active execution route per order.",
+    "Route history is append-only; failed attempts are not erased.",
+    "Order commercial snapshots are immutable.",
+    "Product and currency-definition changes apply to new orders only.",
+    "Registration referral and transaction referral remain separate attribution families.",
+    "Commission allocation, held reserve, ledger entitlement and payout are distinct states.",
+    "No payout or money movement without separate legal/provider and owner authorization.",
+    "TAHAWY is not directly spendable and has no live-currency conversion.",
+    "Association uses exact canonical product identity and explicit paired/zero-minor handling.",
+    "Every sensitive command is authorized, idempotent where applicable, audited and read back."
+  ],
+  "architecture_decisions": [
+    {
+      "id": "ADR-CORE-001",
+      "decision": "Unified commerce network and shared Store OS",
+      "status": "approved_vision"
+    },
+    {
+      "id": "ADR-CORE-002",
+      "decision": "One active route per order; preserve route history",
+      "status": "approved_rule"
+    },
+    {
+      "id": "ADR-CORE-003",
+      "decision": "Immutable order snapshots; product changes are prospective",
+      "status": "approved_rule"
+    },
+    {
+      "id": "ADR-CORE-004",
+      "decision": "Separate registration ancestry from transaction-route attribution",
+      "status": "approved_rule"
+    },
+    {
+      "id": "ADR-CORE-005",
+      "decision": "Separate ledgers, reserve, TAHAWY, Association and FX reporting",
+      "status": "approved_boundary"
+    },
+    {
+      "id": "ADR-CORE-006",
+      "decision": "Independent assurance/meta-audit for sensitive actions",
+      "status": "approved_direction"
+    },
+    {
+      "id": "ADR-CORE-007",
+      "decision": "Start with modular monolith and strict internal contracts",
+      "status": "proposed_owner_review"
+    },
+    {
+      "id": "ADR-CORE-008",
+      "decision": "Domain-owned commands/queries and explicit cross-context contracts",
+      "status": "proposed_owner_review"
+    },
+    {
+      "id": "ADR-CORE-009",
+      "decision": "Bounded agent autonomy with approval for sensitive actions",
+      "status": "approved_direction_details_pending"
+    },
+    {
+      "id": "ADR-CORE-010",
+      "decision": "Provider-neutral AI and external integration adapters",
+      "status": "approved_direction"
+    }
+  ],
+  "implementation_policy": {
+    "source_tree_ref": "docs/parallel-development-engine-20261110",
+    "architecture_baseline_document": "docs/SWENETR-CORE-ARCHITECTURE-BASELINE-20261113.md",
+    "implementation_authorized": false,
+    "schema_migrations_authorized": false,
+    "financial_writes_authorized": false,
+    "production_release_authorized": false
+  }
+}
