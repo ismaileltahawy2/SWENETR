@@ -10,6 +10,10 @@ import {
   buildPdseDomainSourceEvidenceProjection,
   verifyPdseDomainSourceEvidenceMap,
 } from "./verify-pdse-domain-source-evidence-map.mjs";
+import {
+  buildPdseP0AFinancialLineageProjection,
+  verifyPdseP0AFinancialLineageMap,
+} from "./verify-pdse-p0a-financial-lineage-map.mjs";
 
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
@@ -102,6 +106,15 @@ const DOMAIN_SOURCE_EVIDENCE_MAP_ERRORS = verifyPdseDomainSourceEvidenceMap(DOMA
 if (DOMAIN_SOURCE_EVIDENCE_MAP_ERRORS.length > 0) {
   throw new Error(`Invalid PDSE domain source evidence map: ${DOMAIN_SOURCE_EVIDENCE_MAP_ERRORS.join("; ")}`);
 }
+const P0A_FINANCIAL_LINEAGE_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-p0a-financial-lineage-map.json"));
+const P0A_FINANCIAL_LINEAGE_MAP = JSON.parse(P0A_FINANCIAL_LINEAGE_MAP_BYTES.toString("utf8"));
+const P0A_FINANCIAL_LINEAGE_MAP_ERRORS = verifyPdseP0AFinancialLineageMap(
+  P0A_FINANCIAL_LINEAGE_MAP,
+  DOMAIN_SOURCE_EVIDENCE_MAP,
+);
+if (P0A_FINANCIAL_LINEAGE_MAP_ERRORS.length > 0) {
+  throw new Error(`Invalid PDSE P0-A financial lineage map: ${P0A_FINANCIAL_LINEAGE_MAP_ERRORS.join("; ")}`);
+}
 const CONSUMER_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-contract-consumer-map.json"));
 const CONSUMER_MAP = JSON.parse(CONSUMER_MAP_BYTES.toString("utf8"));
 const SURFACE_CONTRACT_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-ui-surface-contract.json"));
@@ -157,6 +170,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
   const domainDependencyGraphHash = sha256(DOMAIN_DEPENDENCY_GRAPH_BYTES);
   const domainWorkstreamCrosswalkHash = sha256(DOMAIN_WORKSTREAM_CROSSWALK_BYTES);
   const domainSourceEvidenceMapHash = sha256(DOMAIN_SOURCE_EVIDENCE_MAP_BYTES);
+  const p0aFinancialLineageMapHash = sha256(P0A_FINANCIAL_LINEAGE_MAP_BYTES);
   const enginePaths = [
     "scripts/pdse-impact-analyzer.mjs",
     "scripts/pdse-contract-consumer-resolver.mjs",
@@ -164,6 +178,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     "scripts/verify-pdse-domain-dependency-graph.mjs",
     "scripts/verify-pdse-domain-workstream-crosswalk.mjs",
     "scripts/verify-pdse-domain-source-evidence-map.mjs",
+    "scripts/verify-pdse-p0a-financial-lineage-map.mjs",
     "schemas/change-manifest.schema.json",
     "schemas/pdse-contract-consumer-map.schema.json",
   ];
@@ -193,6 +208,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     domain_dependency_graph_sha256: domainDependencyGraphHash,
     domain_workstream_crosswalk_sha256: domainWorkstreamCrosswalkHash,
     domain_source_evidence_map_sha256: domainSourceEvidenceMapHash,
+    p0a_financial_lineage_map_sha256: p0aFinancialLineageMapHash,
     engine_sha256: engineHash,
     engine_files: engineFiles,
     source_files: sourceFiles,
@@ -1061,6 +1077,12 @@ export function buildImpactPlan(manifest) {
     manifest.domains,
     evidenceHashes.domain_source_evidence_map_sha256,
   );
+  const p0aFinancialLineage = buildPdseP0AFinancialLineageProjection(
+    P0A_FINANCIAL_LINEAGE_MAP,
+    manifest.domains,
+    DOMAIN_SOURCE_EVIDENCE_MAP,
+    evidenceHashes.p0a_financial_lineage_map_sha256,
+  );
   const generatedWorkPackageBatches = buildGeneratedWorkPackageBatches(manifest, batches, {
     reviewBatchIntegrityBlocked,
     changeDependenciesBlocked,
@@ -1154,6 +1176,7 @@ export function buildImpactPlan(manifest) {
     consumer_gate_migration: consumerGateMigration,
     surface_impacts: surfaceImpacts,
     domain_source_evidence: domainSourceEvidence,
+    p0a_financial_lineage: p0aFinancialLineage,
     architecture_dependency_graph: {
       graph_id: DOMAIN_DEPENDENCY_GRAPH.graph_id,
       version: DOMAIN_DEPENDENCY_GRAPH.version,
