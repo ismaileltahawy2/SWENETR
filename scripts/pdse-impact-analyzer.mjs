@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import { evaluateConsumerGateMigration, resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
 import { buildPdseDomainDependencyBatches, verifyPdseDomainDependencyGraph } from "./verify-pdse-domain-dependency-graph.mjs";
 import { buildPdseDomainWorkstreamProjection, verifyPdseDomainWorkstreamCrosswalk } from "./verify-pdse-domain-workstream-crosswalk.mjs";
-import { verifyPdseDomainSourceEvidenceMap } from "./verify-pdse-domain-source-evidence-map.mjs";
+import {
+  buildPdseDomainSourceEvidenceProjection,
+  verifyPdseDomainSourceEvidenceMap,
+} from "./verify-pdse-domain-source-evidence-map.mjs";
 
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
@@ -1053,40 +1056,11 @@ export function buildImpactPlan(manifest) {
   }
 
   const evidenceHashes = computeEvidenceHashes(manifest, surfaceImpacts);
-  const affectedLayerIds = unique(manifest.domains.flatMap((domain) =>
-    DOMAIN_SOURCE_EVIDENCE_MAP.manifest_domain_layer_scope[domain] ?? []
-  )).sort();
-  const affectedSourceFileIds = new Set(affectedLayerIds.flatMap((layerId) =>
-    DOMAIN_SOURCE_EVIDENCE_MAP.layers.find((layer) => layer.layer_id === layerId)?.source_file_ids ?? []
-  ));
-  const domainSourceEvidence = {
-    map_id: DOMAIN_SOURCE_EVIDENCE_MAP.map_id,
-    version: DOMAIN_SOURCE_EVIDENCE_MAP.version,
-    status: DOMAIN_SOURCE_EVIDENCE_MAP.status,
-    source_revision: DOMAIN_SOURCE_EVIDENCE_MAP.source_revision,
-    sha256: evidenceHashes.domain_source_evidence_map_sha256,
-    affected_layers: DOMAIN_SOURCE_EVIDENCE_MAP.layers
-      .filter((layer) => affectedLayerIds.includes(layer.layer_id))
-      .map((layer) => ({
-        layer_id: layer.layer_id,
-        coverage_status: layer.coverage_status,
-        source_file_ids: [...layer.source_file_ids],
-        limitations: [...layer.limitations],
-      })),
-    candidate_files: DOMAIN_SOURCE_EVIDENCE_MAP.files
-      .filter((file) => affectedSourceFileIds.has(file.file_id))
-      .map((file) => ({
-        file_id: file.file_id,
-        path: file.path,
-        git_blob_sha: file.git_blob_sha,
-        evidence_kind: file.evidence_kind,
-        layer_ids: [...file.layer_ids],
-        evidence_refs: [...file.evidence_refs],
-        scope: file.scope,
-      })),
-    implementation_authorized: false,
-    writes_authorized: false,
-  };
+  const domainSourceEvidence = buildPdseDomainSourceEvidenceProjection(
+    DOMAIN_SOURCE_EVIDENCE_MAP,
+    manifest.domains,
+    evidenceHashes.domain_source_evidence_map_sha256,
+  );
   const generatedWorkPackageBatches = buildGeneratedWorkPackageBatches(manifest, batches, {
     reviewBatchIntegrityBlocked,
     changeDependenciesBlocked,
