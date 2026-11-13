@@ -1,0 +1,87 @@
+import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { persistAiTaskResult } from "../src/lib/ai/task-result-ledger";
+
+const task = {
+  schemaVersion: 1 as const,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human" as const, id: "owner-1" },
+  tenantId: "tenant-1",
+  intent: "read_customer_orders",
+  mode: "read" as const,
+  resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1" }],
+  capabilityIds: ["orders.customer.read-own"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-13T10:00:00.000Z",
+  expiresAt: "2026-11-13T10:05:00.000Z",
+};
+const result = {
+  schemaVersion: 1 as const,
+  taskId: task.taskId,
+  tenantId: task.tenantId,
+  status: "completed" as const,
+  summary: "One order matched.",
+  evidence: [{ resourceType: "customer_order", resourceId: "order-1" }],
+  warnings: [],
+  producedAt: "2026-11-13T10:02:00.000Z",
+  sideEffectsPerformed: false as const,
+};
+
+function setup() {
+  const db = new Database(":memory:");
+  for (const path of [
+    "migrations/0186_ai_task_state_ledger.sql",
+    "migrations/0187_ai_task_state_transition_guards.sql",
+    "migrations/0189_ai_task_result_ledger.sql",
+  ]) {
+    db.exec(readFileSync(path, "utf8"));
+  }
+  db.prepare(`INSERT INTO ai_task_runs
+    (task_id,tenant_id,principal_kind,principal_id,mode,idempotency_key,
+     approval_ref,envelope_json,state,version,created_at,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,'queued',0,?,?)`).run(
+      task.taskId, task.tenantId, "human", "owner-1", "read", null, null,
+      JSON.stringify(task), task.createdAt, task.createdAt,
+    );
+  return db;
+}
+
+describe("AI task result ledger", () => {
+  test("persists one validated result for its stored task", async () => {
+    const db = setup();
+    const outcome = await persistAiTaskResult(db as never, { task, result });
+    expect(outcome).toEqual({ persisted: true, taskId: task.taskId, repeated: false });
+    expect(db.prepare("SELECT count(*) AS count FROM ai_task_results").get()).toEqual({ count: 1 });
+    db.close();
+  });
+
+  test("rejects duplicate result persistence", async () => {
+    const db = setup();
+    await persistAiTaskResult(db as never, { task, result });
+    expect(await persistAiTaskResult(db as never, { task, result }))
+      .toEqual({ persisted: false, reason: "result_already_persisted" });
+    db.close();
+  });
+
+  test("database guard rejects evidence outside persisted resource scope", () => {
+    const db = setup();
+    expect(() => db.prepare(`INSERT INTO ai_task_results
+      (task_id,tenant_id,status,result_json,produced_at) VALUES (?,?,?,?,?)`).run(
+        task.taskId, task.tenantId, "completed",
+        JSON.stringify({ ...result, evidence: [{ resourceType: "customer_order", resourceId: "secret" }] }),
+        result.producedAt,
+      )).toThrow();
+    db.close();
+  });
+
+  test("result rows cannot be rewritten or deleted", async () => {
+    const db = setup();
+    await persistAiTaskResult(db as never, { task, result });
+    expect(() => db.prepare("UPDATE ai_task_results SET status='failed'").run()).toThrow();
+    expect(() => db.prepare("DELETE FROM ai_task_results").run()).toThrow();
+    db.close();
+  });
+});
