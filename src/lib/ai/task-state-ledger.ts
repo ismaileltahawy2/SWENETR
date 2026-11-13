@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { aiTaskEnvelopeSchema, canTransitionAiTask, type AiTaskState } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 type Database = Pick<D1Database, "prepare" | "batch">;
 type Actor = { kind: "human" | "system" | "agent"; id: string };
@@ -20,7 +21,7 @@ export async function createAiTaskRun(
   db: Database,
   input: { task: unknown; now: string; actor: Actor },
 ): Promise<TaskLedgerResult> {
-  const parsed = aiTaskEnvelopeSchema.safeParse(input.task);
+  const parsed = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
   if (!parsed.success) return { ok: false, reason: "invalid_task" };
   const task = parsed.data;
 
