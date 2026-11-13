@@ -48,12 +48,7 @@ const POSITIVE_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*)$/;
 const SIGNED_CANONICAL_INTEGER = /^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/;
 
 function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptions {
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    Array.isArray(value) ||
-    (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)
-  ) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new TypeError("canonical integer options must be a plain object");
   }
 
@@ -64,6 +59,8 @@ function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptio
     keys.length === 0 ? [] : ["allowNegative"],
     "canonical integer options",
   );
+
+  // assertExactKeys validates descriptors before any option value is read.
   if (Object.prototype.hasOwnProperty.call(options, "allowNegative") && typeof options.allowNegative !== "boolean") {
     throw new TypeError("allowNegative must be a boolean");
   }
