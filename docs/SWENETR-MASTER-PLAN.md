@@ -1081,3 +1081,11 @@ This is a read-only reporting correction. It does not convert currencies, change
 ### 2026-11-13 — Storefront route test precision
 
 The stockout storefront contract test now isolates the public route-options handler before asserting its identity and availability predicates. This removes false-positive coverage caused by searching unrelated API handlers. Test-only change; CI pending.
+
+
+### 2026-11-13 — Public route options require immutable chain-hop evidence
+
+- Public route options now join through the legacy route link to the exact chain hop and chain.
+- Source/receiver product and merchant IDs, canonical identity and manufacturing year must match the route record.
+- Rows lacking complete chain evidence are hidden before selection, matching the order-placement snapshot contract.
+- Added source-contract assertions; read-only change, no historical backfill or financial mutation. CI pending.
