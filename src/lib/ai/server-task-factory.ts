@@ -1,0 +1,81 @@
+import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
+
+export type AiSessionRole = "customer" | "merchant" | "supplier";
+export type AiUserCapability =
+  | "catalog.public.read"
+  | "orders.customer.read-own"
+  | "orders.merchant.read-own"
+  | "inventory.merchant.read-own"
+  | "supplier.workspace.prepare";
+
+const CAPABILITY_POLICY: Record<AiUserCapability, {
+  role: AiSessionRole[];
+  mode: "read" | "prepare";
+  resourceType: string;
+}> = {
+  "catalog.public.read": {
+    role: ["customer", "merchant", "supplier"],
+    mode: "read",
+    resourceType: "public_catalog_product",
+  },
+  "orders.customer.read-own": {
+    role: ["customer"],
+    mode: "read",
+    resourceType: "customer_order",
+  },
+  "orders.merchant.read-own": {
+    role: ["merchant"],
+    mode: "read",
+    resourceType: "merchant_order",
+  },
+  "inventory.merchant.read-own": {
+    role: ["merchant"],
+    mode: "read",
+    resourceType: "merchant_inventory",
+  },
+  "supplier.workspace.prepare": {
+    role: ["supplier"],
+    mode: "prepare",
+    resourceType: "supplier_workspace",
+  },
+};
+
+/**
+ * Builds the complete task envelope from trusted server session data.
+ * Browser input supplies only a registered capability identifier; it cannot
+ * choose the task/principal/tenant IDs, scope, policy version or validity.
+ */
+export function createSessionBoundAiTask(input: {
+  actor: { id: string; role: AiSessionRole };
+  capabilityId: AiUserCapability;
+  now: string;
+  createId?: () => string;
+}): { task: AiTaskEnvelope; resource: AiTaskEnvelope["resourceScope"][number] } | null {
+  const policy = CAPABILITY_POLICY[input.capabilityId];
+  if (!policy.role.includes(input.actor.role) || !Number.isFinite(Date.parse(input.now))) {
+    return null;
+  }
+  const createId = input.createId ?? (() => crypto.randomUUID());
+  const resource = {
+    type: policy.resourceType,
+    id: input.capabilityId === "catalog.public.read" ? "catalog" : input.actor.id,
+    tenantId: input.actor.id,
+  };
+  const parsed = aiTaskEnvelopeSchema.safeParse({
+    schemaVersion: 1,
+    taskId: createId(),
+    parentTaskId: null,
+    principal: { kind: "human", id: input.actor.id },
+    tenantId: input.actor.id,
+    intent: input.capabilityId,
+    mode: policy.mode,
+    resourceScope: [resource],
+    capabilityIds: [input.capabilityId],
+    policyVersion: "commerce-ai-v1",
+    correlationId: createId(),
+    createdAt: input.now,
+    expiresAt: new Date(Date.parse(input.now) + 5 * 60_000).toISOString(),
+  });
+  if (!parsed.success) return null;
+  return { task: parsed.data, resource: parsed.data.resourceScope[0] };
+}
