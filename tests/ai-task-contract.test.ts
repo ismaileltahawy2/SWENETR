@@ -31,6 +31,17 @@ describe("SWENETR AI task contracts", () => {
     expect(aiTaskEnvelopeSchema.safeParse({ ...task, isOwner: true }).success).toBe(false);
   });
 
+  test("rejects impossible calendar timestamps instead of relying on Date.parse normalization", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      createdAt: "2026-02-31T10:00:00.000Z",
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      createdAt: "2026-11-13T25:61:00.000Z",
+    }).success).toBe(false);
+  });
+
   test("rejects cross-tenant resources and expired task windows", () => {
     expect(aiTaskEnvelopeSchema.safeParse({
       ...task,
