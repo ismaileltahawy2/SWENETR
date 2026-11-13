@@ -25,6 +25,7 @@ import { getMerchantDashboardReadModel } from "../commerce/merchant-dashboard-qu
 import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/customer-order-queries";
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
+import { AGENT_CAPABILITIES } from "../ai/capability-registry";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
@@ -2656,7 +2657,9 @@ export const listPendingAiTaskApprovals = createServerFn({ method: "GET" }).hand
       const parsed = aiTaskEnvelopeSchema.safeParse(JSON.parse(row.envelope_json));
       if (!parsed.success || parsed.data.resourceScope.length !== 1 || !parsed.data.approvalRef) return [];
       const resource = parsed.data.resourceScope[0];
+      const selectedCapability = Object.values(AGENT_CAPABILITIES).find((entry) => entry.id === row.capability_id);
       return [{
+        approvalEligible: selectedCapability?.mode === "execute",
         taskId: row.task_id,
         approvalId: parsed.data.approvalRef,
         requesterId: parsed.data.principal.id,
