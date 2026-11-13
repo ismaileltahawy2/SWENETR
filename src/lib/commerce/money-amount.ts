@@ -58,7 +58,12 @@ function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptio
   }
 
   const options = value as Record<string, unknown>;
-  assertExactKeys(options, Object.keys(options).includes("allowNegative") ? ["allowNegative"] : [], "canonical integer options");
+  const keys = Reflect.ownKeys(options);
+  assertExactKeys(
+    options,
+    keys.length === 0 ? [] : ["allowNegative"],
+    "canonical integer options",
+  );
   if (Object.prototype.hasOwnProperty.call(options, "allowNegative") && typeof options.allowNegative !== "boolean") {
     throw new TypeError("allowNegative must be a boolean");
   }
@@ -93,10 +98,27 @@ function assertExactKeys(
   expected: readonly string[],
   label: string,
 ): void {
-  const actual = Object.keys(value).sort();
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new TypeError(`${label} must be a plain object`);
+  }
+
+  const ownKeys = Reflect.ownKeys(value);
+  if (ownKeys.some((key) => typeof key !== "string")) {
+    throw new TypeError(`${label} contains unsupported symbol fields`);
+  }
+
+  const actual = (ownKeys as string[]).sort();
   const allowed = [...expected].sort();
   if (actual.length !== allowed.length || actual.some((key, index) => key !== allowed[index])) {
     throw new TypeError(`${label} contains missing or unsupported fields`);
+  }
+
+  for (const key of actual) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) {
+      throw new TypeError(`${label} fields must be enumerable data properties`);
+    }
   }
 }
 
