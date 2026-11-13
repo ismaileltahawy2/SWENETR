@@ -156,6 +156,9 @@ export function verifyPdsePlanArtifact(plan) {
       if (!canonicalArchitectureEvidence) {
         errors.push("canonical architecture graph or crosswalk evidence could not be loaded");
       } else {
+        if (plan.evidence_hashes?.domain_source_evidence_map_sha256 !== canonicalArchitectureEvidence.source_map_sha256) {
+          errors.push("domain source evidence map hash does not match the canonical repository source");
+        }
         if (!sourceEvidence || typeof sourceEvidence !== "object" || Array.isArray(sourceEvidence)) {
           errors.push("domain source evidence projection must be an object");
         } else {
