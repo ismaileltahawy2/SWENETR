@@ -924,3 +924,16 @@ The proposed model places a policy-gated orchestrator over scoped specialist cap
 This is a **draft design**, not evidence that a production agent runtime exists. The next implementation-planning prerequisite is a source inventory of AI clients, queues, Worker entrypoints, connector adapters, authorization boundaries and audit facilities. No agent runtime, role expansion, migration, financial write, payout, paid provider, deployment or public publication is authorized.
 
 CORE-06 is DRAFTED. Next architecture priority is CORE-07 integration capability gateway, then CORE-08 command/query/event contracts, followed by synchronized role-specific journeys and UI surfaces. PDSE remains maintenance-only.
+
+
+### Integration capability gateway — CORE-07 — 2026-11-13
+
+Added the draft gateway architecture and structured capability model:
+- `docs/SWENETR-INTEGRATION-CAPABILITY-GATEWAY-20261113.md`
+- `schemas/swenetr-integration-capability-gateway-v1.json`
+
+Each integration is modeled as a typed, disabled-by-default capability with explicit owner, tenant/resource scope, purpose, consent, data classification, jurisdiction status, secret reference, rate limits, idempotency, audit, lifecycle and fallback. Provider responses remain untrusted input; domain services retain ownership of domain state. Financial rails remain disabled.
+
+No connector has been activated and no account, credential, webhook or provider has been connected by this work. Existing Worker/D1 infrastructure is not evidence of external integration readiness.
+
+CORE-07 is DRAFTED. Next: CORE-08 internal command/query/event contracts, then CORE-09 role-specific journeys and synchronized UI surfaces. PDSE remains maintenance-only.
