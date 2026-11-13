@@ -124,9 +124,9 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     try {
       await createAiTaskRun(db, { task, now, actor });
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approval, actionDigest: digest, now,
+        task, approvalId: approval.approvalId, actionDigest: digest, now,
       })).resolves.toMatchObject({
-        advanced: false, reason: "task_not_awaiting_approval",
+        advanced: false, reason: "approval_evidence_missing",
       });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
         .get(task.taskId)).toEqual({ state: "queued", version: 0 });
@@ -141,7 +141,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
-      const request = { task, approval, actionDigest: digest, now };
+      const request = { task, approvalId: approval.approvalId, actionDigest: digest, now };
       await consumeApprovalAndAdvanceAiTask(db, request);
       await expect(consumeApprovalAndAdvanceAiTask(db, request)).resolves.toMatchObject({
         advanced: false, reason: "approval_already_consumed",
