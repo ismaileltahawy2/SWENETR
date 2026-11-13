@@ -552,8 +552,10 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
          FROM ai_task_runs r
          LEFT JOIN ai_task_results x
            ON x.task_id=r.task_id AND x.tenant_id=r.tenant_id
-         WHERE r.task_id=? LIMIT 1`,
-      ).bind(data.taskId).first<{
+         WHERE r.task_id=? AND r.tenant_id=?
+           AND r.principal_kind='human' AND r.principal_id=?
+         LIMIT 1`,
+      ).bind(data.taskId, actor.id, actor.id).first<{
         envelope_json: string; tenant_id: string; principal_kind: string;
         principal_id: string; state: string; result_json: string | null;
       }>();
