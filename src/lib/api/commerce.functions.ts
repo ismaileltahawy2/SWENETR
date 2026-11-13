@@ -27,6 +27,7 @@ import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPu
 import { authorizeAiTask } from "../ai/task-authorization";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
 import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
+import { recordTaskHumanApproval } from "../ai/approval-evidence-ledger";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -2116,3 +2117,73 @@ export const settleMyFulfilledReferralReserve = createServerFn({ method: "POST" 
     if (actor.role !== "merchant") return { ok: false as const, reason: "forbidden" as const };
     return settleHeldReferralReserve(db, actor, data.allocationId);
   });
+
+
+/**
+ * Owner/admin approval endpoint. The approver identity and approval timestamp
+ * are derived server-side; neither is accepted from the browser or AI agent.
+ * The configured admin binding is required and fails closed when absent.
+ */
+export const approveAiTask = createServerFn({ method: "POST" }).validator(z.object({
+  taskId: z.string().uuid(),
+  approvalId: z.string().trim().min(1).max(160),
+  resourceType: z.string().trim().min(1).max(160),
+  resourceId: z.string().trim().min(1).max(160),
+  policyVersion: z.string().trim().min(1).max(160),
+  expiresAt: z.string().datetime({ offset: true }),
+})).handler(async ({ data }) => {
+  const db = requireDb().withSession("first-primary");
+  const actor = await currentUser(db);
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, reason: "not_authorized" as const };
+  }
+
+  const taskRow = await db.prepare(
+    "SELECT envelope_json FROM ai_task_runs WHERE task_id=? LIMIT 1",
+  ).bind(data.taskId).first<{ envelope_json: string }>();
+  if (!taskRow) return { ok: false as const, reason: "task_not_found" as const };
+
+  let task: unknown;
+  try { task = JSON.parse(taskRow.envelope_json); } catch {
+    return { ok: false as const, reason: "invalid_task" as const };
+  }
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(task);
+  if (!parsedTask.success || parsedTask.data.approvalRef !== data.approvalId ||
+      parsedTask.data.policyVersion !== data.policyVersion ||
+      parsedTask.data.resourceScope.length !== 1 ||
+      parsedTask.data.resourceScope[0].type !== data.resourceType ||
+      parsedTask.data.resourceScope[0].id !== data.resourceId ||
+      parsedTask.data.principal.id === actor.id) {
+    return { ok: false as const, reason: "approval_scope_mismatch" as const };
+  }
+
+  const approvedAt = new Date().toISOString();
+  if (Date.parse(data.expiresAt) <= Date.parse(approvedAt) ||
+      Date.parse(data.expiresAt) > Date.parse(parsedTask.data.expiresAt)) {
+    return { ok: false as const, reason: "invalid_approval_window" as const };
+  }
+
+  const recorded = await recordTaskHumanApproval(db, {
+    taskId: data.taskId,
+    approval: {
+      schemaVersion: 1,
+      approvalId: data.approvalId,
+      actionDigest: "sha256:" + "0".repeat(64),
+      resourceType: data.resourceType,
+      resourceId: data.resourceId,
+      requesterId: parsedTask.data.principal.id,
+      approverId: actor.id,
+      policyVersion: data.policyVersion,
+      status: "approved",
+      approvedAt,
+      expiresAt: data.expiresAt,
+    },
+    authenticatedApproverId: actor.id,
+    now: approvedAt,
+  });
+  if (!recorded.recorded) {
+    return { ok: false as const, reason: recorded.reason };
+  }
+  return { ok: true as const, approvalId: recorded.approvalId, taskId: recorded.taskId };
+});
