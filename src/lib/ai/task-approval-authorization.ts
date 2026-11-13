@@ -1,5 +1,6 @@
 import { evaluateHumanApproval, snapshotHumanApprovalEvidence, type ApprovalDecision } from "./approval-contract";
 import { aiTaskEnvelopeSchema } from "./task-contract";
+import { snapshotPlainData } from "./plain-data-snapshot";
 
 export type TaskApprovalDecision =
   | ApprovalDecision
@@ -22,7 +23,7 @@ export function evaluateTaskBoundHumanApproval(input: {
   actionDigest: string;
   now: string;
 }): TaskApprovalDecision {
-  const taskResult = aiTaskEnvelopeSchema.safeParse(input.task);
+  const taskResult = aiTaskEnvelopeSchema.safeParse(snapshotPlainData(input.task));
   if (!taskResult.success) return { allowed: false, reason: "invalid_task" };
 
   const task = taskResult.data;
