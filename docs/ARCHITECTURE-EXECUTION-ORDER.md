@@ -1203,3 +1203,8 @@ The public route-options test now scopes its SQL contract assertions to the list
 ### Public route projection now requires linked chain-hop evidence — source/test committed; CI pending
 
 The public route-options query now requires the legacy route-to-hop link and exact sequential hop/chain identity, including source/receiver product and merchant, canonical product and manufacturing year. This aligns the storefront's selectable routes with the order-placement snapshot prerequisite and hides historical rows lacking link evidence instead of presenting unusable choices. Added source-contract assertions. Read-only; no migration or financial write. Verify exact HEAD.
+
+
+### Public route prefix completeness — source/test committed; CI pending
+
+The storefront route-options query now fails closed unless the selected hop and every preceding hop form a contiguous, parent-linked chain prefix within the 1–3 hop limit. This aligns route discovery with the stricter immutable order-snapshot validator and avoids presenting malformed paths. Added focused source-contract assertions. Read-only change; exact-head CI pending.
