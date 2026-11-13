@@ -22,14 +22,14 @@
 ## Sequential execution queue
 
 ### Phase 0 — Baseline and scope reconciliation
-**Status: IN PROGRESS — required before reliable whole-project percentages.**
+**Status: PARTIALLY RECONCILED — source inventory captured; integration cleanup remains blocked pending owner direction.**
 
-1. Inventory active branches, draft PRs, migration files, test files, CI configuration, and owner-approved decisions.
+1. Inventory active branches, draft PRs, migration files, test files, CI configuration, and owner-approved decisions. Current API inventory: 74 branches and 54 open PRs, all 54 drafts.
 2. Identify duplicate/conflicting implementations and migration-number collisions before integration.
 3. Build an atomic deliverable register. Each item must link to source, test, CI, review, or runtime evidence.
 4. Mark each deliverable as NOT STARTED / IN PROGRESS / CODED / TESTED / PRODUCTION VERIFIED / BLOCKED. Do not estimate an overall percentage until this inventory is reconciled.
 
-**Exit gate:** one ordered backlog with dependencies and evidence links; no speculative completion percentages.
+**Exit gate:** one ordered backlog with dependencies and evidence links; no speculative completion percentages. The current active integration chain is PR #74 → #72 → #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a parallel branch off the #66 base, not an ancestor of #68. Do not merge, close, rebase or rewrite any of these PRs without explicit owner direction; first complete source/test reconciliation on the selected branch. The 54-draft backlog is a major integration risk, not 54 independently accepted deliverables.
 
 ### Phase 1 — CI and repository safety
 1. Keep frozen-lockfile installation, UI checks, adaptation checks, typecheck, test suite, and build in the validation path.
@@ -1220,3 +1220,10 @@ The core architecture sequence is reset to the product foundation, not PDSE expa
 ### Bounded route-query extraction — source and tests committed; CI pending
 
 The public stockout route projection now lives in src/lib/commerce/stockout-route-queries.ts. The server-function adapter delegates to the read model; it no longer owns the SQL. The projection remains read-only and preserves the route/chain identity, verified canonical product, live receiving stock and contiguous parent-linked prefix guards. Contract tests now assert the module boundary, and SQLite fixtures exercise a valid two-hop prefix, a missing parent and a missing first hop. No route writer, order writer, financial writer or migration changed. Exact-head CI must pass before this slice is marked tested.
+
+
+### Repository integration baseline — 2026-11-13
+
+The repository currently exposes 74 branches and 54 open pull requests, all drafts. The active work branch is docs/parallel-development-engine-20261110 and PR #74 is stacked on PR #72, which is stacked on PR #70 → #69 → #68 → #66 → #65 → #64 → #60. PR #67 is a sibling/parallel path from the #66 base. This stack explains why branch-level green checks cannot be treated as an integrated mainline acceptance. No branch was merged, closed or rebased in this work. The architecture delivery path remains on the selected branch until the owner approves a consolidation strategy.
+
+PDSE is not the product architecture workstream. Keep its current CI safety checks only; do not expand PDSE feature scope while core commerce architecture, source ownership, order lifecycle, finance provenance and role journeys remain incomplete.
