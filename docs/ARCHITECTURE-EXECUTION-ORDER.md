@@ -1109,3 +1109,10 @@ The query intentionally does not return customer phone or delivery address. It i
 ### Customer workspace navigation completion — 2026-11-13
 
 The storefront now resolves the current account role through the existing `getAccount` server function and shows **My orders / طلباتي** for authenticated customers, linking to `/orders`. Visitors and non-customer accounts retain the customer registration entry point. This closes the direct navigation loop between sign-in, storefront and customer order history.
+
+
+### CORE-10 update — customer workspace verified; supplier context remains undefined
+
+Customer order history is now implemented as a read-only, authenticated slice with SQL ownership filtering and minimized personal-data projection. Customer sign-in, storefront navigation and `/orders` are connected. CircleCI `verify` succeeded on `4d7f0240bb420fb8feef0fda1790bf98cd444b79`.
+
+Source inspection confirms a separate product gap: supplier currently exists only as an account role/registration option in the inspected commerce API. No supplier-specific API operations or workspace route were found. Next P0 discovery is to define the supplier bounded context from explicit business rules before creating supplier workflows; do not infer procurement, stock feeds or purchase-order behavior.
