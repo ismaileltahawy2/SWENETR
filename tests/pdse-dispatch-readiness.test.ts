@@ -51,6 +51,38 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     },
   );
 
+  test("surfaces unresolved architecture ownership as human-review work without dispatch", () => {
+    const plan = buildImpactPlan({
+      ...manifest,
+      domains: ["architecture"],
+      risk_tier: "R2",
+    });
+    const projection = buildPdseDispatchReadiness(plan);
+    expect(projection.review_task_count).toBeGreaterThanOrEqual(5);
+    expect(projection.ownership_review_task_count).toBe(5);
+    const ownership = projection.review_tasks.filter((task) =>
+      task.task_type === "workstream_ownership_review"
+    );
+    expect(ownership.map((task) => task.task_id)).toEqual([
+      "MAP-WORKSTREAM-L3",
+      "MAP-WORKSTREAM-L5",
+      "MAP-WORKSTREAM-L6",
+      "MAP-WORKSTREAM-L7",
+      "MAP-WORKSTREAM-L8",
+    ]);
+    expect(ownership.every((task) =>
+      task.readiness === "awaiting_human_review" &&
+      task.next_action === "human_review_of_domain_workstream_ownership" &&
+      task.workstream === "ARC" &&
+      task.evidence_refs.length > 0 &&
+      task.implementation_authorized === false &&
+      task.dispatch_allowed === false
+    )).toBe(true);
+    expect(projection.execution_authorized).toBe(false);
+    expect(projection.dispatch_allowed).toBe(false);
+    expect(projection.write_operations).toBe(false);
+  });
+
   test("derives accepted readiness only from a verified synchronization ledger", () => {
     const plan = buildImpactPlan(manifest);
     const packages = plan.generated_work_package_batches.flatMap((batch) => batch.work_packages);
