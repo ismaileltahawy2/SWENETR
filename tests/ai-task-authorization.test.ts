@@ -40,6 +40,22 @@ describe("SWENETR AI task authorization preflight", () => {
     });
   });
 
+  test("rejects accessor-backed task input without invoking getters", () => {
+    let getterCalls = 0;
+    const hostileTask = Object.defineProperty({ ...task }, "taskId", {
+      enumerable: true,
+      get() {
+        getterCalls += 1;
+        return task.taskId;
+      },
+    });
+    expect(authorizeAiTask(hostileTask, context)).toEqual({
+      allowed: false,
+      reason: "invalid_task",
+    });
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects unauthenticated, mismatched actor and mismatched tenant", () => {
     expect(authorizeAiTask(task, { ...context, authenticated: false })).toEqual({
       allowed: false, reason: "unauthenticated",
