@@ -86,7 +86,7 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
     expect(projection.source_file_candidate_count).toBeGreaterThan(0);
     expect(projection.source_evidence.implementation_authorized).toBe(false);
     expect(projection.source_evidence.writes_authorized).toBe(false);
-    expect(projection.financial_lineage_flow_count).toBeGreaterThan(0);
+    expect(projection.financial_lineage_flow_count).toBe(8);
     expect(projection.p0a_financial_lineage.implementation_authorized).toBe(false);
     expect(projection.p0a_financial_lineage.migrations_authorized).toBe(false);
     const designReview = projection.review_tasks.find((task) =>
@@ -100,7 +100,13 @@ describe("PDSE dispatch readiness terminal-state gates", () => {
       "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
       "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
       "P0A-FX-REPORTING-CONVERSION",
+      "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
     ]));
+    const allocationLineage = projection.p0a_financial_lineage.flows.find((flow) =>
+      flow.flow_id === "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION"
+    );
+    expect(allocationLineage.nodes.find((node) => node.node_id === "allocation-release-provenance-gap").kind)
+      .toBe("unverified_gap");
     const checkoutLineage = projection.p0a_financial_lineage.flows.find((flow) =>
       flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT"
     );
