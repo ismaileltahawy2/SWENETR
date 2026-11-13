@@ -83,7 +83,11 @@ export function evaluateAiTaskIdempotencyReplay(input: {
     || task.tenantId !== input.request.tenantId) {
     return { replayed: false, reason: "idempotency_scope_mismatch" };
   }
-  if ((input.request.resourceId !== undefined && task.resourceScope.length !== 1)
+  const requiresResourceId = input.request.capabilityId === "orders.customer.timeline.read-own"
+    || input.request.capabilityId === "orders.merchant.timeline.read-own";
+  if (task.resourceScope.length !== 1
+    || (requiresResourceId && !input.request.resourceId?.trim())
+    || (!requiresResourceId && input.request.resourceId !== undefined)
     || (input.request.resourceId !== undefined && task.resourceScope[0].id !== input.request.resourceId)
     || task.mode !== "read" || task.capabilityIds.length !== 1
     || task.capabilityIds[0] !== input.request.capabilityId
