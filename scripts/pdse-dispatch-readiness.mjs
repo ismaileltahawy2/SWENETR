@@ -125,6 +125,7 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
                   ? "human_review_of_user_journey"
                   : "human_review_of_surface_or_journey_impact",
       evidence_refs: Array.isArray(task.evidence_refs) ? [...task.evidence_refs] : [],
+      decision_focus: task.decision_focus ?? null,
       candidate_workstreams: Array.isArray(task.candidate_workstreams)
         ? [...task.candidate_workstreams]
         : [],
