@@ -415,8 +415,8 @@ test("missing cancellation audit event aborts the whole cancellation transaction
         .run("order-1", "order-1");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
         .run("cancel-event-suppressed", "order-1", "merchant-1");
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')")
-        .run("cancel-guard", "order-1", "merchant-1", "cancel-event-suppressed", "order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' AND e.actor_user_id=? WHERE (SELECT COUNT(*) FROM order_events exact_events WHERE exact_events.order_id=o.id AND exact_events.event_type='cancelled')=1 AND o.id=? AND o.merchant_id=? AND o.status='cancelled')")
+        .run("cancel-guard", "order-1", "merchant-1", "cancel-event-suppressed", "merchant-1", "order-1", "merchant-1");
     });
     expect(() => attempt()).toThrow();
 
