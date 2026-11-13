@@ -4,9 +4,17 @@ import { join } from "node:path";
 
 test("storefront exposes only verified, available stockout route choices", () => {
   const query = readFileSync(join(import.meta.dir, "../src/lib/commerce/stockout-route-queries.ts"), "utf8");
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
+  const adapterStart = api.indexOf("export const listPublicStockoutRouteOptions");
+  const adapterEnd = api.indexOf("export const createProduct", adapterStart);
+  const adapter = api.slice(adapterStart, adapterEnd);
 
+  expect(adapter).toContain("queryPublicStockoutRouteOptions(requireDb())");
+  expect(adapter).not.toContain("SELECT");
   expect(query).toContain("export async function listPublicStockoutRouteOptions");
+  expect(query).not.toContain(".run(");
+  expect(query).not.toContain(".batch(");
   expect(query).toContain("receiving.stock>0");
   expect(query).toContain("c.verification_status='verified'");
   expect(query).toContain("origin.stock=0");
