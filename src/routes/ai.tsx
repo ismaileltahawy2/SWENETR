@@ -154,40 +154,12 @@ function AiWorkspacePage() {
     setBusy(true);
     setMessage("");
     setResult(null);
-    const createdAt = new Date();
-    const expiresAt = new Date(createdAt.getTime() + 5 * 60 * 1000);
     const isPrepare = capability === "supplier.workspace.prepare";
-    const resourceType = capability === "catalog.public.read"
-      ? "public_catalog_product"
-      : capability === "orders.customer.read-own"
-        ? "customer_order"
-        : capability === "orders.merchant.read-own"
-          ? "merchant_order"
-          : capability === "inventory.merchant.read-own"
-            ? "merchant_inventory"
-            : "supplier_workspace";
-    const resourceId = capability === "catalog.public.read" ? "catalog" : account.id;
-    const taskId = crypto.randomUUID();
-    const envelope = {
-      schemaVersion: 1 as const,
-      taskId,
-      parentTaskId: null,
-      principal: { kind: "human" as const, id: account.id },
-      tenantId: account.id,
-      intent: capability,
-      mode: isPrepare ? "prepare" as const : "read" as const,
-      resourceScope: [{ type: resourceType, id: resourceId, tenantId: account.id }],
-      capabilityIds: [capability],
-      policyVersion: "commerce-ai-v1",
-      correlationId: crypto.randomUUID(),
-      createdAt: createdAt.toISOString(),
-      expiresAt: expiresAt.toISOString(),
-    };
 
     try {
       const response = isPrepare
-        ? await prepareAiSupplierWorkspace({ data: envelope })
-        : await readAiCommerceResource({ data: envelope });
+        ? await prepareAiSupplierWorkspace({ data: { capabilityId: capability } })
+        : await readAiCommerceResource({ data: { capabilityId: capability } });
       setResult(response);
       if (!response.ok) setMessage("لم تُنفّذ المهمة: " + response.reason);
     } catch {
