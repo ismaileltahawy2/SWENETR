@@ -62,9 +62,9 @@
           "node_id": "storefront-test",
           "kind": "test_source",
           "file_id": "TEST-CURRENCY-MINOR",
-          "symbol": "runtime Intl minor-unit helper tests",
-          "line_start": 1,
-          "line_end": 1,
+          "symbol": "uses runtime ISO currency metadata for currencies with different precision",
+          "line_start": 5,
+          "line_end": 11,
           "layer_ids": [
             "L11"
           ],
@@ -87,6 +87,36 @@
           "evidence_refs": [
             "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-c--monetary-roots-and-order-atomicity"
           ]
+        },
+        {
+          "node_id": "storefront-card-render",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "product card money(price_minor, currency)",
+          "line_start": 740,
+          "line_end": 740,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+          ]
+        },
+        {
+          "node_id": "storefront-selected-render",
+          "kind": "ui_consumer",
+          "file_id": "UI-STOREFRONT",
+          "symbol": "selected product price money(price_minor, currency)",
+          "line_start": 974,
+          "line_end": 976,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#public-storefront-product-cards-and-selected-product-panel"
+          ]
         }
       ],
       "edges": [
@@ -101,6 +131,18 @@
           "to": "storefront-test",
           "relation": "presentation_acceptance_coverage",
           "status": "coverage_gap"
+        },
+        {
+          "from": "storefront-api",
+          "to": "storefront-card-render",
+          "relation": "product_DTO_consumed_by_card",
+          "status": "source_verified"
+        },
+        {
+          "from": "storefront-api",
+          "to": "storefront-selected-render",
+          "relation": "product_DTO_consumed_by_selected_product_panel",
+          "status": "source_verified"
         }
       ],
       "limitations": [
@@ -160,9 +202,9 @@
           "node_id": "merchant-kpi-test",
           "kind": "test_source",
           "file_id": "TEST-MERCHANT-DASHBOARD",
-          "symbol": "merchant attribution SQL shape; one-currency scalar",
-          "line_start": 1,
-          "line_end": 1,
+          "symbol": "merchant dashboard metrics exclude orders attributed to a different merchant",
+          "line_start": 4,
+          "line_end": 25,
           "layer_ids": [
             "L11"
           ],
@@ -185,6 +227,21 @@
           "evidence_refs": [
             "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-f--read-models-aggregation-and-ui"
           ]
+        },
+        {
+          "node_id": "merchant-kpi-format",
+          "kind": "ui_consumer",
+          "file_id": "UI-MERCHANT-DASHBOARD",
+          "symbol": "money(minor, currency) fixed two-digit formatter",
+          "line_start": 21,
+          "line_end": 27,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#merchant-sales-kpi"
+          ]
         }
       ],
       "edges": [
@@ -199,6 +256,12 @@
           "to": "merchant-kpi-test",
           "relation": "query_contract_tested",
           "status": "partial_coverage"
+        },
+        {
+          "from": "merchant-kpi-api",
+          "to": "merchant-kpi-format",
+          "relation": "sales_minor_scalar_formatted",
+          "status": "source_verified"
         }
       ],
       "limitations": [
@@ -256,9 +319,9 @@
           "node_id": "surplus-test",
           "kind": "test_source",
           "file_id": "TEST-BUDGET-SURPLUS",
-          "symbol": "owner Budget Surplus ledger read model and row-level controls",
-          "line_start": 1,
-          "line_end": 1,
+          "symbol": "Budget Surplus rejects currency mismatch, over-allocation, duplicate entries, edits and deletion",
+          "line_start": 41,
+          "line_end": 60,
           "layer_ids": [
             "L11"
           ],
@@ -281,6 +344,21 @@
           "evidence_refs": [
             "docs/PDSE-P0A-IMPLEMENTATION-READINESS-20261110.md#gate-f--read-models-aggregation-and-ui"
           ]
+        },
+        {
+          "node_id": "surplus-ui-rows",
+          "kind": "ui_consumer",
+          "file_id": "UI-OWNER-DEVELOPER",
+          "symbol": "totals.map and entries.map formatted with formatMinor",
+          "line_start": 295,
+          "line_end": 332,
+          "layer_ids": [
+            "L10"
+          ],
+          "status": "consumer_verified",
+          "evidence_refs": [
+            "docs/PDSE-P0A-READ-MODEL-UI-ACCEPTANCE-MATRIX-20261110.md#owner-budget-surplus-ui"
+          ]
         }
       ],
       "edges": [
@@ -295,6 +373,12 @@
           "to": "surplus-test",
           "relation": "read_model_contract_tested",
           "status": "partial_coverage"
+        },
+        {
+          "from": "surplus-api",
+          "to": "surplus-ui-rows",
+          "relation": "minor_unit_rows_and_totals_rendered",
+          "status": "source_verified"
         }
       ],
       "limitations": [
@@ -353,9 +437,9 @@
           "node_id": "tahawy-test",
           "kind": "test_source",
           "file_id": "TEST-TAHAWY-CURRENCY",
-          "symbol": "currency/digit context and reversal tests; no release collision",
-          "line_start": 1,
-          "line_end": 1,
+          "symbol": "keeps same-code and same-precision entries in separate definition releases; rejects missing release identity",
+          "line_start": 48,
+          "line_end": 108,
           "layer_ids": [
             "L3",
             "L7",
