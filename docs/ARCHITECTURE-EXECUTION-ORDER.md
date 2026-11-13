@@ -1116,3 +1116,15 @@ The storefront now resolves the current account role through the existing `getAc
 Customer order history is now implemented as a read-only, authenticated slice with SQL ownership filtering and minimized personal-data projection. Customer sign-in, storefront navigation and `/orders` are connected. CircleCI `verify` succeeded on `4d7f0240bb420fb8feef0fda1790bf98cd444b79`.
 
 Source inspection confirms a separate product gap: supplier currently exists only as an account role/registration option in the inspected commerce API. No supplier-specific API operations or workspace route were found. Next P0 discovery is to define the supplier bounded context from explicit business rules before creating supplier workflows; do not infer procurement, stock feeds or purchase-order behavior.
+
+
+### Customer order activity timeline — implementation slice 2
+
+Added a customer-only order activity detail route at `/orders/$orderId`.
+- Timeline reads are scoped by both the authenticated customer ID and requested order ID.
+- Only lifecycle event types `created`, `accepted`, `fulfilled`, and `cancelled` are returned.
+- Internal guard events, commission/referral events and free-text event notes are excluded from the customer response.
+- Added query tests for ownership binding, event allowlisting, omission of notes and missing-scope rejection.
+- Registered both customer routes in the checked-in TanStack route tree.
+
+This is read-only order visibility. It does not add cancellation, refund, payment, dispute or order-state mutation behavior.
