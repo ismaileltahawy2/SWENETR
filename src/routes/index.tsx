@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { formatMinorCurrency } from "@/lib/commerce/format-minor-currency";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants, getAccount } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
@@ -129,13 +130,6 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-function money(minor: number, currency = "EGP", locale = "ar-EG") {
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 2,
-  }).format(minor / 100);
-}
 function Icon({
   name,
 }: {
@@ -753,11 +747,12 @@ function HomePage() {
                   <p>{product.description}</p>
                   <div className="sw-product-buy">
                     <strong>
-                      {money(
+                      {formatMinorCurrency(
                         listedPriceMinor(product.price_minor),
                         product.currency,
+                        product.currency_minor_digits,
                         language === "ar" ? "ar-EG" : "en-EG",
-                      )}
+                      ) ?? (language === "ar" ? "السعر غير متاح — دقة العملة غير محددة" : "Price unavailable — currency precision unknown")}
                     </strong>
                     <button
                       disabled={product.stock < 1}
@@ -987,11 +982,12 @@ function HomePage() {
             <div className="sw-modal-product">
               <span>{selectedProduct.category}</span>
               <strong>
-                {money(
+                {formatMinorCurrency(
                   listedPriceMinor(selectedProduct.price_minor),
                   selectedProduct.currency,
+                  selectedProduct.currency_minor_digits,
                   language === "ar" ? "ar-EG" : "en-EG",
-                )}
+                ) ?? (language === "ar" ? "السعر غير متاح — دقة العملة غير محددة" : "Price unavailable — currency precision unknown")}
               </strong>
             </div>
             <form className="sw-form" onSubmit={handleOrder}>
