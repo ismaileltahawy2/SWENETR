@@ -733,6 +733,9 @@ describe("PDSE read-only impact analyzer", () => {
       task.acceptance.some((item) => item.includes("not approved assignments")) &&
       task.acceptance.some((item) => item.includes("do not create scheduler dependencies"))
     )).toBe(true);
+    expect(plan.surface_impacts.review_tasks.every((task) =>
+      Array.isArray(task.evidence_refs) && task.evidence_refs.length > 0
+    )).toBe(true);
     expect(plan.surface_impacts.review_batch_integrity).toEqual({
       status: "complete",
       missing_task_ids: [],
@@ -1657,6 +1660,21 @@ describe("PDSE generated plan artifact verifier", () => {
     focusTask.decision_focus = "";
     expect(verifyPdsePlanArtifact(missingFocus)).toContain(
       `surface ownership review task ${focusTask.task_id} lacks evidence or is not non-binding`,
+    );
+  });
+
+  test("rejects surface and journey review tasks without source references", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["architecture"],
+      risk_tier: "R2",
+    });
+    const mappingTask = plan.surface_impacts.review_tasks.find((task) =>
+      task.task_id === "MAP-SURFACE-ARCHITECTURE"
+    );
+    mappingTask.evidence_refs = [];
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "surface review task MAP-SURFACE-ARCHITECTURE lacks source evidence references",
     );
   });
 
