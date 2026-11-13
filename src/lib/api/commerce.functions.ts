@@ -516,7 +516,6 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
     "orders.customer.read-own",
     "orders.merchant.read-own",
     "inventory.merchant.read-own",
-    "supplier.workspace.prepare",
   ]) }))
   .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
@@ -716,13 +715,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
  * orders, or approval evidence.
  */
 export const prepareAiSupplierWorkspace = createServerFn({ method: "POST" })
-  .validator(z.object({ capabilityId: z.enum([
-    "catalog.public.read",
-    "orders.customer.read-own",
-    "orders.merchant.read-own",
-    "inventory.merchant.read-own",
-    "supplier.workspace.prepare",
-  ]) }))
+  .validator(z.object({ capabilityId: z.literal("supplier.workspace.prepare") }))
   .handler(async ({ data: request }) => {
     const db = requireDb().withSession("first-primary");
     const actor = await currentUser(db);
