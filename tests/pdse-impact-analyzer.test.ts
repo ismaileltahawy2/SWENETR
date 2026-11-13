@@ -878,6 +878,18 @@ describe("PDSE read-only impact analyzer", () => {
     expect(positions.get("ARC")).toBeLessThan(positions.get("FIN"));
     expect(positions.get("FIN")).toBeLessThan(positions.get("DB"));
     expect(positions.get("DB")).toBeLessThan(positions.get("BE"));
+    const apiWorkstream = plan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "API");
+    expect(apiWorkstream.dependencies).toContain("BE");
+    expect(plan.architecture_dependency_graph.workstream_crosswalk.applied_constraints)
+      .toContainEqual(expect.objectContaining({
+        from_layer: "L2",
+        to_layer: "L9",
+        from_workstream: "BE",
+        to_workstreams: ["API"],
+        edge_kind: "commerce-read-projection",
+        confidence: "confirmed",
+      }));
     expect(plan.human_gates.length).toBeGreaterThan(0);
     expect(plan.execution_authorized).toBe(false);
   });
