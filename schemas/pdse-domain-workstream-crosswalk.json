@@ -158,20 +158,21 @@
     {
       "layer_id": "L9",
       "domain": "read_models_api",
-      "mapping_status": "requires_architecture_decision",
-      "required_workstreams": [],
-      "supporting_workstreams": [],
-      "candidate_workstreams": [
-        "API",
+      "mapping_status": "confirmed",
+      "required_workstreams": [
+        "API"
+      ],
+      "supporting_workstreams": [
         "BE",
         "DB"
       ],
+      "candidate_workstreams": [],
       "evidence_refs": [
         "docs/PDSE-DOMAIN-DEPENDENCY-MAP-20261110.md#canonical-dependency-layers",
         "docs/PDSE-ARCHITECTURE-TO-UI-SYNCHRONIZATION-CONTRACT-20261111.md#deterministic-impact-resolution"
       ],
-      "note": "The source-to-API lineage is defined, but primary and supporting workstream ownership is not.",
-      "confidence": "unknown"
+      "note": "The domain layer is explicitly defined as read models and API contracts; the source-to-query inventory assigns SQL projections to backend/data work and API DTO exposure to the API contract lane.",
+      "confidence": "confirmed"
     },
     {
       "layer_id": "L10",
