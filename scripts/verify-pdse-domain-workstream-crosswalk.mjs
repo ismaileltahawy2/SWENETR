@@ -54,6 +54,9 @@ export function verifyPdseDomainWorkstreamCrosswalk(crosswalk) {
     if (typeof mapping.domain !== "string" || !mapping.domain.trim()) {
       errors.push(`${path}.domain must be a non-empty string`);
     }
+    if (!["confirmed", "partial", "unknown"].includes(mapping.confidence)) {
+      errors.push(`${path}.confidence must be confirmed, partial or unknown`);
+    }
     if (!MAPPING_STATES.has(mapping.mapping_status)) {
       errors.push(`${path}.mapping_status is unsupported`);
     }
