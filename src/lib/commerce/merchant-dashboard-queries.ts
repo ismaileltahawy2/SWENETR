@@ -8,6 +8,7 @@ export type MerchantDashboardProduct = {
   category: string;
   price_minor: number;
   currency: string;
+  currency_minor_digits: number | null;
   stock: number;
   status: string;
   created_at: string;
@@ -36,7 +37,12 @@ export type MerchantDashboardOrder = {
 export type MerchantDashboardReadModel = {
   products: MerchantDashboardProduct[];
   orders: MerchantDashboardOrder[];
-  stats: { products: number; orders: number; pending: number; salesMinor: number };
+  stats: {
+    products: number;
+    orders: number;
+    pending: number;
+    salesByCurrency: Array<{ currency: string; currency_minor_digits: number | null; salesMinor: number }>;
+  };
 };
 
 type DashboardDatabase = Pick<D1Database, "prepare">;
@@ -52,14 +58,15 @@ export async function getMerchantDashboardReadModel(
 ): Promise<MerchantDashboardReadModel> {
   if (!merchantId.trim()) throw new Error("merchantId is required");
 
-  const [products, orders, stats] = await Promise.all([
-    db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.stock,p.status,p.created_at,p.canonical_product_id,
+  const [products, orders, stats, salesByCurrency] = await Promise.all([
+    db.prepare(`SELECT p.id,p.owner_id,p.title,p.description,p.category,p.price_minor,p.currency,p.currency_minor_digits,p.stock,p.status,p.created_at,p.canonical_product_id,
         (SELECT COUNT(*) FROM orders o WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales,
         (SELECT c.verification_status FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS identity_verification_status,
         (SELECT json_extract(c.canonical_key,'$[2]') FROM canonical_product_identities c WHERE c.id=p.canonical_product_id) AS manufacturing_year
         FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL ORDER BY p.created_at DESC LIMIT 50`).bind(merchantId).all<MerchantDashboardProduct>(),
     db.prepare("SELECT orders.*, products.title AS product_title FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50").bind(merchantId).all<MerchantDashboardOrder>(),
-    db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END) AS salesMinor FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(merchantId).first<{products:number;orders:number;pending:number;salesMinor:number|null}>()
+    db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(merchantId).first<{products:number;orders:number;pending:number}>(),
+    db.prepare("SELECT currency,currency_minor_digits,SUM(total_minor) AS salesMinor FROM orders WHERE merchant_id=? AND status='fulfilled' GROUP BY currency,currency_minor_digits ORDER BY currency,currency_minor_digits").bind(merchantId).all<{currency:string;currency_minor_digits:number|null;salesMinor:number}>()
   ]);
 
   return {
@@ -69,7 +76,7 @@ export async function getMerchantDashboardReadModel(
       products: stats?.products ?? 0,
       orders: stats?.orders ?? 0,
       pending: stats?.pending ?? 0,
-      salesMinor: stats?.salesMinor ?? 0,
+      salesByCurrency: salesByCurrency.results ?? [],
     },
   };
 }
