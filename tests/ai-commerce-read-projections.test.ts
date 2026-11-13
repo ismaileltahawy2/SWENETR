@@ -1,11 +1,42 @@
 import { describe, expect, test } from "bun:test";
 import {
   projectAiCustomerOrder,
+  projectAiPublicCatalogOffer,
   projectAiMerchantInventory,
   projectAiMerchantOrder,
 } from "../src/lib/ai/commerce-read-projections";
 
-describe("AI merchant read projections", () => {
+describe("AI commerce read projections", () => {
+  test("projects only the public catalog contract and normalizes money/stock field names", () => {
+    const projection = projectAiPublicCatalogOffer({
+      id: "product-public-1",
+      title: "Phone model X",
+      description: "Public product description",
+      category: "Electronics",
+      price_minor: 125000,
+      currency: "EGP",
+      currency_minor_digits: 2,
+      stock: 7,
+      status: "active",
+      created_at: "2026-11-13T10:00:00.000Z",
+      unexpected_internal_field: "must not escape",
+    });
+    expect(projection).toEqual({
+      id: "product-public-1",
+      title: "Phone model X",
+      description: "Public product description",
+      category: "Electronics",
+      priceMinor: 125000,
+      currency: "EGP",
+      currencyMinorDigits: 2,
+      availableStock: 7,
+      status: "active",
+      createdAt: "2026-11-13T10:00:00.000Z",
+    });
+    expect(projection).not.toHaveProperty("unexpected_internal_field");
+    expect(projection).not.toHaveProperty("owner_id");
+  });
+
   test("allow-lists order facts and excludes customer contact and delivery PII", () => {
     const projection = projectAiMerchantOrder({
       id: "order-1",
