@@ -64,8 +64,17 @@ describe("PDSE read-only impact analyzer", () => {
       "src/routes/policies.tsx",
       "src/routes/suggestions.tsx",
     ]);
-    expect(plan.execution_authorized).toBe(false);
-    expect(plan.write_operations).toBe(false);
+    const uiWorkstream = publicPageUiPlan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "UI");
+    const designWorkstream = publicPageUiPlan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "DSN");
+    expect(uiWorkstream.dependencies).toContain("SEC");
+    expect(designWorkstream.dependencies).toContain("SEC");
+    expect(publicPageUiPlan.architecture_dependency_graph.workstream_crosswalk.scheduling_constraints_applied).toBe(true);
+    expect(publicPageUiPlan.architecture_dependency_graph.workstream_crosswalk.applied_constraints)
+      .toContainEqual(expect.objectContaining({ from_layer: "L1", to_layer: "L10", from_workstream: "SEC" }));
+    expect(publicPageUiPlan.execution_authorized).toBe(false);
+    expect(publicPageUiPlan.write_operations).toBe(false);
   });
 
   test("rejects evidence paths whose symlink target escapes the repository root", () => {
@@ -107,6 +116,8 @@ describe("PDSE read-only impact analyzer", () => {
       "scripts/pdse-impact-analyzer.mjs",
       "scripts/pdse-contract-consumer-resolver.mjs",
       "scripts/pdse-semver.mjs",
+      "scripts/verify-pdse-domain-dependency-graph.mjs",
+      "scripts/verify-pdse-domain-workstream-crosswalk.mjs",
       "schemas/change-manifest.schema.json",
       "schemas/pdse-contract-consumer-map.schema.json",
     ]);
