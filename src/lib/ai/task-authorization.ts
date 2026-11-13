@@ -18,6 +18,7 @@ export type AiTaskAuthorizationDecision =
       | "identity_mismatch"
       | "tenant_mismatch"
       | "invalid_clock"
+      | "task_window_invalid"
       | "task_expired"
       | "capability_mode_mismatch"
       | "resource_owner_unresolved"
@@ -49,7 +50,14 @@ export function authorizeAiTask(
   }
   const now = Date.parse(context.now);
   if (!Number.isFinite(now)) return { allowed: false, reason: "invalid_clock" };
-  if (Date.parse(task.expiresAt) <= now) return { allowed: false, reason: "task_expired" };
+  const createdAt = Date.parse(task.createdAt);
+  const expiresAt = Date.parse(task.expiresAt);
+  // Task envelopes are short-lived requests, not durable authorization grants.
+  // Allow one minute of client clock skew, but cap the declared lifetime at 15 minutes.
+  if (createdAt > now + 60_000 || expiresAt - createdAt > 15 * 60_000) {
+    return { allowed: false, reason: "task_window_invalid" };
+  }
+  if (expiresAt <= now) return { allowed: false, reason: "task_expired" };
 
   if (task.mode === "execute") {
     // The current registry intentionally has no executable capabilities.
