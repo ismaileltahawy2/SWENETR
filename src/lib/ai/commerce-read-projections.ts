@@ -1,8 +1,38 @@
+import type { PublicCatalogOffer } from "../commerce/catalog-queries";
 import type {
   MerchantDashboardOrder,
   MerchantDashboardProduct,
 } from "../commerce/merchant-dashboard-queries";
 import type { CustomerOrderSummary } from "../commerce/customer-order-queries";
+
+export type AiPublicCatalogProjection = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  priceMinor: number;
+  currency: string;
+  currencyMinorDigits: number | null;
+  availableStock: number;
+  status: string;
+  createdAt: string;
+};
+
+/** Explicit public-catalog allow-list; internal fields never cross the AI boundary. */
+export function projectAiPublicCatalogOffer(offer: PublicCatalogOffer): AiPublicCatalogProjection {
+  return {
+    id: offer.id,
+    title: offer.title,
+    description: offer.description,
+    category: offer.category,
+    priceMinor: offer.price_minor,
+    currency: offer.currency,
+    currencyMinorDigits: offer.currency_minor_digits,
+    availableStock: offer.stock,
+    status: offer.status,
+    createdAt: offer.created_at,
+  };
+}
 
 export type AiMerchantOrderProjection = {
   id: string;
