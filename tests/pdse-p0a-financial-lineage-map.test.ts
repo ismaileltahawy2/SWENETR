@@ -12,6 +12,7 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
   test("validates the seven audited monetary flows without granting implementation authority", () => {
     expect(verifyPdseP0AFinancialLineageMap(map, sourceMap)).toEqual([]);
     expect(map.flows.map((flow) => flow.flow_id)).toEqual([
+      "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
@@ -27,6 +28,13 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       ownership_authorized: false,
       production_authorized: false,
     });
+    const allocation = map.flows.find((flow) =>
+      flow.flow_id === "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION"
+    );
+    expect(allocation.nodes.find((node) => node.node_id === "allocation-release-provenance-gap").kind)
+      .toBe("unverified_gap");
+    expect(allocation.nodes.find((node) => node.node_id === "commission-allocation-row").symbol)
+      .toMatch(/no minor digits or definition release ID/);
     const checkout = map.flows.find((flow) =>
       flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT"
     );
@@ -55,6 +63,7 @@ describe("PDSE P0-A financial source-to-consumer lineage", () => {
       map, ["finance"], sourceMap, "a".repeat(64),
     );
     expect(finance.affected_flow_ids).toEqual([
+      "P0A-COMMISSION-ALLOCATION-DESCENDANT-PRECISION",
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
