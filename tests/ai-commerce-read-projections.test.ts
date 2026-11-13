@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+import {
+  projectAiMerchantInventory,
+  projectAiMerchantOrder,
+} from "../src/lib/ai/commerce-read-projections";
+
+describe("AI merchant read projections", () => {
+  test("allow-lists order facts and excludes customer contact and delivery PII", () => {
+    const projection = projectAiMerchantOrder({
+      id: "order-1",
+      product_title: "Phone model X",
+      merchant_id: "merchant-1",
+      customer_name: "Private Customer",
+      customer_phone: "+201000000000",
+      delivery_address: "Private delivery address",
+      quantity: 2,
+      unit_price_minor: 125000,
+      total_minor: 250000,
+      currency: "EGP",
+      currency_minor_digits: 2,
+      status: "pending",
+      created_at: "2026-11-13T10:00:00.000Z",
+    });
+
+    expect(projection).toEqual({
+      id: "order-1",
+      productTitle: "Phone model X",
+      quantity: 2,
+      unitPriceMinor: 125000,
+      totalMinor: 250000,
+      currency: "EGP",
+      currencyMinorDigits: 2,
+      status: "pending",
+      createdAt: "2026-11-13T10:00:00.000Z",
+    });
+    expect(JSON.stringify(projection)).not.toContain("Private Customer");
+    expect(JSON.stringify(projection)).not.toContain("+201000000000");
+    expect(JSON.stringify(projection)).not.toContain("Private delivery address");
+    expect(projection).not.toHaveProperty("merchant_id");
+  });
+
+  test("allow-lists inventory operations and excludes ownership and verification internals", () => {
+    const projection = projectAiMerchantInventory({
+      id: "product-1",
+      owner_id: "merchant-1",
+      title: "Phone model X",
+      description: "Internal product description",
+      category: "Electronics",
+      price_minor: 125000,
+      currency: "EGP",
+      currency_minor_digits: 2,
+      stock: 7,
+      status: "active",
+      created_at: "2026-11-13T10:00:00.000Z",
+      canonical_product_id: "canonical-1",
+      fulfilled_sales: 12,
+      identity_verification_status: "verified",
+      manufacturing_year: "2026",
+    });
+
+    expect(projection).toEqual({
+      id: "product-1",
+      title: "Phone model X",
+      category: "Electronics",
+      priceMinor: 125000,
+      currency: "EGP",
+      currencyMinorDigits: 2,
+      stock: 7,
+      status: "active",
+    });
+    expect(projection).not.toHaveProperty("owner_id");
+    expect(projection).not.toHaveProperty("canonical_product_id");
+    expect(projection).not.toHaveProperty("identity_verification_status");
+    expect(projection).not.toHaveProperty("fulfilled_sales");
+  });
+});
