@@ -40,3 +40,18 @@ test("AI merchant inventory uses a minimal owner-scoped query instead of the ful
   expect(query).not.toContain("delivery_address");
   expect(projection).toContain("MerchantInventoryItem");
 });
+
+test("AI merchant order reads use the minimal owner-scoped query", () => {
+  const api = read("src/lib/api/commerce.functions.ts");
+  const query = read("src/lib/commerce/merchant-order-queries.ts");
+  const projection = read("src/lib/ai/commerce-read-projections.ts");
+
+  expect(api).toContain("listMerchantOrders(db, actor.id)");
+  expect(api).not.toContain("(await getMerchantDashboardReadModel(db, actor.id)).orders.map(projectAiMerchantOrder)");
+  expect(query).toContain("WHERE o.merchant_id=?");
+  expect(query).toContain("p.owner_id=o.merchant_id");
+  expect(query).toContain("LIMIT 100");
+  expect(query).not.toContain("customer_phone");
+  expect(query).not.toContain("delivery_address");
+  expect(projection).toContain("MerchantOrderSummary");
+});
