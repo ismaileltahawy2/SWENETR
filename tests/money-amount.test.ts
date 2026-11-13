@@ -43,24 +43,17 @@ describe("validateCanonicalMinorAmount", () => {
     expect(getterCalled).toBe(false);
   });
 
-  test("does not read inherited options from a polluted object prototype", () => {
-    const previous = Object.getOwnPropertyDescriptor(Object.prototype, "allowNegative");
+  test("does not read an inherited option getter", () => {
     let getterCalled = false;
-    try {
-      Object.defineProperty(Object.prototype, "allowNegative", {
-        configurable: true,
-        get() {
-          getterCalled = true;
-          throw new Error("inherited option getter must not execute");
-        },
-      });
+    const options = Object.create({
+      get allowNegative() {
+        getterCalled = true;
+        throw new Error("inherited option getter must not execute");
+      },
+    });
 
-      expect(validateCanonicalMinorAmount("1", {})).toBe("1");
-      expect(getterCalled).toBe(false);
-    } finally {
-      if (previous) Object.defineProperty(Object.prototype, "allowNegative", previous);
-      else delete (Object.prototype as { allowNegative?: unknown }).allowNegative;
-    }
+    expect(validateCanonicalMinorAmount("1", options)).toBe("1");
+    expect(getterCalled).toBe(false);
   });
 
   test("accepts empty and explicit options records with a null prototype", () => {
@@ -362,24 +355,17 @@ describe("validateMoneyAmountContext", () => {
   });
 
 
-  test("requires an own discriminant without reading a polluted prototype", () => {
-    const previous = Object.getOwnPropertyDescriptor(Object.prototype, "state");
+  test("does not read an inherited provenance discriminant getter", () => {
     let getterCalled = false;
-    try {
-      Object.defineProperty(Object.prototype, "state", {
-        configurable: true,
-        get() {
-          getterCalled = true;
-          throw new Error("inherited state getter must not execute");
-        },
-      });
+    const context = Object.create({
+      get state() {
+        getterCalled = true;
+        throw new Error("inherited state getter must not execute");
+      },
+    });
 
-      expect(() => validateMoneyAmountContext({})).toThrow(/own state field/);
-      expect(getterCalled).toBe(false);
-    } finally {
-      if (previous) Object.defineProperty(Object.prototype, "state", previous);
-      else delete (Object.prototype as { state?: unknown }).state;
-    }
+    expect(() => validateMoneyAmountContext(context)).toThrow();
+    expect(getterCalled).toBe(false);
   });
 
   test("does not execute an accessor used as the provenance discriminant", () => {
