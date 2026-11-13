@@ -1295,3 +1295,8 @@ The SQLite lifecycle regression fixtures were aligned with the production sentin
 ### Order terminal-event cardinality — 2026-11-13
 
 Hardened cancellation batch readback and its in-batch rollback sentinel: a cancellation is accepted only when the order is terminal `cancelled` and exactly one cancellation event exists for that order, owned by the acting merchant. Duplicate or foreign cancellation events now fail closed; the sentinel aborts the batch so a stock restoration cannot commit alongside ambiguous audit evidence. Acceptance and fulfillment use equivalent exact-event cardinality/actor checks. Added regression coverage for duplicate cancellation evidence and endpoint source contracts; cancellation readback helper tests cover missing, duplicate, foreign-actor, and non-terminal evidence. No stock, commission, or settlement policy was changed.
+
+
+### Stockout candidate selection race guard — 2026-11-13
+
+The merchant dashboard now versions each stockout-candidate lookup. When the origin product changes, a newer lookup supersedes any older in-flight request; stale responses are ignored, the receiver selector remains disabled while the current lookup is pending, and unmount invalidates outstanding responses. Blocked/ambiguous route-chain paths also clear the loading state. Added a source-contract regression test for request versioning, stale-response rejection, pending-state gating, and unmount invalidation. This is a UI consistency fix only; the server remains authoritative for candidate eligibility and route creation.
