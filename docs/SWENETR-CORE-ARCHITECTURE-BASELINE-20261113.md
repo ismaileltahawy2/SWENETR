@@ -180,7 +180,7 @@ Routes remain thin experience adapters. Server commands enforce identity, role, 
 
 ### P0 — Establish the system's canonical structure
 1. Freeze the system context, bounded-context catalog and domain ownership boundaries.
-2. Define the core entity/aggregate model and canonical identifiers.
+2. Define the core entity/aggregate model and canonical identifiers. **Working proposal created:** [SWENETR-CORE-AGGREGATE-CATALOG-20261113.md](./SWENETR-CORE-AGGREGATE-CATALOG-20261113.md); owner decisions remain open and no implementation is authorized by that proposal.
 3. Define the order lifecycle and one-active-route state machine.
 4. Define identity, business roles, scoped permissions and consent boundaries.
 5. Define the cross-context command/event contract and database transaction boundaries.
