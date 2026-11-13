@@ -1081,3 +1081,14 @@ This is the first bounded source implementation of the CORE-08 query boundary. I
 Completed a direct inventory of all 13 route-directory entries. The key gap is now explicit: `/app` redirects to `/dashboard` and is not a unified commerce workspace; supplier, customer order-history, delegated-staff and support-case workspaces have no dedicated routes in the current route directory. The developer route contains protected Budget Surplus access but also module placeholders; it is not a complete owner control plane. See the expanded route matrix in `docs/SWENETR-CORE-SOURCE-RECONCILIATION-20261113.md`.
 
 The first CORE-08 code slice is committed: public catalog query extracted into a read-only module and covered by an authored test. Its CI status remains pending; do not mark the test passed until exact-HEAD verification.
+
+
+## Second CORE-08 implementation slice — merchant dashboard read model — 2026-11-13
+
+**Code committed; CI verification pending.**
+- Added `src/lib/commerce/merchant-dashboard-queries.ts` to own the merchant-scoped products/orders/stats read projection.
+- Updated `getMerchantDashboard` to retain server-side merchant authentication before calling the read-model module.
+- Preserved all three SQL projections and their merchant filters.
+- Added `tests/merchant-dashboard-queries.test.ts` to verify all queries bind the authenticated merchant ID and reject an empty scope.
+
+This extracts read ownership only. No write handler, business rule, database schema or financial operation changed. The tests are authored and await exact-HEAD CI.
