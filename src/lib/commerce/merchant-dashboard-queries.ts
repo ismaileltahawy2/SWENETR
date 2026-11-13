@@ -18,7 +18,7 @@ export type MerchantDashboardProduct = {
   manufacturing_year: string | null;
 };
 
-export export type MerchantOrderTimelineEvent = {
+export type MerchantOrderTimelineEvent = {
   id: string;
   event_type: "created" | "accepted" | "fulfilled" | "cancelled";
   created_at: string;
@@ -54,11 +54,6 @@ export type MerchantDashboardReadModel = {
 
 type DashboardDatabase = Pick<D1Database, "prepare">;
 
-/**
- * Merchant-scoped, read-only dashboard projection.
- * The caller must authenticate and authorize the merchant before invoking it.
- * Every query is constrained by the same merchant ID supplied by that caller.
- */
 /** Merchant-owned lifecycle events only; customer contact and internal notes are excluded. */
 export async function listMerchantOrderTimeline(
   db: DashboardDatabase,
@@ -82,6 +77,11 @@ export async function listMerchantOrderTimeline(
   return { events: result.results ?? [] };
 }
 
+/**
+ * Merchant-scoped, read-only dashboard projection.
+ * The caller must authenticate and authorize the merchant before invoking it.
+ * Every query is constrained by the same merchant ID supplied by that caller.
+ */
 export async function getMerchantDashboardReadModel(
   db: DashboardDatabase,
   merchantId: string,
