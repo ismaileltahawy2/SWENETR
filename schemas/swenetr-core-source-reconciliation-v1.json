@@ -29,7 +29,9 @@
     "tests/account-workspace-routing.test.ts",
     "tests/customer-order-queries.test.ts",
     "tests/core-architecture-contracts.test.ts",
-    "tests/stockout-route-storefront-contract.test.ts"
+    "tests/stockout-route-storefront-contract.test.ts",
+    "src/lib/commerce/stockout-route-queries.ts",
+    "tests/stockout-route-queries.test.ts"
   ],
   "confirmed_capabilities": [
     "TanStack Start file-based routes",
@@ -49,7 +51,8 @@
     "Authenticated supplier workspace landing with supplier-role isolation and no merchant inventory capability reuse",
     "Shared customer merchant supplier role-to-workspace routing",
     "Currency precision-aware order and merchant monetary projections",
-    "Public stockout route projection validates the complete contiguous parent-linked chain prefix"
+    "Public stockout route projection validates the complete contiguous parent-linked chain prefix",
+    "Public stockout route options are isolated in a dedicated read-only commerce query module"
   ],
   "not_established": [
     "Complete delegated business membership authorization",
@@ -114,7 +117,7 @@
       "highest": "0184"
     },
     "route_files": 15,
-    "test_directory_entries": 106,
+    "test_directory_entries": 107,
     "duplicate_numeric_prefixes": [
       "0116",
       "0117",
@@ -139,7 +142,9 @@
     "order-stock-concurrency.test.ts",
     "order-fulfillment-idempotency.test.ts",
     "d1-batch-readback.test.ts",
-    "fulfillment-batch-recovery.test.ts"
+    "fulfillment-batch-recovery.test.ts",
+    "core-architecture-contracts.test.ts",
+    "stockout-route-queries.test.ts"
   ],
   "route_surface_inventory": [
     {
