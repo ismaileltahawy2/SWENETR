@@ -45,6 +45,17 @@ describe("AI task result replay", () => {
     if (decision.replayed) expect(decision.result.output).toEqual(result.output);
   });
 
+  test("rejects accessor-backed task input without invoking its getter", () => {
+    let getterCalls = 0;
+    const hostileTask = Object.defineProperty({ ...task }, "taskId", {
+      enumerable: true,
+      get() { getterCalls += 1; return task.taskId; },
+    });
+    expect(evaluateAiTaskResultReplay({ ...input, requestedTask: hostileTask }))
+      .toEqual({ replayed: false, reason: "invalid_task" });
+    expect(getterCalls).toBe(0);
+  });
+
   test("rejects a changed envelope even when task ID is reused", () => {
     expect(evaluateAiTaskResultReplay({
       ...input,
