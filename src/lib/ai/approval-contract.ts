@@ -16,6 +16,9 @@ export const humanApprovalEvidenceSchema = z.object({
   approvedAt: z.string().datetime({ offset: true }),
   expiresAt: z.string().datetime({ offset: true }),
 }).strict().superRefine((approval, context) => {
+  if (approval.policyVersion !== request.policyVersion) {
+    return { allowed: false, reason: "policy_mismatch" };
+  }
   if (approval.requesterId === approval.approverId) {
     context.addIssue({
       code: "custom",
@@ -38,6 +41,7 @@ export interface ApprovalCheckRequest {
   resourceType: string;
   resourceId: string;
   requesterId: string;
+  policyVersion: string;
   now: string;
 }
 
@@ -48,6 +52,7 @@ export type ApprovalDecision =
       | "digest_mismatch"
       | "resource_mismatch"
       | "requester_mismatch"
+      | "policy_mismatch"
       | "self_approval"
       | "not_approved"
       | "not_yet_valid"
