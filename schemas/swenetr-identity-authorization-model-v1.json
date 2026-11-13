@@ -1,0 +1,216 @@
+{
+  "architecture_id": "SWENETR-IDENTITY-AUTHORIZATION",
+  "version": "0.1.0",
+  "status": "proposal_owner_review_required",
+  "date": "2026-11-13",
+  "source_confirmed": {
+    "current_account_roles": [
+      "customer",
+      "merchant",
+      "supplier"
+    ],
+    "session_model": "session rows reference users; server derives user from secure session cookie",
+    "evidence": [
+      "migrations/0002_commerce_core.sql",
+      "src/lib/api/commerce.functions.ts",
+      "src/lib/bindings.server.ts"
+    ]
+  },
+  "principal_types": [
+    {
+      "id": "person_account",
+      "description": "Human authentication identity; may hold multiple capabilities and business memberships."
+    },
+    {
+      "id": "business_entity",
+      "description": "Legal or operating organization separate from login identity."
+    },
+    {
+      "id": "business_membership",
+      "description": "Explicit person-to-business grant with role, scope, lifecycle and revocation."
+    },
+    {
+      "id": "service_principal",
+      "description": "Narrow machine identity for provider adapters or internal services."
+    },
+    {
+      "id": "agent_principal",
+      "description": "Task-scoped delegated AI identity; no inherent or self-expanding authority."
+    }
+  ],
+  "role_capabilities": [
+    {
+      "role": "customer",
+      "scope": "self",
+      "allow": [
+        "read_own_profile",
+        "manage_own_consent",
+        "read_own_orders",
+        "create_own_demand",
+        "place_order"
+      ],
+      "deny_by_default": [
+        "merchant_inventory",
+        "other_customer_data",
+        "owner_finance"
+      ]
+    },
+    {
+      "role": "merchant_operator",
+      "scope": "own_merchant_or_assigned_business",
+      "allow": [
+        "manage_own_listings",
+        "manage_scoped_inventory",
+        "read_assigned_orders",
+        "process_assigned_orders",
+        "read_own_notifications"
+      ],
+      "deny_by_default": [
+        "other_merchant_data",
+        "platform_ledger",
+        "owner_policy"
+      ]
+    },
+    {
+      "role": "supplier_partner",
+      "scope": "own_supply_and_assigned_transactions",
+      "allow": [
+        "manage_supply_offers",
+        "manage_own_capacity",
+        "process_assigned_fulfillment"
+      ],
+      "deny_by_default": [
+        "unassigned_customer_data",
+        "other_supplier_inventory",
+        "platform_finance"
+      ]
+    },
+    {
+      "role": "business_owner",
+      "scope": "owned_business_entity",
+      "allow": [
+        "manage_business_profile",
+        "manage_locations",
+        "grant_scoped_memberships"
+      ],
+      "deny_by_default": [
+        "other_business_entities",
+        "platform_owner_controls"
+      ]
+    },
+    {
+      "role": "business_manager",
+      "scope": "delegated_business_locations",
+      "allow": [
+        "delegated_operations"
+      ],
+      "deny_by_default": [
+        "ownership_transfer",
+        "legal_identity_changes",
+        "platform_finance"
+      ]
+    },
+    {
+      "role": "business_staff",
+      "scope": "explicit_resource_or_location",
+      "allow": [
+        "assigned_operational_tasks"
+      ],
+      "deny_by_default": [
+        "grant_roles",
+        "sensitive_finance",
+        "unassigned_customer_data"
+      ]
+    },
+    {
+      "role": "logistics_partner",
+      "scope": "assigned_fulfillment",
+      "allow": [
+        "read_minimum_delivery_data",
+        "update_assigned_fulfillment"
+      ],
+      "deny_by_default": [
+        "catalog_admin",
+        "unrelated_orders"
+      ]
+    },
+    {
+      "role": "platform_owner",
+      "scope": "platform",
+      "allow": [
+        "owner_approved_governance",
+        "owner_only_finance_review"
+      ],
+      "deny_by_default": [
+        "self_approval_without_independent_assurance"
+      ]
+    },
+    {
+      "role": "platform_support",
+      "scope": "temporary_logged_support_grant",
+      "allow": [
+        "approved_support_tasks"
+      ],
+      "deny_by_default": [
+        "unrestricted_owner_or_financial_actions"
+      ]
+    },
+    {
+      "role": "ai_agent",
+      "scope": "delegated_task_capability",
+      "allow": [
+        "explicitly_delegated_actions"
+      ],
+      "deny_by_default": [
+        "self_expansion",
+        "money_movement",
+        "payout",
+        "policy_change",
+        "self_approval"
+      ]
+    }
+  ],
+  "decision_inputs": [
+    "principal",
+    "action",
+    "resource",
+    "scope",
+    "context",
+    "policy_version",
+    "verification_evidence",
+    "consent",
+    "expected_version",
+    "idempotency_key"
+  ],
+  "default_policy": "deny",
+  "verification_states": [
+    "submitted",
+    "under_review",
+    "verified",
+    "rejected",
+    "expired",
+    "suspended"
+  ],
+  "sensitive_action_classes": [
+    "read_public",
+    "read_private",
+    "operational_write",
+    "trust_sensitive",
+    "financial_sensitive",
+    "platform_sensitive",
+    "agent_executed"
+  ],
+  "open_decisions": [
+    "Multi-membership and multi-workspace cardinality.",
+    "Jurisdiction-specific verification evidence and capability levels.",
+    "Order accept/cancel/fulfill permissions by staff role and location.",
+    "Support/admin role versus temporary grants.",
+    "Agent autonomy ceilings.",
+    "Dual-control requirements.",
+    "MFA, recovery and compromised-session response.",
+    "Identity and personal-data retention/deletion."
+  ],
+  "implementation_authorized": false,
+  "schema_changes_authorized": false,
+  "runtime_permission_changes_authorized": false
+}
