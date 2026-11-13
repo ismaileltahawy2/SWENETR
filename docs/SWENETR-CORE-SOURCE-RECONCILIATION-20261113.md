@@ -337,3 +337,19 @@ A further read-path audit found that the public route-options query could projec
 ## 16. Public stockout route prefix completeness — 2026-11-13
 
 The public route-options projection now verifies not only the selected legacy route-to-hop link, but also the complete chain prefix ending at that hop. The selected sequence must be within the supported 1–3 hop range; every sequence position from 1 through the selected hop must exist; the first hop must have no parent; and each subsequent hop must reference the immediately preceding hop in the same chain. This prevents malformed or discontinuous chain data from appearing as a selectable storefront route when the order-placement snapshot validator would reject it. Added source-contract assertions. Read-only filtering; no chain repair, migration, order mutation or financial writer change. Exact-head CI pending.
+
+
+## 17. Architecture baseline restart and source-inventory refresh — 2026-11-13
+
+This addendum supersedes stale inventory statements in the initial static pass without changing its evidence boundary.
+
+- Repository inventory at the reviewed branch tree: **189 SQL migration files**, numeric span 0001–0184, **15 route modules**, and **106 test files** (including the new architecture-contract suite). Duplicate migration prefixes include 0116, 0117, 0118, 0119, 0122, 0123 and 0180. CI's local-D1 migration smoke test exercises the checked-in migration chain; this does not prove which migrations are applied to any production database.
+- Customer workspace: /orders is a customer-owned, read-only order-history projection. /orders/$orderId is a read-only activity timeline scoped to the authenticated customer and allowlists created/accepted/fulfilled/cancelled events. It excludes contact/address fields, free-text notes and commission/referral internals. Customer cancellation, returns and disputes are not implemented.
+- Supplier workspace: /supplier is an authenticated role-isolated landing route. Supplier offer, capacity, order, verification and fulfillment operations remain disabled; no merchant inventory writer is reused for suppliers.
+- Workspace routing is consolidated for customer → /orders, merchant → /dashboard, supplier → /supplier. This is route selection, not delegated business membership authorization.
+- The storefront stockout route projection now checks the selected hop and every preceding hop for a complete 1–3 sequence prefix, null parent on hop one and exact previous-hop parent links. It remains a read-only projection; order placement independently validates and snapshots route evidence.
+- The architecture JSON models now have a dedicated contract test covering seven planes, fifteen contexts, twenty-nine aggregates, role/journey references, authority-disabled flags and source evidence references. The test is a structural guard, not proof that every target context is implemented.
+
+**Financial policy reconciliation:** The owner-approved 2.5% gross-sale commission applies retroactively to eligible historical transactions. The historical source rows remain immutable; the existing historical analyzer is read-only and does not perform the required append-only adjustments. The execution order and entitlement policy now state this explicitly. Funding/liability, historical payer responsibility, source-time currency precision and source-family eligibility remain gates before any adjustment writer or money movement.
+
+**Validation boundary:** The complete CircleCI verify job on commit 0e852d9c5441b5632f6c31b0d06ed9ac09cc30b1 reported success, including frozen-lockfile install, UI/adaptation checks, lint, typecheck, full Bun tests, local-D1 migration smoke test, Worker build/security test and production build. A new architecture-contract test was added after that commit; its exact-head CI result must be green before it is classified as tested. No production database, live payout, public deployment or legal acceptance was performed.
