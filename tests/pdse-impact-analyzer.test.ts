@@ -965,7 +965,13 @@ describe("PDSE read-only impact analyzer", () => {
       "P0A-PUBLIC-STOREFRONT-PRICE",
       "P0A-MERCHANT-SALES-KPI",
       "P0A-OWNER-BUDGET-SURPLUS",
+      "P0A-PUBLIC-STOREFRONT-PRICE",
+      "P0A-MERCHANT-SALES-KPI",
+      "P0A-OWNER-BUDGET-SURPLUS",
       "P0A-TAHAWY-AGGREGATION-CONTEXT",
+      "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+      "P0A-MERCHANT-INVENTORY-AND-ORDER-LIST",
+      "P0A-FX-REPORTING-CONVERSION",
     ]);
     const merchantKpi = plan.p0a_financial_lineage.flows.find(
       (flow) => flow.flow_id === "P0A-MERCHANT-SALES-KPI",
