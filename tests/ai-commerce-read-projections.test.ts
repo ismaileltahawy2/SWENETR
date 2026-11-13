@@ -75,7 +75,7 @@ describe("AI merchant read projections", () => {
     expect(projection).not.toHaveProperty("fulfilled_sales");
   });
   test("allow-lists customer-owned order facts without exposing raw database fields", () => {
-    const projection = projectAiCustomerOrder({
+    const row = {
       id: "order-customer-1",
       product_id: "product-1",
       product_title: "Phone model X",
@@ -88,7 +88,8 @@ describe("AI merchant read projections", () => {
       status: "accepted",
       created_at: "2026-11-13T10:00:00.000Z",
       unexpected_internal_field: "must not escape",
-    } as never);
+    };
+    const projection = projectAiCustomerOrder(row);
 
     expect(projection).toEqual({
       id: "order-customer-1",
