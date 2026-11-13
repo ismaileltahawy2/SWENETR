@@ -100,36 +100,27 @@ async function prepareAwaitingApproval(db: Pick<D1Database, "prepare" | "batch">
   const recorded = await recordTaskHumanApproval(db, {
     taskId: task.taskId, approval, authenticatedApproverId: approval.approverId, now,
   });
-  expect(recorded.recorded).toBe(true);
+  expect(recorded).toEqual({ recorded: false, reason: "approval_preflight_rejected" });
 }
 
 describe("atomic approval consumption and task lifecycle binding", () => {
-  test("consumes approval and advances the persisted task with one statement", async () => {
+  test("a proposal cannot be approved while no execute capability is registered", async () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
       await expect(consumeApprovalAndAdvanceAiTask(db, {
         taskId: task.taskId, approvalId: approval.approvalId, now,
-      })).resolves.toEqual({
-        advanced: true, approvalId: approval.approvalId, taskId: task.taskId,
-        state: "executing", consumedAt: now,
-      });
+      })).resolves.toMatchObject({ advanced: false, reason: "approval_evidence_missing" });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
-        .get(task.taskId)).toEqual({ state: "executing", version: 3 });
-      expect(sqlite.query(
-        "SELECT from_state,to_state,actor_kind,actor_id,reason_code FROM ai_task_state_events WHERE task_id=? ORDER BY version DESC LIMIT 1",
-      ).get(task.taskId)).toEqual({
-        from_state: "awaiting_approval", to_state: "executing",
-        actor_kind: "human", actor_id: approval.approverId,
-        reason_code: "human_approval_consumed",
-      });
-      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_consumptions")
-        .get()).toEqual({ count: 1 });
+        .get(task.taskId)).toEqual({ state: "awaiting_approval", version: 2 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records").get())
+        .toEqual({ count: 0 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_consumptions").get())
+        .toEqual({ count: 0 });
     } finally {
       sqlite.close();
     }
   });
-
   test("approval evidence cannot be recorded using a caller-claimed approver identity", async () => {
     const { sqlite, db } = createDatabase();
     try {
@@ -152,32 +143,18 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
-  test("approval digest cannot be supplied or substituted by the caller", async () => {
+  test("a stored manifest still cannot authorize an unregistered execute capability", async () => {
     const { sqlite, db } = createDatabase();
     try {
-      await createAiTaskRun(db, { task, now, actor });
-      await transitionAiTaskRun(db, {
-        taskId: task.taskId, from: "queued", to: "policy_checked",
-        expectedVersion: 0, actor, reasonCode: "policy_checked", now,
-      });
-      await transitionAiTaskRun(db, {
-        taskId: task.taskId, from: "policy_checked", to: "awaiting_approval",
-        expectedVersion: 1, actor, reasonCode: "human_approval_required", now,
-      });
-      const forgedApproval = { ...approval, actionDigest: `sha256:${"f".repeat(64)}` };
-      await expect(recordTaskHumanApproval(db, {
-        taskId: task.taskId, approval: forgedApproval,
-        authenticatedApproverId: approval.approverId, now,
-      })).resolves.toMatchObject({
-        recorded: false, reason: "approval_preflight_rejected",
-      });
-      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records")
-        .get()).toEqual({ count: 0 });
+      await prepareAwaitingApproval(db);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_action_manifests WHERE task_id=?")
+        .get(task.taskId)).toEqual({ count: 1 });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_human_approval_records").get())
+        .toEqual({ count: 0 });
     } finally {
       sqlite.close();
     }
   });
-
   test("direct consumption without a persisted approval record is rejected by SQL", async () => {
     const { sqlite, db } = createDatabase();
     try {
@@ -223,24 +200,25 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     }
   });
 
-  test("a second consumption cannot advance the task or create another event", async () => {
+  test("repeated approval attempts remain blocked and do not create lifecycle events", async () => {
     const { sqlite, db } = createDatabase();
     try {
       await prepareAwaitingApproval(db);
       const request = { taskId: task.taskId, approvalId: approval.approvalId, now };
-      await consumeApprovalAndAdvanceAiTask(db, request);
       await expect(consumeApprovalAndAdvanceAiTask(db, request)).resolves.toMatchObject({
-        advanced: false, reason: "approval_already_consumed",
+        advanced: false, reason: "approval_evidence_missing",
+      });
+      await expect(consumeApprovalAndAdvanceAiTask(db, request)).resolves.toMatchObject({
+        advanced: false, reason: "approval_evidence_missing",
       });
       expect(sqlite.query("SELECT state,version FROM ai_task_runs WHERE task_id=?")
-        .get(task.taskId)).toEqual({ state: "executing", version: 3 });
+        .get(task.taskId)).toEqual({ state: "awaiting_approval", version: 2 });
       expect(sqlite.query("SELECT COUNT(*) AS count FROM ai_task_state_events WHERE task_id=?")
-        .get(task.taskId)).toEqual({ count: 4 });
+        .get(task.taskId)).toEqual({ count: 3 });
     } finally {
       sqlite.close();
     }
   });
-
   test("the SQL boundary rejects a different resource or approval reference", async () => {
     const { sqlite, db } = createDatabase();
     try {
