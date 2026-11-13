@@ -1183,3 +1183,8 @@ Follow-up: the owner summary UI exposes the precision bucket explicitly and keys
 ### Stockout dashboard eligibility parity — source/test committed; CI pending
 
 Align the merchant product dashboard's displayed fulfilled-sales count with the stockout candidate API: count by merchant and canonical product identity, not listing-specific product ID; return zero for products without canonical identity. This removes a UI false-negative while leaving server-side eligibility policy unchanged. Test asserts the canonical identity query. Next: exact-head CI verification, then audit the remaining stockout dashboard predicates against the candidate API so no eligibility control is enforced only in the browser.
+
+
+### Stockout receiver eligibility — enforce three prior canonical sales on read and write
+
+The candidate API and route-creation handler now both require the receiving merchant to have at least three fulfilled orders for the same canonical product identity. The write handler rechecks this server-side; browser filtering is not treated as authorization. A contract test asserts both paths. No policy change or financial mutation. Verify exact-head CI before marking tested; then reconcile all other stockout eligibility predicates between candidate/read and mutation paths.
