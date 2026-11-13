@@ -18,6 +18,8 @@ test("AI workspace exposes owner-scoped order timelines for customers and mercha
 test("AI workspace renders the allow-listed customer-visible order events", () => {
   expect(source).toContain("Array.isArray(value.events) ? value.events");
   expect(source).toContain('created: "تم إنشاء الطلب"');
+  expect(source).toContain('record.eventType ?? record.event_type');
+  expect(source).toContain('eventType: "نوع الحدث"');
   expect(source).toContain('accepted: "تم قبول الطلب"');
   expect(source).toContain('fulfilled: "تم إتمام الطلب"');
   expect(source).toContain('cancelled: "تم إلغاء الطلب"');
