@@ -3,6 +3,8 @@ import { getMerchantDashboardReadModel } from "../src/lib/commerce/merchant-dash
 
 test("merchant dashboard projection scopes all three read queries to the authenticated merchant", async () => {
   const statements: string[] = [];
+  const allResults: unknown[][] = [[], [], [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 9000 }, { currency: "JPY", currency_minor_digits: 0, salesMinor: 1200 }]];
+  let allIndex = 0;
   const bindings: unknown[][] = [];
   const db = {
     prepare(sql: string) {
@@ -13,10 +15,11 @@ test("merchant dashboard projection scopes all three read queries to the authent
           return this;
         },
         async all<T>() {
-          return { results: [] as T[] };
+          const rows = allResults[allIndex++] ?? [];
+          return { results: rows as T[] };
         },
         async first<T>() {
-          return { products: 2, orders: 3, pending: 1, salesMinor: 9000 } as T;
+          return { products: 2, orders: 3, pending: 1 } as T;
         },
       };
     },
@@ -24,15 +27,16 @@ test("merchant dashboard projection scopes all three read queries to the authent
 
   const result = await getMerchantDashboardReadModel(db, "merchant-42");
 
-  expect(statements).toHaveLength(3);
-  expect(bindings).toEqual([["merchant-42"], ["merchant-42"], ["merchant-42"]]);
+  expect(statements).toHaveLength(4);
+  expect(bindings).toEqual([["merchant-42"], ["merchant-42"], ["merchant-42"], ["merchant-42"]]);
   expect(statements[0]).toContain("p.owner_id=?");
   expect(statements[1]).toContain("orders.merchant_id=?");
   expect(statements[2]).toContain("products.owner_id=?");
+  expect(statements[3]).toContain("GROUP BY currency,currency_minor_digits");
   expect(result).toEqual({
     products: [],
     orders: [],
-    stats: { products: 2, orders: 3, pending: 1, salesMinor: 9000 },
+    stats: { products: 2, orders: 3, pending: 1, salesByCurrency: [{ currency: "EGP", currency_minor_digits: 2, salesMinor: 9000 }, { currency: "JPY", currency_minor_digits: 0, salesMinor: 1200 }] },
   });
 });
 
