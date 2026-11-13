@@ -1634,20 +1634,25 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     }
 
     const receiver = await db.prepare(
-      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id
+      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id,
+              (SELECT COUNT(*) FROM orders prior
+               WHERE prior.merchant_id=p.owner_id
+                 AND prior.canonical_product_id=p.canonical_product_id
+                 AND prior.status='fulfilled') AS fulfilled_sales
        FROM products p
        JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.id=? LIMIT 1`,
     ).bind(data.receivingProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string;
-      deleted_at:string|null; canonical_product_id:string|null;
+      deleted_at:string|null; canonical_product_id:string|null; fulfilled_sales:number;
     }>();
 
     if (!receiver || !receiver.owner_id || receiver.owner_id === actor.id
       || receiver.stock < 1 || receiver.status !== "active"
       || receiver.deleted_at !== null
-      || receiver.canonical_product_id !== origin.canonical_product_id) {
-      return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، ونفس هوية المنتج الموثقة." };
+      || receiver.canonical_product_id !== origin.canonical_product_id
+      || receiver.fulfilled_sales < 3) {
+      return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، مطابق الهوية، وللتاجر 3 مبيعات مكتملة سابقة على الأقل من المنتج نفسه." };
     }
 
     const previous = await db.prepare(
@@ -1876,6 +1881,10 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
        WHERE p.canonical_product_id=? AND p.owner_id<>?
          AND p.stock>0 AND p.status='active'
          AND p.deleted_at IS NULL
+         AND (SELECT COUNT(*) FROM orders prior
+              WHERE prior.merchant_id=p.owner_id
+                AND prior.canonical_product_id=p.canonical_product_id
+                AND prior.status='fulfilled') >= 3
          AND NOT EXISTS (
            SELECT 1 FROM stockout_referral_routes r
            WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
