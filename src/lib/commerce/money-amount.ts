@@ -60,11 +60,13 @@ function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptio
     "canonical integer options",
   );
 
-  // assertExactKeys validates descriptors before any option value is read.
-  if (Object.prototype.hasOwnProperty.call(options, "allowNegative") && typeof options.allowNegative !== "boolean") {
+  // Read only an own data property; never fall through to a polluted prototype.
+  const hasAllowNegative = Object.prototype.hasOwnProperty.call(options, "allowNegative");
+  const allowNegative = hasAllowNegative ? options.allowNegative : false;
+  if (typeof allowNegative !== "boolean") {
     throw new TypeError("allowNegative must be a boolean");
   }
-  return { allowNegative: options.allowNegative === true };
+  return { allowNegative };
 }
 
 function assertMinorDigits(value: unknown): asserts value is number {
@@ -179,8 +181,12 @@ export function validateMoneyAmountContext(value: unknown): MoneyAmountContext {
 
   const context = value as Record<string, unknown>;
   // Validate descriptors before reading the discriminant so an untrusted
-  // getter cannot execute during runtime validation.
+  // getter cannot execute during runtime validation. Require an own state
+  // field so validation never consults a potentially polluted Object.prototype.
   assertPlainDataRecord(context, "money context");
+  if (!Object.prototype.hasOwnProperty.call(context, "state")) {
+    throw new TypeError("money context requires an own state field");
+  }
 
   if (context.state === "verified") {
     assertExactKeys(context, ["state", "currency", "minorDigits", "definitionReleaseId"], "verified context");
