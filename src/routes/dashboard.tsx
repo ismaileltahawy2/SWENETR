@@ -613,7 +613,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
@@ -630,7 +630,7 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {money(o.total_minor, o.currency)}
+                          {o.customer_name} · {o.quantity} قطعة · {formatMinorCurrency(o.total_minor, o.currency, o.currency_minor_digits) ?? "الإجمالي — دقة العملة غير محددة"}
                         </span>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
