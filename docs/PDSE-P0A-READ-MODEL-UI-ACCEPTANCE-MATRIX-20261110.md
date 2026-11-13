@@ -68,3 +68,14 @@ The map records seven independently traceable flows: public storefront price, cu
 The impact analyzer now includes only flows intersecting the impacted domain layers and fingerprints the lineage map. The plan verifier reconstructs the projection from the canonical map; dispatch readiness carries the affected flows into human review tasks. CircleCI runs `bun run pdse:verify-p0a-lineage`.
 
 This is a source-to-consumer trace, not a claim that any monetary path is fixed or production-safe. The known defects above remain open: fixed two-digit storefront/dashboard formatting, mixed-currency scalar KPI aggregation, missing release-aware Budget Surplus grouping, and fail-closed legacy TAHAWY status. No schema migration, financial writer change, or UI behavior change is authorized by this map.
+
+
+## 6. Migration-backed numeric precision lineage (2026-11-13)
+
+The executable P0-A lineage now traces the existing numeric snapshots to their database migrations and populated-database migration evidence:
+
+- Migration `0184_product_order_currency_precision_snapshot.sql`: nullable product/order `currency_minor_digits`, evidence-scoped EGP legacy backfill, exact product-to-order matching, CAS/immutability guards, and fail-closed unknown-currency order creation.
+- Migration `0183_tahawy_source_currency_precision_snapshot.sql`: immutable numeric `source_minor_digits` on Association minor-unit rewards, Association TAHAWY rewards, and Referral Tree rewards.
+- `tests/migration-historical-backfill.test.ts`: explicit 0184 populated EGP/USD snapshot assertions and a populated Association/TAHAWY migration-tail preservation scenario.
+
+These are numeric precision snapshots, not versioned currency-definition provenance. The migration lineage must not be interpreted as a registry release, an authenticated SIX artifact, or authorization to infer a historical release ID. The source-to-order-to-descendant release tuple remains incomplete; registry/legal/source approval and the immutable release contract remain upstream gates.
