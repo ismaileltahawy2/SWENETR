@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { AI_ACTION_COMMANDS, getAiActionCommand } from "../src/lib/ai/action-command-registry";
 import {
+  canonicalizeAiActionPayload,
   deriveAiActionManifestDigest,
   validateAiActionManifest,
   validateAiActionCommandBinding,
@@ -88,6 +89,34 @@ describe("immutable AI action manifest contract", () => {
       accepted: false,
       reason: "unknown_action_type",
     });
+  });
+
+  test("rejects accessor-backed payload data without executing getters", async () => {
+    let getterCalled = false;
+    const hostilePayload = Object.defineProperty({ fulfillment: { method: "merchant_delivery", quantity: 2 } }, "note", {
+      enumerable: true,
+      get() {
+        getterCalled = true;
+        throw new Error("payload getter must not execute");
+      },
+    });
+
+    expect(() => canonicalizeAiActionPayload(hostilePayload)).toThrow();
+    await expect(validateAiActionManifest(task, {
+      ...manifest,
+      payload: hostilePayload,
+    })).resolves.toEqual({ accepted: false, reason: "invalid_manifest" });
+    expect(getterCalled).toBe(false);
+  });
+
+  test("rejects symbol and inherited object data in canonical payloads", () => {
+    expect(() => canonicalizeAiActionPayload({
+      value: "safe",
+      [Symbol("hidden")]: "not JSON",
+    })).toThrow();
+    expect(() => canonicalizeAiActionPayload(
+      Object.assign(Object.create({ inherited: "not JSON" }), { value: "safe" }),
+    )).toThrow();
   });
 
   test("rejects a payload changed after the manifest digest was calculated", async () => {
