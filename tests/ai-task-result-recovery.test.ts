@@ -328,4 +328,20 @@ describe("persisted AI task result recovery", () => {
     }
   });
 
+  test("rejects malformed recovery request containers before database access", async () => {
+    const { sqlite, db } = makeDatabase();
+    try {
+      const outcome = await recoverPersistedAiTaskCompletion(db, {
+        taskId: readTask.taskId,
+        request: null,
+        now,
+      } as never);
+      expect(outcome).toEqual({ recovered: false, reason: "request_mismatch" });
+      expect(sqlite.query("SELECT count(*) AS count FROM ai_task_runs").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
 });
