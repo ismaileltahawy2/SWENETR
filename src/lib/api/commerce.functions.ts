@@ -26,7 +26,7 @@ import { listCustomerOrders, listCustomerOrderTimeline } from "../commerce/custo
 import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions as queryPublicStockoutRouteOptions } from "../commerce/stockout-route-queries";
 import { authorizeAiTask } from "../ai/task-authorization";
 import { aiTaskEnvelopeSchema } from "../ai/task-contract";
-import { projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
+import { projectAiCustomerOrder, projectAiMerchantInventory, projectAiMerchantOrder } from "../ai/commerce-read-projections";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -554,7 +554,7 @@ export const readAiCommerceResource = createServerFn({ method: "POST" })
           return { ok: false as const, reason: "resource_scope_mismatch" as const };
         }
         return { ok: true as const, taskId: data.taskId, resource: "customer_orders" as const,
-          data: await listCustomerOrders(db, actor.id) };
+          data: { orders: (await listCustomerOrders(db, actor.id)).orders.map(projectAiCustomerOrder) } };
 
       case "orders.merchant.read-own":
         if (actor.role !== "merchant" || resource.type !== "merchant_order") {
