@@ -194,7 +194,7 @@ function AiWorkspacePage() {
       setMessage("تعذر إكمال المهمة. راجع سجل المهمة إذا تم إنشاء سجل لها.");
     } finally {
       setBusy(false);
-      await refreshTaskHistory();
+      void refreshTaskHistory();
     }
   }
 
