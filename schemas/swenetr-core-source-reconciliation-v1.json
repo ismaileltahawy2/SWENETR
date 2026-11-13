@@ -97,7 +97,7 @@
       "first": "0001",
       "highest": "0184"
     },
-    "route_files": 13,
+    "route_files": 14,
     "test_directory_entries": 101,
     "duplicate_numeric_prefixes": [
       "0116",
@@ -203,14 +203,32 @@
       "file": "src/routes/README.md",
       "status": "source_confirmed",
       "purpose": "TanStack file-based route conventions"
+    },
+    {
+      "route": "/orders",
+      "file": "src/routes/orders.tsx",
+      "status": "implemented_read_only_customer_workspace",
+      "purpose": "authenticated customer order history scoped to customer_user_id"
     }
   ],
   "important_product_gaps": [
     "/app redirects to /dashboard and is not a unified workspace",
     "No dedicated supplier workspace route in current route directory",
-    "No dedicated customer order history route in current route directory",
     "No dedicated delegated staff workspace route in current route directory",
     "No dedicated support case workspace route in current route directory",
-    "Developer owner page contains module placeholders and is not a complete owner control plane"
-  ]
+    "Developer owner page contains module placeholders and is not a complete owner control plane",
+    "Supplier exists in account role and registration enum but no supplier-specific commerce API or dedicated workspace was found in inspected branch; supplier domain contract remains undefined"
+  ],
+  "customer_order_history": {
+    "api": "getMyCustomerOrders",
+    "query_module": "src/lib/commerce/customer-order-queries.ts",
+    "route": "src/routes/orders.tsx",
+    "ownership_predicate": "orders.customer_user_id = authenticated customer ID",
+    "personal_data_excluded": [
+      "customer_phone",
+      "delivery_address"
+    ],
+    "mutation_controls": false,
+    "ci_status": "success_at_commit_4d7f0240bb420fb8feef0fda1790bf98cd444b79"
+  }
 }
