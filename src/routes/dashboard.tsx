@@ -7,6 +7,7 @@ import {
   createProduct,
   createStockoutReferral,
   deleteMerchantProduct,
+  replenishMerchantProductStock,
   getMerchantDashboard,
   listMyNotifications,
   listMyStockoutReferrals,
@@ -63,6 +64,7 @@ function DashboardPage() {
   const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
+  const [restockQuantities, setRestockQuantities] = useState<Record<string, string>>({});
   const [scenarioPrice, setScenarioPrice] = useState("500");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
@@ -73,6 +75,7 @@ function DashboardPage() {
   const hasLoadedData = useRef(false);
   const candidateRequestVersion = useRef(0);
   const referralIdempotencyKeys = useRef(new Map<string, string>());
+  const restockIdempotencyKeys = useRef(new Map<string, string>());
   const refresh = useCallback(async function refreshDashboard() {
     try {
       const d = await getMerchantDashboard();
@@ -147,6 +150,42 @@ function DashboardPage() {
       } else setMessage(r.message);
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function replenishProductStock(productId: string) {
+    const quantity = Number(restockQuantities[productId] ?? "");
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) {
+      setMessage("كمية الإضافة يجب أن تكون عددًا صحيحًا من 1 إلى 1,000,000.");
+      return;
+    }
+    const requestIdentity = JSON.stringify([productId, quantity]);
+    let idempotencyKey = restockIdempotencyKeys.current.get(requestIdentity);
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      restockIdempotencyKeys.current.set(requestIdentity, idempotencyKey);
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await replenishMerchantProductStock({
+        data: { productId, quantity, idempotencyKey },
+      });
+      if (result.ok) {
+        restockIdempotencyKeys.current.delete(requestIdentity);
+        setRestockQuantities((items) => ({ ...items, [productId]: "" }));
+        setMessage(result.repeated
+          ? "تم التحقق من إضافة المخزون السابقة دون تكرارها."
+          : result.restockEpochStarted
+            ? "تمت إضافة المخزون وبدء دورة إعادة توافر جديدة."
+            : "تمت إضافة المخزون بنجاح.");
+        await refresh();
+      } else {
+        setMessage(result.message);
+      }
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر تأكيد إضافة المخزون. أعد المحاولة بنفس البيانات.");
     } finally {
       setBusy(false);
     }
@@ -631,7 +670,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{formatMinorCurrency(listedPriceMinor(p.price_minor), p.currency, p.currency_minor_digits) ?? "السعر — دقة العملة غير محددة"}</b><label>إضافة كمية<input aria-label={`كمية مخزون إضافية للمنتج ${p.title}`} type="number" min="1" max="1000000" step="1" value={restockQuantities[p.id] ?? ""} disabled={busy} onChange={(event) => setRestockQuantities((items) => ({ ...items, [p.id]: event.target.value }))} /></label><button type="button" disabled={busy || !restockQuantities[p.id]} onClick={() => void replenishProductStock(p.id)}>إضافة للمخزون</button><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
