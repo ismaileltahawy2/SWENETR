@@ -16,7 +16,7 @@ describe("validateCanonicalMinorAmount", () => {
   });
 
   test("rejects non-strings, signs by default, leading zeros, exponent notation and whitespace", () => {
-    for (const value of [0, 1, null, undefined, "-1", "+1", "00", "01", "1e3", " 1", "1 "]) {
+    for (const value of [0, 1, null, undefined, "-1", "+1", "00", "01", "1e3", " 1", "1 ", "1\\n", "1\\r", "1\\r\\n"]) {
       expect(() => validateCanonicalMinorAmount(value)).toThrow();
     }
   });
@@ -163,6 +163,17 @@ describe("validateMoneyAmountContext", () => {
       minorDigits: 2,
       definitionReleaseId: "iso4217-release-2026-01",
     });
+  });
+
+  test("rejects currency codes with trailing line terminators", () => {
+    for (const currency of ["EGP\\n", "EGP\\r", "EGP\\r\\n"]) {
+      expect(() => validateMoneyAmountContext({
+        state: "verified",
+        currency,
+        minorDigits: 2,
+        definitionReleaseId: "release-1",
+      })).toThrow();
+    }
   });
 
   test("rejects missing release identity and malformed verified precision", () => {
