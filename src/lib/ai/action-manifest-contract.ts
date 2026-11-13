@@ -1,0 +1,156 @@
+import { z } from "zod";
+import { AGENT_CAPABILITIES } from "./capability-registry";
+import { aiTaskEnvelopeSchema, type AiTaskEnvelope } from "./task-contract";
+
+const bounded = z.string().trim().min(1).max(160);
+const digestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/);
+const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
+  z.union([
+    z.string().max(4000),
+    z.number().finite(),
+    z.boolean(),
+    z.null(),
+    z.array(jsonValueSchema).max(100),
+    z.record(z.string().max(160), jsonValueSchema),
+  ]),
+);
+
+export const aiActionManifestSchema = z.object({
+  schemaVersion: z.literal(1),
+  manifestId: z.string().uuid(),
+  taskId: z.string().uuid(),
+  tenantId: bounded,
+  requesterId: bounded,
+  capabilityId: bounded,
+  actionType: z.string().regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+){1,5}$/).max(120),
+  resourceType: bounded,
+  resourceId: bounded,
+  expectedVersion: bounded.nullable(),
+  policyVersion: bounded,
+  payload: z.record(z.string().max(160), jsonValueSchema),
+  createdAt: z.string().datetime({ offset: true }),
+  manifestDigest: digestSchema,
+}).strict();
+
+export type AiActionManifest = z.infer<typeof aiActionManifestSchema>;
+
+export type AiActionManifestDecision =
+  | { accepted: true; manifest: AiActionManifest; dispatchable: false; reason: "proposal_only" }
+  | { accepted: false; reason:
+      | "invalid_task"
+      | "invalid_manifest"
+      | "task_not_executable"
+      | "task_identity_mismatch"
+      | "resource_scope_mismatch"
+      | "capability_not_granted"
+      | "capability_not_executable"
+      | "manifest_outside_task_window"
+      | "payload_not_canonical"
+      | "manifest_digest_mismatch" };
+
+function canonicalValue(value: unknown, depth = 0): unknown {
+  if (depth > 12) throw new Error("payload_too_deep");
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map((item) => canonicalValue(item, depth + 1));
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(record).sort().map((key) => [
+      key, canonicalValue(record[key], depth + 1),
+    ]));
+  }
+  throw new Error("payload_not_json");
+}
+
+export function canonicalizeAiActionPayload(payload: Record<string, unknown>): string {
+  return JSON.stringify(canonicalValue(payload));
+}
+
+export async function deriveAiActionManifestDigest(
+  manifest: Omit<AiActionManifest, "manifestDigest">,
+): Promise<string> {
+  const canonical = JSON.stringify({
+    schemaVersion: manifest.schemaVersion,
+    manifestId: manifest.manifestId,
+    taskId: manifest.taskId,
+    tenantId: manifest.tenantId,
+    requesterId: manifest.requesterId,
+    capabilityId: manifest.capabilityId,
+    actionType: manifest.actionType,
+    resourceType: manifest.resourceType,
+    resourceId: manifest.resourceId,
+    expectedVersion: manifest.expectedVersion,
+    policyVersion: manifest.policyVersion,
+    payload: canonicalValue(manifest.payload),
+    createdAt: manifest.createdAt,
+  });
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+  return `sha256:${Array.from(new Uint8Array(bytes), (value) => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Proposal integrity only. This contract never grants dispatch permission. */
+export async function validateAiActionManifest(
+  taskInput: unknown,
+  manifestInput: unknown,
+): Promise<AiActionManifestDecision> {
+  const parsedTask = aiTaskEnvelopeSchema.safeParse(taskInput);
+  if (!parsedTask.success) return { accepted: false, reason: "invalid_task" };
+  const parsed = aiActionManifestSchema.safeParse(manifestInput);
+  if (!parsed.success) return { accepted: false, reason: "invalid_manifest" };
+  const task: AiTaskEnvelope = parsedTask.data;
+  const manifest = parsed.data;
+
+  if (task.mode !== "execute" || task.principal.kind !== "human" || task.resourceScope.length !== 1) {
+    return { accepted: false, reason: "task_not_executable" };
+  }
+  if (manifest.taskId !== task.taskId || manifest.tenantId !== task.tenantId
+    || manifest.requesterId !== task.principal.id || manifest.policyVersion !== task.policyVersion) {
+    return { accepted: false, reason: "task_identity_mismatch" };
+  }
+  const resource = task.resourceScope[0];
+  if (manifest.resourceType !== resource.type || manifest.resourceId !== resource.id
+    || manifest.expectedVersion !== (resource.expectedVersion ?? null)) {
+    return { accepted: false, reason: "resource_scope_mismatch" };
+  }
+  if (!task.capabilityIds.includes(manifest.capabilityId)) {
+    return { accepted: false, reason: "capability_not_granted" };
+  }
+  const capability = Object.values(AGENT_CAPABILITIES).find((item) => item.id === manifest.capabilityId);
+  if (!capability || capability.mode !== "execute") {
+    return { accepted: false, reason: "capability_not_executable" };
+  }
+  const createdAt = Date.parse(manifest.createdAt);
+  if (!Number.isFinite(createdAt) || createdAt < Date.parse(task.createdAt)
+    || createdAt > Date.parse(task.expiresAt)) {
+    return { accepted: false, reason: "manifest_outside_task_window" };
+  }
+  let canonicalPayload: string;
+  try { canonicalPayload = canonicalizeAiActionPayload(manifest.payload); } catch {
+    return { accepted: false, reason: "payload_not_canonical" };
+  }
+  if (canonicalPayload !== JSON.stringify(manifest.payload)) {
+    return { accepted: false, reason: "payload_not_canonical" };
+  }
+  if (new TextEncoder().encode(canonicalPayload).byteLength > 24_000) {
+    return { accepted: false, reason: "invalid_manifest" };
+  }
+  const digest = await deriveAiActionManifestDigest({
+    schemaVersion: manifest.schemaVersion,
+    manifestId: manifest.manifestId,
+    taskId: manifest.taskId,
+    tenantId: manifest.tenantId,
+    requesterId: manifest.requesterId,
+    capabilityId: manifest.capabilityId,
+    actionType: manifest.actionType,
+    resourceType: manifest.resourceType,
+    resourceId: manifest.resourceId,
+    expectedVersion: manifest.expectedVersion,
+    policyVersion: manifest.policyVersion,
+    payload: manifest.payload,
+    createdAt: manifest.createdAt,
+  });
+  if (digest !== manifest.manifestDigest) {
+    return { accepted: false, reason: "manifest_digest_mismatch" };
+  }
+  return { accepted: true, manifest, dispatchable: false, reason: "proposal_only" };
+}
