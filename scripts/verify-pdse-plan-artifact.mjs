@@ -137,10 +137,22 @@ export function verifyPdsePlanArtifact(plan) {
         }
         if (!Array.isArray(crosswalk.mappings) || crosswalk.mappings.length !== 13 ||
             !Array.isArray(crosswalk.unresolved_layer_ids) ||
+            !Array.isArray(crosswalk.edges) ||
             typeof crosswalk.scheduling_constraints_applied !== "boolean" ||
             !Array.isArray(crosswalk.applied_constraints) ||
             (crosswalk.scheduling_constraints_applied !== (crosswalk.applied_constraints.length > 0))) {
           errors.push("architecture workstream crosswalk projection is invalid or imposes unreviewed scheduling constraints");
+        }
+        if (Array.isArray(crosswalk.edges) && crosswalk.edges.some((edge) =>
+          !edge || typeof edge !== "object" ||
+          !/^L(?:[0-9]|1[0-2])$/.test(edge.from ?? "") ||
+          !/^L(?:[0-9]|1[0-2])$/.test(edge.to ?? "") ||
+          typeof edge.kind !== "string" || !edge.kind.trim() ||
+          !["confirmed", "partial"].includes(edge.confidence) ||
+          !Array.isArray(edge.evidence_refs) || edge.evidence_refs.length === 0 ||
+          edge.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim())
+        )) {
+          errors.push("architecture dependency edge projection is malformed");
         }
         if (crosswalk.mappings?.some((mapping) =>
           !mapping || typeof mapping.layer_id !== "string" ||
@@ -168,6 +180,40 @@ export function verifyPdsePlanArtifact(plan) {
           constraint.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim())
         )) {
           errors.push("architecture workstream crosswalk contains a malformed or unsupported applied constraint");
+        }
+        if (Array.isArray(crosswalk.applied_constraints) &&
+            Array.isArray(crosswalk.edges) && Array.isArray(crosswalk.mappings)) {
+          const mappingsByLayer = new Map(crosswalk.mappings.map((mapping) => [mapping.layer_id, mapping]));
+          for (const constraint of crosswalk.applied_constraints) {
+            if (!constraint || typeof constraint !== "object") continue;
+            const graphEdge = crosswalk.edges.find((edge) =>
+              edge?.from === constraint.from_layer &&
+              edge?.to === constraint.to_layer &&
+              edge?.kind === constraint.edge_kind &&
+              edge?.confidence === "confirmed"
+            );
+            if (!graphEdge ||
+                JSON.stringify(graphEdge.evidence_refs) !== JSON.stringify(constraint.evidence_refs)) {
+              errors.push(`applied architecture constraint ${constraint.from_workstream} -> ${(constraint.to_workstreams ?? []).join(", ")} is not backed by its confirmed graph edge`);
+              continue;
+            }
+            const sourceMapping = mappingsByLayer.get(constraint.from_layer);
+            const targetMapping = mappingsByLayer.get(constraint.to_layer);
+            const sourceOwners = [
+              ...(sourceMapping?.required_workstreams ?? []),
+              ...(sourceMapping?.supporting_workstreams ?? []),
+            ];
+            const targetOwners = [
+              ...(targetMapping?.required_workstreams ?? []),
+              ...(targetMapping?.supporting_workstreams ?? []),
+            ];
+            if (sourceMapping?.mapping_status !== "confirmed" ||
+                targetMapping?.mapping_status !== "confirmed" ||
+                !sourceOwners.includes(constraint.from_workstream) ||
+                constraint.to_workstreams.some((id) => !targetOwners.includes(id))) {
+              errors.push(`applied architecture constraint ${constraint.from_workstream} -> ${(constraint.to_workstreams ?? []).join(", ")} uses an unconfirmed workstream mapping`);
+            }
+          }
         }
         if (Array.isArray(crosswalk.applied_constraints)) {
           const scheduledWorkstreams = new Map(
