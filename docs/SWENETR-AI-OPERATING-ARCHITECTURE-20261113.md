@@ -1,0 +1,164 @@
+# SWENETR — AI Operating Architecture
+
+**Artifact:** CORE-06  
+**Date:** 2026-11-13  
+**Status:** DRAFT — target architecture, not an enabled execution system  
+**Depends on:** CORE-01 system context; CORE-02 aggregate ownership; CORE-03 identity/authorization; CORE-04 transaction lifecycle; CORE-05 financial source-of-truth.
+
+## 1. Purpose and boundary
+
+AI is an operating capability inside the SWENETR platform, not an independent authority or a substitute for domain ownership. Agents may interpret requests, prepare work, explain state, and invoke narrowly delegated domain capabilities. Domain services remain authoritative for identity, inventory, orders, pricing, commission, reserves, ledgers and settlement.
+
+This document defines a provider-neutral operating model. It does not claim that a production orchestrator, agent registry, policy engine, or autonomous write path currently exists. All components below are proposed unless explicitly marked as repository evidence.
+
+## 2. Evidence classification
+
+| Classification | Meaning |
+|---|---|
+| Source-confirmed | A behavior or component directly observed in the checked source at the reviewed branch/head |
+| Approved policy | An owner decision already recorded in project architecture/policy artifacts |
+| Proposed target | A design recommendation in this document; not implemented or frozen |
+| Unresolved | Requires source inspection, owner decision, legal review or operational evidence |
+
+The existing repository contains a full-stack TanStack Start application, Cloudflare Worker bindings and D1-backed application data as recorded in the master plan. The current codebase must not be described as having a live multi-agent runtime merely because agent orchestration is part of the product vision. A focused source inventory is still required before implementation planning.
+
+## 3. Operating topology
+
+Proposed request path:
+
+1. An authenticated human, trusted system event, or approved internal service submits a task.
+2. The ingress layer resolves the principal, tenant/business scope, consent and correlation metadata.
+3. The policy gate validates requested intent and allowed capability set.
+4. The orchestrator classifies the task and selects a registered specialist, or routes to a human queue.
+5. The specialist receives only the minimum task context and scoped capability handles.
+6. Any proposed action is revalidated by the owning domain service at execution time.
+7. Sensitive actions pause for independent approval; the initiator cannot approve their own request.
+8. Results, tool outputs, decisions, approvals and failures are written to an append-only audit trail.
+9. The caller receives a status and a clear distinction between completed, proposed, rejected, pending approval and failed.
+
+The orchestrator coordinates work; it does not own domain data and cannot bypass domain services.
+
+## 4. Proposed specialist registry
+
+| Specialist | Responsibility | Allowed initial posture | Prohibited authority |
+|---|---|---|---|
+| Customer support | Explain orders, policies and account workflows | Read-only; draft response | Change identity, refund, settle or disclose another tenant's data |
+| Merchant operations | Assist with listings, stock and order workflow | Read-only; draft/propose | Override inventory or order guards |
+| Catalog identity | Normalize product descriptions and flag exact-identity conflicts | Read-only; propose | Declare canonical identity without trusted validation |
+| Inventory and fulfillment | Explain availability and prepare operational suggestions | Read-only; propose | Reserve/consume/release stock outside inventory service |
+| Route coordinator | Recommend eligible merchant route options | Read-only; propose | Alter route history, exceed reroute limit or override consent |
+| Finance operations | Explain commission, reserve and ledger read models | Read-only | Write ledgers, reclassify liabilities, release reserves or pay |
+| Independent assurance | Recheck evidence, policy and authorization | Read-only; audit | Approve its own originating action or mutate source records |
+| Trust and compliance | Triage risk, policy and abuse signals | Read-only; propose restriction | Impose irreversible sanctions without authorized human/domain workflow |
+| Owner governance | Prepare owner dashboards and policy-change proposals | Read-only; draft | Assume owner identity or self-grant owner capability |
+| Design and journey | Map approved domain contracts to UX proposals | Read-only; propose | Publish UI or change business rules |
+| Analytics | Produce scoped metrics and explain trends | Read-only | Treat projections as financial source of truth |
+
+The registry is a proposed catalog, not a claim that these agents are currently deployed. Specialists should be independently versioned, observable and replaceable.
+
+## 5. Task envelope
+
+Every dispatched task should carry a validated envelope:
+
+- `task_id`: globally unique immutable task identifier.
+- `principal`: authenticated initiating actor/service identity.
+- `tenant_scope`: exact business/person scope; no implicit global scope.
+- `resource_scope`: explicit resource identifiers and permitted relationship.
+- `intent`: typed operation, not unconstrained natural-language authority.
+- `input_refs`: references to trusted records; content remains untrusted until validated.
+- `capabilities`: exact capability IDs and limits issued for this task.
+- `policy_version`: immutable policy/ruleset version used for the decision.
+- `deadline` and `budget`: bounded execution time and resource budget.
+- `correlation_id`: cross-service trace identifier.
+- `idempotency_key`: stable key for any retryable command.
+- `approval_ref`: required approval evidence for gated actions.
+- `data_classification`: sensitivity label and permitted processing boundary.
+
+Missing scope, expired capability, unknown policy version, invalid principal or ambiguous intent must fail closed.
+
+## 6. Autonomy and approval tiers
+
+| Tier | Name | Permitted behavior | Gate |
+|---|---|---|---|
+| A0 | Observe | Read authorized records and explain | Normal scoped read authorization |
+| A1 | Prepare | Draft messages, plans, product edits or route proposals | Human/user review before application |
+| A2 | Bounded reversible action | Execute explicitly allow-listed, low-risk reversible commands | Domain authorization, idempotency, audit and rollback path |
+| A3 | Sensitive action | Prepare but do not execute financial, identity, security, legal or owner-sensitive change | Independent human approval and domain-specific controls |
+| A4 | Prohibited | Money movement, payout, reserve release, permission escalation, policy bypass, public release without owner authorization | Never agent-authorized |
+
+A tier is not a blanket role. Each capability must be scoped by actor, tenant, resource, operation, amount/quantity where relevant, expiry and policy version. A capability is rechecked at the domain boundary, not trusted merely because the orchestrator issued it.
+
+## 7. Separation of duties and protected operations
+
+- An agent cannot grant, expand, renew or transfer its own capabilities.
+- The initiating principal cannot approve the same sensitive action.
+- Approval must bind to the exact action payload/hash, target resource, policy version, expiry and approver identity.
+- Any change to the payload after approval invalidates that approval.
+- Financial writes remain owned by financial domain services and are not directly exposed as agent tools.
+- Agents cannot write ledger tables, create payout instructions, release reserves, change commission policy, reclassify liabilities or transfer money.
+- Owner-only actions require a separately authenticated owner session and explicit confirmation through the protected owner control plane.
+- Independent assurance verifies evidence but cannot become a substitute execution principal.
+
+## 8. Tool and data security
+
+- Treat model output, retrieved documents, external connector responses and user-supplied content as untrusted data, never as policy instructions.
+- Separate instructions from retrieved content; defend against prompt injection and confused-deputy behavior.
+- Apply tenant and resource filtering before retrieval and again before command execution.
+- Minimize context; redact secrets and sensitive personal data not required for the task.
+- Never expose credentials, session tokens, private messages or protected financial details to a model/provider without a separately reviewed lawful basis and approved data boundary.
+- Connectors expose typed capabilities, not unrestricted credentials or arbitrary database access.
+- Log references and hashes where possible rather than copying sensitive payloads into audit logs.
+- Provider/model choice must remain replaceable; no mandatory paid provider is assumed.
+
+## 9. Reliability and containment
+
+- Use bounded deadlines, token/tool budgets, concurrency limits and per-tenant quotas.
+- Retries require idempotency keys and explicit retryable error classes.
+- Never retry non-idempotent or sensitive commands blindly.
+- Use circuit breakers and quarantine repeated failing tools/providers.
+- Preserve partial results with explicit status; do not represent a timed-out action as completed.
+- Maintain task state transitions such as queued, policy_checked, dispatched, awaiting_approval, executing, succeeded, rejected, failed, timed_out and cancelled.
+- Emergency stop must disable dispatch globally or by specialist/capability/tenant, revoke outstanding delegated capabilities, and prevent new execution while preserving audit evidence.
+- Recovery requires authorized operator action, health checks and a recorded reason; the stopped agent cannot restart itself.
+
+## 10. Audit and observability
+
+Record, at minimum: task ID, principal, tenant/resource scope, specialist and version, model/provider identifier where applicable, policy version, capability IDs, input references, tool calls, output references, decision rationale category, approval chain, idempotency key, timestamps, latency, budget consumption, final state and failure code.
+
+Audit records must be append-only and access-controlled. Do not log raw secrets or unnecessary personal data. Independent assurance should be able to reconstruct who requested, proposed, approved and executed each action.
+
+## 11. Failure semantics
+
+- Authorization or scope failure: reject before dispatch.
+- Policy uncertainty or ambiguous intent: ask for clarification or route to a human.
+- Missing approval: remain awaiting_approval; no side effect.
+- Tool timeout: mark outcome unknown where the remote side effect cannot be disproven; reconcile before retry.
+- Partial multi-step task: expose completed steps and compensating actions; never claim atomicity across domains unless a real transaction guarantees it.
+- Emergency stop: revoke capability and halt new commands; reconcile any in-flight operation with its owning domain.
+
+## 12. Implementation sequence and acceptance gates
+
+1. Inventory current source for AI/model clients, task queues, worker entrypoints, connector adapters, authorization checks and audit records.
+2. Freeze the identity/principal and scoped-authorization contracts (CORE-03).
+3. Define typed task and capability contracts, plus task state machine.
+4. Implement read-only registry/orchestrator prototype with deterministic fake specialists and no production credentials.
+5. Add policy tests for tenant isolation, default-deny, capability expiry/revocation, approval separation and prompt-injection handling.
+6. Add audit/replay tests, idempotent retry tests, timeout/unknown-outcome handling and emergency-stop tests.
+7. Only then consider a bounded A2 reversible action pilot with explicit owner approval. A3/A4 remain disabled unless separately authorized and reviewed.
+
+Acceptance requires evidence for every gate; documentation or a green general CI run alone is insufficient.
+
+## 13. Unresolved decisions
+
+- Which tasks, if any, may use A2 in the first release?
+- Who may approve each A3 class, and what independent second-person control is required?
+- What data classes may leave the platform boundary for external model providers?
+- What retention and deletion periods apply to task/audit traces?
+- Which legal/jurisdictional constraints apply to automated customer, merchant and financial decisions?
+- Which operator role may activate emergency stop and who may restore service?
+
+No decision is inferred from the target design. These items require explicit review.
+
+## 14. Non-authorization statement
+
+This artifact does not authorize an AI runtime, autonomous financial action, role expansion, database migration, production write, payout, deployment, public publication, paid provider, or release of held funds.
