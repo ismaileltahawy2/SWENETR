@@ -336,3 +336,17 @@ Before this integrated model can replace the current bounded impact logic:
 - All dry-run output retains `execution_authorized: false`, `implementation_authorized: false`, `dispatch_allowed: false`, and `write_operations: false`.
 
 **Adoption boundary:** this is the integrated target model for architecture review. It does not approve the currently proposed manifest-v2 binding fields, populate the 15-consumer registry, freeze the UI surface contract, or authorize implementation/cutover. Those remain separate, explicit gates.
+
+
+### Follow-up — architecture-only change propagation (2026-11-13)
+
+The read-only PDSE analyzer now treats an architecture-scoped change as a cross-workstream review event rather than an ARC-only item. It emits:
+
+- **ARC:** evidence-backed ownership review tasks for unresolved layers L3, L5, L6, L7 and L8. Each task carries its candidate workstreams and source references. Candidates remain non-binding and cannot create scheduler dependencies.
+- **DSN:** a shared design-system impact review using the contract's default review checks and the design-system constraints in this document.
+- **UI:** an explicit surface-mapping review when the architecture change has no evidence-backed screen mapping.
+- **UX:** an explicit journey-mapping review when the architecture change has no evidence-backed journey mapping.
+
+These tasks are grouped into the existing dependency-ordered review batches and are surfaced separately from implementation work packages by the human-review readiness projection. The plan-artifact verifier checks that every review task is assigned exactly once, remains in its declared workstream, and retains the required evidence for ownership/design-system reviews.
+
+This propagation does not infer a screen, journey, financial rule or workstream owner. It does not implement UI changes, mutate design tokens, dispatch work, authorize writes, enable settlement, or authorize release. The exact-head CircleCI result for the current implementation is pending; the tests are authored but are not reported as passed until CI completes.
