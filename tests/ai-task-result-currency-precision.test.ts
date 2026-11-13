@@ -3,9 +3,9 @@ import { formatAiTaskMinorCurrency } from "../src/lib/ai/format-task-minor-curre
 
 describe("AI task monetary formatting", () => {
   test("uses the exact currency precision snapshot", () => {
-    expect(formatAiTaskMinorCurrency(12345, "EGP", 2)).toContain("123.45");
-    expect(formatAiTaskMinorCurrency(12345, "KWD", 3)).toContain("12.345");
-    expect(formatAiTaskMinorCurrency(12345, "JPY", 0)).toContain("12,345");
+    expect(formatAiTaskMinorCurrency(12345, "EGP", 2)).toBe(new Intl.NumberFormat("ar-EG", { style: "currency", currency: "EGP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(123.45));
+    expect(formatAiTaskMinorCurrency(12345, "KWD", 3)).toBe(new Intl.NumberFormat("ar-EG", { style: "currency", currency: "KWD", minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(12.345));
+    expect(formatAiTaskMinorCurrency(12345, "JPY", 0)).toBe(new Intl.NumberFormat("ar-EG", { style: "currency", currency: "JPY", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(12345));
   });
 
   test("does not guess two decimal places when precision is unknown", () => {
