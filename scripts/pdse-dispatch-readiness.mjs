@@ -115,7 +115,15 @@ export function buildPdseDispatchReadiness(plan, ledger = null) {
         ? "human_review_of_domain_workstream_ownership"
         : task.task_type === "architecture_design_review"
           ? "human_review_of_design_system_impact"
-          : "human_review_of_surface_or_journey_impact",
+          : task.task_type === "mapping_gap_review" && task.workstream === "UI"
+            ? "human_review_of_ui_surface_mapping"
+            : task.task_type === "mapping_gap_review" && task.workstream === "UX"
+              ? "human_review_of_user_journey_mapping"
+              : task.task_type === "screen_review"
+                ? "human_review_of_ui_surface"
+                : task.task_type === "journey_review"
+                  ? "human_review_of_user_journey"
+                  : "human_review_of_surface_or_journey_impact",
       evidence_refs: Array.isArray(task.evidence_refs) ? [...task.evidence_refs] : [],
       candidate_workstreams: Array.isArray(task.candidate_workstreams)
         ? [...task.candidate_workstreams]
