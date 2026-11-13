@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { AI_ACTION_COMMANDS, getAiActionCommand } from "../src/lib/ai/action-command-registry";
 import {
   deriveAiActionManifestDigest,
   validateAiActionManifest,
@@ -47,6 +48,11 @@ const digest = await deriveAiActionManifestDigest(unsigned);
 const manifest = { ...unsigned, manifestDigest: digest };
 
 describe("immutable AI action manifest contract", () => {
+  test("the domain command allow-list remains empty until a real owner-domain contract exists", () => {
+    expect(Object.keys(AI_ACTION_COMMANDS)).toHaveLength(0);
+    expect(getAiActionCommand("orders.fulfillment.prepare")).toBeUndefined();
+  });
+
   test("validates the canonical proposal digest before requiring a registered command", async () => {
     await expect(validateAiActionManifest(task, manifest)).resolves.toEqual({
       accepted: false,
