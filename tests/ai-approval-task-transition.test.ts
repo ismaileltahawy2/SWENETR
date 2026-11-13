@@ -171,7 +171,7 @@ describe("atomic approval consumption and task lifecycle binding", () => {
     try {
       await createAiTaskRun(db, { task, now, actor });
       await expect(consumeApprovalAndAdvanceAiTask(db, {
-        task, approvalId: approval.approvalId, now,
+        taskId: task.taskId, approvalId: approval.approvalId, now,
       })).resolves.toMatchObject({
         advanced: false, reason: "approval_evidence_missing",
       });
