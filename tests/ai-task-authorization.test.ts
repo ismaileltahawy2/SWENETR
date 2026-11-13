@@ -61,6 +61,17 @@ describe("SWENETR AI task authorization preflight", () => {
     });
   });
 
+  test("rejects future-dated and excessively long-lived task envelopes", () => {
+    expect(authorizeAiTask(task, {
+      ...context,
+      now: "2026-11-13T09:58:59.000Z",
+    })).toEqual({ allowed: false, reason: "task_window_invalid" });
+    expect(authorizeAiTask({
+      ...task,
+      expiresAt: "2026-11-13T10:16:00.000Z",
+    }, context)).toEqual({ allowed: false, reason: "task_window_invalid" });
+  });
+
   test("rejects owner mismatch and unresolved private-resource ownership", () => {
     expect(authorizeAiTask(task, {
       ...context,
