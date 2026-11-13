@@ -1128,3 +1128,8 @@ Added a customer-only order activity detail route at `/orders/$orderId`.
 - Registered both customer routes in the checked-in TanStack route tree.
 
 This is read-only order visibility. It does not add cancellation, refund, payment, dispute or order-state mutation behavior.
+
+
+### Supplier account landing surface — implemented, operations not enabled
+
+Supplier registration and existing supplier sessions now route to authenticated `/supplier`. The page enforces the supplier role through the current server-derived session, redirects other roles, and clearly states that supplier offers, capacity management and supplier orders are not yet available. It intentionally does not expose merchant inventory or product-write APIs to suppliers. No supplier write API, verification workflow, schema migration or new capability grant was added.
