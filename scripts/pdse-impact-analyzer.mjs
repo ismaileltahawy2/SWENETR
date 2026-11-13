@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { evaluateConsumerGateMigration, resolveConsumerContracts } from "./pdse-contract-consumer-resolver.mjs";
 import { buildPdseDomainDependencyBatches, verifyPdseDomainDependencyGraph } from "./verify-pdse-domain-dependency-graph.mjs";
 import { buildPdseDomainWorkstreamProjection, verifyPdseDomainWorkstreamCrosswalk } from "./verify-pdse-domain-workstream-crosswalk.mjs";
+import { verifyPdseDomainSourceEvidenceMap } from "./verify-pdse-domain-source-evidence-map.mjs";
 
 const DOMAINS = new Set([
   "governance", "architecture", "finance", "commerce_backend", "data_schema",
@@ -90,6 +91,14 @@ if (DOMAIN_WORKSTREAM_CROSSWALK_ERRORS.length > 0) {
   throw new Error(`Invalid PDSE domain/workstream crosswalk: ${DOMAIN_WORKSTREAM_CROSSWALK_ERRORS.join("; ")}`);
 }
 const DOMAIN_WORKSTREAM_PROJECTION = buildPdseDomainWorkstreamProjection(DOMAIN_WORKSTREAM_CROSSWALK);
+const DOMAIN_SOURCE_EVIDENCE_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-domain-source-evidence-map.json"));
+const DOMAIN_SOURCE_EVIDENCE_MAP = JSON.parse(DOMAIN_SOURCE_EVIDENCE_MAP_BYTES.toString("utf8"));
+const DOMAIN_SOURCE_EVIDENCE_MAP_ERRORS = verifyPdseDomainSourceEvidenceMap(DOMAIN_SOURCE_EVIDENCE_MAP, {
+  repositoryRoot: REPOSITORY_ROOT,
+});
+if (DOMAIN_SOURCE_EVIDENCE_MAP_ERRORS.length > 0) {
+  throw new Error(`Invalid PDSE domain source evidence map: ${DOMAIN_SOURCE_EVIDENCE_MAP_ERRORS.join("; ")}`);
+}
 const CONSUMER_MAP_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-contract-consumer-map.json"));
 const CONSUMER_MAP = JSON.parse(CONSUMER_MAP_BYTES.toString("utf8"));
 const SURFACE_CONTRACT_BYTES = readFileSync(resolveContainedEvidencePath(REPOSITORY_ROOT, "schemas/pdse-ui-surface-contract.json"));
@@ -144,12 +153,14 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
   const consumerMapHash = sha256(CONSUMER_MAP_BYTES);
   const domainDependencyGraphHash = sha256(DOMAIN_DEPENDENCY_GRAPH_BYTES);
   const domainWorkstreamCrosswalkHash = sha256(DOMAIN_WORKSTREAM_CROSSWALK_BYTES);
+  const domainSourceEvidenceMapHash = sha256(DOMAIN_SOURCE_EVIDENCE_MAP_BYTES);
   const enginePaths = [
     "scripts/pdse-impact-analyzer.mjs",
     "scripts/pdse-contract-consumer-resolver.mjs",
     "scripts/pdse-semver.mjs",
     "scripts/verify-pdse-domain-dependency-graph.mjs",
     "scripts/verify-pdse-domain-workstream-crosswalk.mjs",
+    "scripts/verify-pdse-domain-source-evidence-map.mjs",
     "schemas/change-manifest.schema.json",
     "schemas/pdse-contract-consumer-map.schema.json",
   ];
@@ -178,6 +189,7 @@ function computeEvidenceHashes(manifest, surfaceImpacts) {
     consumer_map_sha256: consumerMapHash,
     domain_dependency_graph_sha256: domainDependencyGraphHash,
     domain_workstream_crosswalk_sha256: domainWorkstreamCrosswalkHash,
+    domain_source_evidence_map_sha256: domainSourceEvidenceMapHash,
     engine_sha256: engineHash,
     engine_files: engineFiles,
     source_files: sourceFiles,
@@ -937,6 +949,40 @@ export function buildImpactPlan(manifest) {
   }
   if (surfaceContractUnresolved) blockedImplementationWorkstreams.add("UI");
   const appliedArchitectureConstraints = deriveAppliedArchitectureConstraints(nodes);
+  const affectedLayerIds = unique(manifest.domains.flatMap((domain) =>
+    DOMAIN_SOURCE_EVIDENCE_MAP.manifest_domain_layer_scope[domain] ?? []
+  )).sort();
+  const affectedSourceFileIds = new Set(affectedLayerIds.flatMap((layerId) =>
+    DOMAIN_SOURCE_EVIDENCE_MAP.layers.find((layer) => layer.layer_id === layerId)?.source_file_ids ?? []
+  ));
+  const domainSourceEvidence = {
+    map_id: DOMAIN_SOURCE_EVIDENCE_MAP.map_id,
+    version: DOMAIN_SOURCE_EVIDENCE_MAP.version,
+    status: DOMAIN_SOURCE_EVIDENCE_MAP.status,
+    source_revision: DOMAIN_SOURCE_EVIDENCE_MAP.source_revision,
+    sha256: evidenceHashes.domain_source_evidence_map_sha256,
+    affected_layers: DOMAIN_SOURCE_EVIDENCE_MAP.layers
+      .filter((layer) => affectedLayerIds.includes(layer.layer_id))
+      .map((layer) => ({
+        layer_id: layer.layer_id,
+        coverage_status: layer.coverage_status,
+        source_file_ids: [...layer.source_file_ids],
+        limitations: [...layer.limitations],
+      })),
+    candidate_files: DOMAIN_SOURCE_EVIDENCE_MAP.files
+      .filter((file) => affectedSourceFileIds.has(file.file_id))
+      .map((file) => ({
+        file_id: file.file_id,
+        path: file.path,
+        git_blob_sha: file.git_blob_sha,
+        evidence_kind: file.evidence_kind,
+        layer_ids: [...file.layer_ids],
+        evidence_refs: [...file.evidence_refs],
+        scope: file.scope,
+      })),
+    implementation_authorized: false,
+    writes_authorized: false,
+  };
   const surfaceImpacts = deriveSurfaceImpacts(manifest, terminalApproval);
   // Place every review-only task into exactly one deterministic dependency
   // layer. Missing or multiply assigned tasks are surfaced as integrity errors.
@@ -1133,6 +1179,7 @@ export function buildImpactPlan(manifest) {
     },
     consumer_gate_migration: consumerGateMigration,
     surface_impacts: surfaceImpacts,
+    domain_source_evidence: domainSourceEvidence,
     architecture_dependency_graph: {
       graph_id: DOMAIN_DEPENDENCY_GRAPH.graph_id,
       version: DOMAIN_DEPENDENCY_GRAPH.version,
