@@ -53,6 +53,14 @@ export const aiTaskEnvelopeSchema = z.object({
       message: "Execution tasks require an approval reference",
     });
   }
+  const resourceKeys = task.resourceScope.map((resource) => `${resource.type}:${resource.id}`);
+  if (new Set(resourceKeys).size !== resourceKeys.length) {
+    context.addIssue({
+      code: "custom",
+      path: ["resourceScope"],
+      message: "A task cannot declare the same resource more than once",
+    });
+  }
   if (task.resourceScope.some((resource) => resource.tenantId !== task.tenantId)) {
     context.addIssue({
       code: "custom",
