@@ -1168,3 +1168,10 @@ Next in the commerce foundation:
 - No server write path, order lifecycle mutation, financial state, schema or migration changed.
 
 Next: verify this exact commit in CI, then continue the remaining amount-surface audit and customer/merchant order lifecycle read-model alignment.
+
+
+### Owner Budget Surplus precision lineage — source correction committed; CI pending
+
+The owner ledger no longer infers historical minor-unit precision from Intl currency defaults. Read rows and aggregate buckets now inherit `currency_minor_digits` through the immutable allocation → order relationship; totals separate currency, bucket, and precision. Unknown precision remains explicitly unavailable through the shared strict formatter. No financial writer, ledger mutation, migration, or payout behavior changed. Currency-definition release identity is still open and must not be inferred from this correction.
+
+Next: verify the exact head, then continue auditing remaining owner financial projections for missing source precision and release lineage before any write-path work.
