@@ -3,7 +3,102 @@ import { aiTaskEnvelopeSchema } from "./task-contract";
 import { snapshotPlainData } from "./plain-data-snapshot";
 
 const boundedId = z.string().trim().min(1).max(128);
+const boundedText = z.string().max(4_000);
 const isoTimestamp = z.string().datetime({ offset: true });
+const safeCount = z.number().int().safe().nonnegative();
+const minorAmount = z.number().int().safe().nonnegative();
+const currencyCode = z.string().trim().min(1).max(12);
+const currencyMinorDigits = z.number().int().min(0).max(6).nullable();
+
+const publicCatalogRecord = z.object({
+  id: boundedId,
+  title: boundedText,
+  description: boundedText,
+  category: boundedText,
+  priceMinor: minorAmount,
+  currency: currencyCode,
+  currencyMinorDigits,
+  availableStock: safeCount,
+  status: boundedText,
+  createdAt: boundedText,
+}).strict();
+
+const publicMerchantRecord = z.object({
+  displayName: boundedText,
+  activeProductCount: safeCount,
+}).strict();
+
+const customerOrderRecord = z.object({
+  id: boundedId,
+  productId: boundedId,
+  productTitle: boundedText,
+  merchantName: boundedText.nullable(),
+  quantity: safeCount,
+  unitPriceMinor: minorAmount,
+  totalMinor: minorAmount,
+  currency: currencyCode,
+  currencyMinorDigits,
+  status: boundedText,
+  createdAt: boundedText,
+}).strict();
+
+const merchantOrderRecord = z.object({
+  id: boundedId,
+  productTitle: boundedText,
+  quantity: safeCount,
+  unitPriceMinor: minorAmount,
+  totalMinor: minorAmount,
+  currency: currencyCode,
+  currencyMinorDigits,
+  status: boundedText,
+  createdAt: boundedText,
+}).strict();
+
+const merchantInventoryRecord = z.object({
+  id: boundedId,
+  title: boundedText,
+  category: boundedText,
+  priceMinor: minorAmount,
+  currency: currencyCode,
+  currencyMinorDigits,
+  stock: safeCount,
+  status: boundedText,
+}).strict();
+
+const orderTimelineRecord = z.object({
+  id: boundedId,
+  eventType: z.enum(["created", "accepted", "fulfilled", "cancelled"]),
+  createdAt: boundedText,
+}).strict();
+
+/**
+ * Capability-specific output contracts mirror the server-side AI projections.
+ * Strict nested objects prevent a model result from smuggling fields that the
+ * projection intentionally excludes (for example customer contact details).
+ */
+const capabilityOutputSchemas = {
+  "catalog.public.read": z.object({
+    products: z.array(publicCatalogRecord).max(100),
+  }).strict(),
+  "merchants.public.directory.read": z.object({
+    merchants: z.array(publicMerchantRecord).max(100),
+  }).strict(),
+  "orders.customer.read-own": z.object({
+    orders: z.array(customerOrderRecord).max(100),
+  }).strict(),
+  "orders.merchant.read-own": z.object({
+    orders: z.array(merchantOrderRecord).max(100),
+  }).strict(),
+  "inventory.merchant.read-own": z.object({
+    products: z.array(merchantInventoryRecord).max(50),
+  }).strict(),
+  "orders.customer.timeline.read-own": z.object({
+    events: z.array(orderTimelineRecord).max(100),
+  }).strict(),
+  "orders.merchant.timeline.read-own": z.object({
+    events: z.array(orderTimelineRecord).max(100),
+  }).strict(),
+} as const;
 
 const boundedReadOutput = z.union([
   z.record(z.string(), z.unknown()),
@@ -49,9 +144,9 @@ export type AiTaskResultDecision =
       | "result_timestamp_outside_task_window" };
 
 /**
- * Validates untrusted model output against the persisted task's identity and
- * declared resource scope. This is a result-integrity check, not proof that
- * evidence is true and not an authorization to perform side effects.
+ * Validates untrusted model output against the persisted task's identity,
+ * declared resource scope and capability-specific projection contract. This
+ * does not prove that evidence is true and never authorizes side effects.
  */
 export function validateAiTaskResult(
   taskInput: unknown,
@@ -77,6 +172,17 @@ export function validateAiTaskResult(
   }
   if (result.tenantId !== task.tenantId) {
     return { accepted: false, reason: "tenant_mismatch" };
+  }
+
+  if (result.output !== undefined) {
+    if (task.mode !== "read" || task.capabilityIds.length !== 1) {
+      return { accepted: false, reason: "invalid_result" };
+    }
+    const capabilityId = task.capabilityIds[0] as keyof typeof capabilityOutputSchemas;
+    const outputSchema = capabilityOutputSchemas[capabilityId];
+    if (!outputSchema || !outputSchema.safeParse(result.output).success) {
+      return { accepted: false, reason: "invalid_result" };
+    }
   }
 
   const producedAt = Date.parse(result.producedAt);
