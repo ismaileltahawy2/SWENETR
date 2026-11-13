@@ -9,7 +9,13 @@ export function snapshotPlainData(value: unknown): unknown {
 
   function copy(current: unknown, depth: number): unknown {
     if (current === null || typeof current === "string" ||
-        typeof current === "number" || typeof current === "boolean") {
+        typeof current === "boolean") {
+      return current;
+    }
+    if (typeof current === "number") {
+      if (!Number.isFinite(current)) {
+        throw new TypeError("Non-finite numbers are not JSON data");
+      }
       return current;
     }
     if (typeof current !== "object" || depth > 32) {
