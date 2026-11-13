@@ -1576,6 +1576,16 @@ describe("PDSE generated plan artifact verifier", () => {
     expect(verifyPdsePlanArtifact({ ...plan, write_operations: true }))
       .toContain("plan must not enable write operations");
   });
+
+  test("rejects architecture constraints that are recorded but absent from scheduled dependencies", () => {
+    const plan = buildImpactPlan(baseManifest);
+    const ui = plan.parallel_batches.flatMap((batch) => batch.workstreams)
+      .find((workstream) => workstream.id === "UI");
+    ui.dependencies = ui.dependencies.filter((dependency) => dependency !== "API");
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "applied architecture constraint API -> UI is not enforced by parallel_batches",
+    );
+  });
 });
 
 
