@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   projectAiCustomerOrder,
-  projectAiCustomerOrderTimeline,
+  projectAiOrderTimelineEvent,
   projectAiPublicCatalogOffer,
   projectAiMerchantInventory,
   projectAiMerchantOrder,
@@ -40,7 +40,7 @@ describe("AI commerce read projections", () => {
   });
 
   test("projects only customer-visible order timeline events", () => {
-    const projection = projectAiCustomerOrderTimeline({
+    const projection = projectAiOrderTimelineEvent({
       id: "event-1",
       event_type: "accepted",
       created_at: "2026-11-13T10:00:00.000Z",
