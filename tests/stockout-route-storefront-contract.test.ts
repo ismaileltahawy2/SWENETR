@@ -27,6 +27,10 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(publicOptions).toContain("h.canonical_product_id=r.canonical_product_id");
   expect(publicOptions).toContain("JOIN stockout_route_chains ch");
   expect(publicOptions).toContain("ch.manufacturing_year=r.manufacturing_year");
+  expect(publicOptions).toContain("h.sequence_no BETWEEN 1 AND 3");
+  expect(publicOptions).toContain("prefix.sequence_no<=h.sequence_no");
+  expect(publicOptions).toContain("prefix.sequence_no>1");
+  expect(publicOptions).toContain("parent.sequence_no<>prefix.sequence_no-1");
   expect(storefront).toContain("listPublicStockoutRouteOptions()");
   expect(storefront).toContain('name="stockoutRouteId"');
   expect(storefront).toContain('stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined');
