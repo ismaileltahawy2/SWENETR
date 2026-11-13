@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://swenetr.invalid/schemas/swenetr-role-journeys-ui-map-v1.json",
+  "title": "SWENETR Role Journeys and UI Surface Map",
+  "description": "Draft target journey map. Descriptive only; does not create runtime routes, roles or permissions.",
+  "version": "1.0.0",
+  "status": "draft_target_architecture",
+  "actors": [
+    "visitor",
+    "customer",
+    "merchant_owner",
+    "merchant_staff",
+    "supplier",
+    "business_owner_manager",
+    "logistics_participant",
+    "platform_support",
+    "platform_owner",
+    "ai_agent"
+  ],
+  "journeys": [
+    {
+      "id": "J01",
+      "name": "visitor_to_customer_discovery",
+      "actors": [
+        "visitor",
+        "customer"
+      ],
+      "contexts": [
+        "discovery",
+        "identity"
+      ],
+      "surfaces": [
+        "public_search",
+        "offer_detail",
+        "registration_login",
+        "customer_home"
+      ],
+      "gate": [
+        "public_visibility",
+        "identity_authentication",
+        "commission_disclosure"
+      ]
+    },
+    {
+      "id": "J02",
+      "name": "customer_order_lifecycle",
+      "actors": [
+        "customer"
+      ],
+      "contexts": [
+        "order",
+        "inventory",
+        "pricing_provenance",
+        "case_management"
+      ],
+      "surfaces": [
+        "checkout",
+        "order_timeline",
+        "cancellation",
+        "returns_disputes"
+      ],
+      "gate": [
+        "snapshot_integrity",
+        "inventory_reservation",
+        "idempotency",
+        "consent"
+      ]
+    },
+    {
+      "id": "J03",
+      "name": "merchant_offer_management",
+      "actors": [
+        "merchant_owner",
+        "merchant_staff"
+      ],
+      "contexts": [
+        "catalog",
+        "pricing_provenance"
+      ],
+      "surfaces": [
+        "merchant_dashboard",
+        "offer_editor",
+        "identity_review"
+      ],
+      "gate": [
+        "business_scope",
+        "canonical_identity",
+        "historical_snapshot"
+      ]
+    },
+    {
+      "id": "J04",
+      "name": "inventory_and_fulfillment",
+      "actors": [
+        "merchant_owner",
+        "merchant_staff",
+        "logistics_participant"
+      ],
+      "contexts": [
+        "inventory",
+        "order"
+      ],
+      "surfaces": [
+        "inventory_dashboard",
+        "reservation_detail",
+        "order_queue",
+        "fulfillment"
+      ],
+      "gate": [
+        "stock_invariants",
+        "assigned_resource_scope",
+        "idempotency"
+      ]
+    },
+    {
+      "id": "J05",
+      "name": "merchant_route_rerouting",
+      "actors": [
+        "merchant_owner",
+        "merchant_staff",
+        "customer"
+      ],
+      "contexts": [
+        "route_coordination",
+        "inventory",
+        "order"
+      ],
+      "surfaces": [
+        "stockout_prompt",
+        "route_options",
+        "route_timeline"
+      ],
+      "gate": [
+        "eligibility",
+        "reroute_limit",
+        "consent",
+        "append_only_history"
+      ]
+    },
+    {
+      "id": "J06",
+      "name": "supplier_demand_response",
+      "actors": [
+        "supplier",
+        "merchant_owner"
+      ],
+      "contexts": [
+        "supplier_supply",
+        "catalog",
+        "order"
+      ],
+      "surfaces": [
+        "supplier_dashboard",
+        "supply_offer_editor",
+        "demand_inbox"
+      ],
+      "gate": [
+        "supplier_scope",
+        "product_identity",
+        "normal_order_contract"
+      ]
+    },
+    {
+      "id": "J07",
+      "name": "business_membership_delegation",
+      "actors": [
+        "business_owner_manager",
+        "merchant_staff"
+      ],
+      "contexts": [
+        "identity",
+        "business_membership",
+        "authorization"
+      ],
+      "surfaces": [
+        "business_switcher",
+        "team_list",
+        "invite",
+        "capability_editor"
+      ],
+      "gate": [
+        "business_ownership",
+        "least_privilege",
+        "revocation_audit"
+      ]
+    },
+    {
+      "id": "J08",
+      "name": "support_case_resolution",
+      "actors": [
+        "customer",
+        "platform_support"
+      ],
+      "contexts": [
+        "case_management",
+        "identity"
+      ],
+      "surfaces": [
+        "customer_case",
+        "support_queue",
+        "case_workspace"
+      ],
+      "gate": [
+        "case_scope",
+        "privacy",
+        "sensitive_action_approval"
+      ]
+    },
+    {
+      "id": "J09",
+      "name": "finance_and_assurance",
+      "actors": [
+        "platform_support",
+        "platform_owner"
+      ],
+      "contexts": [
+        "commission",
+        "reserve_liability",
+        "ledger",
+        "association",
+        "tahawy",
+        "budget_surplus",
+        "assurance"
+      ],
+      "surfaces": [
+        "finance_overview",
+        "ledger_views",
+        "reconciliation_queue",
+        "approval_queue"
+      ],
+      "gate": [
+        "read_write_separation",
+        "dual_control",
+        "immutable_source_facts"
+      ]
+    },
+    {
+      "id": "J10",
+      "name": "owner_governance",
+      "actors": [
+        "platform_owner",
+        "ai_agent"
+      ],
+      "contexts": [
+        "governance",
+        "ai_operations",
+        "assurance"
+      ],
+      "surfaces": [
+        "owner_dashboard",
+        "policy_review",
+        "audit_review",
+        "emergency_stop"
+      ],
+      "gate": [
+        "owner_authentication",
+        "explicit_confirmation",
+        "audit",
+        "separation_of_duties"
+      ]
+    }
+  ],
+  "shared_ui_states": [
+    "ready",
+    "submitting",
+    "completed",
+    "validation_error",
+    "permission_denied",
+    "conflict",
+    "awaiting_approval",
+    "dependency_pending",
+    "outcome_unknown",
+    "retry_available",
+    "cancelled",
+    "stale_projection"
+  ],
+  "traceability_required": [
+    "actor_capability",
+    "bounded_context",
+    "aggregate_owner",
+    "command_or_query_contract",
+    "approval_gate",
+    "event_or_authoritative_state",
+    "read_model",
+    "error_recovery",
+    "audit_correlation"
+  ],
+  "journey_status_values": [
+    "implemented_verified",
+    "partial",
+    "missing",
+    "unverified",
+    "target_only"
+  ],
+  "unresolved_decisions": [
+    "Authoritative versus legacy current routes",
+    "Business verification gates",
+    "Support/dispute action matrix",
+    "Finance role visibility",
+    "Verification and consent display states",
+    "First low-risk vertical slice"
+  ],
+  "non_authorization": true
+}
