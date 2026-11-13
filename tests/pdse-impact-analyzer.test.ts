@@ -981,6 +981,13 @@ describe("PDSE read-only impact analyzer", () => {
       "merchant-kpi-format",
     ]);
     expect(merchantKpi.limitations.some((item) => item.includes("without grouping by currency"))).toBe(true);
+    const checkout = plan.p0a_financial_lineage.flows.find(
+      (flow) => flow.flow_id === "P0A-CUSTOMER-CHECKOUT-ORDER-SNAPSHOT",
+    );
+    expect(checkout.nodes.find((node) => node.node_id === "checkout-precision-migration").kind)
+      .toBe("schema_migration");
+    expect(checkout.nodes.find((node) => node.node_id === "checkout-migration-test").status)
+      .toBe("partial_test_only");
     expect(plan.p0a_financial_lineage.implementation_authorized).toBe(false);
     expect(plan.p0a_financial_lineage.writes_authorized).toBe(false);
     expect(plan.p0a_financial_lineage.migrations_authorized).toBe(false);
