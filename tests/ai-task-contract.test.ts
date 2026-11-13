@@ -52,6 +52,16 @@ describe("SWENETR AI task contracts", () => {
     }).success).toBe(false);
   });
 
+  test("treats resource type and ID as an unambiguous tuple", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      resourceScope: [
+        { type: "order:line", id: "42", tenantId: "tenant-1" },
+        { type: "order", id: "line:42", tenantId: "tenant-1" },
+      ],
+    }).success).toBe(true);
+  });
+
   test("rejects cross-tenant resources and expired task windows", () => {
     expect(aiTaskEnvelopeSchema.safeParse({
       ...task,
