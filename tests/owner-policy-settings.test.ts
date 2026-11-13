@@ -213,3 +213,21 @@ test("owner policy endpoint includes a batch sentinel for conditional update fai
   expect(handler).toContain("AND e.idempotency_key=? AND e.reason=? AND e.created_at=?");
   expect(handler).toContain("NOT NULL");
 });
+
+
+test("owner policy handlers authorize and read back on one first-primary session", () => {
+  const source = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  for (const [startMarker, endMarker] of [
+    ["export const getOwnerBudgetSurplusLedger", "export const updateOwnerProjectShareException"],
+    ["export const updateOwnerProjectShareException", "export const getMyTahawyAggregationLedgerStatus"],
+    ["export const reviewCanonicalProductIdentity", "export const submitPublicMessage"],
+  ]) {
+    const start = source.indexOf(startMarker);
+    const end = source.indexOf(endMarker, start);
+    const handler = source.slice(start, end);
+    expect(handler).toContain('requireDb().withSession("first-primary")');
+    expect(handler).toContain("currentUser(db)");
+    expect(handler).not.toContain("currentUser()");
+    expect(handler).not.toContain("requireDb().prepare(");
+  }
+});
