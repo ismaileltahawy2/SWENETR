@@ -674,7 +674,7 @@ This section orders implementation by dependency and risk. It does not claim pla
 
 ### Layer 0 — Source of truth and invariant preservation (P0)
 1. Keep the master plan, execution register, error triage, and dated decision records aligned; retain older records as history while explicitly marking superseded rules.
-2. Preserve immutable historical order/commission snapshots and the 2026-10-01 project milestone. Do not rewrite historical allocations to match newer rules.
+2. Preserve immutable historical order/commission source facts and the 2026-10-01 project milestone. The retroactive 2.5% policy applies to eligible historical transactions, but original rows are never rewritten; any approved correction must be a separately linked, append-only adjustment.
 3. Keep CI results tied to exact commit SHAs; a pending check is not a pass and unit tests are not production acceptance.
 
 ### Layer 1 — Financial primitives and immutable source entitlements (P0)
@@ -724,7 +724,7 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 1. **P0 — Governance/source-of-truth reconciliation:** reconcile the root `AGENTS.md` website-template instructions with the SWENETR commerce architecture; preserve the file until its intended scope is resolved rather than silently rewriting it. Align stale policy references and outdated work queues while preserving historical records.
 2. **P0 — Baseline and migration integrity:** verify exact branch head/CI status, migration ordering, immutable snapshots and local-only migration chain; do not claim an unknown CI failure cause.
 3. **P0 — Server security and transaction correctness:** authenticated Worker/RPC access, owner/tenant authorization, session/origin/CSRF protections, idempotency, concurrency, atomic rollback and order terminal states.
-4. **P1 — Financial invariants:** merchant-listed-price basis, 1% gross commission and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
+4. **P1 — Financial invariants:** merchant-listed-price basis, retroactive 2.5% gross commission policy and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
 5. **P1 — Local Worker/D1 acceptance:** finish missing race, rollback, reversal-compensation, and wallet/ledger non-mutation assertions before closing the relevant foundation tasks.
 6. **P2 — Core commerce acceptance and operations:** product/order/stock workflows, privacy, reconciliation, backup/restore, support and legal/accounting gates.
 7. **P3 — Approved UI/Store OS modules:** only after stable contracts and tests; no UI may imply an unavailable integration is live.
