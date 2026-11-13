@@ -1188,3 +1188,8 @@ Align the merchant product dashboard's displayed fulfilled-sales count with the 
 ### Stockout receiver eligibility — enforce three prior canonical sales on read and write
 
 The candidate API and route-creation handler now both require the receiving merchant to have at least three fulfilled orders for the same canonical product identity. The write handler rechecks this server-side; browser filtering is not treated as authorization. A contract test asserts both paths. No policy change or financial mutation. Verify exact-head CI before marking tested; then reconcile all other stockout eligibility predicates between candidate/read and mutation paths.
+
+
+### Public stockout route identity revalidation — source/test committed; CI pending
+
+The public route-options projection now rechecks the receiving and origin listings against the canonical identity captured by the route, and confirms the origin owner. This prevents stale or mismatched route choices from appearing in the storefront; order placement remains independently guarded. A source-contract test covers the predicates. Read-only query change only; no migration or financial mutation. Next: exact-head CI, then continue checking the storefront route projection against the immutable order-placement route snapshot contract.
