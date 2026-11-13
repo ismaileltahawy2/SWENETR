@@ -84,6 +84,20 @@ describe("AI task result ledger", () => {
     db.close();
   });
 
+  test("rejects accessor-backed task input without invoking its getter", async () => {
+    const db = setup();
+    let getterCalls = 0;
+    const hostileTask = Object.defineProperty({ ...task }, "taskId", {
+      enumerable: true,
+      get() { getterCalls += 1; return task.taskId; },
+    });
+    expect(await persistAiTaskResult(db as never, { task: hostileTask, result }))
+      .toEqual({ persisted: false, reason: "invalid_task" });
+    expect(getterCalls).toBe(0);
+    expect(db.prepare("SELECT count(*) AS count FROM ai_task_results").get()).toEqual({ count: 0 });
+    db.close();
+  });
+
   test("rejects duplicate result persistence", async () => {
     const db = setup();
     await persistAiTaskResult(db as never, { task, result });
