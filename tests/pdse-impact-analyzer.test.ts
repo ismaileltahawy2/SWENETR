@@ -1748,13 +1748,13 @@ describe("PDSE generated plan artifact verifier", () => {
     });
     const crosswalk = plan.architecture_dependency_graph.workstream_crosswalk;
     crosswalk.applied_constraints.push({
-      from_layer: "L6",
-      to_layer: "L7",
+      from_layer: "L4",
+      to_layer: "L6",
       from_workstream: "FIN",
       to_workstreams: ["FIN"],
-      edge_kind: "source-entitlement-aggregation",
+      edge_kind: "allocation-to-ledger",
       confidence: "confirmed",
-      evidence_refs: crosswalk.edges.find((edge) => edge.from === "L6" && edge.to === "L7").evidence_refs,
+      evidence_refs: crosswalk.edges.find((edge) => edge.from === "L4" && edge.to === "L6").evidence_refs,
     });
     expect(verifyPdsePlanArtifact(plan)).toContain(
       "applied architecture constraint FIN -> FIN uses an unconfirmed workstream mapping",
