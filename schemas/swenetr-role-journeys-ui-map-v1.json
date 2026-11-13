@@ -57,13 +57,25 @@
         "checkout",
         "order_timeline",
         "cancellation",
-        "returns_disputes"
+        "returns_disputes",
+        "customer_order_history"
       ],
       "gate": [
         "snapshot_integrity",
         "inventory_reservation",
         "idempotency",
         "consent"
+      ],
+      "status": "partial",
+      "implemented_evidence": [
+        "src/routes/orders.tsx",
+        "src/lib/commerce/customer-order-queries.ts",
+        "getMyCustomerOrders"
+      ],
+      "missing_or_unverified": [
+        "customer_order_timeline_events",
+        "customer_cancellation_flow",
+        "returns_and_disputes_case_flow"
       ]
     },
     {
@@ -158,7 +170,10 @@
         "supplier_scope",
         "product_identity",
         "normal_order_contract"
-      ]
+      ],
+      "status": "target_only",
+      "implemented_evidence": [],
+      "unverified_note": "Supplier account role exists, but no supplier-specific commerce API or workspace route was found in the inspected source branch; this journey must not be treated as implemented."
     },
     {
       "id": "J07",
