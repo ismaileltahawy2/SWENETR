@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { workspacePathForRole } from "@/lib/auth/workspace-routing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
@@ -87,7 +88,7 @@ function DashboardPage() {
         setRouteHistory([]);
       }
       if (!d.user) window.location.replace("/login");
-      else if (d.user.role !== "merchant") window.location.replace("/");
+      else if (d.user.role !== "merchant") window.location.replace(workspacePathForRole(d.user.role));
     } catch {
       if (!hasLoadedData.current) setLoadError(true);
       setMessage("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.");
