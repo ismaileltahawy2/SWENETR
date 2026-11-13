@@ -177,10 +177,14 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
      JOIN products receiving
        ON receiving.id=r.receiving_product_id
       AND receiving.owner_id=r.receiving_merchant_id
+      AND receiving.canonical_product_id=r.canonical_product_id
       AND receiving.status='active'
       AND receiving.deleted_at IS NULL
       AND receiving.stock>0
-     JOIN products origin ON origin.id=r.original_product_id
+     JOIN products origin
+       ON origin.id=r.original_product_id
+      AND origin.owner_id=r.original_merchant_id
+      AND origin.canonical_product_id=r.canonical_product_id
      JOIN users original_owner
        ON original_owner.id=r.original_merchant_id
       AND original_owner.role='merchant'
