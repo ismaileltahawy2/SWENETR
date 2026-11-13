@@ -44,6 +44,7 @@ export type AiTaskResultDecision =
       | "task_identity_mismatch"
       | "tenant_mismatch"
       | "resource_out_of_scope"
+      | "resource_version_mismatch"
       | "execution_mode_unsupported"
       | "result_timestamp_outside_task_window" };
 
@@ -83,13 +84,15 @@ export function validateAiTaskResult(
     return { accepted: false, reason: "result_timestamp_outside_task_window" };
   }
 
-  const allowedResources = new Set(
-    task.resourceScope.map((resource) => `${resource.type}:${resource.id}`),
+  const scopedResources = new Map(
+    task.resourceScope.map((resource) => [`${resource.type}:${resource.id}`, resource]),
   );
-  if (result.evidence.some((item) =>
-    !allowedResources.has(`${item.resourceType}:${item.resourceId}`),
-  )) {
-    return { accepted: false, reason: "resource_out_of_scope" };
+  for (const item of result.evidence) {
+    const resource = scopedResources.get(`${item.resourceType}:${item.resourceId}`);
+    if (!resource) return { accepted: false, reason: "resource_out_of_scope" };
+    if (resource.expectedVersion !== undefined && item.observedVersion !== resource.expectedVersion) {
+      return { accepted: false, reason: "resource_version_mismatch" };
+    }
   }
 
   return { accepted: true, result };
