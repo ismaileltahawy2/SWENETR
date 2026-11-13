@@ -1104,3 +1104,8 @@ This extracts read ownership only. No write handler, business rule, database sch
 - Added `tests/customer-order-queries.test.ts` for ownership binding, data minimization and empty identity rejection.
 
 The query intentionally does not return customer phone or delivery address. It is read-only and does not add cancellation, refund, payment or status mutation controls. The test is authored, not yet reported as passed.
+
+
+### Customer workspace navigation completion — 2026-11-13
+
+The storefront now resolves the current account role through the existing `getAccount` server function and shows **My orders / طلباتي** for authenticated customers, linking to `/orders`. Visitors and non-customer accounts retain the customer registration entry point. This closes the direct navigation loop between sign-in, storefront and customer order history.
