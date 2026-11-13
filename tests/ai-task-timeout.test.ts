@@ -161,6 +161,35 @@ describe("abandoned AI read/prepare task timeout", () => {
     }
   });
 
+  test("database blocks early dispatched timeout and timeout after a result commit", async () => {
+    const early = makeDatabase();
+    const raced = makeDatabase();
+    try {
+      await createTask(early.db, task, true);
+      await transitionAiTaskRun(early.db, {
+        taskId: task.taskId,
+        from: "policy_checked",
+        to: "dispatched",
+        expectedVersion: 1,
+        actor: { kind: "system", id: "adapter" },
+        reasonCode: "adapter_started",
+        now: "2026-11-13T10:03:00.000Z",
+      });
+      expect(() => early.sqlite.query(
+        "UPDATE ai_task_runs SET state='timed_out',version=3,updated_at='2026-11-13T10:04:59.000Z' WHERE task_id=?",
+      ).run(task.taskId)).toThrow("requires expiry and no persisted result");
+
+      await createTask(raced.db, task, true);
+      expect((await persistAiTaskResult(raced.db, { task, result })).persisted).toBe(true);
+      expect(() => raced.sqlite.query(
+        "UPDATE ai_task_runs SET state='timed_out',version=2,updated_at='2026-11-13T10:06:00.000Z' WHERE task_id=?",
+      ).run(task.taskId)).toThrow("requires expiry and no persisted result");
+    } finally {
+      early.sqlite.close();
+      raced.sqlite.close();
+    }
+  });
+
   test("repeated timeout calls are idempotent", async () => {
     const { sqlite, db } = makeDatabase();
     try {
