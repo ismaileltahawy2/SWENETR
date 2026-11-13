@@ -7,6 +7,7 @@ describe("AI task result API read boundaries", () => {
   test("task history maps the selected creation timestamp", () => {
     expect(source).toContain("r.created_at AS task_created_at");
     expect(source).toContain("createdAt: row.task_created_at");
+    expect(source).toContain("CASE WHEN r.state='succeeded' THEN x.status ELSE NULL END AS result_status");
   });
 
   test("stored result retrieval requires the task to be succeeded", () => {
