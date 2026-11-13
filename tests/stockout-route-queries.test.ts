@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
-import { listPublicStockoutRouteOptions } from "../src/lib/commerce/stockout-route-queries";
+import { findValidStockoutRouteIntent, listPublicStockoutRouteOptions } from "../src/lib/commerce/stockout-route-queries";
 
 test("public stockout route read model returns only the database projection", async () => {
   const route = {
@@ -119,6 +119,9 @@ function createRouteFixture(
         async all<T>() {
           return { results: sqlite.query(sql).all() as unknown as T[] };
         },
+        async first<T>() {
+          return sqlite.query(sql).get() as unknown as T | null;
+        },
       };
     },
   } as unknown as Parameters<typeof listPublicStockoutRouteOptions>[0];
@@ -188,6 +191,37 @@ test("public route query hides a contiguous sequence with a broken merchant hand
   );
   try {
     expect(await listPublicStockoutRouteOptions(adapter)).toEqual({ routes: [] });
+  } finally {
+    sqlite.close();
+  }
+});
+
+
+test("order route intent accepts only the exact verified and contiguous route chain", async () => {
+  const { sqlite, adapter } = createRouteFixture("hop-1");
+  try {
+    const intent = await findValidStockoutRouteIntent(adapter, "route-2");
+    expect(intent).toMatchObject({
+      id: "route-2",
+      original_product_id: "product-1",
+      receiving_product_id: "product-2",
+      chain_id: "chain-1",
+      hop_id: "hop-2",
+      sequence_no: 2,
+      root_product_id: "product-0",
+      root_merchant_id: "merchant-0",
+    });
+  } finally {
+    sqlite.close();
+  }
+});
+
+test("order route intent rejects a broken chain even when route and receiver rows exist", async () => {
+  const { sqlite, adapter } = createRouteFixture(
+    "hop-1", true, "product-0", "merchant-0", "broken-product", "merchant-1",
+  );
+  try {
+    expect(await findValidStockoutRouteIntent(adapter, "route-2")).toBeNull();
   } finally {
     sqlite.close();
   }
