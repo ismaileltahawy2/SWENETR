@@ -65,6 +65,7 @@ export function evaluateAiTaskIdempotencyReplay(input: {
     capabilityId: string;
     principalId: string;
     tenantId: string;
+    resourceId?: string;
   };
   storedTask: unknown;
   storedResult: unknown;
@@ -82,7 +83,9 @@ export function evaluateAiTaskIdempotencyReplay(input: {
     || task.tenantId !== input.request.tenantId) {
     return { replayed: false, reason: "idempotency_scope_mismatch" };
   }
-  if (task.mode !== "read" || task.capabilityIds.length !== 1
+  if ((input.request.resourceId !== undefined && task.resourceScope.length !== 1)
+    || (input.request.resourceId !== undefined && task.resourceScope[0].id !== input.request.resourceId)
+    || task.mode !== "read" || task.capabilityIds.length !== 1
     || task.capabilityIds[0] !== input.request.capabilityId
     || task.intent !== input.request.capabilityId) {
     return { replayed: false, reason: "capability_mismatch" };
