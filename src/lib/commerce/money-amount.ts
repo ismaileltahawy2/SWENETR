@@ -53,9 +53,10 @@ function normalizeCanonicalIntegerOptions(value: unknown): CanonicalIntegerOptio
   }
 
   const rawOptions = value as Record<string, unknown>;
-  const keys = Reflect.ownKeys(rawOptions);
+  const snapshot = assertPlainDataRecord(rawOptions, "canonical integer options");
+  const keys = Reflect.ownKeys(snapshot);
   const options = assertExactKeys(
-    rawOptions,
+    snapshot,
     keys.length === 0 ? [] : ["allowNegative"],
     "canonical integer options",
   );
