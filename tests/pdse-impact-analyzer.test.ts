@@ -931,6 +931,42 @@ describe("PDSE read-only impact analyzer", () => {
     expect(plan.surface_impacts.review_tasks).toHaveLength(6);
   });
 
+  test("projects exact audited source-file candidates for affected domain layers", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R2",
+    });
+    const sourceEvidence = plan.domain_source_evidence;
+    expect(sourceEvidence.map_id).toBe("SWENETR-PDSE-DOMAIN-SOURCE-EVIDENCE-MAP");
+    expect(sourceEvidence.affected_layers.map((layer) => layer.layer_id))
+      .toEqual(["L3", "L4", "L6", "L7", "L8"]);
+    expect(sourceEvidence.candidate_files.map((file) => file.file_id)).toEqual(expect.arrayContaining([
+      "SRC-CURRENCY-CONVERSION",
+      "SRC-COMMISSION-TAHAWY",
+      "SRC-REFERRAL-WRITER",
+      "MIG-ASSOCIATION-PAIRED-GUARD",
+    ]));
+    expect(sourceEvidence.candidate_files.some((file) => file.file_id === "UI-STOREFRONT"))
+      .toBe(false);
+    expect(sourceEvidence.implementation_authorized).toBe(false);
+    expect(sourceEvidence.writes_authorized).toBe(false);
+    expect(verifyPdsePlanArtifact(plan)).toEqual([]);
+  });
+
+  test("rejects source-file candidates that are changed after impact analysis", () => {
+    const plan = buildImpactPlan({
+      ...baseManifest,
+      domains: ["finance"],
+      risk_tier: "R2",
+    });
+    plan.domain_source_evidence.candidate_files[0].git_blob_sha =
+      "0000000000000000000000000000000000000000";
+    expect(verifyPdsePlanArtifact(plan)).toContain(
+      "domain source evidence projection differs from canonical source map or impacted domains",
+    );
+  });
+
   test("forces finance, data and backend tasks behind the finance contract", () => {
     const plan = buildImpactPlan({
       ...baseManifest,
