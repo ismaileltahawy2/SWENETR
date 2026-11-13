@@ -2,15 +2,15 @@ import { evaluateHumanApproval, type ApprovalDecision } from "./approval-contrac
 import { aiTaskEnvelopeSchema } from "./task-contract";
 
 function snapshotApprovalEvidence(value: unknown): unknown {
-  if (value === null || typeof value !== "object") return value;
+  if (value === null || typeof value !== "object") return null;
   const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) return value;
+  if (prototype !== Object.prototype && prototype !== null) return null;
   const keys = Reflect.ownKeys(value);
-  if (keys.some((key) => typeof key !== "string")) return value;
+  if (keys.some((key) => typeof key !== "string")) return null;
   const snapshot: Record<string, unknown> = Object.create(null);
   for (const key of keys as string[]) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) return value;
+    if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) return null;
     snapshot[key] = descriptor.value;
   }
   return snapshot;
