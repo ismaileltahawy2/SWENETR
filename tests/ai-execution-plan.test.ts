@@ -55,6 +55,7 @@ function setup() {
     "migrations/0186_ai_task_state_ledger.sql",
     "migrations/0187_ai_task_state_transition_guards.sql",
     "migrations/0192_ai_task_execution_plan_ledger.sql",
+    "migrations/0195_ai_execution_plan_integrity_guards.sql",
   ]) sqlite.exec(readFileSync(path, "utf8"));
 
   sqlite.prepare(`INSERT INTO ai_task_runs
@@ -100,6 +101,23 @@ describe("AI declarative execution plan", () => {
     const outside = await makePlan({ steps: [{ ...planBase.steps[0], resourceId: "order-secret" }] });
     expect(await validateAiExecutionPlan(task, outside))
       .toEqual({ accepted: false, reason: "resource_out_of_scope" });
+  });
+
+  test("rejects execute tasks, capabilities outside the task grant, and stale resource versions", async () => {
+    const executeTask = { ...task, mode: "execute" as const, idempotencyKey: "execute-request-1", approvalRef: "approval-1" };
+    expect(await validateAiExecutionPlan(executeTask, await makePlan()))
+      .toEqual({ accepted: false, reason: "task_mode_not_supported" });
+
+    const narrowerTask = { ...task, capabilityIds: ["catalog.public.read"] };
+    expect(await validateAiExecutionPlan(narrowerTask, await makePlan()))
+      .toEqual({ accepted: false, reason: "capability_out_of_task_scope" });
+
+    const newerResourceVersion = {
+      ...task,
+      resourceScope: [{ ...task.resourceScope[0], expectedVersion: "v5" }],
+    };
+    expect(await validateAiExecutionPlan(newerResourceVersion, await makePlan()))
+      .toEqual({ accepted: false, reason: "resource_version_mismatch" });
   });
 
   test("rejects unknown capabilities, operation escalation and missing dependencies", async () => {
@@ -178,6 +196,24 @@ describe("AI declarative execution plan", () => {
         forgedCapability.planId, task.taskId, task.tenantId, task.policyVersion,
         plan.planDigest, JSON.stringify(forgedCapability), plan.createdAt,
       )).toThrow("scope violation");
+      const staleVersion = {
+        ...plan,
+        planId: "99999999-9999-4999-8999-999999999999",
+        steps: [{ ...plan.steps[0], expectedVersion: "v3" }],
+      };
+      expect(() => sqlInsert.run(
+        staleVersion.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(staleVersion), plan.createdAt,
+      )).toThrow("version mismatch");
+      const duplicateSteps = {
+        ...plan,
+        planId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        steps: [plan.steps[0], { ...plan.steps[0], rationale: "duplicate step identifier" }],
+      };
+      expect(() => sqlInsert.run(
+        duplicateSteps.planId, task.taskId, task.tenantId, task.policyVersion,
+        plan.planDigest, JSON.stringify(duplicateSteps), plan.createdAt,
+      )).toThrow("duplicate step identifier");
       const cyclicPlan = {
         ...plan,
         planId: "88888888-8888-4888-8888-888888888888",
