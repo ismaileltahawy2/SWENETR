@@ -1,0 +1,89 @@
+import { describe, expect, test } from "bun:test";
+import {
+  agentDelegationEnvelopeSchema,
+  aiTaskEnvelopeSchema,
+  canTransitionAiTask,
+  isTerminalAiTaskState,
+} from "../src/lib/ai/task-contract";
+
+const task = {
+  schemaVersion: 1 as const,
+  taskId: "11111111-1111-4111-8111-111111111111",
+  parentTaskId: null,
+  principal: { kind: "human" as const, id: "owner-1" },
+  tenantId: "tenant-1",
+  intent: "read_customer_orders",
+  mode: "read" as const,
+  resourceScope: [{ type: "customer_order", id: "order-1", tenantId: "tenant-1", expectedVersion: "v3" }],
+  capabilityIds: ["orders.customer.read-own"],
+  policyVersion: "policy-v1",
+  correlationId: "22222222-2222-4222-8222-222222222222",
+  createdAt: "2026-11-13T10:00:00.000Z",
+  expiresAt: "2026-11-13T10:05:00.000Z",
+};
+
+describe("SWENETR AI task contracts", () => {
+  test("accepts a bounded, tenant-scoped read task", () => {
+    expect(aiTaskEnvelopeSchema.safeParse(task).success).toBe(true);
+  });
+
+  test("rejects unknown fields rather than silently accepting privilege-bearing extras", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({ ...task, isOwner: true }).success).toBe(false);
+  });
+
+  test("rejects cross-tenant resources and expired task windows", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      resourceScope: [{ type: "order", id: "order-2", tenantId: "tenant-2" }],
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      expiresAt: "2026-11-13T09:59:00.000Z",
+    }).success).toBe(false);
+  });
+
+  test("requires both approval reference and idempotency key for execution intent", () => {
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      mode: "execute",
+    }).success).toBe(false);
+    expect(aiTaskEnvelopeSchema.safeParse({
+      ...task,
+      mode: "execute",
+      approvalRef: "approval-1",
+      idempotencyKey: "stable-key-0001",
+    }).success).toBe(true);
+  });
+
+  test("rejects invalid delegation scope and self-delegation", () => {
+    const delegation = {
+      schemaVersion: 1 as const,
+      parentTaskId: task.taskId,
+      delegatedByAgentId: "agent-a",
+      delegateAgentId: "agent-b",
+      tenantId: "tenant-1",
+      resourceIds: ["order-1"],
+      capabilityIds: ["orders.customer.read-own"],
+      expiresAt: "2026-11-13T10:05:00.000Z",
+      revocationRef: "revocation-1",
+    };
+    expect(agentDelegationEnvelopeSchema.safeParse(delegation).success).toBe(true);
+    expect(agentDelegationEnvelopeSchema.safeParse({
+      ...delegation,
+      delegateAgentId: "agent-a",
+    }).success).toBe(false);
+    expect(agentDelegationEnvelopeSchema.safeParse({
+      ...delegation,
+      unbounded: true,
+    }).success).toBe(false);
+  });
+
+  test("enforces an explicit task lifecycle and terminal states", () => {
+    expect(canTransitionAiTask("queued", "policy_checked")).toBe(true);
+    expect(canTransitionAiTask("awaiting_approval", "executing")).toBe(true);
+    expect(canTransitionAiTask("succeeded", "executing")).toBe(false);
+    expect(canTransitionAiTask("cancelled", "dispatched")).toBe(false);
+    expect(isTerminalAiTaskState("succeeded")).toBe(true);
+    expect(isTerminalAiTaskState("awaiting_approval")).toBe(false);
+  });
+});
