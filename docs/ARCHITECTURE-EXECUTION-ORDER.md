@@ -1074,3 +1074,10 @@ Test files are present for the major paths, but this source trace did not execut
 - Added `tests/catalog-queries.test.ts` for the projection, read-only SQL shape and empty-result behavior.
 
 This is the first bounded source implementation of the CORE-08 query boundary. It does not alter order placement, inventory, commission, financial writers, database schema or public routes. The test is authored but is not marked passed until exact-HEAD CI reports success.
+
+
+### Route inventory correction — 2026-11-13
+
+Completed a direct inventory of all 13 route-directory entries. The key gap is now explicit: `/app` redirects to `/dashboard` and is not a unified commerce workspace; supplier, customer order-history, delegated-staff and support-case workspaces have no dedicated routes in the current route directory. The developer route contains protected Budget Surplus access but also module placeholders; it is not a complete owner control plane. See the expanded route matrix in `docs/SWENETR-CORE-SOURCE-RECONCILIATION-20261113.md`.
+
+The first CORE-08 code slice is committed: public catalog query extracted into a read-only module and covered by an authored test. Its CI status remains pending; do not mark the test passed until exact-HEAD verification.
