@@ -29,6 +29,16 @@ export function verifyPdsePlanArtifact(plan) {
             continue;
           }
           if (taskById.has(task.task_id)) errors.push(`surface review task ${task.task_id} is duplicated`);
+          if (task.task_type === "workstream_ownership_review" &&
+              (task.workstream !== "ARC" || task.state !== "proposed" ||
+                !/^L(?:[0-9]|1[0-2])$/.test(task.layer_id ?? "") ||
+                typeof task.domain !== "string" || !task.domain.trim() ||
+                !Array.isArray(task.candidate_workstreams) || task.candidate_workstreams.length === 0 ||
+                task.candidate_workstreams.some((id) => typeof id !== "string" || !id.trim()) ||
+                !Array.isArray(task.evidence_refs) || task.evidence_refs.length === 0 ||
+                task.evidence_refs.some((ref) => typeof ref !== "string" || !ref.trim()))) {
+            errors.push(`surface ownership review task ${task.task_id} lacks evidence or is not non-binding`);
+          }
           taskById.set(task.task_id, task);
         }
         const assignmentCounts = new Map([...taskById.keys()].map((id) => [id, 0]));
