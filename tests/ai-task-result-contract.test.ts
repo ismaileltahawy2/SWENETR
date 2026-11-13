@@ -62,6 +62,18 @@ describe("AI task result contract", () => {
       .toEqual({ accepted: false, reason: "invalid_result" });
   });
 
+  test("accepts bounded read output but rejects oversized output", () => {
+    expect(validateAiTaskResult(task, { ...result, output: { orders: [{ id: "order-1" }] } }).accepted).toBe(true);
+    expect(validateAiTaskResult(task, { ...result, output: { text: "x".repeat(48_001) } }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
+  test("does not persist output for prepare-mode tasks", () => {
+    const prepareTask = { ...task, mode: "prepare" as const };
+    expect(validateAiTaskResult(prepareTask, { ...result, output: { profile: "private" } }))
+      .toEqual({ accepted: false, reason: "invalid_result" });
+  });
+
   test("does not accept execute-mode tasks through the read/prepare result contract", () => {
     const executeTask = {
       ...task,
